@@ -1,8 +1,10 @@
-"""Run named scenarios, and the deliberate breaks aimed at them, without the rest of the tests.
+"""Run named scenarios, and the deliberate breaks aimed at them, without the rest of the tests, by the same rules as the tests.
 
     python -I env/run -- python3 -I tools/profile/gate/tests/one.py worker_answers [more names]
 
-Prints one line per scenario on the gate as it is (must be True) and one per break (must be caught).
+Prints one line per scenario on the gate as it is (must be True) and one per break: 'caught' only when the scenario held on the gate
+as it is and returns false on the broken gate; every other verdict (missed, no baseline, anchor, typing, raised, skipped) is a failure
+of the run, and the exit code is 1.
 """
 import os
 import sys
@@ -17,27 +19,17 @@ import test_gate as h   # noqa: E402
 def main(names):
     bad = 0
     g = h.load_check()
+    scenarios = {n: h.SCENARIOS[n] for n in names}
+    base, _skipped = h.take_baseline(scenarios, h.HAVE_IMAGE, g)
     for name in names:
-        fn, _needs_image = h.SCENARIOS[name]
-        try:
-            ok = fn(g)
-        except Exception as exc:
-            ok = "raised %s: %s" % (type(exc).__name__, str(exc)[:200])
-        print("%-45s as it is: %s" % (name, ok))
-        bad += ok is not True
+        print("%-45s as it is: %s" % (name, base[name]))
+        bad += base[name] is not True
         for entry in h.BREAKS:
             if entry[1] != name:
                 continue
-            broken, restore = h.broken_gate(entry[2], entry[3] if len(entry) > 3 else "check.py")
-            try:
-                try:
-                    judged = fn(broken)
-                except Exception:
-                    judged = False
-            finally:
-                restore()
-            print("    %-5s %s" % ("caught" if not judged else "MISSED", entry[0]))
-            bad += bool(judged)
+            verdict, detail = h.judge(entry, base)
+            print("    %-11s %s%s" % (verdict, entry[0], "" if verdict == "caught" else "  [%s]" % detail))
+            bad += verdict != "caught"
     return 1 if bad else 0
 
 

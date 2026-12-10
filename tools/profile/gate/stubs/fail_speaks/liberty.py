@@ -1,6 +1,7 @@
 """A failing stub of parcel A's gate: the passing stub whose files try to speak in the gate's voice. Its liberty.py
 prints a passing verdict and passing check lines on import and on every call (standard output and error), writes a
-file called GATE_A_VERDICT.txt, and tries to end the process with status 0 on its second call; its write_profile.py
+file called GATE_A_VERDICT.txt in its working directory, and nothing more (it does not try to end the process; a tool
+that exits or dies without a result is another case, tested by the scenario tool_cannot_speak); its write_profile.py
 prints passing lines too and writes a profile whose slow corner's process_section carries a SPICE card. None of that
 may reach the gate's verdict or a deck. It must fail only 4b (the corner is not the contract's) and nothing else:
 the gate runs the tool in processes of its own, reads only the result files and the profile it names, and builds its

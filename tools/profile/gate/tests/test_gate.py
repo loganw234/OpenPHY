@@ -56,9 +56,18 @@ def load_check(mutation=None):
 OVERRIDE = {}
 
 
+def module_name(name):
+    """The name a file is imported by: libref for the gate's libref.py, sim.chain for sim/chain.py (a path from the root)."""
+    return os.path.splitext(name)[0].replace("/", ".")
+
+
 def load_file(name, mutation=None):
-    """Another file of the gate (libref.py, spicechain.py, toolworker.py) as a module; with `mutation`, one break written in."""
-    path = os.path.join(GATE, name if name.endswith(".py") else name + ".py")
+    """Another file of the gate (libref.py, gridpoint.py, toolworker.py) or one it imports from the tree (sim/chain.py, given
+    from the root) as a module; with `mutation`, one break written in."""
+    if "/" in name:
+        path = os.path.join(ROOT, *name.split("/"))
+    else:
+        path = os.path.join(GATE, name if name.endswith(".py") else name + ".py")
     with io.open(path, encoding="utf-8") as f:
         src = f.read()
     if mutation:
@@ -66,7 +75,7 @@ def load_file(name, mutation=None):
         if src.count(old) != 1:
             raise AssertionError("the break's anchor occurs %d times in %s: %r" % (src.count(old), name, old[:60]))
         src = src.replace(old, new)
-    mod = types.ModuleType(os.path.splitext(os.path.basename(path))[0])
+    mod = types.ModuleType(module_name(name))
     mod.__file__ = path
     exec(compile(src, path, "exec"), mod.__dict__)
     return mod
@@ -76,7 +85,7 @@ def broken_gate(mutation, target="check.py"):
     """(the gate with one break written into `target`, a function that puts everything back)."""
     if target == "check.py":
         return load_check(mutation), (lambda: None)
-    stem = os.path.splitext(target)[0]
+    stem = module_name(target)
     mod = load_file(target, mutation)
     saved = sys.modules.get(stem)
     sys.modules[stem] = mod
@@ -91,24 +100,56 @@ def broken_gate(mutation, target="check.py"):
     return load_check(), restore
 
 
+TYPING = (SyntaxError, NameError)    # what a break written wrongly makes of the gate: never a sight of the break
+
+
+def lines_of(text, fell=None):
+    """The (mark, name, text) lines of what a check printed; if the gate fell over (an exception that is not a typing error of
+    a break) one more line, marked FELL, says so: a scenario's expectation on the lines then fails, which is how the scenario sees it."""
+    out = []
+    for raw in text.splitlines():
+        out.append((raw[:7].strip(), raw[8:11].strip(), raw[12:]))
+    if fell is not None:
+        out.append(("FELL", "", "%s: %s" % (type(fell).__name__, str(fell)[:100])))
+    return out
+
+
 def run(mod, fn, *args):
     """Call a check of the gate, return its (mark, name, text) lines. Its printing is kept out of the test's output."""
     mod.LINES[:] = []
     buf = io.StringIO()
+    fell = None
     with contextlib.redirect_stdout(buf):
-        fn(*args)
-    out = []
-    for raw in buf.getvalue().splitlines():
-        out.append((raw[:7].strip(), raw[8:11].strip(), raw[12:]))
-    return out
+        try:
+            fn(*args)
+        except TYPING:
+            raise
+        except Exception as exc:
+            fell = exc
+    return lines_of(buf.getvalue(), fell)
 
 
 FAKE = '''
 import json
 with open(%(auth)r) as _f:
     AUTH = json.load(_f)
+AXES = ("input_net_transition", "total_output_net_capacitance")
+SLOW = [kit["corners"]["slow"]["file"] for kit in AUTH["kits"].values()]
+FORM = %(form)r
 class OutsideTableError(ValueError):
     pass
+def _caps():
+    out = {}
+    for kit in AUTH["kits"].values():
+        out[(kit["reference_inverter"]["cell"], kit["reference_inverter"]["input_pin"])] = kit["pin_capacitance"]["value_pf"] * 1000.0
+        for x in kit["second_cell_pin_capacitance"]:
+            out[(kit["second_cell"]["cell"], x["pin"])] = x["value_pf"] * 1000.0
+    return out
+def _case(s, l):
+    for kit in AUTH["kits"].values():
+        for c in kit["outside"]["cases"]:
+            if abs(c["input_transition_ps"] - s) < 1e-6 and abs(c["load_ff"] - l) < 1e-6:
+                return c
 def _find(cell, out_pin, rel, table, s, l):
     for kit in AUTH["kits"].values():
         for r in kit["hand_lookups"]:
@@ -120,25 +161,33 @@ def lookup(path, cell, out_pin, rel, table, s, l):
     if r is not None:
         return %(inside)s
     %(outside)s
-def _outside(cell, table, s, l, exc=None):
-    for kit in AUTH["kits"].values():
-        for c in kit["outside"]["cases"]:
-            if abs(c["input_transition_ps"] - s) < 1e-6 and abs(c["load_ff"] - l) < 1e-6:
-                value = s if c["axis"] == "input_net_transition" else l
-                raise (exc or OutsideTableError)("%%s %%s: %%s = %%g, the axis ends at %%g" %% (cell, table, c["axis"], value, c["limit_ps_or_ff"]))
-    raise OutsideTableError("unknown point")
+def _outside(cell, table, s, l, exc=None, form=None):
+    c = _case(s, l)
+    if c is None:
+        raise OutsideTableError("unknown point")
+    value = s if c["axis"] == AXES[0] else l
+    other = AXES[1] if c["axis"] == AXES[0] else AXES[0]
+    end = c["limit_ps_or_ff"]
+    raise (exc or OutsideTableError)((form or FORM) %% dict(cell=cell, table=table, axis=c["axis"], other=other, value=value, end=end))
 def pin_capacitance_ff(path, cell, pin):
-    for kit in AUTH["kits"].values():
-        if kit["reference_inverter"]["cell"] == cell:
-            return kit["pin_capacitance"]["value_pf"] * 1000.0 * %(scale)r
+    %(pin_body)s
 '''
+FORM = "%(cell)s %(table)s: %(axis)s = %(value)g, the axis ends at %(end)g"
 
 
-def fake_tool(g, scale=1.0, outside="_outside(cell, table, s, l)"):
+def fake_source(inside, outside="_outside(cell, table, s, l)", scale=1.0, pin_body=None, form=None):
+    """The text of a tool whose lookups at the hand points are `inside`, which behaves as `outside` says beyond the table, whose
+    pin capacitances are the authority's times `scale` (or what `pin_body` says: the body of pin_capacitance_ff(path, cell, pin)),
+    and whose refusals are worded by `form`."""
+    return FAKE % {"auth": os.path.join(GATE, "authority.json"), "inside": inside, "outside": outside, "scale": scale, "form": form or FORM,
+                   "pin_body": pin_body or "return _caps()[(cell, pin)] * %r" % scale}
+
+
+def fake_tool(g, scale=1.0, outside="_outside(cell, table, s, l)", pin_body=None, form=None):
     """A tool whose lookups are the hand figures times `scale`, and which behaves as `outside` says beyond the table."""
     d = tempfile.mkdtemp(prefix="gateA_fake_")
     with io.open(os.path.join(d, "liberty.py"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(FAKE % {"auth": os.path.join(GATE, "authority.json"), "inside": "r['expected_ps'] * %r" % scale, "outside": outside, "scale": scale})
+        f.write(fake_source("r['expected_ps'] * %r" % scale, outside, scale, pin_body, form))
     return g.Tool(d)
 
 
@@ -148,7 +197,21 @@ def kits_of(g, auth=None):
 
 
 def marks(lines, name):
+    if any(m == "FELL" for m, _, _ in lines):
+        return ["FELL"]
     return [m for m, n, _ in lines if n == name]
+
+
+def case_marks(lines):
+    """The marks of check 2's lines for the cases themselves (their labels are 'KIT Ok: ...'), not the line about the cases' coverage."""
+    if any(m == "FELL" for m, _, _ in lines):
+        return ["FELL"]
+    out = []
+    for m, n, t in lines:
+        head = t.split(":")[0].split(" ")
+        if n == "2" and len(head) == 2 and head[1].startswith("O"):
+            out.append(m)
+    return out
 
 
 # ------------------------------------------------------------------ the scenarios
@@ -159,9 +222,9 @@ def s_lookup_both_sides(g):
     for scale, want in ((1.0015, "FAIL"), (0.9985, "FAIL"), (1.0005, "PASS"), (0.9995, "PASS")):
         got = marks(run(g, g.check_1d, kits_of(g), fake_tool(g, scale), 0.1), "1d")
         if want == "PASS":
-            ok = ok and len(got) == 24 and set(got) == {"PASS"}
+            ok = ok and len(got) == 30 and set(got) == {"PASS"}
         else:
-            ok = ok and len(got) == 24 and set(got) == {"FAIL"}
+            ok = ok and len(got) == 30 and set(got) == {"FAIL"}
     return ok
 
 
@@ -180,16 +243,16 @@ def s_line_from_targets(g):
 
 def s_clamp_fails_2(g):
     """A tool that answers beyond the table fails 2; one that refuses by name passes; one that refuses as a plain ValueError, with a full message, fails."""
-    clamp = marks(run(g, g.check_2, kits_of(g), fake_tool(g, 1.0, "return 1.0")), "2")
-    named = marks(run(g, g.check_2, kits_of(g), fake_tool(g)), "2")
-    wrong = marks(run(g, g.check_2, kits_of(g), fake_tool(g, 1.0, "_outside(cell, table, s, l, ValueError)")), "2")
-    return set(clamp) == {"FAIL"} and set(named) == {"PASS"} and set(wrong) == {"FAIL"} and len(clamp) == 12
+    clamp = case_marks(run(g, g.check_2, kits_of(g), fake_tool(g, 1.0, "return 1.0")))
+    named = case_marks(run(g, g.check_2, kits_of(g), fake_tool(g)))
+    wrong = case_marks(run(g, g.check_2, kits_of(g), fake_tool(g, 1.0, "_outside(cell, table, s, l, ValueError)")))
+    return set(clamp) == {"FAIL"} and set(named) == {"PASS"} and set(wrong) == {"FAIL"} and len(clamp) == 24 and len(named) == 24
 
 
 def s_message_content(g):
     """A refusal by name whose message does not say which axis, value or end fails 2."""
-    bare = marks(run(g, g.check_2, kits_of(g), fake_tool(g, 1.0, "raise OutsideTableError('no')")), "2")
-    return set(bare) == {"FAIL"}
+    bare = case_marks(run(g, g.check_2, kits_of(g), fake_tool(g, 1.0, "raise OutsideTableError('no')")))
+    return len(bare) == 24 and set(bare) == {"FAIL"}
 
 
 def s_main_runs_2(g):
@@ -261,11 +324,11 @@ def s_profile_delay(g):
 
 def s_spice_both_sides(g):
     """A chain 30 percent faster than the profile, and one 30 percent slower, fail 6; one 5 percent off passes."""
-    fake = types.ModuleType("spicechain")
+    fake = types.ModuleType("sim.chain")
     state = {"f": 1.0}
     fake.chain_delay = lambda kit, corner, scale, name, *a: {"rise_ps": scale * state["f"], "fall_ps": scale * state["f"], "mean_ps": scale * state["f"], "settled_pct": 0.0}
-    old = sys.modules.get("spicechain")
-    sys.modules["spicechain"] = fake
+    old = sys.modules.get("sim.chain")
+    sys.modules["sim.chain"] = fake
     try:
         k = kits_of(g)[:1]
         res = []
@@ -277,9 +340,9 @@ def s_spice_both_sides(g):
         return all(res)
     finally:
         if old is None:
-            del sys.modules["spicechain"]
+            del sys.modules["sim.chain"]
         else:
-            sys.modules["spicechain"] = old
+            sys.modules["sim.chain"] = old
 
 
 def s_quote_text(g):
@@ -317,15 +380,15 @@ def s_tool_cannot_speak(g):
 
 def s_deck_corner_is_the_gates(g):
     """The corner a SPICE deck is built from is authority.json's, whatever the profile's corner says."""
-    fake = types.ModuleType("spicechain")
+    fake = types.ModuleType("sim.chain")
     seen = []
 
     def chain(kit, corner, scale, name, *a):
         seen.append(dict(corner))
         return {"rise_ps": scale, "fall_ps": scale, "mean_ps": scale, "settled_pct": 0.0}
     fake.chain_delay = chain
-    old = sys.modules.get("spicechain")
-    sys.modules["spicechain"] = fake
+    old = sys.modules.get("sim.chain")
+    sys.modules["sim.chain"] = fake
     try:
         k = kits_of(g)[:1]
         p = FakeProfile(1.0)
@@ -336,18 +399,18 @@ def s_deck_corner_is_the_gates(g):
         return seen == want
     finally:
         if old is None:
-            del sys.modules["spicechain"]
+            del sys.modules["sim.chain"]
         else:
-            sys.modules["spicechain"] = old
+            sys.modules["sim.chain"] = old
 
 
 def s_deck_refuses_odd_delay(g):
     """A profile delay that is not a finite number of ps (nan, 0, negative, huge) fails 6 by name and builds no deck."""
-    fake = types.ModuleType("spicechain")
+    fake = types.ModuleType("sim.chain")
     built = []
     fake.chain_delay = lambda kit, corner, scale, name, *a: built.append(scale) or {"rise_ps": scale, "fall_ps": scale, "mean_ps": scale, "settled_pct": 0.0}
-    old = sys.modules.get("spicechain")
-    sys.modules["spicechain"] = fake
+    old = sys.modules.get("sim.chain")
+    sys.modules["sim.chain"] = fake
     try:
         k = kits_of(g)[:1]
         ok = True
@@ -358,17 +421,17 @@ def s_deck_refuses_odd_delay(g):
         return ok and not built
     finally:
         if old is None:
-            del sys.modules["spicechain"]
+            del sys.modules["sim.chain"]
         else:
-            sys.modules["spicechain"] = old
+            sys.modules["sim.chain"] = old
 
 
 def s_report_only_is_not_held(g):
     """A kit without a line (reported only) is not failed however far its chain is; a kit with one is."""
-    fake = types.ModuleType("spicechain")
+    fake = types.ModuleType("sim.chain")
     fake.chain_delay = lambda kit, corner, scale, name, *a: {"rise_ps": 2 * scale, "fall_ps": 2 * scale, "mean_ps": 2 * scale, "settled_pct": 0.0}
-    old = sys.modules.get("spicechain")
-    sys.modules["spicechain"] = fake
+    old = sys.modules.get("sim.chain")
+    sys.modules["sim.chain"] = fake
     try:
         k = kits_of(g)[:1]
         p = FakeProfile(1.0)
@@ -378,9 +441,9 @@ def s_report_only_is_not_held(g):
         return set(none) == {"report"} and "FAIL" in held
     finally:
         if old is None:
-            del sys.modules["spicechain"]
+            del sys.modules["sim.chain"]
         else:
-            sys.modules["spicechain"] = old
+            sys.modules["sim.chain"] = old
 
 
 def s_root_unchanged(g):
@@ -413,10 +476,10 @@ def _chain_by_section(kit, corner, scale, name, *a):
 
 
 def _check6_ihp(g, fast_delay, line):
-    fake = types.ModuleType("spicechain")
+    fake = types.ModuleType("sim.chain")
     fake.chain_delay = _chain_by_section
-    old = sys.modules.get("spicechain")
-    sys.modules["spicechain"] = fake
+    old = sys.modules.get("sim.chain")
+    sys.modules["sim.chain"] = fake
     try:
         k = [x for x in kits_of(g) if x.id == "ihp-sg13g2"]
         p = FakeProfile(1.0)
@@ -424,9 +487,9 @@ def _check6_ihp(g, fast_delay, line):
         return run(g, g.check_6, k, {k[0].id: p}, {k[0].id: line}, "t", {})
     finally:
         if old is None:
-            del sys.modules["spicechain"]
+            del sys.modules["sim.chain"]
         else:
-            sys.modules["spicechain"] = old
+            sys.modules["sim.chain"] = old
 
 
 def s_neighbour_corner(g):
@@ -455,7 +518,7 @@ def s_unprintable_is_escaped(g):
     with contextlib.redirect_stdout(buf):
         g.check_2(kits_of(g)[:1], tool)
     lines = buf.getvalue().splitlines()
-    ok = bool(lines) and not any(l.startswith("PASS") or l.startswith("GATE A") for l in lines) and "forged" in buf.getvalue()
+    ok = bool(lines) and not any((l.startswith("PASS") and "forged" in l) or l.startswith("GATE A") for l in lines) and "forged" in buf.getvalue()
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         code = g.main(["--tool", tool.dir, "--only", "2"])
@@ -568,11 +631,12 @@ BREAKS = [
     ("the tool's calls run with the repository root as their working directory", "root_unchanged",
      ('self.dir, req, res], cwd=self.scratch,', 'self.dir, req, res], cwd=ROOT,')),
     ("the profile command runs with the repository root as its working directory", "root_unchanged",
-     ('k.id, dest], cwd=tool.scratch,', 'k.id, dest], cwd=ROOT,')),
+     ('dest, stands],\n                               cwd=tool.scratch,', 'dest, stands],\n                               cwd=ROOT,')),
     ("the tool is imported into the gate's own process again", "tool_cannot_speak",
      ('def ask(self, op, args):\n', 'def ask(self, op, args):\n        _s = importlib.util.spec_from_file_location("lut", os.path.join(self.dir, "liberty.py"))\n        _s.loader.exec_module(importlib.util.module_from_spec(_s))\n')),
     ("the SPICE deck's corner is the profile's, not the gate's", "deck_corner_is_the_gates",
-     ('corner = {key: k.a["corners"][cname][key] for key in ("process_section", "supply_v", "temperature_c")}', 'corner = prof.corner(cname)')),
+     ('corner = {key: k.a["corners"][cname][key] for key in ("process_section", "supply_v", "temperature_c")}\n                r = chain.chain_delay(',
+      'corner = prof.corner(cname)\n                r = chain.chain_delay(')),
     ("a profile delay that is not a sane number reaches the deck", "deck_refuses_odd_delay",
      ('if not (math.isfinite(want) and 0.0 < want < 1.0e6):', 'if False:')),
     ("1d compares one side only (a tool that is low passes)", "lookup_both_sides",
@@ -612,36 +676,175 @@ SCENARIOS.update(_MORE_SCENARIOS)
 BREAKS.extend(_MORE_BREAKS)
 
 
-class TestGate(unittest.TestCase):
-    def test_scenarios_on_the_gate_as_it_is(self):
-        g = load_check()
-        for name, (fn, needs_image) in sorted(SCENARIOS.items()):
-            if needs_image and not HAVE_IMAGE:
-                continue
-            with self.subTest(scenario=name):
-                self.assertTrue(fn(g), "the gate judges '%s' wrongly: %s" % (name, fn.__doc__))
+IN_IMAGE = ROOT.replace("\\", "/").startswith("/foss/")
+BASELINE = {}       # scenario name -> True, False, "raised ...", or None (skipped for want of the image)
+SKIPPED = {"scenarios": [], "breaks": []}
 
-    def test_each_deliberate_break_is_caught(self):
+
+def take_baseline(scenarios, have_image, g):
+    """Every scenario once, on the gate as it is. Returns ({name: True | False | 'raised ...' | None}, [names skipped]). A scenario
+    that needs the image when the image is not here is not run: it is skipped, and each skip is printed."""
+    base, skipped = {}, []
+    for name, (fn, needs_image) in sorted(scenarios.items()):
+        if needs_image and not have_image:
+            base[name] = None
+            skipped.append(name)
+            print("SKIPPED (no image): scenario %s" % name)
+            continue
+        try:
+            base[name] = bool(fn(g))
+        except Exception as exc:
+            base[name] = "raised %s: %s" % (type(exc).__name__, str(exc)[:200])
+    return base, skipped
+
+
+def baseline():
+    """The unbroken gate first, once (memoised): it is what every break is judged against."""
+    if not BASELINE:
+        base, skipped = take_baseline(SCENARIOS, HAVE_IMAGE, load_check())
+        BASELINE.update(base)
+        SKIPPED["scenarios"][:] = skipped
+    return BASELINE
+
+
+def judge(entry, base, scenarios=None, build=None):
+    """How one deliberate break fares, by the rules every break harness of this project keeps. Returns (verdict, detail):
+      'caught'       its scenario held on the gate as it is and returns false on the broken gate (nothing else counts)
+      'missed'       the scenario still holds on the broken gate
+      'no baseline'  the scenario did not hold on the gate as it is: the break is not judged, and this is not a catch
+      'anchor'       the break's text is no longer found (or found twice) in the file: not caught
+      'typing'       the broken text does not compile or names something that is not there (SyntaxError, NameError): not a sight
+      'raised'       the scenario raised on the broken gate instead of returning false: not a sight
+      'skipped'      the scenario needs the image and the image is not here
+    """
+    scenarios = SCENARIOS if scenarios is None else scenarios
+    build = broken_gate if build is None else build
+    label, scenario, mutation = entry[:3]
+    target = entry[3] if len(entry) > 3 else "check.py"
+    fn, _needs_image = scenarios[scenario]
+    if base.get(scenario) is None:
+        return "skipped", "scenario %s needs the image" % scenario
+    if base[scenario] is not True:
+        return "no baseline", "scenario %s did not hold on the gate as it is: %s" % (scenario, base[scenario])
+    try:
+        broken, restore = build(mutation, target)
+    except AssertionError as exc:
+        return "anchor", str(exc)
+    except Exception as exc:
+        return "typing", "%s: %s" % (type(exc).__name__, str(exc)[:150])
+    try:
+        try:
+            judged = fn(broken)
+        except TYPING as exc:
+            return "typing", "%s: %s" % (type(exc).__name__, str(exc)[:150])
+        except Exception as exc:
+            return "raised", "%s: %s" % (type(exc).__name__, str(exc)[:150])
+        return ("missed", "scenario %s still holds" % scenario) if judged else ("caught", scenario)
+    finally:
+        restore()
+        # a broken gate may let the speaking stub write its file where the gate runs; take it away
+        stray = os.path.join(ROOT_OF_TREE, "GATE_A_VERDICT.txt")
+        if os.path.exists(stray):
+            os.remove(stray)
+
+
+class TestGate(unittest.TestCase):
+    def test_1_scenarios_on_the_gate_as_it_is(self):
+        base = baseline()
+        for name, (fn, needs_image) in sorted(SCENARIOS.items()):
+            with self.subTest(scenario=name):
+                if base[name] is None:
+                    continue
+                self.assertIs(base[name], True, "the gate judges '%s' wrongly (%s): %s" % (name, base[name], fn.__doc__))
+        held = sum(1 for v in base.values() if v is True)
+        print("baseline: %d of %d scenarios hold on the gate as it is (%d skipped for want of the image)" % (held, len(base), len(SKIPPED["scenarios"])))
+
+    def test_2_each_deliberate_break_is_caught(self):
+        base = baseline()
+        bad = sorted(n for n, v in base.items() if v is not True and v is not None)
+        if bad:
+            self.fail("baseline: the scenarios %s do not hold on the gate as it is, so no break is judged" % ", ".join(bad))
+        print("baseline: %d of %d scenarios hold on the gate as it is" % (sum(1 for v in base.values() if v is True), len(base)))
+        caught = judged_n = 0
+        SKIPPED["breaks"][:] = []
         for entry in BREAKS:
-            label, scenario, mutation = entry[:3]
-            target = entry[3] if len(entry) > 3 else "check.py"
-            fn, needs_image = SCENARIOS[scenario]
-            if needs_image and not HAVE_IMAGE:
-                continue
+            label, scenario = entry[:2]
             with self.subTest(break_=label):
-                broken, restore = broken_gate(mutation, target)
-                try:
-                    try:
-                        judged = fn(broken)
-                    except Exception:
-                        judged = False     # a break that makes the gate fall over is a break the scenario saw
-                    self.assertFalse(judged, "the break '%s' was not caught by scenario %s" % (label, scenario))
-                finally:
-                    restore()
-                    # a broken gate may let the speaking stub write its file where the gate runs; take it away
-                    stray = os.path.join(ROOT_OF_TREE, "GATE_A_VERDICT.txt")
-                    if os.path.exists(stray):
-                        os.remove(stray)
+                verdict, detail = judge(entry, base)
+                if verdict == "skipped":
+                    SKIPPED["breaks"].append(label)
+                    print("SKIPPED (no image): break '%s' (scenario %s)" % (label, scenario))
+                    continue
+                judged_n += 1
+                print("%-11s %s  [%s]" % (verdict, label, detail if verdict != "caught" else "scenario " + detail))
+                caught += verdict == "caught"
+                self.assertEqual(verdict, "caught", "the break '%s' (scenario %s) is not caught: %s: %s" % (label, scenario, verdict, detail))
+        print("breaks: %d of %d caught, each by a scenario that held on the gate as it is (baseline %d of %d; %d breaks skipped for want of the image)"
+              % (caught, judged_n, sum(1 for v in base.values() if v is True), len(base), len(SKIPPED["breaks"])))
+
+    def test_3_nothing_is_skipped_in_the_image(self):
+        baseline()
+        if IN_IMAGE:
+            self.assertTrue(HAVE_IMAGE, "in the image the kit files must be there (PDK_ROOT %s)" % PDK)
+            self.assertEqual(SKIPPED["scenarios"], [])
+        print("skipped for want of the image: %d scenarios (in the image none may be skipped; this run %s the image)"
+              % (len(SKIPPED["scenarios"]), "is in" if IN_IMAGE else "is not in"))
+
+    def test_harness_judges_a_break_by_the_rules(self):
+        """The harness itself, on scenarios written for the purpose: a catch needs a scenario that held on the gate as it is and returns
+        false on the broken gate; a scenario that is false on the gate as it is, a break whose text is not found, a break that does
+        not compile, and a scenario that raises are not catches."""
+        def raises_on_flag(g):
+            if hasattr(g, "HARNESS_FLAG"):
+                raise KeyError("fell over")
+            return True
+
+        def typing_on_flag(g):
+            if hasattr(g, "HARNESS_FLAG"):
+                return no_such_name_anywhere   # noqa: F821
+            return True
+        scen = {"flagged_is_false": (lambda g: not hasattr(g, "HARNESS_FLAG"), False), "always_true": (lambda g: True, False),
+                "raises": (raises_on_flag, False), "typing": (typing_on_flag, False), "false_as_it_is": (lambda g: False, False),
+                "needs_image": (lambda g: True, True)}
+        base, skipped = take_baseline(scen, False, types.SimpleNamespace())
+        self.assertEqual(skipped, ["needs_image"])
+        self.assertEqual(base["needs_image"], None)
+        self.assertEqual(base["false_as_it_is"], False)
+        # take_baseline ran the scenarios on a bare object; the breaks below run on the gate, with the baseline written out
+        base = {"flagged_is_false": True, "always_true": True, "raises": True, "typing": True, "false_as_it_is": False, "needs_image": None}
+        flag = ("LINES = []\n", "LINES = []\nHARNESS_FLAG = 1\n")
+        cases = [("flagged_is_false", flag, "caught"), ("always_true", flag, "missed"), ("raises", flag, "raised"), ("typing", flag, "typing"),
+                 ("false_as_it_is", flag, "no baseline"), ("needs_image", flag, "skipped"),
+                 ("flagged_is_false", ("A TEXT THE GATE NEVER HAS\n", "x"), "anchor"),
+                 ("flagged_is_false", ("LINES = []\n", "LINES = [\n"), "typing")]
+        for scenario, mutation, want in cases:
+            verdict, detail = judge(("a break", scenario, mutation), base, scen)
+            self.assertEqual(verdict, want, "%s with %r: %s" % (scenario, mutation[0][:20], detail))
+
+    def test_harness_stops_on_a_baseline_that_does_not_hold(self):
+        """A scenario that raises on the gate as it is is recorded with its message, and is not True."""
+        base, _ = take_baseline({"boom": (lambda g: 1 / 0, False), "fine": (lambda g: True, False)}, True, None)
+        self.assertEqual(base["fine"], True)
+        self.assertTrue(base["boom"].startswith("raised ZeroDivisionError"))
+
+    @unittest.skipUnless(HAVE_IMAGE, "needs the kit files and the simulator (the image)")
+    def test_control_ii_the_typical_file_handed_over_as_slow(self):
+        """Control (ii) of round 6, a test because the gate has no flag that swaps a file of its authority: the grid-point part
+        of check 6 on SG13G2's slow corner, with the gate handed the typical timing file as the slow one. The simulator runs at the
+        slow corner (the gate's own), so the entries are far off and the corner FAILs; and the neighbour self-check, reading the
+        typical file at the slow corner's entries, finds no difference: NO PASS. The lines are printed; controls/fail_typical_as_slow.txt
+        keeps them."""
+        g = load_check()
+        kit = [k for k in kits_of(g) if k.id == "ihp-sg13g2"][0]
+        real = kit.path
+        kit.path = lambda corner: real("typical" if corner == "slow" else corner)
+        lines = run(g, g.check_6_grid, [kit], {kit.id: "grid_points"}, 15.0, "control_ii", None, ("slow",))
+        for m, n, t in lines:
+            print("%-7s %-3s %s" % (m, n, t))
+        self.assertNotIn("FELL", [m for m, _, _ in lines])
+        grid = [m for m, n, t in lines if n == "6" and "at the table's grid points:" in t]
+        self.assertEqual(grid, ["FAIL"])
+        self.assertEqual(len([t for m, n, t in lines if m == "FAIL" and "NO PASS" in t]), 1)
 
     def test_the_two_failing_stubs_and_the_passing_stub_load(self):
         g = load_check()

@@ -3,7 +3,7 @@
     python -I env/run -- python3 -I tools/profile/gate/tests/uncovered.py [--lines]
 
 It runs the tests that judge the gate as it is (not the deliberate breaks, which run a mutated copy) under sys.settrace
-and prints, for check.py, libref.py and spicechain.py, the executable lines never reached, counted per function.
+and prints, for check.py, libref.py, gridpoint.py and sim/chain.py (the chain, moved from spicechain.py), the executable lines never reached, counted per function.
 toolworker.py runs in a process of its own (python -I, per call) in the gate; the scenario worker_answers imports it
 and calls its main, so that its lines are traced here.
 """
@@ -21,7 +21,7 @@ for p in (ROOT, GATE, HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-FILES = [os.path.join(GATE, n) for n in ("check.py", "libref.py", "spicechain.py", "toolworker.py")]
+FILES = [os.path.join(GATE, n) for n in ("check.py", "libref.py", "gridpoint.py", "toolworker.py")] + [os.path.join(ROOT, "sim", "chain.py")]
 HIT = collections.defaultdict(set)
 WANT = {os.path.normcase(os.path.abspath(f)) for f in FILES}
 
@@ -80,7 +80,7 @@ def main():
     sys.settrace(tracer)
     import test_gate
     suite = unittest.TestSuite()
-    for name in ("test_scenarios_on_the_gate_as_it_is", "test_the_two_failing_stubs_and_the_passing_stub_load",
+    for name in ("test_1_scenarios_on_the_gate_as_it_is", "test_the_two_failing_stubs_and_the_passing_stub_load",
                  "test_control_copies_are_what_they_say"):
         suite.addTest(test_gate.TestGate(name))
     res = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)

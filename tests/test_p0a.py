@@ -185,6 +185,81 @@ class ProfileLoader(unittest.TestCase):
             profile.load(os.path.join(ROOT, "tests", "fixtures", "absent.json"))
 
 
+def with_chain(d=None):
+    """The good fixture with a chain_delay_ps at all three of its corners (it has slow, typical and fast)."""
+    d = d or good()
+    d["chain_delay_ps"] = {c: {"value": v, "unit": "ps", "standing": "simulated", "source": "fixture", "corner": c}
+                           for c, v in (("slow", 111.6), ("typical", 71.5), ("fast", 47.7))}
+    return d
+
+
+class ChainDelay(unittest.TestCase):
+    """chain_delay_ps (added 2026-12-10, gate A round 6): optional, the same shape and checks as gate_delay_ps, and the
+    typical corner's not below the fast one's. Each refusal by its name."""
+
+    def refused(self, change, words):
+        data = with_chain()
+        change(data)
+        with self.assertRaisesRegex(profile.ProfileError, words):
+            profile.validate(data, "changed fixture")
+
+    def write(self, data):
+        path = os.path.join(tempfile.mkdtemp(), "p.json")
+        with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(data, f)
+        return path
+
+    def test_a_profile_without_it_still_loads_and_says_so_when_asked(self):
+        p = profile.load(GOOD)
+        with self.assertRaisesRegex(profile.ProfileError, "holds no chain_delay_ps"):
+            p.chain_delay_ps("slow")
+
+    def test_a_profile_with_it_loads_and_answers_per_corner(self):
+        p = profile.load(self.write(with_chain()))
+        self.assertAlmostEqual(p.chain_delay_ps("slow").value(), 111.6)
+        self.assertAlmostEqual(p.chain_delay_ps("fast").value(), 47.7)
+        self.assertEqual(p.chain_delay_ps("typical").unit, "ps")
+        with self.assertRaisesRegex(profile.ProfileError, "no chain delay at corner 'cold'"):
+            p.chain_delay_ps("cold")
+
+    def test_a_missing_slow_or_typical_entry_is_refused(self):
+        self.refused(lambda d: d["chain_delay_ps"].pop("slow"), "chain_delay_ps: missing 'slow'")
+        self.refused(lambda d: d["chain_delay_ps"].pop("typical"), "chain_delay_ps: missing 'typical'")
+
+    def test_a_corner_that_does_not_exist_is_refused(self):
+        self.refused(lambda d: d["chain_delay_ps"].update(hot={"value": 1.0, "unit": "ps", "standing": "simulated", "source": "x"}),
+                     "chain_delay_ps.hot: there is no corner of that name")
+
+    def test_a_corner_entry_naming_another_is_refused(self):
+        self.refused(lambda d: d["chain_delay_ps"]["slow"].update(corner="typical"), "chain_delay_ps.slow: its 'corner' entry says 'typical'")
+
+    def test_a_unit_other_than_ps_is_refused(self):
+        self.refused(lambda d: d["chain_delay_ps"]["slow"].update(unit="ns"), "a chain delay is in ps")
+
+    def test_zero_or_below_is_refused(self):
+        def zero(d):
+            for c in ("slow", "typical", "fast"):
+                d["chain_delay_ps"][c]["value"] = 0.0
+        self.refused(zero, "a chain delay must be above zero")
+
+    def test_slow_faster_than_typical_is_refused(self):
+        self.refused(lambda d: d["chain_delay_ps"]["slow"].update(value=70.0), "the slow corner's chain delay .* is below the typical one")
+
+    def test_typical_faster_than_fast_is_refused(self):
+        self.refused(lambda d: d["chain_delay_ps"]["fast"].update(value=80.0), "the typical corner's chain delay .* is below the fast one")
+
+    def test_equal_corners_are_not_refused(self):
+        d = with_chain()
+        d["chain_delay_ps"]["slow"]["value"] = 71.5
+        d["chain_delay_ps"]["fast"]["value"] = 71.5
+        profile.validate(d, "equal corners")
+
+    def test_a_bare_number_or_an_unknown_entry_is_refused(self):
+        self.refused(lambda d: d["chain_delay_ps"].update(slow=111.6), "chain_delay_ps.slow: expected object")
+        self.refused(lambda d: d["chain_delay_ps"]["slow"].update(colour="blue"), "'colour' is not an entry the schema knows")
+        self.refused(lambda d: d["chain_delay_ps"]["slow"].update(range=[100.0, 120.0]), "exactly one of 'value' and 'range'")
+
+
 class Extractors(unittest.TestCase):
     def write(self, records):
         d = tempfile.mkdtemp()

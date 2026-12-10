@@ -100,6 +100,13 @@
       "properties": {},
       "additionalProperties": {"$ref": "quantity"}
     },
+    "chain_delay_ps": {
+      "about": "Optional. The reference inverter's delay in gate A's SPICE chain (sim/chain.py, the 'twolevel' chain; tools/profile/gate/README.md defines it), by corner name: the figure a generator sizes from. Each entry is a quantity in ps, above zero, whose corner names an entry of corners; the slow corner's is not below the typical one's, nor the typical one's below the fast one's. gate_delay_ps stays the Liberty figure the contract defines.",
+      "type": "object",
+      "required": ["slow", "typical"],
+      "properties": {},
+      "additionalProperties": {"$ref": "quantity"}
+    },
     "reference_inverter": {
       "type": "object",
       "required": ["library", "cell"],

@@ -19,6 +19,8 @@ import tempfile
 import types
 
 import more_scenarios_b
+import more_scenarios_c
+import more_scenarios_d
 
 
 def slurp(path, mode="r"):
@@ -54,12 +56,15 @@ def build(h):
         """(what the check returned, its lines)."""
         g.LINES[:] = []
         buf = io.StringIO()
+        ret, fell = None, None
         with contextlib.redirect_stdout(buf):
-            ret = fn(*args)
-        out = []
-        for raw in buf.getvalue().splitlines():
-            out.append((raw[:7].strip(), raw[8:11].strip(), raw[12:]))
-        return ret, out
+            try:
+                ret = fn(*args)
+            except h.TYPING:
+                raise
+            except Exception as exc:
+                fell = exc
+        return ret, h.lines_of(buf.getvalue(), fell)
 
     def has(lines, name, mark, sub):
         return any(m == mark and n == name and sub in t for m, n, t in lines)
@@ -153,7 +158,7 @@ def build(h):
         real = subprocess.run
 
         def slow(cmd, *a, **k):
-            if "write_profile.py" in str(cmd):
+            if "--profile" in str(cmd):
                 raise subprocess.TimeoutExpired(cmd, 900)
             return real(cmd, *a, **k)
         tool = profile_tool(g, "good")
@@ -181,7 +186,8 @@ def build(h):
     @scenario("profile_contract")
     def s_contract(g):
         """Each field of the contract that 4b reads is judged: the kit, each corner's three values, core_v, the files and their hashes
-        against the manifest, a file not in the manifest, the reference inverter, input_cap_ff (value, unit, corner), the three gate delays."""
+        against the manifest, a file not in the manifest, the reference inverter, input_cap_ff (value, unit, corner), the three gate delays,
+        and the three chain delays (round 6)."""
         kits = h.kits_of(g)
         good = {k.id: good_profile(k.id) for k in kits}
         if h.marks(h.run(g, g.check_4b, kits, good, 0.1), "4b") != ["PASS"] * 3:
@@ -215,6 +221,11 @@ def build(h):
             ("gate_delay_ps.slow is not one value in ps", lambda d: d["gate_delay_ps"]["slow"].update(unit="ns")),
             ("gate_delay_ps.slow is not one value in ps", lambda d: d["gate_delay_ps"]["slow"].update(corner="typical")),
             ("gate_delay_ps.slow is not one value in ps", lambda d: (d["gate_delay_ps"]["slow"].pop("value"), d["gate_delay_ps"]["slow"].update(range=[1, 2]))),
+            ("no chain_delay_ps for 'slow'", lambda d: d.pop("chain_delay_ps")),
+            ("no chain_delay_ps for 'fast'", lambda d: d["chain_delay_ps"].pop("fast")),
+            ("chain_delay_ps.typical is not one value in ps", lambda d: d["chain_delay_ps"]["typical"].update(unit="ns")),
+            ("chain_delay_ps.typical is not one value in ps", lambda d: d["chain_delay_ps"]["typical"].update(corner="slow")),
+            ("chain_delay_ps.typical is not one value in ps", lambda d: (d["chain_delay_ps"]["typical"].pop("value"), d["chain_delay_ps"]["typical"].update(range=[1, 2]))),
         ]
         ok = True
         for sub, mutate in cases:
@@ -247,6 +258,11 @@ def build(h):
             (' or q.get("unit") != "ps"', '', "4b does not read a gate delay's unit"),
             (' or q.get("corner", cname) != cname', '', "4b does not read a gate delay's corner"),
             ('if prof is None:\n            say("FAIL", "4b"', 'if False:\n            say("FAIL", "4b"', "4b does not name a missing profile"),
+            ('if cq is None:\n                bad.append("no chain_delay_ps', 'if False:\n                bad.append("no chain_delay_ps', "4b does not look for a missing chain delay"),
+            ('cq = chain.get(cname) if isinstance(chain, dict) else None', 'cq = chain.get(cname, {"value": 1, "unit": "ps"}) if isinstance(chain, dict) else {"value": 1, "unit": "ps"}', "4b takes a profile without chain delays"),
+            ('elif "value" not in cq or cq.get("unit")', 'elif cq.get("unit")', "4b does not look for a chain delay with no value"),
+            (' or cq.get("unit") != "ps"', '', "4b does not read a chain delay's unit"),
+            (' or cq.get("corner", cname) != cname', '', "4b does not read a chain delay's corner"),
             ('if bad:\n            say("FAIL", "4b"', 'if False:\n            say("FAIL", "4b"', "4b ignores what it found"),
     ):
         brk(label, "profile_contract", old, new)
@@ -348,7 +364,7 @@ def build(h):
 
     # ------------------------------------------------------------------ 6, the parts that do not simulate
     def fake_spice(fn):
-        fake = types.ModuleType("spicechain")
+        fake = types.ModuleType("sim.chain")
         fake.chain_delay = fn
         return fake
 
@@ -358,8 +374,8 @@ def build(h):
         check_6_resolving says nothing for a kit with a chain missing or with no line."""
         def boom(kit, corner, scale, name, *a):
             raise RuntimeError("boom\nPASS    6   forged")
-        old = sys.modules.get("spicechain")
-        sys.modules["spicechain"] = fake_spice(boom)
+        old = sys.modules.get("sim.chain")
+        sys.modules["sim.chain"] = fake_spice(boom)
         try:
             k = h.kits_of(g)[:1]
             p = h.FakeProfile(1.0)
@@ -370,9 +386,9 @@ def build(h):
             ok = ok and h.marks(lines, "6") == ["FAIL"] * 3 and has(lines, "6", "FAIL", "no loaded profile")
         finally:
             if old is None:
-                sys.modules.pop("spicechain", None)
+                sys.modules.pop("sim.chain", None)
             else:
-                sys.modules["spicechain"] = old
+                sys.modules["sim.chain"] = old
         kit = h.kits_of(g)[0]
         part = {"slow": 100.0, "typical": 60.0}
         eff = g.neighbour_effect(kit, part)
@@ -396,13 +412,17 @@ def build(h):
     # ------------------------------------------------------------------ main
     @scenario("main_runs_what_is_named")
     def s_main(g):
-        """main runs each check named in --only and no other; a part run gives no PASSED verdict (exit 1); the full run with nothing wrong
-        gives exactly GATE A: PASSED (exit 0); an unknown name stops the gate; each kit's SPICE line is the targets file's (none for a
-        report-only kit); a profile written for a check that needs one is loaded for it when 4a is not named."""
+        """main runs each check named in --only and no other (6 is the chain and the grid-point part); a part run gives no PASSED verdict
+        (exit 1); the full run with nothing wrong gives exactly GATE A: PASSED (exit 0); an unknown name stops the gate; what each kit's SPICE
+        is held to is the targets file's (the chain at spice_within_percent for a kit not named, the grid points for one named so, nothing
+        for a report-only kit), and the chain_delay_ps line is the targets file's; a profile written for a check that needs one is loaded
+        for it when 4a is not named."""
         tool = os.path.join(h.STUBS, "pass_tool")
         rec = []
         spice_seen = {}
         loaded_seen = {}
+        grid_seen = {}
+        chain_line_seen = []
         names = list(g.ORDER)
 
         def mk(name):
@@ -412,17 +432,26 @@ def build(h):
                     return {}
                 if name == "6":
                     spice_seen.update(a[2])
+                    chain_line_seen.append(a[5] if len(a) > 5 else k.get("chain_line"))
                 if name == "5":
                     loaded_seen.update(a[1])
             return f
         attrs = {("check_" + n): mk(n) for n in names}
+
+        def grid(kits, against, line, tag, *a, **kw):
+            rec.append("6grid")
+            grid_seen.update(against=dict(against), line=line)
+        attrs["check_6_grid"] = grid
         real_read = g.read_json
 
         def read_json(path):
             d = real_read(path)
             if path.endswith("targets.json"):
                 d = copy.deepcopy(d)
-                d["pass_lines"]["A"]["spice_within_percent_by_kit"] = {"ihp-sg13g2": 20.0}   # a per-kit line, whatever the tree's file has
+                d["pass_lines"]["A"]["spice_against_by_kit"] = {"ihp-sg13g2": "grid_points"}   # a kit at the grid points, whatever the tree's file has
+                d["pass_lines"]["A"]["spice_report_only"] = ["gf180mcuD"]                        # and a kit with none
+                d["pass_lines"]["A"]["spice_within_percent"] = 15.0
+                d["pass_lines"]["A"]["chain_within_percent"] = 1.0
             return d
         attrs["read_json"] = read_json
         attrs["write_profiles"] = lambda kits, tool_, work: {k.id: (os.path.join(h.STUBS, "profiles", k.id + ".json"), "") for k in kits}
@@ -440,7 +469,8 @@ def build(h):
         with patched(g, **attrs):
             for n in names:
                 code, last, ran = go(n)
-                if not (ran == [n] and code == 1 and last == "GATE A: part run (%s), no verdict given" % n):
+                want_ran = [n, "6grid"] if n == "6" else [n]
+                if not (ran == want_ran and code == 1 and last == "GATE A: part run (%s), no verdict given" % n):
                     bad.append("part run %s: ran %s, exit %s, last line %r" % (n, ran, code, last))
             loaded_seen.clear()
             go("5")
@@ -448,15 +478,16 @@ def build(h):
             if sorted(loaded_seen) != ids:
                 bad.append("5 was given the profiles of %s, not of %s" % (sorted(loaded_seen), ids))
             code, last, ran = go(None)
-            if not (ran == names and code == 0 and last == "GATE A: PASSED"):
+            if not (ran == [x for n in names for x in ([n, "6grid"] if n == "6" else [n])] and code == 0 and last == "GATE A: PASSED"):
                 bad.append("full run: ran %s, exit %s, last line %r" % (ran, code, last))
-            t = json.loads(slurp(os.path.join(h.ROOT, "spec", "targets.json")))["pass_lines"]["A"]
-            by = {"ihp-sg13g2": 20.0}
-            want = {}
-            for kid in h.AUTH["kits"]:
-                want[kid] = None if kid in h.AUTH["spice_report_only"] else by.get(kid, t["spice_within_percent"])
-            if not (spice_seen == want and any(v is None for v in want.values()) and len(set(v for v in want.values() if v is not None)) > 1):
+            want = {kid: (None if kid in ("gf180mcuD", "ihp-sg13g2") else 15.0) for kid in h.AUTH["kits"]}
+            if not (spice_seen == want and "sky130A" in want):
                 bad.append("SPICE lines %s, wanted %s" % (spice_seen, want))
+            against = {kid: {"gf180mcuD": None, "ihp-sg13g2": "grid_points"}.get(kid, "chain") for kid in h.AUTH["kits"]}
+            if grid_seen != {"against": against, "line": 15.0}:
+                bad.append("the grid part was given %s, wanted %s at 15" % (grid_seen, against))
+            if not chain_line_seen or set(chain_line_seen) != {1.0}:
+                bad.append("6 was given the chain_delay line %s, wanted 1.0" % chain_line_seen)
             try:
                 go("nonsense")
                 bad.append("an unknown check name did not stop the gate")
@@ -479,18 +510,50 @@ def build(h):
             ("4b is not run", '        check_4b(kits, loaded, look_line)', '        pass'),
             ("4c is not run", '        check_4c(kits, written, os.path.abspath(args.profiles))', '        pass'),
             ("5 is not run", '        check_5(kits, loaded, look_line)', '        pass'),
-            ("6 is not run", '        check_6(kits, loaded, spice_lines, os.path.basename(os.path.abspath(args.work)), auth["spice_report_only"])', '        pass'),
+            ("6 is not run", '        check_6(kits, loaded, spice_lines, os.path.basename(os.path.abspath(args.work)), why, chain_line)', '        pass'),
+            ("the grid-point part of 6 is not run", '        check_6_grid(kits, against, spice_line, os.path.basename(os.path.abspath(args.work)))', '        pass'),
+            ("the grid-point part is held to a line of the code's", 'check_6_grid(kits, against, spice_line,', 'check_6_grid(kits, against, 20.0,'),
+            ("6 is not given the chain_delay line", 'why, chain_line)', 'why, None)'),
+            ("the chain_delay line is the code's", 'chain_line = lines["chain_within_percent"]', 'chain_line = 5.0'),
+            ("a kit named nowhere is held at the grid points", 'by_kit.get(k, "chain")) for k in kit_ids}', 'by_kit.get(k, "grid_points")) for k in kit_ids}'),
+            ("a kit at the grid points also has its chain held", 'spice_lines = {k: (spice_line if against[k] == "chain" else None) for k in kit_ids}',
+             'spice_lines = {k: (None if against[k] is None else spice_line) for k in kit_ids}'),
             ("7 is not run", '        check_7(kits, loaded)\n', '        pass\n'),
             ("a part run gives a verdict", '    if only != ORDER:', '    if False:'),
             ("an unknown check name does not stop the gate", '        if c not in ORDER:', '        if False:'),
-            ("a kit's own SPICE line is not read", 'by_kit.get(k, lines["spice_within_percent"])', 'lines["spice_within_percent"]'),
-            ("a report-only kit gets a SPICE line", '(None if k in auth["spice_report_only"] else by_kit', '(by_kit'),
+            ("a kit's own comparison is not read", '(None if k in report_only else by_kit.get(k, "chain"))', '(None if k in report_only else "chain")'),
+            ("a report-only kit gets a SPICE line", '(None if k in report_only else by_kit', '(by_kit'),
             ("a profile the tool wrote is not loaded when 4a is not named", 'loaded[k.id] = profile_mod.load(written[k.id][0])', 'pass'),
     ):
         brk(label, "main_runs_what_is_named", old, new)
-    brk("the SPICE lines are taken from the global line only", "main_runs_what_is_named",
-        'spice_lines = {k: (None if k in auth["spice_report_only"] else by_kit.get(k, lines["spice_within_percent"])) for k in auth["kits"]}',
-        'spice_lines = {k: (None if k in auth["spice_report_only"] else lines["spice_within_percent"]) for k in auth["kits"]}')
+    brk("the SPICE line is not the targets file's", "main_runs_what_is_named",
+        'spice_line = lines["spice_within_percent"]', 'spice_line = 20.0')
 
     more_scenarios_b.build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, mini_liberty)
+    more_scenarios_c.build(h, S, B, scenario, brk, patched, runr, has, mini_liberty)
+    more_scenarios_d.build(h, S, B, scenario, brk, patched, runr, has)
+
+    # A scenario judges: its own failed expectation (AssertionError) is "does not hold", never an exception that the harness would have
+    # to count. These scenarios also judge that the gate does not fall over (a break that makes it fall over, on the very thing the
+    # scenario asks, is seen as a failure to hold). A typing error of a break (SyntaxError, NameError) is never turned into a verdict.
+    falls = {"spice_errors_and_resolution", "worksheet_arithmetic", "own_reader_is_loud", "tool_answers_are_distrusted",
+             "start_and_stop_are_escaped", "outside_cases_are_guarded", "pass_lines_are_read_whole"}
+
+    def judging(fn, falling):
+        def wrapped(g):
+            try:
+                return fn(g)
+            except h.TYPING:
+                raise
+            except AssertionError:
+                return False
+            except Exception:
+                if falling:
+                    return False
+                raise
+        wrapped.__doc__ = fn.__doc__
+        return wrapped
+    for name in list(S):
+        fn, needs_image = S[name]
+        S[name] = (judging(fn, name in falls), needs_image)
     return S, B
