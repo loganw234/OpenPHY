@@ -89,5 +89,5 @@ report  ring     161 stages: predicted  42.814 ns, measured  42.160 ns, predicte
 report  ring     predicted fit: T = 0.2399 ns x N + 4.190 ns; 120.0 ps per inverter against the measured 120.0 (ratio 1.000)
 report  ring     tie not run: the prediction is the parcel's word (no kept tie in calib/gate/controls/tie.json for netlist 375a0075825b... and prediction 58475fc3ac0e...)
 PASS    guard    the files the gate rests on (every file under calib/gate, spec, sim, env, gates; the ring's netlist and table, and third_party/MANIFEST.json; the run's layouts) are as they were before the parcel's processes ran
-        25 passed, 7 failed, 53 reported; in 122 s
+        25 passed, 7 failed, 53 reported; in 107 s
 GATE X: NOT PASSED
