@@ -1,0 +1,14 @@
+{
+  "about": "Parcel M's setting for check 3b: 5 Gb/s, divider 1, the rotator of spec/targets.json (256 codes a turn of 4 UI, 1/64 UI a step). Chosen by check 3b's own lines over seeds 11 to 16 (the gate's seed 3 left out) among latency 2 and 3 words and gains 0.0125 to 0.03 and 0.001 to 0.002, then confirmed on seeds 17 to 26; model/analysis/setting_margins.py prints the counts. The frequency register stops at 8 steps a word (6250 ppm), above the spread's 5300 and a 600 ppm offset. The code moves at most 2 steps at an update, once every oscillator period (4 UI). The lane entry is the model's own; the gate does not read it.",
+  "word_ui": 20,
+  "update_ui": 4,
+  "latency_words": 2,
+  "dpc_steps_per_ui": 64,
+  "phase_gain": 0.02,
+  "freq_gain": 0.0015,
+  "freq_limit_steps_per_word": 8,
+  "max_steps_per_update": 2,
+  "detector": {"kind": "bang-bang"},
+  "decimation": {"kind": "boxcar"},
+  "lane": {"divider": 1, "rotator_bits": 8, "n_interleave": 4, "update_offset_ui": 0, "spacing_ui": [0.0, 0.0, 0.0, 0.0], "nonlinearity_ui_pp": 0.0, "nonlinearity_cycles_per_turn": 1}
+}
