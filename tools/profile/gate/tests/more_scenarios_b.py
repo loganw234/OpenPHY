@@ -140,10 +140,10 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             ("1a does not compare the manifest's hash with the worksheet's", 'if man.get(c["file"]) != c["sha256"]:', 'if False:'),
             ("1a does not hash the file", 'if sha256_of(path) != c["sha256"]:', 'if False:'),
             ("1a does not look for a missing file", 'if not os.path.isfile(path):', 'if False:'),
-            ("1a does not read the header's temperature", 'if not nv or abs(float(nv.group(1)) - c["supply_v"]) > 1e-9 or not nt or abs(float(nt.group(1)) - c["temperature_c"]) > 1e-9:',
-             'if not nv or abs(float(nv.group(1)) - c["supply_v"]) > 1e-9:'),
-            ("1a does not read the header's supply", 'if not nv or abs(float(nv.group(1)) - c["supply_v"]) > 1e-9 or not nt or abs(float(nt.group(1)) - c["temperature_c"]) > 1e-9:',
-             'if not nt or abs(float(nt.group(1)) - c["temperature_c"]) > 1e-9:'),
+            ("1a does not read the header's temperature", 'if not nv or not within(float(nv.group(1)) - c["supply_v"], 1e-9) or not nt or not within(float(nt.group(1)) - c["temperature_c"], 1e-9):',
+             'if not nv or not within(float(nv.group(1)) - c["supply_v"], 1e-9):'),
+            ("1a does not read the header's supply", 'if not nv or not within(float(nv.group(1)) - c["supply_v"], 1e-9) or not nt or not within(float(nt.group(1)) - c["temperature_c"], 1e-9):',
+             'if not nt or not within(float(nt.group(1)) - c["temperature_c"], 1e-9):'),
             ("1a does not read the time unit", r'''if not re.search(r"time_unit\s*:\s*\"?1ns", heads) or not''', 'if False or not'),
             ("1a does not read the capacitance unit", r''' or not re.search(r"capacitive_load_unit''', r''' or False and re.search(r"capacitive_load_unit'''),
             ("1a does not check where a quoted lookup sits", 'bad += confirm_lookup_place(slow, r)', 'pass'),
@@ -276,10 +276,10 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             ("re_add does not compare the axis entries", 'if (a1[a], a1[a1i], a2[b], a2[b1]) != (h["x0"], h["x1"], h["y0"], h["y1"]):', 'if False:'),
             ("re_add does not compare the table entries", 'if (rows[a][b], rows[a][b1], rows[a1i][b], rows[a1i][b1]) != (h["f00"], h["f01"], h["f10"], h["f11"]):', 'if False:'),
             ("re_add does not look for a point outside its cell", 'if not (h["x0"] <= x <= h["x1"] and h["y0"] <= y <= h["y1"]):', 'if False:'),
-            ("re_add does not compare ps with ns", 'if abs(x * 1000.0 - r["input_transition_ps"]) > 1e-6 or abs(y * 1000.0 - r["load_ff"]) > 1e-6:', 'if False:'),
+            ("re_add does not compare ps with ns", 'if not (within(x * 1000.0 - r["input_transition_ps"], 1e-6) and within(y * 1000.0 - r["load_ff"], 1e-6)):', 'if False:'),
             ("re_add has no on-grid case", 'if on_grid:', 'if False:'),
-            ("1b does not check the mean of H1 and H2", 'if abs(0.5 * (h1 + h2) - fo["delay_ps"]) > 1e-6 * fo["delay_ps"]:', 'if False:'),
-            ("1b does not check the load", 'if abs(4 * k.a["pin_capacitance"]["value_pf"] - fo["load_pf"]) > 1e-9:', 'if False:'),
+            ("1b does not check the mean of H1 and H2", 'if not within(0.5 * (h1 + h2) - fo["delay_ps"], 1e-6 * fo["delay_ps"]):', 'if False:'),
+            ("1b does not check the load", 'if not within(4 * k.a["pin_capacitance"]["value_pf"] - fo["load_pf"], 1e-9):', 'if False:'),
             ("1b does not close the rising slew", 'for hid, key in (("H3", "rise_slew_ps"), ("H4", "fall_slew_ps")):', 'for hid, key in (("H4", "fall_slew_ps"),):'),
             ("1b does not close the falling slew", 'for hid, key in (("H3", "rise_slew_ps"), ("H4", "fall_slew_ps")):', 'for hid, key in (("H3", "rise_slew_ps"),):'),
     ):
@@ -300,11 +300,11 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
         return good == ["PASS"] and one == ["FAIL"] and two == ["FAIL"]
 
     for label, old, new in (
-            ("1c does not take the size of a lookup's difference", 'd = abs(pct(got, r["expected_ps"]))', 'd = pct(got, r["expected_ps"])'),
-            ("1c does not keep the worst lookup", 'if d > worst:', 'if False:'),
-            ("1c does not hold the lookups to the line", 'ok = worst <= line and abs(dd) <= line', 'ok = abs(dd) <= line'),
-            ("1c does not hold the gate delay to the line", 'ok = worst <= line and abs(dd) <= line', 'ok = worst <= line'),
-            ("1c holds the gate delay to the line on one side", 'ok = worst <= line and abs(dd) <= line', 'ok = worst <= line and dd <= line'),
+            ("1c compares the lookups on one side only", 'd = abs(pct(got, r["expected_ps"]))', 'd = max(pct(got, r["expected_ps"]), 0.0)'),
+            ("1c does not keep each lookup's difference", '            ds.append(d)\n', ''),
+            ("1c does not hold the lookups to the line", 'ok = all(within(d, line) for d in ds) and within(dd, line)', 'ok = within(dd, line)'),
+            ("1c does not hold the gate delay to the line", 'ok = all(within(d, line) for d in ds) and within(dd, line)', 'ok = all(within(d, line) for d in ds)'),
+            ("1c holds the gate delay to the line on one side", 'ok = all(within(d, line) for d in ds) and within(dd, line)', 'ok = all(within(d, line) for d in ds) and dd <= line'),
     ):
         brk(label, "own_reader_against_the_worksheet", old, new)
 
@@ -353,18 +353,18 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
     for label, old, new in (
             ("3a does not look at the number of lines of the copy", 'if len(new) != len(base) or changed != rows:', 'if changed != rows:'),
             ("3a does not look at how many lines changed", 'if len(new) != len(base) or changed != rows:', 'if len(new) != len(base):'),
-            ("3a does not look at the other tables", 'if abs(d) > line:\n                    bad.append("%s changed although its table was not touched" % hid)',
+            ("3a does not look at the other tables", 'if not within(d, line):\n                    bad.append("%s changed although its table was not touched" % hid)',
              'if False:\n                    bad.append("%s changed although its table was not touched" % hid)'),
             ("3a lets a tool that stops fall over the gate", 'bad.append("%s changed although its table was not touched" % hid)\n        except Exception as exc:',
              'bad.append("%s changed although its table was not touched" % hid)\n        except ZeroDivisionError as exc:'),
-            ("3b does not ask that the control discriminates", 'if abs(dn) < 1.0:', 'if False:'),
+            ("3b does not ask that the control discriminates", 'if not apart(dn, 1.0):', 'if False:'),
             ("3b lets a tool that stops fall over the gate", 'bad.append("%s reads wrong with the axes exchanged" % r["id"])\n        except Exception as exc:',
              'bad.append("%s reads wrong with the axes exchanged" % r["id"])\n        except ZeroDivisionError as exc:'),
     ):
         brk(label, "controls_judge_their_own_copies", old, new)
 
     brk("3b does not hold the exchanged copy's figures to the line", "controls_judge_their_own_copies",
-        'if abs(d) > line:\n                    bad.append("%s reads wrong with the axes exchanged" % r["id"])',
+        'if not within(d, line):\n                    bad.append("%s reads wrong with the axes exchanged" % r["id"])',
         'if False:\n                    bad.append("%s reads wrong with the axes exchanged" % r["id"])')
     brk("3b cannot say that a reader in file order finds the point outside the table", "controls_judge_their_own_copies",
         'if naive is None:\n            how = "would find the point outside the table"', 'if False:\n            how = "would find the point outside the table"')
@@ -381,7 +381,7 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
 
     # the pin capacitance line of 1d and a tool that stops, through the scenarios the first set has
     brk("1d compares the inverter's pin capacitance on one side only", "lookup_both_sides",
-        '\n        say("PASS" if abs(d) <= line else "FAIL", "1d", "%s pin capacitance of', '\n        say("PASS" if d <= line else "FAIL", "1d", "%s pin capacitance of')
+        '\n        say("PASS" if within(d, line) else "FAIL", "1d", "%s pin capacitance of', '\n        say("PASS" if d <= line else "FAIL", "1d", "%s pin capacitance of')
     brk("1d lets a tool that stops on a lookup fall over the gate", "tool_cannot_speak",
         'except Exception as exc:     # a tool that stops is a failure of this lookup, named', 'except ZeroDivisionError as exc:')
     brk("1d lets a tool that stops on the pin capacitance fall over the gate", "tool_cannot_speak",

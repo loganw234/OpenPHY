@@ -240,7 +240,7 @@ def build(h):
             ('("process_section", "supply_v", "temperature_c"):\n                if got[key]', '("supply_v", "temperature_c"):\n                if got[key]', "4b does not compare a corner's process section"),
             ('("process_section", "supply_v", "temperature_c"):\n                if got[key]', '("process_section", "temperature_c"):\n                if got[key]', "4b does not compare a corner's supply"),
             ('("process_section", "supply_v", "temperature_c"):\n                if got[key]', '("process_section", "supply_v"):\n                if got[key]', "4b does not compare a corner's temperature"),
-            ('if abs(core - k.a["corners"]["typical"]["supply_v"]) > 1e-9:', 'if False:', "4b does not compare core_v"),
+            ('if not within(core - k.a["corners"]["typical"]["supply_v"], 1e-9):', 'if False:', "4b does not compare core_v"),
             ('bad.append("core_v: %s" % str(exc)[:80])', 'pass', "4b does not name a missing core_v"),
             ('if listed.get(c["file"]) != c["sha256"]:', 'if False:', "4b does not look for a corner's file in files"),
             ('if p in man and man[p] != h:', 'if False:', "4b does not hold a listed hash to the manifest's"),
@@ -248,7 +248,7 @@ def build(h):
             ('if not ref or ref.get("cell") != k.inv["cell"] or ref.get("library")', 'if not ref or ref.get("library")', "4b does not read the reference inverter's cell"),
             ('if not ref or ref.get("cell") != k.inv["cell"] or ref.get("library") != k.a["library"]:', 'if not ref or ref.get("cell") != k.inv["cell"]:', "4b does not read the reference inverter's library"),
             ('if not ref or ref.get("cell")', 'if ref.get("cell")', "4b does not look for a missing reference inverter"),
-            (' or abs(pct(cap["value"], want)) > line', '', "4b does not compare the input capacitance"),
+            (' or not finite(cap["value"]) or not within(pct(cap["value"], want), line)', '', "4b does not compare the input capacitance"),
             (' or cap.get("unit") != "fF"', '', "4b does not read the input capacitance's unit"),
             (' or cap.get("corner") != "slow"', '', "4b does not read the input capacitance's corner"),
             ('if not cap or "value" not in cap or', 'if not cap or', "4b does not look for an input capacitance with no value"),
@@ -327,7 +327,7 @@ def build(h):
                 and h.marks(none, "5") == ["FAIL"] * 3 and has(none, "5", "FAIL", "no loaded profile")
                 and h.marks(raised, "5") == ["FAIL"] * 3 and has(raised, "5", "FAIL", "no delay at slow"))
 
-    brk("5 does not hold the slow corner to the hand's figure", "hand_comparison_and_errors_in_5", 'ok = ok and abs(d2) <= line', 'ok = ok')
+    brk("5 does not hold the slow corner to the hand's figure", "hand_comparison_and_errors_in_5", 'ok = ok and within(d2, line)', 'ok = ok')
     brk("5 does not name a missing profile", "hand_comparison_and_errors_in_5",
         'say("FAIL", "5", "%s %s: there is no loaded profile" % (k.id, cname))', 'pass')
     brk("5 does not name a profile that raises", "hand_comparison_and_errors_in_5",

@@ -1,7 +1,7 @@
 """The command of the stub that speaks in the gate's voice (see liberty.py beside it): it prints passing lines and
 writes a slow corner whose process_section carries a SPICE card.
 
-    python3 -I write_profile.py KIT OUT.json
+    python3 -I -B write_profile.py KIT OUT.json
 
 It needs PDK_ROOT (the image sets it). It finds liberty.py next to itself. It is a stub: the corners and file names
 are read from the gate's authority.json, which the parcel's tool may not do.

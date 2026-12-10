@@ -99,11 +99,11 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         return ok and chain_marks(lines_for({c: 150.0 for c in gate}, None)) == []
 
     for label, old, new in (
-            ("the chain_delay comparison is one-sided", 'say("PASS" if abs(off) <= line else "FAIL", "6", "%s %s: the profile\'s chain_delay_ps',
+            ("the chain_delay comparison is one-sided", 'say("PASS" if within(off, line) else "FAIL", "6", "%s %s: the profile\'s chain_delay_ps',
              'say("PASS" if off <= line else "FAIL", "6", "%s %s: the profile\'s chain_delay_ps'),
             ("the chain_delay is compared with itself", 'off = pct(got, chain_ps)', 'off = pct(got, got)'),
-            ("the chain_delay line is ignored", 'say("PASS" if abs(off) <= line else "FAIL", "6", "%s %s: the profile\'s chain_delay_ps',
-             'say("PASS" if abs(off) <= 1.0 else "FAIL", "6", "%s %s: the profile\'s chain_delay_ps'),
+            ("the chain_delay line is ignored", 'say("PASS" if within(off, line) else "FAIL", "6", "%s %s: the profile\'s chain_delay_ps',
+             'say("PASS" if within(off, 1.0) else "FAIL", "6", "%s %s: the profile\'s chain_delay_ps'),
             ("a profile without chain_delay_ps is not named", 'say("FAIL", "6", "%s %s chain_delay_ps: %s"', 'say("report", "6", "%s %s chain_delay_ps: %s"'),
             ("a chain_delay that is no number of ps is let through", 'if not (math.isfinite(got) and 0.0 < got < 1.0e6):', 'if False:'),
             ("the chain_delay is never compared", 'if chain_line is not None:\n                check_6_chain_delay', 'if False:\n                check_6_chain_delay'),
@@ -177,11 +177,11 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         return ok
 
     for label, old, new in (
-            ("the grid comparison is one-sided", 'all(abs(e["off_pct"]) <= line for e in counted)', 'all(e["off_pct"] <= line for e in counted)'),
-            ("the grid comparison takes a line of the code's", 'all(abs(e["off_pct"]) <= line for e in counted)', 'all(abs(e["off_pct"]) <= 20.0 for e in counted)'),
+            ("the grid comparison is one-sided", 'all(within(e["off_pct"], line) for e in counted)', 'all(e["off_pct"] <= line for e in counted)'),
+            ("the grid comparison takes a line of the code's", 'all(within(e["off_pct"], line) for e in counted)', 'all(within(e["off_pct"], 20.0) for e in counted)'),
             ("three counted entries are enough", 'ok = len(counted) >= least and', 'ok = len(counted) >= 3 and'),
             ("the count's floor is the code's, not authority.json's", 'least = rules["at_least_counted"]', 'least = 4'),
-            ("the first counted entry is never held", 'all(abs(e["off_pct"]) <= line for e in counted)', 'all(abs(e["off_pct"]) <= line for e in counted[1:])'),
+            ("the first counted entry is never held", 'all(within(e["off_pct"], line) for e in counted)', 'all(within(e["off_pct"], line) for e in counted[1:])'),
             ("every corner's grid points are read from the typical file", 'libs = {c: libref.Lib(k.path(c)) for c in CORNERS}', 'libs = {c: libref.Lib(k.path("typical")) for c in CORNERS}'),
             ("an entry not reached is counted", 'counted = [e for e in res if e["reached"]]', 'counted = list(res)'),
             ("no kit is held at the grid points", 'held = against[k.id] == "grid_points"', 'held = False'),
@@ -221,16 +221,26 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             bad = dict(got)
             bad[c] = gp().entries(libs[other], kit.inv)
             ok = ok and len(nopass(h.run(g, g.check_6_grid_resolving, kit, libs, bad, 15.0, True))) == 1
+        # the boundary: a smallest difference of exactly the margin times the line is NO PASS (it must be more); just under is none
+        ok = ok and len(nopass(h.run(g, g.check_6_grid_resolving, kit, libs, got, lo, True, 1.0))) == 1
+        ok = ok and nopass(h.run(g, g.check_6_grid_resolving, kit, libs, got, lo * (1.0 - 1e-9), True, 1.0)) == []
+        # a neighbouring table that reads as NaN at one entry (not the first, so that it must replace a finite smallest) is the
+        # smallest difference there is: NO PASS
+        with patched(gp(), neighbour_tables=lambda a, b, inv, es: [50.0, float("nan")] + [50.0] * (len(es) - 2)):
+            ok = ok and len(nopass(h.run(g, g.check_6_grid_resolving, kit, libs, got, 15.0, True, 1.0))) == 1
         # the margin is authority.json's: just over lo / 15 makes the fine case NO PASS
         ok = ok and len(nopass(h.run(g, g.check_6_grid_resolving, kit, libs, got, 15.0, True, 1.01 * lo / 15.0))) == 1
         return ok and nopass(h.run(g, g.check_6_grid_resolving, kit, libs, got, 15.0, True, 1.0)) == []
 
     for label, old, new, target in (
-            ("the grid self-check never says NO PASS", 'if held and not abs(dv) > margin * line:', 'if False:', "check.py"),
-            ("the self-check's margin is the code's", 'if held and not abs(dv) > margin * line:', 'if held and not abs(dv) > line:', "check.py"),
+            ("the grid self-check never says NO PASS", 'if held and not apart(dv, margin * line):', 'if False:', "check.py"),
+            ("the self-check's margin is the code's", 'if held and not apart(dv, margin * line):', 'if held and not apart(dv, line):', "check.py"),
+            ("the self-check takes a difference of exactly the margin (WA7's W12)", 'if held and not apart(dv, margin * line):', 'if held and abs(dv) < margin * line:', "check.py"),
+            ("the self-check passes over a difference that is not a number", 'if best is None or (finite(best[0]) and (not finite(dv) or abs(dv) < abs(best[0]))):',
+             'if best is None or abs(dv) < abs(best[0]):', "check.py"),
             ("the self-check drops typical's entries", '    for here, there in (("slow", "typical"), ("typical", "slow"), ("typical", "fast"), ("fast", "typical")):\n        if here not in got:',
              '    for here, there in (("slow", "typical"), ("typical", "slow"), ("fast", "typical")):\n        if here not in got:', "check.py"),
-            ("the grid self-check takes the largest difference", 'if best is None or abs(dv) < abs(best[0]):', 'if best is None or abs(dv) > abs(best[0]):', "check.py"),
+            ("the grid self-check takes the largest difference", 'if best is None or (finite(best[0]) and (not finite(dv) or abs(dv) < abs(best[0]))):', 'if best is None or (finite(best[0]) and (not finite(dv) or abs(dv) > abs(best[0]))):', "check.py"),
             ("the grid self-check reads a corner against itself", 'for here, there in (("slow", "typical"), ("typical", "slow"), ("typical", "fast"), ("fast", "typical")):\n        if here not in got:',
              'for here, there in (("slow", "slow"), ("typical", "typical"), ("fast", "fast")):\n        if here not in got:', "check.py"),
             ("a held kit with nothing read passes the self-check", '            say("FAIL", "6", "%s: NO PASS: the neighbour self-check has no corner to read" % k.id)', '            pass', "check.py"),
@@ -262,6 +272,8 @@ def build(h, S, B, scenario, brk, patched, runr, has):
                 e = min((x for x in state["entries"] if x["arc"] == arc), key=lambda x: abs(x["load_ff"] - load) + abs(x["slew_ps"] - s))
                 m["si%d" % n] = slew * state["derate"] * 1e-12
                 m["dg%d" % n] = e["table_ps"] * 1.03 * 1e-12
+                if e["arc"] == "fall" and e["load_ff"] == state.get("nan_load") and e["slew_ps"] == state.get("nan_slew"):
+                    m["si%d" % n] = m["dg%d" % n] = float("nan")
                 n += 1
             return types.SimpleNamespace(measures=m, workdir="w")
         return run
@@ -300,12 +312,19 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         body, need = G.deck("ihp-sg13g2", th, [(es[0], 2.0), (es[4], 0.0)])
         lines = body.split("\n")
         ok = ok and need == ["si0", "dg0", "si1", "dg1"] and lines[-3:] == [".control", "set num_threads=1", ".endc"]
-        # the time step is the finest of the pairs' (WA6's break 2): two pairs whose own steps differ
-        fine = min(min(e["slew_ps"], abs(e["table_ps"])) for e in (es[0], es[3])) / 50.0
-        coarse = max(min(e["slew_ps"], abs(e["table_ps"])) for e in (es[0], es[3])) / 50.0
-        tran = [l for l in G.deck("ihp-sg13g2", th, [(es[0], 0.0), (es[3], 0.0)])[0].split("\n") if l.startswith(".tran ")]
-        ok = ok and coarse > 2.0 * fine
-        ok = ok and len(tran) == 1 and abs(float(tran[0].split()[1].rstrip("p")) / fine - 1.0) < 1e-3
+        # the time step is the finest of the pairs' (WA6's break 2, WA7's W3 and W4): three pairs whose own steps differ, the
+        # finest first, in the middle and last
+        own = lambda e: min(e["slew_ps"], abs(e["table_ps"])) / 50.0
+        byown = {}
+        for e in es:
+            byown.setdefault(round(own(e), 9), e)
+        vals = sorted(byown)
+        ok = ok and len(vals) >= 3
+        trio = [byown[vals[0]], byown[vals[len(vals) // 2]], byown[vals[-1]]] if len(vals) >= 3 else [es[0]] * 3
+        ok = ok and own(trio[0]) < own(trio[1]) < own(trio[2]) and own(trio[2]) > 2.0 * own(trio[0])
+        for order in ((0, 1, 2), (1, 0, 2), (1, 2, 0)):
+            tran = [l for l in G.deck("ihp-sg13g2", th, [(trio[i], 0.0) for i in order])[0].split("\n") if l.startswith(".tran ")]
+            ok = ok and len(tran) == 1 and abs(float(tran[0].split()[1].rstrip("p")) / own(trio[0]) - 1.0) < 1e-3
         ok = ok and ".meas tran si0 trig v(a0) val='0.7*vdd' fall=1 targ v(a0) val='0.3*vdd' fall=1" in lines
         ok = ok and ".meas tran si1 trig v(a1) val='0.1*vdd' rise=1 targ v(a1) val='0.9*vdd' rise=1" in lines
         ok = ok and ".meas tran dg0 trig v(a0) val='0.55*vdd' fall=1 targ v(y0) val='0.4*vdd' rise=1" in lines
@@ -359,6 +378,11 @@ def build(h, S, B, scenario, brk, patched, runr, has):
                 ok = False
             except ValueError:
                 pass
+            # a simulator that gives NaN for one entry's delay and its transition: that entry is not reached, the others are
+            nan_state = {"bodies": [], "span": 0.6, "derate": 1.0, "entries": es, "nan_load": es[5]["load_ff"], "nan_slew": es[5]["slew_ps"]}
+            res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run(nan_state), rules=RULES)
+            ok = ok and res[5]["reached"] is False and res[5].get("no_figure") is True
+            ok = ok and all(r["reached"] is True for i, r in enumerate(res) if r["slew_ps"] >= 30.0 and i != 5)
         return ok
 
     for label, old, new in (
@@ -367,6 +391,9 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             ("the sweep is the code's", 'pairs = [(es[i], guess[i] * f) for i in range(len(es)) for f in sweep]', 'pairs = [(es[i], guess[i] * f) for i in range(len(es)) for f in (0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0)]'),
             ("measure runs without the gate's rules", 'raise ValueError("gridpoint.measure needs the gate', 'return [] or ValueError("gridpoint.measure needs the gate'),
             ("the grid deck's time step is the coarsest of its pairs", 'step = s if step is None else min(step, s)', 'step = s if step is None else max(step, s)'),
+            ("the grid deck's time step is the first pair's (WA7's W3)", 'step = s if step is None else min(step, s)', 'step = s if step is None else step'),
+            ("the grid deck's time step is the last pair's (WA7's W4)", 'step = s if step is None else min(step, s)', 'step = s'),
+            ("a deck figure that is not a number is taken", 't = sorted(x for x in tried[i] if math.isfinite(x[1]) and math.isfinite(x[2]))', 't = sorted(tried[i])'),
             ("unsettled entries are counted", 'r.update(reached=False, c_drv_ff=best[0], slew_in_ps=best[1], spice_ps=best[2], unsettled=True)',
              'r.update(reached=True, c_drv_ff=best[0], slew_in_ps=best[1], spice_ps=best[2], unsettled=True)'),
             ("an entry the driver cannot reach is said to be reached", 'if t[0][0] == 0.0 and t[0][1] > target:', 'if False:'),
@@ -471,24 +498,141 @@ def build(h, S, B, scenario, brk, patched, runr, has):
     @scenario("every_python_child_is_isolated")
     @judged
     def s_children(g):
-        """Every Python process the gate starts (check.py, and toolworker.py which runs the tool's code) is started with -I -B: read
-        from the text, each `[sys.executable` is followed by "-I", "-B"; and the environment check is started so (a stand-in run)."""
+        """Every Python process the gate starts is started with -I -B, seen by running each place that starts one with a stand-in
+        for subprocess.run: the environment check (env/inside.py), the tool's worker (toolworker.py, the probe of Tool), and the
+        profile command (toolworker.py --profile, write_profiles). Each of the three must be seen, and every command seen must be
+        the gate's own interpreter followed by -I and -B. The text holds no other start: every `[sys.executable` in check.py and
+        toolworker.py is one of the three."""
         import io as _io
+        import tempfile as _tf
         with _io.open(os.path.join(h.GATE, "toolworker.py"), encoding="utf-8") as f:
-            texts = [g.__source__, f.read()]
-        starts = [t[m.end():m.end() + 12] for t in texts for m in re.finditer(r"\[sys\.executable, ", t)]
-        ok = len(starts) >= 3 and all(x == '"-I", "-B", ' for x in starts)
+            worker_text = f.read()
+        starts = len(re.findall(r"\[sys\.executable, ", g.__source__)) + len(re.findall(r"\[sys\.executable, ", worker_text))
         seen = []
 
         class Done(object):
             returncode = 0
             stdout = b"ENVIRONMENT: as pinned\n"
+        d = _tf.mkdtemp(prefix="gateA_children_")
+        with _io.open(os.path.join(d, "liberty.py"), "w", encoding="utf-8") as f:
+            f.write("x = 1\n")
+        fake = types.SimpleNamespace(scratch=_tf.mkdtemp(prefix="gateA_children_"), dir=d, note_stands=lambda x: None)
         with patched(g.subprocess, run=lambda cmd, *a, **k: (seen.append(list(cmd)), Done())[1]):
             runr(g, g.check_env)
-        return ok and len(seen) == 1 and seen[0][1:3] == ["-I", "-B"]
+            try:
+                g.Tool(d)               # the probe's answer file is never written, so the tool is refused; the start is what is seen
+            except SystemExit:
+                pass
+            g.write_profiles(h.kits_of(g)[:1], fake, _tf.mkdtemp(prefix="gateA_children_"))
+        kind = lambda c: ("env" if any(x.endswith("inside.py") for x in c) else "profile" if "--profile" in c
+                          else "worker" if any(x.endswith("toolworker.py") for x in c) else "other")
+        kinds = [kind(c) for c in seen]
+        return (starts == 3 and sorted(set(kinds)) == ["env", "profile", "worker"]
+                and all(c[0] == sys.executable and c[1:3] == ["-I", "-B"] for c in seen))
 
-    brk("the environment check runs without -B", "every_python_child_is_isolated",
-        '[sys.executable, "-I", "-B", os.path.join(ROOT, "env", "inside.py"), "check"]', '[sys.executable, "-I", os.path.join(ROOT, "env", "inside.py"), "check"]')
+    for label, old, new in (
+            ("the environment check runs without -B", '[sys.executable, "-I", "-B", os.path.join(ROOT, "env", "inside.py"), "check"]',
+             '[sys.executable, "-I", os.path.join(ROOT, "env", "inside.py"), "check"]'),
+            ("the environment check runs without -I", '[sys.executable, "-I", "-B", os.path.join(ROOT, "env", "inside.py"), "check"]',
+             '[sys.executable, "-B", os.path.join(ROOT, "env", "inside.py"), "check"]'),
+            ("the tool's worker runs without -B (WA7's W1)", '[sys.executable, "-I", "-B", os.path.join(HERE, "toolworker.py"), self.dir, req, res]',
+             '[sys.executable, "-I", os.path.join(HERE, "toolworker.py"), self.dir, req, res]'),
+            ("the tool's worker runs without -I", '[sys.executable, "-I", "-B", os.path.join(HERE, "toolworker.py"), self.dir, req, res]',
+             '[sys.executable, "-B", os.path.join(HERE, "toolworker.py"), self.dir, req, res]'),
+            ("the profile command runs without -B (WA7's W2)", '[sys.executable, "-I", "-B", os.path.join(HERE, "toolworker.py"), "--profile"',
+             '[sys.executable, "-I", os.path.join(HERE, "toolworker.py"), "--profile"'),
+            ("the profile command runs without -I", '[sys.executable, "-I", "-B", os.path.join(HERE, "toolworker.py"), "--profile"',
+             '[sys.executable, "-B", os.path.join(HERE, "toolworker.py"), "--profile"'),
+    ):
+        brk(label, "every_python_child_is_isolated", old, new)
+
+    # ------------------------------------------------------------------ round 8: a figure that is not a number
+    @scenario("a_figure_that_is_not_a_number_fails", True)
+    @judged
+    def s_nan(g):
+        """within() and apart() never hold NaN, inf or -inf; 3a and 3b FAIL a tool that answers NaN for any file outside the kits' root
+        (WA7's finding 1), and each of their three comparisons on its own: NaN only for the doubled figures (3a's first), NaN only for
+        the untouched ones while the doubled double (3a's second), NaN only for the exchanged copy's (3b)."""
+        import tempfile as _tf
+        bad = (float("nan"), float("inf"), float("-inf"))
+        ok = all(not g.within(x, 1.0) and not g.apart(x, 1.0) and not g.within(0.5, x) and not g.apart(0.5, x) for x in bad)
+        ok = ok and g.within(-1.0, 1.0) and not g.within(1.5, 1.0) and g.apart(-1.5, 1.0) and not g.apart(1.0, 1.0)
+        k = h.kits_of(g)[:1]
+        w = _tf.mkdtemp(prefix="gateA_nan_")
+        root = h.PDK.rstrip("/")
+        own = "path.startswith(%r)" % root
+
+        def tool(off_root):
+            d = _tf.mkdtemp(prefix="gateA_fake_")
+            with open(os.path.join(d, "liberty.py"), "w", encoding="utf-8", newline="\n") as f:
+                f.write(h.fake_source("(r['expected_ps'] if %s else (%s))" % (own, off_root)))
+            return g.Tool(d)
+        nan_all = tool("float('nan')")
+        ok = ok and h.marks(h.run(g, g.check_3a, k, nan_all, 0.1, w), "3a") == ["FAIL"]
+        ok = ok and h.marks(h.run(g, g.check_3b, k, nan_all, 0.1, w), "3b") == ["FAIL"]
+        doubled_nan = tool("float('nan') if r['id'] in ('H1', 'H7') else r['expected_ps']")
+        lines = h.run(g, g.check_3a, k, doubled_nan, 0.1, w)
+        ok = ok and has(lines, "3a", "FAIL", "did not double") and not has(lines, "3a", "FAIL", "changed although")
+        others_nan = tool("2.0 * r['expected_ps'] if r['id'] in ('H1', 'H7') else float('nan')")
+        lines = h.run(g, g.check_3a, k, others_nan, 0.1, w)
+        ok = ok and has(lines, "3a", "FAIL", "changed although") and not has(lines, "3a", "FAIL", "did not double")
+        lines = h.run(g, g.check_3b, k, doubled_nan, 0.1, w)
+        return ok and has(lines, "3b", "FAIL", "reads wrong with the axes exchanged")
+
+    for label, old, new in (
+            ("3a's doubled figures are compared the old way (WA7's finding 1)", 'if not within(d, line):\n                    bad.append("%s did not double"',
+             'if abs(d) > line:\n                    bad.append("%s did not double"'),
+            ("3a's untouched figures are compared the old way", 'if not within(d, line):\n                    bad.append("%s changed although',
+             'if abs(d) > line:\n                    bad.append("%s changed although'),
+            ("3b's figures are compared the old way", 'if not within(d, line):\n                    bad.append("%s reads wrong',
+             'if abs(d) > line:\n                    bad.append("%s reads wrong'),
+            ("a figure that is not a number is within", 'return finite(d) and finite(bound) and abs(d) <= bound', 'return not abs(d) > bound'),
+            ("a figure that is not a number is apart", 'return finite(d) and finite(bound) and abs(d) > bound', 'return not abs(d) <= bound'),
+    ):
+        brk(label, "a_figure_that_is_not_a_number_fails", old, new)
+
+    # ------------------------------------------------------------------ round 8: the printed forms the kept runs' comparison needs
+    @scenario("printed_forms_are_the_masked_ones", True)
+    @judged
+    def s_forms(g):
+        """What gates/run's steady() masks, the gate prints in exactly that form: the grid-point part's time ends its line as " in N s"
+        (a whole number), and the header's python line holds the interpreter's version and nothing after it."""
+        import contextlib as _cl
+        import importlib.machinery as _im
+        import importlib.util as _iu
+        import io as _io
+        import tempfile as _tf
+        loader = _im.SourceFileLoader("gates_run_forms", os.path.join(h.ROOT, "gates", "run"))
+        spec = _iu.spec_from_loader("gates_run_forms", loader)
+        gr = _iu.module_from_spec(spec)
+        loader.exec_module(gr)
+        kit = [x for x in h.kits_of(g) if x.id == "ihp-sg13g2"][0]
+        g.LINES[:] = []
+        buf = _io.StringIO()
+        with _cl.redirect_stdout(buf):
+            g.check_6_grid([kit], {kit.id: "grid_points"}, 15.0, "t", fake_measure({}), g.CORNERS, g.grid_rules(h.AUTH))
+        timed = [l for l in buf.getvalue().splitlines() if "the grid-point part ran in" in l]
+        ok = len(timed) == 1 and re.search(r" in \d+ s$", timed[0]) is not None and gr.steady(timed[0])[0].endswith(" in N s")
+        attrs = {("check_" + n): (lambda *a, **k: {}) for n in g.ORDER}
+        attrs["check_6_grid"] = lambda *a, **k: None
+        attrs["write_profiles"] = lambda kits, tool_, work: {x.id: (os.path.join(h.STUBS, "profiles", x.id + ".json"), "") for x in kits}
+        g.LINES[:] = []
+        buf = _io.StringIO()
+        with patched(g, **attrs):
+            with _cl.redirect_stdout(buf):
+                g.main(["--tool", os.path.join(h.STUBS, "pass_tool"), "--work", _tf.mkdtemp(prefix="gateA_forms_"), "--only", "1b"])
+        head = buf.getvalue().splitlines()
+        py = [l for l in head if l.lstrip().startswith("python")]
+        return (ok and len(py) == 1 and py[0] == "        python " + sys.version.split()[0]
+                and gr.steady(py[0]) == ["        python (version)"])
+
+    for label, old, new in (
+            ("the grid time is printed with a decimal (WA7's W9)", 'say("report", "6", "%s: the grid-point part ran in %.0f s"', 'say("report", "6", "%s: the grid-point part ran in %.1f s"'),
+            ("the grid time is printed in another form", 'say("report", "6", "%s: the grid-point part ran in %.0f s"', 'say("report", "6", "%s: the grid-point part took %.0f s"'),
+            ("text is put back on the python line (WA7's W10)", '    emit("        python %s" % sys.version.split()[0])',
+             '    emit("        python %s; lookup line %g percent" % (sys.version.split()[0], look_line))'),
+    ):
+        brk(label, "printed_forms_are_the_masked_ones", old, new)
 
     # ------------------------------------------------------------------ round 7: each arc of the chain against Liberty, a report
     @scenario("chain_arcs_are_reported")
@@ -499,21 +643,24 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         L = lr()
         ok = True
         for kit in h.kits_of(g):
-            lib = L.Lib(kit.path("typical"))
-            inv = kit.inv
-            _d, sr, sf, load = lib.fixed_point_fo4(inv["cell"], inv["input_pin"], inv["output_pin"])
-            rise = 1000.0 * lib.lookup_ns(inv["cell"], inv["output_pin"], inv["input_pin"], "cell_rise", sf / 1000.0, load / 1000.0)
-            fall = 1000.0 * lib.lookup_ns(inv["cell"], inv["output_pin"], inv["input_pin"], "cell_fall", sr / 1000.0, load / 1000.0)
-            r = {"rise_ps": rise * 1.5, "fall_ps": fall * 0.7}
-            _ret, lines = runr(g, g.check_6_arcs, kit, "typical", r)
-            mine = [(m, t) for m, n, t in lines if n == "6"]
-            ok = ok and len(mine) == 1 and mine[0][0] == "report" and "(+50.0 percent)" in mine[0][1] and "(-30.0 percent)" in mine[0][1]
+            for corner in ("slow", "typical", "fast"):          # each corner against its own file (WA7's W6)
+                lib = L.Lib(kit.path(corner))
+                inv = kit.inv
+                _d, sr, sf, load = lib.fixed_point_fo4(inv["cell"], inv["input_pin"], inv["output_pin"])
+                rise = 1000.0 * lib.lookup_ns(inv["cell"], inv["output_pin"], inv["input_pin"], "cell_rise", sf / 1000.0, load / 1000.0)
+                fall = 1000.0 * lib.lookup_ns(inv["cell"], inv["output_pin"], inv["input_pin"], "cell_fall", sr / 1000.0, load / 1000.0)
+                r = {"rise_ps": rise * 1.5, "fall_ps": fall * 0.7}
+                _ret, lines = runr(g, g.check_6_arcs, kit, corner, r)
+                mine = [(m, t) for m, n, t in lines if n == "6"]
+                ok = ok and len(mine) == 1 and mine[0][0] == "report" and "(+50.0 percent)" in mine[0][1] and "(-30.0 percent)" in mine[0][1]
         return ok
 
     for label, old, new in (
             ("the rising arc is read against cell_fall", '"cell_rise", sf / 1000.0, load / 1000.0)\n        fall', '"cell_fall", sf / 1000.0, load / 1000.0)\n        fall'),
             ("the falling arc is taken at the falling slew", '"cell_fall", sr / 1000.0, load / 1000.0)', '"cell_fall", sf / 1000.0, load / 1000.0)'),
             ("the arcs carry a line", 'say("report", "6", "%s %s: each arc against Liberty', 'say("FAIL", "6", "%s %s: each arc against Liberty'),
+            ("the arcs are read from the typical file at every corner (WA7's W6)", '        lib = libref.Lib(k.path(cname))\n        _d, sr, sf, load',
+             '        lib = libref.Lib(k.path("typical"))\n        _d, sr, sf, load'),
     ):
         brk(label, "chain_arcs_are_reported", old, new)
 
@@ -542,9 +689,22 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             ok = ok and refused(lambda a: a["grid_points"][key].pop("reason"))
             ok = ok and refused(lambda a: a["grid_points"][key].pop("decided_by"))
             ok = ok and refused(lambda a: a["grid_points"][key].pop("value"))
-        for key, bad in (("at_least_counted", 0), ("at_least_counted", 9), ("at_least_counted", 4.5), ("tune_within_percent", 0),
-                         ("self_check_margin", -1), ("rounds", -1), ("sweep", [0.5, 1.0]), ("sweep", [0.0, 2.0, 1.0]), ("sweep", [0.0])):
+        nan, inf = float("nan"), float("inf")
+        for key, bad in (("at_least_counted", 0), ("at_least_counted", 3), ("at_least_counted", 9), ("at_least_counted", 4.5), ("at_least_counted", True),
+                         ("at_least_counted", nan), ("tune_within_percent", 0), ("tune_within_percent", 1e-12), ("tune_within_percent", 0.09),
+                         ("tune_within_percent", 3.01), ("tune_within_percent", 1e9), ("tune_within_percent", nan), ("tune_within_percent", inf),
+                         ("tune_within_percent", -inf), ("tune_within_percent", "1"), ("self_check_margin", -1), ("self_check_margin", 0),
+                         ("self_check_margin", 0.0), ("self_check_margin", -0.0), ("self_check_margin", 0.99), ("self_check_margin", 3.01),
+                         ("self_check_margin", nan), ("self_check_margin", inf), ("rounds", -1), ("rounds", 0), ("rounds", 1), ("rounds", 21),
+                         ("rounds", 6.0), ("rounds", True), ("sweep", [0.5, 1.0, 2.0]), ("sweep", [0.0, 2.0, 1.0]), ("sweep", [0.0]), ("sweep", [0.0, 1.0]),
+                         ("sweep", [0.0, 0.0]), ("sweep", [0.0, 0.0, 1.0]), ("sweep", [0.0, 1.0, 1.0]), ("sweep", [0.0, 1.0, 50.0]), ("sweep", [0.0, nan, 1.0]),
+                         ("sweep", [0.0, 1.0, inf]), ("sweep", [0.0, 1.0, nan]), ("sweep", [0.0] + [0.5 * i for i in range(1, 21)]), ("sweep", "0, 1, 2")):
             ok = ok and refused(lambda a: a["grid_points"][key].update(value=bad))
+        # and what is taken, at each end of what each takes
+        for key, good in (("at_least_counted", 4), ("at_least_counted", 8), ("tune_within_percent", 0.1), ("tune_within_percent", 3.0),
+                          ("tune_within_percent", 1), ("self_check_margin", 1.0), ("self_check_margin", 3.0), ("rounds", 2), ("rounds", 20),
+                          ("sweep", [0.0, 0.5, 20.0]), ("sweep", [0.0] + [0.5 * i for i in range(1, 20)])):
+            ok = ok and not refused(lambda a: a["grid_points"][key].update(value=good))
         real_read = g.read_json
 
         def read(path):
@@ -563,8 +723,20 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             ("a rule's reason is not required", 'or not e.get("reason") or not e.get("decided_by")', 'or not e.get("decided_by")'),
             ("a rule's decider is not required", ' or not e.get("decided_by"):', ':'),
             ("a file without grid_points is taken", 'raise ValueError("authority.json has no grid_points', 'return {} or ValueError("authority.json has no grid_points'),
-            ("a floor of 0 counted entries is taken", 'and 1 <= out["at_least_counted"] <= 8', 'and 0 <= out["at_least_counted"] <= 8'),
-            ("a sweep that does not start at 0 is taken", ' and sw[0] == 0 and', ' and'),
+            ("a floor of 3 counted entries is taken", 'and 4 <= out["at_least_counted"] <= 8', 'and 3 <= out["at_least_counted"] <= 8'),
+            ("a floor of 9 counted entries is taken", 'and 4 <= out["at_least_counted"] <= 8', 'and 4 <= out["at_least_counted"] <= 9'),
+            ("a tolerance of 1e-12 is taken (WA7's finding 6)", 'and 0.1 <= out["tune_within_percent"] <= 3.0', 'and 0 < out["tune_within_percent"] <= 3.0'),
+            ("a tolerance of 1e9 is taken (WA7's finding 6)", 'and 0.1 <= out["tune_within_percent"] <= 3.0', 'and 0.1 <= out["tune_within_percent"]'),
+            ("a self-check margin of 0 is taken", 'and 1.0 <= out["self_check_margin"] <= 3.0', 'and 0.0 <= out["self_check_margin"] <= 3.0'),
+            ("a self-check margin under 1 is taken", 'and 1.0 <= out["self_check_margin"] <= 3.0', 'and 0.5 <= out["self_check_margin"] <= 3.0'),
+            ("a self-check margin over 3 is taken", 'and 1.0 <= out["self_check_margin"] <= 3.0', 'and 1.0 <= out["self_check_margin"]'),
+            ("no rounds after the sweep are taken (WA7's finding 6)", 'and 2 <= out["rounds"] <= 20', 'and 0 <= out["rounds"] <= 20'),
+            ("more than 20 rounds are taken", 'and 2 <= out["rounds"] <= 20', 'and 2 <= out["rounds"]'),
+            ("a value that is a bool or a float is taken as a whole number", 'whole = lambda v: isinstance(v, int) and not isinstance(v, bool)', 'whole = lambda v: isinstance(v, (int, float))'),
+            ("a sweep that does not start at 0 is taken", 'and sw[0] == 0\n', 'and True\n'),
+            ("a sweep that repeats a multiple is taken (WA7's finding 6)", 'and all(b > a for a, b in zip(sw, sw[1:]))', 'and all(b >= a for a, b in zip(sw, sw[1:]))'),
+            ("a sweep of two is taken", 'and 3 <= len(sw) <= 20 and', 'and 2 <= len(sw) <= 20 and'),
+            ("a sweep beyond 20 times the guess is taken", 'and sw[-1] <= 20.0):', '):'),
             ("main goes on without the rules", '        say("FAIL", "run", str(exc))\n        emit("GATE A: NOT PASSED")\n        return 1\n    pdk',
              '        rules = None\n    pdk'),
     ):
