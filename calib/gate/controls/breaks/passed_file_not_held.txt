@@ -1,0 +1,44 @@
+break: passed_file_not_held
+file: calib/gate/check.py
+replaced: '        if k not in found:\n            bad += 1'
+with:     '        if False:\n            bad += 1'
+tests exit 1; caught by: ERROR: test_claims_more (calib.gate.tests.test_gate.PassedFile.test_claims_more); ERROR: test_unoffered_claim (calib.gate.tests.test_gate.PassedFile.test_unoffered_claim)
+
+======================================================================
+ERROR: test_claims_more (calib.gate.tests.test_gate.PassedFile.test_claims_more)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 351, in test_claims_more
+    out = self.run_passed([self.rec("magic", "ihp-sg13g2", "passed")],
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 339, in run_passed
+    quiet(check.part_passed, p, results)
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 109, in quiet
+    return fn(*a, **k)
+           ^^^^^^^^^^^
+  File "/foss/designs/calib/gate/check.py", line 730, in part_passed
+    elif rec["result"] != found[k]["result"]:
+                          ~~~~~^^^
+KeyError: ('magic', 'ihp-sg13g2')
+
+======================================================================
+ERROR: test_unoffered_claim (calib.gate.tests.test_gate.PassedFile.test_unoffered_claim)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 366, in test_unoffered_claim
+    out = self.run_passed([self.rec("kpex", "sky130A", "passed, coupling unchecked"), self.rec("magic", "sky130A", "passed, coupling unchecked")],
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 339, in run_passed
+    quiet(check.part_passed, p, results)
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 109, in quiet
+    return fn(*a, **k)
+           ^^^^^^^^^^^
+  File "/foss/designs/calib/gate/check.py", line 730, in part_passed
+    elif rec["result"] != found[k]["result"]:
+                          ~~~~~^^^
+KeyError: ('kpex', 'sky130A')
+
+----------------------------------------------------------------------
+Ran 38 tests in 16.019s
+
+FAILED (errors=2)

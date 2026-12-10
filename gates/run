@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""The one command.  python -I gates/run [--controls] [--hash] [--no-tests]
+"""The one command.  python -I gates/run [--controls] [--hash] [--no-tests] [--gate-tests]
 
 It checks the tree against the registry and the owning files, runs the lead's
-own tests, and runs the gate of every registered parcel whose work exists.
+own tests and each registered gate's own tests, and runs the gate of every
+registered parcel whose work exists.
 Every failure is printed by name; the exit code is 0 only if nothing failed.
 
   --controls   also run each gate's controls: the stub that must fail and the
                stub that must pass. A control counts only if the gate reached
                its own verdict, and its output must be the kept run.
   --hash       print each registered gate's current hash and stop
-  --no-tests   skip tests/ (the tests use this to run the command on changed
-               copies of the tree). Such a run gives no pass: exit code 3.
+  --no-tests   skip tests/ and the gates' own tests (the tests use this to run
+               the command on changed copies of the tree). Such a run gives no
+               pass: exit code 3.
+  --gate-tests with --no-tests: run the gates' own tests all the same (still
+               no pass). Without --no-tests they are run anyway.
 
 It needs Python 3 with numpy. It uses git to list the tree when the tree is a
 git checkout, and walks the directories with .gitignore's rules when it is not.
@@ -487,13 +491,75 @@ def check_registry(files, rates):
     return reg
 
 
-def run_tests():
-    code = subprocess.call(PY + ["-m", "unittest", "discover", "-s", os.path.join(ROOT, "tests"), "-t", ROOT, "-q"],
-                           cwd=ROOT)
-    if code:
-        fail("the lead's tests (tests/) do not pass")
+RAN = re.compile(r"^Ran (\d+) tests? in ")
+
+
+def unittest_said(text):
+    """What unittest's own last lines say: (how many tests ran, or None if no count was printed; the words of
+    its verdict after 'OK', or None if it did not say OK). The verdict is the line after the count; what the
+    tests started may still print after that, so it is not looked for at the very end."""
+    lines = [l.strip() for l in text.replace("\r\n", "\n").splitlines() if l.strip()]
+    counts = [(i, int(m.group(1))) for i, m in ((i, RAN.match(l)) for i, l in enumerate(lines)) if m]
+    if not counts:
+        return None, None
+    at, n = counts[-1]
+    said = [l for l in lines[at + 1:] if l == "OK" or l.startswith("OK (")]
+    return n, (said[0][2:].strip() if said else None)
+
+
+def behind_a_mark(text, last=40):
+    """Print the last lines of a test run's output, each shown as above and behind a mark. No line of this
+    command's own begins with the mark, so nothing a test (or what a test runs) prints can be taken for one."""
+    for l in text.replace("\r\n", "\n").splitlines()[-last:]:
+        sys.stdout.write("    | " + shown(l) + "\n")
+    sys.stdout.flush()
+
+
+def judge_tests(what, proc):
+    """One line for a run of unittest: passed with its count, or what went wrong, with its last lines shown."""
+    text = proc.stdout.decode("utf-8", "replace")
+    n, said = unittest_said(text)
+    if proc.returncode == 0 and n and said is not None:
+        ok("%s pass: %d tests%s" % (what, n, " " + said if said else ""))
+        return
+    behind_a_mark(text)
+    if n == 0:
+        fail("%s: no test ran, which shows nothing" % what)
+    elif n is None:
+        fail("%s did not get as far as their count" % what)
     else:
-        ok("the lead's tests (tests/) pass")
+        fail("%s do not pass" % what)
+
+
+def run_tests():
+    """The lead's tests. Their output is kept and not printed as it comes: a test runs gates on copies of the
+    tree, so once a parcel's work is in the tree that work runs under the tests' process, which has not closed
+    itself to other processes as this one has (keep_out). With this command's output as its own, that process
+    was a way for a parcel's code to write into this command's output."""
+    proc = subprocess.run(PY + ["-m", "unittest", "discover", "-s", os.path.join(ROOT, "tests"), "-t", ROOT, "-q"],
+                          cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    judge_tests("the lead's tests (tests/)", proc)
+
+
+def run_gate_tests(reg):
+    """Each registered gate's own tests (<gate>/tests): what shows that the gate catches what it says it
+    catches. They are files of the gate, so the gate's hash covers them. They run where the gate runs: in the
+    image for a gate that needs it. A directory of tests in which no test ran is a failure, not a pass."""
+    for p in reg["registered"]:
+        rel = p["gate"].rstrip("/") + "/tests"
+        if not os.path.isdir(os.path.join(ROOT, *rel.split("/"))):
+            continue
+        clear_bytecode()
+        args = ["-B", "-m", "unittest", "discover", "-s", rel, "-t", "."]
+        cmd = PY + args
+        if p.get("in_image"):
+            if not environment_as_pinned():
+                fail("gate %s's own tests (%s) were not run: they need the image" % (p["id"], rel))
+                continue
+            if not IN_IMAGE:
+                cmd = PY + [os.path.join(ROOT, "env", "run"), "--", "python3", "-I"] + args
+        proc = subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        judge_tests("gate %s's own tests (%s)" % (p["id"], rel), proc)
 
 
 def steady(text):
@@ -628,7 +694,7 @@ def keep_out():
 
 def main(argv):
     for a in argv:
-        if a not in ("--controls", "--hash", "--no-tests"):
+        if a not in ("--controls", "--hash", "--no-tests", "--gate-tests"):
             print(__doc__)
             return 2
     keep_out()
@@ -655,6 +721,8 @@ def main(argv):
     reg = guard("registry", check_registry, files, rates)
     if "--no-tests" not in argv:
         run_tests()
+    if reg is not None and ("--no-tests" not in argv or "--gate-tests" in argv):
+        guard("the gates' own tests", run_gate_tests, reg)
     if reg is not None:
         guard("gates", run_gates, reg, "--controls" in argv)
     env = guard("env/kits.json", read_json, "env/kits.json")

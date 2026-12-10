@@ -1,0 +1,75 @@
+break: widened_coupling_line
+file: calib/gate/check.py
+replaced: '        return self.t[key]\n'
+with:     '        return 2 * self.t[key] if key == "coupling_within_percent" else self.t[key]\n'
+tests exit 1; caught by: FAIL: test_coupling (calib.gate.tests.test_gate.PairChecks.test_coupling); FAIL: test_wire (calib.gate.tests.test_gate.PairChecks.test_wire); FAIL: test_wire_held_to_the_field_solve_not_the_lef (calib.gate.tests.test_gate.PairChecks.test_wire_held_to_the_field_solve_not_the_lef); FAIL: test_lines_are_as_stated (calib.gate.tests.test_gate.PassLines.test_lines_are_as_stated)
+
+======================================================================
+FAIL: test_coupling (calib.gate.tests.test_gate.PairChecks.test_coupling)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 199, in test_coupling
+    self.assertEqual(missed, ["(d) coupling"])
+AssertionError: Lists differ: [] != ['(d) coupling']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'(d) coupling'
+
+- []
++ ['(d) coupling']
+
+======================================================================
+FAIL: test_wire (calib.gate.tests.test_gate.PairChecks.test_wire)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 195, in test_wire
+    self.assertEqual(missed, ["(c) wire C"])
+AssertionError: Lists differ: [] != ['(c) wire C']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'(c) wire C'
+
+- []
++ ['(c) wire C']
+
+======================================================================
+FAIL: test_wire_held_to_the_field_solve_not_the_lef (calib.gate.tests.test_gate.PairChecks.test_wire_held_to_the_field_solve_not_the_lef)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 205, in test_wire_held_to_the_field_solve_not_the_lef
+    self.assertEqual(missed, ["(c) wire C"])
+AssertionError: Lists differ: [] != ['(c) wire C']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'(c) wire C'
+
+- []
++ ['(c) wire C']
+
+======================================================================
+FAIL: test_lines_are_as_stated (calib.gate.tests.test_gate.PassLines.test_lines_are_as_stated)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 134, in test_lines_are_as_stated
+    self.assertEqual({k: lines(k) for k in want}, want, "a line differs from the README's: lines are never widened in place")
+AssertionError: {'pla[112 chars]nt': 20.0, 'field_solve_settled_within_percent[85 chars]10.0} != {'pla[112 chars]nt': 10.0, 'field_solve_settled_within_percent[85 chars]10.0}
+- {'coupling_within_percent': 20.0,
+?                             ^
+
++ {'coupling_within_percent': 10.0,
+?                             ^
+
+   'doubled_ratio_within_percent': 10.0,
+   'field_solve_selfcheck_within_percent': 2.0,
+   'field_solve_settled_within_percent': 1.0,
+   'plate_within_percent': 10.0,
+   'resistance_within_percent': 10.0,
+   'wire_within_percent': 10.0} : a line differs from the README's: lines are never widened in place
+
+----------------------------------------------------------------------
+Ran 38 tests in 16.205s
+
+FAILED (failures=4)

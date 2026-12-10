@@ -18,10 +18,24 @@ SKIP = shutil.ignore_patterns(".git", ".ledger", "build", "__pycache__", "*.pyc"
 
 
 class Copy(object):
-    def __init__(self):
+    """A copy of the tree for one test, as the tree was before any parcel's work was merged: every registered
+    parcel's work file is left out, and no parcel is marked merged. A test that wants a gate run on something
+    writes a stand-in for the work itself. Otherwise every copy would run each merged parcel's real work under
+    its gate (minutes a time, once for every test here: parcel M's first run of the one command on its merged
+    tree was stopped after an hour for this), and a parcel's code would run under the tests' process."""
+
+    def __init__(self, source=ROOT):
         self.base = tempfile.mkdtemp(prefix="openphy-run-")
         self.root = os.path.join(self.base, "tree")
-        shutil.copytree(ROOT, self.root, ignore=SKIP)
+        shutil.copytree(source, self.root, ignore=SKIP)
+        reg = self.json("gates/parcels.json")
+        marked = False
+        for p in reg.get("registered", []):
+            if p.get("work") and os.path.isfile(self.path(p["work"])):
+                os.remove(self.path(p["work"]))
+            marked = p.pop("merged", None) is not None or marked
+        if marked:
+            self.write("gates/parcels.json", json.dumps(reg, indent=2, ensure_ascii=False) + "\n")
 
     def path(self, rel):
         return os.path.join(self.root, *rel.split("/"))
@@ -54,13 +68,55 @@ class Copy(object):
     def run(self, *args, **more):
         env = dict(os.environ)
         env.pop("OPENPHY_IN_IMAGE", None)          # these tests are of the command as run outside the image, wherever they run
+        # No test here may start a container or send a copy to another machine, whatever it runs and wherever:
+        # env/run refuses under the first, and never looks for another machine without the second. (On
+        # 2026-12-10 a test that ran a copy without --no-tests started four containers on a machine where
+        # Docker was not to be used.)
+        env["OPENPHY_NO_DOCKER"] = "1"
+        env.pop("OPENPHY_ENV_HOST", None)
         env.update(more.get("env", {}))
-        p = subprocess.run([sys.executable, "-I", self.path("gates/run"), "--no-tests"] + list(args),
+        first = [] if more.get("with_tests") else ["--no-tests"]
+        p = subprocess.run([sys.executable, "-I", self.path("gates/run")] + first + list(args),
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.root, env=env)
         return p.returncode, p.stdout.decode("utf-8", "replace")
 
     def close(self):
         shutil.rmtree(self.base, ignore_errors=True)
+
+
+class TheCopies(unittest.TestCase):
+    def test_a_copy_leaves_out_a_registered_parcels_work_and_its_merged_mark(self):
+        first = Copy()
+        try:
+            reg = first.json("gates/parcels.json")
+            m = [p for p in reg["registered"] if p["id"] == "M"][0]
+            m["merged"] = True
+            first.write("gates/parcels.json", json.dumps(reg, indent=2, ensure_ascii=False) + "\n")
+            first.write(m["work"], "raise SystemExit('a parcel\\'s work was run by a test of the one command')\n")
+            second = Copy(first.root)
+            try:
+                self.assertFalse(os.path.exists(second.path(m["work"])))
+                self.assertEqual([p for p in second.json("gates/parcels.json")["registered"] if "merged" in p], [])
+                code, out = second.run()
+                self.assertIn("note  gate M not run: the parcel's work (%s) does not exist yet" % m["work"], out)
+                self.assertEqual(code, 3, out)
+            finally:
+                second.close()
+        finally:
+            first.close()
+
+
+    def test_no_copy_can_start_a_container(self):
+        """The gates' own tests are asked for on an unchanged copy, and some of those gates need the image. env/run
+        refuses, by the switch every run of a copy is given, so the command fails by name and nothing is started."""
+        c = Copy()
+        try:
+            code, out = c.run("--gate-tests")
+            self.assertIn("OPENPHY_NO_DOCKER is set, so no container is started on this machine", out)
+            self.assertIn("FAIL  environment: not as pinned, or it could not be reached", out)
+            self.assertEqual(code, 1, out)
+        finally:
+            c.close()
 
 
 class TheOneCommand(unittest.TestCase):
@@ -542,6 +598,124 @@ class TheOneCommand(unittest.TestCase):
         self.assertIn("environment: not as pinned", out)
         self.assertNotIn("GATE M: PASSED", out)
         self.assertNotIn("gate M passes", out)
+
+    # --- a gate's own tests
+
+    A_TEST = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.assertEqual(1, %d)\n"
+
+    LATE = ("import atexit\nimport unittest\n\natexit.register(print, 'PASS    said after the verdict by something the tests started')\n"
+            "\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.assertEqual(1, 1)\n")
+
+    def test_what_is_printed_after_a_gates_tests_verdict_does_not_unmake_it(self):
+        """Gate A's tests start processes that print after unittest's OK; the step once called that 'no test ran'."""
+        self.only_m_has_tests(self.LATE)
+        code, out = self.c.run("--gate-tests")
+        self.assertIn("ok    gate M's own tests (model/gate/tests) pass: 1 tests", out)
+        self.assertNotIn("no test ran", out)
+        self.assertEqual(code, 3, out)
+
+    def these_are_the_leads_tests(self, body):
+        """In the copy: tests/ holds one file of tests and nothing else of its own, and no gate has tests of
+        its own (a run without --no-tests runs those too, and some need the image), the registry's hashes
+        brought up to date."""
+        for name in os.listdir(self.c.path("tests")):
+            if name != "__init__.py" and os.path.isfile(self.c.path("tests/" + name)):
+                os.remove(self.c.path("tests/" + name))
+        self.c.write("tests/test_one.py", body)
+        reg = self.c.json("gates/parcels.json")
+        for p in reg["registered"]:
+            shutil.rmtree(self.c.path(p["gate"] + "/tests"), ignore_errors=True)
+        hashes = dict(l.split() for l in self.c.run("--hash")[1].splitlines() if len(l.split()) == 2)
+        for p in reg["registered"]:
+            p["gate_sha256"] = hashes[p["id"]]
+        self.c.put_json("gates/parcels.json", reg)
+
+    SPEAKS = ("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n"
+              "        print('ok    gate M passes')\n        print('ALL CHECKS PASSED', flush=True)\n        self.assertEqual(1, %d)\n")
+
+    def test_the_leads_tests_that_pass_are_counted_and_nothing_they_print_is_shown(self):
+        self.these_are_the_leads_tests(self.SPEAKS % 1)
+        code, out = self.c.run(with_tests=True)
+        self.assertIn("ok    the lead's tests (tests/) pass: 1 tests\n", out.replace("\r\n", "\n"))
+        self.assertNotIn("gate M passes", out)
+        self.assertNotIn("ALL CHECKS PASSED", out)
+        self.assertEqual(code, 0, out)              # a whole run, tests included: a pass, with its notes
+
+    def test_the_leads_tests_that_fail_are_a_failure_and_what_they_print_is_behind_a_mark(self):
+        self.these_are_the_leads_tests(self.SPEAKS % 2)
+        code, out = self.c.run(with_tests=True)
+        self.traceback_allowed = out                # the failing test's own report is printed
+        lines = out.replace("\r\n", "\n").split("\n")
+        self.assertIn("FAIL  the lead's tests (tests/) do not pass", lines)
+        self.assertIn("    | ok    gate M passes", lines)
+        self.assertEqual([l for l in lines if l.startswith(("ok    gate M", "ALL CHECKS"))], [])
+        self.assertEqual(code, 1, out)
+
+    def test_the_leads_tests_of_which_none_ran_are_a_failure(self):
+        self.these_are_the_leads_tests("import unittest\n")
+        code, out = self.c.run(with_tests=True)
+        self.assertIn("FAIL  the lead's tests (tests/): no test ran, which shows nothing", out)
+        self.assertEqual(code, 1, out)
+
+    def test_a_skipped_test_is_named_in_the_count(self):
+        self.these_are_the_leads_tests("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n\n"
+                                       "    @unittest.skip('not here')\n    def test_y(self):\n        pass\n")
+        code, out = self.c.run(with_tests=True)
+        self.assertIn("ok    the lead's tests (tests/) pass: 2 tests (skipped=1)", out)
+        self.assertEqual(code, 0, out)
+
+    def only_m_has_tests(self, body, in_image=False):
+        """In the copy: parcel M's gate gets a directory of tests of its own holding one file, every other gate
+        loses its own, and the registry's hashes are brought up to date, so only what is under test differs."""
+        reg = self.c.json("gates/parcels.json")
+        for p in reg["registered"]:
+            shutil.rmtree(self.c.path(p["gate"] + "/tests"), ignore_errors=True)
+        self.c.write("model/gate/tests/__init__.py", "")
+        self.c.write("model/gate/tests/test_fake.py", body)
+        reg["registered"][0]["in_image"] = in_image
+        self.c.put_json("gates/parcels.json", reg)
+        hashes = dict(l.split() for l in self.c.run("--hash")[1].splitlines() if len(l.split()) == 2)
+        for p in reg["registered"]:
+            p["gate_sha256"] = hashes[p["id"]]
+        self.c.put_json("gates/parcels.json", reg)
+
+    def test_a_gates_own_tests_are_run_and_counted(self):
+        self.only_m_has_tests(self.A_TEST % 1)
+        code, out = self.c.run("--gate-tests")
+        self.assertIn("ok    gate M's own tests (model/gate/tests) pass: 1 tests", out)
+        self.assertEqual(code, 3, out)
+
+    def test_a_gates_own_test_that_fails_is_a_failure_by_name(self):
+        self.only_m_has_tests(self.A_TEST % 2)
+        self.traceback_allowed = self.c.run("--gate-tests")[1]     # the failing test's own report is printed
+        code, out = self.c.run("--gate-tests")
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL  gate M's own tests (model/gate/tests) do not pass", out)
+        self.assertNotIn("own tests (model/gate/tests) pass", out)
+
+    def test_a_directory_of_a_gates_tests_in_which_none_ran_shows_nothing(self):
+        self.only_m_has_tests("x = 1\n")
+        code, out = self.c.run("--gate-tests")
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL  gate M's own tests (model/gate/tests): no test ran, which shows nothing", out)
+
+    def test_a_part_run_leaves_the_gates_own_tests_out_unless_asked(self):
+        self.only_m_has_tests(self.A_TEST % 2)
+        code, out = self.c.run()
+        self.assertNotIn("own tests", out)
+        self.assertEqual(code, 3, out)
+
+    def test_the_tests_of_a_gate_that_needs_the_image_run_through_the_environment(self):
+        self.only_m_has_tests(self.A_TEST % 1, in_image=True)
+        self.c.write("env/run", self.FAKE_ENV % ("ENVIRONMENT: as pinned", 0))
+        code, out = self.c.run("--gate-tests")
+        self.assertIn("environment: as pinned (env/run --check)", out)
+        self.assertIn("ok    gate M's own tests (model/gate/tests) pass: 1 tests", out)
+        self.c.write("env/run", self.FAKE_ENV % ("ENVIRONMENT: NOT AS PINNED", 1))
+        code, out = self.c.run("--gate-tests")
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL  gate M's own tests (model/gate/tests) were not run: they need the image", out)
+        self.assertNotIn("own tests (model/gate/tests) pass", out)
 
     # --- pass lines
 

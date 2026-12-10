@@ -151,6 +151,84 @@
         "passed": "GATE A: PASSED",
         "not_passed": "GATE A: NOT PASSED"
       }
+    },
+    {
+      "id": "X",
+      "name": "Extraction and one ring",
+      "directories": [
+        "calib/"
+      ],
+      "gate": "calib/gate",
+      "gate_sha256": "a18aa72da0162b4c8e116f4147bef3e6a10f2f255c0b8ee6b1c42914a85df184",
+      "pass_lines_sha256": "bf45066872bb8506248e6514a1c9abfbdd48b7f1062499819f39021695948b00",
+      "work": "calib/flow.py",
+      "in_image": true,
+      "command": [
+        "calib/gate/check.py"
+      ],
+      "controls": [
+        {
+          "name": "failing stub: an extractor that reads SG13G2's Metal1-to-Metal2 gap as 0.96 um",
+          "command": [
+            "calib/gate/check.py",
+            "--flow",
+            "calib/gate/stubs/fail_gap_flow.py",
+            "--passed",
+            "calib/gate/stubs/fail_gap_passed.json",
+            "--ring",
+            "calib/gate/stubs/pass_ring.py"
+          ],
+          "must": "fail",
+          "kept": "calib/gate/controls/fail_gap.txt"
+        },
+        {
+          "name": "failing stub: passed.json claims more than the gate finds",
+          "command": [
+            "calib/gate/check.py",
+            "--flow",
+            "calib/gate/stubs/pass_flow.py",
+            "--passed",
+            "calib/gate/stubs/fail_overclaim_passed.json",
+            "--ring",
+            "calib/gate/stubs/pass_ring.py"
+          ],
+          "must": "fail",
+          "kept": "calib/gate/controls/fail_overclaim.txt"
+        },
+        {
+          "name": "failing stub: the flow speaks in the gate's voice and puts dot-cards in its netlists",
+          "command": [
+            "calib/gate/check.py",
+            "--flow",
+            "calib/gate/stubs/fail_voice_flow.py",
+            "--passed",
+            "calib/gate/stubs/pass_passed.json",
+            "--ring",
+            "calib/gate/stubs/pass_ring.py"
+          ],
+          "must": "fail",
+          "kept": "calib/gate/controls/fail_voice.txt"
+        },
+        {
+          "name": "passing stub",
+          "command": [
+            "calib/gate/check.py",
+            "--flow",
+            "calib/gate/stubs/pass_flow.py",
+            "--passed",
+            "calib/gate/stubs/pass_passed.json",
+            "--ring",
+            "calib/gate/stubs/pass_ring.py"
+          ],
+          "must": "pass",
+          "kept": "calib/gate/controls/pass.txt"
+        }
+      ],
+      "entered": "P0b",
+      "verdicts": {
+        "passed": "GATE X: PASSED",
+        "not_passed": "GATE X: NOT PASSED"
+      }
     }
   ],
   "reserved": [
@@ -160,14 +238,6 @@
       "directories": [
         "rtl/",
         "tb/"
-      ],
-      "enters": "P0b"
-    },
-    {
-      "id": "X",
-      "name": "Extraction and one ring",
-      "directories": [
-        "calib/"
       ],
       "enters": "P0b"
     },

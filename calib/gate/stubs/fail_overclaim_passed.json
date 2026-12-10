@@ -1,0 +1,4 @@
+{"results": [
+  {"extractor": "magic", "kit": "ihp-sg13g2", "result": "passed", "version": "magic 8.3.706", "evidence": "calib/gate/controls/pass.txt"},
+  {"extractor": "magic", "kit": "sky130A", "result": "passed", "version": "magic 8.3.706", "evidence": "a claim stronger than the gate finds (coupling is unchecked on sky130A): the must-fail stub"}
+]}
