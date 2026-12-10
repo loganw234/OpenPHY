@@ -2,13 +2,19 @@ break: say_unescaped
 file: calib/gate/check.py
 replaced: '    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in str(text))'
 with:     '    return str(text)'
-tests exit 1; Ran 75 tests in 31.727s; caught by: calib.gate.tests.test_gate.Forged.test_an_unexpected_error_ends_on_the_gates_own_lines; calib.gate.tests.test_gate.Forged.test_parcel_text_cannot_start_a_line; calib.gate.tests.test_gate.Forged.test_say_prints_one_line_whatever_it_is_given
+tests exit 1; Ran 101 tests in 32.480s; caught by: calib.gate.tests.test_gate.Forged.test_an_unexpected_error_ends_on_the_gates_own_lines; calib.gate.tests.test_gate.Forged.test_parcel_text_cannot_start_a_line; calib.gate.tests.test_gate.Forged.test_say_prints_one_line_whatever_it_is_given
 
 test_figures_from_one_extraction (calib.gate.tests.test_gate.Arithmetic.test_figures_from_one_extraction) ... ok
 test_per_area_removes_the_edge (calib.gate.tests.test_gate.Arithmetic.test_per_area_removes_the_edge) ... ok
 test_total_counts_every_capacitance_on_the_net (calib.gate.tests.test_gate.Arithmetic.test_total_counts_every_capacitance_on_the_net) ... ok
 test_each_capacitance_must_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_each_capacitance_must_follow_the_file) ... ok
+test_each_structure_held_to_its_own_kind (calib.gate.tests.test_gate.ChangedFileControl.test_each_structure_held_to_its_own_kind) ... ok
+test_expected_ratio_printed (calib.gate.tests.test_gate.ChangedFileControl.test_expected_ratio_printed) ... ok
 test_flow_that_ignores_the_changed_copy (calib.gate.tests.test_gate.ChangedFileControl.test_flow_that_ignores_the_changed_copy) ... ok
+test_mean_of_the_kinds (calib.gate.tests.test_gate.ChangedFileControl.test_mean_of_the_kinds)
+Each kind's factor read off the copy, every capacitance times their mean. ... ok
+test_one_number_read_off_the_copy (calib.gate.tests.test_gate.ChangedFileControl.test_one_number_read_off_the_copy)
+WX2's flow (finding 4): the real extractor on the kit's own file, one number read off the copy, every ... ok
 test_plate_moved_by_a_fixed_two (calib.gate.tests.test_gate.ChangedFileControl.test_plate_moved_by_a_fixed_two)
 WX's table doubled its plate when handed replace.json: the run's factor is not 2. ... ok
 test_plate_that_does_not_move_on_sky130 (calib.gate.tests.test_gate.ChangedFileControl.test_plate_that_does_not_move_on_sky130)
@@ -16,17 +22,27 @@ On sky130A the plate has no line, so it always 'fails' (a); it must still move (
 test_resistance_must_not_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_resistance_must_not_follow_the_file) ... ok
 test_the_control_counts_each_kind (calib.gate.tests.test_gate.ChangedFileControl.test_the_control_counts_each_kind) ... ok
 test_two_sided (calib.gate.tests.test_gate.Comparison.test_two_sided) ... ok
+test_a_factor_missing_for_a_kind (calib.gate.tests.test_gate.Doubling.test_a_factor_missing_for_a_kind) ... ok
 test_continued_line_refused (calib.gate.tests.test_gate.Doubling.test_continued_line_refused) ... ok
-test_kpex (calib.gate.tests.test_gate.Doubling.test_kpex) ... ok
+test_each_kind_by_its_own_factor (calib.gate.tests.test_gate.Doubling.test_each_kind_by_its_own_factor)
+Decision A: each kind of figure times its own kind's factor, every word of a kind alike. ... ok
+test_kpex_catalog_refused (calib.gate.tests.test_gate.Doubling.test_kpex_catalog_refused) ... ok
 test_magic (calib.gate.tests.test_gate.Doubling.test_magic) ... ok
 test_scale_counts_each_kind (calib.gate.tests.test_gate.Doubling.test_scale_counts_each_kind) ... ok
+test_draw_factors_refuses_what_cannot_be_drawn (calib.gate.tests.test_gate.Draw.test_draw_factors_refuses_what_cannot_be_drawn) ... ok
+test_each_kind_takes_every_place (calib.gate.tests.test_gate.Draw.test_each_kind_takes_every_place)
+The factors are shuffled onto the kinds: each kind is sometimes the largest and sometimes the smallest. ... ok
 test_factor_in_range_to_two_decimals (calib.gate.tests.test_gate.Draw.test_factor_in_range_to_two_decimals) ... ok
+test_factors_at_least_030_apart (calib.gate.tests.test_gate.Draw.test_factors_at_least_030_apart)
+Decision A: any two kinds' factors differ by 0.30 or more, so that one cannot stand in for another. ... ok
 test_no_seed_draws_from_urandom (calib.gate.tests.test_gate.Draw.test_no_seed_draws_from_urandom) ... ok
 test_references_follow_the_drawn_sizes (calib.gate.tests.test_gate.Draw.test_references_follow_the_drawn_sizes) ... ok
 test_same_seed_same_draw (calib.gate.tests.test_gate.Draw.test_same_seed_same_draw) ... ok
 test_sizes_in_range_and_varied (calib.gate.tests.test_gate.Draw.test_sizes_in_range_and_varied) ... ok
 test_the_controls_seed (calib.gate.tests.test_gate.Draw.test_the_controls_seed) ... ok
 test_widths_and_spacing_stay_at_the_minimum (calib.gate.tests.test_gate.Draw.test_widths_and_spacing_stay_at_the_minimum) ... ok
+test_wire_ratio_in_the_files_own_terms (calib.gate.tests.test_gate.Draw.test_wire_ratio_in_the_files_own_terms)
+Decision A: a lone wire moves by the area and perimeter kinds' factors weighted by the file's own terms. ... ok
 test_a_file_the_gate_holds_no_hash_for (calib.gate.tests.test_gate.ExtractionFiles.test_a_file_the_gate_holds_no_hash_for) ... ok
 test_a_kit_file_changed_while_the_gate_ran (calib.gate.tests.test_gate.ExtractionFiles.test_a_kit_file_changed_while_the_gate_ran) ... ok
 test_held_file (calib.gate.tests.test_gate.ExtractionFiles.test_held_file) ... ok
@@ -38,6 +54,8 @@ Item 10 (WX finding 4): with its output going to a file, a parcel's process coul
 test_parcel_text_cannot_start_a_line (calib.gate.tests.test_gate.Forged.test_parcel_text_cannot_start_a_line) ... FAIL
 test_say_prints_one_line_whatever_it_is_given (calib.gate.tests.test_gate.Forged.test_say_prints_one_line_whatever_it_is_given) ... FAIL
 test_guard_sees_a_change (calib.gate.tests.test_gate.Guard.test_guard_sees_a_change) ... ok
+test_failed_baseline_writes_nothing (calib.gate.tests.test_gate.Harness.test_failed_baseline_writes_nothing) ... ok
+test_passed_baseline_is_kept_with_the_last_line (calib.gate.tests.test_gate.Harness.test_passed_baseline_is_kept_with_the_last_line) ... ok
 test_a_process_that_prints_the_verdict_and_kills_the_gate (calib.gate.tests.test_gate.KilledGate.test_a_process_that_prints_the_verdict_and_kills_the_gate) ... ok
 test_case_is_read_as_ngspice_reads_it (calib.gate.tests.test_gate.Netlists.test_case_is_read_as_ngspice_reads_it) ... ok
 test_effective_r (calib.gate.tests.test_gate.Netlists.test_effective_r) ... ok
@@ -45,6 +63,20 @@ test_good (calib.gate.tests.test_gate.Netlists.test_good) ... ok
 test_json_repeated_key (calib.gate.tests.test_gate.Netlists.test_json_repeated_key) ... ok
 test_refusals (calib.gate.tests.test_gate.Netlists.test_refusals) ... ok
 test_ring_netlist (calib.gate.tests.test_gate.Netlists.test_ring_netlist) ... ok
+test_env_manifest_absent (calib.gate.tests.test_gate.NotOwned.test_env_manifest_absent) ... ok
+test_env_manifest_without_the_entry (calib.gate.tests.test_gate.NotOwned.test_env_manifest_without_the_entry) ... ok
+test_kit_file_absent_is_named_and_the_gate_goes_on (calib.gate.tests.test_gate.NotOwned.test_kit_file_absent_is_named_and_the_gate_goes_on) ... ok
+test_manifest_absent (calib.gate.tests.test_gate.NotOwned.test_manifest_absent) ... ok
+test_manifest_empty (calib.gate.tests.test_gate.NotOwned.test_manifest_empty) ... ok
+test_manifest_not_json (calib.gate.tests.test_gate.NotOwned.test_manifest_not_json) ... ok
+test_manifest_of_another_form (calib.gate.tests.test_gate.NotOwned.test_manifest_of_another_form) ... ok
+test_manifest_without_the_entry (calib.gate.tests.test_gate.NotOwned.test_manifest_without_the_entry) ... ok
+test_ring_netlist_absent (calib.gate.tests.test_gate.NotOwned.test_ring_netlist_absent) ... ok
+test_ring_table_absent (calib.gate.tests.test_gate.NotOwned.test_ring_table_absent) ... ok
+test_ring_table_not_a_table (calib.gate.tests.test_gate.NotOwned.test_ring_table_not_a_table) ... ok
+test_targets_absent (calib.gate.tests.test_gate.NotOwned.test_targets_absent) ... ok
+test_targets_not_json (calib.gate.tests.test_gate.NotOwned.test_targets_not_json) ... ok
+test_the_tree_as_it_is (calib.gate.tests.test_gate.NotOwned.test_the_tree_as_it_is) ... ok
 test_a_pair_twice (calib.gate.tests.test_gate.Offers.test_a_pair_twice) ... ok
 test_an_expected_pair_neither_offered_nor_declared (calib.gate.tests.test_gate.Offers.test_an_expected_pair_neither_offered_nor_declared) ... ok
 test_declared_absent_is_a_report (calib.gate.tests.test_gate.Offers.test_declared_absent_is_a_report) ... ok
@@ -89,7 +121,7 @@ test_unclaimed_refused_netlist (calib.gate.tests.test_gate.Unclaimed.test_unclai
 FAIL: test_an_unexpected_error_ends_on_the_gates_own_lines (calib.gate.tests.test_gate.Forged.test_an_unexpected_error_ends_on_the_gates_own_lines)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/gx_breaks_pz_8pdmd/tree/calib/gate/tests/test_gate.py", line 770, in test_an_unexpected_error_ends_on_the_gates_own_lines
+  File "/tmp/gx_breaks_fqr7j0w_/tree/calib/gate/tests/test_gate.py", line 876, in test_an_unexpected_error_ends_on_the_gates_own_lines
     self.assertTrue(out[-2].startswith("FAIL    gate     an error the gate does not expect stopped it: ValueError: forged\\nGATE X: PASSED"), out[-2])
 AssertionError: False is not true : GATE X: PASSED
 
@@ -97,7 +129,7 @@ AssertionError: False is not true : GATE X: PASSED
 FAIL: test_parcel_text_cannot_start_a_line (calib.gate.tests.test_gate.Forged.test_parcel_text_cannot_start_a_line)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/gx_breaks_pz_8pdmd/tree/calib/gate/tests/test_gate.py", line 787, in test_parcel_text_cannot_start_a_line
+  File "/tmp/gx_breaks_fqr7j0w_/tree/calib/gate/tests/test_gate.py", line 893, in test_parcel_text_cannot_start_a_line
     self.assertEqual([l for l in lines if l.startswith("GATE X:")], ["GATE X: part run (ring), no verdict"], out)
 AssertionError: Lists differ: ['GATE X: PASSED', 'GATE X: part run (ring), no verdict'] != ['GATE X: part run (ring), no verdict']
 
@@ -127,7 +159,7 @@ report  ring     limit of the measurement: The raw pin is valid only to about 50
 report  ring     the ring prediction calib/gate/tests/forge_ring.py refused, so there is nothing to set beside the measurement: periods_s must give exactly the 14 measured tap lengths 3,5,7,9,13,17,21,25,33,41,49,65,97,161; it gives 3
 PASS    extract  magic on ihp-sg13g2 (a) plate: written by the parcel
 GATE X: PASSED
-PASS    guard    the 92 files the gate rests on (every file under calib/gate, spec, sim, env, gates; the ring's netlist and table, and third_party/MANIFEST.json) are as they were before the parcel's processes ran
+PASS    guard    the 96 files the gate rests on (every file under calib/gate, spec, sim, env, gates; the ring's netlist and table, and third_party/MANIFEST.json) are as they were before the parcel's processes ran
         1 passed, 0 failed, 7 reported; in 0 s
 GATE X: part run (ring), no verdict
 
@@ -136,12 +168,12 @@ GATE X: part run (ring), no verdict
 FAIL: test_say_prints_one_line_whatever_it_is_given (calib.gate.tests.test_gate.Forged.test_say_prints_one_line_whatever_it_is_given)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/gx_breaks_pz_8pdmd/tree/calib/gate/tests/test_gate.py", line 779, in test_say_prints_one_line_whatever_it_is_given
+  File "/tmp/gx_breaks_fqr7j0w_/tree/calib/gate/tests/test_gate.py", line 885, in test_say_prints_one_line_whatever_it_is_given
     self.assertEqual(out.count("\n"), 1, out[:200])
 AssertionError: 2 != 1 : report  ring     a
 GATE X: PASSED\r\x1b[2Kxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 ----------------------------------------------------------------------
-Ran 75 tests in 31.727s
+Ran 101 tests in 32.480s
 
 FAILED (failures=3)

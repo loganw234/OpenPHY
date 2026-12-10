@@ -1,0 +1,56 @@
+baseline: 101 tests, every one passed on the unchanged copy (Ran 101 tests in 32.656s; OK)
+one_sided                            caught by ChangedFileControl.test_each_capacitance_must_follow_the_file, ChangedFileControl.test_each_structure_held_to_its_own_kind, ChangedFileControl.test_flow_that_ignores_the_changed_copy, ChangedFileControl.test_plate_moved_by_a_fixed_two, ChangedFileControl.test_plate_that_does_not_move_on_sky130, Comparison.test_two_sided, PairChecks.test_coupling, PairChecks.test_misread_gap, PairChecks.test_plate_low, PairChecks.test_resistance, PairChecks.test_table_keyed_by_the_cell_name_fails_a_to_d, PairChecks.test_wire_held_to_the_field_solve_not_the_lef
+say_unescaped                        caught by Forged.test_an_unexpected_error_ends_on_the_gates_own_lines, Forged.test_parcel_text_cannot_start_a_line, Forged.test_say_prints_one_line_whatever_it_is_given
+widened_plate_line                   caught by PairChecks.test_plate_high, PairChecks.test_plate_low
+widened_coupling_line                caught by PairChecks.test_coupling, PairChecks.test_wire, PairChecks.test_wire_held_to_the_field_solve_not_the_lef, PassLines.test_lines_are_as_stated
+main_unwrapped                       caught by Forged.test_an_unexpected_error_ends_on_the_gates_own_lines
+skipped_resistance                   caught by PairChecks.test_resistance, PairChecks.test_table_keyed_by_the_cell_name_fails_a_to_d
+skipped_doubled_control              caught by ChangedFileControl.test_each_capacitance_must_follow_the_file, ChangedFileControl.test_each_structure_held_to_its_own_kind, ChangedFileControl.test_flow_that_ignores_the_changed_copy, ChangedFileControl.test_plate_moved_by_a_fixed_two, ChangedFileControl.test_plate_that_does_not_move_on_sky130
+reader_takes_dot_cards               caught by Netlists.test_refusals, PairChecks.test_extra_cards_refused, Unclaimed.test_unclaimed_refused_netlist
+passed_file_not_held                 caught by PassedFile.test_claims_more, PassedFile.test_unoffered_claim
+misread_control_dropped              caught by PairChecks.test_misread_control_holds
+expected_pairs_not_held              caught by Offers.test_magic_on_sg13g2_must_be_offered
+offers_twice_allowed                 caught by Offers.test_a_pair_twice
+per_area_is_the_large_square_alone   caught by Arithmetic.test_per_area_removes_the_edge
+wire_total_counts_ground_only        caught by Arithmetic.test_figures_from_one_extraction, Arithmetic.test_total_counts_every_capacitance_on_the_net
+doubled_and_made_or                  caught by ChangedFileControl.test_each_structure_held_to_its_own_kind, ChangedFileControl.test_plate_moved_by_a_fixed_two, ChangedFileControl.test_plate_that_does_not_move_on_sky130
+version_not_held                     caught by PassedFile.test_wrong_version
+no_record_not_held                   caught by PassedFile.test_omits_a_finding
+guard_sees_nothing                   caught by Forged.test_forged_tie_is_not_believed_and_the_guard_fails
+case_not_folded                      caught by Netlists.test_case_is_read_as_ngspice_reads_it
+protect_off                          caught by KilledGate.test_a_process_that_prints_the_verdict_and_kills_the_gate
+factor_fixed_at_two                  caught by ChangedFileControl.test_each_structure_held_to_its_own_kind, ChangedFileControl.test_expected_ratio_printed, ChangedFileControl.test_mean_of_the_kinds, ChangedFileControl.test_one_number_read_off_the_copy, ChangedFileControl.test_plate_moved_by_a_fixed_two, ChangedFileControl.test_the_control_counts_each_kind, Draw.test_each_kind_takes_every_place, Draw.test_factor_in_range_to_two_decimals, Draw.test_factors_at_least_030_apart, Draw.test_the_controls_seed
+sizes_fixed                          caught by ChangedFileControl.test_expected_ratio_printed, Draw.test_sizes_in_range_and_varied, Draw.test_the_controls_seed, PairChecks.test_table_keyed_by_the_cell_name_fails_a_to_d
+references_not_drawn                 caught by Draw.test_references_follow_the_drawn_sizes, PairChecks.test_table_keyed_by_the_cell_name_fails_a_to_d
+control_wires_unheld                 caught by ChangedFileControl.test_each_capacitance_must_follow_the_file, ChangedFileControl.test_each_structure_held_to_its_own_kind, ChangedFileControl.test_flow_that_ignores_the_changed_copy
+control_coupling_unheld              caught by ChangedFileControl.test_each_capacitance_must_follow_the_file, ChangedFileControl.test_each_structure_held_to_its_own_kind, ChangedFileControl.test_flow_that_ignores_the_changed_copy
+resistance_may_follow                caught by ChangedFileControl.test_resistance_must_not_follow_the_file
+any_file_taken                       caught by ExtractionFiles.test_a_file_the_gate_holds_no_hash_for, ExtractionFiles.test_a_kit_file_changed_while_the_gate_ran
+pinned_hash_not_rechecked            caught by ExtractionFiles.test_a_kit_file_changed_while_the_gate_ran
+unclaimed_refusal_fails              caught by Unclaimed.test_unclaimed_refused_netlist
+unclaimed_missing_value_fails        caught by Unclaimed.test_unclaimed_missing_value
+unclaimed_control_fails              caught by Unclaimed.test_unclaimed_failed_control
+ring_table_read_late                 caught by NotOwned.test_ring_table_absent, ReadFirst.test_ring_read_before_the_parcels_first_process
+ring_table_not_guarded               caught by ReadFirst.test_ring_files_are_guarded
+pycache_not_guarded                  caught by Guard.test_guard_sees_a_change
+output_file_allowed                  caught by Forged.test_output_to_a_file_is_refused
+name_with_a_newline                  caught by Offers.test_plain_name
+magic_continuation_taken             caught by Doubling.test_continued_line_refused
+one_factor_for_every_kind            caught by ChangedFileControl.test_each_structure_held_to_its_own_kind, ChangedFileControl.test_expected_ratio_printed, ChangedFileControl.test_mean_of_the_kinds, ChangedFileControl.test_one_number_read_off_the_copy, ChangedFileControl.test_the_control_counts_each_kind, Draw.test_each_kind_takes_every_place, Draw.test_factors_at_least_030_apart, Draw.test_the_controls_seed
+factors_not_apart                    caught by ChangedFileControl.test_expected_ratio_printed, ChangedFileControl.test_the_control_counts_each_kind, Draw.test_factors_at_least_030_apart, Draw.test_the_controls_seed
+factors_not_shuffled                 caught by ChangedFileControl.test_expected_ratio_printed, ChangedFileControl.test_plate_moved_by_a_fixed_two, ChangedFileControl.test_the_control_counts_each_kind, Draw.test_each_kind_takes_every_place, Draw.test_factor_in_range_to_two_decimals, Draw.test_the_controls_seed
+copy_one_kind_for_all                caught by ChangedFileControl.test_each_capacitance_must_follow_the_file, ChangedFileControl.test_each_structure_held_to_its_own_kind, ChangedFileControl.test_expected_ratio_printed, ChangedFileControl.test_resistance_must_not_follow_the_file, Doubling.test_each_kind_by_its_own_factor, PairChecks.test_right_figures_pass, PairChecks.test_right_figures_pass_on_sky130
+plate_held_to_sidewall               caught by ChangedFileControl.test_each_capacitance_must_follow_the_file, ChangedFileControl.test_each_structure_held_to_its_own_kind, ChangedFileControl.test_expected_ratio_printed, ChangedFileControl.test_resistance_must_not_follow_the_file, PairChecks.test_right_figures_pass, PairChecks.test_right_figures_pass_on_sky130
+coupling_held_to_overlap             caught by ChangedFileControl.test_each_capacitance_must_follow_the_file, ChangedFileControl.test_each_structure_held_to_its_own_kind, ChangedFileControl.test_resistance_must_not_follow_the_file, PairChecks.test_right_figures_pass, PairChecks.test_right_figures_pass_on_sky130
+wire_ratio_unweighted                caught by ChangedFileControl.test_each_structure_held_to_its_own_kind, ChangedFileControl.test_expected_ratio_printed, Draw.test_wire_ratio_in_the_files_own_terms
+wire_ratio_area_only                 caught by ChangedFileControl.test_each_capacitance_must_follow_the_file, ChangedFileControl.test_each_structure_held_to_its_own_kind, ChangedFileControl.test_expected_ratio_printed, ChangedFileControl.test_resistance_must_not_follow_the_file, Draw.test_wire_ratio_in_the_files_own_terms, PairChecks.test_right_figures_pass, PairChecks.test_right_figures_pass_on_sky130
+manifest_read_plainly                caught by NotOwned.test_manifest_absent, NotOwned.test_manifest_empty, NotOwned.test_manifest_not_json
+manifest_form_unchecked              caught by NotOwned.test_manifest_of_another_form
+manifest_entry_unchecked             caught by NotOwned.test_manifest_without_the_entry
+ring_file_existence_unchecked        caught by NotOwned.test_ring_netlist_absent, NotOwned.test_ring_table_absent
+ring_table_errors_unguarded          caught by NotOwned.test_ring_table_not_a_table
+env_manifest_existence_unchecked     caught by NotOwned.test_env_manifest_absent
+kit_figures_unguarded                caught by NotOwned.test_kit_file_absent_is_named_and_the_gate_goes_on
+targets_read_plainly                 caught by NotOwned.test_targets_absent, NotOwned.test_targets_not_json
+harness_keeps_failed_baseline        caught by Harness.test_failed_baseline_writes_nothing
+breaks: 54 of 54 caught

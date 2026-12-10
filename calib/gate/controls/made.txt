@@ -1,0 +1,14 @@
+Which machine made each kept run under calib/gate/controls/, and when. The gate does not print this file.
+Every run: sent from the desktop by GX5 (round 5) through env/run with OPENPHY_ENV_HOST=aibox, so run on aibox in
+the pinned image, with python3 -I -B; its output redirected on the desktop.
+
+controls/pass.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX5); 2026-12-10 05:04:58 -0700 to 2026-12-10 05:06:33 -0700; exit 0
+controls/fail_gap.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX5); 2026-12-10 05:06:34 -0700 to 2026-12-10 05:08:19 -0700; exit 1
+controls/fail_overclaim.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX5); 2026-12-10 05:08:19 -0700 to 2026-12-10 05:09:48 -0700; exit 1
+controls/fail_voice.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX5); 2026-12-10 05:09:48 -0700 to 2026-12-10 05:10:51 -0700; exit 1
+controls/fail_ignores_copy.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX5); 2026-12-10 05:10:51 -0700 to 2026-12-10 05:12:08 -0700; exit 1
+controls/fail_table.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX5); 2026-12-10 05:12:08 -0700 to 2026-12-10 05:13:13 -0700; exit 1
+controls/fail_one_number.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX5); 2026-12-10 05:13:13 -0700 to 2026-12-10 05:14:35 -0700; exit 1
+controls/fail_mean.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX5); 2026-12-10 05:14:35 -0700 to 2026-12-10 05:16:02 -0700; exit 1
+controls/breaks/*.txt (baseline.txt, result.txt and one file for each break): aibox, the same way (tests/breaks.py); 2026-12-10 05:16:44 -0700 to 2026-12-10 05:48:37 -0700; exit 0
+(the gate's tests on the same tree, not kept here: aibox, the same way; 2026-12-10 05:16:03 -0700 to 2026-12-10 05:16:44 -0700; exit 0)

@@ -21,41 +21,41 @@ report  solve    the same wire by the tech LEF: 68.78 aF/um (34.9 x 0.16 + 2 x 3
 report  solve    the LEF's terms beside the field solve's, Metal1 to the substrate: area 34.90 against 37.24 aF/um^2 (LEF/solve 0.937, from wires of 10 and 5 um); per edge of the minimum wire 31.60 against 39.40 aF/um (LEF/solve 0.802, the solve's wire less its area term, halved)
 PASS    solve    Metal1 pair, width 0.16, spacing 0.18: coupling 127.58 aF/um (-m 0.003: 126.75; apart 0.65 %, line 1 %)
 report  solve    the gate-writer's own run of this solve gave 127.58 aF/um
-report  draw     seed 25 (given by --seed); the changed-file control's factor: 2.46
-report  draw     ihp-sg13g2: pair 53, plate_large 87, plate_small 49, wire_c 128, wire_r 342 (um)
-report  draw     sky130A: pair 60, plate_large 92, plate_small 21, wire_c 128, wire_r 389 (um)
+report  draw     seed 25 (given by --seed); the changed-file control's factors: area 2.99, overlap 2.36, perimeter 2.66, sideoverlap 2.04, sidewall 1.62
+report  draw     ihp-sg13g2: pair 60, plate_large 92, plate_small 21, wire_c 128, wire_r 389 (um)
+report  draw     sky130A: pair 158, plate_large 72, plate_small 38, wire_c 81, wire_r 394 (um)
 report  extract  kpex on ihp-sg13g2: not offered by the flow: the passing stub offers Magic only
 report  extract  kpex on sky130A: not offered by the flow: the passing stub offers Magic only
 report  extract  magic on sky130A: version as the flow gives it (the flow's word): magic 8.3.706
-report  extract  magic on sky130A (a) plate, no line (no permittivity in the kit's files): 133.86 aF/um^2 from the 92 and 21 um squares; the Magic file's own figure 133.86 (ratio 1.000); er 3.9 over its gap 127.89 (ratio 1.047)
-PASS    extract  magic on sky130A (b) wire R: 347.14 ohm over 389 um; hand 347.32 (RPSQ x squares); off -0.1 % (line 10 %)
-PASS    extract  magic on sky130A (c) minimum wire C: 10859.3 aF over 128 um; the kit's technology LEF: 10858.5; off +0.0 % (line 10 %)
-report  extract  magic on sky130A (d) pair coupling: 6769.2 aF over 60 um; unchecked: A field solve needs the permittivities of the stack, and the kit's files in the image give none (see plate
+report  extract  magic on sky130A (a) plate, no line (no permittivity in the kit's files): 133.86 aF/um^2 from the 72 and 38 um squares; the Magic file's own figure 133.86 (ratio 1.000); er 3.9 over its gap 127.89 (ratio 1.047)
+PASS    extract  magic on sky130A (b) wire R: 351.61 ohm over 394 um; hand 351.79 (RPSQ x squares); off -0.1 % (line 10 %)
+PASS    extract  magic on sky130A (c) minimum wire C: 6876.0 aF over 81 um; the kit's technology LEF: 6875.5; off +0.0 % (line 10 %)
+report  extract  magic on sky130A (d) pair coupling: 17825.6 aF over 158 um; unchecked: A field solve needs the permittivities of the stack, and the kit's files in the image give none (see plate
 report  extract  magic on sky130A: extraction file /foss/pdks/sky130A/libs.tech/magic/sky130A.tech, the kit's own (sha256 55fdebfa3295..., as the authority and env/manifests hold it)
-report  extract  magic on sky130A control: every capacitance figure in sky130A.tech times 2.46: 27 defaultareacap, 105 defaultoverlap, 21 defaultperimeter, 165 defaultsideoverlap, 21 defaultsidewall
-PASS    extract  magic on sky130A control: plate per area 329.29 aF/um^2, 2.460 times before (must be 2.46 within 10 %)
-PASS    extract  magic on sky130A control: wire_c, capacitance on w 26713.8 aF, 2.460 times before (must be 2.46 within 10 %)
-PASS    extract  magic on sky130A control: pair, coupling p-n 16652.3 aF, 2.460 times before (must be 2.46 within 10 %)
-PASS    extract  magic on sky130A control: wire_r, its capacitance 81127.8 aF, 2.460 times before (must be 2.46 within 10 %)
-PASS    extract  magic on sky130A control: wire_r, resistance a-b 347.144 ohm, 1.0000 times before (the file's resistances are unchanged: must be 1 within 10 %)
-report  extract  magic on sky130A control: pair, p to everything but n, 2.602 times before; no line (Magic 8.3.706's fringe model does not scale it with the file)
+report  extract  magic on sky130A control: every capacitance figure in sky130A.tech times its kind's factor: area 2.99 (27 defaultareacap); overlap 2.36 (105 defaultoverlap); perimeter 2.66 (21 defaultperimeter); sideoverlap 2.04 (165 defaultsideoverlap); sidewall 1.62 (21 defaultsidewall)
+PASS    extract  magic on sky130A control: plate per area 315.90 aF/um^2, 2.360 times before (the overlap kind's 2.36: must be that within 10 %)
+PASS    extract  magic on sky130A control: pair, coupling p-n 28877.5 aF, 1.620 times before (the sidewall kind's 1.62: must be that within 10 %)
+PASS    extract  magic on sky130A control: wire_c, capacitance on w 18386.8 aF, 2.674 times before (expected 2.674 = (2.99 x 292.3 + 2.66 x 6583.7) / 6876.0, the area and perimeter kinds' factors on the file's own terms for this wire: must be that within 10 %)
+PASS    extract  magic on sky130A control: wire_r, its capacitance 89320.0 aF, 2.674 times before (expected 2.674 = (2.99 x 1422.0 + 2.66 x 31980.5) / 33402.5, the area and perimeter kinds' factors on the file's own terms for this wire: must be that within 10 %)
+PASS    extract  magic on sky130A control: wire_r, resistance a-b 351.608 ohm, 1.0000 times before (the file's resistances are unchanged: must be 1 within 10 %)
+report  extract  magic on sky130A control: pair, p to everything but n, 2.895 times before (a lone wire's terms would give 2.674); no line (Magic 8.3.706 shields the facing edges' fringe by a rule of its own, which does not follow the file's terms)
 report  extract  result magic on sky130A: passed, coupling unchecked
 report  extract  magic on ihp-sg13g2: version as the flow gives it (the flow's word): magic 8.3.706
-PASS    extract  magic on ihp-sg13g2 (a) plate: 67.23 aF/um^2 from the 87 and 49 um squares (the 87 um square alone, fringe in: 69.29); hand 67.23; ratio 1.000, off +0.0 % (line 10 %)
+PASS    extract  magic on ihp-sg13g2 (a) plate: 67.22 aF/um^2 from the 92 and 21 um squares (the 92 um square alone, fringe in: 69.18); hand 67.23; ratio 1.000, off -0.0 % (line 10 %)
 PASS    extract  magic on ihp-sg13g2 control: the same comparison against the misread gap's 37.81: off +77.8 %, outside the line, as it must
 report  extract  magic on ihp-sg13g2: Magic's plate is 1.000 times the hand figure at the pinned version (the '100x' of 2026 is not seen)
-PASS    extract  magic on ihp-sg13g2 (b) wire R: 234.99 ohm over 342 um; hand 235.12 (RPSQ x squares); off -0.1 % (line 10 %)
+PASS    extract  magic on ihp-sg13g2 (b) wire R: 267.30 ohm over 389 um; hand 267.44 (RPSQ x squares); off -0.1 % (line 10 %)
 PASS    extract  magic on ihp-sg13g2 (c) minimum wire C: 10863.3 aF over 128 um; the gate's field solve: 10848.0 (ends left out); off +0.1 % (line 10 %)
 report  extract  magic on ihp-sg13g2 (c) the technology LEF's figure for the same wire: 8814.5 aF; extractor / LEF = 1.232; no line
-PASS    extract  magic on ihp-sg13g2 (d) pair coupling: 6820.9 aF over 53 um; field solve 6762.0; off +0.9 % (line 10 %)
+PASS    extract  magic on ihp-sg13g2 (d) pair coupling: 7721.8 aF over 60 um; field solve 7655.1; off +0.9 % (line 10 %)
 report  extract  magic on ihp-sg13g2: extraction file /foss/pdks/ihp-sg13g2/libs.tech/magic/ihp-sg13g2-extract.tech, the kit's own (sha256 0f9116fe9e04..., as the authority and env/manifests hold it)
-report  extract  magic on ihp-sg13g2 control: every capacitance figure in ihp-sg13g2-extract.tech times 2.46: 25 defaultareacap, 174 defaultoverlap, 25 defaultperimeter, 258 defaultsideoverlap, 24 defaultsidewall
-PASS    extract  magic on ihp-sg13g2 control: plate per area 165.38 aF/um^2, 2.460 times before (must be 2.46 within 10 %); against the hand figure it is off +146.0 % and fails, as it must
-PASS    extract  magic on ihp-sg13g2 control: wire_c, capacitance on w 26723.7 aF, 2.460 times before (must be 2.46 within 10 %)
-PASS    extract  magic on ihp-sg13g2 control: pair, coupling p-n 16779.5 aF, 2.460 times before (must be 2.46 within 10 %)
-PASS    extract  magic on ihp-sg13g2 control: wire_r, its capacitance 71350.2 aF, 2.460 times before (must be 2.46 within 10 %)
-PASS    extract  magic on ihp-sg13g2 control: wire_r, resistance a-b 234.988 ohm, 1.0000 times before (the file's resistances are unchanged: must be 1 within 10 %)
-report  extract  magic on ihp-sg13g2 control: pair, p to everything but n, 2.684 times before; no line (Magic 8.3.706's fringe model does not scale it with the file)
+report  extract  magic on ihp-sg13g2 control: every capacitance figure in ihp-sg13g2-extract.tech times its kind's factor: area 2.99 (25 defaultareacap); overlap 2.36 (174 defaultoverlap); perimeter 2.66 (25 defaultperimeter); sideoverlap 2.04 (258 defaultsideoverlap); sidewall 1.62 (24 defaultsidewall)
+PASS    extract  magic on ihp-sg13g2 control: plate per area 158.65 aF/um^2, 2.360 times before (the overlap kind's 2.36: must be that within 10 %); against the hand figure it is off +136.0 % and fails, as it must
+PASS    extract  magic on ihp-sg13g2 control: pair, coupling p-n 12509.3 aF, 1.620 times before (the sidewall kind's 1.62: must be that within 10 %)
+PASS    extract  magic on ihp-sg13g2 control: wire_c, capacitance on w 29133.0 aF, 2.682 times before (expected 2.682 = (2.99 x 717.1 + 2.66 x 10146.2) / 10863.3, the area and perimeter kinds' factors on the file's own terms for this wire: must be that within 10 %)
+PASS    extract  magic on ihp-sg13g2 control: wire_r, its capacitance 88468.2 aF, 2.682 times before (expected 2.682 = (2.99 x 2179.3 + 2.66 x 30809.0) / 32988.4, the area and perimeter kinds' factors on the file's own terms for this wire: must be that within 10 %)
+PASS    extract  magic on ihp-sg13g2 control: wire_r, resistance a-b 267.300 ohm, 1.0000 times before (the file's resistances are unchanged: must be 1 within 10 %)
+report  extract  magic on ihp-sg13g2 control: pair, p to everything but n, 3.023 times before (a lone wire's terms would give 2.682); no line (Magic 8.3.706 shields the facing edges' fringe by a rule of its own, which does not follow the file's terms)
 report  extract  result magic on ihp-sg13g2: passed
 FAIL    passed   calib/gate/stubs/fail_overclaim_passed.json claims 'passed' for magic on sky130A; the gate found 'passed, coupling unchecked': the file claims more than the gate printed
 report  ring     measured fit, recomputed from 42 rows of sweep_div8.csv: T = 0.2399 ns x N + 4.194 ns (residuals -0.67 to +0.78 ns); the page says 0.240 x N + 4.19 (-0.66 to +0.76); 120.0 ps of delay per inverter
@@ -80,6 +80,6 @@ report  ring      97 stages: predicted  27.461 ns, measured  27.801 ns, predicte
 report  ring     161 stages: predicted  42.814 ns, measured  42.160 ns, predicted/measured 1.016
 report  ring     predicted fit: T = 0.2399 ns x N + 4.190 ns; 120.0 ps per inverter against the measured 120.0 (ratio 1.000)
 report  ring     tie not run: the prediction is the parcel's word (no kept tie in calib/gate/controls/tie.json for netlist 375a0075825b... and prediction 58475fc3ac0e...)
-PASS    guard    the 94 files the gate rests on (every file under calib/gate, spec, sim, env, gates; the ring's netlist and table, and third_party/MANIFEST.json; the run's layouts) are as they were before the parcel's processes ran
-        25 passed, 1 failed, 51 reported; in 105 s
+PASS    guard    the 98 files the gate rests on (every file under calib/gate, spec, sim, env, gates; the ring's netlist and table, and third_party/MANIFEST.json; the run's layouts) are as they were before the parcel's processes ran
+        25 passed, 1 failed, 51 reported; in 80 s
 GATE X: NOT PASSED

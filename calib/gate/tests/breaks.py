@@ -8,8 +8,10 @@ copy, and stops with a named failure unless every test passes there. Then, for e
 be in its file exactly once (a break whose text is not found is counted as NOT CAUGHT, and the run fails); the
 tests are run on the broken copy; the break is caught only when a test that passed on the unchanged copy fails, and
 the harness names those tests. The copy is put back after each break. What the tests printed on each break is kept
-in controls/breaks/<name>.txt, the baseline in controls/breaks/baseline.txt. The last line says how many breaks of
-how many were caught; the exit code is 0 only if all were.
+in controls/breaks/<name>.txt, the baseline in controls/breaks/baseline.txt, and what the harness printed in
+controls/breaks/result.txt. No kept file is written unless the baseline passed: a failed baseline leaves every kept
+file as it was (WX2, 2026-12-10, finding 3). The last line says how many breaks of how many were caught; the exit
+code is 0 only if all were.
 """
 import io
 import os
@@ -53,12 +55,14 @@ BREAKS = [
     ("case_not_folded", S, "        a, b = t[1].lower(), t[2].lower()", "        a, b = t[1], t[2]"),
     ("protect_off", C, "    if libc.prctl(4, 0, 0, 0, 0) != 0:", "    if libc.prctl(4, 1, 0, 0, 0) != 0:"),
     # GX4's mends, each broken back
-    ("factor_fixed_at_two", C, "    factor = rng.randint(lo, hi) / 100.0", "    factor = 2.0"),
+    ("factor_fixed_at_two", C, '    factors = draw_factors(rng, d["kinds"], lo, hi, d["apart_hundredths"])',
+     '    factors = dict.fromkeys(d["kinds"], 2.0)'),
     ("sizes_fixed", C, "            sizes[kit][name] = float(rng.randint(a, b))",
      '            sizes[kit][name] = float(auth["kits"][kit]["structures"][name].get("side_um") or auth["kits"][kit]["structures"][name]["length_um"])'),
     ("references_not_drawn", C, '    return {"r_ohm": ka["wire_r"]["inputs_as_read"]["rpsq_ohm"] * st["wire_r"]["length_um"] / w,',
      '    return {"r_ohm": ka["wire_r"]["hand_ohm"],'),
-    ("control_plates_only", C, "                good = within(ratio, factor, dl)", "                good = True"),
+    ("control_wires_unheld", C, "                good = within(ratio, want, dl)", "                good = True"),
+    ("control_coupling_unheld", C, "            good = within(ratio, fs, dl)", "            good = True"),
     ("resistance_may_follow", C, '        good = within(f2["r"] / rr, 1.0, dl)', "        good = True"),
     ("any_file_taken", C, "        if foreign:\n", "        if False:\n"),
     ("pinned_hash_not_rechecked", C, "            elif sha256(src) != want:", "            elif False:"),
@@ -75,6 +79,38 @@ BREAKS = [
     ("output_file_allowed", C, "    as_files = output_files()", "    as_files = []"),
     ("name_with_a_newline", C, '    if not NAME.fullmatch(x) or ".." in x:', '    if not re.match(NAME.pattern + "$", x) or ".." in x:'),
     ("magic_continuation_taken", "calib/gate/doubling.py", '            if body.rstrip().endswith("\\\\"):', "            if False:"),
+    # GX5's round (WX2's findings 3 and 4): a factor for each kind, each structure held to its own kinds
+    ("one_factor_for_every_kind", C, '    factors = draw_factors(rng, d["kinds"], lo, hi, d["apart_hundredths"])',
+     '    factors = dict.fromkeys(d["kinds"], rng.randint(lo, hi) / 100.0)'),
+    ("factors_not_apart", C, "    vals = [lo + o + i * apart for i, o in enumerate(offs)]", "    vals = [rng.randint(lo, hi) for o in offs]"),
+    ("factors_not_shuffled", C, "    rng.shuffle(vals)\n", "    vals.sort()\n"),
+    ("copy_one_kind_for_all", "calib/gate/doubling.py", "                    toks[i] = _fmt(fk[KIND_OF[words[0]]] * float(t))",
+     '                    toks[i] = _fmt(fk["area"] * float(t))'),
+    ("plate_held_to_sidewall", C, '        fo = factors["overlap"]', '        fo = factors["sidewall"]'),
+    ("coupling_held_to_overlap", C, '        fs = factors["sidewall"]', '        fs = factors["overlap"]'),
+    ("wire_ratio_unweighted", C, '    return (factors["area"] * a + factors["perimeter"] * p) / (a + p), a, p',
+     '    return (factors["area"] + factors["perimeter"]) / 2, a, p'),
+    ("wire_ratio_area_only", C, '    return (factors["area"] * a + factors["perimeter"] * p) / (a + p), a, p', '    return factors["area"], a, p'),
+    # the lead's addition to round 5: files the gate reads and does not own, each case a FAIL by name
+    ("manifest_read_plainly", C, '    m, why = read_not_owned_json("third_party/MANIFEST.json")',
+     '    m, why = read_json(os.path.join(ROOT, "third_party/MANIFEST.json")), None'),
+    ("manifest_form_unchecked", C, "    except (KeyError, TypeError) as exc:\n        return None, \"third_party/MANIFEST.json does not have the form",
+     "    except ZeroDivisionError as exc:\n        return None, \"third_party/MANIFEST.json does not have the form"),
+    ("manifest_entry_unchecked", C, "        elif rel not in listed:", "        elif False:"),
+    ("ring_file_existence_unchecked", C, '        if not os.path.isfile(os.path.join(ROOT, rel)):\n            out.append("%s is absent" % rel)\n        elif why:',
+     "        if why:"),
+    ("ring_table_errors_unguarded", C, "        except (OSError, UnicodeDecodeError, KeyError, ValueError, ZeroDivisionError, csv.Error) as exc:",
+     "        except ZeroDivisionError as exc:"),
+    ("env_manifest_existence_unchecked", C, '    if not os.path.isfile(path):\n        return None, "%s is absent" % mrel',
+     '    if False:\n        return None, "%s is absent" % mrel'),
+    ("kit_figures_unguarded", C, "        except (OSError, UnicodeDecodeError, ValueError) as exc:\n            unread += 1",
+     "        except ZeroDivisionError as exc:\n            unread += 1"),
+    ("targets_read_plainly", C, '    targets, why = read_not_owned_json("spec/targets.json")',
+     '    targets, why = read_json(os.path.join(ROOT, "spec/targets.json")), None'),
+    ("harness_keeps_failed_baseline", "calib/gate/tests/breaks.py",
+     '        if rc != 0 or bad or not seen or not last.startswith("OK"):\n            say("baseline: FAILED',
+     '        io.open(os.path.join(OUT, "baseline.txt"), "w", encoding="utf-8").write(out)\n'
+     '        if rc != 0 or bad or not seen or not last.startswith("OK"):\n            say("baseline: FAILED'),
 ]
 
 TEST = [sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", "calib/gate/tests", "-t", ".", "-v"]
@@ -98,29 +134,35 @@ def run_tests(copy):
 
 
 def main():
-    os.makedirs(OUT, exist_ok=True)
+    said = []
+
+    def say(line):
+        said.append(line)
+        print(line)
+        sys.stdout.flush()
+
     scratch = tempfile.mkdtemp(prefix="gx_breaks_")
     copy = os.path.join(scratch, "tree")
     try:
         shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns("build", ".git", "__pycache__", "*.pyc"))
         rc, out, seen, bad, ran = run_tests(copy)
         last = out.rstrip("\n").split("\n")[-1]
+        if rc != 0 or bad or not seen or not last.startswith("OK"):
+            say("baseline: FAILED on the unchanged copy (exit %d; %s; failing: %s); no break was run, and no kept file "
+                "was written" % (rc, ran, ", ".join(bad) or "none named"))
+            say("breaks: 0 of %d caught (no baseline)" % len(BREAKS))
+            return 1
+        os.makedirs(OUT, exist_ok=True)
         with io.open(os.path.join(OUT, "baseline.txt"), "w", encoding="utf-8", newline="\n") as f:
             f.write("the unchanged copy\ntests exit %d; %s; %s\n\n%s" % (rc, ran, last, out))
-        if rc != 0 or bad or not seen or not last.startswith("OK"):
-            print("baseline: FAILED on the unchanged copy (exit %d; %s; failing: %s); no break was run" % (rc, ran, ", ".join(bad) or "none named"))
-            print("breaks: 0 of %d caught (no baseline)" % len(BREAKS))
-            return 1
-        print("baseline: %d tests, every one passed on the unchanged copy (%s; %s)" % (len(seen), ran, last))
-        sys.stdout.flush()
+        say("baseline: %d tests, every one passed on the unchanged copy (%s; %s)" % (len(seen), ran, last))
         caught = 0
         for name, rel, old, new in BREAKS:
             path = os.path.join(copy, rel)
             with io.open(path, encoding="utf-8") as f:
                 text = f.read()
             if text.count(old) != 1:
-                print("%-36s NOT CAUGHT: the text to break is in %s %d times" % (name, rel, text.count(old)))
-                sys.stdout.flush()
+                say("%-36s NOT CAUGHT: the text to break is in %s %d times" % (name, rel, text.count(old)))
                 continue
             try:
                 with io.open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -140,9 +182,10 @@ def main():
                 f.write(head + out)
             if hit:
                 caught += 1
-            print("%-36s %s" % (name, ("caught by " + ", ".join(h.rsplit(".", 2)[-2] + "." + h.rsplit(".", 1)[-1] for h in hit)) if hit else "NOT CAUGHT"))
-            sys.stdout.flush()
-        print("breaks: %d of %d caught" % (caught, len(BREAKS)))
+            say("%-36s %s" % (name, ("caught by " + ", ".join(h.rsplit(".", 2)[-2] + "." + h.rsplit(".", 1)[-1] for h in hit)) if hit else "NOT CAUGHT"))
+        say("breaks: %d of %d caught" % (caught, len(BREAKS)))
+        with io.open(os.path.join(OUT, "result.txt"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(said) + "\n")
         return 0 if caught == len(BREAKS) else 1
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
