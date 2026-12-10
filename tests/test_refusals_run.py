@@ -306,7 +306,7 @@ class Refusals(unittest.TestCase):
         # (TR3) unittest prints its count and FAILED, and then the process is made to exit 0: an exit code of zero
         # and a count are not enough, and the FAILED after the count is not unittest saying OK.
         self.copy_with_one_test("import atexit, os; atexit.register(lambda: os._exit(0)); self.fail('it fails')")
-        self.refuses("FAIL  the lead's tests (tests/) do not pass", "--tests",
+        self.refuses("FAIL  the lead's tests (tests/) do not pass", "--tests", traceback_ok=True,    # the test's own, behind the mark
                      absent=["the lead's tests (tests/) pass", "all checks passed"])
 
     # (TR3) which runs run the gates' own tests: a whole run does, --no-tests alone does not, with --gate-tests it does
