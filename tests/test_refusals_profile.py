@@ -1,8 +1,15 @@
 """Tests that hold the refusals of the profile loader (spec/profile.py) and of spec/extractors.py that
 tests/test_p0a.py does not hold.
 
-A verifier removed each refusal in turn and ran tests/test_p0a.py: for some the tests still passed. Each test
-here is of one refusal, and looks for it by its words, with the place the message names.
+A verifier removed each refusal in turn and ran tests/test_p0a.py: for some the tests still passed. Most tests
+here are each of one refusal and look for it by its words, with the place the message names. Three kinds are not:
+  - a test whose name says what "is accepted", "is not refused", "allows" or "passes nothing": a control, which
+    holds that what is in order is not refused (a refusal that always fired would fail it);
+  - test_the_walk_takes_a_quantity_whole_and_does_not_look_inside_it: it holds the walk's stopping place, which
+    is no refusal;
+  - test_a_range_with_not_a_number_in_it_is_refused_as_running_high_to_low: it holds the order check, which is
+    what refuses NaN in a range (the finiteness check after it is not reached; see the test).
+Where a test asserts with assertRaises and then on the message, the message is held whole or by its words.
 """
 import copy
 import io
@@ -150,7 +157,9 @@ class Keywords(unittest.TestCase):
 
 
 class Quantities(unittest.TestCase):
-    def test_a_quantity_is_one_thing_and_what_is_inside_it_is_not_another(self):
+    def test_the_walk_takes_a_quantity_whole_and_does_not_look_inside_it(self):
+        # (TR3: renamed from "a quantity is one thing and what is inside it is not another"; it holds no refusal,
+        # it holds the walk's `return`, which is the by-hand removal "a quantity of the wrong size ends the walk")
         # Accepted by the lead (round 2): the `return` after the append cannot show in any profile that passes the schema, and it stays in the code;
         # this test calls the private function to hold it.
         found = []
@@ -166,9 +175,13 @@ class Quantities(unittest.TestCase):
         with self.assertRaisesRegex(profile.ProfileError, r"^here: is not a finite number$"):
             profile.Quantity(quantity(range=[1.0, float("inf")]), "here")
 
-    def test_a_range_with_not_a_number_in_it_is_refused(self):
-        with self.assertRaises(profile.ProfileError):
-            profile.Quantity(quantity(range=[float("nan"), 1.0]), "here")
+    def test_a_range_with_not_a_number_in_it_is_refused_as_running_high_to_low(self):
+        # (TR3) What holds a range with NaN in it is the order check, at either end: NaN compares false with
+        # anything, so `lo <= hi` is false. The finiteness check after it is never reached for a range with NaN in
+        # it (a finding for the lead, not a test to delete); it is reached for an infinite end and for a value.
+        for r in ([float("nan"), 1.0], [1.0, float("nan")]):
+            with self.assertRaisesRegex(profile.ProfileError, r"^here: range runs high to low \(.*nan.*\)$"):
+                profile.Quantity(quantity(range=r), "here")
 
     def test_neither_a_value_nor_a_range_and_both(self):
         for extra in ({}, {"value": 1, "range": [1, 2]}):
