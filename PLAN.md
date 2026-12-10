@@ -1028,9 +1028,10 @@ worked out; the count is an upper bound on what a gate applies.
 **A6. Lines of gate D that its row does not give.** *Adds to the pass text of D's row.*
 The aligner locks to a comma within 4 words, and the pattern checker synchronises within 8 words. The plan
 gives no figure for either. Both are the lead's decision on the gate writer's proposal, the owner's to
-overrule. The targets file also holds four figures of the code itself that the row does not name: 268 code
-words, 2 disparities, a longest run of 5 and a largest running sum of 3. The lead has not derived these
-again for this section; where each comes from is in the gate's authority file.
+overrule. The targets file also holds a longest run of 5 and a largest running sum of 3, which the row does
+not name: gate D computes both from the published table (its check T9) and holds the table and the parcel's
+line to them. The file's 268 code words (256 data and 12 control) and 2 disparities are the row's own. The
+lead has not derived any of the four again for this section.
 
 **A7. Other lines of the targets file that depart from the approved rows or add to them.** *Adds to the rows
 of M, A, X, F1, F2 and F3. Each was decided during the gates' rounds and stands with its reason under
