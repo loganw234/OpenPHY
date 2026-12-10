@@ -49,7 +49,7 @@ def docker(inner):
         return 3
     env = dict(os.environ, MSYS_NO_PATHCONV="1")
     cmd = ["docker", "run", "--rm", "--network", "none",
-           "-e", "IIC_OSIC_TOOLS_QUIET=1",
+           "-e", "IIC_OSIC_TOOLS_QUIET=1", "-e", "OPENPHY_IN_IMAGE=1",
            "-v", "%s:%s" % (ROOT, image["mount"]), "-w", image["mount"],
            "--entrypoint", "/bin/bash", ref, "-lc", 'exec "$@"', "env-run"] + inner
     sys.stdout.flush()
@@ -124,6 +124,7 @@ def remote_side(mark):
     stream because a remote shell may flatten it to 0 or 1."""
     with io.open(os.path.join(ROOT, ARGV_FILE), encoding="utf-8") as f:
         argv = json.load(f)
+    os.remove(os.path.join(ROOT, ARGV_FILE))        # the command then sees the tree and nothing else
     before = snapshot(ROOT)
     inner = inner_of(argv)
     code = 2 if inner is None else docker(inner)
