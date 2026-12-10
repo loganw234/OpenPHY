@@ -390,6 +390,8 @@ CENTRAL = [
      [RUN_T + "test_a_gate_that_needs_the_image_is_not_run_when_the_environment_is_not_as_pinned"]),
     ("run_one: the environment is checked before the gate is run, not after",
      [RUN_T + "test_a_gate_that_needs_the_image_is_not_run_when_the_environment_is_not_as_pinned"]),
+    ("own tests (%s) were not run: they need the image",
+     [RUN_T + "test_a_gate_s_own_tests_that_need_the_image_are_named_as_not_run_when_the_environment_is_not_as_pinned"]),
     ("is not the file that was fetched", [RUN_T + "test_a_changed_fetched_file_is_not_followed_by_an_ok_for_the_fetched_files"]),
     ("errors.append(\"%s: missing '%s'\"", ["tests.test_p0a.ProfileLoader.test_quantity_without_standing_refused",
                                              PROFILE_T + "Keywords.test_a_missing_entry"]),

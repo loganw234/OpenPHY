@@ -350,6 +350,21 @@ class Refusals(unittest.TestCase):
         self.assertIn(self.GATE_TESTS_PASS, out)
         self.assertNotIn("env/run was called", out)
 
+    def test_a_gate_s_own_tests_that_need_the_image_are_named_as_not_run_when_the_environment_is_not_as_pinned(self):
+        # (TR3) The environment's own failure is printed either way; this line is the one that says which tests
+        # were left out, and a made-up env/run leaves a mark if anything is run through it.
+        self.copy_with_one_test("self.assertEqual(1, 1)")
+        self.m_has_tests_of_its_own(in_image=True)
+        self.c.write("env/run", "import sys\n"
+                                "if sys.argv[1:] == ['--check']:\n"
+                                "    print('ENVIRONMENT: NOT AS PINNED')\n"
+                                "    sys.exit(1)\n"
+                                "open('tests-were-run.txt', 'w').write('x')\n"
+                                "sys.exit(0)\n")
+        self.refuses("FAIL  gate M's own tests (model/gate/tests) were not run: they need the image", "--gate-tests",
+                     absent=self.GATE_TESTS_PASS)
+        self.assertFalse(os.path.exists(self.c.path("tests-were-run.txt")), "the gate's tests were run through env/run")
+
     # (TR3) a registry that could not be read: neither the gates nor their own tests are run
 
     def registry_that_cannot_be_checked(self):
