@@ -1,7 +1,7 @@
 """Must-fail stub: an extractor ('stub-gap') that reads SG13G2's Metal1-to-Metal2 gap as 0.96 um.
 
 Everything else it returns is the gate's own figure, so the plate is the only thing wrong with it: (b) is the hand
-resistance, (c) the LEF's figure, (d) the gate-writer's field solve. Its plate figure, 37.81 aF/um^2, sits in its
+resistance, (c) the gate's field solve, (d) the gate-writer's field solve. Its plate figure, 37.81 aF/um^2, sits in its
 own extraction file (fail_gap_extract.tech, in Magic's form) so the gate's doubled-file control can work on it.
 Magic on SG13G2 and sky130A is offered too, through the passing stub, because the gate requires Magic on SG13G2.
 Its passed.json claims 'stub-gap' passed. The gate must fail it for the plate, and for nothing else.

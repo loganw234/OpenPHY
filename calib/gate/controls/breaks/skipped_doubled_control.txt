@@ -8,7 +8,7 @@ tests exit 1; caught by: FAIL: test_flow_that_ignores_the_doubled_copy (calib.ga
 FAIL: test_flow_that_ignores_the_doubled_copy (calib.gate.tests.test_gate.PairChecks.test_flow_that_ignores_the_doubled_copy)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "<home>\source\repos\OpenPHY-parcels\gate-X\calib\gate\tests\test_gate.py", line 189, in test_flow_that_ignores_the_doubled_copy
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 196, in test_flow_that_ignores_the_doubled_copy
     self.assertEqual(result, "not passed")
 AssertionError: 'passed' != 'not passed'
 - passed
@@ -17,6 +17,6 @@ AssertionError: 'passed' != 'not passed'
 
 
 ----------------------------------------------------------------------
-Ran 29 tests in 12.491s
+Ran 32 tests in 14.159s
 
 FAILED (failures=1)

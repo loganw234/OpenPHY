@@ -24,10 +24,9 @@ BREAKS = [
      "        good = moved and fails",
      "        good = True"),
     ("reader_takes_dot_cards", "calib/gate/strict.py",
-     '            if not s or s.startswith("*"):\n                continue\n            cards.append((n, s))',
-     '            if not s or s.startswith("*") or (s.startswith(".") and not s.lower().startswith((".subckt", ".ends"))):\n'
-     '                continue          # the break: unknown dot-cards passed over as if they were comments\n'
-     '            cards.append((n, s))'),
+     '            if screen(path, n, raw) != "card":\n                continue',
+     '            if screen(path, n, raw) != "card" or (raw.startswith(".") and not raw.lower().startswith((".subckt", ".ends"))):\n'
+     '                continue          # the break: unknown dot-cards passed over as if they were comments'),
     ("passed_file_not_held", "calib/gate/check.py",
      "        if k not in found:\n            bad += 1",
      "        if False:\n            bad += 1"),

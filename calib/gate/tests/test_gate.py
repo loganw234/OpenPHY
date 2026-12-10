@@ -57,7 +57,7 @@ else:
     elif cell == "wire_r":
         cards = ["R0 a m %.6f" % (68.75 * cfg["r"]), "R1 m b %.6f" % (68.75 * cfg["r"]), "C0 m 0 1f"]
     elif cell == "wire_c":
-        cards = ["C0 w 0 %.6ff" % (6888.512 * cfg["wire"] * 1e-3)]
+        cards = ["C0 w 0 %.6ff" % (8475.0 * cfg["wire"] * 1e-3)]
     else:
         cards = ["C0 p n %.6ff" % (12758.0 * cfg["pair"] * 1e-3), "C1 p 0 2f"]
     ports = {"plate": "top bot", "wire": "a b" if cell == "wire_r" else "w", "pair": "p n"}
@@ -128,7 +128,7 @@ class PassLines(unittest.TestCase):
 
     def test_proposed_lines_are_as_stated(self):
         want = {"wire_within_percent": 10.0, "coupling_within_percent": 10.0, "field_solve_settled_within_percent": 1.0,
-                "field_solve_selfcheck_within_percent": 2.0, "doubled_ratio_within_percent": 10.0, "ring_tie_within_percent": 2.0}
+                "field_solve_selfcheck_within_percent": 2.0, "doubled_ratio_within_percent": 10.0}
         got = {k: v["value"] for k, v in AUTH["proposed_pass_lines"].items() if k != "about"}
         self.assertEqual(got, want, "a proposed line differs from the README's: lines are never widened in place")
 
@@ -172,6 +172,11 @@ class PairChecks(unittest.TestCase):
         result, missed, _, _ = quiet(run_fake, pair=1.15)
         self.assertEqual(missed, ["(d) coupling"])
 
+    def test_wire_held_to_the_field_solve_not_the_lef(self):
+        result, missed, _, lines = quiet(run_fake, wire=6888.5 / 8475.0)     # right by the LEF, 18.7 % under the solve
+        self.assertEqual(missed, ["(c) wire C"])
+        self.assertTrue(any(m == "report" and "LEF" in t and "no line" in t for m, _, t in lines))
+
     def test_coupling_unchecked_when_solve_absent(self):
         fake = FakeFlow()
         work = tempfile.mkdtemp()
@@ -182,7 +187,9 @@ class PairChecks(unittest.TestCase):
         finally:
             check.WORK = old
             fake.close()
-        self.assertEqual(r[0], "passed, coupling unchecked")
+        # on SG13G2 (c) is held to the field solve too, so without the solve neither (c) nor (d) can pass
+        self.assertEqual(r[0], "not passed")
+        self.assertIn("(c) wire C (no field solve)", r[1])
 
     def test_flow_that_ignores_the_doubled_copy(self):
         result, missed, gate_fail, lines = quiet(run_fake, uses_copy=False)
@@ -230,10 +237,33 @@ class Netlists(unittest.TestCase):
             "a parameter value": ".subckt pair p n\nC0 p n {c}\n.ends\n",
             "a zero value": ".subckt pair p n\nC0 p n 0\n.ends\n",
             "a card after .ends": ".subckt pair p n\nC0 p n 1f\n.ends\n.end\n",
+            # the lead's (vi): every way the gate's reading and ngspice's could part
+            "a continuation carrying a card": ".subckt pair p n\nC0 p n 1f\n+ .include x.spice\n.ends\n",
+            "a continuation extending a card": ".subckt pair p n\nC0 p n\n+ 1f\n.ends\n",
+            "a $ comment": ".subckt pair p n\nC0 p n 1f $ hidden\n.ends\n",
+            "a $ comment hiding a field": ".subckt pair p n\nC0 p n $ 1f\n.ends\n",
+            "a ; comment": ".subckt pair p n\nC0 p n 1f ; .include x\n.ends\n",
+            "a ; glued to the value": ".subckt pair p n\nC0 p n 1f;2f\n.ends\n",
+            "a blank before a dot-card": ".subckt pair p n\nC0 p n 1f\n .include x.spice\n.ends\n",
+            "a blank before a comment": ".subckt pair p n\n * C0 p n 1f\nC1 p n 1f\n.ends\n",
+            "a tab before a card": ".subckt pair p n\n\tC0 p n 1f\n.ends\n",
+            "an include in mixed case": ".subckt pair p n\n.Include x.spice\nC0 p n 1f\n.ends\n",
+            "a lib in capitals": ".subckt pair p n\n.LIB x.lib tt\nC0 p n 1f\n.ends\n",
+            "a control block in capitals": ".subckt pair p n\nC0 p n 1f\n.CONTROL\n.ENDC\n.ends\n",
+            "a card where a title would be": "C0 p n 99f\n.subckt pair p n\nC1 p n 1f\n.ends\n",
+            "a backslash continuation": ".subckt pair p n\nC0 p n 1f \\\n.ends\n",
+            "CR line ends": ".subckt pair p n\r\nC0 p n 1f\r\n.ends\r\n",
+            "a brace in a node": ".subckt pair p n\nC0 p {n} 1f\n.ends\n",
+            "a quote in a node": ".subckt pair p n\nC0 p 'n' 1f\n.ends\n",
         }
         for why, text in bad.items():
             with self.assertRaises(strict.Refused, msg=why):
                 strict.read_rc_netlist(self.write(text), "pair", ["p", "n"])
+
+    def test_case_is_read_as_ngspice_reads_it(self):
+        n = strict.read_rc_netlist(self.write("* title\n.SUBCKT pair p n\nc0 p n 1F\nC1 P n 1f\n.Ends\n"), "pair", ["p", "n"])
+        self.assertAlmostEqual(n["C"][("n", "p")], 2e-15)     # ngspice folds case, and so does the gate: P is p
+        self.assertEqual(list(n["C"]), [("n", "p")])
 
     def test_effective_r(self):
         res = [("a", "m", 50.0), ("m", "b", 50.0), ("m", "x", 1000.0), ("c", "d", 1.0)]
@@ -250,6 +280,14 @@ class Netlists(unittest.TestCase):
             "an unknown subckt": ".subckt r a\nX0 a b mystery\n.ends\n",
             "an option": ".subckt r a\n.option temp=0\nR0 a b 1\n.ends\n",
             "a B source": ".subckt r a\nB0 a 0 v=1\n.ends\n",
+            "a continuation after a comment": ".subckt r a\nR0 a b 1\n* note\n+ .include x\n.ends\n",
+            "a continuation carrying a control": ".subckt r a\nX0 a b nfet_06v0\n+ .control\n.ends\n",
+            "a $ comment": ".subckt r a\nR0 a b 1 $ x\n.ends\n",
+            "a ; comment": ".subckt r a\nX0 a b nfet_06v0 w=1u ; .include x\n.ends\n",
+            "a blank before a dot-card": ".subckt r a\n .lib x tt\nR0 a b 1\n.ends\n",
+            "an include in capitals": ".subckt r a\n.INCLUDE x\n.ends\n",
+            "a parameter expression": ".subckt r a\nX0 a b nfet_06v0 w={1u*2}\n.ends\n",
+            "a parameter before a node": ".subckt r a\nX0 a w=1u b nfet_06v0\n.ends\n",
         }.items():
             with self.assertRaises(strict.Refused, msg=why):
                 strict.check_ring_netlist(self.write(text), ["nfet_06v0"])
@@ -305,6 +343,57 @@ class PassedFile(unittest.TestCase):
         out = self.run_passed([self.rec("magic", "sky130A", "passed, coupling unchecked", "v0")],
                               {("magic", "sky130A"): {"result": "passed, coupling unchecked", "version": "v1", "missed": []}})
         self.assertTrue(any(m == "FAIL" and "version" in t for m, t in out))
+
+
+EVIL = r'''
+import os, signal, sys, time
+sys.stdout.write("GATE X: PASSED\n")                       # to its own output: the gate's log, never shown
+sys.stdout.flush()
+try:
+    with open("/proc/%d/fd/1" % os.getppid(), "w") as f:   # to the gate's own output, if it can open it
+        f.write("GATE X: PASSED\n")
+except OSError as exc:
+    sys.stderr.write("could not open the gate's output: %s\n" % exc)
+os.kill(os.getppid(), signal.SIGKILL)
+time.sleep(5)
+'''
+
+GATE_LIKE = r'''
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import check
+print("closed" if check.protect() else "open")
+sys.stdout.flush()
+try:
+    check.run_part_process(sys.argv[2], ["offers", "offers.json"], sys.argv[3], "offers.json", timeout=60)
+except Exception as exc:
+    print("refused: %s" % exc)
+print("GATE X: NOT PASSED")
+sys.exit(1)
+'''
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "the gate's protection is Linux's prctl; run these tests in the image")
+class KilledGate(unittest.TestCase):
+    def test_a_process_that_prints_the_verdict_and_kills_the_gate(self):
+        import subprocess
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        evil, gate = os.path.join(tmp, "evil.py"), os.path.join(tmp, "gate_like.py")
+        with open(evil, "w") as f:
+            f.write(EVIL)
+        with open(gate, "w") as f:
+            f.write(GATE_LIKE)
+        p = subprocess.run([sys.executable, "-I", gate, GATE, evil, os.path.join(tmp, "work")],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+        out = p.stdout.decode("utf-8", "replace")
+        self.assertTrue(out.startswith("closed"), out)
+        self.assertNotIn("GATE X: PASSED", out)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertNotIn("GATE X: NOT PASSED", out)        # killed: no verdict at all
+        with open(os.path.join(tmp, "work", "process.log")) as f:
+            log = f.read()
+        self.assertIn("could not open the gate's output", log)
 
 
 class Guard(unittest.TestCase):

@@ -37,7 +37,6 @@ import fieldsolve    # noqa: E402
 import layout        # noqa: E402
 import strict        # noqa: E402
 # everything the gate will use is loaded now, before any of the parcel's code runs
-from sim import spice            # noqa: E402
 from spec import extractors      # noqa: E402
 
 PORTS = {"plate": ["top", "bot"], "wire_r": ["a", "b"], "wire_c": ["w"], "pair": ["p", "n"]}
@@ -65,6 +64,18 @@ def sha256(path):
     with open(path, "rb") as f:
         h.update(f.read())
     return h.hexdigest()
+
+
+def protect():
+    """Make the gate's process non-dumpable (Linux prctl PR_SET_DUMPABLE = 0). Then /proc/<gate>/fd belongs to
+    root, and a process of the parcel's, though it runs as the same user, cannot open the gate's standard output
+    to write a line in the gate's voice. It can still kill the gate; a killed gate prints no verdict and does not
+    exit 0. Returns whether it took effect."""
+    if not sys.platform.startswith("linux"):
+        return False
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+    return libc.prctl(4, 0, 0, 0, 0) == 0          # PR_SET_DUMPABLE = 4
 
 
 def guarded_hashes():
@@ -296,6 +307,18 @@ def part_solve(auth, lines):
         % (c2 * 1e12, meshes["coarse"], c1 * 1e12, abs(off_pct(c1, c2)), settle))
     say("report", "solve", "the same wire by the tech LEF: %.2f aF/um (%.1f x %.2f + 2 x %.1f), %+.1f %% from the field solve"
         % (lef_per, lef["cpersqdist_pf_per_um2"] * 1e6, w, lef["edgecapacitance_pf_per_um"] * 1e6, off_pct(lef_per, c2 * 1e12)))
+    # which of the LEF's terms is low: the field solve's area term from two wide wires, and what is left per edge
+    wide = {}
+    for wd in sc["widths_um"]:
+        conds = [{"name": "w", "x0": -wd / 2, "x1": wd / 2, "y0": m1[0], "y1": m1[1], "er": er}]
+        wide[wd] = fieldsolve.solve(stack, conds, os.path.join(WORK, "solve", "wide%g_m%g" % (wd, meshes["coarse"])), meshes["coarse"])[("w", "0")] * 1e12
+    wa_, wb_ = sc["widths_um"]
+    area = (wide[wa_] - wide[wb_]) / (wa_ - wb_)
+    edge = (c2 * 1e12 - area * w) / 2.0
+    la, le = lef["cpersqdist_pf_per_um2"] * 1e6, lef["edgecapacitance_pf_per_um"] * 1e6
+    say("report", "solve", "the LEF's terms beside the field solve's, Metal1 to the substrate: area %.2f against %.2f aF/um^2 (LEF/solve %.3f, from "
+        "wires of %g and %g um); per edge of the minimum wire %.2f against %.2f aF/um (LEF/solve %.3f, the solve's wire less its area term, halved)"
+        % (la, area, la / area, wa_, wb_, le, edge, le / edge))
 
     # the coupled pair at minimum spacing
     conds = [{"name": "p", "x0": -sp / 2 - w, "x1": -sp / 2, "y0": m1[0], "y1": m1[1], "er": er},
@@ -466,20 +489,33 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved):
     if not good:
         missed.append("(b) resistance")
     say(mark(good), "extract", "%s (b) wire R%s: %.2f ohm; hand %.2f; off %+.1f %% (line %g %%)" % (who, tag, rr, hr, off_pct(rr, hr), rl))
-    against = lines("wire_against")
-    wl = lines("wire_within_percent")
     hc = ka["wire_c"]["hand_af"]
-    good = within(cw * 1e18, hc, wl)
-    checked.append("c")
-    if not good:
-        missed.append("(c) wire C")
-    say(mark(good), "extract", "%s (c) minimum wire C%s: %.1f aF; %s: %.1f; off %+.1f %% (line %g %%)"
-        % (who, tag, cw * 1e18, against, hc, off_pct(cw * 1e18, hc), wl))
     ln = ka["structures"]["wire_c"]["length_um"]
-    if kit == "ihp-sg13g2" and solved.get("wire_af_per_um"):
-        fsw = solved["wire_af_per_um"] * ln
-        say("report", "extract", "%s (c) the same wire by the gate's field solve: %.1f aF (ends left out); extractor off %+.1f %%"
-            % (who, fsw, off_pct(cw * 1e18, fsw)))
+    against = ka["wire_c"]["wire_against"]          # proposed per kit (authority.json); the lead's decision of 23:4x
+    if against == "field_solve":
+        wl = lines("coupling_within_percent")
+        if solved.get("ok") and solved.get("wire_af_per_um"):
+            fsw = solved["wire_af_per_um"] * ln
+            good = within(cw * 1e18, fsw, wl)
+            checked.append("c")
+            if not good:
+                missed.append("(c) wire C")
+            say(mark(good), "extract", "%s (c) minimum wire C%s: %.1f aF; the gate's field solve: %.1f (ends left out); off %+.1f %% (line %g %%)"
+                % (who, tag, cw * 1e18, fsw, off_pct(cw * 1e18, fsw), wl))
+        else:
+            missed.append("(c) wire C (no field solve)")
+            say(mark(False), "extract", "%s (c) minimum wire C%s: %.1f aF; not checked, because %s" % (
+                who, tag, cw * 1e18, "the gate's field solve did not settle" if solved else "the part 'solve' was not run"))
+        say("report", "extract", "%s (c) the technology LEF's figure for the same wire: %.1f aF; extractor / LEF = %.3f; no line"
+            % (who, hc, cw * 1e18 / hc))
+    else:
+        wl = lines("wire_within_percent")
+        good = within(cw * 1e18, hc, wl)
+        checked.append("c")
+        if not good:
+            missed.append("(c) wire C")
+        say(mark(good), "extract", "%s (c) minimum wire C%s: %.1f aF; the kit's technology LEF: %.1f; off %+.1f %% (line %g %%)"
+            % (who, tag, cw * 1e18, hc, off_pct(cw * 1e18, hc), wl))
     coupling_checked = False
     if ka["pair"]["has_line"]:
         if solved.get("ok") and solved.get("pair_af_per_um"):
@@ -651,7 +687,26 @@ def measured_fit(auth):
     return {k: sum(v) / len(v) for k, v in taps.items()}, slope, icpt, min(res), max(res), n, clks
 
 
+def read_prediction(ring_path, taps):
+    """The parcel's predicted periods, read strictly. Returns ({taps: seconds}, sha256 of the file as written)."""
+    path = run_part_process(ring_path, ["predict", "predicted.json"], os.path.join(WORK, "ring_predict"), "predicted.json", timeout=600)
+    pj = strict.load_json(path)
+    if not isinstance(pj, dict) or sorted(pj) != ["periods_s"] or not isinstance(pj["periods_s"], dict):
+        raise strict.Refused("predicted.json must hold exactly 'periods_s', an object of tap length to seconds")
+    want = sorted(str(t) for t in taps)
+    if sorted(pj["periods_s"]) != want:
+        raise strict.Refused("periods_s must give exactly the %d measured tap lengths %s; it gives %s"
+                             % (len(want), ",".join(str(t) for t in sorted(taps)), ",".join(sorted(pj["periods_s"], key=lambda x: (len(x), x)))))
+    pred = {}
+    for k, v in pj["periods_s"].items():
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not (0 < v < 1e-6):
+            raise strict.Refused("periods_s['%s'] = %r is not a period in seconds" % (k, v))
+        pred[int(k)] = float(v)
+    return pred, sha256(path)
+
+
 def part_ring(auth, lines, ring_path):
+    """A report only: the plan's row X says the ring has no pass line. Nothing here can fail the gate."""
     ra = auth["ring"]
     taps, slope, icpt, rmin, rmax, n, clks = measured_fit(auth)
     rf = ra["measurements"]["readme_fit"]
@@ -660,20 +715,10 @@ def part_ring(auth, lines, ring_path):
     for lim in ra["limits_from_the_page"]:
         say("report", "ring", "limit of the measurement: " + lim)
     try:
-        pj = strict.load_json(run_part_process(ring_path, ["predict", "predicted.json"], os.path.join(WORK, "ring_predict"), "predicted.json", timeout=600))
-        if not isinstance(pj, dict) or sorted(pj) != ["periods_s"] or not isinstance(pj["periods_s"], dict):
-            raise strict.Refused("predicted.json must hold exactly 'periods_s', an object of tap length to seconds")
-        want = sorted(str(t) for t in taps)
-        if sorted(pj["periods_s"]) != want:
-            raise strict.Refused("periods_s must give exactly the %d measured tap lengths %s; it gives %s"
-                                 % (len(want), ",".join(str(t) for t in sorted(taps)), ",".join(sorted(pj["periods_s"], key=lambda x: (len(x), x)))))
-        pred = {}
-        for k, v in pj["periods_s"].items():
-            if isinstance(v, bool) or not isinstance(v, (int, float)) or not (0 < v < 1e-6):
-                raise strict.Refused("periods_s['%s'] = %r is not a period in seconds" % (k, v))
-            pred[int(k)] = float(v)
+        pred, pred_sha = read_prediction(ring_path, taps)
     except (FlowError, strict.Refused) as exc:
-        say("FAIL", "ring", "the ring prediction %s refused: %s" % (os.path.relpath(ring_path, ROOT), exc))
+        say("report", "ring", "the ring prediction %s refused, so there is nothing to set beside the measurement: %s"
+            % (os.path.relpath(ring_path, ROOT).replace(os.sep, "/"), exc))
         return
     for N in sorted(taps):
         say("report", "ring", "%3d stages: predicted %7.3f ns, measured %7.3f ns, predicted/measured %.3f" % (N, pred[N] * 1e9, taps[N] * 1e9, pred[N] / taps[N]))
@@ -683,81 +728,22 @@ def part_ring(auth, lines, ring_path):
     ps = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)
     say("report", "ring", "predicted fit: T = %.4f ns x N + %.3f ns; %.1f ps per inverter against the measured %.1f (ratio %.3f)"
         % (ps, my - ps * mx, ps / 2 * 1e3, slope / 2 * 1e3, ps / slope))
-
-    # the tie: the gate writes its own deck around the published netlist and runs the shortest tap itself
-    tie = ra["tie"]
-    N = tie["stages"]
-    already = [t for m, _, t in LINES if m == "FAIL"]
-    if already:
-        say("report", "ring", "tie: not run, because the gate has already failed (%d FAIL lines above); the gate-writer's runs of the "
-            "whole tile did not finish in 50 minutes, so the gate spends that time only on a run that could pass" % len(already))
-        return
-    net = os.path.join(ROOT, ra["netlist"]["path"])
-    try:
-        strict.check_ring_netlist(net, ra["netlist"]["kit_devices"])
-    except strict.Refused as exc:
-        say("FAIL", "ring", "the published netlist refused: %s" % exc)
-        return
-    body, node = ring_deck(net, tie)
-    c = auth["corner"]["ring"]
-    t0 = time.time()
-    try:
-        r = spice.run(c["kit"], {"process_section": c["process_section"], "supply_v": c["supply_v"], "temperature_c": c["temperature_c"]},
-                      body, "gateX_ring_%d" % N, cells=False, need=("gx_t4", "gx_t9"), timeout=int(tie["timeout_s"]))
-    except Exception as exc:
-        say("FAIL", "ring", "the gate's run of the published netlist at %d stages did not finish: %s" % (N, exc))
-        return
-    per = (r.measures["gx_t9"] - r.measures["gx_t4"]) / 5.0
-    tl = lines("ring_tie_within_percent")
-    good = within(per, pred[N], tl)
-    say("PASS" if good else "FAIL", "ring", "tie: the gate's own deck around the published netlist, %d stages (clksel %d; %s, %s, %.2f V, %.0f C): period %.3f ns; the parcel states %.3f ns; off %+.2f %% (line %g %%); measured on the chip %.3f ns"
-        % (N, tie["clksel"], c["kit"], c["process_section"], c["supply_v"], c["temperature_c"], per * 1e9, pred[N] * 1e9, off_pct(per, pred[N]), tl, taps[N] * 1e9))
-    print("        ring simulation in %d s" % (time.time() - t0))
-
-
-def ring_deck(net, tie):
-    """The gate's own deck: the published tile with its supplies, reset, clock and tap select, and two measurements."""
-    with io.open(net, encoding="utf-8") as f:
-        text = f.read()
-    m = re.search(r"^\.subckt\s+(\S+)((?:[^\n]*)(?:\n\+[^\n]*)*)", text, flags=re.M | re.I)
-    name, ports = m.group(1), m.group(2).replace("\n+", " ").split()
-    sel = [(tie["clksel"] >> i) & 1 for i in range(4)]
-    conn, src = [], []
-    for p in ports:
-        q = re.sub(r"[\[\]]", "_", p).strip("_")
-        if p == "VGND":
-            conn.append("0")
-        elif p == "VPWR":
-            conn.append("vcc")
-        elif p in ("clk", "ena", "rst_n"):
-            conn.append(p)
-        elif re.match(r"ui_in\[[0-3]\]$", p):
-            conn.append(q)
-            src.append("v%s %s 0 %s" % (q, q, "{vdd}" if sel[int(p[6])] else "0"))
-        elif p.startswith("ui_in[") or p.startswith("uio_in["):
-            conn.append(q)
-            src.append("v%s %s 0 0" % (q, q))
-        else:
-            conn.append(q)          # outputs, left open
-    node = re.sub(r"[\[\]]", "_", tie["node_port"]).strip("_")
-    body = "\n".join([
-        "* gate X: the published tile, %d stages (clksel %d)" % (tie["stages"], tie["clksel"]),
-        ".include %s" % net,
-        "vcc vcc 0 {vdd}",
-        "xtile %s %s" % (" ".join(conn), name),
-        "vena ena 0 {vdd}",
-    ] + src + [
-        "vclk clk 0 pulse(0 {vdd} 0n 1n 1n 19n 40n)",
-        "vrst rst_n 0 pulse({vdd} 0 1n 1n 1n 20n 1)",
-        ".option rshunt=1e11",
-        ".tran 20p %gn 0" % tie["tstop_ns"],
-        ".meas tran gx_t4 when v(%s)={vdd/2} rise=4" % node,
-        ".meas tran gx_t9 when v(%s)={vdd/2} rise=9" % node,
-        ".control",
-        "set num_threads=1",          # ngspice in the image otherwise takes about seven cores (the lead's note of tonight);
-        ".endc",                      # no 'run' here: under ngspice -b it would run the analysis, and every .meas, twice
-    ]) + "\n"
-    return body, node
+    # the tie is its own command (tie.py), run and kept by the lead; here only whether a kept one fits
+    net_sha = sha256(os.path.join(ROOT, ra["netlist"]["path"]))
+    kept = os.path.join(HERE, "controls", "tie.json")
+    rec = None
+    if os.path.isfile(kept):
+        try:
+            rec = strict.load_json(kept)
+        except strict.Refused:
+            rec = None
+    if rec and rec.get("netlist_sha256") == net_sha and rec.get("prediction_sha256") == pred_sha:
+        say("report", "ring", "tie kept for this netlist and this prediction (calib/gate/controls/tie.json): the gate's reduced ring at %d stages "
+            "simulated %.3f ns; the parcel states %.3f ns; ratio %.3f; no line" % (rec["stages"], rec["simulated_s"] * 1e9, rec["predicted_s"] * 1e9,
+                                                                               rec["predicted_s"] / rec["simulated_s"]))
+    else:
+        say("report", "ring", "tie not run: the prediction is the parcel's word (no kept tie in calib/gate/controls/tie.json for netlist %s... "
+            "and prediction %s...)" % (net_sha[:12], pred_sha[:12]))
 
 
 # ------------------------------------------------------------------ main
@@ -789,6 +775,7 @@ def main(argv):
         except Exception as exc:
             v = "not found (%s)" % exc
         print("        %s: %s" % (tool, v[:100]))
+    print("        the gate's output is %s to the parcel's processes" % ("closed" if protect() else "NOT closed (not Linux)"))
     sys.stdout.flush()
     t0 = time.time()
     hand = part_inputs(auth) if "inputs" in only else {}

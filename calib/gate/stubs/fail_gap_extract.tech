@@ -2,11 +2,11 @@
 # gate's doubled-file control can double them. Units: aF/um^2 for overlap, aF/um for the rest.
 # defaultoverlap: Metal2 over Metal1 with the gap misread as 0.96 um: 8.8541878 x 4.1 / 0.96 = 37.8148
 # defaultsideoverlap: the plate's fringe per micron of edge (a stub's figure; the gate's two plates remove it)
-# defaultperimeter: the minimum Metal1 wire per micron, the LEF's 6888.5 aF over 100 um
+# defaultperimeter: the minimum Metal1 wire per micron, the gate's field solve's 84.75 aF/um (the line (c) is held to on SG13G2)
 # defaultsidewall: the pair's coupling per micron, the gate-writer's field solve
 extract
  defaultoverlap m2 m1 37.8148
  defaultsideoverlap m2 m1 10.0
- defaultperimeter m1 sub 68.885
+ defaultperimeter m1 sub 84.75
  defaultsidewall m1 m1 127.58
 end

@@ -8,15 +8,15 @@ tests exit 1; caught by: ERROR: test_claims_more (calib.gate.tests.test_gate.Pas
 ERROR: test_claims_more (calib.gate.tests.test_gate.PassedFile.test_claims_more)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "<home>\source\repos\OpenPHY-parcels\gate-X\calib\gate\tests\test_gate.py", line 285, in test_claims_more
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 323, in test_claims_more
     out = self.run_passed([self.rec("magic", "ihp-sg13g2", "passed")],
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<home>\source\repos\OpenPHY-parcels\gate-X\calib\gate\tests\test_gate.py", line 273, in run_passed
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 311, in run_passed
     quiet(check.part_passed, p, results)
-  File "<home>\source\repos\OpenPHY-parcels\gate-X\calib\gate\tests\test_gate.py", line 109, in quiet
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 109, in quiet
     return fn(*a, **k)
            ^^^^^^^^^^^
-  File "<home>\source\repos\OpenPHY-parcels\gate-X\calib\gate\check.py", line 611, in part_passed
+  File "/foss/designs/calib/gate/check.py", line 647, in part_passed
     elif rec["result"] != found[k]["result"]:
                           ~~~~~^^^
 KeyError: ('magic', 'ihp-sg13g2')
@@ -25,20 +25,20 @@ KeyError: ('magic', 'ihp-sg13g2')
 ERROR: test_unoffered_claim (calib.gate.tests.test_gate.PassedFile.test_unoffered_claim)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "<home>\source\repos\OpenPHY-parcels\gate-X\calib\gate\tests\test_gate.py", line 300, in test_unoffered_claim
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 338, in test_unoffered_claim
     out = self.run_passed([self.rec("kpex", "sky130A", "passed, coupling unchecked"), self.rec("magic", "sky130A", "passed, coupling unchecked")],
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<home>\source\repos\OpenPHY-parcels\gate-X\calib\gate\tests\test_gate.py", line 273, in run_passed
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 311, in run_passed
     quiet(check.part_passed, p, results)
-  File "<home>\source\repos\OpenPHY-parcels\gate-X\calib\gate\tests\test_gate.py", line 109, in quiet
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 109, in quiet
     return fn(*a, **k)
            ^^^^^^^^^^^
-  File "<home>\source\repos\OpenPHY-parcels\gate-X\calib\gate\check.py", line 611, in part_passed
+  File "/foss/designs/calib/gate/check.py", line 647, in part_passed
     elif rec["result"] != found[k]["result"]:
                           ~~~~~^^^
 KeyError: ('kpex', 'sky130A')
 
 ----------------------------------------------------------------------
-Ran 29 tests in 13.184s
+Ran 32 tests in 12.984s
 
 FAILED (errors=2)

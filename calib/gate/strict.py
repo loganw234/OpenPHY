@@ -65,15 +65,40 @@ def spice_value(tok, signed=False):
     return v
 
 
+FIELD = re.compile(r"^[A-Za-z0-9_.\[\]#\\/:<>|-]+$")
+
+
+def screen(path, n, raw):
+    """Refuse, by name, every way a line could read one way to the gate and another to ngspice.
+    Returns 'blank', 'comment' or 'card'. The gate takes a line only in the one reading both agree on."""
+    def no(why):
+        raise Refused("%s line %d: %s" % (path, n, why))
+    if "\r" in raw:
+        no("a carriage return (the file must have LF line ends)")
+    if any(ord(ch) < 32 and ch != "\t" for ch in raw):
+        no("a control character")
+    if not raw.strip():
+        return "blank"
+    if raw[0] in " \t":
+        no("a line starting with a blank (ngspice and the gate could read it differently)")
+    if raw.startswith("*"):
+        return "comment"
+    if ";" in raw or "$" in raw:
+        no("';' or '$' (ngspice reads either as the start of a comment)")
+    if raw.rstrip().endswith("\\"):
+        no("a backslash at the end of a line (a continuation in some readers)")
+    return "card"
+
+
 def read_rc_netlist(path, cell, ports):
     """Return {"C": {(a, b): farads}, "R": [(a, b, ohms)]} from a netlist that passes the allow-list."""
     cards = []
-    with io.open(path, encoding="utf-8", errors="strict") as f:
+    with io.open(path, encoding="utf-8", errors="strict", newline="") as f:
         for n, line in enumerate(f, 1):
-            s = line.strip()
-            if not s or s.startswith("*"):
+            raw = line[:-1] if line.endswith("\n") else line
+            if screen(path, n, raw) != "card":
                 continue
-            cards.append((n, s))
+            cards.append((n, raw.strip()))
 
     def no(n, why):
         raise Refused("%s line %d: %s" % (path, n, why))
@@ -83,6 +108,7 @@ def read_rc_netlist(path, cell, ports):
     t = s.split()
     if t[0].lower() != ".subckt":
         no(n, "the first card must be '.subckt %s ...', not '%s'" % (cell, s[:60]))
+    t = [t[0]] + [x.lower() for x in t[1:]]          # case folded, as ngspice reads it
     if len(t) < 2 or t[1] != cell:
         no(n, "the subcircuit must be named '%s'" % cell)
     if len(set(t[2:])) != len(t[2:]) or sorted(t[2:]) != sorted(ports):
@@ -105,7 +131,10 @@ def read_rc_netlist(path, cell, ports):
         if head.upper() in names:
             no(n, "the element name '%s' is used twice" % head)
         names.add(head.upper())
-        a, b = t[1], t[2]
+        a, b = t[1].lower(), t[2].lower()          # ngspice folds the case of names; so does the gate
+        for x in (head, a, b):
+            if not FIELD.match(x):
+                no(n, "'%s' is not a plain name (no quotes, braces, brackets of expressions or '=')" % x)
         if a == b:
             no(n, "'%s' joins a node to itself" % head)
         try:
@@ -163,17 +192,18 @@ def effective_r(res, a, b):
 def check_ring_netlist(path, devices):
     """Refuse a ring netlist that holds anything but subcircuits of R, C and X. Returns the subcircuits' names."""
     logical = []
-    with io.open(path, encoding="utf-8", errors="strict") as f:
+    prev = "blank"
+    with io.open(path, encoding="utf-8", errors="strict", newline="") as f:
         for n, line in enumerate(f, 1):
-            s = line.strip()
-            if not s or s.startswith("*"):
-                continue
-            if s.startswith("+"):
-                if not logical:
-                    raise Refused("%s line %d: a continuation with nothing before it" % (path, n))
-                logical[-1] = (logical[-1][0], logical[-1][1] + " " + s[1:])
-            else:
-                logical.append((n, s))
+            raw = line[:-1] if line.endswith("\n") else line
+            kind = screen(path, n, raw)
+            if kind == "card" and raw.startswith("+"):
+                if prev != "card" or not logical:
+                    raise Refused("%s line %d: a continuation that does not follow a card directly" % (path, n))
+                logical[-1] = (logical[-1][0], logical[-1][1] + " " + raw[1:].strip())
+            elif kind == "card":
+                logical.append((n, raw.strip()))
+            prev = kind
     defined, used, depth = set(), [], 0
     for n, s in logical:
         t = s.split()
@@ -194,12 +224,29 @@ def check_ring_netlist(path, devices):
         elif h[0] in "rc":
             if len(t) != 4:
                 raise Refused("%s line %d: an R or C card has four fields; '%s' has %d" % (path, n, t[0], len(t)))
+            for x in t[:3]:
+                if not FIELD.match(x):
+                    raise Refused("%s line %d: '%s' is not a plain name" % (path, n, x))
             try:
                 spice_value(t[3], signed=True)
             except ValueError as exc:
                 raise Refused("%s line %d: %s" % (path, n, exc))
         elif h[0] == "x":
             plain = [x for x in t[1:] if "=" not in x]
+            params = t[1 + len(plain):]
+            if not plain or [x for x in t[1:] if "=" not in x] != t[1:1 + len(plain)]:
+                raise Refused("%s line %d: an X card's nodes and subcircuit must come before its parameters" % (path, n))
+            for x in [t[0]] + plain:
+                if not FIELD.match(x):
+                    raise Refused("%s line %d: '%s' is not a plain name" % (path, n, x))
+            for p in params:
+                k, _, v = p.partition("=")
+                if not re.match(r"^[a-z]+$", k, re.I):
+                    raise Refused("%s line %d: '%s' is not a plain parameter" % (path, n, p))
+                try:
+                    spice_value(v)
+                except ValueError as exc:
+                    raise Refused("%s line %d: %s" % (path, n, exc))
             used.append((n, plain[-1].lower()))
         else:
             raise Refused("%s line %d: an element '%s' is not allowed in the ring's netlist (allowed: R, C, X)" % (path, n, t[0]))

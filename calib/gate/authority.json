@@ -73,6 +73,8 @@
                   "perimeter = 2 x (100 + 0.16) = 200.32 um; 31.6 x 200.32 = 6330.1 aF",
                   "C = 558.4 + 6330.1 = 6888.5 aF"],
         "hand_af": 6888.5,
+        "wire_against": "field_solve",
+        "wire_against_note": "PROPOSED, for spec/budget.py (the lead's decision of the second round): on a kit whose pinned files give the stack's permittivities, (c) is held to the gate's field solve at coupling_within_percent, and the LEF's figure is reported beside it as a ratio with no line. Figures: the LEF 68.78 aF/um, the field solve 84.75 (the LEF 18.8 percent under), Magic 84.90 (0.2 percent from the solve).",
         "standing": "computed",
         "field_solve_note": "The gate also solves this wire's cross-section with FasterCap (below) and prints the figure beside the LEF's: the gate-writer measured the field solve at 83.8 aF per micron of wire against the LEF's 68.8 (34.9 x 0.16 + 2 x 31.6), so the LEF's estimate is 18 percent under the field solve for an isolated minimum-width Metal1 wire. With the settled solve (-m 0.001, -t1e-6) the gate prints 84.75 aF/um, the LEF 18.8 percent under it. See the README."
       },
@@ -158,6 +160,8 @@
                   "perimeter = 2 x (100 + 0.14) = 200.28 um; 40.567 x 200.28 = 8124.76 aF",
                   "C = 360.90 + 8124.76 = 8485.66 aF"],
         "hand_af": 8485.66,
+        "wire_against": "lef",
+        "wire_against_note": "PROPOSED with the SG13G2 entry: the kit's files give no permittivity, so (c) is held to the LEF as the plan says, at wire_within_percent. What it shows: Magic's 8486.3 aF against the LEF's 8485.66 looks like one source read twice, a check that the file was read, not that the number is right.",
         "standing": "computed"
       },
       "pair": {
@@ -181,18 +185,17 @@
       "Long taps can start in a third-harmonic mode without a reset; the sweep was taken with a reset after each change.",
       "The raw pin is valid only to about 50 MHz; the sweep uses the divided-by-8 pin."
     ],
-    "tie": {"stages": 3, "clksel": 2, "node_port": "uio_out[4]", "tstop_ns": 60, "timeout_s": 86400,
-            "run_time": "not known. The gate-writer's runs of the whole tile in the image (8025 transistors, 48866 C, 30159 R) did not finish: 60 ns in 50 minutes; 2 ns in 8 minutes, with the default operating point and with uic, with and without the publisher's tolerances. The gate runs the tie only when nothing else has failed, with a timeout of a day; such a run is handed to the lead.",
-            "deck": "the gate's own (check.py ring_deck): the published tile with VGND at 0 and VPWR at the corner's supply, ena high, rst_n low from 2 ns to 23 ns, a 25 MHz clock, ui_in[3:0] = clksel, every other input low, outputs open, .option rshunt=1e11",
-            "node_rule":"the gate measures the period itself, from rising crossings of half the supply at the node the parcel names: the 4th to the 9th, divided by 5"}
+    "tie": {"stages": 3, "clksel": 2,
+            "not_in_the_verdict": "The tie is its own command (calib/gate/tie.py), run and kept by the lead; the gate's ring part is a report and only says whether a kept tie (controls/tie.json) matches this netlist and this prediction by hash.",
+            "run_time": "The whole tile (8025 transistors, 48866 C, 30159 R) did not finish in the image: 60 ns in 50 minutes; 2 ns in 8 minutes. tie.py's reduced ring (the head's fan-in cone, 878 transistors, ideal supplies, coupling to the rest grounded) ran 30 ns in 55 s on aibox with one thread, about 33 simulated ns per wall minute.",
+            "deck": "tie.py's own: VGND at 0, VPWR at the corner's supply, ena and rst_n high, ui_in[3:0] = clksel, every other input low, .tran uic; the period from rising crossings of half the supply at the ring's head, the 2nd to the 5th, divided by 3"}
   },
   "proposed_pass_lines": {
     "about": "Lines the gate needs that spec/targets.json does not hold (pass_lines.X). Until the lead moves them into spec/budget.py by a seam commit the gate uses these and prints a report line saying so for each.",
-    "wire_within_percent": {"value": 10.0, "rests_on": "the plan's row gives (c) no number; this is the precision of (a) and (b) in the same row. The gate-writer measured the SG13G2 LEF's estimate at 18 percent under the field solve, so at this line no extractor that agrees with the field solve passes (c) on SG13G2: see the README and the report's first question."},
+    "wire_within_percent": {"value": 10.0, "rests_on": "the plan's row gives (c) no number; this is the precision of (a) and (b) in the same row. Used where (c) is held to the LEF (sky130A). Where (c) is held to the field solve (SG13G2, wire_against), coupling_within_percent applies."},
     "coupling_within_percent": {"value": 10.0, "rests_on": "the precision of (a) and (b) in the plan's row. The field solve's own error is held below 1 percent by the next line; the two-dimensional solve leaves out the wire ends (under 1 percent at 100 um) and the stack is planar."},
     "field_solve_settled_within_percent": {"value": 1.0, "rests_on": "the gate-writer's: FasterCap's automatic stop ended at 237.5 aF/um for the pair on its first try, where a finer mesh gives about 127; the gate solves at two refinements (-m 0.003 and 0.001, with a GMRES tolerance of 1e-6) and refuses a figure that moves by more than this between them. The gate-writer's pair moved 0.66 percent."},
     "field_solve_selfcheck_within_percent": {"value": 2.0, "rests_on": "the gate-writer's: the self-check plate is a figure the stack gives by hand, and the round wire has an exact answer; 2 percent is over four times what the gate-writer's solves showed (0.45 percent for the plate, 0.03 for the wire)."},
-    "doubled_ratio_within_percent": {"value": 10.0, "rests_on": "the plan's control: a copy of the extraction file with its capacitances doubled must fail; the gate also requires the plate to move by 2 within this, which shows the flow used the copy."},
-    "ring_tie_within_percent": {"value": 2.0, "rests_on": "the gate-writer's: the gate's own run of the parcel's deck and the period the parcel states for that tap come from one simulator and one deck; 2 percent allows for a different time step and measuring rule."}
+    "doubled_ratio_within_percent": {"value": 10.0, "rests_on": "the plan's control: a copy of the extraction file with its capacitances doubled must fail; the gate also requires the plate to move by 2 within this, which shows the flow used the copy."}
   }
 }

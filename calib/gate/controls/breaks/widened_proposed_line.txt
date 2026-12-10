@@ -2,13 +2,13 @@ break: widened_proposed_line
 file: calib/gate/authority.json
 replaced: '"coupling_within_percent": {"value": 10.0,'
 with:     '"coupling_within_percent": {"value": 20.0,'
-tests exit 1; caught by: FAIL: test_coupling (calib.gate.tests.test_gate.PairChecks.test_coupling); FAIL: test_proposed_lines_are_as_stated (calib.gate.tests.test_gate.PassLines.test_proposed_lines_are_as_stated)
+tests exit 1; caught by: FAIL: test_coupling (calib.gate.tests.test_gate.PairChecks.test_coupling); FAIL: test_wire (calib.gate.tests.test_gate.PairChecks.test_wire); FAIL: test_wire_held_to_the_field_solve_not_the_lef (calib.gate.tests.test_gate.PairChecks.test_wire_held_to_the_field_solve_not_the_lef); FAIL: test_proposed_lines_are_as_stated (calib.gate.tests.test_gate.PassLines.test_proposed_lines_are_as_stated)
 
 ======================================================================
 FAIL: test_coupling (calib.gate.tests.test_gate.PairChecks.test_coupling)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "<home>\source\repos\OpenPHY-parcels\gate-X\calib\gate\tests\test_gate.py", line 171, in test_coupling
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 171, in test_coupling
     self.assertEqual(missed, ["(d) coupling"])
 AssertionError: Lists differ: [] != ['(d) coupling']
 
@@ -20,12 +20,42 @@ First extra element 0:
 + ['(d) coupling']
 
 ======================================================================
+FAIL: test_wire (calib.gate.tests.test_gate.PairChecks.test_wire)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 167, in test_wire
+    self.assertEqual(missed, ["(c) wire C"])
+AssertionError: Lists differ: [] != ['(c) wire C']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'(c) wire C'
+
+- []
++ ['(c) wire C']
+
+======================================================================
+FAIL: test_wire_held_to_the_field_solve_not_the_lef (calib.gate.tests.test_gate.PairChecks.test_wire_held_to_the_field_solve_not_the_lef)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 177, in test_wire_held_to_the_field_solve_not_the_lef
+    self.assertEqual(missed, ["(c) wire C"])
+AssertionError: Lists differ: [] != ['(c) wire C']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'(c) wire C'
+
+- []
++ ['(c) wire C']
+
+======================================================================
 FAIL: test_proposed_lines_are_as_stated (calib.gate.tests.test_gate.PassLines.test_proposed_lines_are_as_stated)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "<home>\source\repos\OpenPHY-parcels\gate-X\calib\gate\tests\test_gate.py", line 133, in test_proposed_lines_are_as_stated
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 133, in test_proposed_lines_are_as_stated
     self.assertEqual(got, want, "a proposed line differs from the README's: lines are never widened in place")
-AssertionError: {'wir[47 chars]nt': 20.0, 'field_solve_settled_within_percent[117 chars] 2.0} != {'wir[47 chars]nt': 10.0, 'field_solve_settled_within_percent[117 chars] 2.0}
+AssertionError: {'wir[47 chars]nt': 20.0, 'field_solve_settled_within_percent[85 chars]10.0} != {'wir[47 chars]nt': 10.0, 'field_solve_settled_within_percent[85 chars]10.0}
 - {'coupling_within_percent': 20.0,
 ?                             ^
 
@@ -35,10 +65,9 @@ AssertionError: {'wir[47 chars]nt': 20.0, 'field_solve_settled_within_percent[11
    'doubled_ratio_within_percent': 10.0,
    'field_solve_selfcheck_within_percent': 2.0,
    'field_solve_settled_within_percent': 1.0,
-   'ring_tie_within_percent': 2.0,
    'wire_within_percent': 10.0} : a proposed line differs from the README's: lines are never widened in place
 
 ----------------------------------------------------------------------
-Ran 29 tests in 11.356s
+Ran 32 tests in 13.477s
 
-FAILED (failures=2)
+FAILED (failures=4)
