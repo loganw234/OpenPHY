@@ -91,7 +91,16 @@ its plate when handed `replace.json`. So each run now draws, from one seed (`aut
   0.30 apart was not, at the top: WX3, finding 7). From 2.25, no factor is within the line of 1 (a kind left alone)
   or of 2 (WX's table's fixed doubling: 2 / 0.9 = 2.22); between 1.50 and 4.00 the second-smallest of five factors
   is always 1.875 to 2.05, within the line of 2. To 6.00: five factors need 2.25 x 1.25^4 = 5.49, and the rest is
-  the draw's room. The tests hold both ends and the ratio exactly (`Draw.test_factors_in_a_ratio_of_at_least_125`,
+  the draw's room.
+  The range 2.25 to 6.00 and the ratio 5/4 are a line chosen in round 6 by GX6, after the results were seen: after
+  WX3's cheats of round 5 (two factors 0.30 apart within the line; a flow by the perimeter kind alone meeting every
+  line) and after GX6's Magic probes, and they were kept after the cheats' margins over seeds 0 to 99999 on both
+  kits had been computed with them: another kind's factor at least 20.0 % from the line's centre, the wires
+  answered by area, overlap, sideoverlap or sidewall at least 18.9, 12.8, 12.9, 12.9 %, one number at least 41.8 %,
+  the mean 52.4 %, a kind left at 1 at least 46.7 %, WX3's perimeter flow 55.6 %; the wires answered by the
+  perimeter kind alone met their lines at every draw. The brief had suggested 1.50 to 4.00; the lead took this
+  range in its place, and the side structure held by the ratio of two copies (2026-12-10).
+  The tests hold both ends and the ratio exactly (`Draw.test_factors_in_a_ratio_of_at_least_125`,
   `test_the_ratio_at_its_boundary`);
 - for each kit, the **size of every structure** in whole microns: the large plate's side 60 to 140, the small
   plate's 20 to 50, the large Metal1 square's side 60 to 140, the small one's 20 to 50, the side structure 50 to
@@ -526,7 +535,9 @@ In each, the claims then fail, the ring part is a report and the guard passes.
 (`tests/breaks.py`, on a copy of the tree). `baseline.txt` is the unchanged copy, on which every test must pass
 before any break is run. A break is caught only when a test that passed there fails. Since round 6 the tests on a
 break run with `-f` (they stop at the first failure, which is the test named) and two copies are broken at once,
-so that the run stays under an hour; a kept file of a break no longer listed is taken away. `result.txt` is what
+so that the run stays under an hour; a kept file of a break no longer listed is taken away (in the tree the run
+ran on: env/run brings back the files a run wrote, not the ones it removed, so a run sent through env/run leaves
+the removal to be made by hand; GX6 removed `doubled_and_made_or.txt` so). `result.txt` is what
 the harness printed, ending with its count. A baseline that fails writes no kept file, so the kept files always
 come from a passing baseline (`Harness.test_failed_baseline_writes_nothing`; WX2, finding 3). Round 5's break
 `doubled_and_made_or` and WX3's `wx3_plate_must_miss_dropped`, `wx3_nan_coupling_passes` and `wx3_nan_wire_passes`
