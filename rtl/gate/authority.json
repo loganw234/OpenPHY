@@ -272,7 +272,7 @@
     "reset": "Synchronous, active high. A block that has state sets it on the first clock edge with rst high; the gate holds rst for two edges."
   },
   "gate_choices": {
-    "about": "The gate's own choices of stimulus and of what 'within a stated number of words' means. They are the lead's. The ones that read as lines are repeated under proposed_pass_lines.",
+    "about": "The gate's own choices of stimulus and of what 'within a stated number of words' means. They are the lead's. The ones that read as pass lines are now in spec/targets.json pass_lines.D, which is their one source.",
     "standing": "assumed",
     "seed": 20261209,
     "stream_symbols": 20000,
@@ -371,29 +371,6 @@
       20,
       40
     ]
-  },
-  "proposed_pass_lines": {
-    "about": "Lines this gate uses that spec/targets.json does not hold. The lead moves them into spec/budget.py by a seam commit; until then the gate reads them from here.",
-    "D.comma_lock_words": {
-      "value": 4,
-      "standing": "assumed",
-      "reason": "the aligned flag must be 1 within this many words after the word that holds the last bit of the first comma. The plan says only 'within a stated number of words'. Four is room for a registered aligner with a pipeline stage or two."
-    },
-    "D.prbs_sync_words": {
-      "value": 8,
-      "standing": "assumed",
-      "reason": "the pattern checker's synced flag must be 1 within this many words of reset; 31 bits need 4 words at the narrowest width."
-    },
-    "D.max_run_length": {
-      "value": 5,
-      "standing": "computed",
-      "reason": "no run of equal bits longer than this in any stream of code words; the gate derives it from the table (every pair of code words) and holds the parcel's output to the derived figure, so this proposal only records it."
-    },
-    "D.max_running_sum": {
-      "value": 3,
-      "standing": "computed",
-      "reason": "the running digital sum (ones minus zeros) from a start of -1 or +1 stays within this at every bit; derived by the gate from the table in the same walk."
-    }
   },
   "worked_by_hand": {
     "about": "The figures the gate prints that come from the table, worked a second way: with shell tools on the file (no Python), or by the arithmetic below, none of it through the checker's own code. A reader can redo each with a calculator. Run from the root of the repository, in Git Bash; f is third_party/8b10b/8b10b_a.mem.",

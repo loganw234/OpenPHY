@@ -103,14 +103,29 @@ def verdict(cid, bad, good, limit=3, note=""):
         say("PASS", cid, good + note)
 
 
-def pass_line(targets, auth, name):
-    """A pass line of parcel D: spec/targets.json pass_lines.D[name] if it holds it, else the gate's proposal in
-    authority.json. Returns (value, note) where note is ' [name V proposed]' or ' [name V, spec/targets.json]'."""
+PASS_LINES = ("comma_lock_words", "prbs_sync_words", "max_run_length", "max_running_sum")
+
+
+class PassLineMissing(Exception):
+    pass
+
+
+def pass_line(targets, name):
+    """A pass line of parcel D: spec/targets.json pass_lines.D[name], the one source. Returns (value, note) where note is
+    ' [name V, spec/targets.json]'. A line that is not there stops the gate by name (check_pass_lines, in main)."""
     held = targets.get("pass_lines", {}).get("D", {})
-    if name in held:
-        return held[name], " [%s %s, spec/targets.json]" % (name, held[name])
-    v = auth["proposed_pass_lines"]["D." + name]["value"]
-    return v, " [%s %s proposed]" % (name, v)
+    if name not in held:
+        raise PassLineMissing("spec/targets.json pass_lines.D has no %s" % name)
+    return held[name], " [%s %s, spec/targets.json]" % (name, held[name])
+
+
+def check_pass_lines(targets):
+    """True if every line the gate uses is in spec/targets.json; otherwise one FAIL line for each that is not."""
+    held = targets.get("pass_lines", {}).get("D", {})
+    missing = [n for n in PASS_LINES if n not in held or isinstance(held[n], bool) or not isinstance(held[n], int)]
+    for n in missing:
+        say("FAIL", "P0", "spec/targets.json pass_lines.D has no whole number %s, so the gate cannot judge: it stops" % n)
+    return not missing
 
 
 CACHE = {}        # what the gate rests on, read before the first process that runs anything of the parcel's
@@ -256,8 +271,8 @@ def table_checks(auth, targets, table_path, rel_table):
 def table_bounds_lines(table, auth, targets):
     """T9 and T10. Returns the pass lines (longest run, largest running sum), as read by pass_line, and their note."""
     max_run, max_sum, false = T.table_bounds(table)
-    run_line, n1 = pass_line(targets, auth, "max_run_length")
-    sum_line, n2 = pass_line(targets, auth, "max_running_sum")
+    run_line, n1 = pass_line(targets, "max_run_length")
+    sum_line, n2 = pass_line(targets, "max_running_sum")
     bad = []
     if max_run != run_line:
         bad.append("the longest run in any pair of code words is %d, the line is %d" % (max_run, run_line))
@@ -523,7 +538,7 @@ def run_align(sims, runs, W, tmp, tag):
 def align_checks(sims, table, auth, tmp, targets):
     ch = auth["gate_choices"]
     al = ch["alignment"]
-    lock, lnote = pass_line(targets, auth, "comma_lock_words")
+    lock, lnote = pass_line(targets, "comma_lock_words")
     widths = read_json(os.path.join(ROOT, "spec", "interface.json"))["word_widths_bits"]
     for W in widths:
         for cid, kind, what in (("A1", "K28.5", "K28.5 commas"), ("A2", "K28.1", "K28.1 commas"), ("A3", "data", "no comma at all (data and the other control symbols)")):
@@ -554,7 +569,7 @@ def align_checks(sims, table, auth, tmp, targets):
 # ---- pattern generator and checker ----------------------------------------------------------------------------------------
 def prbs_checks(sims, auth, tmp, widths, targets):
     ch = auth["gate_choices"]["prbs"]
-    sync, snote = pass_line(targets, auth, "prbs_sync_words")
+    sync, snote = pass_line(targets, "prbs_sync_words")
     cache = {}
     for W in widths:
         for order in ch["orders"]:
@@ -603,7 +618,7 @@ def rate_checks(sims, table, auth, tmp, prbs_cache, targets, files_ok):
     widths = read_json(os.path.join(ROOT, "spec", "interface.json"))["word_widths_bits"]
     word_ui = targets["pass_lines"]["M"]["control_step_per_word"]["word_ui"]
     ch = auth["gate_choices"]
-    lock, lnote = pass_line(targets, auth, "comma_lock_words")
+    lock, lnote = pass_line(targets, "comma_lock_words")
     bad = []
     vecs = {}
     for i, r in enumerate(rates):
@@ -683,6 +698,9 @@ def main(argv):
         return 1
     auth = read_json(os.path.join(HERE, "authority.json"))
     targets = read_json(os.path.join(ROOT, "spec", "targets.json"))
+    if not check_pass_lines(targets):
+        emit("GATE D: NOT PASSED")
+        return 1
     read_json(os.path.join(ROOT, "spec", "interface.json"))
     read_json(os.path.join(ROOT, "spec", "rates.json"))
     vdir = os.path.join(ROOT, "rtl", "gate", "vectors")

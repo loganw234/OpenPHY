@@ -76,7 +76,7 @@ testbenches use it.
   and K28.7 at the start of the code word. After reset the line arrives with the code word grid at an unknown
   bit offset. Let `c` be the first bit of the first comma on the line and `t_c` the number of the word (counting
   from the first cycle after reset, as 0) that holds the comma's last bit, bit `c+6`. The module must: keep
-  `aligned` 0 before cycle `t_c`; have `aligned` 1 by cycle `t_c + 4` (D.comma_lock_words, proposed); keep it 1
+  `aligned` 0 before cycle `t_c`; have `aligned` 1 by cycle `t_c + 4` (`pass_lines.D.comma_lock_words`); keep it 1
   until reset; and, from the first cycle it is 1, give in `dout` consecutive windows of W bits of the line, each
   starting W bits after the one before, the first starting on the code word grid of the comma (a bit position
   equal to `c` modulo 10). On a line with no comma `aligned` stays 0. Cycle numbers are of the sample taken just
@@ -88,7 +88,7 @@ testbenches use it.
 - **prbs_chk.** The checker must lock to the pattern from the first ORDER bits it receives and then keep its own
   copy running (not predict from the received bits), so one flipped bit counts once: the plan's row says k for k, and
   a self-synchronising checker counts one error up to three times (the control `fail_self_sync_checker.txt`). It
-  must set `synced` within 8 words of reset (D.prbs_sync_words, proposed). `err_count` counts bit errors, one
+  must set `synced` within 8 words of reset (`pass_lines.D.prbs_sync_words`). `err_count` counts bit errors, one
   for each bit that differs from the pattern, from the first word after `synced`; an adjacent burst of k bits counts
   k. It does not have to resynchronise after a slip; reset is how it relocks.
 
@@ -154,7 +154,7 @@ flag for D24.6) is not in this file: T6 reports 268 of 268 rows agree, D24.6 inc
 | T6 | Report: the flag column against the count of ones. | No pass line. |
 | T7 | The table equals the standard's 5b/6b and 3b/4b construction, for all 268 symbols at both disparities. | `authority.json sub_blocks`, written by the gate-writer from the standard's two small tables (standing: assumed; the check is that it agrees with the table in all 536 words, so it is two sources agreeing). |
 | T8 | 268 code words (256 data, 12 control) at 2 disparities. | `spec/targets.json pass_lines.D`. |
-| T9 | From the table: the longest run of equal bits in any two consecutive code words, and the largest running digital sum from a start of -1 or +1, against the figures recorded in `proposed_pass_lines`. | The table; the walk is over all 536 x 268 pairs. |
+| T9 | From the table: the longest run of equal bits in any two consecutive code words, and the largest running digital sum from a start of -1 or +1, against the lines `max_run_length` and `max_running_sum` of `spec/targets.json` `pass_lines.D`. | The table; the walk is over all 536 x 268 pairs. |
 | T10 | Report: where a comma pattern occurs away from a code word's start in a pair of code words. | The table. |
 | N1 | The source scan above. | The plan: the encoder does not read the table. |
 | L0 | The five modules are each defined once. | |
@@ -168,7 +168,7 @@ flag for D24.6) is not in this file: T6 reports 268 of 268 rows agree, D24.6 inc
 | D4 | `rd_next` is right for the 536 valid pairs. | The table. |
 | S1, S2, S3 | W of 10 and 40: three random streams of 20000 symbols each (one in six a control symbol of the twelve, the rest data bytes), from a fixed seed. S1: the encoder's line words equal the table's, no `k_err`. S2: the decoder fed the table's line words returns the symbols with no flag. S3: the encoder's line fed to the decoder returns them unchanged with no flag. | The table; the running disparity is held by the testbench. |
 | S4 | On the line the encoder made: after every code word the running sum (ones minus zeros from -1) is -1 or +1; its largest absolute value and the longest run are no more than the table's, 3 and 5. | Derived from the table by T9. |
-| A1, A2, A3 | At each of W = 10, 20, 40: runs of 6000 bits reset before each; the line is cut at each of the W bit offsets and the first comma is put at each of the W positions in a word (W/10 more preamble symbols); A1 with K28.5 commas (a K28.5 every 16 to 41 symbols among data and the other control symbols except K28.1, K28.5 and K28.7), A2 with K28.1, A3 with no comma at all. Judged as in "comma_align" above. | `proposed_pass_lines D.comma_lock_words` (4). The comma, and why K28.5 and K28.1 and not K28.7: below. |
+| A1, A2, A3 | At each of W = 10, 20, 40: runs of 6000 bits reset before each; the line is cut at each of the W bit offsets and the first comma is put at each of the W positions in a word (W/10 more preamble symbols); A1 with K28.5 commas (a K28.5 every 16 to 41 symbols among data and the other control symbols except K28.1, K28.5 and K28.7), A2 with K28.1, A3 with no comma at all. Judged as in "comma_align" above. | `pass_lines.D.comma_lock_words` of `spec/targets.json` (4). The comma, and why K28.5 and K28.1 and not K28.7: below. |
 | P1 | At W of 10, 20, 40 and ORDER of 7, 31: the generator's first 20008 words equal the reference pattern worked in Python. | The recurrence above. |
 | P2 | No error injected over 20008 words: the checker counts 0, and is synced by word 8. | "None for none." |
 | P3 | Seven scenarios, each from reset, errors only from word 16: one error; two adjacent bits across a word boundary; a burst of 8 adjacent bits across a word boundary; five isolated errors three words apart (the third of them is the one `fail_dropped_error` drops); errors 6 and 7 bits after a first one with two more in one word (where a self-synchronising checker counts most); 100 random errors in 2000 words; the first allowed bit and the last word before the flush. Eight flush words of no errors follow each. The count must equal what was injected, exactly. | "k for k." |
@@ -259,9 +259,10 @@ all 32 are caught.
   parser fails by name on a malformed line, on a second line for one index, and on a count of lines other than the
   count the testbench must print.
 - **`--stub` takes only `--rtl` directories under `rtl/gate/stubs/`**, and at least one; otherwise the gate exits at once.
-- **Pass lines** are read by one function, `pass_line`: `spec/targets.json` `pass_lines.D[name]` if present, else the
-  proposal in `authority.json`, and the check's line then says `proposed`. The proposal is `comma_lock_words` 4,
-  `prbs_sync_words` 8, `max_run_length` 5, `max_running_sum` 3. T9 compares the table with the run and sum lines.
+- **Pass lines** have one source: `spec/targets.json` `pass_lines.D` (`comma_lock_words` 4, `prbs_sync_words` 8,
+  `max_run_length` 5, `max_running_sum` 3, set by the lead from this gate's proposal). One function, `pass_line`, reads
+  each, and the check's line names it. A line that is not there, or not a whole number, stops the gate by name (`P0`).
+  T9 compares the table with the run and sum lines.
 - **A testbench that does not finish in 900 s** is a FAIL line naming it.
 - **Rate vectors and parcel M.** The width rule reads `pass_lines.M.control_step_per_word.word_ui` from
   `spec/targets.json` (20 now: the word clock of a 20-bit word at 5 Gb/s is the ceiling). If M's line changes, the

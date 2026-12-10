@@ -32,7 +32,7 @@ MUTATIONS = [
     ("skipped: the count of lines is not held", "gatelib.py", "    if expect is not None and len(rows) != expect:\n", "    if False:\n"),
     ("skipped: the byte rules are not applied to the sources", "check.py", "        finds, text = G.scan_source_bytes(data, stub, allowed)\n", "        finds, text = [], G.scan_source_bytes(data, stub, allowed)[1]\n"),
     ("widened: --stub accepts any directory", "check.py", "    return all((os.path.realpath(d) + os.sep).startswith(base) for d in dirs)\n", "    return True\n"),
-    ("skipped: spec/targets.json is not read first for a pass line", "check.py", "    if name in held:\n", "    if False:\n"),
+    ("skipped: a pass line that is not in spec/targets.json is not refused", "check.py", "    if name not in held:\n", "    if False:\n"),
     ('skipped: a $ need not begin an allowed name', 'gatelib.py', '        if not ok_dollar.match(text, p) or (p > 0 and text[p - 1] in _NAMECH):\n', '        if False:\n'),
     ('skipped: a double quote is allowed', 'gatelib.py', '    for m in re.finditer(r\'"\', body):\n', '    for m in []:\n'),
     ('skipped: any backtick directive is allowed', 'gatelib.py', '        if not re.match(r"`(?:timescale|default_nettype)', '        if False and not re.match(r"`(?:timescale|default_nettype)'),
@@ -48,6 +48,7 @@ MUTATIONS = [
     ('skipped: a file read after the first process is allowed', 'check.py', '    if FROZEN[0]:\n        raise RuntimeError', '    if False:\n        raise RuntimeError'),
     ('skipped: what the gate rests on is read again from disk', 'check.py', '    if path in CACHE:\n        return json.loads', '    if False:\n        return json.loads'),
     ('skipped: a guarded file that changed is not noticed after a run', 'check.py', '        changed = guard_changed()\n        if changed:\n            raise SimFail', '        changed = []\n        if changed:\n            raise SimFail'),
+    ("skipped: a missing pass line does not stop the gate", "check.py", "    for n in missing:\n", "    for n in []:\n"),
     ("one-sided: a late synced flag passes", "gatelib.py", "r[2] > sync_words", "r[2] > sync_words + 1000"),
 ]
 

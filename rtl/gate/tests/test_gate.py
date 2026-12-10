@@ -35,6 +35,7 @@ AUTH = jload(os.path.join(GATE, "authority.json"))
 TABLE_PATH = os.path.join(ROOT, "third_party", "8b10b", "8b10b_a.mem")
 RAW, ROWS, PROBLEMS = T.load(TABLE_PATH)
 TABLE = T.Table(ROWS)
+TARGETS = jload(os.path.join(ROOT, "spec", "targets.json"))
 NAMES = lambda k, b: T.sym_name(k, b)
 
 
@@ -180,8 +181,8 @@ class Bounds(unittest.TestCase):
             best_sum = max(best_sum, max(abs(v) for v in itertools.accumulate(steps, initial=(1 if rd else -1))))
         self.assertEqual((best_run, best_sum), (5, 3))
         self.assertEqual(T.table_bounds(TABLE)[:2], (best_run, best_sum))
-        self.assertEqual(AUTH["proposed_pass_lines"]["D.max_run_length"]["value"], best_run)
-        self.assertEqual(AUTH["proposed_pass_lines"]["D.max_running_sum"]["value"], best_sum)
+        self.assertEqual(TARGETS["pass_lines"]["D"]["max_run_length"], best_run)
+        self.assertEqual(TARGETS["pass_lines"]["D"]["max_running_sum"], best_sum)
 
     def test_the_counts_the_checks_print(self):
         # worked from the file's own columns: 464 distinct words, 72 rows with one word in both columns
@@ -633,17 +634,40 @@ class StubMode(unittest.TestCase):
 
 
 class PassLines(unittest.TestCase):
-    def test_proposal_then_targets(self):
-        t = {"pass_lines": {"D": {"codes": 268}}}
-        v, note = C.pass_line(t, AUTH, "comma_lock_words")
-        self.assertEqual(v, 4)
-        self.assertIn("proposed", note)
+    def test_one_source_the_targets(self):
         t = {"pass_lines": {"D": {"codes": 268, "comma_lock_words": 6}}}
-        v, note = C.pass_line(t, AUTH, "comma_lock_words")
+        v, note = C.pass_line(t, "comma_lock_words")
         self.assertEqual(v, 6)
+        self.assertIn("spec/targets.json", note)
         self.assertNotIn("proposed", note)
-        for name in ("prbs_sync_words", "max_run_length", "max_running_sum"):
-            self.assertIn("proposed", C.pass_line({"pass_lines": {"D": {}}}, AUTH, name)[1])
+        with self.assertRaises(C.PassLineMissing):
+            C.pass_line(t, "prbs_sync_words")
+        self.assertNotIn("proposed_pass_lines", AUTH)
+
+    def test_a_missing_line_stops_the_gate_by_name(self):
+        full = {n: 1 for n in C.PASS_LINES}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(C.check_pass_lines({"pass_lines": {"D": full}}))
+        self.assertEqual(out.getvalue(), "")
+        for name in C.PASS_LINES:
+            held = dict(full)
+            del held[name]
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertFalse(C.check_pass_lines({"pass_lines": {"D": held}}))
+            self.assertIn("FAIL", out.getvalue())
+            self.assertIn(name, out.getvalue())
+        held = dict(full)
+        held["max_run_length"] = "5"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(C.check_pass_lines({"pass_lines": {"D": held}}))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(C.check_pass_lines({}))
+
+    def test_the_real_targets_hold_the_four(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(C.check_pass_lines(TARGETS))
 
     def test_no_bounds_constant_in_main(self):
         with io.open(os.path.join(GATE, "check.py"), encoding="utf-8") as f:
