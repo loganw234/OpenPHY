@@ -755,6 +755,19 @@ class SourceBytes(unittest.TestCase):
         self.assertIn("tb.x", G.strip_comments("wire a; // /*\nwire b = tb.x;\n// */\n"))
         self.assertNotIn("tb.x", G.strip_comments("/* tb.x */ wire a; // tb.y"))
 
+    def test_an_escaped_identifier_hides_a_block_from_the_stripper(self):
+        # the compiler reads \x/* as a name (up to the white space); the stripper reads /* as a comment
+        src = "module hidden (input wire a, output wire y);\n  wire \\x/* ;\n  assign y = tb.secret;\n  // */\nendmodule\n"
+        self.assertNotIn("tb.secret", G.strip_comments(src))
+        f = self.finds(src)
+        self.assertTrue(any("escaped identifier" in x for x in f), f)
+        # the dot rule, which works on the stripped text, saw nothing: the backslash rule is what catches it
+        self.assertFalse(any("dot" in x for x in f), f)
+
+    def test_a_backslash_anywhere_fails(self):
+        for bad in ("wire \\a ;", "// a \\ in a comment", "/* \\ */ wire a;", "wire a; \\\n"):
+            self.assertTrue(any("backslash" in x for x in self.finds(bad + "\n")), bad)
+
 
 class TheRule(unittest.TestCase):
     """The lead's rule (a)(b)(c): the thing under test must not be able to speak in the gate's voice."""

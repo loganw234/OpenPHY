@@ -267,6 +267,8 @@ def scan_source_bytes(data, stub, allowed_names):
         body = _STUB_STRING.sub(lambda m: m.group(1) + "0", text)
     for m in re.finditer(r'"', body):
         finds.append("line %d: a double quote (none is allowed)" % _line(body, m.start()))
+    for m in re.finditer(r"\\", body):
+        finds.append("line %d: a backslash, which begins an escaped identifier (none is allowed: a compiler reads a name up to the next white space, a comment stripper does not)" % _line(body, m.start()))
     for m in re.finditer(r"`", body):
         if not re.match(r"`(?:timescale|default_nettype)(?![%s])" % _NAME, body[m.start():]):
             finds.append("line %d: a backtick that does not begin `timescale or `default_nettype: %s" % (_line(body, m.start()), body[m.start():m.start() + 12].split("\n")[0]))

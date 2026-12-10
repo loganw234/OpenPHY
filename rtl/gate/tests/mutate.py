@@ -49,6 +49,7 @@ MUTATIONS = [
     ('skipped: what the gate rests on is read again from disk', 'check.py', '    if path in CACHE:\n        return json.loads', '    if False:\n        return json.loads'),
     ('skipped: a guarded file that changed is not noticed after a run', 'check.py', '        changed = guard_changed()\n        if changed:\n            raise SimFail', '        changed = []\n        if changed:\n            raise SimFail'),
     ("skipped: a missing pass line does not stop the gate", "check.py", "    for n in missing:\n", "    for n in []:\n"),
+    ("skipped: a backslash (an escaped identifier) is allowed", "gatelib.py", '    for m in re.finditer(r"\\\\", body):\n', '    for m in []:\n'),
     ("one-sided: a late synced flag passes", "gatelib.py", "r[2] > sync_words", "r[2] > sync_words + 1000"),
 ]
 

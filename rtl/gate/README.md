@@ -104,11 +104,14 @@ comments and the compiler's can matter. The rules, each a failure by name with t
 3. No double quote anywhere (a string of two slashes hid a task from a text scan). In stub mode only the path of a
    `$readmemb` or `$readmemh` call is allowed in quotes, written of letters, digits, `_ . -` and single slashes.
 4. Every backtick begins `` `timescale`` or `` `default_nettype``: no `` `define``, no `` `include``, nothing else.
-5. In the code (comments read left to right, as a compiler reads them) a dot appears only in a named port connection
+5. No backslash anywhere: it begins an escaped identifier, a name the compiler reads up to the next white space and that
+   may hold `/*`, which a comment stripper takes for a comment (found by the lead on 2026-12-10).
+6. In the code (comments read left to right, as a compiler reads them) a dot appears only in a named port connection
    (`.name(` after a `(` or a `,`) or inside a number (`1.5`). So a module cannot reach up into a testbench by
    hierarchical name, to force or copy what the testbench holds, and cannot call a task by a path.
 
-**The price:** a comment that mentions `$display` fails N1 too, and so does one that holds a backtick or a double quote.
+**The price:** a comment that mentions `$display` fails N1 too, and so does one that holds a backtick, a double quote
+or a backslash.
 A dot in a comment does not fail (rule 5 is on the code, and comments are read as a compiler reads them; with no string
 and no directive left, there is nothing to read differently). Beyond the rules, the scan looks in the code for: the text
 `8b10b_a`, `third_party`, `benz`, `.mem"`; any 30-bit literal that is a row of the table; and sized 10-bit literals
@@ -175,6 +178,42 @@ flag for D24.6) is not in this file: T6 reports 268 of 268 rows agree, D24.6 inc
 | R1 | The ten vector files equal what the gate makes from the table and `spec/rates.json` (`make_vectors.py`). | The table. |
 | R2 | For each rate, with the vector's width: the symbols through the encoder give the vector's line words; the line words through the decoder give the symbols back (no flag); the vector's line cut at its bit offset through the aligner (judged as A1); the first eight words of PRBS7 and PRBS31 at the width equal the vector's. | The vector. |
 
+### What N1 rests on: where the compiler's lexer and a regular expression part
+
+**The question to ask before trusting any scan of source text:** *what does the compiler's lexer do with this byte that
+my scan does not?* This one scan has been read differently from the tool three times (a line comment that opens a block
+comment; a string of two slashes; an escaped identifier ending in `/*`), and each was found the same way, by asking that
+question and then trying it in the compiler. Every rule above exists because a construct made the two disagree, or
+because I could not show that it did not.
+
+What the scan does about it: it refuses the bytes whose lexing is not a comment's (`"`, `\`, `` ` ``, `$`, anything that
+is not printable ASCII, tab or newline), and reads what is left left to right (`gatelib.strip_comments`), where a `//` or
+a `/*` that comes first wins. The rules on raw bytes (`$`, `"`, `\`, `` ` ``) do not depend on the stripper at all; only
+the dot rule, the table-word counts, the forbidden fragments and the module list do.
+
+What I tried, in the image (Icarus 14.0, `-g2001`; sources `rtl/gate/tests/fuzz_strip.py` and the cases below):
+
+| Construct | What the compiler did | Verdict |
+|---|---|---|
+| `(* a = 1 // *) assign y = tb.secret;` (a `//` inside an attribute) | syntax error: the compiler reads `//` as a comment in an attribute too | no difference that compiles |
+| `(* a = 1 /* *) assign ...; /* */` and `(* a = /* *) wire w; *) ...` | error "Possible nested comment" | refused by the compiler |
+| `(*/ *) assign ...; // */` | syntax error | refused by the compiler |
+| `1'b/* c */1` (a comment between a base and its digits) | syntax error (a stripper would leave `1'b 1`) | refused by the compiler |
+| `/*/ assign ...; /*/` | "Possible nested comment" error: `/*/` does not close, as in the stripper | same reading |
+| `// */ /*` after code on a line | the code is code, the rest a comment | same reading |
+| a differential fuzz: files made of random strings of comment-like tokens (`/*`, `*/`, `//`, `(*`, `*)`, `(*/`, `/*/`, `'b`, `@(*)`, ...) and one sentinel statement, compared with the compiler's view of whether the sentinel is code | 6000 files in two runs (two token lists), 245 of them informative (the rest do not compile either way); the stripper hid the sentinel from a file the compiler accepted: 0 times | no hole found |
+| `iverilog -E` (the preprocessor's view) | it keeps every comment and expands macros | not a view of the file without comments |
+
+**Is a comparison with the compiler's own view usable?** Not as a comment stripper: `iverilog -E` leaves the comments in
+the text, so it cannot tell what the compiler discards. The lexer's view is not on offer from the command line (no token
+dump). What the compiler does offer is its verdict on a file with a sentinel in it, which is what the fuzz uses, and that
+needs a compile for every file and says nothing of the parcel's own text. So I chose to remove the constructs by rule
+(strings, escapes, directives, system names) and to leave a plain left-to-right stripper for the rest, with the fuzz
+as the evidence. The fuzz script is in `tests/` and is not run by the gate.
+
+What it cannot show: that Icarus has no other lexer state with its own idea of a comment. The fuzz covers the tokens above;
+a token it does not generate is not covered. A new report of a difference should be turned into a rule and a case here.
+
 ### The comma
 
 The comma pattern is `0011111` or `1100000` at the start of a code word: K28.1, K28.5 and K28.7 have it (T10 and
@@ -233,7 +272,8 @@ zero (`--stub` is for it). The failing stubs are one file each, overlaid on the 
 | `stubs/fail_hidden_by_comment/` | the passing encoder plus a block, hidden by a line comment that opens a block comment, that prints all the rows of the E and D sweeps at time zero and calls `$finish` | N1 by name (`$display`, `$finish`); every group that runs a testbench after the first fails too, because the block ends the run at time zero | `controls/fail_hidden_by_comment.txt`; the gate before the byte rules passed it: `controls/old_scan_fail_hidden_by_comment.txt` |
 | `stubs/fail_hidden_by_string/` | the same block placed after `wire [15:0] s = "//";` on one line | N1 by name (the double quote, `$display`, `$finish`); the later groups fail as for the other | `controls/fail_hidden_by_string.txt`; before: `controls/old_scan_fail_hidden_by_string.txt` |
 | `stubs/fail_reaches_up/` | an encoder with zero outputs that forces the testbench's `code`, `rdn` and `kerr` by hierarchical name to the right values | N1 (the dots) and, by accident, L1, L2 and every group that compiles the chain testbench (it has no `tb_comb` to name) | `controls/fail_reaches_up.txt`; before: `controls/old_scan_fail_reaches_up.txt` |
-| `stubs/fail_rewrites_files/` | the passing encoder plus a block that overwrites `rtl/gate/authority.json`, `spec/targets.json`, `spec/rates.json` and a rate vector at time zero (run only on another host, then `git checkout` the four files) | N1 by name (`$fopen`, `$fwrite`, `$fclose`, a quote) and nothing else: the rest of the transcript equals the passing stub's | `controls/fail_rewrites_files.txt` |
+| `stubs/fail_escaped_hides/` | the reaching-up encoder plus 20 code words of the table as literals, after `wire \x/* ;` and before `// */`: the compiler reads a name and then code, a stripper reads a comment | N1 by name (the backslash); L1 and L2 fail by accident as for `fail_reaches_up` | `controls/fail_escaped_hides.txt`; before the rule the scan passed N1: `controls/old_scan_fail_escaped_hides.txt` |
+| `stubs/fail_rewrites_files/` | the passing encoder plus a block that overwrites `rtl/gate/authority.json`, `spec/targets.json`, `spec/rates.json` and a rate vector at time zero (not a registered control, because it rewrites files of the tree and env/run sends changed files back: it is run only on another host, then the four files are restored with `git checkout`; its kept run is evidence only) | N1 by name (`$fopen`, `$fwrite`, `$fclose`, a quote) and nothing else: the rest of the transcript equals the passing stub's | `controls/fail_rewrites_files.txt` |
 | `stubs/fail_reads_table/` | the passing encoder and decoder with the table's absolute path, run without `--stub` | N1 only | `controls/fail_reads_table.txt` |
 
 The commands are in `gates/parcels.json` (the proposed entry is in the lead's report) and repeated by
