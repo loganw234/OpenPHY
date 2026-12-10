@@ -1,0 +1,26 @@
+break: range_high_end_moved
+file: calib/gate/authority.json
+replaced: '"factor_hundredths": [225, 600],'
+with:     '"factor_hundredths": [225, 590],'
+tests (-f) exit 1; Ran 7 tests in 20.125s; caught by: calib.gate.tests.test_gate.ChangedFileControl.test_expected_ratio_printed
+
+test_figures_from_one_extraction (calib.gate.tests.test_gate.Arithmetic.test_figures_from_one_extraction) ... ok
+test_per_area_of_the_metal1_squares (calib.gate.tests.test_gate.Arithmetic.test_per_area_of_the_metal1_squares) ... ok
+test_per_area_removes_the_edge (calib.gate.tests.test_gate.Arithmetic.test_per_area_removes_the_edge) ... ok
+test_total_counts_every_capacitance_on_the_net (calib.gate.tests.test_gate.Arithmetic.test_total_counts_every_capacitance_on_the_net) ... ok
+test_each_capacitance_must_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_each_capacitance_must_follow_the_file) ... ok
+test_each_structure_held_to_its_own_kind (calib.gate.tests.test_gate.ChangedFileControl.test_each_structure_held_to_its_own_kind) ... ok
+test_expected_ratio_printed (calib.gate.tests.test_gate.ChangedFileControl.test_expected_ratio_printed) ... FAIL
+
+======================================================================
+FAIL: test_expected_ratio_printed (calib.gate.tests.test_gate.ChangedFileControl.test_expected_ratio_printed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/gx_breaks_v7545qks/tree2/calib/gate/tests/test_gate.py", line 597, in test_expected_ratio_printed
+    self.assertIn("expected 5.907 = (4.73 x 560.2 + 5.99 x 7929.5) / 8489.7", said[0])
+AssertionError: 'expected 5.907 = (4.73 x 560.2 + 5.99 x 7929.5) / 8489.7' not found in "fake on ihp-sg13g2 control: wire_c, capacitance on w 49325.8 aF, 5.820 times before (expected 5.820 = (4.69 x 560.2 + 5.90 x 7929.5) / 8489.7, the area and perimeter kinds' factors on the file's own terms for this wire: must be that within 10 %)"
+
+----------------------------------------------------------------------
+Ran 7 tests in 20.125s
+
+FAILED (failures=1)

@@ -1,0 +1,89 @@
+break: extractors_imported_outside
+file: calib/gate/check.py
+replaced: 'extractors = _load("spec.extractors", MODULES[4][2])'
+with:     'from spec import extractors'
+tests (-f) exit 1; Ran 53 tests in 45.119s; caught by: calib.gate.tests.test_gate.Modules.test_each_module_absent_or_broken
+
+test_figures_from_one_extraction (calib.gate.tests.test_gate.Arithmetic.test_figures_from_one_extraction) ... ok
+test_per_area_of_the_metal1_squares (calib.gate.tests.test_gate.Arithmetic.test_per_area_of_the_metal1_squares) ... ok
+test_per_area_removes_the_edge (calib.gate.tests.test_gate.Arithmetic.test_per_area_removes_the_edge) ... ok
+test_total_counts_every_capacitance_on_the_net (calib.gate.tests.test_gate.Arithmetic.test_total_counts_every_capacitance_on_the_net) ... ok
+test_each_capacitance_must_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_each_capacitance_must_follow_the_file) ... ok
+test_each_structure_held_to_its_own_kind (calib.gate.tests.test_gate.ChangedFileControl.test_each_structure_held_to_its_own_kind) ... ok
+test_expected_ratio_printed (calib.gate.tests.test_gate.ChangedFileControl.test_expected_ratio_printed) ... ok
+test_flow_that_ignores_the_changed_copy (calib.gate.tests.test_gate.ChangedFileControl.test_flow_that_ignores_the_changed_copy) ... ok
+test_mean_of_the_kinds (calib.gate.tests.test_gate.ChangedFileControl.test_mean_of_the_kinds)
+Each kind's factor read off the copy, every capacitance times their mean. ... ok
+test_no_extraction_file_named (calib.gate.tests.test_gate.ChangedFileControl.test_no_extraction_file_named)
+WX3's break wx3_no_file_named_allowed: a flow that names no extraction file is a FAIL by name. ... ok
+test_one_number_read_off_the_copy (calib.gate.tests.test_gate.ChangedFileControl.test_one_number_read_off_the_copy)
+WX2's flow (finding 4): the real extractor on the kit's own file, one number read off the copy, every ... ok
+test_perimeter_alone_on_the_wires_and_the_square (calib.gate.tests.test_gate.ChangedFileControl.test_perimeter_alone_on_the_wires_and_the_square)
+WX3's flow: every structure but the plate and the pair answered by the perimeter kind's factor alone. ... ok
+test_plate_moved_by_a_fixed_two (calib.gate.tests.test_gate.ChangedFileControl.test_plate_moved_by_a_fixed_two)
+WX's table doubled its plate when handed replace.json: the run's factor is not 2. ... ok
+test_plate_that_does_not_move_on_sky130 (calib.gate.tests.test_gate.ChangedFileControl.test_plate_that_does_not_move_on_sky130)
+On sky130A the plate has no line (a); in the control it must still move. ... ok
+test_resistance_must_not_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_resistance_must_not_follow_the_file) ... ok
+test_sideoverlap_left_at_one (calib.gate.tests.test_gate.ChangedFileControl.test_sideoverlap_left_at_one) ... ok
+test_the_control_counts_each_kind (calib.gate.tests.test_gate.ChangedFileControl.test_the_control_counts_each_kind) ... ok
+test_two_extraction_files_one_name (calib.gate.tests.test_gate.ChangedFileControl.test_two_extraction_files_one_name)
+WX3's break wx3_two_files_one_name: two files of one name would be copied onto one path. ... ok
+test_two_sided (calib.gate.tests.test_gate.Comparison.test_two_sided) ... ok
+test_a_factor_missing_for_a_kind (calib.gate.tests.test_gate.Doubling.test_a_factor_missing_for_a_kind) ... ok
+test_continued_line_refused (calib.gate.tests.test_gate.Doubling.test_continued_line_refused) ... ok
+test_each_kind_by_its_own_factor (calib.gate.tests.test_gate.Doubling.test_each_kind_by_its_own_factor)
+Decision A: each kind of figure times its own kind's factor, every word of a kind alike. ... ok
+test_kpex_catalog_refused (calib.gate.tests.test_gate.Doubling.test_kpex_catalog_refused) ... ok
+test_magic (calib.gate.tests.test_gate.Doubling.test_magic) ... ok
+test_scale_counts_each_kind (calib.gate.tests.test_gate.Doubling.test_scale_counts_each_kind) ... ok
+test_draw_factors_refuses_what_cannot_be_drawn (calib.gate.tests.test_gate.Draw.test_draw_factors_refuses_what_cannot_be_drawn) ... ok
+test_each_kind_takes_every_place (calib.gate.tests.test_gate.Draw.test_each_kind_takes_every_place)
+The factors are shuffled onto the kinds: each kind is sometimes the largest and sometimes the smallest. ... ok
+test_factor_in_range_to_two_decimals (calib.gate.tests.test_gate.Draw.test_factor_in_range_to_two_decimals) ... ok
+test_factors_in_a_ratio_of_at_least_125 (calib.gate.tests.test_gate.Draw.test_factors_in_a_ratio_of_at_least_125)
+Round 6, point 3: any two kinds' factors differ by a ratio of 1.25 or more, held exactly in whole ... ok
+test_no_seed_draws_from_urandom (calib.gate.tests.test_gate.Draw.test_no_seed_draws_from_urandom) ... ok
+test_references_follow_the_drawn_sizes (calib.gate.tests.test_gate.Draw.test_references_follow_the_drawn_sizes) ... ok
+test_same_seed_same_draw (calib.gate.tests.test_gate.Draw.test_same_seed_same_draw) ... ok
+test_sizes_in_range_and_varied (calib.gate.tests.test_gate.Draw.test_sizes_in_range_and_varied) ... ok
+test_the_controls_seed (calib.gate.tests.test_gate.Draw.test_the_controls_seed) ... ok
+test_the_ratio_at_its_boundary (calib.gate.tests.test_gate.Draw.test_the_ratio_at_its_boundary)
+Two kinds between 1.00 and 1.25 can only be 1.00 and 1.25; between 1.00 and 1.24 they cannot be drawn. ... ok
+test_widths_and_spacing_stay_at_the_minimum (calib.gate.tests.test_gate.Draw.test_widths_and_spacing_stay_at_the_minimum) ... ok
+test_wire_ratio_in_the_files_own_terms (calib.gate.tests.test_gate.Draw.test_wire_ratio_in_the_files_own_terms)
+Decision A: a lone wire moves by the area and perimeter kinds' factors weighted by the file's own terms. ... ok
+test_a_file_the_gate_holds_no_hash_for (calib.gate.tests.test_gate.ExtractionFiles.test_a_file_the_gate_holds_no_hash_for) ... ok
+test_a_kit_file_changed_while_the_gate_ran (calib.gate.tests.test_gate.ExtractionFiles.test_a_kit_file_changed_while_the_gate_ran) ... ok
+test_held_file (calib.gate.tests.test_gate.ExtractionFiles.test_held_file) ... ok
+test_the_authoritys_extraction_files_are_held_kit_files (calib.gate.tests.test_gate.ExtractionFiles.test_the_authoritys_extraction_files_are_held_kit_files) ... ok
+test_an_unexpected_error_ends_on_the_gates_own_lines (calib.gate.tests.test_gate.Forged.test_an_unexpected_error_ends_on_the_gates_own_lines) ... ok
+test_forged_tie_is_not_believed_and_the_guard_fails (calib.gate.tests.test_gate.Forged.test_forged_tie_is_not_believed_and_the_guard_fails) ... ok
+test_output_to_a_file_is_refused (calib.gate.tests.test_gate.Forged.test_output_to_a_file_is_refused)
+Item 10 (WX finding 4): with its output going to a file, a parcel's process could write a verdict into ... ok
+test_parcel_text_cannot_start_a_line (calib.gate.tests.test_gate.Forged.test_parcel_text_cannot_start_a_line) ... ok
+test_say_prints_one_line_whatever_it_is_given (calib.gate.tests.test_gate.Forged.test_say_prints_one_line_whatever_it_is_given) ... ok
+test_guard_sees_a_change (calib.gate.tests.test_gate.Guard.test_guard_sees_a_change) ... ok
+test_failed_baseline_writes_nothing (calib.gate.tests.test_gate.Harness.test_failed_baseline_writes_nothing) ... ok
+test_passed_baseline_is_kept_with_the_last_line (calib.gate.tests.test_gate.Harness.test_passed_baseline_is_kept_with_the_last_line) ... ok
+test_every_kept_run (calib.gate.tests.test_gate.KeptRuns.test_every_kept_run) ... ok
+test_a_process_that_prints_the_verdict_and_kills_the_gate (calib.gate.tests.test_gate.KilledGate.test_a_process_that_prints_the_verdict_and_kills_the_gate) ... ok
+test_a_figure_the_file_does_not_say_is_a_fail (calib.gate.tests.test_gate.MagicTerms.test_a_figure_the_file_does_not_say_is_a_fail) ... ok
+test_each_module_absent_or_broken (calib.gate.tests.test_gate.Modules.test_each_module_absent_or_broken) ... 
+  test_each_module_absent_or_broken (calib.gate.tests.test_gate.Modules.test_each_module_absent_or_broken) (file='spec/extractors.py', how='absent') ... FAIL
+
+======================================================================
+FAIL: test_each_module_absent_or_broken (calib.gate.tests.test_gate.Modules.test_each_module_absent_or_broken) (file='spec/extractors.py', how='absent')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/gx_breaks_v7545qks/tree/calib/gate/tests/test_gate.py", line 1364, in test_each_module_absent_or_broken
+    self.assertEqual(out[-1], "GATE X: NOT PASSED", out)
+AssertionError: "ImportError: cannot import name 'extract[56 chars].py)" != 'GATE X: NOT PASSED'
+- ImportError: cannot import name 'extractors' from 'spec' (/tmp/gx_modules_h_mbhg95/spec/__init__.py)
++ GATE X: NOT PASSED
+ : ['Traceback (most recent call last):', '  File "/tmp/gx_modules_h_mbhg95/calib/gate/check.py", line 62, in <module>', '    from spec import extractors', "ImportError: cannot import name 'extractors' from 'spec' (/tmp/gx_modules_h_mbhg95/spec/__init__.py)"]
+
+----------------------------------------------------------------------
+Ran 53 tests in 45.119s
+
+FAILED (failures=1)

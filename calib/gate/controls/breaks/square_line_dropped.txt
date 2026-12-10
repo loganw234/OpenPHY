@@ -1,0 +1,29 @@
+break: square_line_dropped
+file: calib/gate/check.py
+replaced: '        gate_fail += held("Metal1 square'
+with:     '        0 and held("Metal1 square'
+tests (-f) exit 1; Ran 5 tests in 7.104s; caught by: calib.gate.tests.test_gate.ChangedFileControl.test_each_capacitance_must_follow_the_file
+
+test_figures_from_one_extraction (calib.gate.tests.test_gate.Arithmetic.test_figures_from_one_extraction) ... ok
+test_per_area_of_the_metal1_squares (calib.gate.tests.test_gate.Arithmetic.test_per_area_of_the_metal1_squares) ... ok
+test_per_area_removes_the_edge (calib.gate.tests.test_gate.Arithmetic.test_per_area_removes_the_edge) ... ok
+test_total_counts_every_capacitance_on_the_net (calib.gate.tests.test_gate.Arithmetic.test_total_counts_every_capacitance_on_the_net) ... ok
+test_each_capacitance_must_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_each_capacitance_must_follow_the_file) ... 
+  test_each_capacitance_must_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_each_capacitance_must_follow_the_file) (figure='sa') ... FAIL
+
+======================================================================
+FAIL: test_each_capacitance_must_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_each_capacitance_must_follow_the_file) (figure='sa')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/gx_breaks_v7545qks/tree/calib/gate/tests/test_gate.py", line 530, in test_each_capacitance_must_follow_the_file
+    self.assertEqual(result, "not passed")
+AssertionError: 'passed' != 'not passed'
+- passed
++ not passed
+? ++++
+
+
+----------------------------------------------------------------------
+Ran 5 tests in 7.104s
+
+FAILED (failures=1)

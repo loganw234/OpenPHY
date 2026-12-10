@@ -1,0 +1,45 @@
+break: wx3_two_files_one_name
+file: calib/gate/check.py
+replaced: '        if len(set(os.path.basename(x) for x in files)) != len(files):'
+with:     '        if False:'
+tests (-f) exit 1; Ran 18 tests in 36.845s; caught by: calib.gate.tests.test_gate.ChangedFileControl.test_two_extraction_files_one_name
+
+test_figures_from_one_extraction (calib.gate.tests.test_gate.Arithmetic.test_figures_from_one_extraction) ... ok
+test_per_area_of_the_metal1_squares (calib.gate.tests.test_gate.Arithmetic.test_per_area_of_the_metal1_squares) ... ok
+test_per_area_removes_the_edge (calib.gate.tests.test_gate.Arithmetic.test_per_area_removes_the_edge) ... ok
+test_total_counts_every_capacitance_on_the_net (calib.gate.tests.test_gate.Arithmetic.test_total_counts_every_capacitance_on_the_net) ... ok
+test_each_capacitance_must_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_each_capacitance_must_follow_the_file) ... ok
+test_each_structure_held_to_its_own_kind (calib.gate.tests.test_gate.ChangedFileControl.test_each_structure_held_to_its_own_kind) ... ok
+test_expected_ratio_printed (calib.gate.tests.test_gate.ChangedFileControl.test_expected_ratio_printed) ... ok
+test_flow_that_ignores_the_changed_copy (calib.gate.tests.test_gate.ChangedFileControl.test_flow_that_ignores_the_changed_copy) ... ok
+test_mean_of_the_kinds (calib.gate.tests.test_gate.ChangedFileControl.test_mean_of_the_kinds)
+Each kind's factor read off the copy, every capacitance times their mean. ... ok
+test_no_extraction_file_named (calib.gate.tests.test_gate.ChangedFileControl.test_no_extraction_file_named)
+WX3's break wx3_no_file_named_allowed: a flow that names no extraction file is a FAIL by name. ... ok
+test_one_number_read_off_the_copy (calib.gate.tests.test_gate.ChangedFileControl.test_one_number_read_off_the_copy)
+WX2's flow (finding 4): the real extractor on the kit's own file, one number read off the copy, every ... ok
+test_perimeter_alone_on_the_wires_and_the_square (calib.gate.tests.test_gate.ChangedFileControl.test_perimeter_alone_on_the_wires_and_the_square)
+WX3's flow: every structure but the plate and the pair answered by the perimeter kind's factor alone. ... ok
+test_plate_moved_by_a_fixed_two (calib.gate.tests.test_gate.ChangedFileControl.test_plate_moved_by_a_fixed_two)
+WX's table doubled its plate when handed replace.json: the run's factor is not 2. ... ok
+test_plate_that_does_not_move_on_sky130 (calib.gate.tests.test_gate.ChangedFileControl.test_plate_that_does_not_move_on_sky130)
+On sky130A the plate has no line (a); in the control it must still move. ... ok
+test_resistance_must_not_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_resistance_must_not_follow_the_file) ... ok
+test_sideoverlap_left_at_one (calib.gate.tests.test_gate.ChangedFileControl.test_sideoverlap_left_at_one) ... ok
+test_the_control_counts_each_kind (calib.gate.tests.test_gate.ChangedFileControl.test_the_control_counts_each_kind) ... ok
+test_two_extraction_files_one_name (calib.gate.tests.test_gate.ChangedFileControl.test_two_extraction_files_one_name)
+WX3's break wx3_two_files_one_name: two files of one name would be copied onto one path. ... FAIL
+
+======================================================================
+FAIL: test_two_extraction_files_one_name (calib.gate.tests.test_gate.ChangedFileControl.test_two_extraction_files_one_name)
+WX3's break wx3_two_files_one_name: two files of one name would be copied onto one path.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/gx_breaks_v7545qks/tree2/calib/gate/tests/test_gate.py", line 634, in test_two_extraction_files_one_name
+    self.assertEqual(gate_fail, 1)
+AssertionError: 0 != 1
+
+----------------------------------------------------------------------
+Ran 18 tests in 36.845s
+
+FAILED (failures=1)
