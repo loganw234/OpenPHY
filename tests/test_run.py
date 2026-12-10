@@ -24,10 +24,10 @@ class Copy(object):
     its gate (minutes a time, once for every test here: parcel M's first run of the one command on its merged
     tree was stopped after an hour for this), and a parcel's code would run under the tests' process."""
 
-    def __init__(self, source=ROOT):
+    def __init__(self, source=ROOT, skip=SKIP):
         self.base = tempfile.mkdtemp(prefix="openphy-run-")
         self.root = os.path.join(self.base, "tree")
-        shutil.copytree(source, self.root, ignore=SKIP)
+        shutil.copytree(source, self.root, ignore=skip)
         reg = self.json("gates/parcels.json")
         marked = False
         for p in reg.get("registered", []):
@@ -410,7 +410,7 @@ class TheOneCommand(unittest.TestCase):
         code, out = self.c.run("--controls")
         self.assertEqual(code, 1)
         self.assertIn("control 'the one under test': the gate reached no verdict", out)
-        self.assertNotIn("failed, as it must", out)
+        self.assertNotIn("as it must", out)
 
     def test_a_control_whose_command_is_not_there_shows_nothing(self):
         self.control_copy(["model/gate/absent.py"], "fail")
@@ -655,6 +655,17 @@ class TheOneCommand(unittest.TestCase):
         self.these_are_the_leads_tests("import unittest\n")
         code, out = self.c.run(with_tests=True)
         self.assertIn("FAIL  the lead's tests (tests/): no test ran, which shows nothing", out)
+        self.assertEqual(code, 1, out)
+
+    def test_tests_that_end_with_exit_code_zero_and_a_count_but_no_ok_are_not_a_pass(self):
+        # A test that ends the process itself can leave a count, no OK after it, and an exit code of zero.
+        self.these_are_the_leads_tests(
+            "import os\nimport sys\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n"
+            "        sys.stderr.write('Ran 1 test in 0.001s\\n\\nFAILED (failures=1)\\n')\n        sys.stderr.flush()\n"
+            "        os._exit(0)\n")
+        code, out = self.c.run(with_tests=True)
+        self.assertIn("FAIL  the lead's tests (tests/) do not pass", out.replace("\r\n", "\n").split("\n"))
+        self.assertNotIn("the lead's tests (tests/) pass", out)
         self.assertEqual(code, 1, out)
 
     def test_a_skipped_test_is_named_in_the_count(self):

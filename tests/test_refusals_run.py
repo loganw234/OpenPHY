@@ -1,0 +1,728 @@
+"""Tests that hold the refusals of the one command, gates/run, that tests/test_run.py does not hold.
+
+A verifier removed each refusal of gates/run in turn and ran tests/test_run.py: for some the tests still passed.
+Each test here breaks one thing in a copy of the tree, runs the command there, and looks for the failure by its
+words, and for what must NOT be printed beside it (an ok for the check that failed, a pass, a control that "did
+as it must"). The command is run with --no-tests unless the test is about the tests themselves.
+
+The gates in these tests are made-up ones of a few lines (tests/fake_gate.py in the copy), so a run takes
+seconds and does not depend on parcel M's work. Test names say what is wrong in the tree.
+"""
+import contextlib
+import importlib.machinery
+import importlib.util
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+from tests.test_run import Copy
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SKIP = shutil.ignore_patterns(".git", ".ledger", "build", "__pycache__", "*.pyc", "*.raw", "*.log", ".env-run-argv.json")
+
+# What a made-up gate prints and the exit code it ends with, by mode.
+MODES = {
+    "passed": (["PASS  x 1.25", "GATE M: PASSED"], 0),
+    "notpassed": (["BAD   x 1.25", "GATE M: NOT PASSED"], 1),
+    "passed_but_exits_1": (["PASS  x 1.25", "GATE M: PASSED"], 1),
+    "notpassed_but_exits_0": (["BAD   x 1.25", "GATE M: NOT PASSED"], 0),
+    "crash_exits_1": (["a gate that stopped:", "ValueError: boom"], 1),
+    "other_last_line_exits_0": (["PASS  x 1.25", "all is well"], 0),
+    "silent_exits_0": ([], 0),
+}
+FAKE_GATE = ("import sys\n"
+             "MODES = %r\n"
+             "lines, code = MODES[sys.argv[1]]\n"
+             "for line in lines:\n"
+             "    print(line)\n"
+             "sys.exit(code)\n") % (MODES,)
+
+
+class Tree(Copy):
+    """A copy of the tree as tests/test_run.py makes one (no registered parcel's work in it, no parcel marked
+    merged, and no run of it able to start a container or reach another machine), with the command run on the
+    arguments exactly as given: --no-tests is added by the helper below, not here."""
+
+    def __init__(self):
+        Copy.__init__(self, skip=SKIP)
+
+    def run(self, *args):
+        return Copy.run(self, *args, with_tests=True)
+
+
+class Refusals(unittest.TestCase):
+    def setUp(self):
+        self.c = Tree()
+        self.addCleanup(self.c.close)
+
+    # --- helpers
+
+    def refuses(self, words, *args, absent=(), code=1, traceback_ok=False):
+        """The command, with --no-tests unless the arguments say otherwise, fails with these words and none of these."""
+        if "--tests" in args:
+            args = tuple(a for a in args if a != "--tests")
+            code_out = self.c.run(*args)
+        else:
+            code_out = self.c.run("--no-tests", *args)
+        got, out = code_out
+        self.assertEqual(got, code, out)
+        for w in ([words] if isinstance(words, str) else words):
+            self.assertIn(w, out)
+        for w in ([absent] if isinstance(absent, str) else absent):
+            self.assertNotIn(w, out)
+        if not traceback_ok:
+            self.assertNotIn("Traceback", out)
+        return out
+
+    def gate_copy(self, gate="passed", controls=(("notpassed", "fail"), ("passed", "pass")), work=True):
+        """Parcel M's gate and controls made into made-up ones that reach their verdict in a second, with kept runs."""
+        self.c.write("tests/fake_gate.py", FAKE_GATE)
+        if work:
+            self.c.write("model/loop.py", "# stands for the parcel's work\n")
+        reg = self.c.json("gates/parcels.json")
+        m = reg["registered"][0]
+        m["command"] = ["tests/fake_gate.py", gate]
+        m["controls"] = []
+        for i, (mode, must) in enumerate(controls):
+            kept = "tests/kept_%d.txt" % i
+            self.c.write(kept, "".join(l + "\n" for l in MODES[mode][0]))
+            m["controls"].append({"name": "c-" + must, "command": ["tests/fake_gate.py", mode], "must": must, "kept": kept})
+        # Every other registered gate is made a made-up one too, with controls that do as they must and need no
+        # image: these tests are about parcel M's gate, and a run with --controls runs every gate's controls.
+        # Their controls have names of their own, so that a line about them is never taken for one about M's.
+        for p in reg["registered"][1:]:
+            said = {"pass": p["verdicts"]["passed"], "fail": p["verdicts"]["not_passed"]}
+            rel = "tests/fake_gate_%s.py" % p["id"]
+            self.c.write(rel, "import sys\nsaid = %r\nprint(said[sys.argv[1]])\nsys.exit(0 if sys.argv[1] == 'pass' else 1)\n" % (said,))
+            p.pop("in_image", None)
+            p["command"] = [rel, "pass"]
+            p["controls"] = []
+            for must in ("fail", "pass"):
+                kept = "tests/kept_%s_%s.txt" % (p["id"], must)
+                self.c.write(kept, said[must] + "\n")
+                p["controls"].append({"name": "other-" + must, "command": [rel, must], "must": must, "kept": kept})
+        self.c.put_json("gates/parcels.json", reg)
+        return reg
+
+    # --- the made-up gates are themselves clean
+
+    def test_the_made_up_gates_alone_give_no_failure(self):
+        self.gate_copy()
+        code, out = self.c.run("--no-tests", "--controls")
+        self.assertNotIn("FAIL", out)
+        self.assertIn("gate M passes", out)
+        self.assertIn("control 'c-fail': not passed, as it must", out)
+        self.assertIn("control 'c-pass': passed, as it must", out)
+        self.assertEqual(code, 3, out)
+
+    # --- the parcel's gate: what it says and how it exits (the central ones)
+
+    def test_a_gate_that_ends_not_passed_is_a_failure_and_no_pass(self):
+        self.gate_copy("notpassed")
+        self.refuses("FAIL  gate M does not pass", absent=["gate M passes", "reached no verdict"])
+
+    def test_a_gate_that_stops_with_no_last_line_of_its_own_reaches_no_verdict(self):
+        self.gate_copy("crash_exits_1")
+        self.refuses("FAIL  gate M reached no verdict (it stopped or crashed)", absent=["gate M passes", "gate M does not pass"])
+
+    def test_a_gate_that_prints_passed_and_exits_non_zero_reaches_no_verdict(self):
+        self.gate_copy("passed_but_exits_1")
+        self.refuses("FAIL  gate M reached no verdict (it stopped or crashed)", absent=["gate M passes", "gate M does not pass"])
+
+    def test_a_gate_that_prints_not_passed_and_exits_zero_reaches_no_verdict(self):
+        self.gate_copy("notpassed_but_exits_0")
+        self.refuses("FAIL  gate M reached no verdict (it stopped or crashed)", absent=["gate M passes", "gate M does not pass"])
+
+    def test_a_gate_that_exits_zero_with_another_last_line_reaches_no_verdict(self):
+        self.gate_copy("other_last_line_exits_0")
+        self.refuses("FAIL  gate M reached no verdict (it stopped or crashed)", absent=["gate M passes", "gate M does not pass"])
+
+    def test_a_gate_that_prints_nothing_and_exits_zero_reaches_no_verdict(self):
+        self.gate_copy("silent_exits_0")
+        self.refuses("FAIL  gate M reached no verdict (it stopped or crashed)", absent=["gate M passes"])
+
+    def test_a_gate_that_dies_with_a_traceback_is_not_a_not_passed(self):
+        self.gate_copy("crash_exits_1")
+        out = self.c.run("--no-tests")[1]
+        self.assertIn("ValueError: boom", out)          # what the gate printed is shown
+        self.assertNotIn("gate M does not pass", out)
+
+    def test_a_gate_whose_work_is_not_there_is_not_run(self):
+        self.gate_copy("notpassed", work=False)
+        code, out = self.c.run("--no-tests")
+        self.assertIn("note  gate M not run: the parcel's work (model/loop.py) does not exist yet", out)
+        self.assertNotIn("does not pass", out)
+        self.assertNotIn("FAIL", out)
+
+    # --- controls: a control that must fail and passes, and the other way
+
+    def test_a_control_that_must_fail_and_passes(self):
+        self.gate_copy(controls=(("passed", "fail"), ("passed", "pass")))
+        self.refuses("FAIL  gate M, control 'c-fail': it must fail and it did not", "--controls",
+                     absent=["control 'c-fail': passed, as it must", "control 'c-fail': not passed, as it must",
+                             "control 'c-fail': the kept run"])
+
+    def test_a_control_that_must_pass_and_does_not(self):
+        self.gate_copy(controls=(("notpassed", "fail"), ("notpassed", "pass")))
+        self.refuses("FAIL  gate M, control 'c-pass': it must pass and it did not", "--controls",
+                     absent=["control 'c-pass': not passed, as it must", "control 'c-pass': passed, as it must",
+                             "control 'c-pass': the kept run"])
+
+    def test_a_control_that_reaches_no_verdict_is_not_also_a_control_that_did_as_it_must(self):
+        self.gate_copy(controls=(("crash_exits_1", "fail"), ("passed", "pass")))
+        self.refuses("FAIL  gate M, control 'c-fail': the gate reached no verdict (it stopped or crashed), so the control shows nothing",
+                     "--controls", absent=["control 'c-fail': not passed, as it must", "control 'c-fail': the kept run",
+                                       "control 'c-fail': it must fail and it did not"])
+
+    def test_a_control_with_no_kept_run_is_not_also_compared_with_one(self):
+        self.gate_copy()
+        os.remove(self.c.path("tests/kept_0.txt"))
+        self.refuses("FAIL  gate M, control 'c-fail': there is no kept run (tests/kept_0.txt)", "--controls",
+                     absent=["control 'c-fail': the kept run"])
+
+    def test_a_control_whose_kept_run_differs_names_the_kept_run_and_the_line(self):
+        self.gate_copy()
+        self.c.write("tests/kept_1.txt", "PASS  x 9.99\nGATE M: PASSED\n")
+        self.refuses("FAIL  gate M, control 'c-pass': the kept run tests/kept_1.txt is not what the gate prints now (first difference at line 1)",
+                     "--controls", absent=["control 'c-pass': the kept run tests/kept_1.txt is what the gate prints now"])
+
+    def test_controls_are_not_run_unless_asked_for(self):
+        self.gate_copy(controls=(("passed", "fail"), ("passed", "pass")))
+        code, out = self.c.run("--no-tests")
+        self.assertNotIn("control 'c-fail'", out)
+        self.assertNotIn("FAIL", out)
+
+    def test_a_registry_that_cannot_be_read_stops_the_gates_being_run(self):
+        self.gate_copy()
+        reg = self.c.json("gates/parcels.json")
+        del reg["registered"][0]["gate"]
+        self.c.put_json("gates/parcels.json", reg)
+        self.refuses("registry could not be checked: an entry is missing", absent=["gates could not be checked", "gate M passes"])
+
+    # --- the exit code of the command
+
+    def test_a_failure_gives_exit_code_1_and_counts_the_failures(self):
+        self.c.write("zzz/a.txt", "x\n")
+        out = self.refuses("1 FAILED", absent=["all checks passed", "part run"])
+        self.assertTrue(out.rstrip().endswith("1 FAILED"), out)
+
+    def test_a_part_run_with_no_failure_gives_exit_code_3_and_no_pass(self):
+        code, out = self.c.run("--no-tests")
+        self.assertEqual(code, 3, out)
+        self.assertIn("part run (the tests were not run): no pass given", out)
+        self.assertNotIn("all checks passed", out)
+
+    def test_an_argument_it_does_not_know_gives_exit_code_2_and_the_usage(self):
+        code, out = self.c.run("--nonsense")
+        self.assertEqual(code, 2, out)
+        self.assertIn("python -I gates/run [--controls] [--hash] [--no-tests]", out)
+        self.assertNotIn("ok    ", out)
+
+    def test_a_part_run_with_a_failure_is_a_failure_and_not_a_part_run(self):
+        self.c.write("zzz/a.txt", "x\n")
+        self.refuses("FAILED", absent="part run")
+
+    def test_the_hash_flag_prints_and_checks_nothing(self):
+        self.c.write("zzz/a.txt", "x\n")
+        code, out = self.c.run("--hash")
+        self.assertEqual(code, 0, out)
+        self.assertIn("M pass_lines ", out)
+        self.assertNotIn("FAIL", out)
+
+    # --- the lead's tests
+
+    def copy_with_one_test(self, body):
+        """The copy's tests/ holds one test file, and nothing else is run."""
+        for name in os.listdir(self.c.path("tests")):
+            if name.startswith("test_") and name.endswith(".py"):
+                os.remove(self.c.path("tests/" + name))
+        self.c.write("tests/test_only.py", "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_it(self):\n        %s\n" % body)
+        # A run with tests also runs each gate's own tests, and some of those need the image: no gate in this copy
+        # has tests of its own, and the registry's hashes are brought up to date for that.
+        reg = self.c.json("gates/parcels.json")
+        for p in reg["registered"]:
+            shutil.rmtree(self.c.path(p["gate"] + "/tests"), ignore_errors=True)
+        hashes = dict(l.split() for l in self.c.run("--hash")[1].splitlines() if len(l.split()) == 2)
+        for p in reg["registered"]:
+            p["gate_sha256"] = hashes[p["id"]]
+        self.c.put_json("gates/parcels.json", reg)
+
+    def test_the_lead_s_tests_fail(self):
+        self.copy_with_one_test("self.assertEqual(1, 2)")
+        self.refuses("FAIL  the lead's tests (tests/) do not pass", "--tests", absent="the lead's tests (tests/) pass", traceback_ok=True)
+
+    def test_the_lead_s_tests_pass_and_nothing_else_fails_so_the_command_passes(self):
+        self.copy_with_one_test("self.assertEqual(1, 1)")
+        code, out = self.c.run()
+        self.assertEqual(code, 0, out)
+        self.assertIn("ok    the lead's tests (tests/) pass", out)
+        self.assertIn("all checks passed", out)
+        self.assertNotIn("FAIL", out)
+
+    def test_the_lead_s_tests_are_run_unless_the_command_is_told_not_to(self):
+        self.copy_with_one_test("self.assertEqual(1, 2)")
+        code, out = self.c.run("--no-tests")
+        self.assertNotIn("the lead's tests", out)
+
+    def test_the_lead_s_tests_that_fail_are_not_a_pass_even_when_nothing_else_fails(self):
+        self.copy_with_one_test("self.assertEqual(1, 2)")
+        code, out = self.c.run()
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("all checks passed", out)
+
+    # --- the environment
+
+    def in_image(self, env_run_source):
+        """Parcel M's gate made one that needs the image, with a made-up env/run."""
+        self.gate_copy()
+        self.c.write("env/run", env_run_source)
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][0]["in_image"] = True
+        self.c.put_json("gates/parcels.json", reg)
+
+    def test_an_environment_check_that_says_nothing_and_exits_zero_is_not_as_pinned(self):
+        self.in_image("import sys\nsys.exit(0)\n")
+        self.refuses("FAIL  environment: not as pinned, or it could not be reached (env/run --check); no gate that needs the image was run",
+                     absent=["gate M passes", "environment: as pinned"])
+
+    def test_an_environment_check_that_ends_with_another_line_is_not_as_pinned(self):
+        self.in_image("import sys\nprint('image  a made-up one')\nprint('all is well')\nsys.exit(0)\n")
+        self.refuses("FAIL  environment: not as pinned", absent=["gate M passes", "environment: as pinned"])
+
+    def test_an_environment_check_that_says_as_pinned_and_exits_non_zero_is_not_as_pinned(self):
+        self.in_image("import sys\nprint('ENVIRONMENT: as pinned')\nsys.exit(1)\n")
+        self.refuses("FAIL  environment: not as pinned", absent=["gate M passes", "environment: as pinned"])
+
+    def test_the_environment_is_asked_once_for_all_the_gates_and_controls(self):
+        self.gate_copy()
+        self.c.write("env/run", "import subprocess, sys\n"
+                                "a = sys.argv[1:]\n"
+                                "if a == ['--check']:\n"
+                                "    open('asked.txt', 'a').write('x')\n"
+                                "    print('ENVIRONMENT: as pinned')\n"
+                                "    sys.exit(0)\n"
+                                "cmd = a[a.index('--') + 1:]\n"
+                                "sys.exit(subprocess.call([sys.executable, '-I'] + cmd[2:]))\n")
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][0]["in_image"] = True
+        self.c.put_json("gates/parcels.json", reg)
+        code, out = self.c.run("--no-tests", "--controls")
+        self.assertNotIn("FAIL", out)
+        self.assertEqual(self.c.read("asked.txt"), "x")
+
+    # --- no ok beside a failure
+
+    def test_a_file_with_crlf_is_not_followed_by_an_ok_for_the_line_endings(self):
+        self.c.write_bytes("docs/note.md", b"one\r\ntwo\r\n")
+        self.refuses("FAIL  line endings: docs/note.md has CRLF; every text file here is LF", absent="ok    line endings")
+
+    def test_a_bare_carriage_return_is_not_followed_by_an_ok_for_the_line_endings(self):
+        self.c.write_bytes("docs/note.md", b"one\rtwo\n")
+        self.refuses("FAIL  line endings: docs/note.md has a bare carriage return; every text file here is LF", absent="ok    line endings")
+
+    def test_a_file_with_crlf_is_counted_once(self):
+        self.c.write_bytes("docs/note.md", b"one\r\ntwo\r\nthree\rfour\r\n")
+        out = self.refuses("docs/note.md has CRLF", absent="bare carriage return")
+        self.assertEqual(out.count("line endings:"), 1)
+
+    def test_a_changed_fetched_file_is_not_followed_by_an_ok_for_the_fetched_files(self):
+        self.c.write("third_party/8b10b/8b10b_a.mem", self.c.read("third_party/8b10b/8b10b_a.mem").replace("0", "1", 1))
+        self.refuses("as fetched: third_party/8b10b/8b10b_a.mem is not the file that was fetched", absent="ok    as fetched")
+
+    def test_a_fetched_file_nobody_listed_is_named_and_not_hashed(self):
+        self.c.write("third_party/8b10b/extra.txt", "x\n")
+        self.refuses("as fetched: third_party/8b10b/extra.txt is not in third_party/MANIFEST.json; a fetched file is listed with its source and hash",
+                     absent=["ok    as fetched", "could not be checked", "is not the file that was fetched"])
+
+    def test_a_missing_fetched_file_is_not_followed_by_an_ok_for_the_fetched_files(self):
+        os.remove(self.c.path("third_party/8b10b/LICENSE"))
+        self.refuses("as fetched: third_party/MANIFEST.json lists third_party/8b10b/LICENSE, which is not in the tree", absent="ok    as fetched")
+
+    def test_a_fetched_directory_is_left_alone_by_the_line_ending_check(self):
+        self.c.write_bytes("third_party/8b10b/extra.txt", b"a\r\nb\r\n")
+        out = self.refuses("as fetched: third_party/8b10b/extra.txt is not in third_party/MANIFEST.json")
+        self.assertNotIn("extra.txt has CRLF", out)
+
+    def test_a_file_that_holds_a_nul_byte_is_not_text(self):
+        self.c.write_bytes("docs/data.bin", b"\x00\x01\r\n\x02")
+        code, out = self.c.run("--no-tests")
+        self.assertNotIn("docs/data.bin", out)
+        self.assertEqual(code, 3, out)
+
+    def test_a_file_of_a_binary_type_is_not_text_whatever_it_holds(self):
+        self.c.write_bytes("docs/a.PNG", b"abc\r\ndef\r\n")
+        code, out = self.c.run("--no-tests")
+        self.assertNotIn("docs/a.PNG", out)
+        self.assertEqual(code, 3, out)
+
+    # --- spec/rates.json
+
+    def rates(self, change):
+        data = self.c.json("spec/rates.json")
+        change(data)
+        self.c.put_json("spec/rates.json", data)
+
+    def test_two_rates_with_one_id(self):
+        self.rates(lambda d: d["rates"][1].update(id=d["rates"][0]["id"]))
+        self.refuses("FAIL  spec/rates.json: two rates share an id", absent="ok    spec/rates.json")
+
+    def test_nine_rates_where_the_plan_has_ten(self):
+        self.rates(lambda d: d["rates"].pop())
+        self.refuses("FAIL  spec/rates.json: 9 rates, the plan has ten", absent="ok    spec/rates.json")
+
+    def test_a_divider_that_is_not_one_of_the_dividers(self):
+        self.rates(lambda d: [r.update(divider=3) for r in d["rates"] if r["id"] == "3g0"])
+        self.refuses("FAIL  spec/rates.json 3g0: divider 3 is not one of", absent=["3g0: 3 Gb/s is not", "ok    spec/rates.json"])
+
+    def test_a_rate_whose_arithmetic_is_wrong_is_not_followed_by_an_ok_for_the_rates(self):
+        self.rates(lambda d: [r.update(line_rate_gbps=3.1) for r in d["rates"] if r["id"] == "3g0"])
+        self.refuses("FAIL  spec/rates.json 3g0: 3.1 Gb/s is not 4 x 1.5 / 2", absent="ok    spec/rates.json")
+
+    def test_an_oscillator_outside_the_band_is_not_also_an_arithmetic_error(self):
+        def out_of_band(d):
+            for r in d["rates"]:
+                if r["id"] == "6g0":
+                    r["f_osc_ghz"], r["line_rate_gbps"] = 1.7, 6.8
+        self.rates(out_of_band)
+        self.refuses("FAIL  spec/rates.json 6g0: oscillator 1.7 GHz is outside the band", absent=["6g0: 6.8 Gb/s is not", "ok    spec/rates.json"])
+
+    def test_the_committed_alternative_whose_arithmetic_is_wrong(self):
+        self.rates(lambda d: d["committed_alternative"].update(line_rate_gbps=2.4))
+        self.refuses("FAIL  spec/rates.json committed_alternative: 2.4 Gb/s is not 4 x 0.625 / 1", absent="ok    spec/rates.json")
+
+    def test_the_committed_alternative_with_a_divider_that_is_not_one_of_the_dividers(self):
+        self.rates(lambda d: d["committed_alternative"].update(divider=3))
+        self.refuses("FAIL  spec/rates.json committed_alternative: 2.5 Gb/s is not 4 x 0.625 / 3")
+
+    def test_the_committed_alternative_inside_the_band_is_named_and_is_not_followed_by_an_ok(self):
+        def inside(d):
+            d["committed_alternative"].update(f_osc_ghz=1.25, line_rate_gbps=5.0)
+        self.rates(inside)
+        self.refuses("FAIL  spec/rates.json committed_alternative: 1.25 GHz is not below the band; the alternative is the one below it",
+                     absent="ok    spec/rates.json")
+
+    # --- standings, targets, interface
+
+    def test_a_standing_outside_the_list_is_not_followed_by_an_ok_for_the_standings(self):
+        spec = self.c.json("spec/interface.json")
+        spec["services"][0]["figures"][0]["standing"] = "fairly sure"
+        self.c.put_json("spec/interface.json", spec)
+        self.refuses("standings: spec/interface.json.services[0].figures[0] is 'fairly sure', which is not a word of spec/standings.json",
+                     absent="ok    standings")
+
+    def test_a_schema_list_of_standings_that_is_not_the_list_is_not_followed_by_an_ok(self):
+        words = self.c.json("spec/standings.json")
+        words["words"]["rumoured"] = "somebody said so"
+        self.c.put_json("spec/standings.json", words)
+        self.refuses("FAIL  standings: spec/profile.schema.json lists", absent="ok    standings")
+
+    def test_targets_that_are_not_what_the_budget_writes_are_not_followed_by_an_ok(self):
+        self.c.write("spec/targets.json", self.c.read("spec/targets.json").replace('"bit_error_ratio": 1e-12', '"bit_error_ratio": 1e-11'))
+        self.refuses("FAIL  spec/targets.json is not what spec/budget.py writes", absent="ok    spec/targets.json")
+
+    def test_a_word_width_said_twice_in_the_words_of_the_document(self):
+        self.c.write("docs/interface.md", self.c.read("docs/interface.md") + "\nThe word is 10 bits wide.\n")
+        self.refuses("FAIL  docs/interface.md must say once, in these words, 'The word is ... bits wide'; it says it 2 times",
+                     absent="ok    docs/interface.md")
+
+    def test_a_word_width_not_said_in_the_words_of_the_document(self):
+        doc = self.c.read("docs/interface.md")
+        self.c.write("docs/interface.md", doc.replace("The word is 10, 20\nor 40 bits wide.", "Words are 10, 20 or 40 bits."))
+        self.refuses("it says it 0 times", absent="gives the word widths as")
+
+    def test_word_widths_that_differ_are_not_followed_by_an_ok_for_the_interface(self):
+        spec = self.c.json("spec/interface.json")
+        spec["word_widths_bits"] = [10, 20]
+        self.c.put_json("spec/interface.json", spec)
+        self.refuses("FAIL  docs/interface.md gives the word widths as [10, 20, 40]; spec/interface.json has [10, 20]",
+                     absent="ok    docs/interface.md")
+
+    def test_the_first_bit_on_the_line_said_twice_in_the_words_of_the_document(self):
+        self.c.write("docs/interface.md", self.c.read("docs/interface.md") + "\nBit 0 of a word is the first bit on the line.\n")
+        self.refuses("FAIL  docs/interface.md must say once, in these words, 'Bit N of a word is the first bit on the line'; it says it 2 times",
+                     absent="ok    docs/interface.md")
+
+    def test_the_first_bit_on_the_line_that_is_true_and_not_a_number(self):
+        spec = self.c.json("spec/interface.json")
+        spec["bit_order"]["first_on_the_line"] = True
+        self.c.put_json("spec/interface.json", spec)
+        self.refuses("FAIL  spec/interface.json: bit_order.first_on_the_line must say which bit of a word is first on the line, as a whole number",
+                     absent=["ok    docs/interface.md", "says bit 1 of a word"])
+
+    def test_the_first_bit_on_the_line_that_is_a_fraction(self):
+        spec = self.c.json("spec/interface.json")
+        spec["bit_order"]["first_on_the_line"] = 0.0
+        self.c.put_json("spec/interface.json", spec)
+        self.refuses("FAIL  spec/interface.json: bit_order.first_on_the_line must say which bit of a word is first on the line, as a whole number")
+
+    def test_two_services_of_one_id(self):
+        spec = self.c.json("spec/interface.json")
+        spec["services"].append(dict(spec["services"][0]))
+        self.c.put_json("spec/interface.json", spec)
+        self.refuses("FAIL  spec/interface.json: two services share an id", absent="ok    docs/interface.md")
+
+    def test_a_service_with_two_rows_in_the_table(self):
+        doc = self.c.read("docs/interface.md")
+        row = [l for l in doc.splitlines() if l.startswith("| `signal_detect` |")][0]
+        self.c.write("docs/interface.md", doc.replace(row + "\n", row + "\n" + row + "\n", 1))
+        self.refuses("FAIL  docs/interface.md's table has 2 rows for the service 'signal_detect' of spec/interface.json; it must have one",
+                     absent="ok    docs/interface.md")
+
+    def test_a_service_in_the_table_that_the_owning_file_does_not_have_is_not_followed_by_an_ok(self):
+        doc = self.c.read("docs/interface.md")
+        self.c.write("docs/interface.md", doc.replace("| `signal_detect` |", "| `signal_detect` | x |\n| `made_up` |", 1))
+        self.refuses("FAIL  docs/interface.md's table names a service 'made_up' that spec/interface.json does not have", absent="ok    docs/interface.md")
+
+    # --- a file that is not there, and the one that is not JSON
+
+    def test_a_file_that_is_not_there_is_named(self):
+        os.remove(self.c.path("spec/standings.json"))
+        self.refuses("FAIL  standings: spec/standings.json does not exist")
+
+    def test_the_registry_that_is_not_there_is_named_and_the_rest_still_runs(self):
+        os.remove(self.c.path("gates/parcels.json"))
+        out = self.refuses("FAIL  gates/parcels.json: gates/parcels.json does not exist")
+        self.assertIn("spec/rates.json", out)
+
+    def test_an_entry_that_is_missing_is_not_a_crash(self):
+        rates = self.c.json("spec/rates.json")
+        del rates["rates"][0]["divider"]
+        self.c.put_json("spec/rates.json", rates)
+        self.refuses("FAIL  spec/rates.json could not be checked: an entry is missing or has the wrong shape (KeyError: 'divider')")
+
+    def test_a_file_in_a_tree_that_sits_inside_another_repository_is_found_by_walking_not_by_git(self):
+        if shutil.which("git") is None:
+            self.skipTest("git is not here")
+        # the outer repository ignores zzz/; the tree's own rules do not, so only the walk finds the file
+        subprocess.check_call(["git", "init", "-q", self.c.base], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.c.write("../.gitignore", "zzz/\n")
+        self.c.write("zzz/a.txt", "x\n")
+        self.refuses("FAIL  registry: zzz/a.txt is under no parcel's directories and not the lead's")
+
+    # --- the registry
+
+    def reg(self, change):
+        reg = self.c.json("gates/parcels.json")
+        change(reg)
+        self.c.put_json("gates/parcels.json", reg)
+
+    def test_a_parcel_id_that_appears_twice(self):
+        self.reg(lambda r: r["reserved"][0].update(id="M"))
+        self.refuses("FAIL  registry: a parcel id appears twice", absent="ok    registry")
+
+    def test_a_gate_that_is_not_under_the_parcel_s_first_directory(self):
+        self.reg(lambda r: r["registered"][0].update(directories=["zzz/"]))
+        self.refuses("FAIL  registry: parcel M's gate model/gate is not under its first directory zzz/", absent="ok    registry")
+
+    def test_a_parcel_with_no_gate_is_not_also_hashed(self):
+        shutil.rmtree(self.c.path("model/gate"))
+        self.refuses("FAIL  registry: parcel M has no gate at model/gate", absent=["has changed", "could not be checked"])
+
+    def test_a_gate_that_changed_is_not_followed_by_an_ok_for_the_registry(self):
+        self.c.write("model/gate/extra.json", "{}\n")
+        self.refuses("FAIL  registry: parcel M's gate has changed (now ", absent="ok    registry")
+
+    def test_a_parcel_that_does_not_say_what_its_gate_ends_with(self):
+        def blank(r):
+            r["registered"][0]["verdicts"] = {"passed": "GATE M: PASSED", "not_passed": ""}
+        self.reg(blank)
+        self.refuses("FAIL  registry: parcel M does not say what its gate's last line is when it has not passed",
+                     absent=["when it has passed", "ok    registry"])
+
+    def test_a_parcel_that_does_not_say_what_its_gate_ends_with_when_it_passes(self):
+        def blank(r):
+            r["registered"][0]["verdicts"] = {"not_passed": "GATE M: NOT PASSED"}
+        self.reg(blank)
+        self.refuses("FAIL  registry: parcel M does not say what its gate's last line is when it has passed",
+                     absent=["when it has not passed", "ok    registry"])
+
+    def test_a_parcel_with_a_control_that_must_pass_and_none_that_must_fail(self):
+        self.reg(lambda r: r["registered"][0].update(controls=[c for c in r["registered"][0]["controls"] if c["must"] == "pass"]))
+        self.refuses("FAIL  registry: parcel M's gate needs a control that must fail and one that must pass", absent="ok    registry")
+
+    def test_a_parcel_with_a_control_that_must_fail_and_none_that_must_pass(self):
+        self.reg(lambda r: r["registered"][0].update(controls=[c for c in r["registered"][0]["controls"] if c["must"] == "fail"]))
+        self.refuses("FAIL  registry: parcel M's gate needs a control that must fail and one that must pass", absent="ok    registry")
+
+    def test_a_gate_nobody_registered_is_not_followed_by_an_ok_for_the_registry(self):
+        self.c.write("spec/gate/check.py", "pass\n")
+        self.refuses("FAIL  registry: there is a gate at spec/gate and no registered parcel owns it", absent="ok    registry")
+
+    def test_a_test_vector_due_with_a_parcel_that_does_not_exist(self):
+        self.reg(lambda r: r["rate_vectors"].update({"3g0": {"due_with": "Z"}}))
+        self.refuses("FAIL  registry: rate 3g0's test vector is due with 'Z', which is no parcel", absent="ok    registry")
+
+    def test_a_test_vector_due_with_a_parcel_that_is_merged_and_has_no_path(self):
+        self.gate_copy()
+        def merged(r):
+            r["registered"][0]["merged"] = True
+            r["rate_vectors"]["3g0"] = {"due_with": "M"}
+        self.reg(merged)
+        self.refuses("FAIL  registry: rate 3g0's test vector was due with parcel M, which is merged, and there is no path", absent="ok    registry")
+
+    def test_a_test_vector_listed_for_a_rate_that_does_not_exist(self):
+        self.reg(lambda r: r["rate_vectors"].update({"9g9": {"due_with": "D"}}))
+        self.refuses("FAIL  registry: a test vector is listed for '9g9', which is no rate", absent="ok    registry")
+
+    def test_a_test_vector_with_a_path_that_is_there_is_not_a_failure(self):
+        self.c.write("tb/vectors/3g0.txt", "x\n")
+        self.reg(lambda r: r["rate_vectors"].update({"3g0": {"path": "tb/vectors/3g0.txt"}}))
+        out = self.c.run("--no-tests")[1]
+        self.assertNotIn("test vector", out.replace("rate test vectors not yet due", ""))
+
+    def test_a_kit_with_no_list_of_its_files_once_the_image_is_pinned(self):
+        kits = self.c.json("env/kits.json")
+        self.assertTrue(kits["image"]["digest"])
+        del kits["kits"][0]["manifest"]
+        kits["kits"][1]["manifest"] = "env/manifests/absent.txt"
+        self.c.put_json("env/kits.json", kits)
+        self.refuses(["FAIL  registry: the image is pinned and kit %s has no list of its files and their hashes" % kits["kits"][0]["id"],
+                      "FAIL  registry: the image is pinned and kit %s has no list of its files and their hashes" % kits["kits"][1]["id"]],
+                     absent="ok    registry")
+
+    def test_a_kit_with_no_profile_before_its_parcel_is_merged_is_a_note_and_not_a_failure(self):
+        code, out = self.c.run("--no-tests")
+        self.assertIn("note  kits without a profile yet (due with parcel A)", out)
+        self.assertNotIn("FAIL", out)
+
+    def test_a_parcel_marked_merged_with_no_work_is_not_followed_by_an_ok_for_the_registry(self):
+        self.reg(lambda r: r["registered"][0].update(merged=True))
+        self.refuses("FAIL  registry: parcel M is marked merged and its work (model/loop.py) does not exist", absent="ok    registry")
+
+    def test_a_reserved_place_that_holds_files_is_not_followed_by_an_ok_for_the_registry(self):
+        self.c.write("cells/ring/a.txt", "x\n")
+        self.refuses("but parcel F1 is not registered, so it has no gate", absent="ok    registry")
+
+    def test_a_file_under_no_owner_is_not_followed_by_an_ok_for_the_registry(self):
+        self.c.write("zzz/a.txt", "x\n")
+        self.refuses("FAIL  registry: zzz/a.txt is under no parcel's directories and not the lead's", absent="ok    registry")
+
+    def test_two_owners_of_one_place_are_named_with_their_owners(self):
+        other = self.c.json("gates/parcels.json")["reserved"][0]["id"]       # whichever parcel is first among the reserved
+        self.reg(lambda r: r["reserved"][0]["directories"].append("model/extra/"))
+        self.refuses("FAIL  registry: model/ (parcel M) and model/extra/ (parcel %s) overlap" % other, absent="ok    registry")
+
+    def test_a_directory_with_a_backslash_is_not_written_from_the_root(self):
+        self.reg(lambda r: r["lead_directories"].append("notes\\x/"))
+        self.refuses("FAIL  registry: the directory 'notes\\x/' (the lead) must be written from the root with a slash at its end")
+
+    def test_a_directory_that_starts_with_a_slash_is_not_written_from_the_root(self):
+        self.reg(lambda r: r["lead_directories"].append("/notes/"))
+        self.refuses("FAIL  registry: the directory '/notes/' (the lead) must be written from the root with a slash at its end")
+
+    def test_a_pass_line_changed_is_not_followed_by_an_ok_for_the_registry(self):
+        self.reg(lambda r: r["registered"][0].update(pass_lines_sha256="0" * 64))
+        self.refuses("FAIL  registry: parcel M's pass lines in spec/targets.json are not the ones its gate was registered with",
+                     absent="ok    registry")
+
+    # --- what is printed is shown: a note, a line of the environment check
+
+    def test_a_note_that_holds_a_form_feed_is_written_out_and_does_not_start_a_line(self):
+        self.gate_copy(work=False)
+        self.reg(lambda r: r["registered"][0].update(work="model/lo\x0cop.py"))
+        code, out = self.c.run("--no-tests")
+        self.assertIn("note  gate M not run: the parcel's work (model/lo\\x0cop.py) does not exist yet", out)
+        self.assertNotIn("\x0c", out)
+
+    def test_a_line_of_the_environment_check_that_holds_an_escape_is_written_out(self):
+        self.gate_copy()
+        self.c.write("env/run", "import subprocess, sys\n"
+                                "a = sys.argv[1:]\n"
+                                "if a == ['--check']:\n"
+                                "    print('image  a\\x1b[2Kb')\n"
+                                "    print('ENVIRONMENT: as pinned')\n"
+                                "    sys.exit(0)\n"
+                                "cmd = a[a.index('--') + 1:]\n"
+                                "sys.exit(subprocess.call([sys.executable, '-I'] + cmd[2:]))\n")
+        self.reg(lambda r: r["registered"][0].update(in_image=True))
+        code, out = self.c.run("--no-tests")
+        self.assertIn("        image  a\\x1b[2Kb\n", out.replace("\r\n", "\n"))
+        self.assertNotIn("\x1b", out)
+        self.assertIn("gate M passes", out)
+
+    # --- compiled files are cleared before a gate is run
+
+    def test_a_pycache_and_a_compiled_file_beside_its_source_are_gone_after_a_gate_has_been_run(self):
+        self.gate_copy()
+        self.c.write("model/__pycache__/loop.cpython-312.pyc", "x")
+        self.c.write("tests/stray.pyc", "x")
+        self.c.write("model/gate/stubs/__pycache__/s.pyo", "x")
+        code, out = self.c.run("--no-tests")
+        self.assertIn("gate M passes", out)
+        self.assertFalse(os.path.exists(self.c.path("model/__pycache__")), "the directory is left")
+        self.assertFalse(os.path.exists(self.c.path("model/gate/stubs/__pycache__")), "the directory is left")
+        self.assertFalse(os.path.exists(self.c.path("tests/stray.pyc")), "a compiled file beside its source is left")
+
+    def test_a_compiled_file_is_not_cleared_when_no_gate_is_run(self):
+        self.c.write("tests/stray.pyc", "x")
+        self.c.run("--no-tests")
+        self.assertTrue(os.path.exists(self.c.path("tests/stray.pyc")))
+
+    def test_a_source_file_named_for_a_compiled_one_is_left_alone(self):
+        self.gate_copy()
+        self.c.write("model/notes.pyc.txt", "x\n")
+        self.c.run("--no-tests")
+        self.assertTrue(os.path.exists(self.c.path("model/notes.pyc.txt")))
+
+
+class KeepOut(unittest.TestCase):
+    """The command closes its own process to others where the system has a way to. gates/run is loaded as a module and the
+    system call is replaced by a made-up one, so that this can be held on any machine."""
+
+    def load(self):
+        loader = importlib.machinery.SourceFileLoader("gates_run_under_test", os.path.join(ROOT, "gates", "run"))
+        mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("gates_run_under_test", loader))
+        loader.exec_module(mod)
+        return mod
+
+    def keep_out(self, platform, returns):
+        mod = self.load()
+        lib = mock.Mock()
+        lib.prctl.return_value = returns
+        with mock.patch.object(mod.sys, "platform", platform), mock.patch("ctypes.CDLL", return_value=lib) as cdll, \
+                mock.patch("ctypes.get_errno", return_value=13):
+            try:
+                mod.keep_out()
+                error = None
+            except SystemExit as exc:
+                error = str(exc)
+        return lib, cdll, error
+
+    def test_on_linux_the_process_is_made_not_dumpable(self):
+        lib, cdll, error = self.keep_out("linux", 0)
+        self.assertIsNone(error)
+        lib.prctl.assert_called_once_with(4, 0, 0, 0, 0)
+
+    def test_on_linux_a_refusal_of_the_system_stops_the_command_by_name(self):
+        lib, cdll, error = self.keep_out("linux", -1)
+        self.assertEqual(error, "gates/run could not close its own process to others (prctl failed, errno 13)")
+
+    def test_where_there_is_no_way_nothing_is_asked(self):
+        lib, cdll, error = self.keep_out("win32", -1)
+        self.assertIsNone(error)
+        cdll.assert_not_called()
+
+    def test_the_command_closes_itself_before_it_does_anything_else(self):
+        mod = self.load()
+        seen = []
+        buf = io.StringIO()
+        with mock.patch.object(mod, "keep_out", side_effect=lambda: seen.append("closed")), contextlib.redirect_stdout(buf):
+            code = mod.main(["--hash"])
+        self.assertEqual(code, 0)
+        self.assertEqual(seen, ["closed"])
+        self.assertIn("M pass_lines ", buf.getvalue())
+
+    def test_an_argument_the_command_does_not_know_is_refused_before_it_closes_itself(self):
+        mod = self.load()
+        with mock.patch.object(mod, "keep_out", side_effect=AssertionError("closed first")), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(mod.main(["--nonsense"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

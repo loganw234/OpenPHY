@@ -61,7 +61,7 @@ def _check_schema(schema, defs, where="schema"):
         raise ProfileError("%s: schema keyword not understood by the loader: %s" % (where, sorted(unknown)))
     if "$ref" in schema and schema["$ref"] not in defs:
         raise ProfileError("%s: schema refers to an unknown definition: %s" % (where, schema["$ref"]))
-    if "type" in schema and schema["type"] not in _TYPES:
+    if "type" in schema and (not isinstance(schema["type"], str) or schema["type"] not in _TYPES):
         raise ProfileError("%s: schema type not understood by the loader: %r" % (where, schema["type"]))
     for key, sub in schema.get("properties", {}).items():
         _check_schema(sub, defs, "%s.%s" % (where, key))
