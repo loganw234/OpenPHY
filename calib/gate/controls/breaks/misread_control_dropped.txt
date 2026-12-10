@@ -1,0 +1,104 @@
+break: misread_control_dropped
+file: calib/gate/check.py
+replaced: '            if bad_ok:\n                gate_fail += 1'
+with:     '            if False:\n                gate_fail += 1'
+tests exit 1; Ran 75 tests in 27.471s; caught by: calib.gate.tests.test_gate.PairChecks.test_misread_control_holds
+
+test_figures_from_one_extraction (calib.gate.tests.test_gate.Arithmetic.test_figures_from_one_extraction) ... ok
+test_per_area_removes_the_edge (calib.gate.tests.test_gate.Arithmetic.test_per_area_removes_the_edge) ... ok
+test_total_counts_every_capacitance_on_the_net (calib.gate.tests.test_gate.Arithmetic.test_total_counts_every_capacitance_on_the_net) ... ok
+test_each_capacitance_must_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_each_capacitance_must_follow_the_file) ... ok
+test_flow_that_ignores_the_changed_copy (calib.gate.tests.test_gate.ChangedFileControl.test_flow_that_ignores_the_changed_copy) ... ok
+test_plate_moved_by_a_fixed_two (calib.gate.tests.test_gate.ChangedFileControl.test_plate_moved_by_a_fixed_two)
+WX's table doubled its plate when handed replace.json: the run's factor is not 2. ... ok
+test_plate_that_does_not_move_on_sky130 (calib.gate.tests.test_gate.ChangedFileControl.test_plate_that_does_not_move_on_sky130)
+On sky130A the plate has no line, so it always 'fails' (a); it must still move (and, not or). ... ok
+test_resistance_must_not_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_resistance_must_not_follow_the_file) ... ok
+test_the_control_counts_each_kind (calib.gate.tests.test_gate.ChangedFileControl.test_the_control_counts_each_kind) ... ok
+test_two_sided (calib.gate.tests.test_gate.Comparison.test_two_sided) ... ok
+test_continued_line_refused (calib.gate.tests.test_gate.Doubling.test_continued_line_refused) ... ok
+test_kpex (calib.gate.tests.test_gate.Doubling.test_kpex) ... ok
+test_magic (calib.gate.tests.test_gate.Doubling.test_magic) ... ok
+test_scale_counts_each_kind (calib.gate.tests.test_gate.Doubling.test_scale_counts_each_kind) ... ok
+test_factor_in_range_to_two_decimals (calib.gate.tests.test_gate.Draw.test_factor_in_range_to_two_decimals) ... ok
+test_no_seed_draws_from_urandom (calib.gate.tests.test_gate.Draw.test_no_seed_draws_from_urandom) ... ok
+test_references_follow_the_drawn_sizes (calib.gate.tests.test_gate.Draw.test_references_follow_the_drawn_sizes) ... ok
+test_same_seed_same_draw (calib.gate.tests.test_gate.Draw.test_same_seed_same_draw) ... ok
+test_sizes_in_range_and_varied (calib.gate.tests.test_gate.Draw.test_sizes_in_range_and_varied) ... ok
+test_the_controls_seed (calib.gate.tests.test_gate.Draw.test_the_controls_seed) ... ok
+test_widths_and_spacing_stay_at_the_minimum (calib.gate.tests.test_gate.Draw.test_widths_and_spacing_stay_at_the_minimum) ... ok
+test_a_file_the_gate_holds_no_hash_for (calib.gate.tests.test_gate.ExtractionFiles.test_a_file_the_gate_holds_no_hash_for) ... ok
+test_a_kit_file_changed_while_the_gate_ran (calib.gate.tests.test_gate.ExtractionFiles.test_a_kit_file_changed_while_the_gate_ran) ... ok
+test_held_file (calib.gate.tests.test_gate.ExtractionFiles.test_held_file) ... ok
+test_the_authoritys_extraction_files_are_held_kit_files (calib.gate.tests.test_gate.ExtractionFiles.test_the_authoritys_extraction_files_are_held_kit_files) ... ok
+test_an_unexpected_error_ends_on_the_gates_own_lines (calib.gate.tests.test_gate.Forged.test_an_unexpected_error_ends_on_the_gates_own_lines) ... ok
+test_forged_tie_is_not_believed_and_the_guard_fails (calib.gate.tests.test_gate.Forged.test_forged_tie_is_not_believed_and_the_guard_fails) ... ok
+test_output_to_a_file_is_refused (calib.gate.tests.test_gate.Forged.test_output_to_a_file_is_refused)
+Item 10 (WX finding 4): with its output going to a file, a parcel's process could write a verdict into ... ok
+test_parcel_text_cannot_start_a_line (calib.gate.tests.test_gate.Forged.test_parcel_text_cannot_start_a_line) ... ok
+test_say_prints_one_line_whatever_it_is_given (calib.gate.tests.test_gate.Forged.test_say_prints_one_line_whatever_it_is_given) ... ok
+test_guard_sees_a_change (calib.gate.tests.test_gate.Guard.test_guard_sees_a_change) ... ok
+test_a_process_that_prints_the_verdict_and_kills_the_gate (calib.gate.tests.test_gate.KilledGate.test_a_process_that_prints_the_verdict_and_kills_the_gate) ... ok
+test_case_is_read_as_ngspice_reads_it (calib.gate.tests.test_gate.Netlists.test_case_is_read_as_ngspice_reads_it) ... ok
+test_effective_r (calib.gate.tests.test_gate.Netlists.test_effective_r) ... ok
+test_good (calib.gate.tests.test_gate.Netlists.test_good) ... ok
+test_json_repeated_key (calib.gate.tests.test_gate.Netlists.test_json_repeated_key) ... ok
+test_refusals (calib.gate.tests.test_gate.Netlists.test_refusals) ... ok
+test_ring_netlist (calib.gate.tests.test_gate.Netlists.test_ring_netlist) ... ok
+test_a_pair_twice (calib.gate.tests.test_gate.Offers.test_a_pair_twice) ... ok
+test_an_expected_pair_neither_offered_nor_declared (calib.gate.tests.test_gate.Offers.test_an_expected_pair_neither_offered_nor_declared) ... ok
+test_declared_absent_is_a_report (calib.gate.tests.test_gate.Offers.test_declared_absent_is_a_report) ... ok
+test_magic_on_sg13g2_must_be_offered (calib.gate.tests.test_gate.Offers.test_magic_on_sg13g2_must_be_offered) ... ok
+test_plain_name (calib.gate.tests.test_gate.Offers.test_plain_name) ... ok
+test_coupling (calib.gate.tests.test_gate.PairChecks.test_coupling) ... ok
+test_coupling_unchecked_when_solve_absent (calib.gate.tests.test_gate.PairChecks.test_coupling_unchecked_when_solve_absent) ... ok
+test_extra_cards_refused (calib.gate.tests.test_gate.PairChecks.test_extra_cards_refused) ... ok
+test_misread_control_holds (calib.gate.tests.test_gate.PairChecks.test_misread_control_holds)
+The plan's first control: a plate that meets the hand figure must miss the misread one. With a misread ... FAIL
+test_misread_gap (calib.gate.tests.test_gate.PairChecks.test_misread_gap) ... ok
+test_plate_high (calib.gate.tests.test_gate.PairChecks.test_plate_high) ... ok
+test_plate_low (calib.gate.tests.test_gate.PairChecks.test_plate_low) ... ok
+test_resistance (calib.gate.tests.test_gate.PairChecks.test_resistance) ... ok
+test_right_figures_pass (calib.gate.tests.test_gate.PairChecks.test_right_figures_pass) ... ok
+test_right_figures_pass_on_sky130 (calib.gate.tests.test_gate.PairChecks.test_right_figures_pass_on_sky130) ... ok
+test_table_keyed_by_the_cell_name_fails_a_to_d (calib.gate.tests.test_gate.PairChecks.test_table_keyed_by_the_cell_name_fails_a_to_d)
+WX's table: the gate's figures for the worked example's sizes, whatever the run drew. ... ok
+test_wire (calib.gate.tests.test_gate.PairChecks.test_wire) ... ok
+test_wire_held_to_the_field_solve_not_the_lef (calib.gate.tests.test_gate.PairChecks.test_wire_held_to_the_field_solve_not_the_lef) ... ok
+test_lines_are_as_stated (calib.gate.tests.test_gate.PassLines.test_lines_are_as_stated) ... ok
+test_lines_come_from_targets (calib.gate.tests.test_gate.PassLines.test_lines_come_from_targets) ... ok
+test_missing_line_is_an_error (calib.gate.tests.test_gate.PassLines.test_missing_line_is_an_error) ... ok
+test_no_line_in_the_authority (calib.gate.tests.test_gate.PassLines.test_no_line_in_the_authority) ... ok
+test_refusals_of_the_lines (calib.gate.tests.test_gate.PassLines.test_refusals_of_the_lines) ... ok
+test_claims_more (calib.gate.tests.test_gate.PassedFile.test_claims_more) ... ok
+test_claims_passed_for_coupling_unchecked (calib.gate.tests.test_gate.PassedFile.test_claims_passed_for_coupling_unchecked) ... ok
+test_exact (calib.gate.tests.test_gate.PassedFile.test_exact) ... ok
+test_omits_a_finding (calib.gate.tests.test_gate.PassedFile.test_omits_a_finding) ... ok
+test_unoffered_claim (calib.gate.tests.test_gate.PassedFile.test_unoffered_claim) ... ok
+test_wrong_version (calib.gate.tests.test_gate.PassedFile.test_wrong_version) ... ok
+test_ring_files_are_guarded (calib.gate.tests.test_gate.ReadFirst.test_ring_files_are_guarded) ... ok
+test_ring_read_before_the_parcels_first_process (calib.gate.tests.test_gate.ReadFirst.test_ring_read_before_the_parcels_first_process) ... ok
+test_measured_fit (calib.gate.tests.test_gate.Ring.test_measured_fit) ... ok
+test_unclaimed_failed_control (calib.gate.tests.test_gate.Unclaimed.test_unclaimed_failed_control) ... ok
+test_unclaimed_file_not_the_kits (calib.gate.tests.test_gate.Unclaimed.test_unclaimed_file_not_the_kits) ... ok
+test_unclaimed_missing_value (calib.gate.tests.test_gate.Unclaimed.test_unclaimed_missing_value) ... ok
+test_unclaimed_pair_prints_no_fail_for_its_figures (calib.gate.tests.test_gate.Unclaimed.test_unclaimed_pair_prints_no_fail_for_its_figures) ... ok
+test_unclaimed_refused_netlist (calib.gate.tests.test_gate.Unclaimed.test_unclaimed_refused_netlist) ... ok
+
+======================================================================
+FAIL: test_misread_control_holds (calib.gate.tests.test_gate.PairChecks.test_misread_control_holds)
+The plan's first control: a plate that meets the hand figure must miss the misread one. With a misread
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/gx_breaks_pz_8pdmd/tree/calib/gate/tests/test_gate.py", line 356, in test_misread_control_holds
+    self.assertEqual(result, "not passed")
+AssertionError: 'passed' != 'not passed'
+- passed
++ not passed
+? ++++
+
+
+----------------------------------------------------------------------
+Ran 75 tests in 27.471s
+
+FAILED (failures=1)

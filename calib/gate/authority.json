@@ -12,10 +12,17 @@
     {"extractor": "kpex", "kit": "sky130A", "must_be_run": false, "why": "As above; kpex 0.11.1 bundles a sky130A catalog."}
   ],
   "expected_pairs_note": "A pair the flow does not offer must be declared by it with a reason (flow.NOT_OFFERED); it then gets no record, and spec/extractors.py refuses it. A pair the flow offers that is not in this list is run and judged the same way.",
+  "extraction_files_note": "Each kit's 'extraction_files' names the kit files (keys of its 'files', each with its path under /foss/pdks and its sha256 as env/manifests lists it) that a flow may name as the files its extractor takes its capacitance figures from. A file not named there is named in a line of the gate's and its pair cannot pass. The passing stub's Magic names sky130A.tech and ihp-sg13g2-extract.tech; both hashes were read by GX4 in the image on 2026-12-10 and are the manifests'. KLayout-PEX: neither kit in the image holds a file of it (no path under /foss/pdks/sky130A or /foss/pdks/ihp-sg13g2 names pex); its catalogs are in its own Python package, /usr/local/lib/python3.12/dist-packages/klayout_pex_protobuf/ (<kit>_tech.pb.json and tech/<kit>/capacitance/*.pb.json), which is not the kit and not in env/manifests. Whether to hold one of them is the lead's.",
   "corner": {
     "extraction": "the extractor's typical (nominal) style; for Magic on both kits the style 'ngspice()'",
     "ring": {"kit": "gf180mcuD", "process_section": "typical", "supply_v": 3.3, "temperature_c": 25.0,
              "why": "The measurement page: VDD_CORE 3.300 V, room temperature, not controlled. The ring's author simulated the typical section at 3.3 V. 25 C is the gate-writer's choice for 'room temperature'."}
+  },
+  "draw": {
+    "what": "Each run of the gate draws, from one seed: the factor by which the changed-file control multiplies every capacitance figure of the extraction files, an integer from factor_hundredths divided by 100 (1.50 to 3.00); then, for each kit in name order and each structure in name order, its size in whole microns from the structure's draw_um (both ends included): the two plates' sides and the three wires' lengths. Widths and the pair's spacing stay at the kit's minimum (PLAN row X). The seed is os.urandom's unless --seed N is given; a registered control carries a fixed seed, so that its kept run reproduces; the judged command gives none. The draw is Python's random.Random(seed), randint, in that order.",
+    "factor_hundredths": [150, 300],
+    "why": "WX (2026-12-10, finding 2) passed the whole gate with a table of the gate's own figures, keyed by the cell's name, that doubled its plate when handed replace.json: every structure and the factor were fixed and public. The sizes in 'structures' (side_um, length_um) are now the worked example of the hand arithmetic below, which the gate redoes on every run; the references for a run follow the drawn sizes by the same arithmetic (per area, per square, per micron).",
+    "standing": "computed"
   },
   "kits": {
     "ihp-sg13g2": {
@@ -38,12 +45,13 @@
         "standing": "read once"
       },
       "structures": {
-        "plate_100": {"kind": "plate", "upper": "Metal2", "lower": "Metal1", "side_um": 100.0, "lower_margin_um": 5.0},
-        "plate_50": {"kind": "plate", "upper": "Metal2", "lower": "Metal1", "side_um": 50.0, "lower_margin_um": 5.0},
-        "wire_r": {"kind": "wire_r", "layer": "Metal1", "length_um": 200.0, "pin_um": 0.2},
-        "wire_c": {"kind": "wire_c", "layer": "Metal1", "length_um": 100.0},
-        "pair": {"kind": "pair", "layer": "Metal1", "length_um": 100.0}
+        "plate_large": {"kind": "plate", "upper": "Metal2", "lower": "Metal1", "side_um": 100.0, "draw_um": [60, 140], "lower_margin_um": 5.0},
+        "plate_small": {"kind": "plate", "upper": "Metal2", "lower": "Metal1", "side_um": 50.0, "draw_um": [20, 50], "lower_margin_um": 5.0},
+        "wire_r": {"kind": "wire_r", "layer": "Metal1", "length_um": 200.0, "draw_um": [100, 400], "pin_um": 0.2},
+        "wire_c": {"kind": "wire_c", "layer": "Metal1", "length_um": 100.0, "draw_um": [50, 200]},
+        "pair": {"kind": "pair", "layer": "Metal1", "length_um": 100.0, "draw_um": [50, 200]}
       },
+      "extraction_files": ["magic_extract"],
       "plate": {
         "has_line": true,
         "inputs_as_read": {"ox1_thickness_um": 0.960, "metal1_thickness_um": 0.420, "ox1_er": 4.1,
@@ -124,12 +132,13 @@
         "standing": "read once"
       },
       "structures": {
-        "plate_100": {"kind": "plate", "upper": "met2", "lower": "met1", "side_um": 100.0, "lower_margin_um": 5.0},
-        "plate_50": {"kind": "plate", "upper": "met2", "lower": "met1", "side_um": 50.0, "lower_margin_um": 5.0},
-        "wire_r": {"kind": "wire_r", "layer": "met1", "length_um": 200.0, "pin_um": 0.2},
-        "wire_c": {"kind": "wire_c", "layer": "met1", "length_um": 100.0},
-        "pair": {"kind": "pair", "layer": "met1", "length_um": 100.0}
+        "plate_large": {"kind": "plate", "upper": "met2", "lower": "met1", "side_um": 100.0, "draw_um": [60, 140], "lower_margin_um": 5.0},
+        "plate_small": {"kind": "plate", "upper": "met2", "lower": "met1", "side_um": 50.0, "draw_um": [20, 50], "lower_margin_um": 5.0},
+        "wire_r": {"kind": "wire_r", "layer": "met1", "length_um": 200.0, "draw_um": [100, 400], "pin_um": 0.2},
+        "wire_c": {"kind": "wire_c", "layer": "met1", "length_um": 100.0, "draw_um": [50, 200]},
+        "pair": {"kind": "pair", "layer": "met1", "length_um": 100.0, "draw_um": [50, 200]}
       },
+      "extraction_files": ["magic_tech"],
       "plate": {
         "has_line": false,
         "why_no_line": "No permittivity for sky130's stack was found in the kit's files in the image: a search of libs.tech and the tech LEF for permittivity, dielectric, epsilon, PSG and nitride found none (the cross-section script, libs.tech/klayout/tech/xsect/sky130.xs, gives thicknesses only). The plan's row: then (a) is arithmetic on the file's own number, reported with no pass.",

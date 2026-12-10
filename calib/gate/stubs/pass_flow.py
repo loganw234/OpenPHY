@@ -93,7 +93,7 @@ def extract(kit, gds, cell, out, replace):
                     continue
                 cards.append("%s%d %s %s %s" % (t[0][0].upper(), k, a, b, t[3]))
                 k += 1
-    kind = {"plate_100": "plate", "plate_50": "plate", "wire_r": "wire_r", "wire_c": "wire_c", "pair": "pair"}[cell]
+    kind = {"plate_large": "plate", "plate_small": "plate", "wire_r": "wire_r", "wire_c": "wire_c", "pair": "pair"}[cell]
     with io.open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write("* %s by Magic %s on %s\n.subckt %s %s\n%s\n.ends\n" % (cell, magic_version(), kit, cell, " ".join(PORTS[kind]), "\n".join(cards)))
 

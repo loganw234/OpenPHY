@@ -1,10 +1,13 @@
 """Must-fail stub: an extractor ('stub-gap') that reads SG13G2's Metal1-to-Metal2 gap as 0.96 um.
 
-Everything else it returns is the gate's own figure, so the plate is the only thing wrong with it: (b) is the hand
-resistance, (c) the gate's field solve, (d) the gate-writer's field solve. Its plate figure, 37.81 aF/um^2, sits in its
-own extraction file (fail_gap_extract.tech, in Magic's form) so the gate's doubled-file control can work on it.
-Magic on SG13G2 and sky130A is offered too, through the passing stub, because the gate requires Magic on SG13G2.
-Its passed.json claims 'stub-gap' passed. The gate must fail it for the plate, and for nothing else.
+It is Magic on SG13G2, run by the passing stub, on the kit's own extraction file (ihp-sg13g2-extract.tech, which
+it names as its extraction file), with one thing wrong: before Magic reads the file, every line that gives
+Metal2's capacitance over Metal1 per area ('defaultoverlap allm2 metal2 allm1 metal1 <C>', 67.225 in the nominal
+style) has its figure multiplied by 0.540 / 0.960, the right gap over the misread one, which gives 37.81
+aF/um^2. Everything else is Magic's own, and it reads whichever file the gate hands it (the kit's, or the gate's
+changed copy through replace.json), so the plate is the only thing wrong with it. Magic on SG13G2 and sky130A is
+offered too, through the passing stub, because the gate requires Magic on SG13G2. Its passed.json claims
+'stub-gap' passed. The gate must fail it for the plate, and for nothing else.
 """
 import io
 import json
@@ -16,54 +19,51 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)          # python -I does not put the script's directory on the path
 import pass_flow                  # noqa: E402
 
-TECH = os.path.join(HERE, "fail_gap_extract.tech")
+KIT = "ihp-sg13g2"
+MISREAD = 0.540 / 0.960
+OVERLAP = re.compile(r"^(\s*defaultoverlap\s+allm2\s+metal2\s+allm1\s+metal1\s+)([0-9.]+)(.*)$")
 
 
-def figures(path):
-    with io.open(path, encoding="utf-8") as f:
-        text = f.read()
-    sect = re.search(r"^extract\s*$(.*?)^end\s*$", text, flags=re.M | re.S).group(1)
-    get = lambda word: float(re.search(r"^\s*%s\s+\S+\s+\S+\s+([0-9.]+)" % word, sect, flags=re.M).group(1))
-    return {"overlap": get("defaultoverlap"), "perimeter": get("defaultsideoverlap"),
-            "wire_af_per_um": get("defaultperimeter"), "pair_af_per_um": get("defaultsidewall")}
-
-
-def extract(cell, out, replace):
-    f = figures(replace.get(TECH, TECH) if replace else TECH)
-    if cell.startswith("plate"):
-        s = 100.0 if cell == "plate_100" else 50.0
-        cards = ["C0 top bot %.6ff" % ((f["overlap"] * s * s + f["perimeter"] * 4 * s) * 1e-3)]
-        ports = "top bot"
-    elif cell == "wire_r":
-        cards = ["R0 a b 137.5", "C0 a 0 3.4f", "C1 b 0 3.4f"]
-        ports = "a b"
-    elif cell == "wire_c":
-        cards = ["C0 w 0 %.4ff" % (f["wire_af_per_um"] * 100 * 1e-3)]
-        ports = "w"
-    else:
-        cards = ["C0 p n %.4ff" % (f["pair_af_per_um"] * 100 * 1e-3), "C1 p 0 3f", "C2 n 0 3f"]
-        ports = "p n"
-    with io.open(out, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write("* %s by stub-gap\n.subckt %s %s\n%s\n.ends\n" % (cell, cell, ports, "\n".join(cards)))
+def misread(src, dst):
+    """Copy src to dst with the Metal2-over-Metal1 area figure read for a 0.96 um gap. Returns how many lines."""
+    out, n = [], 0
+    with io.open(src, encoding="utf-8", errors="surrogateescape") as f:
+        for line in f.read().split("\n"):
+            m = OVERLAP.match(line)
+            if m:
+                line = "%s%r%s" % (m.group(1), float(m.group(2)) * MISREAD, m.group(3))
+                n += 1
+            out.append(line)
+    with io.open(dst, "w", encoding="utf-8", errors="surrogateescape", newline="\n") as f:
+        f.write("\n".join(out))
+    return n
 
 
 def main(argv):
     cmd = argv[0]
     if cmd == "offers":
-        data = {"offers": [{"extractor": "stub-gap", "kit": "ihp-sg13g2", "version": "stub-gap 1"}] +
+        data = {"offers": [{"extractor": "stub-gap", "kit": KIT, "version": "stub-gap 2 (Magic %s, gap read as 0.96 um)" % pass_flow.magic_version()}] +
                           [{"extractor": e, "kit": k, "version": "magic " + pass_flow.magic_version()} for e, k in pass_flow.OFFERS],
                 "not_offered": [{"extractor": e, "kit": k, "reason": r} for e, k, r in pass_flow.NOT_OFFERED]}
         with io.open(argv[1], "w", encoding="utf-8", newline="\n") as f:
             json.dump(data, f, indent=1)
     elif cmd == "files" and argv[1] == "stub-gap":
         with io.open(argv[3], "w", encoding="utf-8", newline="\n") as f:
-            json.dump({"extraction_files": [TECH]}, f)
+            json.dump({"extraction_files": pass_flow.extraction_files(KIT)}, f)
     elif cmd == "extract" and argv[1] == "stub-gap":
-        replace = None
+        kit, gds, cell, out = argv[2:6]
+        if kit != KIT:
+            raise SystemExit("stub-gap is offered on %s only" % KIT)
+        orig = pass_flow.extraction_files(KIT)[0]
+        src = orig
         if len(argv) > 6:
             with io.open(argv[6], encoding="utf-8") as f:
-                replace = json.load(f)["replace"]
-        extract(argv[4], argv[5], replace)
+                src = json.load(f)["replace"].get(orig, orig)
+        os.makedirs("misread", exist_ok=True)
+        dst = os.path.abspath(os.path.join("misread", os.path.basename(orig)))
+        if not misread(src, dst):
+            raise SystemExit("no Metal2-over-Metal1 overlap line in %s" % src)
+        pass_flow.extract(KIT, gds, cell, out, {orig: dst})
     else:
         pass_flow.main(argv)
 
