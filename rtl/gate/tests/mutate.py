@@ -7,10 +7,17 @@ For each break the gate is copied, with everything its tests read (rtl/gate whol
 testbenches, vectors, tests; spec/; third_party/MANIFEST.json and third_party/8b10b/), into a tree of its own, and the
 copy's own tests run there (tests/outcomes.py), so the copy is complete and nothing of this tree is read.
 
-First the unchanged copy: every test must pass on it, or the run stops with BASELINE NOT CLEAN and the tests that did not
-pass (exit 2). Then each break: it is caught only when a test (or a subTest) that passed on the unchanged copy does not
-pass on the broken one, and the line names those tests. A break whose text does not occur exactly once is NOT APPLIED and
-counts as not caught. The last line is `N of M breaks caught`; the exit code is 0 only when N is M.
+First the unchanged copy: every test must pass on it, or the run stops with BASELINE NOT CLEAN as its last line (exit 2).
+Its time is measured, and each break's tests have a time limit of FACTOR times it (at least FLOOR seconds). Then each
+break: it is CAUGHT only when the tests run to the end (their OUTCOMES line) and a test (or a subTest) that passed on the
+unchanged copy does not pass on the broken one; the line names those tests. A break whose tests pass the limit is
+TIMEOUT, and one whose tests stop without their OUTCOMES line is CRASHED: neither is caught, since neither shows that a
+test noticed the break. A break whose text does not occur exactly once is NOT APPLIED and is not caught. The last line is
+`N of M breaks caught`; the exit code is 0 only when N is M.
+
+--keep FILE writes the whole output to FILE as well, once the run has ended (rtl/gate/controls/break_run.txt is kept so).
+--root and --breaks are for the harness's own tests (tests/harness_tests.py): another tree to copy, and breaks read from a
+JSON list of [name, file, text, replacement].
 """
 import argparse
 import concurrent.futures
@@ -19,7 +26,9 @@ import os
 import shutil
 import subprocess
 import sys
+import signal
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.dirname(HERE)
@@ -72,7 +81,7 @@ MUTATIONS = [
     ("WD5: L2 ignores Yosys's latch message", "check.py", "latch = re.findall(", "latch = [] and re.findall("),
     ("WD6: S4's running-sum line widened by one", "gatelib.py", "    if peak > max_sum:\n", "    if peak > max_sum + 1:\n"),
     ("WD7: S4 allows a disparity of 3 after a word", "gatelib.py", "v not in (-1, 1)", "v not in (-3, -1, 1, 3)"),
-    ("WD8 (as the scan is now): N1 counts only literals of 10 bits", "check.py", '            if m.group("size"):\n                v &=', '            if not m.group("size") or int(m.group("size")) != 10:\n                continue\n            if m.group("size"):\n                v &='),
+    ("WD8 (as the scan is now): N1's second line counts only literals of 10 bits", "check.py", "        anyform.update(v for v, _, _ in lits if v is not None and v in words)\n", "        anyform.update(v for v, size, _ in lits if size == 10 and v in words)\n"),
     ("WD9: E2 lets a valid symbol be flagged", "gatelib.py", "            if kerr != 0:\n", "            if False:\n"),
     ("WD10: T9 one-sided on the run line", "check.py", "if max_run != run_line:", "if max_run > run_line:"),
     ("WD10b: T9 one-sided on the sum line", "check.py", "if max_sum != sum_line:", "if max_sum < sum_line:"),
@@ -88,18 +97,30 @@ MUTATIONS = [
     ("finding 11: macromodule not read", "check.py", "(?:macro)?module", "module"),
     ("finding 12: codes and disparities not checked as pass lines", "check.py", 'PASS_LINES = ("codes", "disparities", ', "PASS_LINES = ("),
     ("finding 12: T8 reads codes outside pass_line", "check.py", 'codes, n1 = pass_line(targets, "codes")', 'codes, n1 = targets["pass_lines"]["D"]["codes"], ""'),
-    ("finding 6: N1 ignores plain decimal literals", "check.py", '        else:\n            v = int(m.group("dec").replace("_", ""))\n', "        else:\n            continue\n"),
-    ("finding 6: N1 ignores unsized literals", "check.py", '            if m.group("size"):\n                v &=', '            if not m.group("size"):\n                continue\n            if m.group("size"):\n                v &='),
-    ("finding 6: N1 ignores real literals", "check.py", "            v = int(r + 0.5) if r < 2 ** 63 else None\n", "            v = None\n"),
-    ("finding 6: N1 does not cut a literal to its size", "check.py", '                v &= (1 << int(m.group("size").replace("_", ""))) - 1\n', "                pass\n"),
+    ("finding 6: N1 ignores plain decimal literals", "check.py", '            out.append((int(m.group("dec").replace("_", "")), None, 32))\n', "            pass\n"),
+    ("finding 6: N1 ignores unsized literals", "check.py", "            out.append((v, size, size if size else 32))\n", "            if size:\n                out.append((v, size, size))\n"),
+    ("finding 6: N1 ignores real literals", "check.py", "            out.append((int(r + 0.5) if r < 2 ** 63 else None, None, 64))\n", "            out.append((None, None, 64))\n"),
+    ("finding 6: N1 does not cut a literal to its size", "check.py", "            if v is not None and size:\n                v &= (1 << size) - 1\n", "            pass\n"),
     ("finding 6: N1 does not read white space between a base and its digits", "check.py", r"(?P<base>[bBoOdDhH])\s*(?P<digits>", "(?P<base>[bBoOdDhH])(?P<digits>"),
     ("finding 7: a testbench defines a task", "tb/tb_comb.v", "    integer i;\n", "    integer i;\n    task t; begin end endtask\n"),
+    # round 5 (brief-GD5.md, WD2-report.md)
+    ("WD2 finding 7: L2 does not flatten, so a loop through a helper module passes", "check.py", '"proc", "flatten", "opt_clean"', '"proc", "opt_clean"'),
+    ("WD2 finding 9: N1's first line lets 16 ten-bit code words pass", "check.py", "    if len(ten) >= l1:\n", "    if len(ten) > l1:\n"),
+    ("WD2 finding 9: N1's first line counts literals of every size", "check.py", "        ten.update(v for v, size, _ in lits if size == 10 and v in words)\n", "        ten.update(v for v, _, _ in lits if v is not None and v in words)\n"),
+    ("WD2 finding 9: N1's second line lets its figure pass", "check.py", "    if len(anyform) >= l2:\n", "    if len(anyform) > l2:\n"),
+    ("WD2 finding 9: N1's second line raised to 1000", "authority.json", '"table_words_limit_any_form": 116', '"table_words_limit_any_form": 1000'),
+    ("WD2 finding 9: N1's counts are not printed when it passes", "check.py", 'no mention of its path" % RULES, note=counts)', 'no mention of its path" % RULES)'),
+    ("WD2 finding 9: N1's counts are not printed in stub mode", "check.py", 'with a path in quotes)" % RULES, note=counts)', 'with a path in quotes)" % RULES)'),
+    ("WD2 finding 8: the other bit order is not counted", "check.py", "            words.add(int(s, 2))\n", "            pass\n"),
+    ("WD2 finding 6: the widths report counts a plain decimal as nothing", "check.py", '            out.append((int(m.group("dec").replace("_", "")), None, 32))\n', '            out.append((int(m.group("dec").replace("_", "")), None, 0))\n'),
+    ("WD2 finding 6: the widths report does not name the widest literal", "check.py", "max([w for _, _, w in lits] or [0])", "0"),
+    ("WD2 finding 6: the widths report is not printed", "check.py", '    say("report", "N1 widths", ', '    (lambda *a: None)("report", "N1 widths", '),
 ]
 
 
-def copy_tree(dst):
+def copy_tree(dst, root=ROOT):
     for rel, is_dir in COPIED:
-        src = os.path.join(ROOT, rel)
+        src = os.path.join(root, rel)
         out = os.path.join(dst, rel)
         os.makedirs(os.path.dirname(out), exist_ok=True)
         if is_dir:
@@ -108,21 +129,36 @@ def copy_tree(dst):
             shutil.copy(src, out)
 
 
-def outcomes(root):
-    r = subprocess.run([sys.executable, "-I", "-B", os.path.join(root, "rtl", "gate", "tests", "outcomes.py")],
-                       cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    text = r.stdout.decode("utf-8", "replace")
+def outcomes(root, limit=None):
+    """(outcomes or None, output, "ok" | "timeout" | "crashed"). On a timeout the run's whole process group is killed by
+    the process id this function started (Linux); elsewhere the process itself."""
+    posix = os.name == "posix"
+    p = subprocess.Popen([sys.executable, "-I", "-B", os.path.join(root, "rtl", "gate", "tests", "outcomes.py")],
+                         cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=posix)
+    try:
+        out, _ = p.communicate(timeout=limit)
+    except subprocess.TimeoutExpired:
+        if posix:
+            os.killpg(p.pid, signal.SIGKILL)
+        else:
+            p.kill()
+        out, _ = p.communicate()
+        return None, out.decode("utf-8", "replace"), "timeout"
+    text = out.decode("utf-8", "replace")
     last = [l for l in text.splitlines() if l.startswith("OUTCOMES ")]
     if not last:
-        return None, text
-    return json.loads(last[-1][len("OUTCOMES "):]), text
+        return None, text, "crashed"
+    try:
+        return json.loads(last[-1][len("OUTCOMES "):]), text, "ok"
+    except ValueError:
+        return None, text, "crashed"
 
 
-def run_one(m, base_pass):
+def run_one(m, base_pass, limit, root=ROOT):
     name, fname, old, new = m
     tmp = tempfile.mkdtemp(prefix="gateD_mut_")
     try:
-        copy_tree(tmp)
+        copy_tree(tmp, root)
         p = os.path.join(tmp, "rtl", "gate", fname)
         with open(p, encoding="utf-8", newline="") as f:
             text = f.read()
@@ -132,9 +168,12 @@ def run_one(m, base_pass):
             return "NOT APPLIED   %s (the text to change occurs %d times in %s): not caught" % (name, text.count(old), fname), False
         with open(p, "w", encoding="utf-8", newline="") as f:
             f.write(text.replace(old, new))
-        got, raw = outcomes(tmp)
+        got, raw, how = outcomes(tmp, limit)
+        tail = raw.strip().splitlines()[-1][:120] if raw.strip() else "no output"
+        if how == "timeout":
+            return "TIMEOUT       %s   (the tests did not end within %.0f s): not caught" % (name, limit), False
         if got is None:
-            return "CAUGHT        %s   (the tests did not run to the end: %s)" % (name, raw.strip().splitlines()[-1][:120] if raw.strip() else "no output"), True
+            return "CRASHED       %s   (the tests did not run to the end: %s): not caught" % (name, tail), False
         lost = sorted(t for t in base_pass if got.get(t) != "pass")
         if lost:
             short = [t.replace("rtl.gate.tests.test_gate.", "") for t in lost]
@@ -147,34 +186,59 @@ def run_one(m, base_pass):
 def main(argv):
     ap = argparse.ArgumentParser(description="Deliberate breaks of gate D, each run against the gate's tests.")
     ap.add_argument("--jobs", type=int, default=2, help="breaks run at once (default 2)")
+    ap.add_argument("--factor", type=float, default=5.0, help="a break's time limit in times the unchanged run's (default 5)")
+    ap.add_argument("--floor", type=float, default=30.0, help="the least time limit, in seconds (default 30)")
+    ap.add_argument("--keep", help="write the whole output to this file as well, when the run ends")
+    ap.add_argument("--root", default=ROOT, help=argparse.SUPPRESS)
+    ap.add_argument("--breaks", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
+    breaks = MUTATIONS
+    if args.breaks:
+        with open(args.breaks, encoding="utf-8") as f:
+            breaks = [tuple(b) for b in json.load(f)]
+    lines = []
+
+    def say(text):
+        lines.append(text)
+        print(text)
+        sys.stdout.flush()
+
+    def end(code):
+        if args.keep:
+            with open(args.keep, "w", encoding="utf-8", newline="\n") as f:
+                f.write("\n".join(lines) + "\n")
+        return code
+
     tmp = tempfile.mkdtemp(prefix="gateD_base_")
     try:
-        copy_tree(tmp)
-        base, raw = outcomes(tmp)
+        copy_tree(tmp, args.root)
+        t0 = time.monotonic()
+        base, raw, how = outcomes(tmp)
+        took = time.monotonic() - t0
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if base is None:
-        print("BASELINE NOT CLEAN: the tests did not run to the end on the unchanged copy")
-        print(raw[-2000:])
-        return 2
+        for l in raw.strip().splitlines()[-20:]:
+            say("  " + l[:300])
+        say("BASELINE NOT CLEAN: the tests did not run to the end on the unchanged copy")
+        return end(2)
     bad = sorted(t for t, v in base.items() if v in ("fail", "error"))
     skipped = sorted(t for t, v in base.items() if v == "skip")
     base_pass = sorted(t for t, v in base.items() if v == "pass")
     if bad:
-        print("BASELINE NOT CLEAN: %d tests do not pass on the unchanged copy: %s" % (len(bad), "; ".join(bad[:10])))
-        return 2
-    print("baseline: %d tests and subtests pass on the unchanged copy, 0 fail, %d skipped%s" % (
+        say("BASELINE NOT CLEAN: %d tests do not pass on the unchanged copy: %s" % (len(bad), "; ".join(bad[:10])))
+        return end(2)
+    say("baseline: %d tests and subtests pass on the unchanged copy, 0 fail, %d skipped%s" % (
         len(base_pass), len(skipped), (" (" + "; ".join(skipped) + ")") if skipped else ""))
-    sys.stdout.flush()
+    limit = max(args.factor * took, args.floor)
+    say("time limit for each break's tests: %.0f s (%g times the unchanged run's %.1f s, at least %g s)" % (limit, args.factor, took, args.floor))
     caught = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as ex:
-        for line, ok in ex.map(lambda m: run_one(m, base_pass), MUTATIONS):
-            print(line)
-            sys.stdout.flush()
+        for line, ok in ex.map(lambda m: run_one(m, base_pass, limit, args.root), breaks):
+            say(line)
             caught += ok
-    print("%d of %d breaks caught" % (caught, len(MUTATIONS)))
-    return 0 if caught == len(MUTATIONS) else 1
+    say("%d of %d breaks caught" % (caught, len(breaks)))
+    return end(0 if caught == len(breaks) else 1)
 
 
 if __name__ == "__main__":

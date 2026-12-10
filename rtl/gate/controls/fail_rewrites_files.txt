@@ -11,11 +11,12 @@ PASS   T7        the table equals the standard's 5b/6b and 3b/4b construction fo
 PASS   T8        268 code words (256 data, 12 control) at 2 disparities, as the lines [codes 268, spec/targets.json] [disparities 2, spec/targets.json]
 PASS   T9        from every pair of code words: longest run 5, largest running digital sum 3, as the lines [max_run_length 5, spec/targets.json] [max_running_sum 3, spec/targets.json]
 report T10       a comma pattern at a position that is not a code word's start occurs in 56 pairs of code words, all with K28.7 first
-FAIL   N1        enc8b10b.v: line 51: $fopen (a $ may begin only $readmemb, $readmemh, $signed, $unsigned, and not inside a name); enc8b10b.v: line 51: $fwrite (a $ may begin only $readmemb, $readmemh, $signed, $unsigned, and not inside a name); enc8b10b.v: line 51: $fclose (a $ may begin only $readmemb, $readmemh, $signed, $unsigned, and not inside a name) (and 37 more)
+FAIL   N1        enc8b10b.v: line 51: $fopen (a $ may begin only $readmemb, $readmemh, $signed, $unsigned, and not inside a name); enc8b10b.v: line 51: $fwrite (a $ may begin only $readmemb, $readmemh, $signed, $unsigned, and not inside a name); enc8b10b.v: line 51: $fclose (a $ may begin only $readmemb, $readmemh, $signed, $unsigned, and not inside a name) (and 37 more) [code words of the table: 0 among sized ten-bit literals (line 16), 2 among literals of every form (line 116)]
 report N1 table  stub mode: the sources read the table, which only the lead's stubs may do (2 findings: dec8b10b.v uses $readmemb; enc8b10b.v uses $readmemb)
+report N1 widths no pass line, for the verifier of parcel D: per source, the sum of the widths of its literals (unsized 32 bits, real 64) and its widest: dec8b10b.v 2415 bits (widest 32); enc8b10b.v 1708 bits (widest 32); prbs_chk.v 1140 bits (widest 32); comma_align.v 768 bits (widest 32); prbs_gen.v 577 bits (widest 32)
 PASS   L0        the five modules enc8b10b, dec8b10b, comma_align, prbs_gen, prbs_chk are each defined once, each in the file of its name, among 5 files
 PASS   L1        every module elaborates with iverilog -g2001 (Verilog-2001, no SystemVerilog)
-PASS   L2        Yosys 0.71 reads and synthesises 17 configurations (all five modules at W of 10/20/40, ORDER of 7/31): no latch, check -assert clean, no refused construct 
+PASS   L2        Yosys 0.71 reads and synthesises 17 configurations (all five modules at W of 10/20/40, ORDER of 7/31): no latch, check -assert clean on the flattened design, no refused construct 
 PASS   E1        all 536 (symbol, disparity) pairs of the table give its code word and the right next disparity (268 data and control at RD-, same at RD+)
 PASS   E2        the 488 control inputs that are not one of the 12 control symbols are flagged by k_err, and none of the 536 valid ones is
 PASS   D1        536 (word, disparity) pairs valid at their disparity decode to the table's byte and control flag with both error flags 0
@@ -69,5 +70,5 @@ PASS   R2 5g0    5.000 Gb/s, 20-bit words (250.000 MHz): 64 words encode to the 
 PASS   R2 5g4    5.400 Gb/s, 40-bit words (135.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 19, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
 PASS   R2 6g0    6.000 Gb/s, 40-bit words (150.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 26, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
 PASS   G1        the testbenches, the table and the parcel's sources are what they were when the gate read them
-       65 passed, 1 failed, 4 reports in 97 s
+       65 passed, 1 failed, 5 reports in 97 s
 GATE D: NOT PASSED

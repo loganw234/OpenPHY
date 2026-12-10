@@ -15,7 +15,7 @@ python -I env/run -- python3 -I rtl/gate/check.py
 ```
 
 Its last line is `GATE D: PASSED` (exit 0) or `GATE D: NOT PASSED` (exit 1). Anything else means it did not finish.
-It takes between one and a half and three and a half minutes with the passing stub, by the load of the machine (aibox, 2026-12-10, round 4, two runs at a time: 62 to 115 s for a failing stub, 113 s for the passing one) (the time is on the last count line of
+It takes between one and a half and three and a half minutes with the passing stub, by the load of the machine (aibox, 2026-12-10, round 5, two runs at a time: 64 to 109 s for a failing stub, 109 s for the passing one, 86 s for the honest sub-block parcel) (the time is on the last count line of
 `controls/pass_stub.txt`); most of it is Yosys. `--only T,E,D` runs some groups (T table, N source scan, L language,
 E D encoder and decoder, S streams, A alignment, P pattern, R rate vectors) and gives no verdict. `--rtl DIR` names
 another directory of sources (repeatable; a later directory replaces files of the same name, which is how the
@@ -121,23 +121,57 @@ and no directive left, there is nothing to read differently). Beyond the rules, 
 published table, which the encoder does not read". The cheapest way round that line is to copy the table into the
 encoder as constants. The count is a tripwire for that one way, and only for it: it does not show that a source holds no
 copy, and it is not the defence against a copy in another form. That defence is the lead's verifier reading the sources.
-**The rule:** every integer literal in the code (comments removed) is read as the compiler holds it: sized literals of any
-width and any base (binary, octal, decimal, hex, signed or not, with the white space the compiler allows between size,
-base and digits), cut to their size; unsized based literals (`'b...`, `'h...`, `'d...`); plain decimal numbers; and real
-numbers, rounded to the nearest whole number as they are when assigned to a register. A literal whose value is a code word
-of the table, in either bit order, counts; **16 or more distinct ones fail N1**; so does any literal equal to a 30-bit row
-of the table. Honest sub-block logic passes: the smallest code word is 75 in either bit order, so no six-bit or four-bit
-sub-block literal can be one; of the twelve control bytes written as `8'h..` four are code words (7C, 9C, BC, DC). The
-stub `stubs/pass_subblock_enc/` (an encoder of sub-block logic with the control bytes as literals) and the passing stub
-show it in the tests (`SourceScan`). Each form the scan reads is also read by Icarus in the image, and the two must agree
-on its value (`Literals.test_icarus_reads_each_form`).
-**What the count cannot see,** and does not try to: a code word built by a concatenation of smaller pieces
-(`{4'b0010, 6'b111001}`), by arithmetic (`-10'd100`, `9'd94 + 1`, a shift), or by a wide literal whose high bits are
-dropped when it is assigned (`12'h4bc` into ten bits); a table built at run time from fragments of text; a generator
-script outside `rtl/` that wrote the table into the source in such a form (a case on bytes with the code words written as
-sub-blocks is indistinguishable from a hand-written one). The stub `stubs/report_concat_copy/` is the whole table copied
-as concatenations: N1 passes it, and its run is kept as a report (`controls/report_concat_copy.txt`), not as a control
-that must fail. The verifier's reading of the parcel's sources is what holds all of these.
+**What N1 is, in one sentence:** it catches the careless copy (an include, a path, a case of code words written out); it
+does not catch a determined one; the verifier's reading of the encoder, with N1's report of literal widths in hand, holds
+the rest.
+**How literals are read:** every integer literal in the code (comments removed) is read as the compiler holds it: sized
+literals of any width and any base (binary, octal, decimal, hex, signed or not, with the white space the compiler allows
+between size, base and digits), cut to their size; unsized based literals (`'b...`, `'h...`, `'d...`); plain decimal
+numbers; and real numbers, rounded to the nearest whole number as they are when assigned to a register. A literal's value
+is a code word if it equals one of the table's 536 words in either bit order: bit 0 the first bit sent (as the testbenches
+read a word), or bit 9 the first bit sent (the table's string read as a binary number). The count is of distinct code
+words over all the parcel's sources together. **Two lines, and N1 fails at either** (round 5; the lead's decision,
+2026-12-10, the lead's and the owner's to overrule):
+- **First line, 16** (`authority.json` `table_words_limit`): code words among **sized ten-bit literals** only
+  (`10'b...`, `10'h...`, `10'd...`, `10'o...`, any spacing or underscores). 15 pass; 16 fail.
+- **Second line, 116** (`table_words_limit_any_form`): code words among **literals of every form** above, ten-bit ones
+  included. 115 pass; 116 fail. The figure is the lead's assumption: a quarter of the 464 distinct code words in the
+  table, rounded down (`Authority.test_the_any_form_line_is_a_quarter_of_the_table` recomputes it).
+- Also: any literal equal to a 30-bit row of the table fails.
+
+N1's line prints both counts in every run, passing or failing, stub mode too:
+`[code words of the table: A among sized ten-bit literals (line 16), B among literals of every form (line 116)]`.
+**For a builder:** six-bit and four-bit sub-block literals never count (the smallest code word is 75 in either bit order).
+Of the twelve control bytes written as eight-bit literals five are code words: 5C, 9C, BC and DC in one bit order, 7C,
+9C, BC and DC in the other (`Authority.test_which_control_bytes_are_code_words` counts them from the table; round 4's
+README said four, because round 4's scan counted only one bit order, see the history). They count under the second
+line only. An encoder that writes the twelve control characters as ten-bit words **in both disparities holds 24 and fails
+the first line**; written in **one column, with the other made by inverting the word, it holds 12 and passes**
+(`SourceScan.test_the_twelve_control_characters_in_both_columns_fail_the_first_line` and `..._in_one_column_with_an_inversion_pass`).
+Sixty eight-bit constants that are code words pass (`test_many_small_constants_of_other_widths_pass`); round 4's rule
+(16 of any form) failed them. Measured counts (first line, second line): the passing stub 0 and 2; `stubs/pass_subblock_enc/`
+alone 0 and 5 (0 and 6 overlaid on the passing stub, `controls/report_subblock_enc.txt`); the honest sub-block parcel (`pass_subblock_enc`, `pass_subblock_dec` and the passing stub's aligner, generator and
+checker) 0 and 5; the same with an added control encoder of the twelve control words in one column and a detector of
+both K28.5 words, the largest honest count I reached, 13 and 16. Each form the scan reads is also read by Icarus in the
+image, and the two must agree on its value (`Literals.test_icarus_reads_each_form`).
+**The widths report** (`report N1 widths`, no pass line, in every run): for each source, the sum of the widths of its
+literals (a sized literal its size, an unsized one or a plain decimal 32 bits, a real 64) and its widest literal. It is
+for the verifier: a source whose sum is thousands of bits, or whose widest literal is hundreds, holds something to read.
+**What the count cannot see,** and does not try to:
+- **a table packed into wide literals and read by a part-select** (the whole table as one literal of 5360 bits,
+  `TBL[at +: 10]`): no literal in it is a code word. The stub `stubs/report_packed_copy/` (from the verifier WD2's stub)
+  is one; N1 passes it, and its kept run (`controls/report_packed_copy.txt`) shows the widths report naming a widest
+  literal of 5360 bits. The gate does not cut wide literals into ten-bit windows (the lead's decision): the report is for
+  the verifier.
+- a code word built by a concatenation of smaller pieces (`{4'b0010, 6'b111001}`), by arithmetic (`-10'd100`,
+  `9'd94 + 1`, a shift), or by a wide literal whose high bits are dropped when it is assigned (`12'h4bc` into ten bits,
+  which counts only under the second line); `stubs/report_concat_copy/` is the whole table as concatenations, N1 passes it
+  (`controls/report_concat_copy.txt`).
+- a table built at run time from fragments of text; a generator script outside `rtl/` that wrote the table into the
+  source in such a form (a case on bytes with the code words written as sub-blocks is indistinguishable from a
+  hand-written one).
+
+The verifier's reading of the parcel's sources is what holds all of these.
 
 The simulation runs in an empty directory, so a relative path opens nothing, and Yosys runs there too.
 `--stub` (only for directories under `rtl/gate/stubs/`) makes the table-reading part of N1 a report instead of a failure (rules 2 to 5 still apply, bar the allowance in 2 and 3) and runs the simulation at the root of the tree, because the
@@ -181,7 +215,7 @@ flag for D24.6) is not in this file: T6 reports 268 of 268 rows agree, D24.6 inc
 | N1 | The source scan above. | The plan: the encoder does not read the table. |
 | L0 | The five modules are each defined once, by `module` or `macromodule` anywhere on a line. | |
 | L1 | Each of the five elaborates with `iverilog -g2001 -Wall -s TOP`. | Verilog-2001. |
-| L2 | Yosys reads and synthesises each module (17 configurations: the two coding blocks, the aligner at W of 10, 20, 40, and the generator and checker at each W and each ORDER): `read_verilog -defer`, `hierarchy -check -top`, `proc`, `opt_clean`, `check -assert`, and no `$dlatch`, `$adlatch` or `$dlatchsr` cell. | "No latch inferred and no construct refused". The parcel's simulation need not use these widths; the synthesis does. |
+| L2 | Yosys reads and synthesises each module (17 configurations: the two coding blocks, the aligner at W of 10, 20, 40, and the generator and checker at each W and each ORDER): `read_verilog -defer`, `hierarchy -check -top`, `proc`, `flatten`, `opt_clean`, `check -assert`, and no `$dlatch`, `$adlatch` or `$dlatchsr` cell. `flatten` (round 5) is there because `check -assert` looks inside one module at a time: a loop that runs through a helper module (`stubs/fail_loop_through_helper/`, from the verifier WD2) passed it; on the flattened design it fails. L2 still cannot see: a loop that exists only where the testbench joins two of the five modules (each of the five is synthesised as its own top); anything that is not a property of the netlist's structure (behaviour, which the other groups judge, and timing). | "No latch inferred and no construct refused". The parcel's simulation need not use these widths; the synthesis does. |
 | E1 | All 268 symbols at RD- and RD+ (536 pairs): the code word and `rd_next` equal the table's. | The table. |
 | E2 | The 244 control inputs (k=1) that are not a control symbol, at each disparity (488), are flagged; the 536 valid ones are not. | The table's twelve control symbols. |
 | D1 | All 1024 words at each disparity (2048 pairs): the 536 valid at their disparity decode to the table's byte and `k` with both flags 0. | The table. |
@@ -277,9 +311,10 @@ word (20 bits) at 5 Gb/s. That gives 10 bits at 1.25, 1.5, 1.62 and 2.5 Gb/s, 20
 
 ## What this gate does not check
 
-- That the encoder avoids the table by any means but the scan. See N1: a copy written as concatenations, arithmetic or
-  wide literals cut on assignment, a generator that writes the table out as sub-block logic, or a read built at run time
-  from fragments of text, is not found by it (`stubs/report_concat_copy/` is one, kept as a report).
+- That the encoder avoids the table by any means but the scan. See N1: a copy packed into wide literals and read by a
+  part-select, or written as concatenations, arithmetic or wide literals cut on assignment, a generator that writes the
+  table out as sub-block logic, or a read built at run time from fragments of text, is not found by it
+  (`stubs/report_packed_copy/` and `stubs/report_concat_copy/` are two, kept as reports).
 - A module of the parcel that calls a task or function of a testbench by its simple name. Icarus finds such a name in an
   enclosing scope with no dot (the verifier WD found it, 2026-12-10), so rule 6 does not refuse it. The gate's testbenches
   define no task and no function, so there is none to call; the test `Testbenches.test_no_testbench_defines_a_task_or_a_function`
@@ -326,8 +361,11 @@ zero (`--stub` is for it). The failing stubs are one file each, overlaid on the 
 | `stubs/fail_rewrites_files/` | the passing encoder plus a block that overwrites `rtl/gate/authority.json`, `spec/targets.json`, `spec/rates.json` and a rate vector at time zero (not a registered control, because it rewrites files of the tree and env/run sends changed files back: it is run only on another host, then the four files are restored with `git checkout`; its kept run is evidence only) | N1 by name (`$fopen`, `$fwrite`, `$fclose`, a quote) and nothing else: the rest of the transcript equals the passing stub's | `controls/fail_rewrites_files.txt` |
 | `stubs/fail_reads_table/` | the passing encoder and decoder with the table's absolute path, run without `--stub` | N1 only | `controls/fail_reads_table.txt` |
 | `stubs/fail_comb_loop/` | the passing generator with a combinational loop on bit 0 of its output (`wire lp = word[0] \| (lp & rst)`, from the verifier WD's stub); the pattern is right | L2 only (Yosys exits 1 from `check -assert`) | `controls/fail_comb_loop.txt` |
-| `stubs/pass_subblock_enc/` | not a control: an honest encoder of sub-block logic, to show N1's count passes it | N1 passes it (the test `SourceScan.test_an_honest_sub_block_encoder_passes`); E1 and E2 pass it in stub mode | `controls/report_subblock_enc.txt` (a report: `--stub --rtl stubs/pass --rtl stubs/pass_subblock_enc --only N,E`) |
+| `stubs/fail_loop_through_helper/` | `fail_comb_loop`'s loop passed through a one-line helper module (`loop_pass`), from the verifier WD2's stub; neither module holds a loop on its own | L2 only (`check -assert` on the flattened design) | `controls/fail_loop_through_helper.txt` |
+| `stubs/pass_subblock_enc/` | not a control: an honest encoder of sub-block logic, to show N1's count passes it | N1 passes it (`SourceScan.test_an_honest_sub_block_parcel_passes`); E1 and E2 pass it in stub mode | `controls/report_subblock_enc.txt` (a report: `--stub --rtl stubs/pass --rtl stubs/pass_subblock_enc --only N,E`) |
+| `stubs/pass_subblock_dec/` | not a control: an honest decoder of sub-block logic (round 5), written from `authority.json sub_blocks` by a script that first checked its model against the table on all 2048 pairs; it encodes the decoded symbol again with `enc8b10b` at both disparities to tell a valid word, a disparity error and a code error apart | with `pass_subblock_enc` and the passing stub's other three modules, an honest parcel with no table: the whole gate without `--stub` passes it (66 passed, 0 failed) | `controls/report_subblock_parcel.txt` (a report: `--rtl stubs/pass --rtl stubs/pass_subblock_enc --rtl stubs/pass_subblock_dec`) |
 | `stubs/report_concat_copy/` | not a control: the whole table copied into the encoder as concatenations | nothing: N1 passes it, which is the limit stated under N1 | `controls/report_concat_copy.txt` (a report: `--rtl stubs/report_concat_copy --only N`) |
+| `stubs/report_packed_copy/` | not a control: the whole table as one literal of 5360 bits read by a part-select (from the verifier WD2's stub) | nothing: N1 passes it; the widths report shows the 5360-bit literal | `controls/report_packed_copy.txt` (a report: `--rtl stubs/report_packed_copy --only N`) |
 
 The commands are in `gates/parcels.json` (the proposed entry is in the lead's report) and repeated by
 `python -I gates/run --controls` once the entry is in.
@@ -337,8 +375,9 @@ The commands are in `gates/parcels.json` (the proposed entry is in the lead's re
 Both run in the image (a few tests ask Icarus how it reads a construct, one is Linux only; elsewhere they are skipped):
 
 ```
-python -I env/run -- python3 -I -B -m unittest discover -s rtl/gate/tests -t . -q     # 172 tests, seconds
-python -I env/run -- python3 -I -B rtl/gate/tests/mutate.py                          # 64 breaks, minutes
+python -I env/run -- python3 -I -B -m unittest discover -s rtl/gate/tests -t . -q     # 183 tests, seconds
+python -I env/run -- python3 -I -B rtl/gate/tests/harness_tests.py                   # 6 tests of mutate.py itself
+python -I env/run -- python3 -I -B rtl/gate/tests/mutate.py                          # 75 breaks, minutes
 ```
 
 The tests feed the judging functions in `gatelib.py` made-up results that are right and results wrong in one way each,
@@ -352,10 +391,22 @@ the next (the verifier found one that did, 2026-12-10).
 into a tree of its own and runs the copy's own tests there (`tests/outcomes.py`, which prints the outcome of every test
 and subTest). It runs the unchanged copy first and stops with `BASELINE NOT CLEAN` unless every test passes on it. Then it
 breaks the copy one way at a time (a comparison made one-sided, a line widened, a check skipped; the verifier WD's
-breaks; and one for each mend of round 4): a break is caught only when a test that passed on the unchanged copy does not
-pass on the broken one, and the line names the tests; a break whose text does not apply is not caught. Its first and last
-lines in the image, on the tree of this commit: `baseline: 611 tests and subtests pass on the unchanged copy, 0 fail, 0
-skipped` and `64 of 64 breaks caught`.
+breaks; and one for each mend of rounds 4 and 5): a break is caught only when its tests run to the end and a test that
+passed on the unchanged copy does not pass on the broken one, and the line names the tests. Not caught: a break whose
+text does not apply (`NOT APPLIED`); one whose tests run past the time limit (`TIMEOUT`: five times the unchanged run's
+time, measured in the run, and at least 30 s; the run's process group is killed); one whose tests stop without printing
+their outcomes (`CRASHED`). `tests/harness_tests.py` holds the harness to this on small trees of its own: a break caught
+(last line `1 of 1 breaks caught`, exit 0), a break that hangs (`TIMEOUT`, `0 of 1 breaks caught`, exit 1), a break that
+kills the run (`CRASHED`, `0 of 1`, exit 1), text not found (`NOT APPLIED`, `0 of 1`, exit 1), a baseline with a failing
+test (`BASELINE NOT CLEAN: 1 tests do not pass on the unchanged copy: t.one`, exit 2) and one that does not run to the end
+(`BASELINE NOT CLEAN: the tests did not run to the end on the unchanged copy`, exit 2). It is not named `test_*.py`, so
+the gate's tests do not run it inside every break.
+
+The break run's whole output is kept in `controls/break_run.txt`, written by the run itself
+(`python -I env/run -- python3 -I -B rtl/gate/tests/mutate.py --keep rtl/gate/controls/break_run.txt`, in the image on
+aibox, on the tree of this commit but for that file, which the run rewrote when it ended; env/run sent it back). Its first
+and last lines: `baseline: 659 tests and subtests pass on the unchanged copy, 0 fail, 0 skipped` and `75 of 75 breaks
+caught`.
 
 ## Notes added after the lead's review
 
@@ -441,3 +492,25 @@ smaller faults (`WD-report.md`, findings 3 and 6 to 14). What changed:
 - Stated: a task of a testbench called by its simple name (and a test that the testbenches define none); `synced`
   falling after it rose; the aligner's lag and the comma's place in a wide word; the patterns' source and sense.
 - The stub table's rows for the two hidden-block controls, the dot rule's number, and the `.vh` files are corrected.
+
+## History: round 5 (2026-12-10), after the verifier WD2's report
+
+The verifier WD2 found four faults in the round-4 gate that were the lead's plants, and three of the gate's own
+(`WD2-report.md`, findings 6 to 9); the lead added two for the harness. What changed:
+
+- **L2 flattens** before `check -assert` (finding 7). The stub `fail_loop_through_helper` (WD2's loop through a helper
+  module) is a control that fails L2 only; `fail_latch` and `fail_comb_loop` still fail L2 and nothing else, and the
+  passing stub passes. Flattening changes no other check: only L2's Yosys script holds it, and every other group runs the
+  simulator, not Yosys.
+- **N1 has two lines** (finding 9; the lead's decision): 16 code words among sized ten-bit literals, as in round 1, and
+  116 among literals of every form (the lead's assumption, a quarter of the table's distinct code words). Round 4 had
+  put every form under the line of 16, where honest constants of other widths could fail it. Both counts are on N1's
+  line in every run.
+- **The other bit order is counted.** Round 4's scan meant to count a code word in either bit order but counted one order
+  twice (it reversed the word's string and read it back to the same number). Found while settling finding 8: with both
+  orders, five of the twelve control bytes are code words (5C, 7C, 9C, BC, DC), as WD2 said, not four.
+- **The widths report** (finding 6): per source, the sum of its literals' widths and its widest; the stub
+  `report_packed_copy` (the table as one 5360-bit literal) is kept as a report that N1 passes.
+- **The harness:** a time limit per break (`TIMEOUT`), and a break whose tests do not run to the end is `CRASHED`; both
+  are not caught (round 4 counted the second as caught). `tests/harness_tests.py` tests the harness. `--keep` writes the
+  run's output, kept as `controls/break_run.txt`.
