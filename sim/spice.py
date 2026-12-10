@@ -67,23 +67,35 @@ def run(kit, corner, body, name, cells=True, seed=None, need=(), timeout=600):
     log = p.stdout.decode("utf-8", "replace")
     with io.open(os.path.join(work, "log.txt"), "w", encoding="utf-8", newline="\n") as f:
         f.write(log)
-    measures = {}
-    for line in log.splitlines():
-        m = MEAS.match(line)
-        if m:
-            try:
-                measures[m.group(1).lower()] = float(m.group(2))
-            except ValueError:
-                pass
     low = log.lower()
     if p.returncode != 0 or "fatal" in low or "simulation interrupted" in low or "could not find include" in low:
         tail = "\n".join(log.splitlines()[-15:])
         raise SpiceError("%s: the simulator failed (exit %d; deck in %s):\n%s" % (name, p.returncode, work, tail))
-    missing = [n for n in need if n.lower() not in measures]
+    return Result(measures_of(log, need, name, work), log, work)
+
+
+def measures_of(log, need, name, work):
+    """The measurements in a simulator's log, by name. One the caller needs must be there once: a missing one and
+    one printed twice are both refused by name. Twice means the analysis ran twice (a `run` inside a .control
+    block does that under -b when the deck holds .meas or .print; GF2 and GF4 measured it) or that some other
+    line of the log has a measurement's form. Until 2026-12-09 the last of two was kept without a word."""
+    found = {}
+    for line in log.splitlines():
+        m = MEAS.match(line)
+        if m:
+            try:
+                found.setdefault(m.group(1).lower(), []).append(float(m.group(2)))
+            except ValueError:
+                pass
+    tail = "\n".join(log.splitlines()[-15:])
+    missing = [n for n in need if n.lower() not in found]
     if missing:
-        tail = "\n".join(log.splitlines()[-15:])
         raise SpiceError("%s: no measurement named %s in the log (deck in %s):\n%s" % (name, ", ".join(missing), work, tail))
-    return Result(measures, log, work)
+    twice = [n for n in need if len(found[n.lower()]) > 1]
+    if twice:
+        raise SpiceError("%s: measured more than once: %s (deck in %s). The analysis ran twice, or a line of the log has a "
+                         "measurement's form; neither is read as a result:\n%s" % (name, ", ".join(twice), work, tail))
+    return {k: v[-1] for k, v in found.items()}
 
 
 def corner_of(profile, name):

@@ -21,6 +21,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -37,20 +38,38 @@ class Named(Exception):
     """A failure that already says what is wrong."""
 
 
+def shown(line):
+    """A line as this command prints it: every character that is not printable, and every character that some
+    reader takes for the end of a line (a carriage return, a form feed, a line separator, an escape), written
+    out as an escape. A file's name, a word from a file or a line of a gate's output could otherwise put text of
+    its own choosing at the start of a line, where it reads as this command's."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in line)
+
+
+def pass_on(text):
+    """Print another program's output (a gate's, the environment check's) line by line, each line shown as above.
+    Only a line feed ends a line here."""
+    if text:
+        body = text.replace("\r\n", "\n")
+        body = body[:-1] if body.endswith("\n") else body
+        sys.stdout.write("".join(shown(l) + "\n" for l in body.split("\n")))
+    sys.stdout.flush()
+
+
 def fail(msg):
     FAILS.append(msg)
-    print("FAIL  " + msg)
+    print("FAIL  " + shown(msg))
     sys.stdout.flush()
 
 
 def ok(msg):
-    print("ok    " + msg)
+    print("ok    " + shown(msg))
     sys.stdout.flush()
 
 
 def note(msg):
     NOTES.append(msg)
-    print("note  " + msg)
+    print("note  " + shown(msg))
     sys.stdout.flush()
 
 
@@ -157,15 +176,44 @@ def check_line_endings(files, as_fetched):
         ok("line endings: %d text files, all LF" % checked)
 
 
-def check_as_fetched(files, directories):
-    """Files fetched from others are kept byte for byte: each is in its directory's MANIFEST.json with its hash, and nothing else is there."""
+AS_FETCHED_ALWAYS = ("third_party/",)      # held as fetched whenever the tree has it, whatever the registry lists
+
+
+def files_on_disk(directory):
+    """Every file under a directory, whatever .gitignore says of its name: a fetched file is held under any name."""
+    found = []
+    for base, dirs, names in os.walk(os.path.join(ROOT, directory)):
+        dirs.sort()
+        for name in sorted(names):
+            found.append(os.path.relpath(os.path.join(base, name), ROOT).replace(os.sep, "/"))
+    return found
+
+
+def manifest_hash(directory):
+    with open(os.path.join(ROOT, directory, "MANIFEST.json"), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def check_as_fetched(directories, manifests):
+    """Files fetched from others are kept byte for byte: each is in its directory's MANIFEST.json with its hash,
+    nothing else is there, and the manifest is the one the registry was written with."""
     bad = count = 0
+    for d in AS_FETCHED_ALWAYS:
+        if os.path.isdir(os.path.join(ROOT, d)) and d not in directories:
+            fail("as fetched: the tree has %s and gates/parcels.json does not list it in as_fetched_directories; "
+                 "files fetched from others are always held" % d)
+            bad += 1
     for d in directories:
+        got = manifest_hash(d)
+        if manifests.get(d) != got:
+            fail("as fetched: %sMANIFEST.json is not the manifest gates/parcels.json was written with (now %s); "
+                 "what was fetched changes only by a seam commit that also changes gates/parcels.json" % (d, got))
+            bad += 1
         listed = {}
         for src in read_json(d + "MANIFEST.json")["sources"]:
             for f in src["files"]:
                 listed[f["path"]] = f
-        present = [rel for rel in files if rel.startswith(d) and rel != d + "MANIFEST.json"]
+        present = [rel for rel in files_on_disk(d) if rel != d + "MANIFEST.json"]
         for rel in present:
             if rel not in listed:
                 fail("as fetched: %s is not in %sMANIFEST.json; a fetched file is listed with its source and hash" % (rel, d))
@@ -457,38 +505,61 @@ def steady(text):
 
 
 ENVIRONMENT = {}
+IN_IMAGE = os.environ.get("OPENPHY_IN_IMAGE") == "1"      # env/run sets it for a command it runs inside the image
 
 
 def environment_as_pinned():
     """Before the first gate that needs the image: is the environment the pinned one? Asked once a run."""
     if "ok" not in ENVIRONMENT:
-        proc = subprocess.run(PY + [os.path.join(ROOT, "env", "run"), "--check"], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        # Inside the image there is no Docker to ask: the same check (env/inside.py) is run directly.
+        check = [os.path.join(ROOT, "env", "inside.py"), "check"] if IN_IMAGE else [os.path.join(ROOT, "env", "run"), "--check"]
+        how = "env/inside.py check, run inside the image" if IN_IMAGE else "env/run --check"
+        proc = subprocess.run(PY + check, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         text = proc.stdout.decode("utf-8", "replace")
         lines = [l for l in text.replace("\r\n", "\n").splitlines() if l.strip()]
         ENVIRONMENT["ok"] = proc.returncode == 0 and bool(lines) and lines[-1].strip() == "ENVIRONMENT: as pinned"
         if ENVIRONMENT["ok"]:
             for l in lines:
                 if l.startswith(("image", "tool")):
-                    print("        " + l)
-            ok("environment: as pinned (env/run --check)")
+                    print("        " + shown(l))
+            ok("environment: as pinned (%s)" % how)
         else:
-            sys.stdout.write(text if text.endswith("\n") or not text else text + "\n")
-            fail("environment: not as pinned, or it could not be reached (env/run --check); no gate that needs the image was run")
+            pass_on(text)
+            fail("environment: not as pinned, or it could not be reached (%s); no gate that needs the image was run" % how)
         sys.stdout.flush()
     return ENVIRONMENT["ok"]
 
 
+def clear_bytecode():
+    """Remove every compiled Python file in the tree. A gate, its stubs and the work it judges are run from
+    source: a compiled file is outside every hash, and Python would run one in place of the source beside it."""
+    removed = 0
+    for base, dirs, names in os.walk(ROOT):
+        if ".git" in dirs:
+            dirs.remove(".git")
+        if "__pycache__" in dirs:
+            dirs.remove("__pycache__")
+            shutil.rmtree(os.path.join(base, "__pycache__"))
+            removed += 1
+        for name in names:
+            if name.endswith((".pyc", ".pyo")):
+                os.remove(os.path.join(base, name))
+                removed += 1
+    return removed
+
+
 def run_one(parcel, command):
     """Run a gate. Returns (verdict, output): 'passed', 'not passed', or None if it reached no verdict."""
-    cmd = PY + [os.path.join(ROOT, command[0])] + command[1:]
+    clear_bytecode()
+    cmd = PY + ["-B", os.path.join(ROOT, command[0])] + command[1:]
     if parcel.get("in_image"):
         if not environment_as_pinned():
             return None, ""
-        cmd = PY + [os.path.join(ROOT, "env", "run"), "--", "python3", "-I"] + command
+        if not IN_IMAGE:
+            cmd = PY + [os.path.join(ROOT, "env", "run"), "--", "python3", "-I", "-B"] + command
     proc = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     text = proc.stdout.decode("utf-8", "replace")
-    sys.stdout.write(text if text.endswith("\n") or not text else text + "\n")
-    sys.stdout.flush()
+    pass_on(text)
     lines = [l for l in text.replace("\r\n", "\n").splitlines() if l.strip()]
     last = lines[-1].strip() if lines else ""
     v = parcel["verdicts"]
@@ -539,22 +610,38 @@ def run_gates(reg, controls):
             fail("gate %s does not pass" % p["id"])
 
 
+def keep_out():
+    """Close this process to other processes of the same user, where the system has a way to: on Linux,
+    prctl(PR_SET_DUMPABLE, 0), after which another process that is not root can no longer open this one's files
+    under /proc or read its memory. A parcel's code runs under this command (inside its gate); without this it
+    could open /proc/<this process>/fd/1 and write a line such as 'ok    gate M passes' into this command's own
+    output. Measured against gate M in the image on 2026-12-09, before the gate did the same for itself."""
+    if sys.platform.startswith("linux"):
+        import ctypes
+        libc = ctypes.CDLL(None, use_errno=True)
+        if libc.prctl(4, 0, 0, 0, 0) != 0:       # 4 is PR_SET_DUMPABLE
+            raise SystemExit("gates/run could not close its own process to others (prctl failed, errno %d)" % ctypes.get_errno())
+
+
 def main(argv):
     for a in argv:
         if a not in ("--controls", "--hash", "--no-tests"):
             print(__doc__)
             return 2
+    keep_out()
     if "--hash" in argv:
         for p in read_json("gates/parcels.json")["registered"]:
             print(p["id"], gate_hash(p["gate"].rstrip("/")))
             print(p["id"], "pass_lines", pass_lines_hash(p["id"]))
+        for d in read_json("gates/parcels.json").get("as_fetched_directories", []):
+            print("as_fetched", d, manifest_hash(d))
         return 0
     print("python %s" % sys.version.split()[0])
     sys.stdout.flush()
     files = tree_files()
     reg0 = guard("gates/parcels.json", read_json, "gates/parcels.json") or {}
     guard("line endings", check_line_endings, files, reg0.get("as_fetched_directories", []))
-    guard("as fetched", check_as_fetched, files, reg0.get("as_fetched_directories", []))
+    guard("as fetched", check_as_fetched, reg0.get("as_fetched_directories", []), reg0.get("as_fetched_manifest_sha256", {}))
     rates = guard("spec/rates.json", check_rates)
     guard("spec/targets.json", check_targets)
     guard("standings", check_standings)

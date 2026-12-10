@@ -184,9 +184,9 @@ class OneCall(unittest.TestCase):
         if not self.have_image():
             self.skipTest("Docker with the pinned image is not on this machine")
         write(os.path.join(self.tree, "in.txt"), b"carried over\n")
-        code, out = self.call("other", "--", "sh", "-c", 'cat in.txt; mkdir -p build; echo "made there" > build/made.txt; printf "no newline at the end"; exit 7')
+        code, out = self.call("other", "--", "sh", "-c", 'cat in.txt; test -e .env-run-argv.json && echo "the command can see the file that carried it"; mkdir -p build; echo "made there" > build/made.txt; echo "threads $OMP_THREAD_LIMIT"; printf "no newline at the end"; exit 7')
         self.assertEqual(code, 7, out)                    # though the stand-in shell said 1
-        self.assertEqual(out, "carried over\nno newline at the end", out)
+        self.assertEqual(out, "carried over\nthreads 1\nno newline at the end", out)      # one OpenMP thread a program, set by env/run
         self.assertEqual(slurp(os.path.join(self.tree, "build", "made.txt")), b"made there\n")
         self.assertEqual(os.listdir(os.path.join(self.home, "openphy-remote")), [])
         self.assertFalse(os.path.exists(os.path.join(self.tree, ".env-run-argv.json")))
