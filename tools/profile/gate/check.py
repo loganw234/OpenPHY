@@ -86,6 +86,55 @@ def pct(got, want):
     return 100.0 * (got - want) / abs(want)
 
 
+PASS_KEYS = ("lookup_within_percent", "spice_within_percent", "spice_within_percent_by_kit", "spice_report_only", "rests_on")
+
+
+def pass_line_faults(lines, kit_ids, authority_report_only):
+    """spec/targets.json pass_lines.A read whole: only the keys this gate knows, each line a number above 0, a kit named
+    only if it is a kit of env/kits.json, a kit in at most one of the two SPICE entries, each key with its reason in
+    rests_on; and the kits that spice_report_only names are the kits authority.json keeps a reason for (authority.json
+    decides nothing: a kit named in one and not the other is a fault). Returns a list of texts."""
+    if not isinstance(lines, dict):
+        return ["it is not a table"]
+    bad = []
+
+    def number(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0
+    for key in sorted(set(lines) - set(PASS_KEYS)):
+        bad.append("%s is a line this gate does not know" % key)
+    for key in ("lookup_within_percent", "spice_within_percent"):
+        if not number(lines.get(key)):
+            bad.append("%s is not a number above 0" % key)
+    by = lines.get("spice_within_percent_by_kit", {})
+    if not isinstance(by, dict):
+        bad.append("spice_within_percent_by_kit is not a table of kit and percent")
+        by = {}
+    for kit in sorted(by):
+        if kit not in kit_ids:
+            bad.append("spice_within_percent_by_kit names %s, which is not a kit of env/kits.json" % kit)
+        if not number(by[kit]):
+            bad.append("spice_within_percent_by_kit %s is not a number above 0" % kit)
+    only = lines.get("spice_report_only", [])
+    if not isinstance(only, list) or not all(isinstance(x, str) for x in only):
+        bad.append("spice_report_only is not a list of kit names")
+        only = []
+    for kit in sorted(set(only)):
+        if kit not in kit_ids:
+            bad.append("spice_report_only names %s, which is not a kit of env/kits.json" % kit)
+    if len(set(only)) != len(only):
+        bad.append("spice_report_only names a kit twice")
+    for kit in sorted(set(only) & set(by)):
+        bad.append("%s is named in spice_within_percent_by_kit and in spice_report_only" % kit)
+    rests = lines.get("rests_on")
+    for key in sorted(k for k in lines if k != "rests_on"):
+        if not (isinstance(rests, dict) and rests.get(key)):
+            bad.append("%s has no reason under rests_on" % key)
+    for kit in sorted(set(only) ^ set(authority_report_only)):
+        bad.append("%s is named in %s and not in %s" % (kit, "spec/targets.json spice_report_only" if kit in only else "authority.json spice_report_only",
+                                                        "authority.json spice_report_only" if kit in only else "spec/targets.json spice_report_only"))
+    return bad
+
+
 def numbers_in(text):
     return [float(x) for x in re.findall(r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?", text)]
 
@@ -105,6 +154,7 @@ class Tool(object):
             scratch = tempfile.mkdtemp(prefix="gateA_tool_", dir=os.path.join(ROOT, "build"))
         self.scratch = os.path.abspath(scratch)
         os.makedirs(self.scratch, exist_ok=True)
+        self.stood_on = []      # what the tool's processes touched of the gate's own Python files (toolworker.py watches)
         r = self.ask("probe", [])
         if not r["ok"]:
             stop("%s/liberty.py: %s" % (tool_dir, parcel_text(r["message"])))
@@ -127,6 +177,7 @@ class Tool(object):
         try:
             with open(res, encoding="utf-8") as f:
                 got = json.load(f)
+            self.note_stands(got.get("stands_on"))
             if got["ok"]:
                 got["value"] = float(got["value"])
             else:
@@ -136,6 +187,14 @@ class Tool(object):
             return got
         except Exception:
             return {"ok": False, "outside": False, "type": "NoAnswer", "message": "the call left no readable result"}
+
+    def note_stands(self, items):
+        """What a worker says the tool touched of the gate's own files: kept, each cut and escaped, at most 8 in all."""
+        if isinstance(items, list):
+            for x in items:
+                t = parcel_text(x, 120)
+                if t not in self.stood_on and len(self.stood_on) < 8:
+                    self.stood_on.append(t)
 
     def value(self, op, args):
         r = self.ask(op, args)
@@ -283,6 +342,26 @@ def confirm_lookup_place(lines, r):
     return bad
 
 
+def confirm_pin_place(lines, x, pin, cell):
+    """A quoted capacitance line is the capacitance of the named pin of the named cell: the cell line, the pin line and the
+    capacitance line are in that order, no other cell or pin starts between them, and the lines name the cell and the pin."""
+    bad = []
+    cl, pl, nl = x["cell_line"], x["pin_line"], x["line"]
+    if not (1 <= cl < pl < nl <= len(lines)):
+        return ["pin %s: the cell, pin and capacitance lines are not in file order" % pin]
+    if [i for i in range(cl, nl - 1) if re.match(r"^\s*cell\s*\(", lines[i])]:
+        bad.append("pin %s: another cell starts between the cell line and the capacitance" % pin)
+    if [i for i in range(pl, nl - 1) if re.match(r"^\s*pin\s*\(", lines[i])]:
+        bad.append("pin %s: another pin starts between the pin line and the capacitance" % pin)
+    if not re.search(r"\b%s\b" % re.escape(cell), lines[cl - 1]):
+        bad.append("pin %s: the cell line does not name %s" % (pin, cell))
+    if not re.match(r"^\s*pin\s*\(\s*\"?%s\"?\s*\)" % re.escape(pin), lines[pl - 1]):
+        bad.append("pin %s: the pin line does not name it" % pin)
+    if not re.match(r"^\s*capacitance\s*:", lines[nl - 1]):
+        bad.append("pin %s: line %d is not a capacitance" % (pin, nl))
+    return bad
+
+
 def worksheet_numbers(r):
     """The numbers the worksheet quotes, read back out of its own quoted text: (index_1, index_2, {row: values})."""
     ix = [x for x in r["quote"] if x["text"].startswith("index_")]
@@ -373,6 +452,15 @@ def check_1a(kits, auth, cache):
         bad += confirm_quote(slow, [{"line": pc["line"], "text": pc["text"]}, {"line": pc["pin_line"], "text": pc["pin_text"]},
                                     {"line": pc["cell_line"], "text": pc["cell_text"]}])
         quoted += 3
+        bad += confirm_pin_place(slow, pc, k.inv["input_pin"], k.inv["cell"])
+        npins = k.a["second_cell_pin_capacitance"]
+        if [x["pin"] for x in npins] != list(k.nand["input_pins"]):
+            bad.append("the worksheet's NAND pins %s are not the second cell's input pins %s" % ([x["pin"] for x in npins], k.nand["input_pins"]))
+        for x in npins:
+            bad += confirm_quote(slow, [{"line": x["line"], "text": x["text"]}, {"line": x["pin_line"], "text": x["pin_text"]},
+                                        {"line": x["cell_line"], "text": x["cell_text"]}])
+            bad += confirm_pin_place(slow, x, x["pin"], k.nand["cell"])
+            quoted += 3
         lef = k.a["lef"]
         lpath = os.path.join(k.pdk, k.id, lef["file"])
         if man.get(lef["file"]) != lef["sha256"] or not os.path.isfile(lpath) or sha256_of(lpath) != lef["sha256"]:
@@ -454,12 +542,95 @@ def check_1d(kits, tool, line):
         d = pct(got, want)
         say("PASS" if abs(d) <= line else "FAIL", "1d", "%s pin capacitance of %s %s: tool %.6g fF, file %.6g fF (%+.4f percent, line %g)"
             % (k.id, k.inv["cell"].split("__")[-1], k.inv["input_pin"], got, want, d, line))
+        # a pin that tells: the two inputs of the two-input cell differ in the file (by 0.5 to 7 percent), so a tool that
+        # answers for the cell, or for the first pin, or for any pin, is seen on the second
+        for x in k.a["second_cell_pin_capacitance"]:
+            try:
+                got = tool.pin_cap(k.path("slow"), k.nand["cell"], x["pin"])
+            except Exception as exc:
+                say("FAIL", "1d", "%s pin capacitance of %s %s: the tool raised %s: %s" % (k.id, k.nand["cell"].split("__")[-1], x["pin"], type(exc).__name__, str(exc)[:120]))
+                continue
+            want = x["value_pf"] * 1000.0
+            d = pct(got, want)
+            say("PASS" if abs(d) <= line else "FAIL", "1d", "%s pin capacitance of %s %s: tool %.6g fF, file %.6g fF (%+.4f percent, line %g)"
+                % (k.id, k.nand["cell"].split("__")[-1], x["pin"], got, want, d, line))
+
+
+AXES = ("input_net_transition", "total_output_net_capacitance")
+NEAR_RATIO = 0.02      # a near case is within 2 percent of the end it passes; a far case is 1.4 times the last entry or more, or 0.6 times the first or less
+
+
+def refusal_misses(msg, cell, table, axis, value, end):
+    """What a refusal's message lacks of what the README requires (the contract of check 2): the cell, the table, the variable
+    of the axis that was passed, the value asked for and the end of that axis it passed (numbers in the units of the call,
+    each to 1e-4 of itself), and nothing that names the other axis. Returns the list of what is wrong."""
+    nums = numbers_in(msg.replace(cell, " ").replace(table, " "))     # the digits of a cell's name are not figures of the message
+    miss = []
+    for what, token in (("the cell", cell), ("the table", table), ("the axis variable", axis)):
+        if token not in msg:
+            miss.append(what)
+    for what, want in (("the value asked for", value), ("the end of the axis it passed", end)):
+        if not any(abs(n - want) <= 1e-4 * abs(want) for n in nums):
+            miss.append(what)
+    for other in AXES:
+        if other != axis and other in msg:
+            miss.append("only the axis passed (it also names %s)" % other)
+    return miss
+
+
+def case_faults(k):
+    """What is wrong with the authority's cases for check 2: each end of each axis, near and far, once; each limit the end
+    of the axis the worksheet quotes (checked against the file by 1a); each point beyond that end and no more than the
+    near or far ratio; the other coordinate inside its axis. Returns a list of texts."""
+    r1 = k.hand("H1")
+    a1, a2, _rows = worksheet_numbers(r1)
+    ends = {"input_net_transition": (a1[0] * 1000.0, a1[-1] * 1000.0), "total_output_net_capacitance": (a2[0] * 1000.0, a2[-1] * 1000.0)}
+    bad = []
+    seen = {}
+    for c in k.a["outside"]["cases"]:
+        key = (c["axis"], c["side"], c["beyond"])
+        seen[key] = seen.get(key, 0) + 1
+        if c["axis"] not in ends or c["side"] not in ("above", "below"):
+            bad.append("%s is on no axis or no side" % c["id"])
+            continue
+        lo, hi = ends[c["axis"]]
+        limit = hi if c["side"] == "above" else lo
+        if abs(c["limit_ps_or_ff"] - limit) > 1e-9 * abs(limit):
+            bad.append("%s says the axis ends at %g, the quoted index says %g" % (c["id"], c["limit_ps_or_ff"], limit))
+        slew, load = c["input_transition_ps"], c["load_ff"]
+        value, other = (slew, load) if c["axis"] == AXES[0] else (load, slew)
+        olo, ohi = ends[AXES[1] if c["axis"] == AXES[0] else AXES[0]]
+        if not (olo <= other <= ohi):
+            bad.append("%s: the other coordinate %g is outside its own axis" % (c["id"], other))
+        ratio = value / limit
+        past = ratio > 1.0 if c["side"] == "above" else ratio < 1.0
+        if not past:
+            bad.append("%s: %g is not %s %g" % (c["id"], value, c["side"], limit))
+        elif c["beyond"] == "near" and abs(ratio - 1.0) > NEAR_RATIO:
+            bad.append("%s: %g is not just beyond %g" % (c["id"], value, limit))
+        elif c["beyond"] == "far" and not (ratio >= 1.4 or ratio <= 0.6):
+            bad.append("%s: %g is not far beyond %g" % (c["id"], value, limit))
+        elif c["beyond"] not in ("near", "far"):
+            bad.append("%s is neither near nor far" % c["id"])
+    for axis in AXES:
+        for side in ("above", "below"):
+            for beyond in ("near", "far"):
+                if seen.get((axis, side, beyond)) != 1:
+                    bad.append("%d cases %s the %s axis, %s (one is needed)" % (seen.get((axis, side, beyond), 0), side, axis, beyond))
+    return bad
 
 
 def check_2(kits, tool):
-    """A lookup beyond either axis is refused by name, and the message says where."""
+    """A lookup beyond either axis, just beyond and far beyond each end, is refused by name, and the message says which axis
+    was passed, by what value and at which end, and no other axis."""
     for k in kits:
         r1 = k.hand("H1")
+        faults = case_faults(k)
+        if faults:
+            say("FAIL", "2", "%s: the authority's cases for check 2 are not what it needs: %s" % (k.id, "; ".join(faults[:3])))
+        else:
+            say("PASS", "2", "%s: the %d cases hold each end of each axis, just beyond (1.01 and 0.99 times) and far beyond, at the quoted ends of the axes"
+                % (k.id, len(k.a["outside"]["cases"])))
         for c in k.a["outside"]["cases"]:
             args = (k.path("slow"), r1["cell"], r1["output_pin"], r1["related_pin"], r1["table"], c["input_transition_ps"], c["load_ff"])
             value = c["input_transition_ps"] if c["axis"] == "input_net_transition" else c["load_ff"]
@@ -471,18 +642,11 @@ def check_2(kits, tool):
                 say("FAIL", "2", "%s: refused as %s, not by the name OutsideTableError" % (label, r["type"]))
             else:
                 msg = r["message"]
-                nums = numbers_in(msg)
-                miss = []
-                for what, token in (("the cell", r1["cell"]), ("the table", r1["table"]), ("the axis variable", c["axis"])):
-                    if token not in msg:
-                        miss.append(what)
-                for what, want in (("the value asked for", value), ("the end of the axis", c["limit_ps_or_ff"])):
-                    if not any(abs(n - want) <= 1e-4 * abs(want) for n in nums):
-                        miss.append(what)
+                miss = refusal_misses(msg, r1["cell"], r1["table"], c["axis"], value, c["limit_ps_or_ff"])
                 if miss:
                     say("FAIL", "2", "%s: refused by name, but the message does not give %s: %s" % (label, ", ".join(miss), msg[:100]))
                 else:
-                    say("PASS", "2", "%s: refused by OutsideTableError, the message names the cell, table, axis, value and end" % label)
+                    say("PASS", "2", "%s: refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end" % label)
 
 
 def naive_in_file_order(lines, cell, out_pin, rel_pin, table, slew_ns, load_pf):
@@ -571,13 +735,22 @@ def write_profiles(kits, tool, work):
         dest = os.path.abspath(os.path.join(work, "%s.profile.json" % k.id))
         if os.path.exists(dest):
             os.remove(dest)
+        stands = os.path.join(tool.scratch, "stands_on_%s.json" % k.id)
+        if os.path.exists(stands):
+            os.remove(stands)
         try:
-            p = subprocess.run([sys.executable, "-I", os.path.join(tool.dir, "write_profile.py"), k.id, dest], cwd=tool.scratch,
-                               stdin=subprocess.DEVNULL,
+            # the command is write_profile.py run as __main__ by toolworker.py, which watches what it touches of the gate's files
+            p = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "toolworker.py"), "--profile", tool.dir, k.id, dest, stands],
+                               cwd=tool.scratch, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
         except subprocess.TimeoutExpired:
             out[k.id] = (None, "the command did not finish in 900 s")
             continue
+        try:
+            with open(stands, encoding="utf-8") as f:
+                tool.note_stands(json.load(f))
+        except Exception:
+            pass
         text = p.stdout.decode("utf-8", "replace")
         if p.returncode != 0 or not os.path.isfile(dest):
             out[k.id] = (None, "the command exited %d: %s" % (p.returncode, re.sub(r"[^ -~]", "?", " | ".join(text.strip().splitlines()[-3:]))[:200]))
@@ -795,6 +968,16 @@ def check_7(kits, loaded):
         say("report", "7", "%s metal %s against the technology LEF's own text (no pass line): %s" % (k.id, lef["layer"], "; ".join(parts)))
 
 
+def check_independence(tool):
+    """The tool must not stand on the gate's own reader: toolworker.py watched every call and every profile command and
+    wrote what each touched of the gate's Python files (a module, a source or compiled file opened, the gate's directory
+    on sys.path). Any of it fails the gate, by name."""
+    if tool.stood_on:
+        say("FAIL", "run", "the tool stands on the gate's own files, so the gate's reader and the tool's are not two readers: %s" % "; ".join(tool.stood_on))
+    else:
+        say("PASS", "run", "the tool's calls and profile commands touched no Python file of the gate's (no module of it, no source or compiled file of it opened, its directory not on the path)")
+
+
 # ------------------------------------------------------------------ main
 
 def main(argv):
@@ -812,14 +995,23 @@ def main(argv):
 
     targets = read_json(os.path.join(ROOT, "spec", "targets.json"))
     lines = targets["pass_lines"]["A"]
-    look_line = lines["lookup_within_percent"]
     auth = read_json(os.path.join(HERE, "authority.json"))
-    # the SPICE lines come from spec/targets.json only: spice_within_percent, or the kit's own under spice_within_percent_by_kit
+    kit_ids = [k["id"] for k in read_json(os.path.join(ROOT, "env", "kits.json"))["kits"]]
+    # the pass lines of A, whole, before anything else runs; a fault in them is a FAIL line and the gate does not go on
+    faults = pass_line_faults(lines, kit_ids, auth["spice_report_only"])
+    if faults:
+        for f in faults:
+            say("FAIL", "run", "spec/targets.json pass_lines.A: " + f)
+        emit("GATE A: NOT PASSED")
+        return 1
+    look_line = lines["lookup_within_percent"]
+    # the SPICE lines come from spec/targets.json only: spice_within_percent, or the kit's own under spice_within_percent_by_kit,
+    # or none for a kit that spice_report_only names there (authority.json keeps that kit's reason and decides nothing)
     by_kit = lines.get("spice_within_percent_by_kit", {})
-    spice_lines = {k: (None if k in auth["spice_report_only"] else by_kit.get(k, lines["spice_within_percent"])) for k in auth["kits"]}
+    report_only = lines.get("spice_report_only", [])
+    spice_lines = {k: (None if k in report_only else by_kit.get(k, lines["spice_within_percent"])) for k in kit_ids}
     pdk = os.environ.get("PDK_ROOT", "/foss/pdks")
     os.makedirs(args.work, exist_ok=True)
-    kit_ids = [k["id"] for k in read_json(os.path.join(ROOT, "env", "kits.json"))["kits"]]
     kits = [Kit(i, auth, pdk, args.work) for i in kit_ids]
     # read first: everything the gate rests on is read, imported or hashed before the first process of the parcel's exists
     import spicechain   # noqa: F401
@@ -870,6 +1062,7 @@ def main(argv):
         check_6(kits, loaded, spice_lines, os.path.basename(os.path.abspath(args.work)), auth["spice_report_only"])
     if "7" in only:
         check_7(kits, loaded)
+    check_independence(tool)
     changed = verify_frozen()
     if changed:
         say("FAIL", "run", "a file the gate rests on is not what it was before the parcel's processes started (%d): %s" % (

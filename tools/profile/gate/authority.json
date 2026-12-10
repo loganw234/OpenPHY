@@ -763,7 +763,8 @@
       "input_transition_ps": 3761.1,
       "load_ff": 10.8104,
       "limit_ps_or_ff": 2507.4,
-      "arithmetic": "1.5 x last entry of index_1 (2.5074 ns) = 3.7611 ns"
+      "arithmetic": "1.5 x last entry of index_1 (2.5074 ns) = 3.7611 ns",
+      "beyond": "far"
      },
      {
       "id": "O2",
@@ -772,7 +773,8 @@
       "input_transition_ps": 9.3,
       "load_ff": 10.8104,
       "limit_ps_or_ff": 18.6,
-      "arithmetic": "0.5 x first entry of index_1 (0.0186 ns) = 0.0093 ns"
+      "arithmetic": "0.5 x first entry of index_1 (0.0186 ns) = 0.0093 ns",
+      "beyond": "far"
      },
      {
       "id": "O3",
@@ -781,7 +783,8 @@
       "input_transition_ps": 73.6925,
       "load_ff": 600.0,
       "limit_ps_or_ff": 300.0,
-      "arithmetic": "2 x last entry of index_2 (0.3 pF) = 0.6 pF"
+      "arithmetic": "2 x last entry of index_2 (0.3 pF) = 0.6 pF",
+      "beyond": "far"
      },
      {
       "id": "O4",
@@ -790,9 +793,51 @@
       "input_transition_ps": 73.6925,
       "load_ff": 0.5,
       "limit_ps_or_ff": 1.0,
-      "arithmetic": "0.5 x first entry of index_2 (0.001 pF) = 0.0005 pF"
+      "arithmetic": "0.5 x first entry of index_2 (0.001 pF) = 0.0005 pF",
+      "beyond": "far"
+     },
+     {
+      "id": "O5",
+      "axis": "input_net_transition",
+      "side": "above",
+      "input_transition_ps": 2532.474,
+      "load_ff": 10.8104,
+      "limit_ps_or_ff": 2507.4,
+      "arithmetic": "1.01 x last entry of index_1 (2507.4 ps) = 2532.47 ps",
+      "beyond": "near"
+     },
+     {
+      "id": "O6",
+      "axis": "input_net_transition",
+      "side": "below",
+      "input_transition_ps": 18.414,
+      "load_ff": 10.8104,
+      "limit_ps_or_ff": 18.6,
+      "arithmetic": "0.99 x first entry of index_1 (18.6 ps) = 18.414 ps",
+      "beyond": "near"
+     },
+     {
+      "id": "O7",
+      "axis": "total_output_net_capacitance",
+      "side": "above",
+      "input_transition_ps": 73.6925,
+      "load_ff": 303.0,
+      "limit_ps_or_ff": 300.0,
+      "arithmetic": "1.01 x last entry of index_2 (300 fF) = 303 fF",
+      "beyond": "near"
+     },
+     {
+      "id": "O8",
+      "axis": "total_output_net_capacitance",
+      "side": "below",
+      "input_transition_ps": 73.6925,
+      "load_ff": 0.99,
+      "limit_ps_or_ff": 1.0,
+      "arithmetic": "0.99 x first entry of index_2 (1 fF) = 0.99 fF",
+      "beyond": "near"
      }
-    ]
+    ],
+    "near_far": "far: 1.5 or 2 times the last entry, or half the first; near: 1.01 times the last entry, 0.99 times the first (a reader that extrapolates a little, or clamps, is seen by the near cases); each axis and each side has one of each"
    },
    "t6": {
     "typical_ps": [
@@ -825,7 +870,29 @@
      "text": "RESISTANCE RPERSQ 0.135 ;",
      "value": 0.135
     }
-   }
+   },
+   "second_cell_pin_capacitance": [
+    {
+     "pin": "A",
+     "line": 20211,
+     "text": "capacitance : 0.00272248;",
+     "pin_line": 20208,
+     "pin_text": "pin (A) {",
+     "cell_line": 20010,
+     "cell_text": "cell (sg13g2_nand2_1) {",
+     "value_pf": 0.00272248
+    },
+    {
+     "pin": "B",
+     "line": 20220,
+     "text": "capacitance : 0.00278739;",
+     "pin_line": 20217,
+     "pin_text": "pin (B) {",
+     "cell_line": 20010,
+     "cell_text": "cell (sg13g2_nand2_1) {",
+     "value_pf": 0.00278739
+    }
+   ]
   },
   "sky130A": {
    "library": "sky130_fd_sc_hd",
@@ -1578,7 +1645,8 @@
       "input_transition_ps": 7500.0,
       "load_ff": 8.96,
       "limit_ps_or_ff": 5000.0,
-      "arithmetic": "1.5 x last entry of index_1 (5.0 ns) = 7.5 ns"
+      "arithmetic": "1.5 x last entry of index_1 (5.0 ns) = 7.5 ns",
+      "beyond": "far"
      },
      {
       "id": "O2",
@@ -1587,7 +1655,8 @@
       "input_transition_ps": 5.0,
       "load_ff": 8.96,
       "limit_ps_or_ff": 10.0,
-      "arithmetic": "0.5 x first entry of index_1 (0.01 ns) = 0.005 ns"
+      "arithmetic": "0.5 x first entry of index_1 (0.01 ns) = 0.005 ns",
+      "beyond": "far"
      },
      {
       "id": "O3",
@@ -1596,7 +1665,8 @@
       "input_transition_ps": 93.7087,
       "load_ff": 819.416,
       "limit_ps_or_ff": 409.708,
-      "arithmetic": "2 x last entry of index_2 (0.409708 pF) = 0.819416 pF"
+      "arithmetic": "2 x last entry of index_2 (0.409708 pF) = 0.819416 pF",
+      "beyond": "far"
      },
      {
       "id": "O4",
@@ -1605,9 +1675,51 @@
       "input_transition_ps": 93.7087,
       "load_ff": 0.25,
       "limit_ps_or_ff": 0.5,
-      "arithmetic": "0.5 x first entry of index_2 (0.0005 pF) = 0.00025 pF"
+      "arithmetic": "0.5 x first entry of index_2 (0.0005 pF) = 0.00025 pF",
+      "beyond": "far"
+     },
+     {
+      "id": "O5",
+      "axis": "input_net_transition",
+      "side": "above",
+      "input_transition_ps": 5050.0,
+      "load_ff": 8.96,
+      "limit_ps_or_ff": 5000.0,
+      "arithmetic": "1.01 x last entry of index_1 (5000 ps) = 5050 ps",
+      "beyond": "near"
+     },
+     {
+      "id": "O6",
+      "axis": "input_net_transition",
+      "side": "below",
+      "input_transition_ps": 9.9,
+      "load_ff": 8.96,
+      "limit_ps_or_ff": 10.0,
+      "arithmetic": "0.99 x first entry of index_1 (10 ps) = 9.9 ps",
+      "beyond": "near"
+     },
+     {
+      "id": "O7",
+      "axis": "total_output_net_capacitance",
+      "side": "above",
+      "input_transition_ps": 93.7087,
+      "load_ff": 413.80508,
+      "limit_ps_or_ff": 409.708,
+      "arithmetic": "1.01 x last entry of index_2 (409.708 fF) = 413.805 fF",
+      "beyond": "near"
+     },
+     {
+      "id": "O8",
+      "axis": "total_output_net_capacitance",
+      "side": "below",
+      "input_transition_ps": 93.7087,
+      "load_ff": 0.495,
+      "limit_ps_or_ff": 0.5,
+      "arithmetic": "0.99 x first entry of index_2 (0.5 fF) = 0.495 fF",
+      "beyond": "near"
      }
-    ]
+    ],
+    "near_far": "far: 1.5 or 2 times the last entry, or half the first; near: 1.01 times the last entry, 0.99 times the first (a reader that extrapolates a little, or clamps, is seen by the near cases); each axis and each side has one of each"
    },
    "t6": {
     "typical_ps": [
@@ -1640,7 +1752,29 @@
      "text": "RESISTANCE RPERSQ 0.125 ;",
      "value": 0.125
     }
-   }
+   },
+   "second_cell_pin_capacitance": [
+    {
+     "pin": "A",
+     "line": 89863,
+     "text": "capacitance : 0.0023160000;",
+     "pin_line": 89862,
+     "pin_text": "pin (\"A\") {",
+     "cell_line": 89820,
+     "cell_text": "cell (\"sky130_fd_sc_hd__nand2_1\") {",
+     "value_pf": 0.002316
+    },
+    {
+     "pin": "B",
+     "line": 89883,
+     "text": "capacitance : 0.0023270000;",
+     "pin_line": 89882,
+     "pin_text": "pin (\"B\") {",
+     "cell_line": 89820,
+     "cell_text": "cell (\"sky130_fd_sc_hd__nand2_1\") {",
+     "value_pf": 0.002327
+    }
+   ]
   },
   "gf180mcuD": {
    "library": "gf180mcu_fd_sc_mcu7t5v0",
@@ -2393,7 +2527,8 @@
       "input_transition_ps": 10500.0,
       "load_ff": 19.384,
       "limit_ps_or_ff": 7000.0,
-      "arithmetic": "1.5 x last entry of index_1 (7.0 ns) = 10.5 ns"
+      "arithmetic": "1.5 x last entry of index_1 (7.0 ns) = 10.5 ns",
+      "beyond": "far"
      },
      {
       "id": "O2",
@@ -2402,7 +2537,8 @@
       "input_transition_ps": 10.0,
       "load_ff": 19.384,
       "limit_ps_or_ff": 20.0,
-      "arithmetic": "0.5 x first entry of index_1 (0.02 ns) = 0.01 ns"
+      "arithmetic": "0.5 x first entry of index_1 (0.02 ns) = 0.01 ns",
+      "beyond": "far"
      },
      {
       "id": "O3",
@@ -2411,7 +2547,8 @@
       "input_transition_ps": 447.901,
       "load_ff": 478.6,
       "limit_ps_or_ff": 239.3,
-      "arithmetic": "2 x last entry of index_2 (0.2393 pF) = 0.4786 pF"
+      "arithmetic": "2 x last entry of index_2 (0.2393 pF) = 0.4786 pF",
+      "beyond": "far"
      },
      {
       "id": "O4",
@@ -2420,9 +2557,51 @@
       "input_transition_ps": 447.901,
       "load_ff": 0.5,
       "limit_ps_or_ff": 1.0,
-      "arithmetic": "0.5 x first entry of index_2 (0.001 pF) = 0.0005 pF"
+      "arithmetic": "0.5 x first entry of index_2 (0.001 pF) = 0.0005 pF",
+      "beyond": "far"
+     },
+     {
+      "id": "O5",
+      "axis": "input_net_transition",
+      "side": "above",
+      "input_transition_ps": 7070.0,
+      "load_ff": 19.384,
+      "limit_ps_or_ff": 7000.0,
+      "arithmetic": "1.01 x last entry of index_1 (7000 ps) = 7070 ps",
+      "beyond": "near"
+     },
+     {
+      "id": "O6",
+      "axis": "input_net_transition",
+      "side": "below",
+      "input_transition_ps": 19.8,
+      "load_ff": 19.384,
+      "limit_ps_or_ff": 20.0,
+      "arithmetic": "0.99 x first entry of index_1 (20 ps) = 19.8 ps",
+      "beyond": "near"
+     },
+     {
+      "id": "O7",
+      "axis": "total_output_net_capacitance",
+      "side": "above",
+      "input_transition_ps": 447.901,
+      "load_ff": 241.693,
+      "limit_ps_or_ff": 239.3,
+      "arithmetic": "1.01 x last entry of index_2 (239.3 fF) = 241.693 fF",
+      "beyond": "near"
+     },
+     {
+      "id": "O8",
+      "axis": "total_output_net_capacitance",
+      "side": "below",
+      "input_transition_ps": 447.901,
+      "load_ff": 0.99,
+      "limit_ps_or_ff": 1.0,
+      "arithmetic": "0.99 x first entry of index_2 (1 fF) = 0.99 fF",
+      "beyond": "near"
      }
-    ]
+    ],
+    "near_far": "far: 1.5 or 2 times the last entry, or half the first; near: 1.01 times the last entry, 0.99 times the first (a reader that extrapolates a little, or clamps, is seen by the near cases); each axis and each side has one of each"
    },
    "t6": {
     "typical_ps": [
@@ -2455,7 +2634,29 @@
      "text": "RESISTANCE RPERSQ 0.090 ;",
      "value": 0.09
     }
-   }
+   },
+   "second_cell_pin_capacitance": [
+    {
+     "pin": "A1",
+     "line": 160020,
+     "text": "capacitance : 0.004923 ;",
+     "pin_line": 160019,
+     "pin_text": "pin(A1) {",
+     "cell_line": 159963,
+     "cell_text": "cell(gf180mcu_fd_sc_mcu7t5v0__nand2_1) {",
+     "value_pf": 0.004923
+    },
+    {
+     "pin": "A2",
+     "line": 160047,
+     "text": "capacitance : 0.004611 ;",
+     "pin_line": 160046,
+     "pin_text": "pin(A2) {",
+     "cell_line": 159963,
+     "cell_text": "cell(gf180mcu_fd_sc_mcu7t5v0__nand2_1) {",
+     "value_pf": 0.004611
+    }
+   ]
   }
  },
  "proposed_pass_lines": {

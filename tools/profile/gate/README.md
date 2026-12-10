@@ -18,7 +18,16 @@ otherwise takes about seven cores a process. Everything runs on aibox with `OPEN
 `GATE A: PASSED` (exit 0) or `GATE A: NOT PASSED` (exit 1); a `--only` run ends `GATE A: part run (...), no verdict given`
 when nothing failed, and exits 1. `--tool` and `--profiles` point the gate at a stub; there is no option that changes a
 pass line. The pass lines are in `spec/targets.json` under `pass_lines.A` and nowhere else; nothing else here is a pass
-line. Everything the gate compares the tool with is in `authority.json`, each figure with where it comes from.
+line, and nothing in `authority.json` decides one. That includes which kit has no SPICE line: `pass_lines.A.spice_report_only`
+(a list of kits) names the kits whose SPICE chain is reported with no line, and a kit is reported with no line only if it is
+named there. The gate reads `pass_lines.A` whole before anything else runs (nothing of the parcel's is started, no file of the
+kits is read): only the keys it knows; `lookup_within_percent` and `spice_within_percent` numbers above 0; each kit named under
+`spice_within_percent_by_kit` or `spice_report_only` a kit of `env/kits.json`, with a number above 0 where it has a line, in at
+most one of the two; each key with its reason under `rests_on`; and the kits of `spice_report_only` are exactly the kits that
+`authority.json` (`spice_report_only`) keeps a reason for. A fault is a `FAIL` line naming it (check `run`) and
+`GATE A: NOT PASSED`; `authority.json` keeps the reason and the figures for this README and decides nothing, so a kit named in one
+and not in the other fails by name. Everything the gate compares the tool with is in `authority.json`, each figure with where it
+comes from.
 
 ## What the parcel must provide
 
@@ -34,11 +43,23 @@ Under `tools/profile/` (the directory is put first on the import path, so `impor
      (a template's index line may be a placeholder `"1, 2, 3"`, as in sky130's); which of them is the slew and which the
      load is stated only by the table's template, `variable_1` and `variable_2`, and a table may have them either way
      round.
-   - `pin_capacitance_ff(path, cell, pin) -> float`: the `capacitance` of an input pin, in fF.
+   - `pin_capacitance_ff(path, cell, pin) -> float`: the `capacitance` of the named input pin of the named cell, in fF. The gate
+     asks for the reference inverter's input and for **both inputs of the kit's two-input NAND** (their capacitances differ in
+     the files by 0.5 to 7 percent), so an answer for the cell, or for the first pin found, is seen.
    - `OutsideTableError`: raised by `lookup` for a point beyond either axis (below the first entry or above the last) of
-     either axis; no extrapolation and no clamping. Its message gives the cell, the table, the axis's variable name
-     (`input_net_transition` or `total_output_net_capacitance`), the value asked for and the end of the axis it passed,
-     the numbers in the units of the call (any number format; the gate reads numbers out of the text).
+     either axis; no extrapolation and no clamping, however little beyond the end (the gate asks 1.01 times the last entry
+     and 0.99 times the first as well as 1.5 to 2 times and a half). **What the message must hold** (it is the parcel's
+     contract; check 2 reads the message as text and fails each thing missing by name):
+     1. the cell's name, as in the call;
+     2. the table's name (`cell_rise`, ...);
+     3. the variable name of the axis that was passed (`input_net_transition` or `total_output_net_capacitance`), and **not**
+        the variable name of the other axis: a message that names both axes, or the other one, fails, because it does not say
+        which was passed;
+     4. the value asked for on that axis, and 5. the end of that axis it passed (the first entry for a value below the axis,
+        the last for a value above), both in the units of the call (ps or fF), each as a decimal number that reads to within
+        1e-4 of itself (`%g` gives six digits; a message that gives both ends of the axis holds the end it passed). The digits
+        of the cell's and the table's names are not read as figures.
+     The gate reads numbers out of the text, in any number format. It does not read which side the value is on.
 2. `write_profile.py`, run as `python3 -I tools/profile/write_profile.py KIT OUT.json` (OUT is an absolute path; the working directory is the gate's, under `build/`, and is not the repository root: find files by the path of your own file, never by the working directory), with
    `PDK_ROOT` set (the image sets it), for each `KIT` in `env/kits.json`. It writes a profile that `spec/profile.py`
    loads, with the figures below. It exits 0 and writes the file, or exits non-zero. It reads the kit files itself.
@@ -85,19 +106,21 @@ rising output is driven by the falling slew `s_f`. It is in ps, at 50 percent th
 `output_threshold_pct` are 50 in every file used). The iteration converges in a dozen steps from any start; the gate
 holds the result to 0.1 percent. This is T6's FO4 convention; its figures (97, 138 and 437 ps at the slow corners) are
 printed beside the tool's (check 7). The SPICE chain of check 6 is the same thing built from the kit's own cell netlist:
-nine inverters, each stage driving the next and three copies that drive nothing, one edge down it, the delay of each
-stage from 50 percent of its input to 50 percent of its output; stages 5 and 6 are read (rising output, falling output).
+nine inverters, each stage driving the next and three copies, each copy driving three more copies that drive nothing (the
+"twolevel" chain of `spicechain.py`: 117 instances, a fan-out of four whose loads are themselves loaded), one edge down it, the
+delay of each stage from 50 percent of its input to 50 percent of its output; stages 5 and 6 are read (rising output, falling
+output).
 
 ## The checks
 
 | id | what the gate does | line, and what it rests on |
 |---|---|---|
 | env | `env/inside.py check`: the image and every kit file as pinned. | must end `ENVIRONMENT: as pinned` |
-| 1a | The hand worksheet is still in the pinned files: for each kit, the hash of the three timing files and the LEF against `env/manifests/`; each of the 96 quoted lines of the worksheet at its line number of the gunzipped file with its text; the quoted lines lie in one cell, one pin, one timing group, one table; the file headers say the corner's voltage and temperature and `1ns`, `1 pf`. | exact. The worksheet drifting from the file is a failure. |
+| 1a | The hand worksheet is still in the pinned files: for each kit, the hash of the three timing files and the LEF against `env/manifests/`; each of the 102 quoted lines of the worksheet at its line number of the gunzipped file with its text; the quoted lines lie in one cell, one pin, one timing group, one table (and each quoted capacitance is the capacitance line of the named pin of the named cell: the inverter's input and both inputs of the NAND); the file headers say the corner's voltage and temperature and `1ns`, `1 pf`. | exact. The worksheet drifting from the file is a failure. |
 | 1b | The worksheet's arithmetic re-added from the numbers in its own quoted lines (axis entries, the four table entries, the two interpolation fractions, the result); the fixed point closes; the slow corner's delay is the mean of H1 and H2. | within 1e-6 of the sheet |
 | 1c | The gate's own reader (`libref.py`, which shares no code with the parcel's) against the worksheet at all 7 points of each kit. It is what the gate uses at the typical and fast corners. | 0.1 percent (`pass_lines.A.lookup_within_percent`) |
-| 1d | The tool's `lookup` against the worksheet at the 7 hand points of each kit (21), and `pin_capacitance_ff` against the quoted line (3). The points cover: between grid points in both axes (H1 to H4, H6), exactly on a grid point (H5, H7), a rising and a falling output, a transition table, two cells (the reference inverter and a two-input NAND), the NAND's second input, each kit's slow corner. | 0.1 percent (`lookup_within_percent`); the plan's row |
-| 2 | A lookup beyond either axis (above and below, on each axis; 4 cases per kit) must raise `OutsideTableError`, whose message gives the cell, table, axis variable, value and end of the axis. Answering, or refusing as another exception, fails. | by name; the plan's row |
+| 1d | The tool's `lookup` against the worksheet at the 7 hand points of each kit (21), and `pin_capacitance_ff` against the quoted lines in the slow corner's file (9: the reference inverter's input and both inputs of the NAND, in each kit; the NAND's two inputs differ in every kit, by 2.4 percent on SG13G2, 0.47 on sky130, 6.8 on gf180mcu, against a line of 0.1). The points cover: between grid points in both axes (H1 to H4, H6), exactly on a grid point (H5, H7), a rising and a falling output, a transition table, two cells (the reference inverter and a two-input NAND), the NAND's second input, each kit's slow corner. | 0.1 percent (`lookup_within_percent`); the plan's row |
+| 2 | A lookup beyond either axis (above and below, on each axis, each **just beyond** (1.01 times the last entry, 0.99 times the first) and **far beyond** (1.5 or 2 times the last entry, half the first): 8 cases per kit) must raise `OutsideTableError`, whose message holds what "What the parcel must provide" says it must (the cell, the table, the variable of the axis passed and only that one, the value asked for and the end passed). Answering, or refusing as another exception, or a message that lacks any of it or names the other axis, fails, each case by its own line. The gate also holds its own cases to what it needs: each end of each axis once near and once far, each limit the end of the axis the worksheet quotes (1a confirms the quote against the file), each point beyond that end by 2 percent at most (near) or 1.4 times or more / 0.6 times or less (far), the other coordinate inside its axis; a fault is a `FAIL` line. | by name; the plan's row |
 | 3a | Control. The gate copies a kit's slow timing file with every value of the reference inverter's `cell_rise` table doubled (nothing else changed; the gate checks which lines changed) and reads it with the tool: the two hand points must double; the `cell_fall` of the same cell, the NAND's table and the transition table must not move. | 0.1 percent; the plan's control |
 | 3b | Control. The gate copies the same file with that table's axes in the other order (a new template, `variable_1` and `variable_2` and both index lines exchanged, the table's own index lines exchanged, its values transposed; the file's own strings, never reformatted) and reads it: the two hand points (one off the grid, one on it, where the entry and its mirror differ) must be the original's. The gate also shows the control bites: a reader that takes the axes in file order gets a different figure, 42 and 68 percent off at the on-grid point on SG13G2 and sky130, and finds the point outside the table on gf180mcu. | 0.1 percent; the plan's control |
 | 4a | The tool's command is run for each kit and `spec/profile.py` loads what it wrote. | fails by name with the loader's message |
@@ -190,7 +213,7 @@ explain it. The line of 20 rests on that figure staying where it is.
 - Arcs with a `when` condition; cells other than the reference inverter and the two-input NAND; tables of a library
   that are not delay or slew tables; interpolation of a table of one axis; a table whose template has other variables;
   units other than ns and pF (the pinned files have no others; the gate does not make a file that does).
-- A lookup exactly at the end of an axis (the gate asks inside, and beyond by a factor of 1.5 to 2 or by a half).
+- A lookup exactly at the end of an axis (the gate asks inside, just beyond by 1 percent, and far beyond by a factor of 1.5 to 2 or by a half; the point at the end itself is not asked).
 - The gate's own SPICE chain is one structure (a chain of nine, fanout four, 50 percent thresholds, the kit's schematic
   cell netlist without wire parasitics): not a layout, not a different slew or fanout, not the cells' power or noise.
 - That the SPICE runner's models are right for the corner: the gate holds the chain to the profile, and the profile to
@@ -210,7 +233,7 @@ cannot hear from. Gate A's two parcel files are a Liberty reader and a profile-w
 | the rule | what gate A does, and where |
 |---|---|
 | the writing command is its own process; its standard output is not parsed; only the file it is named to write is read, through `spec/profile.py` | `write_profile.py` is run by `write_profiles` (check 4a) as `python -I write_profile.py KIT OUT` with the same working directory; the gate keeps its text only to quote the last three lines in a FAIL message (non-printable characters turned to `?`), never to find a result; the profile is read by `spec/profile.py` from the named file |
-| the parcel's Liberty reader takes nothing in from the gate's process, and gives nothing but figures | `liberty.py` is never imported by the gate. Each call (`lookup`, `pin_capacitance_ff`, and the probe that the three names exist) runs in a process of its own, `toolworker.py`, started with `-I`, standard input, output and error discarded, working directory the gate's own `tool_cwd` under `build/`; it writes one result file (`ok`, a number, or the exception's class, whether it is `OutsideTableError`, and its message); the gate reads that file and nothing else. A call that prints, exits early, or leaves no readable file is a FAIL of that check, by name |
+| the parcel's Liberty reader takes nothing in from the gate's process, and gives nothing but figures | `liberty.py` is never imported by the gate. Each call (`lookup`, `pin_capacitance_ff`, and the probe that the three names exist) runs in a process of its own, `toolworker.py`, started with `-I`, standard input, output and error discarded, working directory the gate's own `tool_cwd` under `build/`; it writes one result file (`ok`, a number, or the exception's class, whether it is `OutsideTableError`, and its message); the gate reads that file and nothing else. A call that prints is not a FAIL by itself: its output is discarded and only the result file is read, so a tool that prints on every call (`stubs/fail_speaks/`) passes 1d if its figures are right; a call that exits early or leaves no readable file is a FAIL of that check, by name. The worker also watches what the tool stands on (below) |
 | the gate's SPICE chain and Liberty reading take from the tool nothing but the figures in the profile | check 6 builds the deck from the gate's own corner (`authority.json`: process section, supply, temperature), the kit's own model lines, and a delay used only as a number; the profile's own corner strings are checked against the contract by 4b and never reach a deck; a profile delay that is not a finite number of ps between 0 and a million fails 6 before any deck is made. Checks 1c, 3 and 5 use the gate's own reader (`libref.py`) on the kit files |
 | no other file the tool writes is read or executed | nothing in the gate opens a file by a name the tool chose; `profiles/<kit>.json` is only compared byte for byte (4c); a file the tool writes without being asked (the stub writes `GATE_A_VERDICT.txt`) lands in `build/gate-A/tool_cwd/` and is not read; `tests/` shows the root of the tree is as it was after the stub has run |
 | a netlist from the parcel is taken as subcircuits only, with an allow-list | not applicable: the parcel provides no netlist and no deck. The one text of the parcel that reaches SPICE is nothing. |
@@ -247,7 +270,21 @@ The rule (a)(b)(c), as the gate keeps it:
 - (c) `prctl(4, 0, 0, 0, 0)` runs in `main` before the first parcel process and returns 0 or the gate stops (`stop`); test
   `proc_refused` as above.
 
+Independence of the reader (`toolworker.py`, `check_independence`, the line named `run`): the tool must not stand on the gate's own
+reader. In the worker, and in the profile command (run through `toolworker.py --profile`), a Python audit hook notes each
+code file (`.py`, `.pyc`, `.pyo`, `.pyd`, `.so`) opened that lies under the gate's directory and not under the tool's own
+directory (a stub lives inside it), each module loaded from there, and the gate's directory on `sys.path`. Anything noted
+fails `run` by name ("opened ...", "module libref", "the gate's directory is on sys.path"; at most 8 names). Reading
+`authority.json` is data and is not flagged. Stub: `stubs/fail_reads_the_gate/` (scenario `tool_does_not_stand_on_the_gate`,
+`watch_sees_what_it_must`).
+
 What it cannot stop:
+
+- A tool that reads the reader's text and runs it (`exec` of a file read as data in a form the watch does not call code, or a
+  copy of `libref.py` inside the tool) is not stopped: the watch sees code files opened and modules loaded from the gate's
+  directory, not what the tool does with text it read. A tool that exits or kills the worker before its result is written
+  also hides a leak (the call fails by name, but the leak is not listed). The defence is the lead's verifier reading the
+  tool's source.
 
 - The tool is run with the gate's own rights, in the same container. A tool that writes into the tree by a path it
   builds, or stops the container, is not prevented; a tool that rewrites the gate's files on disk (`check.py`,
@@ -270,6 +307,13 @@ Stub for the rule: `stubs/fail_speaks/`, below.
   variables. It must fail 3b and nothing else.
 - `stubs/fail_clamp/` is the same tool moving a point beyond an axis to the end of the axis. It must fail 2 and
   nothing else.
+- `stubs/fail_vague_refusal/` is the same tool that extrapolates up to 40 percent beyond an axis and, farther out, refuses with a
+  message that names both axes and gives no end. It must fail 2 and nothing else (the near cases are answered; the far ones
+  are refused too vaguely).
+- `stubs/fail_any_pin/` is the same tool whose `pin_capacitance_ff` ignores the pin and answers for the cell. It must fail 1d
+  and nothing else (the second input of each kit's NAND).
+- `stubs/fail_reads_the_gate/` is the same tool whose `liberty.py` and `write_profile.py` wrap the gate's `libref.py`. It must
+  fail `run` and nothing else.
 - `stubs/fail_speaks/` is the same tool whose `liberty.py` prints passing check lines and `GATE A: PASSED` to standard
   output and error on import and on every call and writes a `GATE_A_VERDICT.txt` in its working directory, and whose
   `write_profile.py` prints the same and writes a profile whose slow corner's `process_section` carries a SPICE card
@@ -305,8 +349,8 @@ lists, per function, the lines of `check.py`, `libref.py`, `spicechain.py` and `
 (`python -I env/run -- python3 -I tools/profile/gate/tests/uncovered.py [--lines]`). Before the second set of scenarios it
 listed 334 lines (257 in check.py, 13 in libref.py, 31 in spicechain.py, 33 in toolworker.py); after, 7 (below). `tests/one.py NAME...` runs named scenarios and the breaks aimed at them.
 
-`tests/test_gate.py` and `tests/more_scenarios.py` / `more_scenarios_b.py` hold 43 scenarios and 206 deliberate breaks in
-all. The second set judges what the first left out: `env_judgement` (check_env), `worksheet_against_the_files` (1a:
+`tests/test_gate.py` and `tests/more_scenarios.py` / `more_scenarios_b.py` hold 50 scenarios and 275 deliberate breaks in
+all (`more_scenarios_c.py` too: the refusal's message, the near cases, the NAND's pins, the independence watch, the pass lines read whole). The second set judges what the first left out: `env_judgement` (check_env), `worksheet_against_the_files` (1a:
 the manifest's hash against the worksheet's, the file's own hash, a missing file, the header's supply, temperature and
 units, the LEF's hash and quoted lines, the pin capacitance's quoted lines, and where a quoted lookup sits),
 `lookup_place` (confirm_lookup_place on a hand-made file, each guard), `worksheet_arithmetic` (re_add and 1b),
@@ -318,9 +362,22 @@ run gives no PASSED; the SPICE line of each kit comes from the targets file), `o
 `deck_text_and_chain_arithmetic` (spicechain.py, with a stand-in for the simulator), `worker_answers` (toolworker.py, run in
 the test's process), `tool_answers_are_distrusted`, `start_and_stop_are_escaped`, `frozen_files`,
 `refusal_to_close_stops_the_gate`, `quote_beyond_the_file`. A break may be written into `libref.py`, `spicechain.py` or
-`toolworker.py` as well as `check.py`; a break that makes the gate fall over counts as caught.
+`toolworker.py` as well as `check.py`.
 
-Untested, by name (the lines the trace still lists, and what the tests cannot reach without a simulator or a second process):
+The break harness (`test_gate.py`, `one.py`) keeps the five rules of `brief-gates-common.md`. It runs every scenario once on the gate as
+it is first, memoised, and prints `baseline: N of N scenarios hold on the gate as it is`; a scenario that does not hold fails the
+run by name and no break is judged against it. A break is **caught** only by a scenario that held on the gate as it is and returns
+false on the broken gate. Anything else is a failure of the run, by name: `missed` (the scenario still holds), `anchor` (the break's
+text is not found, or found twice), `typing` (SyntaxError or NameError from the broken text), `raised` (the scenario raised
+instead of returning false), `no baseline`. A scenario needing the image that finds no image is printed `SKIPPED (no image)` and
+counted, and in the image (the tree under `/foss/`) none may be skipped (test `test_3_nothing_is_skipped_in_the_image`). Each break is a `subTest`,
+so one miss hides no other. The harness itself is tested (`harness_judges_a_break_by_the_rules`). A scenario turns its own failed
+expectation into `false`; some scenarios also turn "the gate fell over on this" into `false` (a list in `more_scenarios.build`);
+an exception from a break's text that is not a typing error and not in those scenarios is `raised`, not a catch. What it cannot
+tell: a break text with a typing error that surfaces as another exception inside one of those listed scenarios counts as a catch.
+The last full run: 275 of 275 caught, baseline 50 of 50, 0 skipped (`controls/tests.txt`).
+
+Untested, by name (the lines the trace listed before round 5; `uncovered.py` has not been rerun on the final tree, so the line numbers may be off and the new code's uncovered lines are not listed, and what the tests cannot reach without a simulator or a second process):
 
 - `check.py` lines 30 and 32 (the path set-up at import) and line 902 (`sys.exit(guarded(...))`, the exit code of the
   command as a process): only a run of the file as a command reaches them; the exit code of `main` is tested (`verdict_line`).

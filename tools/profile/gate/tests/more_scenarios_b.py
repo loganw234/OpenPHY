@@ -312,7 +312,7 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
     def doubling_tool(g, inside):
         d = tempfile.mkdtemp(prefix="gateA_fake_")
         with io.open(os.path.join(d, "liberty.py"), "w", encoding="utf-8", newline="\n") as f:
-            f.write(h.FAKE % {"auth": os.path.join(h.GATE, "authority.json"), "inside": inside, "outside": "_outside(cell, table, s, l)", "scale": 1.0})
+            f.write(h.fake_source(inside))
         return g.Tool(d)
 
     @scenario("controls_judge_their_own_copies", True)
@@ -380,8 +380,8 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
     brk("a quoted line number below 1 is read", "quote_beyond_the_file", 'if n < 1 or n > len(lines):', 'if n > len(lines):')
 
     # the pin capacitance line of 1d and a tool that stops, through the scenarios the first set has
-    brk("1d compares the pin capacitance on one side only", "lookup_both_sides",
-        'say("PASS" if abs(d) <= line else "FAIL", "1d", "%s pin capacitance of', 'say("PASS" if d <= line else "FAIL", "1d", "%s pin capacitance of')
+    brk("1d compares the inverter's pin capacitance on one side only", "lookup_both_sides",
+        '\n        say("PASS" if abs(d) <= line else "FAIL", "1d", "%s pin capacitance of', '\n        say("PASS" if d <= line else "FAIL", "1d", "%s pin capacitance of')
     brk("1d lets a tool that stops on a lookup fall over the gate", "tool_cannot_speak",
         'except Exception as exc:     # a tool that stops is a failure of this lookup, named', 'except ZeroDivisionError as exc:')
     brk("1d lets a tool that stops on the pin capacitance fall over the gate", "tool_cannot_speak",
@@ -571,7 +571,9 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
                 os.remove(rs)
             code = tw.main(["toolworker.py", tool_dir, rq, rs])
             with io.open(rs, encoding="utf-8") as f:
-                return code, json.load(f)
+                got = json.load(f)
+            got.pop("stands_on", None)      # what the watch found is judged by watch_sees_what_it_must
+            return code, got
         try:
             def lk(s):
                 return call(d, "lookup", ["p", "c", "o", "r", "t", s, 1.0])

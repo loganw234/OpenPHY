@@ -1,9 +1,9 @@
 gate A  tool: tools/profile/gate/stubs/fail_speaks  profiles: tools/profile/gate/stubs/profiles_speaks
         python 3.12.3; lookup line 0.1 percent; SPICE lines (percent; none = reported only) gf180mcuD none, ihp-sg13g2 20, sky130A 15
 PASS    env the image and the kit files are as pinned (ngspice-47)
-PASS    1a  ihp-sg13g2: all 96 quoted lines are at their line numbers in the three pinned timing files and the LEF (hashes match the manifest; units ns and pF; the headers say 1.08 V 125 C, 1.2 V 25 C, 1.32 V -40 C)
-PASS    1a  sky130A: all 96 quoted lines are at their line numbers in the three pinned timing files and the LEF (hashes match the manifest; units ns and pF; the headers say 1.6 V 100 C, 1.8 V 25 C, 1.95 V -40 C)
-PASS    1a  gf180mcuD: all 96 quoted lines are at their line numbers in the three pinned timing files and the LEF (hashes match the manifest; units ns and pF; the headers say 4.5 V 125 C, 5 V 25 C, 5.5 V -40 C)
+PASS    1a  ihp-sg13g2: all 102 quoted lines are at their line numbers in the three pinned timing files and the LEF (hashes match the manifest; units ns and pF; the headers say 1.08 V 125 C, 1.2 V 25 C, 1.32 V -40 C)
+PASS    1a  sky130A: all 102 quoted lines are at their line numbers in the three pinned timing files and the LEF (hashes match the manifest; units ns and pF; the headers say 1.6 V 100 C, 1.8 V 25 C, 1.95 V -40 C)
+PASS    1a  gf180mcuD: all 102 quoted lines are at their line numbers in the three pinned timing files and the LEF (hashes match the manifest; units ns and pF; the headers say 4.5 V 125 C, 5 V 25 C, 5.5 V -40 C)
 PASS    1b  ihp-sg13g2: 7 worksheets re-added from the quoted numbers (largest difference 2.1e-12 relative); the fixed point closes (H3 86.25162, H4 73.69248 ps against 86.25160, 73.69250); gate delay 96.68170 ps
 PASS    1b  sky130A: 7 worksheets re-added from the quoted numbers (largest difference 5.1e-12 relative); the fixed point closes (H3 127.99101, H4 93.70868 ps against 127.99100, 93.70870); gate delay 137.50584 ps
 PASS    1b  gf180mcuD: 7 worksheets re-added from the quoted numbers (largest difference 1.1e-12 relative); the fixed point closes (H3 636.80351, H4 447.90146 ps against 636.80400, 447.90100); gate delay 436.53582 ps
@@ -18,6 +18,8 @@ PASS    1d  ihp-sg13g2 H5 sg13g2_nand2_1 A cell_fall at 174 ps, 64.8 fF: tool 56
 PASS    1d  ihp-sg13g2 H6 sg13g2_nand2_1 B cell_rise at 250 ps, 50 fF: tool 384.973 ps, hand 384.973 ps (-0.0000 percent, line 0.1)
 PASS    1d  ihp-sg13g2 H7 sg13g2_inv_1 A cell_rise at 174 ps, 108 fF: tool 585.037 ps, hand 585.037 ps (+0.0000 percent, line 0.1)
 PASS    1d  ihp-sg13g2 pin capacitance of sg13g2_inv_1 A: tool 2.7026 fF, file 2.7026 fF (+0.0000 percent, line 0.1)
+PASS    1d  ihp-sg13g2 pin capacitance of sg13g2_nand2_1 A: tool 2.72248 fF, file 2.72248 fF (+0.0000 percent, line 0.1)
+PASS    1d  ihp-sg13g2 pin capacitance of sg13g2_nand2_1 B: tool 2.78739 fF, file 2.78739 fF (+0.0000 percent, line 0.1)
 PASS    1d  sky130A H1 inv_1 A cell_rise at 93.7087 ps, 8.96 fF: tool 141.36 ps, hand 141.36 ps (+0.0000 percent, line 0.1)
 PASS    1d  sky130A H2 inv_1 A cell_fall at 127.991 ps, 8.96 fF: tool 133.652 ps, hand 133.652 ps (-0.0000 percent, line 0.1)
 PASS    1d  sky130A H3 inv_1 A rise_transition at 93.7087 ps, 8.96 fF: tool 127.991 ps, hand 127.991 ps (-0.0000 percent, line 0.1)
@@ -26,6 +28,8 @@ PASS    1d  sky130A H5 nand2_1 A cell_fall at 79.3701 ps, 12.6428 fF: tool 217.5
 PASS    1d  sky130A H6 nand2_1 B cell_rise at 150 ps, 10 fF: tool 209.967 ps, hand 209.967 ps (-0.0000 percent, line 0.1)
 PASS    1d  sky130A H7 inv_1 A cell_rise at 79.3701 ps, 43.7831 fF: tool 429.821 ps, hand 429.821 ps (+0.0000 percent, line 0.1)
 PASS    1d  sky130A pin capacitance of inv_1 A: tool 2.24 fF, file 2.24 fF (+0.0000 percent, line 0.1)
+PASS    1d  sky130A pin capacitance of nand2_1 A: tool 2.316 fF, file 2.316 fF (+0.0000 percent, line 0.1)
+PASS    1d  sky130A pin capacitance of nand2_1 B: tool 2.327 fF, file 2.327 fF (+0.0000 percent, line 0.1)
 PASS    1d  gf180mcuD H1 inv_1 I cell_rise at 447.901 ps, 19.384 fF: tool 505.211 ps, hand 505.211 ps (+0.0000 percent, line 0.1)
 PASS    1d  gf180mcuD H2 inv_1 I cell_fall at 636.804 ps, 19.384 fF: tool 367.861 ps, hand 367.861 ps (-0.0000 percent, line 0.1)
 PASS    1d  gf180mcuD H3 inv_1 I rise_transition at 447.901 ps, 19.384 fF: tool 636.804 ps, hand 636.804 ps (-0.0000 percent, line 0.1)
@@ -34,18 +38,35 @@ PASS    1d  gf180mcuD H5 nand2_1 A1 cell_fall at 560.2 ps, 33.59 fF: tool 708.1 
 PASS    1d  gf180mcuD H6 nand2_1 A2 cell_rise at 400 ps, 12 fF: tool 439.619 ps, hand 439.619 ps (-0.0000 percent, line 0.1)
 PASS    1d  gf180mcuD H7 inv_1 I cell_rise at 560.2 ps, 60.72 fF: tool 1179 ps, hand 1179 ps (-0.0000 percent, line 0.1)
 PASS    1d  gf180mcuD pin capacitance of inv_1 I: tool 4.846 fF, file 4.846 fF (+0.0000 percent, line 0.1)
-PASS    2   ihp-sg13g2 O1: input_net_transition above the axis, 3761.1 (the axis ends at 2507.4): refused by OutsideTableError, the message names the cell, table, axis, value and end
-PASS    2   ihp-sg13g2 O2: input_net_transition below the axis, 9.3 (the axis ends at 18.6): refused by OutsideTableError, the message names the cell, table, axis, value and end
-PASS    2   ihp-sg13g2 O3: total_output_net_capacitance above the axis, 600 (the axis ends at 300): refused by OutsideTableError, the message names the cell, table, axis, value and end
-PASS    2   ihp-sg13g2 O4: total_output_net_capacitance below the axis, 0.5 (the axis ends at 1): refused by OutsideTableError, the message names the cell, table, axis, value and end
-PASS    2   sky130A O1: input_net_transition above the axis, 7500 (the axis ends at 5000): refused by OutsideTableError, the message names the cell, table, axis, value and end
-PASS    2   sky130A O2: input_net_transition below the axis, 5 (the axis ends at 10): refused by OutsideTableError, the message names the cell, table, axis, value and end
-PASS    2   sky130A O3: total_output_net_capacitance above the axis, 819.416 (the axis ends at 409.708): refused by OutsideTableError, the message names the cell, table, axis, value and end
-PASS    2   sky130A O4: total_output_net_capacitance below the axis, 0.25 (the axis ends at 0.5): refused by OutsideTableError, the message names the cell, table, axis, value and end
-PASS    2   gf180mcuD O1: input_net_transition above the axis, 10500 (the axis ends at 7000): refused by OutsideTableError, the message names the cell, table, axis, value and end
-PASS    2   gf180mcuD O2: input_net_transition below the axis, 10 (the axis ends at 20): refused by OutsideTableError, the message names the cell, table, axis, value and end
-PASS    2   gf180mcuD O3: total_output_net_capacitance above the axis, 478.6 (the axis ends at 239.3): refused by OutsideTableError, the message names the cell, table, axis, value and end
-PASS    2   gf180mcuD O4: total_output_net_capacitance below the axis, 0.5 (the axis ends at 1): refused by OutsideTableError, the message names the cell, table, axis, value and end
+PASS    1d  gf180mcuD pin capacitance of nand2_1 A1: tool 4.923 fF, file 4.923 fF (+0.0000 percent, line 0.1)
+PASS    1d  gf180mcuD pin capacitance of nand2_1 A2: tool 4.611 fF, file 4.611 fF (+0.0000 percent, line 0.1)
+PASS    2   ihp-sg13g2: the 8 cases hold each end of each axis, just beyond (1.01 and 0.99 times) and far beyond, at the quoted ends of the axes
+PASS    2   ihp-sg13g2 O1: input_net_transition above the axis, 3761.1 (the axis ends at 2507.4): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   ihp-sg13g2 O2: input_net_transition below the axis, 9.3 (the axis ends at 18.6): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   ihp-sg13g2 O3: total_output_net_capacitance above the axis, 600 (the axis ends at 300): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   ihp-sg13g2 O4: total_output_net_capacitance below the axis, 0.5 (the axis ends at 1): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   ihp-sg13g2 O5: input_net_transition above the axis, 2532.47 (the axis ends at 2507.4): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   ihp-sg13g2 O6: input_net_transition below the axis, 18.414 (the axis ends at 18.6): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   ihp-sg13g2 O7: total_output_net_capacitance above the axis, 303 (the axis ends at 300): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   ihp-sg13g2 O8: total_output_net_capacitance below the axis, 0.99 (the axis ends at 1): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   sky130A: the 8 cases hold each end of each axis, just beyond (1.01 and 0.99 times) and far beyond, at the quoted ends of the axes
+PASS    2   sky130A O1: input_net_transition above the axis, 7500 (the axis ends at 5000): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   sky130A O2: input_net_transition below the axis, 5 (the axis ends at 10): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   sky130A O3: total_output_net_capacitance above the axis, 819.416 (the axis ends at 409.708): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   sky130A O4: total_output_net_capacitance below the axis, 0.25 (the axis ends at 0.5): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   sky130A O5: input_net_transition above the axis, 5050 (the axis ends at 5000): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   sky130A O6: input_net_transition below the axis, 9.9 (the axis ends at 10): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   sky130A O7: total_output_net_capacitance above the axis, 413.805 (the axis ends at 409.708): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   sky130A O8: total_output_net_capacitance below the axis, 0.495 (the axis ends at 0.5): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   gf180mcuD: the 8 cases hold each end of each axis, just beyond (1.01 and 0.99 times) and far beyond, at the quoted ends of the axes
+PASS    2   gf180mcuD O1: input_net_transition above the axis, 10500 (the axis ends at 7000): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   gf180mcuD O2: input_net_transition below the axis, 10 (the axis ends at 20): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   gf180mcuD O3: total_output_net_capacitance above the axis, 478.6 (the axis ends at 239.3): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   gf180mcuD O4: total_output_net_capacitance below the axis, 0.5 (the axis ends at 1): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   gf180mcuD O5: input_net_transition above the axis, 7070 (the axis ends at 7000): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   gf180mcuD O6: input_net_transition below the axis, 19.8 (the axis ends at 20): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   gf180mcuD O7: total_output_net_capacitance above the axis, 241.693 (the axis ends at 239.3): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
+PASS    2   gf180mcuD O8: total_output_net_capacitance below the axis, 0.99 (the axis ends at 1): refused by OutsideTableError, the message names the cell, table, the axis passed (only), its value and its end
 PASS    3a  ihp-sg13g2: cell_rise of sg13g2_inv_1 doubled at the slow corner (7 lines of the file changed): H1 192.893 ps (twice the hand's 192.893: +0.0000%); H7 1170.07 ps (twice the hand's 1170.07: +0.0000%); H2 unchanged +0.0000%; H5 unchanged +0.0000%; H3 unchanged -0.0000%; line 0.1 percent
 PASS    3a  sky130A: cell_rise of inv_1 doubled at the slow corner (7 lines of the file changed): H1 282.72 ps (twice the hand's 282.72: +0.0000%); H7 859.642 ps (twice the hand's 859.642: +0.0000%); H2 unchanged -0.0000%; H5 unchanged +0.0000%; H3 unchanged -0.0000%; line 0.1 percent
 PASS    3a  gf180mcuD: cell_rise of inv_1 doubled at the slow corner (10 lines of the file changed): H1 1010.42 ps (twice the hand's 1010.42: +0.0000%); H7 2358 ps (twice the hand's 2358: -0.0000%); H2 unchanged -0.0000%; H5 unchanged -0.0000%; H3 unchanged -0.0000%; line 0.1 percent
@@ -76,5 +97,6 @@ report  7   gf180mcuD T6 against the tool (T6 recorded no file hashes; no pass l
 report  7   ihp-sg13g2 metal Metal1 against the technology LEF's own text (no pass line): min_width_um 0.16 (LEF line 75: 0.16, +0.00%); thickness_um 0.4 (LEF line 90: 0.4, +0.00%); sheet_resistance_ohm_sq 0.135 (LEF line 93: 0.135, +0.00%)
 report  7   sky130A metal met1 against the technology LEF's own text (no pass line): min_width_um 0.14 (LEF line 107: 0.14, +0.00%); thickness_um 0.35 (LEF line 115: 0.35, +0.00%); sheet_resistance_ohm_sq 0.125 (LEF line 129: 0.125, +0.00%)
 report  7   gf180mcuD metal Metal1 against the technology LEF's own text (no pass line): min_width_um 0.23 (LEF line 89: 0.23, +0.00%); thickness_um 0.54 (LEF line 94: 0.54, +0.00%); sheet_resistance_ohm_sq 0.09 (LEF line 102: 0.09, +0.00%)
-        67 passed, 3 failed, 6 reports with no pass line, in 72 s
+PASS    run the tool's calls and profile commands touched no Python file of the gate's (no module of it, no source or compiled file of it opened, its directory not on the path)
+        89 passed, 3 failed, 6 reports with no pass line, in 53 s
 GATE A: NOT PASSED

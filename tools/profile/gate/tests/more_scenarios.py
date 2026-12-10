@@ -19,6 +19,7 @@ import tempfile
 import types
 
 import more_scenarios_b
+import more_scenarios_c
 
 
 def slurp(path, mode="r"):
@@ -54,12 +55,15 @@ def build(h):
         """(what the check returned, its lines)."""
         g.LINES[:] = []
         buf = io.StringIO()
+        ret, fell = None, None
         with contextlib.redirect_stdout(buf):
-            ret = fn(*args)
-        out = []
-        for raw in buf.getvalue().splitlines():
-            out.append((raw[:7].strip(), raw[8:11].strip(), raw[12:]))
-        return ret, out
+            try:
+                ret = fn(*args)
+            except h.TYPING:
+                raise
+            except Exception as exc:
+                fell = exc
+        return ret, h.lines_of(buf.getvalue(), fell)
 
     def has(lines, name, mark, sub):
         return any(m == mark and n == name and sub in t for m, n, t in lines)
@@ -153,7 +157,7 @@ def build(h):
         real = subprocess.run
 
         def slow(cmd, *a, **k):
-            if "write_profile.py" in str(cmd):
+            if "--profile" in str(cmd):
                 raise subprocess.TimeoutExpired(cmd, 900)
             return real(cmd, *a, **k)
         tool = profile_tool(g, "good")
@@ -423,6 +427,7 @@ def build(h):
             if path.endswith("targets.json"):
                 d = copy.deepcopy(d)
                 d["pass_lines"]["A"]["spice_within_percent_by_kit"] = {"ihp-sg13g2": 20.0}   # a per-kit line, whatever the tree's file has
+                d["pass_lines"]["A"]["spice_report_only"] = ["gf180mcuD"]                     # and a kit with none
             return d
         attrs["read_json"] = read_json
         attrs["write_profiles"] = lambda kits, tool_, work: {k.id: (os.path.join(h.STUBS, "profiles", k.id + ".json"), "") for k in kits}
@@ -454,7 +459,7 @@ def build(h):
             by = {"ihp-sg13g2": 20.0}
             want = {}
             for kid in h.AUTH["kits"]:
-                want[kid] = None if kid in h.AUTH["spice_report_only"] else by.get(kid, t["spice_within_percent"])
+                want[kid] = None if kid == "gf180mcuD" else by.get(kid, t["spice_within_percent"])
             if not (spice_seen == want and any(v is None for v in want.values()) and len(set(v for v in want.values() if v is not None)) > 1):
                 bad.append("SPICE lines %s, wanted %s" % (spice_seen, want))
             try:
@@ -484,13 +489,38 @@ def build(h):
             ("a part run gives a verdict", '    if only != ORDER:', '    if False:'),
             ("an unknown check name does not stop the gate", '        if c not in ORDER:', '        if False:'),
             ("a kit's own SPICE line is not read", 'by_kit.get(k, lines["spice_within_percent"])', 'lines["spice_within_percent"]'),
-            ("a report-only kit gets a SPICE line", '(None if k in auth["spice_report_only"] else by_kit', '(by_kit'),
+            ("a report-only kit gets a SPICE line", '(None if k in report_only else by_kit', '(by_kit'),
             ("a profile the tool wrote is not loaded when 4a is not named", 'loaded[k.id] = profile_mod.load(written[k.id][0])', 'pass'),
     ):
         brk(label, "main_runs_what_is_named", old, new)
     brk("the SPICE lines are taken from the global line only", "main_runs_what_is_named",
-        'spice_lines = {k: (None if k in auth["spice_report_only"] else by_kit.get(k, lines["spice_within_percent"])) for k in auth["kits"]}',
-        'spice_lines = {k: (None if k in auth["spice_report_only"] else lines["spice_within_percent"]) for k in auth["kits"]}')
+        'spice_lines = {k: (None if k in report_only else by_kit.get(k, lines["spice_within_percent"])) for k in kit_ids}',
+        'spice_lines = {k: (None if k in report_only else lines["spice_within_percent"]) for k in kit_ids}')
 
     more_scenarios_b.build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, mini_liberty)
+    more_scenarios_c.build(h, S, B, scenario, brk, patched, runr, has, mini_liberty)
+
+    # A scenario judges: its own failed expectation (AssertionError) is "does not hold", never an exception that the harness would have
+    # to count. These scenarios also judge that the gate does not fall over (a break that makes it fall over, on the very thing the
+    # scenario asks, is seen as a failure to hold). A typing error of a break (SyntaxError, NameError) is never turned into a verdict.
+    falls = {"spice_errors_and_resolution", "worksheet_arithmetic", "own_reader_is_loud", "tool_answers_are_distrusted",
+             "start_and_stop_are_escaped", "outside_cases_are_guarded", "pass_lines_are_read_whole"}
+
+    def judging(fn, falling):
+        def wrapped(g):
+            try:
+                return fn(g)
+            except h.TYPING:
+                raise
+            except AssertionError:
+                return False
+            except Exception:
+                if falling:
+                    return False
+                raise
+        wrapped.__doc__ = fn.__doc__
+        return wrapped
+    for name in list(S):
+        fn, needs_image = S[name]
+        S[name] = (judging(fn, name in falls), needs_image)
     return S, B

@@ -1,0 +1,8 @@
+gate A tests on the final tree, aibox, pinned image: python3 -I -W ignore::ResourceWarning -m unittest discover -s tools/profile/gate/tests -t . -q
+baseline: 50 of 50 scenarios hold on the gate as it is (0 skipped for want of the image)
+baseline: 50 of 50 scenarios hold on the gate as it is
+Ran 7 tests in 967.867s
+OK
+breaks: 275 of 275 caught, each by a scenario that held on the gate as it is (baseline 50 of 50; 0 breaks skipped for want of the image)
+skipped for want of the image: 0 scenarios (in the image none may be skipped; this run is in the image)
+exit 0
