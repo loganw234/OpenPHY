@@ -22,6 +22,9 @@ import sys
 import types
 
 KEYS = ("phase_out_ui", "freq_ppm")
+# The numpy kinds refused, by name (the same string as check.py's; GM7, after the verifier WM6): booleans, complex
+# numbers, times, objects, bytes, text, records and numpy's own strings. The kinds taken are i, u and f.
+REFUSED_KINDS = "bcmMOSUVT"
 
 
 class Refused(Exception):
@@ -71,10 +74,16 @@ def main(argv):
                 if key not in out:
                     shapes[key] = None
                     continue
+                if isinstance(out[key], np.ma.MaskedArray):
+                    raise Refused("the model's '%s' is a masked array; the gate does not judge one (it would read the values the "
+                                  "mask hides)" % key)
                 got = np.asarray(out[key])
-                if got.dtype.kind not in "fiu":       # complex, strings, objects, booleans: refused, never cast (GM6, after WM5)
+                if got.dtype.kind in REFUSED_KINDS:       # never cast (GM6, after WM5; by kind since GM7, after WM6)
                     raise Refused("the model's '%s' is not an array of real numbers (numpy calls it %s); the gate takes "
                                   "no other kind, and casts none" % (key, got.dtype))
+                if got.dtype.kind in "iu" and got.size and (int(got.max()) > 2 ** 53 or int(got.min()) < -2 ** 53):
+                    raise Refused("the model's '%s' holds a whole number past 2^53, which a float cannot hold exactly; the gate "
+                                  "takes none, and rounds none" % key)
                 arr = np.asarray(got, dtype=np.float64)
                 shapes[key] = list(arr.shape)
                 arrays.append(np.ascontiguousarray(arr, dtype="<f8").tobytes())
