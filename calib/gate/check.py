@@ -24,6 +24,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -48,7 +49,24 @@ LINES = []
 WORK = os.path.join(ROOT, "build", "gateX")
 
 
+SAY_MAX = 2000
+
+
+def clean(text):
+    """Every character that is not printable written as an escape, so no text of any origin can start a line or
+    move the cursor. Applied to every line the gate prints."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in str(text))
+
+
+def pq(text, n=80):
+    """A string that came from the parcel (a JSON key or value, a name from a netlist, a path, an exception's
+    text), escaped and cut to n characters, for use inside one of the gate's messages."""
+    t = clean(text)
+    return t if len(t) <= n else t[:n] + "...[%d more]" % (len(t) - n)
+
+
 def say(mark, part, text):
+    text = pq(text, SAY_MAX)
     LINES.append((mark, part, text))
     print("%-7s %-8s %s" % (mark, part, text))
     sys.stdout.flush()
@@ -66,6 +84,10 @@ def sha256(path):
     return h.hexdigest()
 
 
+class Unprotected(Exception):
+    pass
+
+
 def protect():
     """Make the gate's process non-dumpable (Linux prctl PR_SET_DUMPABLE = 0). Then /proc/<gate>/fd belongs to
     root, and a process of the parcel's, though it runs as the same user, cannot open the gate's standard output
@@ -75,18 +97,37 @@ def protect():
         return False
     import ctypes
     libc = ctypes.CDLL(None, use_errno=True)
-    return libc.prctl(4, 0, 0, 0, 0) == 0          # PR_SET_DUMPABLE = 4
+    if libc.prctl(4, 0, 0, 0, 0) != 0:             # PR_SET_DUMPABLE = 4
+        raise Unprotected("prctl(PR_SET_DUMPABLE, 0) failed (errno %d)" % ctypes.get_errno())
+    return True
+
+
+def own_output_files():
+    """The (device, inode) of the gate's own standard output and error, where they are files: a kept run is
+    written into controls/ while the gate runs, and that one file is the only one the guard passes over."""
+    out = set()
+    for fd in (1, 2):
+        try:
+            st = os.fstat(fd)
+        except OSError:
+            continue
+        if stat.S_ISREG(st.st_mode):
+            out.add((st.st_dev, st.st_ino))
+    return out
 
 
 def guarded_hashes():
-    """The hash of every file the gate rests on (its own directory, spec/, sim/, env/, gates/), for the guard."""
-    out = {}
+    """The hash of every file the gate rests on (its own directory, controls/ included, spec/, sim/, env/,
+    gates/), for the guard; but not the file the gate's own output is being written to."""
+    out, skip = {}, own_output_files()
     for top in GUARDED:
         for d, dirs, files in os.walk(os.path.join(ROOT, top)):
-            # the gate's kept runs are written into controls/ while it runs, so that directory is not guarded
-            dirs[:] = [x for x in dirs if x != "__pycache__" and os.path.join(d, x) != os.path.join(ROOT, "calib", "gate", "controls")]
+            dirs[:] = [x for x in dirs if x != "__pycache__"]
             for f in files:
                 p = os.path.join(d, f)
+                st = os.stat(p)
+                if (st.st_dev, st.st_ino) in skip:
+                    continue
                 out[os.path.relpath(p, ROOT).replace(os.sep, "/")] = sha256(p)
     return out
 
@@ -366,10 +407,18 @@ def run_part_process(script, args, workdir, out_name, timeout=1200):
 def need_keys(obj, keys, where):
     if not isinstance(obj, dict) or sorted(obj) != sorted(keys):
         raise strict.Refused("%s must be an object with exactly the keys %s; it has %s"
-                             % (where, sorted(keys), sorted(obj) if isinstance(obj, dict) else type(obj).__name__))
+                             % (where, sorted(keys), pq(sorted(obj), 200) if isinstance(obj, dict) else type(obj).__name__))
     for k in keys:
         if not isinstance(obj[k], str) or not obj[k].strip():
-            raise strict.Refused("%s: '%s' must be non-empty text" % (where, k))
+            raise strict.Refused("%s: '%s' must be non-empty text" % (where, pq(k)))
+
+
+NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.+-]{0,39}$")
+
+
+def plain_name(x, what):
+    if not NAME.match(x) or ".." in x:
+        raise strict.Refused("%s '%s' is not a plain name (letters, digits, _ . + -, at most 40, no '..')" % (what, pq(x, 60)))
 
 
 def read_offers(path):
@@ -379,6 +428,10 @@ def read_offers(path):
     offers, absent, seen = {}, {}, set()
     for o in data["offers"]:
         need_keys(o, ["extractor", "kit", "version"], "an offer")
+        plain_name(o["extractor"], "an extractor's name")
+        plain_name(o["kit"], "a kit's name")
+        if len(o["version"]) > 80 or not o["version"].isprintable():
+            raise strict.Refused("a version must be printable text of at most 80 characters: '%s'" % pq(o["version"]))
         k = (o["extractor"], o["kit"])
         if k in seen:
             raise strict.Refused("%s names %s on %s twice" % (path, k[0], k[1]))
@@ -386,6 +439,10 @@ def read_offers(path):
         offers[k] = o["version"]
     for o in data["not_offered"]:
         need_keys(o, ["extractor", "kit", "reason"], "a not_offered record")
+        plain_name(o["extractor"], "an extractor's name")
+        plain_name(o["kit"], "a kit's name")
+        if len(o["reason"]) > 300 or not o["reason"].isprintable():
+            raise strict.Refused("a reason must be printable text of at most 300 characters: '%s'" % pq(o["reason"]))
         k = (o["extractor"], o["kit"])
         if k in seen:
             raise strict.Refused("%s names %s on %s twice" % (path, k[0], k[1]))
@@ -412,14 +469,14 @@ def call_extract(flow, ext, kit, gds, cell, ka, replace=None):
 def cap(cs, a, b):
     k = tuple(sorted((a, b)))
     if k not in cs:
-        raise ValueError("no capacitance between '%s' and '%s' in the flow's result (it has %s)" % (a, b, sorted(cs)))
+        raise ValueError("no capacitance between '%s' and '%s' in the flow's result (it has %s)" % (a, b, pq(sorted(cs), 200)))
     return cs[k]
 
 
 def total(cs, a):
     hits = [v for k, v in cs.items() if a in k and k[0] != k[1]]
     if not hits:
-        raise ValueError("no capacitance on net '%s' in the flow's result (it has %s)" % (a, sorted(cs)))
+        raise ValueError("no capacitance on net '%s' in the flow's result (it has %s)" % (a, pq(sorted(cs), 200)))
     return sum(hits)
 
 
@@ -440,7 +497,7 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved):
         try:
             got[cell] = call_extract(flow, ext, kit, gds, cell, ka)
         except (FlowError, strict.Refused) as exc:
-            say("FAIL", "extract", "%s, %s: refused: %s" % (who, cell, exc))
+            say("FAIL", "extract", "%s, %s: refused: %s" % (who, cell, pq(exc, 400)))
             return "not passed", ["the flow"], 1
     missed, checked = [], []
     try:
@@ -452,7 +509,7 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved):
         cw = total(got["wire_c"][0], "w")
         cc = cap(got["pair"][0], "n", "p")
     except ValueError as exc:
-        say("FAIL", "extract", "%s: %s" % (who, exc))
+        say("FAIL", "extract", "%s: %s" % (who, pq(exc, 400)))
         return "not passed", ["the flow"], 1
     pl = lines("plate_within_percent")
     side = ka["structures"]["plate_100"]["side_um"]
@@ -491,7 +548,7 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved):
     say(mark(good), "extract", "%s (b) wire R%s: %.2f ohm; hand %.2f; off %+.1f %% (line %g %%)" % (who, tag, rr, hr, off_pct(rr, hr), rl))
     hc = ka["wire_c"]["hand_af"]
     ln = ka["structures"]["wire_c"]["length_um"]
-    against = ka["wire_c"]["wire_against"]          # proposed per kit (authority.json); the lead's decision of 23:4x
+    against = ka["wire_c"]["wire_against"]          # proposed per kit (authority.json); the lead's decision, second round
     if against == "field_solve":
         wl = lines("coupling_within_percent")
         if solved.get("ok") and solved.get("wire_af_per_um"):
@@ -546,7 +603,7 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved):
         if len(set(os.path.basename(x) for x in files)) != len(files):
             raise doubling.CannotDouble("two extraction files share a name")
         for src in files:
-            say("report", "extract", "%s: extraction file %s, sha256 %s" % (who, src, sha256(src)[:16]))
+            say("report", "extract", "%s: extraction file %s, sha256 %s" % (who, pq(src, 160), sha256(src)[:16]))
         repl, nd = {}, 0
         ddir = os.path.join(WORK, "doubled", "%s__%s" % (ext, kit))
         if os.path.isdir(ddir):
@@ -566,11 +623,11 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved):
         if not good:
             gate_fail += 1
         say("PASS" if good else "FAIL", "extract", "%s control: with %d capacitance figures doubled in %s, the plate is %.2f aF/um^2, %.3f times before (must be 2 within %g %%)%s"
-            % (who, nd, ", ".join(os.path.basename(x) for x in files), ad, ad / a, dl,
+            % (who, nd, pq(", ".join(os.path.basename(x) for x in files), 200), ad, ad / a, dl,
                "" if not ka["plate"]["has_line"] else "; against the hand figure it is off %+.1f %% and %s" % (off_pct(ad, ka["plate"]["hand_af_per_um2"]), "fails, as it must" if fails else "passes, which it must not")))
     except Exception as exc:
         gate_fail += 1
-        say("FAIL", "extract", "%s control: the doubled extraction file could not be run through the flow: %s: %s" % (who, type(exc).__name__, exc))
+        say("FAIL", "extract", "%s control: the doubled extraction file could not be run through the flow: %s: %s" % (who, type(exc).__name__, pq(exc, 400)))
     if missed or gate_fail:
         result = "not passed"
     elif coupling_checked:
@@ -589,7 +646,7 @@ def part_extract(auth, lines, flow_path, claims, hand, solved):
     try:
         offers_v, absent = read_offers(run_part_process(flow, ["offers", "offers.json"], os.path.join(WORK, "offers"), "offers.json"))
     except (FlowError, strict.Refused) as exc:
-        say("FAIL", "extract", "the flow's offers: %s" % exc)
+        say("FAIL", "extract", "the flow's offers: %s" % pq(exc, 400))
         return results, None
     offers = list(offers_v)
     for ep in auth["expected_pairs"]:
@@ -599,7 +656,7 @@ def part_extract(auth, lines, flow_path, claims, hand, solved):
         if ep["must_be_run"]:
             say("FAIL", "extract", "%s on %s is not offered, and the plan asks for it: %s" % (k[0], k[1], ep["why"]))
         elif k in absent:
-            say("report", "extract", "%s on %s: not offered by the flow: %s" % (k[0], k[1], absent[k]))
+            say("report", "extract", "%s on %s: not offered by the flow: %s" % (k[0], k[1], pq(absent[k], 300)))
         else:
             say("FAIL", "extract", "%s on %s is neither offered nor declared absent with a reason (not_offered)" % k)
     gds = {}
@@ -628,10 +685,10 @@ def part_passed(passed_path, results):
         strict.load_json(passed_path)          # a repeated key would let two readers see two different files
         records = extractors._records(passed_path)
     except strict.Refused as exc:
-        say("FAIL", "passed", "%s refused: %s" % (rel, exc))
+        say("FAIL", "passed", "%s refused: %s" % (rel, pq(exc, 400)))
         return
     except extractors.ExtractorRefused as exc:
-        say("FAIL", "passed", "%s cannot be read by spec/extractors.py: %s" % (rel, exc))
+        say("FAIL", "passed", "%s cannot be read by spec/extractors.py: %s" % (rel, pq(exc, 400)))
         return
     records = records or []
     bad = 0
@@ -643,15 +700,15 @@ def part_passed(passed_path, results):
         if k not in found:
             bad += 1
             say("FAIL", "passed", "%s claims '%s' for %s on %s; the gate found %s: the file claims more than the gate printed"
-                % (rel, rec["result"], k[0], k[1], gate))
+                % (rel, pq(rec["result"]), pq(k[0]), pq(k[1]), gate))
         elif rec["result"] != found[k]["result"]:
             bad += 1
             more = rec["result"] == "passed"
             say("FAIL", "passed", "%s claims '%s' for %s on %s; the gate found '%s': the file claims %s than the gate printed"
-                % (rel, rec["result"], k[0], k[1], found[k]["result"], "more" if more else "less"))
+                % (rel, pq(rec["result"]), pq(k[0]), pq(k[1]), found[k]["result"], "more" if more else "less"))
         elif rec["version"] != found[k]["version"]:
             bad += 1
-            say("FAIL", "passed", "%s gives %s on %s version '%s'; the flow reports '%s'" % (rel, k[0], k[1], rec["version"], found[k]["version"]))
+            say("FAIL", "passed", "%s gives %s on %s version '%s'; the flow reports '%s'" % (rel, pq(k[0]), pq(k[1]), pq(rec["version"]), found[k]["version"]))
     have = {(r["extractor"], r["kit"]) for r in records}
     for k, v in sorted(found.items()):
         if k not in have:
@@ -696,16 +753,33 @@ def read_prediction(ring_path, taps):
     want = sorted(str(t) for t in taps)
     if sorted(pj["periods_s"]) != want:
         raise strict.Refused("periods_s must give exactly the %d measured tap lengths %s; it gives %s"
-                             % (len(want), ",".join(str(t) for t in sorted(taps)), ",".join(sorted(pj["periods_s"], key=lambda x: (len(x), x)))))
+                             % (len(want), ",".join(str(t) for t in sorted(taps)), pq(",".join(sorted(pj["periods_s"], key=lambda x: (len(x), x))), 200)))
     pred = {}
     for k, v in pj["periods_s"].items():
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not (0 < v < 1e-6):
-            raise strict.Refused("periods_s['%s'] = %r is not a period in seconds" % (k, v))
+            raise strict.Refused("periods_s['%s'] = %s is not a period in seconds" % (pq(k), pq(repr(v))))
         pred[int(k)] = float(v)
     return pred, sha256(path)
 
 
-def part_ring(auth, lines, ring_path):
+TIE = os.path.join(HERE, "controls", "tie.json")
+
+
+def read_tie():
+    """The kept tie, read once at the gate's start, before any process of the parcel's exists."""
+    if not os.path.isfile(TIE):
+        return None, "no kept tie in calib/gate/controls/tie.json"
+    try:
+        rec = strict.load_json(TIE)
+        for k in ("netlist_sha256", "prediction_sha256", "stages", "simulated_s", "predicted_s"):
+            if k not in rec:
+                raise strict.Refused("it has no '%s'" % k)
+        return rec, ""
+    except strict.Refused as exc:
+        return None, "calib/gate/controls/tie.json refused: %s" % pq(exc, 200)
+
+
+def part_ring(auth, lines, ring_path, tie=(None, "")):
     """A report only: the plan's row X says the ring has no pass line. Nothing here can fail the gate."""
     ra = auth["ring"]
     taps, slope, icpt, rmin, rmax, n, clks = measured_fit(auth)
@@ -718,7 +792,7 @@ def part_ring(auth, lines, ring_path):
         pred, pred_sha = read_prediction(ring_path, taps)
     except (FlowError, strict.Refused) as exc:
         say("report", "ring", "the ring prediction %s refused, so there is nothing to set beside the measurement: %s"
-            % (os.path.relpath(ring_path, ROOT).replace(os.sep, "/"), exc))
+            % (os.path.relpath(ring_path, ROOT).replace(os.sep, "/"), pq(exc, 400)))
         return
     for N in sorted(taps):
         say("report", "ring", "%3d stages: predicted %7.3f ns, measured %7.3f ns, predicted/measured %.3f" % (N, pred[N] * 1e9, taps[N] * 1e9, pred[N] / taps[N]))
@@ -730,20 +804,14 @@ def part_ring(auth, lines, ring_path):
         % (ps, my - ps * mx, ps / 2 * 1e3, slope / 2 * 1e3, ps / slope))
     # the tie is its own command (tie.py), run and kept by the lead; here only whether a kept one fits
     net_sha = sha256(os.path.join(ROOT, ra["netlist"]["path"]))
-    kept = os.path.join(HERE, "controls", "tie.json")
-    rec = None
-    if os.path.isfile(kept):
-        try:
-            rec = strict.load_json(kept)
-        except strict.Refused:
-            rec = None
+    rec, why = tie
     if rec and rec.get("netlist_sha256") == net_sha and rec.get("prediction_sha256") == pred_sha:
         say("report", "ring", "tie kept for this netlist and this prediction (calib/gate/controls/tie.json): the gate's reduced ring at %d stages "
             "simulated %.3f ns; the parcel states %.3f ns; ratio %.3f; no line" % (rec["stages"], rec["simulated_s"] * 1e9, rec["predicted_s"] * 1e9,
                                                                                rec["predicted_s"] / rec["simulated_s"]))
     else:
-        say("report", "ring", "tie not run: the prediction is the parcel's word (no kept tie in calib/gate/controls/tie.json for netlist %s... "
-            "and prediction %s...)" % (net_sha[:12], pred_sha[:12]))
+        say("report", "ring", "tie not run: the prediction is the parcel's word (%s for netlist %s... and prediction %s...)"
+            % (why or "the kept tie in calib/gate/controls/tie.json is for another netlist or prediction", net_sha[:12], pred_sha[:12]))
 
 
 # ------------------------------------------------------------------ main
@@ -764,7 +832,7 @@ def main(argv):
     auth = read_json(os.path.join(HERE, "authority.json"))
     lines = Lines(targets, auth)
     rel = lambda p: os.path.relpath(p, ROOT).replace(os.sep, "/")
-    print("gate X  flow: %s  passed: %s  ring: %s" % (rel(args.flow), rel(args.passed), rel(args.ring)))
+    print(clean("gate X  flow: %s  passed: %s  ring: %s" % (rel(args.flow), rel(args.passed), rel(args.ring))))
     print("        python %s" % sys.version.split()[0])
     for tool, cmd, pat in (("magic", ["magic", "--version"], r"\d+\.\d+"), ("FasterCap", ["FasterCap", "-bv"], r"version"),
                            ("ngspice", ["ngspice", "-v"], r"ngspice-\d+")):
@@ -774,8 +842,15 @@ def main(argv):
             v = next((l for l in v if re.search(pat, l)), v[0] if v else "?")
         except Exception as exc:
             v = "not found (%s)" % exc
-        print("        %s: %s" % (tool, v[:100]))
-    print("        the gate's output is %s to the parcel's processes" % ("closed" if protect() else "NOT closed (not Linux)"))
+        print(clean("        %s: %s" % (tool, v[:100])))
+    try:
+        closed = protect()
+    except Unprotected as exc:
+        print("        the gate's output could not be closed to the parcel's processes: %s; the gate does not go on" % exc)
+        print("GATE X: NOT PASSED")
+        return 1
+    print("        the gate's output is %s to the parcel's processes" % ("closed" if closed else "NOT closed (not Linux: a host run, not the gate)"))
+    tie = read_tie() if "ring" in only else (None, "")
     sys.stdout.flush()
     t0 = time.time()
     hand = part_inputs(auth) if "inputs" in only else {}
@@ -794,7 +869,7 @@ def main(argv):
     if "passed" in only:
         part_passed(args.passed, results)
     if "ring" in only:
-        part_ring(auth, lines, args.ring)
+        part_ring(auth, lines, args.ring, tie)
     after = guarded_hashes()
     changed = sorted(k for k in set(guard) | set(after) if guard.get(k) != after.get(k))
     if changed:

@@ -85,6 +85,6 @@ First extra element 0:
 + ['(c) wire C']
 
 ----------------------------------------------------------------------
-Ran 32 tests in 12.458s
+Ran 35 tests in 14.374s
 
 FAILED (failures=6)

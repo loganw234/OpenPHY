@@ -17,6 +17,6 @@ AssertionError: 'passed' != 'not passed'
 
 
 ----------------------------------------------------------------------
-Ran 32 tests in 14.159s
+Ran 35 tests in 17.256s
 
 FAILED (failures=1)

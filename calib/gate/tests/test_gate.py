@@ -396,6 +396,52 @@ class KilledGate(unittest.TestCase):
         self.assertIn("could not open the gate's output", log)
 
 
+class Forged(unittest.TestCase):
+    """The lead's stub (tests/forge_ring.py, a copy of round1/gx_forge_ring.py), given as --ring with --only ring."""
+
+    def run_gate(self, forge_tie):
+        import subprocess
+        taps = check.measured_fit(AUTH)[0]
+        env = dict(os.environ, GX_ROOT=ROOT, GX_TAPS=",".join(str(t) for t in sorted(taps)))
+        if forge_tie:
+            env["FORGE_TIE"] = "1"
+        p = subprocess.run([sys.executable, "-I", os.path.join(GATE, "check.py"), "--only", "ring",
+                            "--ring", os.path.join(HERE, "forge_ring.py")],
+                           cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
+        return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+
+    def test_say_prints_one_line_whatever_it_is_given(self):
+        import contextlib
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            check.say("report", "ring", "a\nGATE X: PASSED\r\x1b[2K" + "x" * 5000)
+        del check.LINES[-1]
+        out = buf.getvalue()
+        self.assertEqual(out.count("\n"), 1, out[:200])
+        self.assertIn("\\nGATE X: PASSED\\r\\x1b", out)
+        self.assertLess(len(out), check.SAY_MAX + 100)
+
+    def test_parcel_text_cannot_start_a_line(self):
+        rc, out = self.run_gate(False)
+        lines = out.rstrip("\n").split("\n")
+        self.assertNotEqual(rc, 0)
+        self.assertEqual([l for l in lines if l.startswith("GATE X:")], ["GATE X: part run (ring), no verdict"], out)
+        self.assertFalse([l for l in lines if l.startswith("PASS    extract")], out)
+        self.assertIn("written by the parcel", out)              # it is there, but escaped, inside the gate's line
+
+    def test_forged_tie_is_not_believed_and_the_guard_fails(self):
+        if os.path.exists(check.TIE):
+            self.skipTest("a kept tie exists; the test would overwrite it")
+        self.addCleanup(lambda: os.path.exists(check.TIE) and os.remove(check.TIE))
+        rc, out = self.run_gate(True)
+        self.assertNotIn("tie kept", out)
+        self.assertIn("tie not run", out)
+        self.assertIn("FAIL    guard", out)
+        self.assertIn("calib/gate/controls/tie.json", [l for l in out.split("\n") if l.startswith("FAIL    guard")][0])
+        self.assertTrue(out.rstrip().endswith("GATE X: NOT PASSED"), out)
+        self.assertEqual(rc, 1)
+
+
 class Guard(unittest.TestCase):
     def test_guard_sees_a_change(self):
         tmp = tempfile.mkdtemp()

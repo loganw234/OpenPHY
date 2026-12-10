@@ -68,6 +68,6 @@ AssertionError: {'wir[47 chars]nt': 20.0, 'field_solve_settled_within_percent[85
    'wire_within_percent': 10.0} : a proposed line differs from the README's: lines are never widened in place
 
 ----------------------------------------------------------------------
-Ran 32 tests in 13.477s
+Ran 35 tests in 16.453s
 
 FAILED (failures=4)

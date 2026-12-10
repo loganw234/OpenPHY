@@ -96,13 +96,13 @@ but not claimed gets the same checks as `report` lines (so Magic on SG13G2 is al
 | (a) control, misread gap | When a plate meets its line, the same comparison against 37.81 (the gap read as 0.96) must miss. | the same | the same |
 | (a) Magic on SG13G2 | Its plate as a ratio to the hand figure, whatever it is. | none, a report | the plan |
 | (b) resistance | `a` to `b` of the 200 um wire, against RPSQ x squares (SG13G2 0.110 from `itf_typ`; sky130A 0.125 from `res_typical__cap_typical.spice`). | 10 % | `resistance_within_percent` |
-| (c) wire | The 100 um wire's capacitance. SG13G2 (the kit's files give permittivities): against the gate's field solve x 100 um, with the LEF's figure beside it as a ratio, no line. sky130A: against the technology LEF's CPERSQDIST x area + EDGECAPACITANCE x perimeter. | SG13G2 10 % (`coupling_within_percent`); sky130A 10 % (`wire_within_percent`) | `wire_against` per kit in `authority.json`, proposed for `spec/budget.py` |
+| (c) wire | The 100 um wire's capacitance. SG13G2 (the kit's files give permittivities): against the gate's field solve x 100 um, with the LEF's figure beside it as a ratio, no line. sky130A: against the technology LEF's CPERSQDIST x area + EDGECAPACITANCE x perimeter. | SG13G2 10 % (`coupling_within_percent`); sky130A 10 % (`wire_within_percent`) | `wire_against` per kit in `authority.json`, proposed for `spec/budget.py`. Holding SG13G2 to the field solve is a departure from the plan's row, made after the result was seen, and the owner's to overrule. |
 | (d) coupling | SG13G2: `p`-`n` against the gate's field solve x 100 um. sky130A: unchecked (no permittivity), so the best result there is `passed, coupling unchecked`. | 10 % | proposed |
 | doubled control | The gate copies each extraction file with its capacitances doubled, hands the copies in through `replace.json`, and re-extracts the two plates. | The plate must move by 2 within 10 %, and on SG13G2 miss (a). | proposed |
 | expected pairs | Magic and KLayout-PEX on both kits: each offered or declared not offered with a reason. Magic on SG13G2 must be offered. | | `authority.json` |
 | passed | `passed.json` read strictly and by `spec/extractors.py`, then held to the gate's findings in both directions: a claim the gate did not find, a result stronger or weaker than found, another version, or a finding with no record, each fail by name. At least one pair must pass. | Exact. | |
 | ring | Below. | | |
-| guard | Every file under `calib/gate`, `spec`, `sim`, `env`, `gates`, hashed before the parcel's first process and after its last. | Unchanged. | |
+| guard | Every file under `calib/gate` (its `controls/` included), `spec`, `sim`, `env`, `gates`, hashed before the parcel's first process and after its last, but the file the gate's own output goes to. | Unchanged. | |
 
 The result of a pair: `passed` when (a) where it has a line, (b), (c) and (d) meet their lines and both controls
 behave; `passed, coupling unchecked` when the same holds but (d) could not be done; else `not passed`, with the
@@ -176,15 +176,32 @@ run on aibox: 30 ns in 55 s of wall, about 33 simulated ns per wall minute, peri
    first refused card, by name (`controls/fail_voice.txt`).
 
 What the gate cannot stop: the parcel's processes run as the same user in the same container, so they can write
-any file in the worktree. The gate's guard fails a run in which a file under `calib/gate` (but its `controls/`,
-where kept runs are written as they happen), `spec`, `sim`, `env` or `gates` changed, and `gates/run` checks this directory's hash; a file outside those (say under `build/`) is not
-guarded, and the gate reads nothing there except the files it named.
+any file in the worktree. So the gate reads everything it rests on before the first process of the parcel's
+exists (the kept tie `controls/tie.json` included: a record written while the parcel ran is never read), and
+its guard hashes every file under `calib/gate` (its `controls/` included), `spec`, `sim`, `env` and `gates`
+before that first process and again after the last, and fails the run if any file changed, appeared or went.
+The one file it passes over is the file its own standard output or error is being written to, where that is a
+file (a kept run written with `> controls/pass.txt`): it is told by its device and inode, from `fstat` on the
+gate's descriptors 1 and 2. `gates/run` checks this directory's hash. A file outside those (say under `build/`)
+is not guarded, and the gate reads nothing there except the files it named. The test `Forged` runs the lead's
+stub (`tests/forge_ring.py`), which writes a tie record for its own prediction: the gate does not believe it
+and the guard fails.
 
 What the parcel prints never reaches the gate's output: every parcel process runs with its standard output and
-error captured to a log the gate never prints or parses. A process could still try to open the gate's own output
-through `/proc/<gate>/fd/1`; the gate closes that at its start by making itself non-dumpable (Linux
-`prctl(PR_SET_DUMPABLE, 0)`, which makes `/proc/<gate>/fd` root's), and says so in its header (`the gate's output
-is closed to the parcel's processes`). A process can still kill the gate; a killed gate prints no verdict and
+error captured to a log the gate never prints or parses. Text of the parcel's that the gate does put in its own
+lines (a JSON key or value, a name from a netlist, a path from `files.json`, a refusal's text) is cut to a
+stated length at the place it enters (`pq`), and every line the gate prints has every character that is not
+printable written as an escape (`clean`, in `say` and the header), so no text of any origin can start a line.
+The same `Forged` test gives a tap name with line breaks and the gate's verdict in it; with the escaping taken
+out the test fails (`controls/breaks/say_unescaped.txt`). An extractor's or kit's name, which the gate also puts
+in paths, must be a plain name (letters, digits, `_ . + -`, at most 40, no `..`); a version at most 80
+printable characters, a reason at most 300.
+
+A process could still try to open the gate's own output through `/proc/<gate>/fd/1`; the gate closes that at its
+start by making itself non-dumpable (Linux `prctl(PR_SET_DUMPABLE, 0)`, which makes `/proc/<gate>/fd` root's),
+and says so in its header (`the gate's output is closed to the parcel's processes`). If `prctl` fails, the gate
+stops there, `GATE X: NOT PASSED`. Off Linux (a host run of the unit tests, never the gate) it prints that it is
+not closed. A process can still kill the gate; a killed gate prints no verdict and
 does not exit 0. The test `KilledGate` runs a stub that prints `GATE X: PASSED` to its own output, tries the
 gate's through `/proc`, and kills its parent: the output holds no verdict and the exit is not 0 (in the image;
 the gate-writer also ran the same stub against a gate without the protection, and there the line got through).

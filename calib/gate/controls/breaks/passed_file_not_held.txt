@@ -16,7 +16,7 @@ Traceback (most recent call last):
   File "/foss/designs/calib/gate/tests/test_gate.py", line 109, in quiet
     return fn(*a, **k)
            ^^^^^^^^^^^
-  File "/foss/designs/calib/gate/check.py", line 647, in part_passed
+  File "/foss/designs/calib/gate/check.py", line 704, in part_passed
     elif rec["result"] != found[k]["result"]:
                           ~~~~~^^^
 KeyError: ('magic', 'ihp-sg13g2')
@@ -33,12 +33,12 @@ Traceback (most recent call last):
   File "/foss/designs/calib/gate/tests/test_gate.py", line 109, in quiet
     return fn(*a, **k)
            ^^^^^^^^^^^
-  File "/foss/designs/calib/gate/check.py", line 647, in part_passed
+  File "/foss/designs/calib/gate/check.py", line 704, in part_passed
     elif rec["result"] != found[k]["result"]:
                           ~~~~~^^^
 KeyError: ('kpex', 'sky130A')
 
 ----------------------------------------------------------------------
-Ran 32 tests in 12.984s
+Ran 35 tests in 17.745s
 
 FAILED (errors=2)

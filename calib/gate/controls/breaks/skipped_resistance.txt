@@ -20,6 +20,6 @@ First extra element 0:
 + ['(b) resistance']
 
 ----------------------------------------------------------------------
-Ran 32 tests in 13.799s
+Ran 35 tests in 15.970s
 
 FAILED (failures=1)

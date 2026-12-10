@@ -70,6 +70,6 @@ report  ring      97 stages: predicted  27.461 ns, measured  27.801 ns, predicte
 report  ring     161 stages: predicted  42.814 ns, measured  42.160 ns, predicted/measured 1.016
 report  ring     predicted fit: T = 0.2399 ns x N + 4.190 ns; 120.0 ps per inverter against the measured 120.0 (ratio 1.000)
 report  ring     tie not run: the prediction is the parcel's word (no kept tie in calib/gate/controls/tie.json for netlist 375a0075825b... and prediction 58475fc3ac0e...)
-PASS    guard    the 43 files under calib/gate, spec, sim, env, gates are as they were before the parcel's processes ran
-        18 passed, 0 failed, 49 reported; in 116 s
+PASS    guard    the 56 files under calib/gate, spec, sim, env, gates are as they were before the parcel's processes ran
+        18 passed, 0 failed, 49 reported; in 114 s
 GATE X: PASSED
