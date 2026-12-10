@@ -161,30 +161,68 @@ MANUAL = [
     ("env/run: the switch answers with an exit code of its own", "env/run", '        return NOT_HERE\n', '        return 0\n'),
     # spec/budget.py and spec/pad.py: the transmit budget and the sampler's line (SB, 2026-12-10). Every raise in the two
     # files is found and removed automatically; these are the figures and conditions that are not a raise.
-    ("spec/budget.py, by hand: the stage's allotment has no value", "spec/budget.py", '"tx_stage_ui_pp": None,', '"tx_stage_ui_pp": 0.03,'),
+    # (second round, 2026-12-10, with the lead's correction the same morning: tx_bounded worked out per rate)
+    ("spec/budget.py, by hand: the plan's 0.100 stands", "spec/budget.py", '"tx_bounded_ui_pp": 0.100,', '"tx_bounded_ui_pp": 0.110,'),
     ("spec/budget.py, by hand: the duty range is 0.020", "spec/budget.py", '"tx_duty_cycle_ui_pp": 0.020,', '"tx_duty_cycle_ui_pp": 0.040,'),
-    ("spec/budget.py, by hand: what 0.100 left is worked from the withdrawn figure", "spec/budget.py", '"value": 0.100,', '"value": 0.150,'),
+    ("spec/budget.py, by hand: the adjacent-edge random figure is 0.5 ps", "spec/budget.py", '"value": 0.5,\n        "standing": "assumed",',
+     '"value": 0.4,\n        "standing": "assumed",'),
+    ("spec/budget.py, by hand: the capture is held to 5 sigma", "spec/budget.py", '"value": 5.0,\n        "standing": "assumed",',
+     '"value": 4.6,\n        "standing": "assumed",'),
     ("spec/budget.py, by hand: the spacing is the rate's own", "spec/budget.py",
      'spacing = {g: by_rate[g]["receiver"]["phase_spacing_ui_pp"]', 'spacing = {g: by_rate[5.0]["receiver"]["phase_spacing_ui_pp"]'),
     ("spec/budget.py, by hand: the edge band counts the duty range", "spec/budget.py",
      'band = {g: spacing[g] + duty for g in TX_RATES_GBPS}', 'band = {g: spacing[g] for g in TX_RATES_GBPS}'),
+    ("spec/budget.py, by hand: the pulse's random part is in UI at the rate", "spec/budget.py",
+     'return ASSUMED["pulse_capture_sigmas"]["value"] * adjacent_ps * g / 1000.0', 'return ASSUMED["pulse_capture_sigmas"]["value"] * adjacent_ps * 5.0 / 1000.0'),
+    ("spec/budget.py, by hand: the eye leaves its random part", "spec/budget.py",
+     'leaves["%s\'s eye width" % proto] = 1.0 - lim["eye_width_min_ui"] - tx_random_at_ber', 'leaves["%s\'s eye width" % proto] = 1.0 - lim["eye_width_min_ui"]'),
+    ("spec/budget.py, by hand: the deterministic-jitter limit is among what binds", "spec/budget.py",
+     'leaves["%s\'s deterministic jitter" % proto] = lim["deterministic_jitter_max_ui"]', 'pass'),
+    ("spec/budget.py, by hand: the smallest pulse leaves its random part", "spec/budget.py",
+     'leaves["%s\'s smallest pulse" % proto] = 1.0 - lim["smallest_pulse_min_ui"] - pulse_random_ui(g, adjacent_ps)',
+     'leaves["%s\'s smallest pulse" % proto] = 1.0 - lim["smallest_pulse_min_ui"]'),
+    ("spec/budget.py, by hand: the smallest of what is left binds", "spec/budget.py",
+     'binds = min(sorted(leaves), key=lambda k: leaves[k])', 'binds = max(sorted(leaves), key=lambda k: leaves[k])'),
+    ("spec/budget.py, by hand: the sensitivity uses the figure asked", "spec/budget.py",
+     'bounded_by_rate(g, tx_random_at_ber, ps)[0]', 'bounded_by_rate(g, tx_random_at_ber)[0]'),
+    ("spec/budget.py, by hand: the stage's share is what tx_bounded leaves after the band", "spec/budget.py",
+     'stage[g] = tx_bounded[g] - band[g]', 'stage[g] = tx_bounded[g] - spacing[g]'),
     ("spec/budget.py, by hand: each case's loss is at its own capacitance", "spec/budget.py",
      'loss = pad.pad_loss_ui(g, db, c, l_nh, r_ohm)', 'loss = pad.pad_loss_ui(g, db, caps[-1], l_nh, r_ohm)'),
-    ("spec/budget.py, by hand: the line takes off the pad's loss", "spec/budget.py",
-     'sim = 1.0 - loss - band[g] - (stage or 0.0)', 'sim = 1.0 - band[g] - (stage or 0.0)'),
-    ("spec/budget.py, by hand: the line takes off the stage", "spec/budget.py",
-     'sim = 1.0 - loss - band[g] - (stage or 0.0)', 'sim = 1.0 - loss - band[g]'),
+    ("spec/budget.py, by hand: the simulated line takes off the pad's loss", "spec/budget.py",
+     'sim = 1.0 - loss - tx_bounded[g]', 'sim = 1.0 - tx_bounded[g]'),
+    ("spec/budget.py, by hand: the simulated line takes off the rate's tx_bounded", "spec/budget.py",
+     'sim = 1.0 - loss - tx_bounded[g]', 'sim = 1.0 - loss - ALLOT["tx_bounded_ui_pp"]'),
     ("spec/budget.py, by hand: the width at the error ratio takes off the random part", "spec/budget.py",
-     'at_ber = sim - tx_random_at_ber', 'at_ber = sim'),
-    ("spec/budget.py, by hand: the stage is below 1 UI", "spec/budget.py", 'not 0 <= stage < 1)', 'not 0 <= stage)'),
-    ("spec/budget.py, by hand: the lines stay absent while the stage has no value", "spec/budget.py",
-     'if stage is None:\n        block["absent_lines"]', 'if False:\n        block["absent_lines"]'),
-    ("spec/budget.py, by hand: a protocol's limit is a floor", "spec/budget.py",
-     'if lim is not None and at_ber < lim["value"]:', 'if lim is not None and at_ber > lim["value"]:'),
-    ("spec/budget.py, by hand: every protocol at the rate is held", "spec/budget.py",
-     'for proto in protos_at.get(g, []):', 'for proto in protos_at.get(g, [])[:1]:'),
+     'eye_at_ber[g] = 1.0 - tx_bounded[g] - tx_random_at_ber', 'eye_at_ber[g] = 1.0 - tx_bounded[g]'),
+    ("spec/budget.py, by hand: the eye with the pad's loss is reported at the error ratio", "spec/budget.py",
+     'with_pad.setdefault(g, []).append(sim - tx_random_at_ber)', 'with_pad.setdefault(g, []).append(sim)'),
+    ("spec/budget.py, by hand: every rate's limits are checked", "spec/budget.py",
+     'for key, e in sorted(PROTOCOL_TX_LIMITS[proto].items()):', 'for key, e in sorted(PROTOCOL_TX_LIMITS[proto].items())[1:]:'),
+    ("spec/budget.py, by hand: the eye limit is a floor", "spec/budget.py",
+     'if eye_at_ber[g] < v - PULSE_TOLERANCE_UI:', 'if eye_at_ber[g] > v:'),
+    ("spec/budget.py, by hand: the deterministic-jitter limit is a ceiling", "spec/budget.py",
+     'if tx_bounded[g] > v + PULSE_TOLERANCE_UI:', 'if tx_bounded[g] < v:'),
+    ("spec/budget.py, by hand: the smallest-pulse check counts the pulse's random part", "spec/budget.py",
+     'ours = 1.0 - tx_bounded[g] - rnd', 'ours = 1.0 - tx_bounded[g]'),
+    ("spec/budget.py, by hand: the smallest pulse is allowed the float's tolerance", "spec/budget.py",
+     'if ours < v - PULSE_TOLERANCE_UI:', 'if ours < v:'),
+    ("spec/budget.py, by hand: the smallest pulse is allowed no more than the tolerance", "spec/budget.py",
+     'if ours < v - PULSE_TOLERANCE_UI:', 'if ours < v - 10 * PULSE_TOLERANCE_UI:'),
+    ("spec/budget.py, by hand: 'nothing to spare' only when equal within the tolerance", "spec/budget.py",
+     'exact = abs(ours - v) <= PULSE_TOLERANCE_UI', 'exact = True'),
+    ("spec/budget.py, by hand: what the shift's exclusion rests on is the entry's own", "spec/budget.py",
+     'if e["deemphasis_shift_left_out"] == "read" else', 'if True else'),
+    ("spec/budget.py, by hand: a shift read to be left out carries its standing", "spec/budget.py",
+     'if (e["deemphasis_shift_left_out"] == "read") != ("deemphasis_shift_standing" in e):', 'if False:'),
+    ("spec/budget.py, by hand: the de-emphasis tolerance is the figure read", "spec/budget.py",
+     '"deemphasis_tolerance_db": READ["pcie_5g_deemphasis_tolerance_db"]["value"],', '"deemphasis_tolerance_db": 0.25,'),
+    ("spec/budget.py, by hand: the words carry the pad's loss measured with no de-emphasis", "spec/budget.py",
+     'max(zero_db), bind_words', '0.0, bind_words'),
     ("spec/budget.py, by hand: the own-link report counts the receiver", "spec/budget.py",
-     'used = tx_bounded + by_rate[g]["receiver"]["bounded_total_ui"] + random_total', 'used = tx_bounded + random_total'),
+     'used = loss + tx_bounded[g] + by_rate[g]["receiver"]["bounded_total_ui"] + random_total', 'used = loss + tx_bounded[g] + random_total'),
+    ("spec/budget.py, by hand: the own-link report counts the pad's loss", "spec/budget.py",
+     '"transmit_bounded_ui": r(loss + tx_bounded[g]),', '"transmit_bounded_ui": r(tx_bounded[g]),'),
     ("spec/budget.py, by hand: the metastability line takes the difference of the two Qs", "spec/budget.py",
      'final_input = half_input - (q_meta - q) * ALLOT', 'final_input = half_input - q_meta * ALLOT'),
     ("spec/budget.py, by hand: the metastability line takes the noise scale allotted", "spec/budget.py",
@@ -424,7 +462,19 @@ def summarize(code, out):
     return "%s [%s]" % (first[0] if first else "", "; ".join(tail))
 
 
+RUN_FLAGS = {"--tests": 1, "--workers": 1, "--only": 1, "--out": 1, "--timeout": 1, "--weaken": 1, "--file": 1,
+             "--survivors-of": 1, "--prior": 1, "--with-gates-run": 0}
+
+
 def cmd_run(argv):
+    # SB, 2026-12-10: an argument this does not know (a 'run --help') used to start a full run, gates/run's long
+    # tests included. Now anything unknown is refused, and a run that would start gates/run's tests must say so.
+    i = 0
+    while i < len(argv):
+        if argv[i] not in RUN_FLAGS:
+            print("mutate.py run: '%s' is not an argument it knows (%s); nothing was started" % (argv[i], sorted(RUN_FLAGS)))
+            return 2
+        i += 1 + RUN_FLAGS[argv[i]]
     which = argv[argv.index("--tests") + 1] if "--tests" in argv else "existing"
     workers = int(argv[argv.index("--workers") + 1]) if "--workers" in argv else 3
     only = argv[argv.index("--only") + 1] if "--only" in argv else None
@@ -445,6 +495,12 @@ def cmd_run(argv):
         muts = [m for m in muts if m["id"] in survivors]
     not_applied = [m for m in muts if m["text"] is None]
     muts = [m for m in muts if m["text"] is not None]
+    files = [f for f in FILES if any(m["file"] == f for m in muts)]
+    print("this run starts, for %d removals in %s, only the test modules %s" % (
+        len(muts), files, sorted(set(x for f in files for x in TEST_FILES[f] + NEW_FILES[f]))), flush=True)
+    if "gates/run" in files and "--with-gates-run" not in argv:
+        print("mutate.py run: this run would start gates/run's tests; give --with-gates-run to mean it. Nothing was started")
+        return 2
     base = tempfile.mkdtemp(prefix="openphy-mut-")
     lock = threading.Lock()
     results = []
