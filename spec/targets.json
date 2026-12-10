@@ -3,7 +3,7 @@
   "allotments": {
     "clock_random_ui_rms": 0.008,
     "loop_dither_ui_pp": 0.02,
-    "note": "Every figure here is the lead's proposal. None is measured. Parcels M, F1, F2, F3 and F4 each report what they reach against their line, and a change here is a seam commit. tx_bounded_ui_pp is the plan's 0.100, the transmitter's whole bounded allotment for our own link: the edge band plus the output stage's data-dependent closure, which is worked out in pass_lines.F3. tx_stage_uncorrelated_ui_pp is the stage's jitter that is not data-dependent; its figure is SB's placeholder, the lead's to set, and the protocol limits give its line in pass_lines.F3.",
+    "note": "Every figure here is the lead's proposal. None is measured. Parcels M, F1, F2, F3 and F4 each report what they reach against their line, and a change here is a seam commit. tx_bounded_ui_pp is the plan's 0.100, the transmitter's whole bounded allotment for our own link: the edge band plus the output stage's data-dependent closure, which is worked out in pass_lines.F3. tx_stage_uncorrelated_ui_pp is the stage's jitter that is not data-dependent, the lead's figure (fourth round); the protocol limits give its line in pass_lines.F3. The transmitter's bounded parts add to 0.110 UI (0.100 + 0.010), which the own-link report counts whole; the simulated eye is held to the 0.100.",
     "phase_spacing_ring_turn_pp": 0.0075,
     "phase_spacing_rotator_ui_pp": 0.02,
     "rotator_nonlinearity_turn_pp": 0.0075,
@@ -45,7 +45,7 @@
     },
     "incoming_where_unread_ui": {
       "value": 0.52,
-      "why": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye has now been read (receive_side_report) but is not applied: it would change the receive lines at 2.5 and 5 Gb/s, which waits for the lead (the third round's decision 9)."
+      "why": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye is applied at 2.5 and 5 Gb/s, per protocol (the lead's decision A1 of the fourth round)."
     },
     "interpolator_load_in_ring_stage_inputs": {
       "range": [
@@ -67,6 +67,19 @@
       "value": 0.5,
       "what": "The RMS of the random part of one lone pulse's width: the edge that opens a bit against the edge that closes it. The same in ps at both rates (0.0025 UI at 5 Gb/s, 0.00125 at 2.5).",
       "why": "the lead's estimate, nothing measured: a ring near 1.25 GHz with a phase noise near -95 dBc/Hz at 1 MHz gathers about 0.2 ps over 200 ps, and two clock paths of a few gates add a few tenths each; the absolute allotment (tx_random_ui_rms) is mostly slow and common to neighbouring edges. Parcel F1 is to measure it."
+    },
+    "tx_stage_supply_tone": {
+      "standing": "assumed",
+      "value": {
+        "and_half_the_bit_rate": true,
+        "mhz": [
+          1.0,
+          10.0,
+          100.0
+        ],
+        "supply_share_pp": 0.02
+      },
+      "why": "the lead's stimulus (fourth round, B4): a tone on the output stage's supply of 2 percent of that supply peak to peak, at each of 1, 10 and 100 MHz and at half the bit rate, the worst taken; no neighbouring lane in the first version (one lane), so the line then holds nothing about crosstalk"
     }
   },
   "channel": {
@@ -92,13 +105,40 @@
     "q": 7.0345,
     "rotator_bits": 8
   },
+  "limits_of_this_budget": {
+    "about": "What this budget cannot show (written by SB in the fourth round before the file's own words were read, then compared with them; tests hold each sentence). Each is an assumption, an inference from a silent text, a thing no gate holds, or a thing that would change the answer.",
+    "adjacent_edge_unmeasured": "The random jitter between neighbouring edges (0.5 ps) is assumed; nobody has measured it.",
+    "allotments_unmeasured": "Every allotment is a proposal; nothing behind any of them is measured.",
+    "behavioural_clock_and_package": "Whether a behavioural clock recovery or a behavioural package is applied to the eye at the pins at 2.5 and 5.0 GT/s is not stated.",
+    "channel_isi": "No channel or test-channel intersymbol interference is in the receive sums; it must fit in left_ui.",
+    "channel_minimum": "Reading Table 8-15's '<' as a minimum is an inference.",
+    "crosstalk_not_held": "One lane in the first version: no line holds crosstalk from a neighbouring lane.",
+    "de_emphasis_shift": "That the de-emphasis's shift is data-dependent jitter is an inference; if it is wrong the transmitter fails three of the four limits at 5 Gb/s.",
+    "edge_band_conservative": "The clock edge band is counted wholly as not data-dependent; that is conservative, and the part of it that is not static has no figure of its own.",
+    "gaussian_tails": "Every random part is taken as Gaussian to 1e-12 (Q = 7.03); a tail that is not Gaussian is not seen.",
+    "generator_de_emphasis": "The stress generator's de-emphasis at 2.5 GT/s is not given.",
+    "loop_unknown": "Our loop's order and real bandwidth, and a far end's jitter spectrum, are unknown; tracking is one allotment.",
+    "pad_model": "The pad's loss is an ideal source into an assumed bond and termination; no extracted pad is in it.",
+    "pins_or_pad": "Whether PCI Express's transmit figures are at the pins or the die pad is not chosen.",
+    "return_loss": "Return loss has no figure in the budget.",
+    "separate_clock": "Common clock only: the separate-reference-clock limits are read and not held.",
+    "ssc_residual": "Whether the 75 ps residual at 33 kHz is inside the stressed eye is not stated.",
+    "standing": "computed",
+    "stressed_eye_5g": "What the 5.0 GT/s stressed eye's width holds (error ratio, random jitter inside, the clock) is not stated; the receive line at 5 Gb/s rests on an inference.",
+    "test_duration": "No duration or bit count for PCI Express's receiver test was found.",
+    "unread_protocols": "DisplayPort and 1000BASE-X receivers are unread; SATA's 0.52 stands in.",
+    "usb_far_end": "USB's normative figures at the connector and the far end cannot be checked by this budget alone."
+  },
   "loop_bandwidth_question": {
-    "about": "A question answered, deciding nothing (the lead's decision 10 of the third round). The specification measures a transmitter's jitter through a behavioural clock recovery, first order in the common-clock case, whose error is a high-pass of corner fc (1.5 MHz at 2.5 GT/s, 5.0 MHz at 5.0 GT/s): a tone at f is counted at weight f / sqrt(f^2 + fc^2). Our receiver's loop, taken as first order at gate M's figure of about 2 MHz (the lead's word; the receive budget itself states no bandwidth, it allots tracking_ui_peak), leaves a tone at weight f / sqrt(f^2 + fl^2). Where fl < fc (5.0 GT/s) a compliant far end's jitter below fc is counted by the limits at less than our loop leaves of it: a tone well below both corners reaches us up to fc / fl = 2.5 times as large as the limits count it. Where fl > fc (2.5 GT/s) our loop tracks more than the reference does and nothing is uncounted. Not known: the far end's jitter spectrum (so no figure in UI), our loop's order and real bandwidth, the transmitter PLL's and reference clock's share in it. The receiver's own test applies a 33 kHz tone and random jitter whose band starts between 1.5 and 10 MHz (Table 8-10), so its stimulus does not probe 2 to 5 MHz either.",
+    "about": "A question answered, deciding nothing (the lead's decision 10 of the third round; corrected by B5 of the fourth). The specification measures a transmitter's jitter through a behavioural clock recovery, first order in the common-clock case, whose error is a high-pass of corner fc (1.5 MHz at 2.5 GT/s, 5.0 MHz at 5.0 GT/s): a tone at f is counted at weight f / sqrt(f^2 + fc^2). Our receiver's loop, taken as first order at gate M's figure of about 2 MHz (the lead's word; the receive budget itself states no bandwidth, it allots tracking_ui_peak), leaves a tone at weight f / sqrt(f^2 + fl^2). Where fl < fc (5.0 GT/s) a compliant far end's jitter below fc is counted by the limits at less than our loop leaves of it: a tone well below both corners reaches us up to fc / fl = 2.5 times as large as the limits count it. A tone is deterministic, so the deterministic limit (0.15 UI at 5.0 GT/s), not the total, bounds it: a far end whose whole deterministic allowance is a 2 MHz tone reaches us at 0.15 / 0.3714 x 0.7071 = 0.286 UI, and the bound approaches 0.15 x 2.5 = 0.375 UI as the tone's frequency falls (by_rate). Where fl > fc (2.5 GT/s) our loop tracks more than the reference does and nothing is uncounted. Not known: the far end's jitter spectrum (so no figure in UI), our loop's order and real bandwidth, the transmitter PLL's and reference clock's share in it. The receiver's own test applies a 33 kHz tone and random jitter whose band may start anywhere from 1.5 to 10 MHz (Table 8-10 note 6), so its stimulus need not probe 2 to 5 MHz.",
     "by_rate": {
       "2.5": {
+        "deterministic_limit_ui": 0.25,
         "largest_ratio": 1.0,
         "our_loop_mhz": 2.0,
         "spec_corner_mhz": 1.5,
+        "tone_at_2_mhz_reaches_us_ui": 0.221,
+        "tone_bound_as_f_falls_ui": 0.25,
         "tones": {
           "0.1 MHz": {
             "our_loop_weight": 0.0499,
@@ -133,9 +173,12 @@
         }
       },
       "5": {
+        "deterministic_limit_ui": 0.15,
         "largest_ratio": 2.5,
         "our_loop_mhz": 2.0,
         "spec_corner_mhz": 5.0,
+        "tone_at_2_mhz_reaches_us_ui": 0.2856,
+        "tone_bound_as_f_falls_ui": 0.375,
         "tones": {
           "0.1 MHz": {
             "our_loop_weight": 0.0499,
@@ -198,29 +241,21 @@
   "own_link_report": {
     "2.5": {
       "case": "6.0 dB, 1.016 pF",
-      "left_ui": 0.4808,
+      "left_ui": 0.4708,
       "random_total_ui_at_ber": 0.199,
       "receiver_bounded_ui": 0.1978,
-      "transmit_bounded_ui": 0.1224,
-      "used_ui": 0.5192,
-      "with_stage_uncorrelated": {
-        "left_ui": 0.4708,
-        "used_ui": 0.5292
-      }
+      "transmit_bounded_ui": 0.1324,
+      "used_ui": 0.5292
     },
     "5": {
       "case": "6.0 dB, 1.016 pF",
-      "left_ui": 0.4207,
+      "left_ui": 0.4107,
       "random_total_ui_at_ber": 0.199,
       "receiver_bounded_ui": 0.2356,
-      "transmit_bounded_ui": 0.1447,
-      "used_ui": 0.5793,
-      "with_stage_uncorrelated": {
-        "left_ui": 0.4107,
-        "used_ui": 0.5893
-      }
+      "transmit_bounded_ui": 0.1547,
+      "used_ui": 0.5893
     },
-    "about": "A report with no line (the lead's decision 5 of 2026-12-10): our own transmitter, at the case of the largest pad loss, straight into our own receiver with no channel, closed as the receive budget closes (bounded parts added, random parts in root-sum-square at the error ratio). The de-emphasis's shift through the pad is counted here: our receiver sees it. The transmitter's bounded part is the plan's 0.100 (its whole bounded allotment for our own link, the lead's decision 3 of the third round) plus the pad's loss; with_stage_uncorrelated adds the stage's allotment of jitter that is not data-dependent on top, as the plan's 0.100 does not hold it.",
+    "about": "A report with no line (the lead's decision 5 of 2026-12-10): our own transmitter, at the case of the largest pad loss, straight into our own receiver with no channel, closed as the receive budget closes (bounded parts added, random parts in root-sum-square at the error ratio). The de-emphasis's shift through the pad is counted here: our receiver sees it. The transmitter's bounded part is the plan's 0.100 (its whole bounded allotment for our own link, the lead's decision 3 of the third round) plus the stage's 0.010 of jitter that is not data-dependent (0.110 UI in all, the lead's B7 of the fourth round) plus the pad's loss. Moved in the third round: 0.5668 to 0.5793 used at 5 Gb/s, as the plan's 0.100 replaced 0.0875; moved again in the fourth by the 0.010.",
     "standing": "computed"
   },
   "pad_model": {
@@ -316,12 +351,36 @@
         "phase_spacing_ps_pp_at_ghz": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
         "phase_spacing_turn_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
         "reported_lines_ghz": "as schematic_line_ghz; reported, no pass",
+        "ring_adjacent_edge_random_ps_rms_line": "computed: (half the pulse-width total limit in UI - edge band - the stage's uncorrelated allotment) / Q(1e-12), by the lead's decision 4 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round; moved to F1 and its measurement stated (band and cycle count assumed) by the lead's decision B4 of 2026-12-10, fourth round (brief-SB4.md; the owner's to overrule), made after the verifier VSB3 checked the third round and the readers RP2, VRP2 and VRP2b read the stressed eye; leans on the inference that the de-emphasis's shift is data-dependent (protocol_tx_limits.data_dependent_inference, standing assumed)",
+        "ring_adjacent_edge_report": "computed, reported: the line, the assumed figure and the value at which nothing is left for the stage, by the lead's decision 4 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round; leans on the inference that the de-emphasis's shift is data-dependent (protocol_tx_limits.data_dependent_inference, standing assumed)",
         "schematic_line_ghz": "computed from one chip's ratio of silicon to simulation, read once (FINDINGS 38; see 'margin_d13')"
+      },
+      "ring_adjacent_edge_note": "For the ring's gate (F1), at 5 Gb/s: the largest RMS random jitter between neighbouring edges the pulse-width total limit allows with the edge band fully used and the stage's uncorrelated part at its allotment. Measured as the RMS of the difference between neighbouring edges' displacements (edges one bit apart, at the output of the 4-to-1 stage's clocks), from a transient noise run or a noise analysis over 10 kHz to 2.5 GHz, over at least 1e5 cycles (both assumed, the lead's to set). Reported beside it: the value at which nothing is left for the stage (0.853 ps RMS at 5 Gb/s), and the 0.5 ps assumed until F1 measures it.",
+      "ring_adjacent_edge_random_ps_rms_line": {
+        "5": 0.569
+      },
+      "ring_adjacent_edge_report": {
+        "5": {
+          "assumed_ps_rms": 0.5,
+          "line_ps_rms": 0.569,
+          "line_ui_rms": 0.00284,
+          "nothing_left_for_the_stage_ps_rms": 0.853,
+          "set_by": "PCI Express's pulse-width total"
+        }
       },
       "schematic_line_ghz": 1.919
     },
     "F2": {
       "about": "F2's lines.",
+      "common_mode_tone_line": {
+        "differential_eye_mv_pp": {
+          "2.5": 175.0,
+          "5": 100.0
+        },
+        "tone_mhz": 120.0,
+        "tone_mv_pp": 150.0
+      },
+      "common_mode_tone_note": "The sampler meets its lines (smallest_input_mv_pp, the resolve time, the offset and the metastability line) with this tone on its inputs' common mode, at the stressed eye's differential height of the rate (175 mVpp at 2.5 Gb/s, 100 mVpp at 5 Gb/s). PCI Express turns the tone on for the receiver's test after the eye is calibrated, so it is beside the eye, not inside it.",
       "edge_sampler_note": "The edge sampler gets no metastability line: a late edge decision is a stale vote, not a bit error. Its rate is a report handed to the loop's model (M).",
       "input_passes_ghz": 3.0,
       "metastability_error_ratio": 1e-13,
@@ -332,6 +391,7 @@
       "resolve_note": "half a lane clock period at 1.5 GHz",
       "resolve_within_ps": 333.3,
       "rests_on": {
+        "common_mode_tone_line": "read, confirmed: PCI Express Base Specification, Revision 6.0, Table 8-10 note 8 (page 1380), on the width and height rows at every rate; a line by the lead's decision A5 of 2026-12-10, fourth round (brief-SB4.md; the owner's to overrule), made after the verifier VSB3 checked the third round and the readers RP2, VRP2 and VRP2b read the stressed eye. The gate's writer must apply a 150 mVpp sinusoid at 120 MHz to both inputs together (common mode), with the differential input at the rate's stressed-eye height, and show every F2 line met with it on; the tone's phase against the sampling clock swept or argued worst",
         "input_passes_ghz": "the plan's row for this parcel",
         "metastability_error_ratio": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it: a tenth of the bit error ratio",
         "metastability_final_input_max_mv": "computed from metastability_error_ratio, the contract of smallest_input_mv_pp and the allotted noise scale sampler_input_noise_mv_rms_max (the lead's assumption, set large on purpose; the link model owes a bound on it); the conversion is the lead's decision 7 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
@@ -352,6 +412,37 @@
       "applied_phase_spacing_ui_pp": {
         "2.5": 0.035,
         "5": 0.05
+      },
+      "band_static_part_report": {
+        "2.5": {
+          "uncorrelated_deterministic_max_ps": {
+            "line_ui": 0.25,
+            "ours_ui": 0.01
+          },
+          "uncorrelated_total_max_ps": {
+            "line_ui": 0.25,
+            "ours_ui": 0.1507
+          }
+        },
+        "5": {
+          "pulse_width_deterministic_max_ps": {
+            "line_ui": 0.2,
+            "ours_ui": 0.02
+          },
+          "pulse_width_total_max_ps": {
+            "line_ui": 0.9,
+            "ours_ui": 0.9724
+          },
+          "uncorrelated_deterministic_max_ps": {
+            "line_ui": 0.15,
+            "ours_ui": 0.01
+          },
+          "uncorrelated_total_max_ps": {
+            "line_ui": 0.25,
+            "ours_ui": 0.1507
+          }
+        },
+        "note": "A report relied on by nothing (the lead's B3). The clock edge band is counted wholly as not data-dependent. A static phase-spacing or duty error repeats with the 40-UI compliance pattern (40 is a multiple of the four phases), so the specification's method would take it out with the data-dependent part: the count is conservative. Here each check with the band's static part left out (u = the stage's allotment alone). What of the band is not static, and would stay: its movement during a capture with supply noise and temperature; the budget gives it no figure of its own, and holds it inside the band."
       },
       "capacitance_pf": [
         0.484,
@@ -412,82 +503,277 @@
         }
       },
       "eye_width_note": "A simulation shows only the bounded part, and it includes the de-emphasis's shift of the crossings through the pad. So for each case the line is 1 UI less the ideal source's loss to the pad network (spec/pad.py, solved exactly) less the plan's 0.100 (edge band plus the stage's data-dependent closure).",
+      "eye_with_shift_counted_head": "IF THE INFERENCE IS WRONG (if the de-emphasis's shift is not data-dependent jitter), the transmitter fails pulse_width_deterministic_max_ps at 5 Gb/s in 7 of 8 cases; pulse_width_total_max_ps at 5 Gb/s in 8 of 8 cases; uncorrelated_total_max_ps at 5 Gb/s in 4 of 8 cases.",
       "eye_with_shift_counted_report": {
         "2.5": {
+          "case_count": 4,
           "cases": {
             "3.5 dB, 0.484 pF": {
               "eye_at_ber_with_shift_ui": 0.7856,
               "pad_loss_ui": 0.0087,
-              "uncorrelated_total_with_shift_ui": 0.2144
+              "uncorrelated_deterministic_max_ps": {
+                "line_ui": 0.25,
+                "met": true,
+                "ours_ui": 0.0737
+              },
+              "uncorrelated_total_max_ps": {
+                "line_ui": 0.25,
+                "met": true,
+                "ours_ui": 0.2144
+              }
             },
             "3.5 dB, 1.016 pF": {
               "eye_at_ber_with_shift_ui": 0.7807,
               "pad_loss_ui": 0.0136,
-              "uncorrelated_total_with_shift_ui": 0.2193
+              "uncorrelated_deterministic_max_ps": {
+                "line_ui": 0.25,
+                "met": true,
+                "ours_ui": 0.0786
+              },
+              "uncorrelated_total_max_ps": {
+                "line_ui": 0.25,
+                "met": true,
+                "ours_ui": 0.2193
+              }
             },
             "4.5 dB, 0.484 pF": {
               "eye_at_ber_with_shift_ui": 0.7833,
               "pad_loss_ui": 0.011,
-              "uncorrelated_total_with_shift_ui": 0.2167
+              "uncorrelated_deterministic_max_ps": {
+                "line_ui": 0.25,
+                "met": true,
+                "ours_ui": 0.076
+              },
+              "uncorrelated_total_max_ps": {
+                "line_ui": 0.25,
+                "met": true,
+                "ours_ui": 0.2167
+              }
             },
             "4.5 dB, 1.016 pF": {
               "eye_at_ber_with_shift_ui": 0.7771,
               "pad_loss_ui": 0.0172,
-              "uncorrelated_total_with_shift_ui": 0.2229
+              "uncorrelated_deterministic_max_ps": {
+                "line_ui": 0.25,
+                "met": true,
+                "ours_ui": 0.0822
+              },
+              "uncorrelated_total_max_ps": {
+                "line_ui": 0.25,
+                "met": true,
+                "ours_ui": 0.2229
+              }
             }
           },
-          "largest_ui": 0.2229,
-          "limit_ui": 0.25,
-          "note": "A report with no line: u + pad loss + 2 Q r, the de-emphasis's shift counted as if it were not data-dependent, for PCI Express's levels at this rate and the top of each level's window. Against the uncorrelated total limit of 0.2500 UI the largest is 0.2229 UI (within it).",
-          "within_every_case": true
+          "fails_in_cases": {
+            "uncorrelated_deterministic_max_ps": 0,
+            "uncorrelated_total_max_ps": 0
+          },
+          "note": "A report with no line: each limit with the de-emphasis's shift through the pad counted as if it were not data-dependent (u + pad loss in place of u), for PCI Express's levels at this rate and the top of each level's window. Fails, of 4 cases: uncorrelated_deterministic_max_ps 0, uncorrelated_total_max_ps 0."
         },
         "5": {
+          "case_count": 8,
           "cases": {
             "3.5 dB, 0.484 pF": {
               "eye_at_ber_with_shift_ui": 0.7619,
               "pad_loss_ui": 0.0174,
-              "uncorrelated_total_with_shift_ui": 0.2381
+              "pulse_width_deterministic_max_ps": {
+                "line_ui": 0.2,
+                "met": true,
+                "ours_ui": 0.1948
+              },
+              "pulse_width_total_max_ps": {
+                "line_ui": 0.9,
+                "met": false,
+                "ours_ui": 0.885
+              },
+              "uncorrelated_deterministic_max_ps": {
+                "line_ui": 0.15,
+                "met": true,
+                "ours_ui": 0.0974
+              },
+              "uncorrelated_total_max_ps": {
+                "line_ui": 0.25,
+                "met": true,
+                "ours_ui": 0.2381
+              }
             },
             "3.5 dB, 1.016 pF": {
               "eye_at_ber_with_shift_ui": 0.7522,
               "pad_loss_ui": 0.0271,
-              "uncorrelated_total_with_shift_ui": 0.2478
+              "pulse_width_deterministic_max_ps": {
+                "line_ui": 0.2,
+                "met": false,
+                "ours_ui": 0.2142
+              },
+              "pulse_width_total_max_ps": {
+                "line_ui": 0.9,
+                "met": false,
+                "ours_ui": 0.8753
+              },
+              "uncorrelated_deterministic_max_ps": {
+                "line_ui": 0.15,
+                "met": true,
+                "ours_ui": 0.1071
+              },
+              "uncorrelated_total_max_ps": {
+                "line_ui": 0.25,
+                "met": true,
+                "ours_ui": 0.2478
+              }
             },
             "4.5 dB, 0.484 pF": {
               "eye_at_ber_with_shift_ui": 0.7572,
               "pad_loss_ui": 0.0221,
-              "uncorrelated_total_with_shift_ui": 0.2428
+              "pulse_width_deterministic_max_ps": {
+                "line_ui": 0.2,
+                "met": false,
+                "ours_ui": 0.2042
+              },
+              "pulse_width_total_max_ps": {
+                "line_ui": 0.9,
+                "met": false,
+                "ours_ui": 0.8803
+              },
+              "uncorrelated_deterministic_max_ps": {
+                "line_ui": 0.15,
+                "met": true,
+                "ours_ui": 0.1021
+              },
+              "uncorrelated_total_max_ps": {
+                "line_ui": 0.25,
+                "met": true,
+                "ours_ui": 0.2428
+              }
             },
             "4.5 dB, 1.016 pF": {
               "eye_at_ber_with_shift_ui": 0.745,
               "pad_loss_ui": 0.0343,
-              "uncorrelated_total_with_shift_ui": 0.255
+              "pulse_width_deterministic_max_ps": {
+                "line_ui": 0.2,
+                "met": false,
+                "ours_ui": 0.2287
+              },
+              "pulse_width_total_max_ps": {
+                "line_ui": 0.9,
+                "met": false,
+                "ours_ui": 0.8681
+              },
+              "uncorrelated_deterministic_max_ps": {
+                "line_ui": 0.15,
+                "met": true,
+                "ours_ui": 0.1143
+              },
+              "uncorrelated_total_max_ps": {
+                "line_ui": 0.25,
+                "met": false,
+                "ours_ui": 0.255
+              }
             },
             "6.0 dB, 0.484 pF": {
               "eye_at_ber_with_shift_ui": 0.7505,
               "pad_loss_ui": 0.0288,
-              "uncorrelated_total_with_shift_ui": 0.2495
+              "pulse_width_deterministic_max_ps": {
+                "line_ui": 0.2,
+                "met": false,
+                "ours_ui": 0.2177
+              },
+              "pulse_width_total_max_ps": {
+                "line_ui": 0.9,
+                "met": false,
+                "ours_ui": 0.8736
+              },
+              "uncorrelated_deterministic_max_ps": {
+                "line_ui": 0.15,
+                "met": true,
+                "ours_ui": 0.1088
+              },
+              "uncorrelated_total_max_ps": {
+                "line_ui": 0.25,
+                "met": true,
+                "ours_ui": 0.2495
+              }
             },
             "6.0 dB, 1.016 pF": {
               "eye_at_ber_with_shift_ui": 0.7346,
               "pad_loss_ui": 0.0447,
-              "uncorrelated_total_with_shift_ui": 0.2654
+              "pulse_width_deterministic_max_ps": {
+                "line_ui": 0.2,
+                "met": false,
+                "ours_ui": 0.2495
+              },
+              "pulse_width_total_max_ps": {
+                "line_ui": 0.9,
+                "met": false,
+                "ours_ui": 0.8577
+              },
+              "uncorrelated_deterministic_max_ps": {
+                "line_ui": 0.15,
+                "met": true,
+                "ours_ui": 0.1247
+              },
+              "uncorrelated_total_max_ps": {
+                "line_ui": 0.25,
+                "met": false,
+                "ours_ui": 0.2654
+              }
             },
             "7.5 dB, 0.484 pF": {
               "eye_at_ber_with_shift_ui": 0.7441,
               "pad_loss_ui": 0.0352,
-              "uncorrelated_total_with_shift_ui": 0.2559
+              "pulse_width_deterministic_max_ps": {
+                "line_ui": 0.2,
+                "met": false,
+                "ours_ui": 0.2305
+              },
+              "pulse_width_total_max_ps": {
+                "line_ui": 0.9,
+                "met": false,
+                "ours_ui": 0.8672
+              },
+              "uncorrelated_deterministic_max_ps": {
+                "line_ui": 0.15,
+                "met": true,
+                "ours_ui": 0.1152
+              },
+              "uncorrelated_total_max_ps": {
+                "line_ui": 0.25,
+                "met": false,
+                "ours_ui": 0.2559
+              }
             },
             "7.5 dB, 1.016 pF": {
               "eye_at_ber_with_shift_ui": 0.7248,
               "pad_loss_ui": 0.0545,
-              "uncorrelated_total_with_shift_ui": 0.2752
+              "pulse_width_deterministic_max_ps": {
+                "line_ui": 0.2,
+                "met": false,
+                "ours_ui": 0.2691
+              },
+              "pulse_width_total_max_ps": {
+                "line_ui": 0.9,
+                "met": false,
+                "ours_ui": 0.8479
+              },
+              "uncorrelated_deterministic_max_ps": {
+                "line_ui": 0.15,
+                "met": true,
+                "ours_ui": 0.1345
+              },
+              "uncorrelated_total_max_ps": {
+                "line_ui": 0.25,
+                "met": false,
+                "ours_ui": 0.2752
+              }
             }
           },
-          "largest_ui": 0.2752,
-          "limit_ui": 0.25,
-          "note": "A report with no line: u + pad loss + 2 Q r, the de-emphasis's shift counted as if it were not data-dependent, for PCI Express's levels at this rate and the top of each level's window. Against the uncorrelated total limit of 0.2500 UI the largest is 0.2752 UI (over it).",
-          "within_every_case": false
+          "fails_in_cases": {
+            "pulse_width_deterministic_max_ps": 7,
+            "pulse_width_total_max_ps": 8,
+            "uncorrelated_deterministic_max_ps": 0,
+            "uncorrelated_total_max_ps": 4
+          },
+          "note": "A report with no line: each limit with the de-emphasis's shift through the pad counted as if it were not data-dependent (u + pad loss in place of u), for PCI Express's levels at this rate and the top of each level's window. Fails, of 8 cases: pulse_width_deterministic_max_ps 7, pulse_width_total_max_ps 8, uncorrelated_deterministic_max_ps 0, uncorrelated_total_max_ps 4."
         }
       },
       "pad_loss_and_band_by_case": {
@@ -552,6 +838,12 @@
           }
         }
       },
+      "pulse_width_reading_2g5_report": {
+        "line_ui": 0.875,
+        "met": true,
+        "note": "A report with no line (the lead's B4): the note before Table 8-6 treats 2.5 GT/s jitter as pulse-width jitter. Taking the 100 ps total that way, the shortest pulse 1 - u - Q a = 0.9262 UI against 1 - 100 / 800 = 0.8750 UI.",
+        "ours_shortest_pulse_ui": 0.9262
+      },
       "rates_gbps": [
         2.5,
         5.0
@@ -560,17 +852,18 @@
         "ac_common_mode_max_mv_pp": "read, confirmed: PCI Express Base Specification, Revision 6.0 (read from the owner's copy of the specification by two readers, each on an extraction of the PDF of its own (research RP and its verifier VRP, 2026-12-10; where VRP corrects RP, VRP stands). Figures only: the text stays in the scratch folder); PCI Express Base Specification, Revision 6.0, Table 8-6, VTX-AC-CM-PP (page 1350); over 0.03 to 500 MHz, no de-embedding; by the lead's decision 7 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round",
         "applied_duty_cycle_ui_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it; read as a range (0.010 either way) by the lead's decision 2 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
         "applied_phase_spacing_ui_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it; the rate's own figure (rates.*.receiver.phase_spacing_ui_pp), where it was the D=1 figure at both rates before the lead's decision 2 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
+        "band_static_part_report": "computed, reported, relied on by nothing: each check with the band's static part left out, by the lead's decision B3 of 2026-12-10, fourth round (brief-SB4.md; the owner's to overrule), made after the verifier VSB3 checked the third round and the readers RP2, VRP2 and VRP2b read the stressed eye; leans on the inference that the de-emphasis's shift is data-dependent (protocol_tx_limits.data_dependent_inference, standing assumed)",
         "capacitance_pf": "pad_model.total_capacitance_pf: both ends carry a line, by the lead's decision 1 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
         "deemphasis_db": "the plan's row for this parcel",
         "deemphasis_window_db": "read, confirmed: PCI Express Base Specification, Revision 6.0 (read from the owner's copy of the specification by two readers, each on an extraction of the PDF of its own (research RP and its verifier VRP, 2026-12-10; where VRP corrects RP, VRP stands). Figures only: the text stays in the scratch folder); Table 8-6, VTX-DE-RATIO-3.5dB and -6dB (pages 1348-1349); by the lead's decision 6 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round",
         "edge_band_ui_pp": "computed: the rate's phase_spacing_ui_pp (allotted) plus the duty-cycle range (allotted); one band for every edge that bounds a bit, by the lead's decision 2 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
         "eye_height_min_mv": "the smallest full swing (PCI Express's table, confirmed), de-emphasised, times an allotted share of 0.9",
-        "eye_width_min_ui_simulated": "computed: 1 - pad_loss_ui - the plan's 0.100 for each case, by the lead's decision 3 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round",
-        "eye_with_shift_counted_report": "computed, reported, no line: the de-emphasis's shift counted as if it were not data-dependent, PCI Express's levels only, by the lead's decision 2 and 6 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round",
+        "eye_width_min_ui_simulated": "computed: 1 - pad_loss_ui - the plan's 0.100 for each case, by the lead's decision 3 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round; the clock errors applied at their worst as tx_stage_data_dependent_note says, by the lead's decision B4 of 2026-12-10, fourth round (brief-SB4.md; the owner's to overrule), made after the verifier VSB3 checked the third round and the readers RP2, VRP2 and VRP2b read the stressed eye. Moved in the third round: down 0.0125 UI, as the plan's 0.100 replaced 0.0875",
+        "eye_with_shift_counted_head": "computed: what fails if the inference is wrong, by the lead's decision B1 of 2026-12-10, fourth round (brief-SB4.md; the owner's to overrule), made after the verifier VSB3 checked the third round and the readers RP2, VRP2 and VRP2b read the stressed eye; leans on the inference that the de-emphasis's shift is data-dependent (protocol_tx_limits.data_dependent_inference, standing assumed)",
+        "eye_with_shift_counted_report": "computed, reported, no line: the de-emphasis's shift counted as if it were not data-dependent, every limit in every case, PCI Express's levels only, by the lead's decision 2 and 6 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round and the lead's decision B1 of 2026-12-10, fourth round (brief-SB4.md; the owner's to overrule), made after the verifier VSB3 checked the third round and the readers RP2, VRP2 and VRP2b read the stressed eye; leans on the inference that the de-emphasis's shift is data-dependent (protocol_tx_limits.data_dependent_inference, standing assumed)",
         "pad_loss_and_band_by_case": "computed: pad_loss_ui by spec/pad.py (an ideal source into pad_model, solved exactly; held by tests to the study's and its verifier's figures and checked by VSB's own solver to 3e-9 UI), the band, the stage's data-dependent share and the line of each case; reported. Worked per case by the lead's decision 1 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
+        "pulse_width_reading_2g5_report": "computed, reported, no line: 2.5 GT/s's 100 ps read as pulse-width jitter (the note before Table 8-6), by the lead's decision B4 of 2026-12-10, fourth round (brief-SB4.md; the owner's to overrule), made after the verifier VSB3 checked the third round and the readers RP2, VRP2 and VRP2b read the stressed eye; leans on the inference that the de-emphasis's shift is data-dependent (protocol_tx_limits.data_dependent_inference, standing assumed)",
         "rates_gbps": "the plan's row for this parcel",
-        "ring_adjacent_edge_random_ps_rms_line": "computed: (half the pulse-width total limit in UI - edge band - the stage's uncorrelated allotment) / Q(1e-12), by the lead's decision 4 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round",
-        "ring_adjacent_edge_report": "computed, reported: the line, the assumed figure and the value at which nothing is left for the stage, by the lead's decision 4 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round",
         "swing_full_mv_pp": "read, confirmed: PCI Express Base Specification, Revision 6.0 (read from the owner's copy of the specification by two readers, each on an extraction of the PDF of its own (research RP and its verifier VRP, 2026-12-10; where VRP corrects RP, VRP stands). Figures only: the text stays in the scratch folder); Table 8-6, VTX-DIFF-PP (page 1348); by the lead's decision 5 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round",
         "swing_low_mv_pp": "read, confirmed: PCI Express Base Specification, Revision 6.0 (read from the owner's copy of the specification by two readers, each on an extraction of the PDF of its own (research RP and its verifier VRP, 2026-12-10; where VRP corrects RP, VRP stands). Figures only: the text stays in the scratch folder); Table 8-6, VTX-DIFF-PP-LOW (page 1348); by the lead's decision 5 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round",
         "swing_min_v_reported_against": "read, confirmed (PCI Express's table); reported, no pass",
@@ -578,24 +871,11 @@
         "tx_adjacent_edge_random_ps_rms": "assumed: the lead's estimate, nothing measured: a ring near 1.25 GHz with a phase noise near -95 dBc/Hz at 1 MHz gathers about 0.2 ps over 200 ps, and two clock paths of a few gates add a few tenths each; the absolute allotment (tx_random_ui_rms) is mostly slow and common to neighbouring edges. Parcel F1 is to measure it.",
         "tx_bounded_ui_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it (the plan's 0.100), the transmitter's whole bounded allotment for our own link, by the lead's decision 3 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round",
         "tx_stage_data_dependent_ui_pp": "computed: the plan's 0.100 less edge_band_ui_pp; not bound by the protocol, which takes data-dependent jitter out before its figures, by the lead's decision 2 and 3 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round",
-        "tx_stage_uncorrelated_binds": "computed: which limit sets the line at each rate, by the lead's decision 3 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round",
-        "tx_stage_uncorrelated_leaves_ui": "computed: what each limit read leaves at each rate, by the lead's decision 1 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round",
-        "tx_stage_uncorrelated_sensitivity_ui_pp": "computed, reported, no line: the line with tx_adjacent_edge_random_ps_rms at 0.3 and 1 ps, by the lead's decision 4 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round",
-        "tx_stage_uncorrelated_ui_pp_allotted": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it; a new allotment the lead's decision 2 asks for, its figure SB's placeholder (0.010 UI at both rates), the lead's to set; the lead's decision 2 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round",
-        "tx_stage_uncorrelated_ui_pp_line": "computed: the smallest of what the rate's limits leave for jitter that is not data-dependent, less edge_band_ui_pp; with Q(1e-12) on the random parts in place of the second round's 5 sigma; the text is silent on whether the de-emphasis's shift of the crossings is data-dependent jitter; by the lead's decision 1 and 3 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round"
-      },
-      "ring_adjacent_edge_note": "For the ring's gate (F1): the largest RMS random jitter between neighbouring edges the pulse-width total limit allows with the edge band fully used and the stage's uncorrelated part at its allotment. Reported beside it: the value at which nothing is left for the stage (0.853 ps RMS at 5 Gb/s), and the 0.5 ps assumed until F1 measures it.",
-      "ring_adjacent_edge_random_ps_rms_line": {
-        "5": 0.569
-      },
-      "ring_adjacent_edge_report": {
-        "5": {
-          "assumed_ps_rms": 0.5,
-          "line_ps_rms": 0.569,
-          "line_ui_rms": 0.00284,
-          "nothing_left_for_the_stage_ps_rms": 0.853,
-          "set_by": "PCI Express's pulse-width total"
-        }
+        "tx_stage_uncorrelated_binds": "computed: which limit sets the line at each rate, by the lead's decision 3 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round; leans on the inference that the de-emphasis's shift is data-dependent (protocol_tx_limits.data_dependent_inference, standing assumed)",
+        "tx_stage_uncorrelated_leaves_ui": "computed: what each limit read leaves at each rate, by the lead's decision 1 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round; leans on the inference that the de-emphasis's shift is data-dependent (protocol_tx_limits.data_dependent_inference, standing assumed)",
+        "tx_stage_uncorrelated_sensitivity_ui_pp": "computed, reported, no line: the line with tx_adjacent_edge_random_ps_rms at 0.3 and 1 ps, by the lead's decision 4 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round; leans on the inference that the de-emphasis's shift is data-dependent (protocol_tx_limits.data_dependent_inference, standing assumed)",
+        "tx_stage_uncorrelated_ui_pp_allotted": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it; a new allotment the lead's decision 2 of the third round asks for, its figure (0.010 UI at both rates) the lead's, by the lead's decision B7 of 2026-12-10, fourth round (brief-SB4.md; the owner's to overrule), made after the verifier VSB3 checked the third round and the readers RP2, VRP2 and VRP2b read the stressed eye. The gate's writer must apply assumed.tx_stage_supply_tone (assumed) and add 2 Q times the stage's own random timing noise; with no stimulus it would wrongly show 0",
+        "tx_stage_uncorrelated_ui_pp_line": "computed: the smallest of what the rate's limits leave for jitter that is not data-dependent, less edge_band_ui_pp; with Q(1e-12) on the random parts in place of the second round's 5 sigma; the text is silent on whether the de-emphasis's shift of the crossings is data-dependent jitter; by the lead's decision 1 and 3 of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked (RP, VRP, RU, VRU) and after the verifier VSB checked the second round; leans on the inference that the de-emphasis's shift is data-dependent (protocol_tx_limits.data_dependent_inference, standing assumed)"
       },
       "swing_full_mv_pp": [
         800.0,
@@ -610,9 +890,9 @@
       "transmit_clock_note": "Inside Revision 6.0's informative random range at 5.0 GT/s (TTX-RJ, 1.4 to 3.6 ps RMS): see protocol_tx_limits.checks.",
       "transmit_clock_random_ps_rms_at_5g": 2.0,
       "tx_adjacent_edge_random_ps_rms": 0.5,
-      "tx_bounded_note": "The plan's 0.100 UI stays the transmitter's whole bounded allotment for our own link at both rates: the clock's edge band plus the output stage's data-dependent closure.",
+      "tx_bounded_note": "The plan's 0.100 UI is the line the simulated eye is held to at both rates: the clock's edge band plus the output stage's data-dependent closure. With the stage's 0.010 UI of jitter that is not data-dependent the transmitter's bounded parts add to 0.110 UI (the lead's B7, fourth round), which the own-link report counts.",
       "tx_bounded_ui_pp": 0.1,
-      "tx_stage_data_dependent_note": "The output stage's own closure of a lone pulse (ISI, by the specification's own words), which the protocol does not bind: the plan's 0.100 less the rate's edge band. Held through eye_width_min_ui_simulated: the stage simulated with the pad network, the clock errors applied to its edges inside the edge band (never added to a result), on the compliance pattern at the case's de-emphasis; the smallest eye width at the zero crossing over the pattern must be at least the case's line.",
+      "tx_stage_data_dependent_note": "The output stage's own closure of a lone pulse (ISI, by the specification's own words), which the protocol does not bind: the plan's 0.100 less the rate's edge band. Held through eye_width_min_ui_simulated: the stage simulated with the pad network, the clock errors applied to its edges inside the edge band (never added to a result), on the compliance pattern at the case's de-emphasis; the smallest eye width at the zero crossing over the pattern must be at least the case's line. The clock errors at their worst: every one of the four phases at either end of its spacing range and the duty at either end, all 32 combinations; or the 16 with one phase held as the reference (a shift common to all edges moves no width). A gate that applies fewer says so and does not pass.",
       "tx_stage_data_dependent_ui_pp": {
         "2.5": 0.045,
         "5": 0.03
@@ -633,7 +913,7 @@
           "PCI Express's uncorrelated total": 0.1093
         }
       },
-      "tx_stage_uncorrelated_note": "The output stage's jitter that is not data-dependent (supply noise, crosstalk onto the edge): the line is what the protocol limits of the rate leave after the clock's edge band and the random parts; the allotment (allotments.tx_stage_uncorrelated_ui_pp) is what the checks hold. Held as: the stage simulated with ideal clock edges and its supply noise and a neighbouring lane's switching applied, over repetitions of the compliance pattern; each crossing's own mean over the repetitions taken out (the data-dependent part, as the specification separates it); the peak to peak of what is left, over all crossings, must be at most the allotment, and is reported against the line.",
+      "tx_stage_uncorrelated_note": "The output stage's jitter that is not data-dependent: the line is what the protocol limits of the rate leave after the clock's edge band and the random parts; the allotment (allotments.tx_stage_uncorrelated_ui_pp, 0.010 UI, the lead's figure) is what the checks hold. Held as a bounded part under a stated stimulus plus 2 Q times a random RMS (the lead's B4): the stage simulated with ideal clock edges, on the compliance pattern, with assumed.tx_stage_supply_tone on its supply (2 percent of the supply peak to peak, at each of 1, 10 and 100 MHz and at half the bit rate, the worst taken); each crossing's own mean over the pattern's repetitions taken out; the peak to peak of what is left (the bounded part) plus 2 Q times the stage's own noise seen as timing (RMS, from a noise analysis) must be at most the allotment, and is reported against the line. One lane in the first version, so no neighbouring lane: the line then holds nothing about crosstalk. A simulation with no stimulus and no noise shows 0 and would pass wrongly: a gate that applies neither does not pass.",
       "tx_stage_uncorrelated_sensitivity_note": "A report with no line: the line at other figures of tx_adjacent_edge_random_ps_rms. It hangs on a figure nobody has measured.",
       "tx_stage_uncorrelated_sensitivity_ui_pp": {
         "5": {
@@ -745,7 +1025,7 @@
     }
   },
   "protocol_tx_limits": {
-    "about": "The protocols' own transmit limits, by protocol and rate (Gb/s), each with where it is in the specification, its standing, where it is measured, what it includes and what it leaves out (the lead's decisions of 2026-12-10, third round). The script holds the budget to each binding limit, by name, and stops if one is not met; 'checks' gives each with its room. 'reported' holds USB's entry, against which nothing is bound, with ours reported against its figures at the pad.",
+    "about": "The protocols' own transmit limits, by protocol and rate (Gb/s), each with where it is in the specification, its standing, where it is measured, what it includes and what it leaves out (the lead's decisions of 2026-12-10, third and fourth rounds). The script holds the budget to each binding limit, by name, and stops if one is not met; 'checks' gives each with its room. 'reported' holds USB's entry, against which nothing is bound, with ours reported against its figures at the pad.",
     "checks": {
       "PCI Express": {
         "2.5": {
@@ -1006,7 +1286,7 @@
       }
     },
     "usb_against_ours": {
-      "about": "Ours against USB's informative figures at the pad (TP1), reported, nothing bound. 'Ours' is every bounded part of our transmitter (edge band + the stage's data-dependent closure + the stage's uncorrelated allotment), shift_counted adds the pad's largest loss at USB's 3.5 dB level (0.0271 UI); random parts at Q(1e-12).",
+      "about": "Ours against USB's informative figures at the pad (TP1), reported, nothing bound. 'Ours' is every bounded part of our transmitter (edge band + the stage's data-dependent closure + the stage's uncorrelated allotment), shift_counted adds the pad's largest loss at USB's 3.5 dB level (0.0271 UI), shift_counted_at_4_0_db at the top of USB's window (0.0307 UI); random parts at Q(1e-12).",
       "missed_on_the_allotments_worst_case": {
         "figure": "min_pulse_deterministic_ui",
         "note": "USB's informative deterministic smallest pulse is 0.96 UI. Our clock edge band alone, at its allotted worst case (the phase spacing 0.050 UI plus the duty range 0.020 UI), leaves 1 - 0.070 = 0.930 UI: short by 0.030 UI before the output stage adds anything. Nothing is bound to it; it is informative.",
@@ -1051,6 +1331,43 @@
           "ours": 0.8453
         }
       },
+      "shift_counted_at_4_0_db": {
+        "budget_tx_deterministic_ps": {
+          "figure": 41.0,
+          "meets": true,
+          "ours": 28.149
+        },
+        "budget_tx_random_ps_rms": {
+          "figure": 2.42,
+          "meets": true,
+          "ours": 2.0
+        },
+        "budget_tx_total_ps": {
+          "figure": 75.0,
+          "meets": true,
+          "ours": 56.2869
+        },
+        "deterministic_jitter_max_ui": {
+          "figure": 0.205,
+          "meets": true,
+          "ours": 0.1407
+        },
+        "eye_min_ui": {
+          "figure": 0.625,
+          "meets": true,
+          "ours": 0.7186
+        },
+        "min_pulse_deterministic_ui": {
+          "figure": 0.96,
+          "meets": false,
+          "ours": 0.8593
+        },
+        "min_pulse_total_ui": {
+          "figure": 0.9,
+          "meets": false,
+          "ours": 0.8417
+        }
+      },
       "shift_left_out": {
         "budget_tx_deterministic_ps": {
           "figure": 41.0,
@@ -1092,6 +1409,19 @@
   },
   "rates": {
     "1g25": {
+      "by_protocol": {
+        "unread": {
+          "incoming": {
+            "bounded_ui": 0.52,
+            "random_ui_rms": 0.0,
+            "source": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye is applied at 2.5 and 5 Gb/s, per protocol (the lead's decision A1 of the fourth round).",
+            "standing": "assumed"
+          },
+          "left_ui": 0.1604,
+          "random_total_ui_at_ber": 0.1407,
+          "used_ui": 0.8396
+        }
+      },
       "divider": 4,
       "in_ps": {
         "clock_random_rms": 6.4,
@@ -1104,9 +1434,10 @@
       "incoming": {
         "bounded_ui": 0.52,
         "random_ui_rms": 0.0,
-        "source": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye has now been read (receive_side_report) but is not applied: it would change the receive lines at 2.5 and 5 Gb/s, which waits for the lead (the third round's decision 9).",
+        "source": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye is applied at 2.5 and 5 Gb/s, per protocol (the lead's decision A1 of the fourth round).",
         "standing": "assumed"
       },
+      "left_set_by": "unread",
       "left_ui": 0.1604,
       "line_rate_gbps": 1.25,
       "protocols": [
@@ -1129,6 +1460,19 @@
       "used_ui": 0.8396
     },
     "1g5": {
+      "by_protocol": {
+        "SATA": {
+          "incoming": {
+            "bounded_ui": 0.37,
+            "random_ui_rms": 0.0,
+            "source": "SATA total jitter (FINDINGS 2.4), taken whole as bounded",
+            "standing": "read once"
+          },
+          "left_ui": 0.3104,
+          "random_total_ui_at_ber": 0.1407,
+          "used_ui": 0.6896
+        }
+      },
       "divider": 4,
       "in_ps": {
         "clock_random_rms": 5.33,
@@ -1144,6 +1488,7 @@
         "source": "SATA total jitter (FINDINGS 2.4), taken whole as bounded",
         "standing": "read once"
       },
+      "left_set_by": "SATA",
       "left_ui": 0.3104,
       "line_rate_gbps": 1.5,
       "protocols": [
@@ -1166,6 +1511,19 @@
       "used_ui": 0.6896
     },
     "1g62": {
+      "by_protocol": {
+        "unread": {
+          "incoming": {
+            "bounded_ui": 0.52,
+            "random_ui_rms": 0.0,
+            "source": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye is applied at 2.5 and 5 Gb/s, per protocol (the lead's decision A1 of the fourth round).",
+            "standing": "assumed"
+          },
+          "left_ui": 0.1604,
+          "random_total_ui_at_ber": 0.1407,
+          "used_ui": 0.8396
+        }
+      },
       "divider": 4,
       "in_ps": {
         "clock_random_rms": 4.94,
@@ -1178,9 +1536,10 @@
       "incoming": {
         "bounded_ui": 0.52,
         "random_ui_rms": 0.0,
-        "source": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye has now been read (receive_side_report) but is not applied: it would change the receive lines at 2.5 and 5 Gb/s, which waits for the lead (the third round's decision 9).",
+        "source": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye is applied at 2.5 and 5 Gb/s, per protocol (the lead's decision A1 of the fourth round).",
         "standing": "assumed"
       },
+      "left_set_by": "unread",
       "left_ui": 0.1604,
       "line_rate_gbps": 1.62,
       "protocols": [
@@ -1203,6 +1562,20 @@
       "used_ui": 0.8396
     },
     "2g5": {
+      "by_protocol": {
+        "PCI Express": {
+          "incoming": {
+            "bounded_ui": 0.6,
+            "note": "The 120 MHz common-mode tone is beside the eye: a line for the sampler (pass_lines.F2).",
+            "random_ui_rms": 0.0,
+            "source": "PCI Express's stressed eye, PCI Express Base Specification, Revision 6.0, Table 8-10 (page 1380); at the receiver's pins (TP2); no receiver equalisation assumed at these rates (8.4.1.6, page 1368); the width is a total with its stress inside (note 10: the 100 MHz tone is used to reach the width; no random-jitter figure at this rate), taken whole as bounded",
+            "standing": "confirmed"
+          },
+          "left_ui": 0.0615,
+          "random_total_ui_at_ber": 0.1407,
+          "used_ui": 0.9385
+        }
+      },
       "divider": 2,
       "in_ps": {
         "clock_random_rms": 3.2,
@@ -1213,12 +1586,14 @@
         "tracking_peak": 16.0
       },
       "incoming": {
-        "bounded_ui": 0.52,
+        "bounded_ui": 0.6,
+        "note": "The 120 MHz common-mode tone is beside the eye: a line for the sampler (pass_lines.F2).",
         "random_ui_rms": 0.0,
-        "source": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye has now been read (receive_side_report) but is not applied: it would change the receive lines at 2.5 and 5 Gb/s, which waits for the lead (the third round's decision 9).",
-        "standing": "assumed"
+        "source": "PCI Express's stressed eye, PCI Express Base Specification, Revision 6.0, Table 8-10 (page 1380); at the receiver's pins (TP2); no receiver equalisation assumed at these rates (8.4.1.6, page 1368); the width is a total with its stress inside (note 10: the 100 MHz tone is used to reach the width; no random-jitter figure at this rate), taken whole as bounded",
+        "standing": "confirmed"
       },
-      "left_ui": 0.1415,
+      "left_set_by": "PCI Express",
+      "left_ui": 0.0615,
       "line_rate_gbps": 2.5,
       "protocols": [
         "PCI Express"
@@ -1237,9 +1612,22 @@
         "tracking_ui_pp": 0.08
       },
       "ui_ps": 400.0,
-      "used_ui": 0.8585
+      "used_ui": 0.9385
     },
     "2g7": {
+      "by_protocol": {
+        "unread": {
+          "incoming": {
+            "bounded_ui": 0.52,
+            "random_ui_rms": 0.0,
+            "source": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye is applied at 2.5 and 5 Gb/s, per protocol (the lead's decision A1 of the fourth round).",
+            "standing": "assumed"
+          },
+          "left_ui": 0.1415,
+          "random_total_ui_at_ber": 0.1407,
+          "used_ui": 0.8585
+        }
+      },
       "divider": 2,
       "in_ps": {
         "clock_random_rms": 2.96,
@@ -1252,9 +1640,10 @@
       "incoming": {
         "bounded_ui": 0.52,
         "random_ui_rms": 0.0,
-        "source": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye has now been read (receive_side_report) but is not applied: it would change the receive lines at 2.5 and 5 Gb/s, which waits for the lead (the third round's decision 9).",
+        "source": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye is applied at 2.5 and 5 Gb/s, per protocol (the lead's decision A1 of the fourth round).",
         "standing": "assumed"
       },
+      "left_set_by": "unread",
       "left_ui": 0.1415,
       "line_rate_gbps": 2.7,
       "protocols": [
@@ -1277,6 +1666,19 @@
       "used_ui": 0.8585
     },
     "3g0": {
+      "by_protocol": {
+        "SATA": {
+          "incoming": {
+            "bounded_ui": 0.37,
+            "random_ui_rms": 0.0,
+            "source": "SATA total jitter (FINDINGS 2.4), taken whole as bounded",
+            "standing": "read once"
+          },
+          "left_ui": 0.2915,
+          "random_total_ui_at_ber": 0.1407,
+          "used_ui": 0.7085
+        }
+      },
       "divider": 2,
       "in_ps": {
         "clock_random_rms": 2.67,
@@ -1292,6 +1694,7 @@
         "source": "SATA total jitter (FINDINGS 2.4), taken whole as bounded",
         "standing": "read once"
       },
+      "left_set_by": "SATA",
       "left_ui": 0.2915,
       "line_rate_gbps": 3.0,
       "protocols": [
@@ -1314,6 +1717,19 @@
       "used_ui": 0.7085
     },
     "3g125": {
+      "by_protocol": {
+        "XAUI": {
+          "incoming": {
+            "bounded_ui": 0.35,
+            "random_ui_rms": 0.0,
+            "source": "XAUI (FINDINGS 2.4), taken whole as bounded",
+            "standing": "read once"
+          },
+          "left_ui": 0.3115,
+          "random_total_ui_at_ber": 0.1407,
+          "used_ui": 0.6885
+        }
+      },
       "divider": 2,
       "in_ps": {
         "clock_random_rms": 2.56,
@@ -1329,6 +1745,7 @@
         "source": "XAUI (FINDINGS 2.4), taken whole as bounded",
         "standing": "read once"
       },
+      "left_set_by": "XAUI",
       "left_ui": 0.3115,
       "line_rate_gbps": 3.125,
       "protocols": [
@@ -1351,6 +1768,32 @@
       "used_ui": 0.6885
     },
     "5g0": {
+      "by_protocol": {
+        "PCI Express": {
+          "incoming": {
+            "bounded_ui": 0.4408,
+            "note": "Reading (i), the line. Two harsher readings are reported beside it (receive_side_report). The 120 MHz common-mode tone is beside the eye: a line for the sampler (pass_lines.F2).",
+            "random_ui_rms": 0.017,
+            "source": "PCI Express's stressed eye, PCI Express Base Specification, Revision 6.0, Table 8-10 (page 1380); at the receiver's pins (TP2); no receiver equalisation assumed at these rates (8.4.1.6, page 1368); The text gives no error ratio for the 5.0 GT/s stressed eye's width, does not say its 3.4 ps RMS random jitter is inside it, and does not say what clock it is seen against (RP2, VRP2, VRP2b). The budget reads the width as a total at 1e-12 with the random jitter inside it, by its own method: incoming bounded closure 0.68 - 2 Q x 3.4 ps, random parts in root-sum-square with ours. An inference, the lead's (fourth round, A3)",
+            "standing": "assumed"
+          },
+          "left_ui": 0.0461,
+          "random_total_ui_at_ber": 0.2775,
+          "used_ui": 0.9539
+        },
+        "USB": {
+          "incoming": {
+            "bounded_ui": 0.2,
+            "note": "Intersymbol interference from the test channel was not read; it must fit in left_ui.",
+            "random_ui_rms": 0.0121,
+            "source": "USB receiver test (FINDINGS table 2.3); its random part is applied here at 1e-12, not the 1e-10 it was stated at",
+            "standing": "confirmed"
+          },
+          "left_ui": 0.3435,
+          "random_total_ui_at_ber": 0.2208,
+          "used_ui": 0.6565
+        }
+      },
       "divider": 1,
       "in_ps": {
         "clock_random_rms": 1.6,
@@ -1362,18 +1805,19 @@
       },
       "incoming": {
         "bounded_ui": 0.2,
-        "note": "Intersymbol interference from the test channel was not read; it must fit in left_ui. PCI Express's stressed eye at this rate has been read (receive_side_report) and is not applied here; USB's stands for both until the lead agrees.",
+        "note": "Intersymbol interference from the test channel was not read; it must fit in left_ui. This is USB's stimulus; each protocol's sum is in by_protocol, and left_ui is the smallest of them, set by PCI Express.",
         "random_ui_rms": 0.0121,
         "source": "USB receiver test (FINDINGS table 2.3); its random part is applied here at 1e-12, not the 1e-10 it was stated at",
         "standing": "confirmed"
       },
-      "left_ui": 0.3435,
+      "left_set_by": "PCI Express",
+      "left_ui": 0.0461,
       "line_rate_gbps": 5.0,
       "protocols": [
         "PCI Express",
         "USB"
       ],
-      "random_total_ui_at_ber": 0.2208,
+      "random_total_ui_at_ber": 0.2775,
       "receiver": {
         "bounded_total_ui": 0.2356,
         "loop_dither_ui_pp": 0.02,
@@ -1387,9 +1831,22 @@
         "tracking_ui_pp": 0.08
       },
       "ui_ps": 200.0,
-      "used_ui": 0.6565
+      "used_ui": 0.9539
     },
     "5g4": {
+      "by_protocol": {
+        "unread": {
+          "incoming": {
+            "bounded_ui": 0.52,
+            "random_ui_rms": 0.0,
+            "source": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye is applied at 2.5 and 5 Gb/s, per protocol (the lead's decision A1 of the fourth round).",
+            "standing": "assumed"
+          },
+          "left_ui": 0.1037,
+          "random_total_ui_at_ber": 0.1407,
+          "used_ui": 0.8963
+        }
+      },
       "divider": 1,
       "in_ps": {
         "clock_random_rms": 1.48,
@@ -1402,9 +1859,10 @@
       "incoming": {
         "bounded_ui": 0.52,
         "random_ui_rms": 0.0,
-        "source": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye has now been read (receive_side_report) but is not applied: it would change the receive lines at 2.5 and 5 Gb/s, which waits for the lead (the third round's decision 9).",
+        "source": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye is applied at 2.5 and 5 Gb/s, per protocol (the lead's decision A1 of the fourth round).",
         "standing": "assumed"
       },
+      "left_set_by": "unread",
       "left_ui": 0.1037,
       "line_rate_gbps": 5.4,
       "protocols": [
@@ -1427,6 +1885,19 @@
       "used_ui": 0.8963
     },
     "6g0": {
+      "by_protocol": {
+        "SATA": {
+          "incoming": {
+            "bounded_ui": 0.52,
+            "random_ui_rms": 0.0,
+            "source": "SATA total jitter (FINDINGS 2.4), taken whole as bounded",
+            "standing": "read once"
+          },
+          "left_ui": 0.1037,
+          "random_total_ui_at_ber": 0.1407,
+          "used_ui": 0.8963
+        }
+      },
       "divider": 1,
       "in_ps": {
         "clock_random_rms": 1.33,
@@ -1442,6 +1913,7 @@
         "source": "SATA total jitter (FINDINGS 2.4), taken whole as bounded",
         "standing": "read once"
       },
+      "left_set_by": "SATA",
       "left_ui": 0.1037,
       "line_rate_gbps": 6.0,
       "protocols": [
@@ -1588,24 +2060,12 @@
   },
   "receive_closure_note": "The receive closure above is not changed by the transmit budget (the lead's decision 5 of 2026-12-10): a receiver is held to the protocol's own test stimulus, which already stands for a compliant transmitter and channel. own_link_report shows our own transmitter into our own receiver with no channel, as a report with no line.",
   "receive_side_report": {
-    "about": "A report, nothing applied (the lead's decision 9 of the third round). PCI Express's stressed eye is the receiver's own test stimulus; taken as a closure (1 - its width, bounded, with the receiver's random part added at Q(1e-12) as the receive budget does) it would change the receive lines at the rates below, so it is not applied until the lead agrees. Gate M, A, X and D's pass lines are not touched.",
-    "if_applied": {
-      "2.5": {
-        "incoming_closure_ui": 0.6,
-        "left_ui": 0.0615,
-        "now_left_ui": 0.1415,
-        "now_used_ui": 0.8585,
-        "used_ui": 0.9385
-      },
-      "5": {
-        "incoming_closure_ui": 0.68,
-        "left_ui": -0.0563,
-        "now_left_ui": 0.3435,
-        "now_used_ui": 0.6565,
-        "used_ui": 1.0563
-      }
-    },
+    "about": "The receive closure per protocol (the lead's decision A1 of the fourth round): each rate's left_ui is the smallest over the protocols it serves whose receiver figures were read, and rates.*.left_set_by names it. At 5.0 GT/s PCI Express's line is reading (i), an inference (RX_ST_INFERENCE, standing assumed), with the two harsher readings reported beside it. Common clock only in the first version (A6).",
     "pcie": {
+      "channel_minimum_reading": {
+        "standing": "assumed",
+        "words": "Each channel figure is printed with a '<' before it under a '(min)' heading; reading it as a minimum is VRP's inference (its finding 7), not the text's statement"
+      },
       "channel_pass_at_receiver_pad": {
         "2.5": {
           "height_mv_pp": 130.0,
@@ -1616,7 +2076,18 @@
           "width_ui": 0.3
         }
       },
-      "channel_where": "PCI Express Base Specification, Revision 6.0, Table 8-15 (page 1417), at 1e-12, at the receiver's die pad after the reference package. Each figure is printed with a '<' before it under a '(min)' heading; read as a minimum (VRP's finding 7). Reported, no line.",
+      "channel_where": "PCI Express Base Specification, Revision 6.0, Table 8-15 (page 1417), at 1e-12, at the receiver's die pad after the reference package. Reported, no line.",
+      "common_mode_tone": {
+        "mhz": 120.0,
+        "mv_pp": 150.0,
+        "words": "Table 8-10 note 8, on the width and height rows at every rate: off while the eye is calibrated, on for the test; so beside the eye, not inside it (RP2, VRP2)"
+      },
+      "separate_clock": "Read and not held (the lead's decision A6 of the fourth round: common clock only in the first version): the separate-reference-clock limits (TTX-UTJ-SRIS, 66.51 ps at 5.0 GT/s, Table 8-6) and their clock recovery, second order with damping 0.707 and the same corners (8.3.5.3).",
+      "ssc_residual_5g_ps": {
+        "tone_khz": 33.0,
+        "value": 75.0,
+        "words": "Table 8-10 note 11, common clock testing at 5.0 GT/s; whether it is inside the calibrated width is not stated (RP2, VRP2: the 16.0 GT/s text puts its own residual in calibration too)"
+      },
       "standing": "confirmed",
       "standing_note": "read from the owner's copy of the specification by two readers, each on an extraction of the PDF of its own (research RP and its verifier VRP, 2026-12-10; where VRP corrects RP, VRP stands). Figures only: the text stays in the scratch folder",
       "stressed_eye": {
@@ -1632,13 +2103,59 @@
       },
       "where": "PCI Express Base Specification, Revision 6.0, Table 8-10 (page 1380); at the receiver's pins (TP2); no receiver equalisation assumed at these rates (8.4.1.6, page 1368)"
     },
-    "standing": "computed",
-    "usb_now_applied": {
-      "random_ps_rms": 2.42,
-      "sinusoidal_ps": 40.0,
-      "source": "FINDINGS table 2.3 (as the receive budget applies it)",
-      "standing": "confirmed"
-    }
+    "pcie_5g_readings": {
+      "i_the_line": {
+        "left_ui": 0.0461,
+        "rests_on": "The text gives no error ratio for the 5.0 GT/s stressed eye's width, does not say its 3.4 ps RMS random jitter is inside it, and does not say what clock it is seen against (RP2, VRP2, VRP2b). The budget reads the width as a total at 1e-12 with the random jitter inside it, by its own method: incoming bounded closure 0.68 - 2 Q x 3.4 ps, random parts in root-sum-square with ours. An inference, the lead's (fourth round, A3)",
+        "standing": "assumed",
+        "used_ui": 0.9539
+      },
+      "ii_whole_closure_bounded": {
+        "left_ui": -0.0563,
+        "rests_on": "the whole 0.68 UI closure taken as bounded, ours on top at 2 Q (the third round's sum); it counts the stress's random jitter as if it were bounded, which the budget's method does not",
+        "standing": "computed",
+        "used_ui": 1.0563
+      },
+      "iii_random_beside_the_eye": {
+        "ideal_receiver_eye_ui": 0.0808,
+        "left_ui": -0.1931,
+        "rests_on": "the 3.4 ps RMS added beside the 0.32 UI width, in root-sum-square with ours at 2 Q. The least likely reading: an ideal receiver would then be left an eye of 0.32 - 2 Q x 0.017 = 0.0808 UI at 1e-12, a test no receiver of the rate could be meant to pass with margin; but the text does not exclude it",
+        "standing": "computed",
+        "used_ui": 1.1931
+      }
+    },
+    "per_rate_and_protocol": {
+      "2.5": {
+        "PCI Express": {
+          "left_ui": 0.0615,
+          "standing": "confirmed",
+          "used_ui": 0.9385
+        },
+        "left_set_by": "PCI Express"
+      },
+      "5": {
+        "PCI Express": {
+          "left_ui": 0.0461,
+          "standing": "assumed",
+          "used_ui": 0.9539
+        },
+        "USB": {
+          "left_ui": 0.3435,
+          "standing": "confirmed",
+          "used_ui": 0.6565
+        },
+        "left_set_by": "PCI Express"
+      }
+    },
+    "ssc_residual_5g": {
+      "first_order_loop_at_2_mhz_leaves_ui_pp": 0.00619,
+      "note": "A report, no line (the lead's A4). The readers cannot say whether the 75 ps residual at 33 kHz is inside the stressed eye. It is slow against any loop we will build: a first-order loop at 2 MHz leaves 0.0062 UI of it (75 ps = 0.375 UI x 0.033 / sqrt(0.033^2 + 2^2)), well inside the 0.080 UI pp the tracking allotment holds (set by following USB's spread). For reading (ii) to close, the tracking error would have to stay within 0.0237 UI pp. Assumed: the residual is a sinusoid of that pp (a triangle's higher harmonics would leave more, still small at 33 kHz), the loop is first order at the lead's 2 MHz; gate M's pass lines do not move.",
+      "residual_ui_pp": 0.375,
+      "tone_khz": 33.0,
+      "tracking_allotted_ui_pp": 0.08,
+      "tracking_for_reading_ii_to_close_ui_pp": 0.0237
+    },
+    "standing": "computed"
   },
   "spread": {
     "depth_ppm": 5300.0,

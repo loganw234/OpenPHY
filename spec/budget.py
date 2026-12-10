@@ -144,7 +144,7 @@ ALLOT = {
     "tx_bounded_ui_pp": 0.100,                # the plan's: the transmitter's whole bounded allotment for our own link,
                                               # the clock edge band plus the output stage's data-dependent closure (F3)
     "tx_stage_uncorrelated_ui_pp": 0.010,     # the output stage's jitter that is not data-dependent (supply noise,
-                                              # crosstalk onto the edge): new in the third round, SB's placeholder figure
+                                              # crosstalk onto the edge): the lead's figure (fourth round, decision B7)
     "tx_random_ui_rms": 0.010,                # the transmit clock (round 2's loop; F1's ring inside it)
     "tx_eye_height_keep": 0.90,               # of the de-emphasised level, after the pad network (F3)
     # Sampler.
@@ -158,8 +158,9 @@ ALLOT_NOTE = ("Every figure here is the lead's proposal. None is measured. Parce
               "each report what they reach against their line, and a change here is a seam commit. "
               "tx_bounded_ui_pp is the plan's 0.100, the transmitter's whole bounded allotment for our own link: the edge "
               "band plus the output stage's data-dependent closure, which is worked out in pass_lines.F3. "
-              "tx_stage_uncorrelated_ui_pp is the stage's jitter that is not data-dependent; its figure is SB's "
-              "placeholder, the lead's to set, and the protocol limits give its line in pass_lines.F3.")
+              "tx_stage_uncorrelated_ui_pp is the stage's jitter that is not data-dependent, the lead's figure (fourth "
+              "round); the protocol limits give its line in pass_lines.F3. The transmitter's bounded parts add to "
+              "0.110 UI (0.100 + 0.010), which the own-link report counts whole; the simulated eye is held to the 0.100.")
 
 DUTY_NOTE = ("tx_duty_cycle_ui_pp is a range: any clock's high time lies within 0.020 UI of half its period (0.010 "
              "either way). So every rising and falling edge that bounds a bit lies in a band of the rate's phase "
@@ -312,10 +313,40 @@ PCIE_RX = {
     "channel_pass_at_receiver_pad": {"2.5": {"height_mv_pp": 130.0, "width_ui": 0.35},
                                      "5": {"height_mv_pp": 85.0, "width_ui": 0.30}},
     "channel_where": PCIE + ", Table 8-15 (page 1417), at 1e-12, at the receiver's die pad after the reference package. "
-                            "Each figure is printed with a '<' before it under a '(min)' heading; read as a minimum "
-                            "(VRP's finding 7). Reported, no line.",
+                            "Reported, no line.",
+    "channel_minimum_reading": {"words": "Each channel figure is printed with a '<' before it under a '(min)' heading; "
+                                         "reading it as a minimum is VRP's inference (its finding 7), not the text's "
+                                         "statement", "standing": "assumed"},
+    "common_mode_tone": {"mv_pp": 150.0, "mhz": 120.0,
+                         "words": "Table 8-10 note 8, on the width and height rows at every rate: off while the eye is "
+                                  "calibrated, on for the test; so beside the eye, not inside it (RP2, VRP2)"},
+    "ssc_residual_5g_ps": {"value": 75.0, "tone_khz": 33.0,
+                           "words": "Table 8-10 note 11, common clock testing at 5.0 GT/s; whether it is inside the "
+                                    "calibrated width is not stated (RP2, VRP2: the 16.0 GT/s text puts its own "
+                                    "residual in calibration too)"},
+    "separate_clock": "Read and not held (the lead's decision A6 of the fourth round: common clock only in the first "
+                      "version): the separate-reference-clock limits (TTX-UTJ-SRIS, 66.51 ps at 5.0 GT/s, Table 8-6) "
+                      "and their clock recovery, second order with damping 0.707 and the same corners (8.3.5.3).",
     "standing": "confirmed",
     "standing_note": PCIE_STANDING_NOTE,
+}
+# The lead's decision A3 of the fourth round: how the 5.0 GT/s stressed eye is read into the receive budget.
+RX_ST_INFERENCE = ("The text gives no error ratio for the 5.0 GT/s stressed eye's width, does not say its 3.4 ps RMS "
+                   "random jitter is inside it, and does not say what clock it is seen against (RP2, VRP2, VRP2b). The "
+                   "budget reads the width as a total at 1e-12 with the random jitter inside it, by its own method: "
+                   "incoming bounded closure 0.68 - 2 Q x 3.4 ps, random parts in root-sum-square with ours. An "
+                   "inference, the lead's (fourth round, A3)")
+INFERENCE_MARK = ("leans on the inference that the de-emphasis's shift is data-dependent "
+                  "(protocol_tx_limits.data_dependent_inference, standing assumed)")
+# Every key that reads the sum of jitter that is not data-dependent (u) or what the limits leave for it, and so leans
+# on DD_INFERENCE. Its rests_on words must carry INFERENCE_MARK (a test walks this list; another perturbs the
+# not-data-dependent sum and the limits and fails if a key that moves is not here).
+INFERENCE_KEYS = {
+    "F3": ["tx_stage_uncorrelated_ui_pp_line", "tx_stage_uncorrelated_binds", "tx_stage_uncorrelated_leaves_ui",
+           "tx_stage_uncorrelated_sensitivity_ui_pp", "eye_with_shift_counted_report", "eye_with_shift_counted_head",
+           "band_static_part_report",
+           "pulse_width_reading_2g5_report"],
+    "F1": ["ring_adjacent_edge_random_ps_rms_line", "ring_adjacent_edge_report"],
 }
 CDR_CORNER_MHZ = {"2.5": 1.5, "5": 5.0}       # the behavioural clock recovery, first order, common clock (8.3.5.3)
 LOOP_BANDWIDTH_MHZ_GATE_M = 2.0               # the lead's word: gate M's figures are nearer 2 MHz (not read by SB)
@@ -327,17 +358,25 @@ LEAD_1210 = ("the lead's decision %d of 2026-12-10, made after the study's (BQ) 
 LEAD_THIRD = ("the lead's decision %s of 2026-12-10, third round (brief-SB3.md; the owner's to overrule), made after the "
               "owner's own copies of the PCI Express Base Specification (Revision 6.0) and USB 3.2 were read and checked "
               "(RP, VRP, RU, VRU) and after the verifier VSB checked the second round")
+LEAD_FOURTH = ("the lead's decision %s of 2026-12-10, fourth round (brief-SB4.md; the owner's to overrule), made after "
+               "the verifier VSB3 checked the third round and the readers RP2, VRP2 and VRP2b read the stressed eye")
 
 
 # ---------------------------------------------------------------- assumptions
 
 ASSUMED = {
+    "tx_stage_supply_tone": {
+        "value": {"supply_share_pp": 0.02, "mhz": [1.0, 10.0, 100.0], "and_half_the_bit_rate": True},
+        "standing": "assumed",
+        "why": "the lead's stimulus (fourth round, B4): a tone on the output stage's supply of 2 percent of that supply "
+               "peak to peak, at each of 1, 10 and 100 MHz and at half the bit rate, the worst taken; no neighbouring "
+               "lane in the first version (one lane), so the line then holds nothing about crosstalk",
+    },
     "incoming_where_unread_ui": {
         "value": 0.52,
         "why": "No receiver jitter figure was read for DisplayPort or 1000BASE-X. The largest figure read for any "
-               "protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye has now been "
-               "read (receive_side_report) but is not applied: it would change the receive lines at 2.5 and 5 Gb/s, "
-               "which waits for the lead (the third round's decision 9).",
+               "protocol (SATA at 6 Gb/s) stands in until a standard is read. PCI Express's stressed eye is applied "
+               "at 2.5 and 5 Gb/s, per protocol (the lead's decision A1 of the fourth round).",
     },
     "protection_capacitance_pf": {
         "value": 0.25,
@@ -458,6 +497,27 @@ def check_protocol_table(protos_at):
             if not lo < float(level) < hi:
                 raise SystemExit("de-emphasis at %s Gb/s: the %s dB level is not inside its window %g to %g dB"
                                  % (key, level, lo, hi))
+
+
+def shift_checks(g, u_eff, q, adjacent_ps=None):
+    """Each PCI Express limit at rate g with u_eff in place of u: kind -> (ours, line, is a ceiling)."""
+    e = PROTOCOL_TX_LIMITS["PCI Express"].get("%g" % g)
+    out = {}
+    if e is None:
+        return out
+    ui = 1000.0 / g
+    lim = e["limits"]
+    rr = ALLOT["tx_random_ui_rms"]
+    if "uncorrelated_total_max_ps" in lim:
+        out["uncorrelated_total_max_ps"] = (u_eff + 2.0 * q * rr, lim["uncorrelated_total_max_ps"] / ui, True)
+    if "uncorrelated_deterministic_max_ps" in lim:
+        out["uncorrelated_deterministic_max_ps"] = (u_eff, lim["uncorrelated_deterministic_max_ps"] / ui, True)
+    if "pulse_width_total_max_ps" in lim:
+        out["pulse_width_total_max_ps"] = (1.0 - u_eff - q * adjacent_ui(g, adjacent_ps),
+                                           1.0 - lim["pulse_width_total_max_ps"] / (2.0 * ui), False)
+    if "pulse_width_deterministic_max_ps" in lim:
+        out["pulse_width_deterministic_max_ps"] = (2.0 * u_eff, lim["pulse_width_deterministic_max_ps"] / ui, True)
+    return out
 
 
 def adjacent_ui(g, adjacent_ps=None):
@@ -616,18 +676,43 @@ def transmit(q, out_rates, caps, protos_at):
             for db in (float(level), hi):
                 for c in caps:
                     loss = loss_of(g, db, c)
-                    rows["%.1f dB, %.3f pF" % (db, c)] = {
-                        "pad_loss_ui": r(loss),
-                        "uncorrelated_total_with_shift_ui": r(u[g] + loss + tx_random_at_ber),
-                        "eye_at_ber_with_shift_ui": r(1.0 - u[g] - loss - tx_random_at_ber)}
-        lim = PROTOCOL_TX_LIMITS["PCI Express"][key]["limits"]["uncorrelated_total_max_ps"] / ui_ps[g]
-        top = max(v["uncorrelated_total_with_shift_ui"] for v in rows.values())
+                    row = {"pad_loss_ui": r(loss), "eye_at_ber_with_shift_ui": r(1.0 - u[g] - loss - tx_random_at_ber)}
+                    for kind, (ours, line, ceiling) in sorted(shift_checks(g, u[g] + loss, q).items()):
+                        row[kind] = {"ours_ui": r(ours), "line_ui": r(line),
+                                     "met": (ours <= line + PULSE_TOLERANCE_UI) if ceiling else (ours >= line - PULSE_TOLERANCE_UI)}
+                    rows["%.1f dB, %.3f pF" % (db, c)] = row
+        kinds = sorted(k for k in rows[sorted(rows)[0]] if k.endswith("_ps"))
+        fails = {k: sum(1 for v in rows.values() if not v[k]["met"]) for k in kinds}
         with_shift[key] = {
-            "cases": rows, "limit_ui": r(lim), "largest_ui": top, "within_every_case": top <= lim,
-            "note": "A report with no line: u + pad loss + 2 Q r, the de-emphasis's shift counted as if it were not "
-                    "data-dependent, for PCI Express's levels at this rate and the top of each level's window. Against the "
-                    "uncorrelated total limit of %.4f UI the largest is %.4f UI (%s)." % (
-                        lim, top, "within it" if top <= lim else "over it")}
+            "cases": rows, "fails_in_cases": fails, "case_count": len(rows),
+            "note": "A report with no line: each limit with the de-emphasis's shift through the pad counted as if it were "
+                    "not data-dependent (u + pad loss in place of u), for PCI Express's levels at this rate and the top of "
+                    "each level's window. Fails, of %d cases: %s." % (
+                        len(rows), ", ".join("%s %d" % kv for kv in sorted(fails.items())))}
+    failing = ["%s at %s Gb/s in %d of %d cases" % (k, key, n, with_shift[key]["case_count"])
+               for key in sorted(with_shift) for k, n in sorted(with_shift[key]["fails_in_cases"].items()) if n]
+    shift_head = ("IF THE INFERENCE IS WRONG (if the de-emphasis's shift is not data-dependent jitter), the transmitter "
+                  "fails %s." % ("; ".join(failing) if failing else "nothing"))
+
+    band_static = {}
+    for g in TX_RATES_GBPS:
+        band_static["%g" % g] = {k: {"ours_ui": r(o), "line_ui": r(l)} for k, (o, l, c) in sorted(shift_checks(g, stage_u, q).items())}
+    band_static["note"] = ("A report relied on by nothing (the lead's B3). The clock edge band is counted wholly as not "
+                           "data-dependent. A static phase-spacing or duty error repeats with the 40-UI compliance pattern "
+                           "(40 is a multiple of the four phases), so the specification's method would take it out with the "
+                           "data-dependent part: the count is conservative. Here each check with the band's static part "
+                           "left out (u = the stage's allotment alone). What of the band is not static, and would stay: "
+                           "its movement during a capture with supply noise and temperature; the budget gives it no figure "
+                           "of its own, and holds it inside the band.")
+    pw25 = None
+    e25 = PROTOCOL_TX_LIMITS["PCI Express"].get("2.5")
+    if e25 is not None and 2.5 in u:
+        half = e25["limits"]["uncorrelated_total_max_ps"] / (2.0 * ui_ps[2.5])
+        ours = 1.0 - u[2.5] - q * adjacent_ui(2.5)
+        pw25 = {"ours_shortest_pulse_ui": r(ours), "line_ui": r(1.0 - half), "met": ours >= 1.0 - half,
+                "note": "A report with no line (the lead's B4): the note before Table 8-6 treats 2.5 GT/s jitter as pulse-"
+                        "width jitter. Taking the 100 ps total that way, the shortest pulse 1 - u - Q a = %.4f UI against "
+                        "1 - 100 / 800 = %.4f UI." % (ours, 1.0 - half)}
 
     deemph = {}
     for g in TX_RATES_GBPS:
@@ -641,23 +726,23 @@ def transmit(q, out_rates, caps, protos_at):
                          "budget closes (bounded parts added, random parts in root-sum-square at the error ratio). The "
                          "de-emphasis's shift through the pad is counted here: our receiver sees it. The transmitter's "
                          "bounded part is the plan's 0.100 (its whole bounded allotment for our own link, the lead's "
-                         "decision 3 of the third round) plus the pad's loss; with_stage_uncorrelated adds the stage's "
-                         "allotment of jitter that is not data-dependent on top, as the plan's 0.100 does not hold it.",
+                         "decision 3 of the third round) plus the stage's 0.010 of jitter that is not data-dependent (0.110 UI "
+                         "in all, the lead's B7 of the fourth round) plus the pad's loss. Moved in the third round: 0.5668 "
+                         "to 0.5793 used at 5 Gb/s, as the plan's 0.100 replaced 0.0875; moved again in the fourth by the 0.010.",
                 "standing": "computed"}
     for g in TX_RATES_GBPS:
         loss, db, c = worst[g]
         rid = [k for k, v in out_rates.items() if v["line_rate_gbps"] == g][0]
         rx_bounded = RX_BOUNDED_UNROUNDED[rid]
         random_total = 2.0 * q * math.hypot(rx_random, rr)
-        used = loss + plan + rx_bounded + random_total
+        used = loss + plan + stage_u + rx_bounded + random_total
         own_link["%g" % g] = {
             "case": "%.1f dB, %.3f pF" % (db, c),
-            "transmit_bounded_ui": r(loss + plan),
+            "transmit_bounded_ui": r(loss + plan + stage_u),
             "receiver_bounded_ui": r(rx_bounded),
             "random_total_ui_at_ber": r(random_total),
             "used_ui": r(used),
             "left_ui": r(1.0 - used),
-            "with_stage_uncorrelated": {"used_ui": r(used + stage_u), "left_ui": r(1.0 - used - stage_u)},
         }
 
     # the swing (the lead's decision 5)
@@ -670,7 +755,7 @@ def transmit(q, out_rates, caps, protos_at):
                          % (READ["transmit_swing_v"]["range"], PCIE_SWING_MV_PP["full"]))
     swing_min = READ["transmit_swing_v"]["range"][0]
 
-    usb = usb_report(q, band, stage_dd, stage_u, worst_usb=max(loss_of(5.0, 3.5, c) for c in caps))
+    usb = usb_report(q, band, stage_dd, stage_u, {db: max(loss_of(5.0, db, c) for c in caps) for db in USB_LEVELS_DB})
 
     third = LEAD_THIRD
     block = {
@@ -685,35 +770,48 @@ def transmit(q, out_rates, caps, protos_at):
         "applied_phase_spacing_ui_pp": {"%g" % g: r(spacing[g]) for g in TX_RATES_GBPS},
         "applied_duty_cycle_ui_pp": duty,
         "tx_bounded_ui_pp": plan,
-        "tx_bounded_note": "The plan's 0.100 UI stays the transmitter's whole bounded allotment for our own link at both "
-                           "rates: the clock's edge band plus the output stage's data-dependent closure.",
+        "tx_bounded_note": "The plan's 0.100 UI is the line the simulated eye is held to at both rates: the clock's edge "
+                           "band plus the output stage's data-dependent closure. With the stage's 0.010 UI of jitter that is "
+                           "not data-dependent the transmitter's bounded parts add to 0.110 UI (the lead's B7, fourth round), "
+                           "which the own-link report counts.",
         "tx_stage_data_dependent_ui_pp": {"%g" % g: r(stage_dd[g]) for g in TX_RATES_GBPS},
         "tx_stage_data_dependent_note": "The output stage's own closure of a lone pulse (ISI, by the specification's own "
                                         "words), which the protocol does not bind: the plan's 0.100 less the rate's edge "
                                         "band. Held through eye_width_min_ui_simulated: the stage simulated with the pad "
                                         "network, the clock errors applied to its edges inside the edge band (never added "
                                         "to a result), on the compliance pattern at the case's de-emphasis; the smallest "
-                                        "eye width at the zero crossing over the pattern must be at least the case's line.",
+                                        "eye width at the zero crossing over the pattern must be at least the case's line. "
+                                        "The clock errors at their worst: every one of the four phases at either end of its "
+                                        "spacing range and the duty at either end, all 32 combinations; or the 16 with one "
+                                        "phase held as the reference (a shift common to all edges moves no width). A gate "
+                                        "that applies fewer says so and does not pass.",
         "tx_stage_uncorrelated_ui_pp_line": {"%g" % g: r(stage_u_line[g]) for g in sorted(stage_u_line)},
         "tx_stage_uncorrelated_binds": {"%g" % g: binds[g] for g in sorted(binds)},
         "tx_stage_uncorrelated_leaves_ui": {"%g" % g: {k: r(v) for k, v in sorted(leaves[g].items())} for g in sorted(leaves)},
         "tx_stage_uncorrelated_ui_pp_allotted": stage_u,
-        "tx_stage_uncorrelated_note": "The output stage's jitter that is not data-dependent (supply noise, crosstalk onto "
-                                      "the edge): the line is what the protocol limits of the rate leave after the clock's "
-                                      "edge band and the random parts; the allotment (allotments.tx_stage_uncorrelated_"
-                                      "ui_pp) is what the checks hold. Held as: the stage simulated with ideal clock edges "
-                                      "and its supply noise and a neighbouring lane's switching applied, over repetitions "
-                                      "of the compliance pattern; each crossing's own mean over the repetitions taken out "
-                                      "(the data-dependent part, as the specification separates it); the peak to peak of "
-                                      "what is left, over all crossings, must be at most the allotment, and is reported "
-                                      "against the line.",
+        "tx_stage_uncorrelated_note": "The output stage's jitter that is not data-dependent: the line is what the "
+                                      "protocol limits of the rate leave after the clock's edge band and the random parts; "
+                                      "the allotment (allotments.tx_stage_uncorrelated_ui_pp, 0.010 UI, the lead's figure) is "
+                                      "what the checks hold. Held as a bounded part under a stated stimulus plus 2 Q times a "
+                                      "random RMS (the lead's B4): the stage simulated with ideal clock edges, on the "
+                                      "compliance pattern, with assumed.tx_stage_supply_tone on its supply (2 percent of the "
+                                      "supply peak to peak, at each of 1, 10 and 100 MHz and at half the bit rate, the worst "
+                                      "taken); each crossing's own mean over the pattern's repetitions taken out; the peak to "
+                                      "peak of what is left (the bounded part) plus 2 Q times the stage's own noise seen as "
+                                      "timing (RMS, from a noise analysis) must be at most the allotment, and is reported "
+                                      "against the line. One lane in the first version, so no neighbouring lane: the line "
+                                      "then holds nothing about crosstalk. A simulation with no stimulus and no noise shows "
+                                      "0 and would pass wrongly: a gate that applies neither does not pass.",
         "tx_stage_uncorrelated_sensitivity_ui_pp": sensitivity,
         "tx_stage_uncorrelated_sensitivity_note": "A report with no line: the line at other figures of "
                                                   "tx_adjacent_edge_random_ps_rms. It hangs on a figure nobody has measured.",
         "ring_adjacent_edge_random_ps_rms_line": {k: v["line_ps_rms"] for k, v in ring.items()},
-        "ring_adjacent_edge_note": "For the ring's gate (F1): the largest RMS random jitter between neighbouring edges "
-                                   "the pulse-width total limit allows with the edge band fully used and the stage's "
-                                   "uncorrelated part at its allotment. Reported beside it: the value at which nothing "
+        "ring_adjacent_edge_note": "For the ring's gate (F1), at 5 Gb/s: the largest RMS random jitter between "
+                                   "neighbouring edges the pulse-width total limit allows with the edge band fully used and "
+                                   "the stage's uncorrelated part at its allotment. Measured as the RMS of the difference "
+                                   "between neighbouring edges' displacements (edges one bit apart, at the output of the "
+                                   "4-to-1 stage's clocks), from a transient noise run or a noise analysis over 10 kHz to "
+                                   "2.5 GHz, over at least 1e5 cycles (both assumed, the lead's to set). Reported beside it: the value at which nothing "
                                    "is left for the stage (%s), and the 0.5 ps assumed until F1 measures it." % (
                                        ", ".join("%s ps RMS at %s Gb/s" % (v["nothing_left_for_the_stage_ps_rms"], k)
                                                  for k, v in sorted(ring.items()))),
@@ -724,6 +822,9 @@ def transmit(q, out_rates, caps, protos_at):
                           "the pad network (spec/pad.py, solved exactly) less the plan's 0.100 (edge band plus the "
                           "stage's data-dependent closure).",
         "eye_with_shift_counted_report": with_shift,
+        "eye_with_shift_counted_head": shift_head,
+        "band_static_part_report": band_static,
+        "pulse_width_reading_2g5_report": pw25,
         "transmit_clock_random_ps_rms_at_5g": r(rr * 200.0, 2),
         "transmit_clock_note": "Inside Revision 6.0's informative random range at 5.0 GT/s (TTX-RJ, 1.4 to 3.6 ps RMS): see "
                                "protocol_tx_limits.checks.",
@@ -773,18 +874,32 @@ def transmit(q, out_rates, caps, protos_at):
                                             + third % "1 and 3",
         "tx_stage_uncorrelated_binds": "computed: which limit sets the line at each rate, by " + third % "3",
         "tx_stage_uncorrelated_leaves_ui": "computed: what each limit read leaves at each rate, by " + third % "1",
-        "tx_stage_uncorrelated_ui_pp_allotted": allot + "; a new allotment the lead's decision 2 asks for, its figure SB's "
-                                                "placeholder (0.010 UI at both rates), the lead's to set; " + third % "2",
+        "tx_stage_uncorrelated_ui_pp_allotted": allot + "; a new allotment the lead's decision 2 of the third round asks "
+                                                "for, its figure (0.010 UI at both rates) the lead's, by " + LEAD_FOURTH % "B7"
+                                                + ". The gate's writer must apply assumed.tx_stage_supply_tone (assumed) and "
+                                                "add 2 Q times the stage's own random timing noise; with no stimulus it "
+                                                "would wrongly show 0",
         "tx_stage_uncorrelated_sensitivity_ui_pp": "computed, reported, no line: the line with tx_adjacent_edge_random_ps_rms "
                                                    "at %s ps, by " % " and ".join("%g" % p for p in SENSITIVITY_ADJACENT_PS)
                                                    + third % "4",
         "ring_adjacent_edge_random_ps_rms_line": "computed: (half the pulse-width total limit in UI - edge band - the stage's "
-                                                 "uncorrelated allotment) / Q(1e-12), by " + third % "4",
+                                                 "uncorrelated allotment) / Q(1e-12), by " + third % "4" + "; moved to F1 "
+                                                 "and its measurement stated (band and cycle count assumed) by "
+                                                 + LEAD_FOURTH % "B4",
         "ring_adjacent_edge_report": "computed, reported: the line, the assumed figure and the value at which nothing is "
                                      "left for the stage, by " + third % "4",
-        "eye_width_min_ui_simulated": "computed: 1 - pad_loss_ui - the plan's 0.100 for each case, by " + third % "3",
+        "eye_width_min_ui_simulated": "computed: 1 - pad_loss_ui - the plan's 0.100 for each case, by " + third % "3"
+                                      + "; the clock errors applied at their worst as tx_stage_data_dependent_note says, by "
+                                      + LEAD_FOURTH % "B4" + ". Moved in the third round: down 0.0125 UI, as the plan's "
+                                      "0.100 replaced 0.0875",
         "eye_with_shift_counted_report": "computed, reported, no line: the de-emphasis's shift counted as if it were not "
-                                         "data-dependent, PCI Express's levels only, by " + third % "2 and 6",
+                                         "data-dependent, every limit in every case, PCI Express's levels only, by "
+                                         + third % "2 and 6" + " and " + LEAD_FOURTH % "B1",
+        "eye_with_shift_counted_head": "computed: what fails if the inference is wrong, by " + LEAD_FOURTH % "B1",
+        "band_static_part_report": "computed, reported, relied on by nothing: each check with the band's static part left "
+                                   "out, by " + LEAD_FOURTH % "B3",
+        "pulse_width_reading_2g5_report": "computed, reported, no line: 2.5 GT/s's 100 ps read as pulse-width jitter (the note "
+                                          "before Table 8-6), by " + LEAD_FOURTH % "B4",
         "transmit_clock_random_ps_rms_at_5g": allot,
         "tx_adjacent_edge_random_ps_rms": "assumed: " + ASSUMED["tx_adjacent_edge_random_ps_rms"]["why"],
         "eye_height_min_mv": "the smallest full swing (PCI Express's table, confirmed), de-emphasised, times an allotted share of 0.9",
@@ -795,8 +910,14 @@ def transmit(q, out_rates, caps, protos_at):
         "ac_common_mode_max_mv_pp": spec + "; " + PCIE_OTHER["ac_common_mode_max_mv_pp"]["where"] + "; by " + third % "7",
         "swing_min_v_reported_against": "read, confirmed (PCI Express's table); reported, no pass",
     }
+    for key in INFERENCE_KEYS["F3"]:
+        if INFERENCE_MARK not in rests[key]:
+            rests[key] = rests[key] + "; " + INFERENCE_MARK
     reports = {"usb": usb}
     return block, rests, checks, own_link, reports
+
+
+USB_LEVELS_DB = (3.5, 4.0)     # USB's level and the top of its 3 to 4 dB window at the connector
 
 
 def usb_report(q, band, stage_dd, stage_u, worst_usb):
@@ -807,7 +928,8 @@ def usb_report(q, band, stage_dd, stage_u, worst_usb):
     rr = ALLOT["tx_random_ui_rms"]
     a = adjacent_ui(g)
     bounded = band[g] + stage_dd[g] + stage_u                  # every bounded part of ours, shift left out
-    ways = {"shift_left_out": bounded, "shift_counted": bounded + worst_usb}
+    ways = {"shift_left_out": bounded, "shift_counted": bounded + worst_usb[3.5],
+            "shift_counted_at_4_0_db": bounded + worst_usb[4.0]}
     out = {}
     for way, b in sorted(ways.items()):
         rows = {
@@ -831,36 +953,152 @@ def usb_report(q, band, stage_dd, stage_u, worst_usb):
                     band[g], band_only, e["min_pulse_deterministic_ui"] - band_only)}
     out["about"] = ("Ours against USB's informative figures at the pad (TP1), reported, nothing bound. 'Ours' is every "
                     "bounded part of our transmitter (edge band + the stage's data-dependent closure + the stage's "
-                    "uncorrelated allotment), shift_counted adds the pad's largest loss at USB's 3.5 dB level (%.4f UI); "
-                    "random parts at Q(1e-12)." % worst_usb)
+                    "uncorrelated allotment), shift_counted adds the pad's largest loss at USB's 3.5 dB level (%.4f UI), "
+                    "shift_counted_at_4_0_db at the top of USB's window (%.4f UI); random parts at Q(1e-12)." % (
+                        worst_usb[3.5], worst_usb[4.0]))
     return out
 
+
+LIMITS = {
+    "about": "What this budget cannot show (written by SB in the fourth round before the file's own words were read, then "
+             "compared with them; tests hold each sentence). Each is an assumption, an inference from a silent text, a "
+             "thing no gate holds, or a thing that would change the answer.",
+    "allotments_unmeasured": "Every allotment is a proposal; nothing behind any of them is measured.",
+    "de_emphasis_shift": "That the de-emphasis's shift is data-dependent jitter is an inference; if it is wrong the "
+                         "transmitter fails three of the four limits at 5 Gb/s.",
+    "stressed_eye_5g": "What the 5.0 GT/s stressed eye's width holds (error ratio, random jitter inside, the clock) is not "
+                       "stated; the receive line at 5 Gb/s rests on an inference.",
+    "ssc_residual": "Whether the 75 ps residual at 33 kHz is inside the stressed eye is not stated.",
+    "behavioural_clock_and_package": "Whether a behavioural clock recovery or a behavioural package is applied to the eye "
+                                     "at the pins at 2.5 and 5.0 GT/s is not stated.",
+    "gaussian_tails": "Every random part is taken as Gaussian to 1e-12 (Q = 7.03); a tail that is not Gaussian is not seen.",
+    "edge_band_conservative": "The clock edge band is counted wholly as not data-dependent; that is conservative, and the "
+                              "part of it that is not static has no figure of its own.",
+    "adjacent_edge_unmeasured": "The random jitter between neighbouring edges (0.5 ps) is assumed; nobody has measured it.",
+    "crosstalk_not_held": "One lane in the first version: no line holds crosstalk from a neighbouring lane.",
+    "pins_or_pad": "Whether PCI Express's transmit figures are at the pins or the die pad is not chosen.",
+    "pad_model": "The pad's loss is an ideal source into an assumed bond and termination; no extracted pad is in it.",
+    "channel_isi": "No channel or test-channel intersymbol interference is in the receive sums; it must fit in left_ui.",
+    "loop_unknown": "Our loop's order and real bandwidth, and a far end's jitter spectrum, are unknown; tracking is one "
+                    "allotment.",
+    "usb_far_end": "USB's normative figures at the connector and the far end cannot be checked by this budget alone.",
+    "separate_clock": "Common clock only: the separate-reference-clock limits are read and not held.",
+    "unread_protocols": "DisplayPort and 1000BASE-X receivers are unread; SATA's 0.52 stands in.",
+    "test_duration": "No duration or bit count for PCI Express's receiver test was found.",
+    "return_loss": "Return loss has no figure in the budget.",
+    "generator_de_emphasis": "The stress generator's de-emphasis at 2.5 GT/s is not given.",
+    "channel_minimum": "Reading Table 8-15's '<' as a minimum is an inference.",
+    "standing": "computed",
+}
 
 RX_BOUNDED_UNROUNDED = {}      # filled by build(): each rate's receiver bounded total before rounding (for sums)
 
 
+def incomings(protos, gbps, ui_ps, q):
+    """Each protocol the rate serves whose receiver figures were read -> its incoming stimulus (the lead's A1)."""
+    out = {}
+    key = "%g" % gbps
+    if "USB" in protos:
+        out["USB"] = {
+            "bounded_ui": READ["usb_rx_sinusoidal_jitter_ps"]["value"] / ui_ps,
+            "random_ui_rms": READ["usb_rx_random_jitter_ps_rms"]["value"] / ui_ps,
+            "standing": "confirmed",
+            "source": "USB receiver test (FINDINGS table 2.3); its random part is applied here at %g, not the 1e-10 it was stated at" % BER,
+            "note": "Intersymbol interference from the test channel was not read; it must fit in left_ui.",
+        }
+    if "PCI Express" in protos and key in PCIE_RX["stressed_eye"]:
+        se = PCIE_RX["stressed_eye"][key]
+        if "random_ps_rms" in se:
+            rj = se["random_ps_rms"] / ui_ps
+            out["PCI Express"] = {
+                "bounded_ui": 1.0 - se["width_ui"] - 2.0 * q * rj, "random_ui_rms": rj, "standing": "assumed",
+                "source": "PCI Express's stressed eye, %s; %s" % (PCIE_RX["where"], RX_ST_INFERENCE),
+                "note": "Reading (i), the line. Two harsher readings are reported beside it (receive_side_report). The "
+                        "120 MHz common-mode tone is beside the eye: a line for the sampler (pass_lines.F2).",
+            }
+        else:
+            out["PCI Express"] = {
+                "bounded_ui": 1.0 - se["width_ui"], "random_ui_rms": 0.0, "standing": "confirmed",
+                "source": "PCI Express's stressed eye, %s; the width is a total with its stress inside (note 10: the "
+                          "100 MHz tone is used to reach the width; no random-jitter figure at this rate), taken whole "
+                          "as bounded" % PCIE_RX["where"],
+                "note": "The 120 MHz common-mode tone is beside the eye: a line for the sampler (pass_lines.F2).",
+            }
+    if protos == ["SATA"]:
+        out["SATA"] = {"bounded_ui": READ["sata_total_jitter_ui"]["%.1f" % gbps], "random_ui_rms": 0.0,
+                       "standing": "read once", "source": "SATA total jitter (FINDINGS 2.4), taken whole as bounded"}
+    if protos == ["XAUI"]:
+        out["XAUI"] = {"bounded_ui": READ["xaui_total_jitter_ui"]["value"], "random_ui_rms": 0.0,
+                       "standing": "read once", "source": "XAUI (FINDINGS 2.4), taken whole as bounded"}
+    if not out:
+        out["unread"] = {"bounded_ui": ASSUMED["incoming_where_unread_ui"]["value"], "random_ui_rms": 0.0,
+                         "standing": "assumed", "source": ASSUMED["incoming_where_unread_ui"]["why"]}
+    return out
+
+
 def receive_side_report(q, out_rates):
-    """PCI Express's stressed eye beside USB's, and what applying it would do; nothing applied (decision 9)."""
+    """The receive side per protocol (the lead's A1 to A6 of the fourth round): each rate's sums, PCI Express's three
+    readings at 5.0 GT/s, the 33 kHz residual and what tracking covers of it."""
     rx_random = math.hypot(ALLOT["clock_random_ui_rms"], ALLOT["sampler_random_ui_rms"])
-    would = {}
-    for rid, e in sorted(out_rates.items()):
-        key = "%g" % e["line_rate_gbps"]
-        if "PCI Express" not in e["protocols"] or key not in PCIE_RX["stressed_eye"]:
-            continue
-        closed = 1.0 - PCIE_RX["stressed_eye"][key]["width_ui"]
-        used = closed + RX_BOUNDED_UNROUNDED[rid] + 2.0 * q * rx_random
-        would[key] = {"incoming_closure_ui": r(closed), "used_ui": r(used), "left_ui": r(1.0 - used),
-                      "now_used_ui": e["used_ui"], "now_left_ui": e["left_ui"]}
+    table = {}
+    for rid, e in sorted(out_rates.items(), key=lambda kv: kv[1]["line_rate_gbps"]):
+        if len(e["by_protocol"]) > 1 or "PCI Express" in e["by_protocol"]:
+            table["%g" % e["line_rate_gbps"]] = {k: {"used_ui": v["used_ui"], "left_ui": v["left_ui"],
+                                                     "standing": v["incoming"]["standing"]}
+                                                 for k, v in e["by_protocol"].items()}
+            table["%g" % e["line_rate_gbps"]]["left_set_by"] = e["left_set_by"]
+    readings = {}
+    e5 = [v for v in out_rates.values() if v["line_rate_gbps"] == 5.0][0]
+    rid5 = [k for k, v in out_rates.items() if v["line_rate_gbps"] == 5.0][0]
+    se = PCIE_RX["stressed_eye"]["5"]
+    ui = 200.0
+    rj = se["random_ps_rms"] / ui
+    closed = 1.0 - se["width_ui"]
+    rxb = RX_BOUNDED_UNROUNDED[rid5]
+    line = e5["by_protocol"]["PCI Express"]
+    whole = closed + rxb + 2.0 * q * rx_random
+    beside = closed + rxb + 2.0 * q * math.hypot(rx_random, rj)
+    ideal_left = se["width_ui"] - 2.0 * q * rj
+    readings["i_the_line"] = {"used_ui": line["used_ui"], "left_ui": line["left_ui"], "standing": "assumed",
+                              "rests_on": RX_ST_INFERENCE}
+    readings["ii_whole_closure_bounded"] = {
+        "used_ui": r(whole), "left_ui": r(1.0 - whole), "standing": "computed",
+        "rests_on": "the whole 0.68 UI closure taken as bounded, ours on top at 2 Q (the third round's sum); it counts the "
+                    "stress's random jitter as if it were bounded, which the budget's method does not"}
+    readings["iii_random_beside_the_eye"] = {
+        "used_ui": r(beside), "left_ui": r(1.0 - beside), "standing": "computed",
+        "ideal_receiver_eye_ui": r(ideal_left),
+        "rests_on": "the 3.4 ps RMS added beside the 0.32 UI width, in root-sum-square with ours at 2 Q. The least likely "
+                    "reading: an ideal receiver would then be left an eye of 0.32 - 2 Q x 0.017 = %.4f UI at 1e-12, a "
+                    "test no receiver of the rate could be meant to pass with margin; but the text does not exclude it" % ideal_left}
+    res = PCIE_RX["ssc_residual_5g_ps"]
+    res_ui = res["value"] / ui
+    fl = LOOP_BANDWIDTH_MHZ_GATE_M
+    f = res["tone_khz"] / 1000.0
+    loop_leaves = res_ui * f / math.hypot(f, fl)
+    tracking_pp = 2.0 * ALLOT["tracking_ui_peak"]
+    need = tracking_pp + (1.0 - whole)
     return {
-        "about": "A report, nothing applied (the lead's decision 9 of the third round). PCI Express's stressed eye is the "
-                 "receiver's own test stimulus; taken as a closure (1 - its width, bounded, with the receiver's random "
-                 "part added at Q(1e-12) as the receive budget does) it would change the receive lines at the rates "
-                 "below, so it is not applied until the lead agrees. Gate M, A, X and D's pass lines are not touched.",
+        "about": "The receive closure per protocol (the lead's decision A1 of the fourth round): each rate's left_ui is the "
+                 "smallest over the protocols it serves whose receiver figures were read, and rates.*.left_set_by names "
+                 "it. At 5.0 GT/s PCI Express's line is reading (i), an inference (RX_ST_INFERENCE, standing assumed), "
+                 "with the two harsher readings reported beside it. Common clock only in the first version (A6).",
+        "per_rate_and_protocol": table,
+        "pcie_5g_readings": readings,
+        "ssc_residual_5g": {
+            "residual_ui_pp": r(res_ui), "tone_khz": res["tone_khz"],
+            "first_order_loop_at_2_mhz_leaves_ui_pp": r(loop_leaves, 5),
+            "tracking_allotted_ui_pp": r(tracking_pp),
+            "tracking_for_reading_ii_to_close_ui_pp": r(need),
+            "note": "A report, no line (the lead's A4). The readers cannot say whether the 75 ps residual at 33 kHz is "
+                    "inside the stressed eye. It is slow against any loop we will build: a first-order loop at 2 MHz "
+                    "leaves %.4f UI of it (75 ps = %.3f UI x 0.033 / sqrt(0.033^2 + 2^2)), well inside the %.3f UI pp the "
+                    "tracking allotment holds (set by following USB's spread). For reading (ii) to close, the tracking "
+                    "error would have to stay within %.4f UI pp. Assumed: the residual is a sinusoid of that pp (a "
+                    "triangle's higher harmonics would leave more, still small at 33 kHz), the loop is first order at the "
+                    "lead's 2 MHz; gate M's pass lines do not move." % (loop_leaves, res_ui, tracking_pp, need),
+        },
         "pcie": PCIE_RX,
-        "usb_now_applied": {"sinusoidal_ps": READ["usb_rx_sinusoidal_jitter_ps"]["value"],
-                             "random_ps_rms": READ["usb_rx_random_jitter_ps_rms"]["value"],
-                             "standing": "confirmed", "source": "FINDINGS table 2.3 (as the receive budget applies it)"},
-        "if_applied": would,
         "standing": "computed",
     }
 
@@ -877,19 +1115,26 @@ def loop_bandwidth_question():
             tones["%g MHz" % f] = {"spec_weight": r(spec_w), "our_loop_weight": r(ours_w), "ratio": r(ours_w / spec_w, 3)}
         rows[key] = {"spec_corner_mhz": fc, "our_loop_mhz": fl, "largest_ratio": r(max(1.0, fc / fl), 3),
                      "tones": tones}
+        det = PROTOCOL_TX_LIMITS["PCI Express"][key]["limits"]["uncorrelated_deterministic_max_ps"] * float(key) / 1000.0
+        rows[key]["deterministic_limit_ui"] = r(det)
+        rows[key]["tone_at_2_mhz_reaches_us_ui"] = r(det * tones["2 MHz"]["our_loop_weight"] / tones["2 MHz"]["spec_weight"])
+        rows[key]["tone_bound_as_f_falls_ui"] = r(det * max(1.0, fc / fl))
     return {
-        "about": "A question answered, deciding nothing (the lead's decision 10 of the third round). The specification "
+        "about": "A question answered, deciding nothing (the lead's decision 10 of the third round; corrected by B5 of the fourth). The specification "
                  "measures a transmitter's jitter through a behavioural clock recovery, first order in the common-clock "
                  "case, whose error is a high-pass of corner fc (1.5 MHz at 2.5 GT/s, 5.0 MHz at 5.0 GT/s): a tone at f is "
                  "counted at weight f / sqrt(f^2 + fc^2). Our receiver's loop, taken as first order at gate M's figure of "
                  "about 2 MHz (the lead's word; the receive budget itself states no bandwidth, it allots tracking_ui_peak), "
                  "leaves a tone at weight f / sqrt(f^2 + fl^2). Where fl < fc (5.0 GT/s) a compliant far end's jitter "
                  "below fc is counted by the limits at less than our loop leaves of it: a tone well below both corners "
-                 "reaches us up to fc / fl = 2.5 times as large as the limits count it. Where fl > fc (2.5 GT/s) our loop "
+                 "reaches us up to fc / fl = 2.5 times as large as the limits count it. A tone is deterministic, so the "
+                 "deterministic limit (0.15 UI at 5.0 GT/s), not the total, bounds it: a far end whose whole "
+                 "deterministic allowance is a 2 MHz tone reaches us at 0.15 / 0.3714 x 0.7071 = 0.286 UI, and the bound "
+                 "approaches 0.15 x 2.5 = 0.375 UI as the tone's frequency falls (by_rate). Where fl > fc (2.5 GT/s) our loop "
                  "tracks more than the reference does and nothing is uncounted. Not known: the far end's jitter spectrum "
                  "(so no figure in UI), our loop's order and real bandwidth, the transmitter PLL's and reference clock's "
-                 "share in it. The receiver's own test applies a 33 kHz tone and random jitter whose band starts between "
-                 "1.5 and 10 MHz (Table 8-10), so its stimulus does not probe 2 to 5 MHz either.",
+                 "share in it. The receiver's own test applies a 33 kHz tone and random jitter whose band may start "
+                 "anywhere from 1.5 to 10 MHz (Table 8-10 note 6), so its stimulus need not probe 2 to 5 MHz.",
         "by_rate": rows,
         "standing": "computed",
     }
@@ -930,33 +1175,21 @@ def build():
                    + 2.0 * ALLOT["tracking_ui_peak"] + ALLOT["loop_dither_ui_pp"] + ALLOT["sampler_window_ui_pp"])
 
         protos = rate["protocols"]
-        incoming = {"bounded_ui": 0.0, "random_ui_rms": 0.0}
-        if "USB" in protos:
-            # The one case read in two parts. It is the binding one for 5 Gb/s.
-            incoming = {
-                "bounded_ui": READ["usb_rx_sinusoidal_jitter_ps"]["value"] / ui_ps,
-                "random_ui_rms": READ["usb_rx_random_jitter_ps_rms"]["value"] / ui_ps,
-                "standing": "confirmed",
-                "source": "USB receiver test (FINDINGS table 2.3); its random part is applied here at %g, not the 1e-10 it was stated at" % BER,
-                "note": "Intersymbol interference from the test channel was not read; it must fit in left_ui. "
-                        "PCI Express's stressed eye at this rate has been read (receive_side_report) and is not applied "
-                        "here; USB's stands for both until the lead agrees.",
-            }
-        elif protos == ["SATA"]:
-            incoming = {"bounded_ui": READ["sata_total_jitter_ui"]["%.1f" % gbps], "random_ui_rms": 0.0,
-                        "standing": "read once", "source": "SATA total jitter (FINDINGS 2.4), taken whole as bounded"}
-        elif protos == ["XAUI"]:
-            incoming = {"bounded_ui": READ["xaui_total_jitter_ui"]["value"], "random_ui_rms": 0.0,
-                        "standing": "read once", "source": "XAUI (FINDINGS 2.4), taken whole as bounded"}
-        else:
-            incoming = {"bounded_ui": ASSUMED["incoming_where_unread_ui"]["value"], "random_ui_rms": 0.0,
-                        "standing": "assumed", "source": ASSUMED["incoming_where_unread_ui"]["why"]}
-
-        random_total = 2.0 * q * math.hypot(rx_random, incoming["random_ui_rms"])
-        used = incoming["bounded_ui"] + bounded + random_total
-        left = 1.0 - used
+        by_proto = incomings(protos, gbps, ui_ps, q)
+        sums = {}
+        for proto, inc in by_proto.items():
+            rt = 2.0 * q * math.hypot(rx_random, inc["random_ui_rms"])
+            u_ = inc["bounded_ui"] + bounded + rt
+            sums[proto] = (rt, u_, 1.0 - u_)
+        sets = min(sorted(sums), key=lambda k: sums[k][2])
+        random_total, used, left = sums[sets]
         if left < 0:
-            raise SystemExit("budget does not close at %s Gb/s: %.3f UI used" % (gbps, used))
+            raise SystemExit("budget does not close at %s Gb/s: %.3f UI used (%s's stimulus)" % (gbps, used, sets))
+        first = [k for k in ("USB", "SATA", "XAUI", "PCI Express", "unread") if k in by_proto][0]
+        incoming = dict(by_proto[first])
+        if len(by_proto) > 1:
+            incoming["note"] = (incoming.get("note", "") + " This is %s's stimulus; each protocol's sum is in "
+                                "by_protocol, and left_ui is the smallest of them, set by %s." % (first, sets)).strip()
         entry = {
             "line_rate_gbps": gbps,
             "protocols": protos,
@@ -978,6 +1211,10 @@ def build():
             "random_total_ui_at_ber": r(random_total),
             "used_ui": r(used),
             "left_ui": r(left),
+            "left_set_by": sets,
+            "by_protocol": {k: {"incoming": {a: (r(b) if isinstance(b, float) else b) for a, b in by_proto[k].items()},
+                                "random_total_ui_at_ber": r(v[0]), "used_ui": r(v[1]), "left_ui": r(v[2])}
+                            for k, v in sorted(sums.items())},
             "in_ps": {
                 "phase_spacing_ring_pp": r(ring_ui * ui_ps, 2),
                 "phase_spacing_rotator_pp": r(ALLOT["phase_spacing_rotator_ui_pp"] * ui_ps, 2),
@@ -1006,6 +1243,14 @@ def build():
                          "allotted is too large for the smallest input" % final_input)
     sampler = {
         "about": "F2's lines.",
+        "common_mode_tone_line": {
+            "tone_mv_pp": PCIE_RX["common_mode_tone"]["mv_pp"], "tone_mhz": PCIE_RX["common_mode_tone"]["mhz"],
+            "differential_eye_mv_pp": {k: v["height_mv_pp"] for k, v in sorted(PCIE_RX["stressed_eye"].items())}},
+        "common_mode_tone_note": "The sampler meets its lines (smallest_input_mv_pp, the resolve time, the offset and the "
+                                 "metastability line) with this tone on its inputs' common mode, at the stressed eye's "
+                                 "differential height of the rate (175 mVpp at 2.5 Gb/s, 100 mVpp at 5 Gb/s). PCI Express "
+                                 "turns the tone on for the receiver's test after the eye is calibrated, so it is beside "
+                                 "the eye, not inside it.",
         "smallest_input_mv_pp": ALLOT["sampler_smallest_input_mv_pp"],
         "smallest_input_note": "A contract (the lead's decision 6 of 2026-12-10): the differential eye at the sampler's input, "
                                "at the sampling instant, at the link's bit error ratio (%g). The link model and the receive "
@@ -1190,6 +1435,11 @@ def build():
                                                 "set large on purpose; the link model owes a bound on it); the conversion is "
                                                 + LEAD_1210 % 7,
             "input_passes_ghz": plan,
+            "common_mode_tone_line": "read, confirmed: " + PCIE + ", Table 8-10 note 8 (page 1380), on the width and "
+                                     "height rows at every rate; a line by " + LEAD_FOURTH % "A5" + ". The gate's writer "
+                                     "must apply a 150 mVpp sinusoid at 120 MHz to both inputs together (common mode), with "
+                                     "the differential input at the rate's stressed-eye height, and show every F2 line met "
+                                     "with it on; the tone's phase against the sampling clock swept or argued worst",
         },
         "F3": f3_rests_on,
         "F4": {
@@ -1198,6 +1448,14 @@ def build():
             "nonlinearity_turn_pp": allot, "steps": plan, "runt_pulses": plan,
         },
     }
+    for key in ("ring_adjacent_edge_random_ps_rms_line", "ring_adjacent_edge_report"):
+        pass_lines["F1"][key] = pass_lines["F3"].pop(key)
+        rests_on["F1"][key] = rests_on["F3"].pop(key)
+    pass_lines["F1"]["ring_adjacent_edge_note"] = pass_lines["F3"].pop("ring_adjacent_edge_note")
+    for parcel, keys in sorted(INFERENCE_KEYS.items()):
+        for key in keys:
+            if INFERENCE_MARK not in rests_on[parcel][key]:
+                rests_on[parcel][key] = rests_on[parcel][key] + "; " + INFERENCE_MARK
     for parcel, held in pass_lines.items():
         named = set(k for k in held if k != "about" and not k.endswith("_note"))
         if named != set(rests_on[parcel]):
@@ -1222,7 +1480,7 @@ def build():
         "protocol_tx_limits": {
             "about": "The protocols' own transmit limits, by protocol and rate (Gb/s), each with where it is in the "
                      "specification, its standing, where it is measured, what it includes and what it leaves out (the "
-                     "lead's decisions of 2026-12-10, third round). The script holds the budget to each binding limit, by "
+                     "lead's decisions of 2026-12-10, third and fourth rounds). The script holds the budget to each binding limit, by "
                      "name, and stops if one is not met; 'checks' gives each with its room. 'reported' holds USB's entry, "
                      "against which nothing is bound, with ours reported against its figures at the pad.",
             "data_dependent_inference": {"words": DD_INFERENCE, "standing": "assumed",
@@ -1236,6 +1494,7 @@ def build():
             "pcie_levels_db": PCIE_LEVELS_DB,
         },
         "receive_side_report": receive_side,
+        "limits_of_this_budget": LIMITS,
         "loop_bandwidth_question": loop_question,
         "pad_model": pad_model,
         "channel": dict(ASSUMED["channel_loss_db_at_half_rate"], standing="assumed"),
@@ -1282,9 +1541,10 @@ def main(argv):
     print("rate      incoming  receiver(bounded)  random at 1e-12  used   left   [standing of what arrives]")
     for key in sorted(b["rates"], key=lambda k: b["rates"][k]["line_rate_gbps"]):
         e = b["rates"][key]
-        print("%6.3f    %6.3f    %6.3f             %6.3f           %5.3f  %5.3f  [%s]" % (
-            e["line_rate_gbps"], e["incoming"]["bounded_ui"], e["receiver"]["bounded_total_ui"],
-            e["random_total_ui_at_ber"], e["used_ui"], e["left_ui"], e["incoming"]["standing"]))
+        inc = e["by_protocol"][e["left_set_by"]]["incoming"]
+        print("%6.3f    %6.3f    %6.3f             %6.3f           %5.3f  %5.3f  [%s, set by %s]" % (
+            e["line_rate_gbps"], inc["bounded_ui"], e["receiver"]["bounded_total_ui"],
+            e["random_total_ui_at_ber"], e["used_ui"], e["left_ui"], inc["standing"], e["left_set_by"]))
     f3 = b["pass_lines"]["F3"]
     pt = b["protocol_tx_limits"]
     print("")
@@ -1297,7 +1557,8 @@ def main(argv):
             f3["tx_stage_uncorrelated_binds"].get(g, "-"), f3["tx_stage_uncorrelated_ui_pp_allotted"]))
         for k, v in sorted(f3["tx_stage_uncorrelated_leaves_ui"].get(g, {}).items()):
             print("      leaves %-40s %.4f UI" % (k, v))
-    for g, v in sorted(f3["ring_adjacent_edge_report"].items()):
+    print("  " + f3["eye_with_shift_counted_head"])
+    for g, v in sorted(b["pass_lines"]["F1"]["ring_adjacent_edge_report"].items()):
         print("  ring (F1) at %s Gb/s: adjacent-edge random at most %.3f ps RMS (assumed %.1f; nothing left for the stage "
               "at %.3f)" % (g, v["line_ps_rms"], v["assumed_ps_rms"], v["nothing_left_for_the_stage_ps_rms"]))
     for g, s in sorted(f3["tx_stage_uncorrelated_sensitivity_ui_pp"].items()):
@@ -1313,8 +1574,9 @@ def main(argv):
     for g, w in sorted(f3["eye_with_shift_counted_report"].items()):
         print("  REPORT %s Gb/s, shift counted: %s" % (g, w["note"]))
         for k, v in sorted(w["cases"].items()):
-            print("      %-20s loss %.4f  total %.4f  eye %.4f" % (k, v["pad_loss_ui"], v["uncorrelated_total_with_shift_ui"],
-                                                                 v["eye_at_ber_with_shift_ui"]))
+            print("      %-20s loss %.4f  eye %.4f  %s" % (k, v["pad_loss_ui"], v["eye_at_ber_with_shift_ui"], "  ".join(
+                "%s %.4f/%.4f%s" % (kind.replace("_max_ps", ""), c["ours_ui"], c["line_ui"], "" if c["met"] else " FAIL")
+                for kind, c in sorted(v.items()) if isinstance(c, dict))))
     print("")
     print("protocol limits (each checked by name; room = how far inside the limit)")
     for proto, by_rate in sorted(pt["checks"].items()):
@@ -1328,15 +1590,19 @@ def main(argv):
                         "  NOTHING TO SPARE" if c["nothing_to_spare"] else ""))
     u = pt["usb_against_ours"]
     print("  USB 5 Gb/s: nothing bound; ours against its informative figures at the pad:")
-    for way in ("shift_left_out", "shift_counted"):
+    for way in ("shift_left_out", "shift_counted", "shift_counted_at_4_0_db"):
         print("      %s: %s" % (way, ", ".join("%s %s %s %s" % (k, v["ours"], ">=" if k.startswith(("eye", "min")) else "<=",
                                                              v["figure"]) + ("" if v["meets"] else " MISSED")
                                              for k, v in sorted(u[way].items()))))
     print("      " + u["missed_on_the_allotments_worst_case"]["note"])
     print("")
-    for key, v in sorted(b["receive_side_report"]["if_applied"].items()):
-        print("receive side, REPORT: PCI Express's stressed eye at %s Gb/s, if applied: used %.4f, left %.4f (now %.4f, %.4f)"
-              % (key, v["used_ui"], v["left_ui"], v["now_used_ui"], v["now_left_ui"]))
+    for key, v in sorted(b["receive_side_report"]["per_rate_and_protocol"].items()):
+        print("receive side at %s Gb/s, per protocol: %s; left set by %s" % (key, ", ".join(
+            "%s used %.4f left %.4f [%s]" % (k, x["used_ui"], x["left_ui"], x["standing"])
+            for k, x in sorted(v.items()) if k != "left_set_by"), v["left_set_by"]))
+    for k, v in sorted(b["receive_side_report"]["pcie_5g_readings"].items()):
+        print("  PCI Express 5 Gb/s reading %s: used %.4f, left %.4f" % (k, v["used_ui"], v["left_ui"]))
+    print("  " + b["receive_side_report"]["ssc_residual_5g"]["note"])
     for key, v in sorted(b["loop_bandwidth_question"]["by_rate"].items()):
         print("loop question at %s Gb/s: spec corner %g MHz, our loop %g MHz, largest ratio %.3f; %s" % (
             key, v["spec_corner_mhz"], v["our_loop_mhz"], v["largest_ratio"],
