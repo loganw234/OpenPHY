@@ -302,6 +302,13 @@ class Refusals(unittest.TestCase):
         self.refuses("FAIL  the lead's tests (tests/): no test ran, which shows nothing", "--tests",
                      absent=["the lead's tests (tests/) pass", "all checks passed"])
 
+    def test_the_lead_s_tests_that_exit_zero_with_a_count_but_no_ok_after_it_do_not_pass(self):
+        # (TR3) unittest prints its count and FAILED, and then the process is made to exit 0: an exit code of zero
+        # and a count are not enough, and the FAILED after the count is not unittest saying OK.
+        self.copy_with_one_test("import atexit, os; atexit.register(lambda: os._exit(0)); self.fail('it fails')")
+        self.refuses("FAIL  the lead's tests (tests/) do not pass", "--tests",
+                     absent=["the lead's tests (tests/) pass", "all checks passed"])
+
     # (TR3) which runs run the gates' own tests: a whole run does, --no-tests alone does not, with --gate-tests it does
 
     def m_has_tests_of_its_own(self, in_image=False):
