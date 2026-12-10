@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "kit": "sky130A",
+  "written_by": "tools/profile/gate/stubs/pass_tool (the lead's passing stub)",
+  "files": [
+    {
+      "path": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_100C_1v60.lib.gz",
+      "sha256": "40e98fdd29b29d3330a4900b170ce8ddfe65cf2c9adbd19da285a71804687d17",
+      "role": "timing"
+    },
+    {
+      "path": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib.gz",
+      "sha256": "52e82b0f86db0a3eeb9cfc72e965f3cbda1b8de351d9b546e705c32bc360d275",
+      "role": "timing"
+    },
+    {
+      "path": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_n40C_1v95.lib.gz",
+      "sha256": "e85f202b0afe64a22fada39396fd050246d3bbf6834ee8a60443b7bcbf19a20b",
+      "role": "timing"
+    },
+    {
+      "path": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef",
+      "sha256": "5de46c6f7c2cf82599b93d30a6459465f770f63c85b36182c672782219938519",
+      "role": "layers"
+    }
+  ],
+  "corners": {
+    "slow": {
+      "process_section": "ss",
+      "supply_v": 1.6,
+      "temperature_c": 100.0,
+      "source": "the kit's own timing file sky130_fd_sc_hd__ss_100C_1v60.lib.gz, whose header says 1.6 V and 100 C"
+    },
+    "typical": {
+      "process_section": "tt",
+      "supply_v": 1.8,
+      "temperature_c": 25.0,
+      "source": "the kit's own timing file sky130_fd_sc_hd__tt_025C_1v80.lib.gz, whose header says 1.8 V and 25 C"
+    },
+    "fast": {
+      "process_section": "ff",
+      "supply_v": 1.95,
+      "temperature_c": -40.0,
+      "source": "the kit's own timing file sky130_fd_sc_hd__ff_n40C_1v95.lib.gz, whose header says 1.95 V and -40 C"
+    }
+  },
+  "supplies": {
+    "core_v": {
+      "value": 1.8,
+      "unit": "V",
+      "standing": "read once",
+      "source": "the typical corner's file header"
+    }
+  },
+  "gate_delay_ps": {
+    "slow": {
+      "value": 137.50584130018524,
+      "unit": "ps",
+      "standing": "computed",
+      "corner": "slow",
+      "source": "the steady-slew delay of sky130_fd_sc_hd__inv_1 driving four of itself, from sky130_fd_sc_hd__ss_100C_1v60.lib.gz"
+    },
+    "typical": {
+      "value": 80.29290084838559,
+      "unit": "ps",
+      "standing": "computed",
+      "corner": "typical",
+      "source": "the steady-slew delay of sky130_fd_sc_hd__inv_1 driving four of itself, from sky130_fd_sc_hd__tt_025C_1v80.lib.gz"
+    },
+    "fast": {
+      "value": 54.34791046048208,
+      "unit": "ps",
+      "standing": "computed",
+      "corner": "fast",
+      "source": "the steady-slew delay of sky130_fd_sc_hd__inv_1 driving four of itself, from sky130_fd_sc_hd__ff_n40C_1v95.lib.gz"
+    }
+  },
+  "reference_inverter": {
+    "library": "sky130_fd_sc_hd",
+    "cell": "sky130_fd_sc_hd__inv_1",
+    "input_cap_ff": {
+      "value": 2.2399999999999998,
+      "unit": "fF",
+      "standing": "computed",
+      "corner": "slow",
+      "source": "the capacitance of pin A in the slow corner's file"
+    }
+  },
+  "metals": [
+    {
+      "name": "met1",
+      "min_width_um": {
+        "value": 0.14,
+        "unit": "um",
+        "standing": "read once",
+        "source": "the technology LEF sky130_fd_sc_hd__nom.tlef, layer met1"
+      },
+      "thickness_um": {
+        "value": 0.35,
+        "unit": "um",
+        "standing": "read once",
+        "source": "the technology LEF sky130_fd_sc_hd__nom.tlef, layer met1"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.125,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "the technology LEF sky130_fd_sc_hd__nom.tlef, layer met1"
+      }
+    }
+  ]
+}

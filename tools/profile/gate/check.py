@@ -1,0 +1,764 @@
+#!/usr/bin/env python3
+"""The gate of parcel A: the process profile.
+
+    python -I env/run -- python3 -I tools/profile/gate/check.py                 the parcel's tool, its committed profiles
+    python -I env/run -- python3 -I tools/profile/gate/check.py --tool DIR --profiles DIR
+    python -I env/run -- python3 -I tools/profile/gate/check.py --only 1d,2     some checks only (no verdict is given for a part run)
+
+It runs inside the pinned image (kit files, ngspice). tools/profile/gate/README.md states what the parcel must
+provide and what each check does. Pass lines are read from spec/targets.json (pass_lines.A); the hand worksheet,
+the corners and the points where a lookup is refused are in authority.json next to this file.
+
+Exit code 0 only if every check ran and none failed.
+"""
+import argparse
+import importlib.util
+import io
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import libref   # noqa: E402  (the gate's own reader and its text edits)
+
+ORDER = ["env", "1a", "1b", "1c", "1d", "2", "3a", "3b", "4a", "4b", "4c", "5", "6", "7"]
+CALLS_AT = ("H1", "H7")           # the points the two controls read: off the grid and on it, in the reference inverter's cell_rise
+LINES = []
+
+
+def say(mark, name, text):
+    LINES.append((mark, name))
+    print("%-7s %-3s %s" % (mark, name, text))
+    sys.stdout.flush()
+
+
+def read_json(path):
+    with io.open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def pct(got, want):
+    """Signed difference of got from want, in percent of want."""
+    return 100.0 * (got - want) / abs(want)
+
+
+def numbers_in(text):
+    return [float(x) for x in re.findall(r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?", text)]
+
+
+class Tool(object):
+    """The parcel's tool. Its liberty.py is never imported here: each call runs in a process of its own
+    (toolworker.py) and the gate reads only the result file that process is named to write."""
+
+    def __init__(self, tool_dir):
+        self.dir = os.path.abspath(tool_dir)
+        if not os.path.isfile(os.path.join(self.dir, "liberty.py")):
+            raise SystemExit("there is no liberty.py in %s" % tool_dir)
+        self.scratch = tempfile.mkdtemp(prefix="gateA_tool_")
+        r = self.ask("probe", [])
+        if not r["ok"]:
+            raise SystemExit("%s/liberty.py: %s" % (tool_dir, r["message"]))
+
+    def ask(self, op, args):
+        args = list(args)
+        if args:
+            args[0] = os.path.abspath(args[0])   # the worker runs in a scratch directory; the path is the gate's own
+        req = os.path.join(self.scratch, "request.json")
+        res = os.path.join(self.scratch, "result.json")
+        if os.path.exists(res):
+            os.remove(res)
+        with open(req, "w", encoding="utf-8", newline="\n") as f:
+            json.dump({"op": op, "args": list(args)}, f)
+        try:
+            subprocess.run([sys.executable, "-I", os.path.join(HERE, "toolworker.py"), self.dir, req, res], cwd=self.scratch,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
+        except subprocess.TimeoutExpired:
+            return {"ok": False, "outside": False, "type": "Timeout", "message": "the call did not finish in 300 s"}
+        try:
+            with open(res, encoding="utf-8") as f:
+                got = json.load(f)
+            if got["ok"]:
+                got["value"] = float(got["value"])
+            return got
+        except Exception:
+            return {"ok": False, "outside": False, "type": "NoAnswer", "message": "the call left no readable result"}
+
+    def value(self, op, args):
+        r = self.ask(op, args)
+        if not r["ok"]:
+            raise RuntimeError("%s: %s" % (r["type"], r["message"]))
+        return r["value"]
+
+    def lookup(self, path, cell, out_pin, rel_pin, table, slew_ps, load_ff):
+        return self.value("lookup", [path, cell, out_pin, rel_pin, table, slew_ps, load_ff])
+
+    def pin_cap(self, path, cell, pin):
+        return self.value("pin_cap", [path, cell, pin])
+
+
+# ------------------------------------------------------------------ the worksheet
+
+class Kit(object):
+    def __init__(self, kit_id, auth, pdk, work):
+        self.id = kit_id
+        self.a = auth["kits"][kit_id]
+        self.pdk = pdk
+        self.work = work
+        self.inv = self.a["reference_inverter"]
+        self.nand = self.a["second_cell"]
+
+    def path(self, corner):
+        return os.path.join(self.pdk, self.id, self.a["corners"][corner]["file"])
+
+    def hand(self, hid):
+        return next(r for r in self.a["hand_lookups"] if r["id"] == hid)
+
+    def call(self, tool, r, path=None):
+        return tool.lookup(path or self.path(r["corner"]), r["cell"], r["output_pin"], r["related_pin"], r["table"],
+                           r["input_transition_ps"], r["load_ff"])
+
+
+def file_lines(cache, path):
+    if path not in cache:
+        cache[path] = libref.read_lines(path)
+    return cache[path]
+
+
+def sha256_of(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def manifest_of(kit_id):
+    out = {}
+    with io.open(os.path.join(ROOT, "env", "manifests", "%s.txt" % kit_id), encoding="utf-8") as f:
+        for line in f:
+            h, _n, p = line.rstrip("\n").split("  ", 2)
+            out[p] = h
+    return out
+
+
+def confirm_quote(lines, quotes):
+    """Every quoted line is at its line number, with its text. Returns a list of what is wrong."""
+    bad = []
+    for q in quotes:
+        n = q["line"]
+        if n < 1 or n > len(lines):
+            bad.append("line %d is past the end of the file" % n)
+        elif lines[n - 1].strip() != q["text"]:
+            bad.append("line %d is now %r, the worksheet quotes %r" % (n, lines[n - 1].strip()[:60], q["text"][:60]))
+    return bad
+
+
+def confirm_lookup_place(lines, r):
+    """The quoted lines sit in one cell, one output pin, one timing group, one table; the rows are the table's rows."""
+    bad = []
+    q = {i: x for i, x in enumerate(r["quote"])}
+    cell_l, pin_l, rel_l, tab_l = q[0]["line"], q[1]["line"], q[2]["line"], q[3]["line"]
+    rows = [x for x in r["quote"] if "row" in x]
+    if not (cell_l < pin_l < tab_l):
+        bad.append("the cell, pin and table lines are not in file order")
+    between = [i for i in range(cell_l, tab_l) if re.match(r"^\s*cell\s*\(", lines[i])]
+    if between:
+        bad.append("another cell starts at line %d between the cell and the table" % (between[0] + 1))
+    pins = [i for i in range(pin_l, tab_l) if re.match(r"^\s*pin\s*\(", lines[i])]
+    if pins:
+        bad.append("another pin starts at line %d between the output pin and the table" % (pins[0] + 1))
+    for x in r["quote"]:
+        if x["text"].startswith("variable_1") and "input_net_transition" not in x["text"]:
+            bad.append("variable_1 is not input_net_transition")
+        if x["text"].startswith("variable_2") and "total_output_net_capacitance" not in x["text"]:
+            bad.append("variable_2 is not total_output_net_capacitance")
+
+    def last_timing(n):
+        return max(i for i in range(0, n) if re.match(r"^\s*timing\s*\(", lines[i]))
+    if last_timing(tab_l - 1) != last_timing(rel_l - 1):
+        bad.append("the related_pin line and the table are in different timing groups")
+    if not re.match(r"^\s*%s\s*\(" % r["table"], lines[tab_l - 1]):
+        bad.append("line %d is not the header of %s" % (tab_l, r["table"]))
+    if not re.search(r"\b%s\b" % re.escape(r["related_pin"]), lines[rel_l - 1]):
+        bad.append("the related_pin line does not name %s" % r["related_pin"])
+    if not re.search(r"\b%s\b" % re.escape(r["cell"]), lines[cell_l - 1]):
+        bad.append("the cell line does not name %s" % r["cell"])
+    for x in rows:
+        first = x["line"] - x["row"]
+        if not ("values" in lines[first - 1] or "values" in lines[first - 2]):
+            bad.append("row %d at line %d is not row %d of a values group" % (x["row"], x["line"], x["row"]))
+    return bad
+
+
+def worksheet_numbers(r):
+    """The numbers the worksheet quotes, read back out of its own quoted text: (index_1, index_2, {row: values})."""
+    ix = [x for x in r["quote"] if x["text"].startswith("index_")]
+    a1 = [float(v) for v in re.search(r"\"([^\"]*)\"", ix[0]["text"]).group(1).split(",")]
+    a2 = [float(v) for v in re.search(r"\"([^\"]*)\"", ix[1]["text"]).group(1).split(",")]
+    rows = {}
+    for x in r["quote"]:
+        if "row" in x:
+            rows[x["row"]] = [float(v) for v in re.search(r"\"([^\"]*)\"", x["text"]).group(1).split(",")]
+    return a1, a2, rows
+
+
+def re_add(r):
+    """Redo the worksheet's arithmetic from the numbers in its quoted text. Returns (ps, list of what is wrong)."""
+    h = r["hand"]
+    a1, a2, rows = worksheet_numbers(r)
+    bad = []
+    a, a1i, b, b1 = h["row_a"], h["row_a1"], h["col_b"], h["col_b1"]
+    if (a1[a], a1[a1i], a2[b], a2[b1]) != (h["x0"], h["x1"], h["y0"], h["y1"]):
+        bad.append("the worksheet's axis entries are not the quoted index entries")
+    if (rows[a][b], rows[a][b1], rows[a1i][b], rows[a1i][b1]) != (h["f00"], h["f01"], h["f10"], h["f11"]):
+        bad.append("the worksheet's four table entries are not the quoted ones")
+    x, y = h["x_ns"], h["y_pf"]
+    if not (h["x0"] <= x <= h["x1"] and h["y0"] <= y <= h["y1"]):
+        bad.append("the point is not between its axis entries")
+    on_grid = a == a1i and b == b1 or (x == h["x0"] and y == h["y0"])
+    if on_grid:
+        t = u = 0.0
+    else:
+        t = (x - h["x0"]) / (h["x1"] - h["x0"])
+        u = (y - h["y0"]) / (h["y1"] - h["y0"])
+    top = h["f00"] + u * (h["f01"] - h["f00"])
+    bot = h["f10"] + u * (h["f11"] - h["f10"])
+    res = (top + t * (bot - top)) * 1000.0
+    if abs(res - r["expected_ps"]) > 1e-6 * abs(res):
+        bad.append("re-added %.9g ps, the worksheet says %.9g ps" % (res, r["expected_ps"]))
+    if abs(x * 1000.0 - r["input_transition_ps"]) > 1e-6 or abs(y * 1000.0 - r["load_ff"]) > 1e-6:
+        bad.append("the point in ps and fF is not the point in ns and pF")
+    return res, bad
+
+
+# ------------------------------------------------------------------ checks
+
+def check_env():
+    p = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "env", "inside.py"), "check"], cwd=ROOT,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    out = p.stdout.decode("utf-8", "replace").strip().splitlines()
+    last = out[-1].strip() if out else ""
+    if p.returncode == 0 and last == "ENVIRONMENT: as pinned":
+        ngs = next((l for l in out if l.startswith("tool   ngspice")), "")
+        m = re.search(r"ngspice-\d+", ngs)
+        say("PASS", "env", "the image and the kit files are as pinned (%s)" % (m.group(0) if m else "ngspice"))
+    else:
+        say("FAIL", "env", "env/inside.py check did not end 'ENVIRONMENT: as pinned' (it ended %r)" % last)
+
+
+def check_1a(kits, auth, cache):
+    """The worksheet's quoted lines are still in the pinned files."""
+    for k in kits:
+        man = manifest_of(k.id)
+        bad = []
+        quoted = 0
+        for cname, c in k.a["corners"].items():
+            path = k.path(cname)
+            if man.get(c["file"]) != c["sha256"]:
+                bad.append("the manifest's hash for %s is not the worksheet's" % c["file"])
+            if not os.path.isfile(path):
+                bad.append("%s is not in the image" % path)
+                continue
+            if sha256_of(path) != c["sha256"]:
+                bad.append("%s: the file's hash is not the worksheet's" % c["file"])
+            lines = file_lines(cache, path)
+            bad += confirm_quote(lines, c["header_quote"])
+            heads = " ".join(q["text"] for q in c["header_quote"])
+            nv = re.search(r"nom_voltage\s*:\s*([-0-9.eE+]+)", heads)
+            nt = re.search(r"nom_temperature\s*:\s*([-0-9.eE+]+)", heads)
+            if not nv or abs(float(nv.group(1)) - c["supply_v"]) > 1e-9 or not nt or abs(float(nt.group(1)) - c["temperature_c"]) > 1e-9:
+                bad.append("%s: the file's own header does not say %g V and %g C" % (cname, c["supply_v"], c["temperature_c"]))
+            if not re.search(r"time_unit\s*:\s*\"?1ns", heads) or not re.search(r"capacitive_load_unit\s*\(\s*1(\.0*)?\s*,\s*\"?pf", heads):
+                bad.append("%s: the file's units are not ns and pF" % cname)
+            quoted += len(c["header_quote"])
+        slow = file_lines(cache, k.path("slow"))
+        for r in k.a["hand_lookups"]:
+            bad += confirm_quote(slow, r["quote"])
+            bad += confirm_lookup_place(slow, r)
+            quoted += len(r["quote"])
+        pc = k.a["pin_capacitance"]
+        bad += confirm_quote(slow, [{"line": pc["line"], "text": pc["text"]}, {"line": pc["pin_line"], "text": pc["pin_text"]},
+                                    {"line": pc["cell_line"], "text": pc["cell_text"]}])
+        quoted += 3
+        lef = k.a["lef"]
+        lpath = os.path.join(k.pdk, k.id, lef["file"])
+        if man.get(lef["file"]) != lef["sha256"] or not os.path.isfile(lpath) or sha256_of(lpath) != lef["sha256"]:
+            bad.append("the technology LEF %s is not the pinned file" % lef["file"])
+        else:
+            lq = [{"line": lef["layer_line"], "text": "LAYER %s" % lef["layer"]}] + [{"line": lef[f]["line"], "text": lef[f]["text"]} for f in ("min_width_um", "thickness_um", "sheet_resistance_ohm_sq")]
+            with io.open(lpath, encoding="utf-8", newline="") as f:
+                bad += confirm_quote(f.read().split("\n"), lq)
+            quoted += len(lq)
+        if bad:
+            say("FAIL", "1a", "%s: the worksheet has drifted from the pinned files: %s" % (k.id, "; ".join(bad[:4])))
+        else:
+            say("PASS", "1a", "%s: all %d quoted lines are at their line numbers in the three pinned timing files and the LEF (hashes match the manifest; units ns and pF; the headers say %s)"
+                % (k.id, quoted, ", ".join("%g V %g C" % (c["supply_v"], c["temperature_c"]) for c in k.a["corners"].values())))
+
+
+def check_1b(kits, auth):
+    """The worksheet's arithmetic, re-added from its own quoted numbers."""
+    for k in kits:
+        worst = 0.0
+        bad = []
+        for r in k.a["hand_lookups"]:
+            res, b = re_add(r)
+            bad += ["%s: %s" % (r["id"], x) for x in b]
+            worst = max(worst, abs(res - r["expected_ps"]) / abs(res))
+        fo = k.a["hand_fo4_slow"]
+        h1, h2 = k.hand("H1")["expected_ps"], k.hand("H2")["expected_ps"]
+        if abs(0.5 * (h1 + h2) - fo["delay_ps"]) > 1e-6 * fo["delay_ps"]:
+            bad.append("the slow corner's gate delay is not the mean of H1 and H2")
+        if abs(4 * k.a["pin_capacitance"]["value_pf"] - fo["load_pf"]) > 1e-9:
+            bad.append("the load is not four input capacitances")
+        for hid, key in (("H3", "rise_slew_ps"), ("H4", "fall_slew_ps")):
+            got, want = k.hand(hid)["expected_ps"], fo[key]
+            if abs(got - want) > 2e-5 * want:
+                bad.append("%s does not close the fixed point (%.6f against %.6f ps)" % (hid, got, want))
+        if bad:
+            say("FAIL", "1b", "%s: the worksheet does not add up: %s" % (k.id, "; ".join(bad[:3])))
+        else:
+            say("PASS", "1b", "%s: %d worksheets re-added from the quoted numbers (largest difference %.1e relative); the fixed point closes (H3 %.5f, H4 %.5f ps against %.5f, %.5f); gate delay %.5f ps"
+                % (k.id, len(k.a["hand_lookups"]), worst, k.hand("H3")["expected_ps"], k.hand("H4")["expected_ps"], fo["rise_slew_ps"], fo["fall_slew_ps"], fo["delay_ps"]))
+
+
+def check_1c(kits, line):
+    """The gate's own reader agrees with the hand worksheet, so it can be trusted at the other corners."""
+    for k in kits:
+        lib = libref.Lib(k.path("slow"))
+        worst, where = 0.0, ""
+        for r in k.a["hand_lookups"]:
+            got = 1000.0 * lib.lookup_ns(r["cell"], r["output_pin"], r["related_pin"], r["table"], r["input_transition_ps"] / 1000.0, r["load_ff"] / 1000.0)
+            d = abs(pct(got, r["expected_ps"]))
+            if d > worst:
+                worst, where = d, r["id"]
+        fo = lib.fixed_point_fo4(k.inv["cell"], k.inv["input_pin"], k.inv["output_pin"])
+        dd = pct(fo[0], k.a["hand_fo4_slow"]["delay_ps"])
+        ok = worst <= line and abs(dd) <= line
+        say("PASS" if ok else "FAIL", "1c", "%s: the gate's own reader against the hand worksheet: 7 lookups, worst %.5f percent (%s); gate delay %.5f ps against the hand's %.5f (%+.5f percent); line %g percent"
+            % (k.id, worst, where, fo[0], k.a["hand_fo4_slow"]["delay_ps"], dd, line))
+
+
+def check_1d(kits, tool, line):
+    """The tool's lookups against the hand worksheet; the tool's pin capacitance against the quoted line."""
+    for k in kits:
+        for r in k.a["hand_lookups"]:
+            try:
+                got = k.call(tool, r)
+            except Exception as exc:     # a tool that stops is a failure of this lookup, named
+                say("FAIL", "1d", "%s %s: the tool raised %s: %s" % (k.id, r["id"], type(exc).__name__, str(exc)[:120]))
+                continue
+            d = pct(got, r["expected_ps"])
+            say("PASS" if abs(d) <= line else "FAIL", "1d", "%s %s %s %s %s at %.6g ps, %.6g fF: tool %.6g ps, hand %.6g ps (%+.4f percent, line %g)"
+                % (k.id, r["id"], r["cell"].split("__")[-1], r["related_pin"], r["table"], r["input_transition_ps"], r["load_ff"], got, r["expected_ps"], d, line))
+        pc = k.a["pin_capacitance"]
+        try:
+            got = tool.pin_cap(k.path("slow"), k.inv["cell"], k.inv["input_pin"])
+        except Exception as exc:
+            say("FAIL", "1d", "%s pin capacitance: the tool raised %s: %s" % (k.id, type(exc).__name__, str(exc)[:120]))
+            continue
+        want = pc["value_pf"] * 1000.0
+        d = pct(got, want)
+        say("PASS" if abs(d) <= line else "FAIL", "1d", "%s pin capacitance of %s %s: tool %.6g fF, file %.6g fF (%+.4f percent, line %g)"
+            % (k.id, k.inv["cell"].split("__")[-1], k.inv["input_pin"], got, want, d, line))
+
+
+def check_2(kits, tool):
+    """A lookup beyond either axis is refused by name, and the message says where."""
+    for k in kits:
+        r1 = k.hand("H1")
+        for c in k.a["outside"]["cases"]:
+            args = (k.path("slow"), r1["cell"], r1["output_pin"], r1["related_pin"], r1["table"], c["input_transition_ps"], c["load_ff"])
+            value = c["input_transition_ps"] if c["axis"] == "input_net_transition" else c["load_ff"]
+            label = "%s %s: %s %s the axis, %g (the axis ends at %g)" % (k.id, c["id"], c["axis"], c["side"], value, c["limit_ps_or_ff"])
+            r = tool.ask("lookup", args)
+            if r["ok"]:
+                say("FAIL", "2", "%s: the tool answered %.6g ps instead of refusing" % (label, r["value"]))
+            elif not r["outside"]:
+                say("FAIL", "2", "%s: refused as %s, not by the name OutsideTableError" % (label, r["type"]))
+            else:
+                msg = r["message"]
+                nums = numbers_in(msg)
+                miss = []
+                for what, token in (("the cell", r1["cell"]), ("the table", r1["table"]), ("the axis variable", c["axis"])):
+                    if token not in msg:
+                        miss.append(what)
+                for what, want in (("the value asked for", value), ("the end of the axis", c["limit_ps_or_ff"])):
+                    if not any(abs(n - want) <= 1e-4 * abs(want) for n in nums):
+                        miss.append(what)
+                if miss:
+                    say("FAIL", "2", "%s: refused by name, but the message does not give %s: %s" % (label, ", ".join(miss), msg[:100]))
+                else:
+                    say("PASS", "2", "%s: refused by OutsideTableError, the message names the cell, table, axis, value and end" % label)
+
+
+def naive_in_file_order(lines, cell, out_pin, rel_pin, table, slew_ns, load_pf):
+    """What a reader gets that takes the axes in file order and ignores which variable each is."""
+    t = libref.find_table(lines, cell, out_pin, rel_pin, table)
+    _name, _v1, _v2, i1, i2, rows = libref.table_at(lines, t)
+    try:
+        return libref.bilinear(i1, i2, rows, slew_ns, load_pf)
+    except ValueError:
+        return None
+
+
+def check_3a(kits, tool, line, work):
+    """Control: the named table of the named inverter at the named corner, doubled, must double that figure and nothing else."""
+    for k in kits:
+        base = libref.read_lines(k.path("slow"))
+        h1, h7 = k.hand("H1"), k.hand("H7")
+        new = libref.double_table(base, h1["cell"], h1["output_pin"], h1["related_pin"], "cell_rise")
+        changed = sum(1 for a, b in zip(base, new) if a != b)
+        out = os.path.join(work, "%s_cell_rise_doubled.lib.gz" % k.id)
+        libref.write_lines(out, new)
+        rows = len(libref.table_at(base, libref.find_table(base, h1["cell"], h1["output_pin"], h1["related_pin"], "cell_rise"))[5])
+        bad = []
+        if len(new) != len(base) or changed != rows:
+            bad.append("the control copy is wrong: %d lines changed, the table has %d rows" % (changed, rows))
+        msgs = []
+        try:
+            for r in (h1, h7):
+                got = k.call(tool, r, out)
+                d = pct(got, 2.0 * r["expected_ps"])
+                msgs.append("%s %.6g ps (twice the hand's %.6g: %+.4f%%)" % (r["id"], got, 2.0 * r["expected_ps"], d))
+                if abs(d) > line:
+                    bad.append("%s did not double" % r["id"])
+            for hid in ("H2", "H5", "H3"):
+                r = k.hand(hid)
+                got = k.call(tool, r, out)
+                d = pct(got, r["expected_ps"])
+                msgs.append("%s unchanged %+.4f%%" % (hid, d))
+                if abs(d) > line:
+                    bad.append("%s changed although its table was not touched" % hid)
+        except Exception as exc:
+            bad.append("the tool raised %s: %s" % (type(exc).__name__, str(exc)[:100]))
+        say("FAIL" if bad else "PASS", "3a", "%s: cell_rise of %s doubled at the slow corner (%d lines of the file changed): %s; line %g percent%s"
+            % (k.id, h1["cell"].split("__")[-1], changed, "; ".join(msgs), line, "  PROBLEM: " + "; ".join(bad) if bad else ""))
+
+
+def check_3b(kits, tool, line, work):
+    """Control: one table's axes in the other order must still read right."""
+    for k in kits:
+        base = libref.read_lines(k.path("slow"))
+        h1, h7 = k.hand("H1"), k.hand("H7")
+        new = libref.exchange_axes(base, h1["cell"], h1["output_pin"], h1["related_pin"], "cell_rise")
+        out = os.path.join(work, "%s_cell_rise_axes_exchanged.lib.gz" % k.id)
+        libref.write_lines(out, new)
+        bad = []
+        msgs = []
+        # the copy must be a real exchange: read in file order it gives a different answer at the on-grid point
+        naive = naive_in_file_order(new, h7["cell"], h7["output_pin"], h7["related_pin"], "cell_rise", h7["hand"]["x_ns"], h7["hand"]["y_pf"])
+        if naive is None:
+            how = "would find the point outside the table"
+        else:
+            naive *= 1000.0
+            dn = pct(naive, h7["expected_ps"])
+            how = "would get %.6g ps at H7, %+.1f%% off" % (naive, dn)
+            if abs(dn) < 1.0:
+                bad.append("the control does not discriminate: a reader in file order gets %.6g ps, within 1 percent of the right %.6g" % (naive, h7["expected_ps"]))
+        try:
+            for r in (h1, h7):
+                got = k.call(tool, r, out)
+                d = pct(got, r["expected_ps"])
+                msgs.append("%s %.6g ps (hand %.6g: %+.4f%%)" % (r["id"], got, r["expected_ps"], d))
+                if abs(d) > line:
+                    bad.append("%s reads wrong with the axes exchanged" % r["id"])
+        except Exception as exc:
+            bad.append("the tool raised %s: %s" % (type(exc).__name__, str(exc)[:100]))
+        say("FAIL" if bad else "PASS", "3b", "%s: cell_rise of %s with its axes in the other order (a reader in file order %s): %s; line %g percent%s"
+            % (k.id, h1["cell"].split("__")[-1], how, "; ".join(msgs), line, "  PROBLEM: " + "; ".join(bad) if bad else ""))
+
+
+# ------------------------------------------------------------------ the profile
+
+def write_profiles(kits, tool, work):
+    """Run the tool's command for each kit. Returns {kit: (path or None, message)}."""
+    out = {}
+    for k in kits:
+        dest = os.path.join(work, "%s.profile.json" % k.id)
+        if os.path.exists(dest):
+            os.remove(dest)
+        try:
+            p = subprocess.run([sys.executable, "-I", os.path.join(tool.dir, "write_profile.py"), k.id, dest], cwd=ROOT,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
+        except subprocess.TimeoutExpired:
+            out[k.id] = (None, "the command did not finish in 900 s")
+            continue
+        text = p.stdout.decode("utf-8", "replace")
+        if p.returncode != 0 or not os.path.isfile(dest):
+            out[k.id] = (None, "the command exited %d: %s" % (p.returncode, re.sub(r"[^ -~]", "?", " | ".join(text.strip().splitlines()[-3:]))[:200]))
+        else:
+            out[k.id] = (dest, "")
+    return out
+
+
+def check_4a(kits, written, profile_mod):
+    loaded = {}
+    for k in kits:
+        dest, msg = written[k.id]
+        if dest is None:
+            say("FAIL", "4a", "%s: no profile written: %s" % (k.id, msg))
+            continue
+        try:
+            loaded[k.id] = profile_mod.load(dest)
+        except Exception as exc:
+            say("FAIL", "4a", "%s: spec/profile.py does not load it (%s): %s" % (k.id, type(exc).__name__, str(exc).replace("\n", " ")[:200]))
+            continue
+        say("PASS", "4a", "%s: written by write_profile.py and loaded by spec/profile.py (kit %s; corners %s)" % (k.id, loaded[k.id].kit, ", ".join(sorted(loaded[k.id].data["corners"]))))
+    return loaded
+
+
+def check_4b(kits, loaded, line):
+    for k in kits:
+        prof = loaded.get(k.id)
+        if prof is None:
+            say("FAIL", "4b", "%s: there is no loaded profile to check" % k.id)
+            continue
+        d = prof.data
+        bad = []
+        if d["kit"] != k.id:
+            bad.append("kit is '%s'" % d["kit"])
+        for cname, c in k.a["corners"].items():
+            got = d["corners"].get(cname)
+            if got is None:
+                bad.append("no corner '%s'" % cname)
+                continue
+            for key in ("process_section", "supply_v", "temperature_c"):
+                if got[key] != c[key]:
+                    bad.append("corner %s %s is %r, the contract says %r" % (cname, key, got[key], c[key]))
+        try:
+            core = prof.supply("core_v").value()
+            if abs(core - k.a["corners"]["typical"]["supply_v"]) > 1e-9:
+                bad.append("core_v is %g V, the typical corner's supply is %g V" % (core, k.a["corners"]["typical"]["supply_v"]))
+        except Exception as exc:
+            bad.append("core_v: %s" % str(exc)[:80])
+        man = manifest_of(k.id)
+        listed = {f["path"]: f["sha256"] for f in d["files"]}
+        for cname, c in k.a["corners"].items():
+            if listed.get(c["file"]) != c["sha256"]:
+                bad.append("files does not list %s with its hash" % c["file"])
+        for p, h in listed.items():
+            if p in man and man[p] != h:
+                bad.append("files: the hash of %s is not the manifest's" % p)
+            if p not in man:
+                bad.append("files: %s is not in env/manifests/%s.txt" % (p, k.id))
+        ref = d.get("reference_inverter")
+        if not ref or ref.get("cell") != k.inv["cell"] or ref.get("library") != k.a["library"]:
+            bad.append("reference_inverter is not %s of %s" % (k.inv["cell"], k.a["library"]))
+        else:
+            cap = ref.get("input_cap_ff")
+            want = k.a["pin_capacitance"]["value_pf"] * 1000.0
+            if not cap or "value" not in cap or abs(pct(cap["value"], want)) > line or cap.get("unit") != "fF" or cap.get("corner") != "slow":
+                bad.append("reference_inverter.input_cap_ff is not the slow file's %.6g fF as a value in fF with corner 'slow'" % want)
+        for cname in ("slow", "typical", "fast"):
+            q = d["gate_delay_ps"].get(cname)
+            if q is None:
+                bad.append("no gate_delay_ps for '%s'" % cname)
+            elif "value" not in q or q.get("unit") != "ps" or q.get("corner", cname) != cname:
+                bad.append("gate_delay_ps.%s is not one value in ps for its corner" % cname)
+        if bad:
+            say("FAIL", "4b", "%s: the profile does not meet the contract: %s" % (k.id, "; ".join(bad[:4])))
+        else:
+            say("PASS", "4b", "%s: kit, the three corners, core supply, the three timing files with their hashes, the reference inverter and its input capacitance, and the three gate delays are as the contract says" % k.id)
+
+
+def check_4c(kits, written, profiles_dir):
+    for k in kits:
+        dest, _ = written[k.id]
+        want = os.path.join(profiles_dir, "%s.json" % k.id)
+        shown = os.path.relpath(want, ROOT).replace(os.sep, "/") if want.startswith(ROOT) else want
+        if not os.path.isfile(want):
+            say("FAIL", "4c", "%s: there is no committed profile at %s" % (k.id, shown))
+        elif dest is None:
+            say("FAIL", "4c", "%s: the tool wrote no profile to compare with %s" % (k.id, shown))
+        else:
+            with open(want, "rb") as f1, open(dest, "rb") as f2:
+                same = f1.read() == f2.read()
+            say("PASS" if same else "FAIL", "4c", "%s: %s %s what write_profile.py writes now" % (k.id, shown, "is" if same else "is NOT"))
+
+
+def check_5(kits, loaded, line):
+    """gate_delay_ps against the contract's definition: the hand worksheet at the slow corner, the gate's reader at all three."""
+    refs = {}
+    for k in kits:
+        prof = loaded.get(k.id)
+        for cname in ("slow", "typical", "fast"):
+            if prof is None:
+                say("FAIL", "5", "%s %s: there is no loaded profile" % (k.id, cname))
+                continue
+            try:
+                got = prof.gate_delay_ps(cname).value()
+            except Exception as exc:
+                say("FAIL", "5", "%s %s: %s" % (k.id, cname, str(exc)[:120]))
+                continue
+            key = (k.id, cname)
+            if key not in refs:
+                refs[key] = libref.Lib(k.path(cname)).fixed_point_fo4(k.inv["cell"], k.inv["input_pin"], k.inv["output_pin"])
+            ref = refs[key]
+            d1 = pct(got, ref[0])
+            ok = abs(d1) <= line
+            text = "%s %s: profile %.5g ps; the gate's reader %.5g ps (%+.4f percent; steady slews %.4g rise, %.4g fall ps; load %.5g fF)" % (k.id, cname, got, ref[0], d1, ref[1], ref[2], ref[3])
+            if cname == "slow":
+                hand = k.a["hand_fo4_slow"]["delay_ps"]
+                d2 = pct(got, hand)
+                ok = ok and abs(d2) <= line
+                text += "; the hand's %.5g ps (%+.4f percent)" % (hand, d2)
+            say("PASS" if ok else "FAIL", "5", text + "; line %g percent" % line)
+
+
+def check_6(kits, loaded, line, tag):
+    """One gate chain in SPICE per kit and corner, against the profile's delay."""
+    import spicechain
+    for k in kits:
+        prof = loaded.get(k.id)
+        for cname in ("slow", "typical", "fast"):
+            if prof is None:
+                say("FAIL", "6", "%s %s: there is no loaded profile" % (k.id, cname))
+                continue
+            try:
+                want = float(prof.gate_delay_ps(cname).value())
+                if not (math.isfinite(want) and 0.0 < want < 1.0e6):
+                    raise ValueError("the profile's delay %r is not a number of ps between 0 and a million" % (want,))
+                # the deck's corner is the gate's own (authority.json); nothing in the profile reaches a deck but this number
+                corner = {key: k.a["corners"][cname][key] for key in ("process_section", "supply_v", "temperature_c")}
+                r = spicechain.chain_delay(k.id, corner, want, "gateA_%s_%s_%s" % (tag, k.id, cname))
+            except Exception as exc:
+                say("FAIL", "6", "%s %s: %s" % (k.id, cname, str(exc).replace("\n", " ")[:200]))
+                continue
+            ratio = r["mean_ps"] / want
+            off = 100.0 * (ratio - 1.0)
+            ok = abs(off) <= line
+            tail = "" if ok else "  FINDING: outside the line; the lead decides (README, 'What the SPICE check found')"
+            say("PASS" if ok else "FAIL", "6", "%s %s (%s, %g V, %g C): SPICE chain %.5g ps against the profile's %.5g ps, ratio %.3f (%+.1f percent, line %g)%s"
+                % (k.id, cname, corner["process_section"], corner["supply_v"], corner["temperature_c"], r["mean_ps"], want, ratio, off, line, tail))
+            say("report", "6", "%s %s: the chain's rising stage %.5g ps, falling stage %.5g ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most %.2f percent"
+                % (k.id, cname, r["rise_ps"], r["fall_ps"], r["settled_pct"]))
+
+
+def check_7(kits, loaded):
+    """T6's delays beside the tool's, and the metal figures beside the technology LEF's. Reports; no pass line."""
+    for k in kits:
+        prof = loaded.get(k.id)
+        t6 = k.a["t6"]
+        parts = []
+        for cname, key in (("typical", "typical_ps"), ("slow", "slow_ps")):
+            lo, hi = t6[key]
+            try:
+                got = prof.gate_delay_ps(cname).value() if prof else None
+            except Exception:
+                got = None
+            rng = "%g" % lo if lo == hi else "%g to %g" % (lo, hi)
+            parts.append("%s: T6 %s ps, tool %s ps" % (cname, rng, "%.4g" % got if got is not None else "none"))
+        say("report", "7", "%s T6 against the tool (T6 recorded no file hashes; no pass line): %s" % (k.id, "; ".join(parts)))
+    for k in kits:
+        prof = loaded.get(k.id)
+        lef = k.a["lef"]
+        parts = []
+        for field, unit in (("min_width_um", "um"), ("thickness_um", "um"), ("sheet_resistance_ohm_sq", "ohm/sq")):
+            want = lef[field]["value"]
+            try:
+                got = prof.metal(lef["layer"])[field].value()
+                parts.append("%s %.4g (LEF line %d: %g, %+.2f%%)" % (field, got, lef[field]["line"], want, pct(got, want)))
+            except Exception as exc:
+                parts.append("%s: %s" % (field, str(exc)[:60]))
+        say("report", "7", "%s metal %s against the technology LEF's own text (no pass line): %s" % (k.id, lef["layer"], "; ".join(parts)))
+
+
+# ------------------------------------------------------------------ main
+
+def main(argv):
+    ap = argparse.ArgumentParser(description="The gate of parcel A.")
+    ap.add_argument("--tool", default=os.path.join(ROOT, "tools", "profile"), help="the directory with liberty.py and write_profile.py")
+    ap.add_argument("--profiles", default=os.path.join(ROOT, "profiles"), help="the directory of committed profiles, <kit>.json")
+    ap.add_argument("--work", default=os.path.join(ROOT, "build", "gate-A"), help="where the control copies and fresh profiles go")
+    ap.add_argument("--only", default=None, help="comma-separated checks from: " + ",".join(ORDER))
+    ap.add_argument("--spice-line", type=float, default=None,
+                    help="a stand-in for the SPICE line in percent, for the control runs only; the real line is in spec/targets.json")
+    args = ap.parse_args(argv)
+    only = ORDER if args.only is None else [c.strip() for c in args.only.split(",")]
+    for c in only:
+        if c not in ORDER:
+            raise SystemExit("no check named '%s' (there are: %s)" % (c, ", ".join(ORDER)))
+
+    targets = read_json(os.path.join(ROOT, "spec", "targets.json"))
+    lines = targets["pass_lines"]["A"]
+    look_line = lines["lookup_within_percent"]
+    spice_line = lines["spice_within_percent"] if args.spice_line is None else args.spice_line
+    auth = read_json(os.path.join(HERE, "authority.json"))
+    pdk = os.environ.get("PDK_ROOT", "/foss/pdks")
+    os.makedirs(args.work, exist_ok=True)
+    kit_ids = [k["id"] for k in read_json(os.path.join(ROOT, "env", "kits.json"))["kits"]]
+    kits = [Kit(i, auth, pdk, args.work) for i in kit_ids]
+    tool = Tool(args.tool)
+
+    shown = lambda p: os.path.relpath(p, ROOT).replace(os.sep, "/") if os.path.abspath(p).startswith(ROOT) else p
+    print("gate A  tool: %s  profiles: %s" % (shown(tool.dir), shown(os.path.abspath(args.profiles))))
+    print("        python %s; lookup line %g percent; SPICE line %g percent%s" % (
+        sys.version.split()[0], look_line, spice_line,
+        "" if args.spice_line is None else " (a stand-in given on the command line; spec/targets.json has %g)" % lines["spice_within_percent"]))
+    t0 = time.time()
+    cache = {}
+    if "env" in only:
+        check_env()
+    if "1a" in only:
+        check_1a(kits, auth, cache)
+    if "1b" in only:
+        check_1b(kits, auth)
+    if "1c" in only:
+        check_1c(kits, look_line)
+    if "1d" in only:
+        check_1d(kits, tool, look_line)
+    if "2" in only:
+        check_2(kits, tool)
+    if "3a" in only:
+        check_3a(kits, tool, look_line, args.work)
+    if "3b" in only:
+        check_3b(kits, tool, look_line, args.work)
+    need_profiles = any(c in only for c in ("4a", "4b", "4c", "5", "6", "7"))
+    loaded, written = {}, {}
+    if need_profiles:
+        from spec import profile as profile_mod
+        written = write_profiles(kits, tool, args.work)
+        loaded = check_4a(kits, written, profile_mod) if "4a" in only else {}
+        if "4a" not in only:
+            for k in kits:
+                if written[k.id][0]:
+                    loaded[k.id] = profile_mod.load(written[k.id][0])
+    if "4b" in only:
+        check_4b(kits, loaded, look_line)
+    if "4c" in only:
+        check_4c(kits, written, os.path.abspath(args.profiles))
+    if "5" in only:
+        check_5(kits, loaded, look_line)
+    if "6" in only:
+        check_6(kits, loaded, spice_line, os.path.basename(os.path.abspath(args.work)))
+    if "7" in only:
+        check_7(kits, loaded)
+    fails = sum(1 for m, _ in LINES if m == "FAIL")
+    passes = sum(1 for m, _ in LINES if m == "PASS")
+    reports = sum(1 for m, _ in LINES if m == "report")
+    print("        %d passed, %d failed, %d reports with no pass line, in %.0f s" % (passes, fails, reports, time.time() - t0))
+    if fails:
+        print("GATE A: NOT PASSED")
+        return 1
+    if only != ORDER:
+        print("GATE A: part run (%s), no verdict given" % ",".join(only))
+        return 1
+    print("GATE A: PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

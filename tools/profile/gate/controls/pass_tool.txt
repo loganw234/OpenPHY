@@ -1,0 +1,98 @@
+gate A  tool: tools/profile/gate/stubs/pass_tool  profiles: tools/profile/gate/stubs/profiles
+        python 3.12.3; lookup line 0.1 percent; SPICE line 50 percent (a stand-in given on the command line; spec/targets.json has 15)
+PASS    env the image and the kit files are as pinned (ngspice-47)
+PASS    1a  ihp-sg13g2: all 96 quoted lines are at their line numbers in the three pinned timing files and the LEF (hashes match the manifest; units ns and pF; the headers say 1.08 V 125 C, 1.2 V 25 C, 1.32 V -40 C)
+PASS    1a  sky130A: all 96 quoted lines are at their line numbers in the three pinned timing files and the LEF (hashes match the manifest; units ns and pF; the headers say 1.6 V 100 C, 1.8 V 25 C, 1.95 V -40 C)
+PASS    1a  gf180mcuD: all 96 quoted lines are at their line numbers in the three pinned timing files and the LEF (hashes match the manifest; units ns and pF; the headers say 4.5 V 125 C, 5 V 25 C, 5.5 V -40 C)
+PASS    1b  ihp-sg13g2: 7 worksheets re-added from the quoted numbers (largest difference 2.1e-12 relative); the fixed point closes (H3 86.25162, H4 73.69248 ps against 86.25160, 73.69250); gate delay 96.68170 ps
+PASS    1b  sky130A: 7 worksheets re-added from the quoted numbers (largest difference 5.1e-12 relative); the fixed point closes (H3 127.99101, H4 93.70868 ps against 127.99100, 93.70870); gate delay 137.50584 ps
+PASS    1b  gf180mcuD: 7 worksheets re-added from the quoted numbers (largest difference 1.1e-12 relative); the fixed point closes (H3 636.80351, H4 447.90146 ps against 636.80400, 447.90100); gate delay 436.53582 ps
+PASS    1c  ihp-sg13g2: the gate's own reader against the hand worksheet: 7 lookups, worst 0.00000 percent (H4); gate delay 96.68170 ps against the hand's 96.68170 (-0.00000 percent); line 0.1 percent
+PASS    1c  sky130A: the gate's own reader against the hand worksheet: 7 lookups, worst 0.00000 percent (H4); gate delay 137.50584 ps against the hand's 137.50584 (-0.00000 percent); line 0.1 percent
+PASS    1c  gf180mcuD: the gate's own reader against the hand worksheet: 7 lookups, worst 0.00000 percent (H4); gate delay 436.53584 ps against the hand's 436.53582 (+0.00001 percent); line 0.1 percent
+PASS    1d  ihp-sg13g2 H1 sg13g2_inv_1 A cell_rise at 73.6925 ps, 10.8104 fF: tool 96.4464 ps, hand 96.4464 ps (+0.0000 percent, line 0.1)
+PASS    1d  ihp-sg13g2 H2 sg13g2_inv_1 A cell_fall at 86.2516 ps, 10.8104 fF: tool 96.917 ps, hand 96.917 ps (+0.0000 percent, line 0.1)
+PASS    1d  ihp-sg13g2 H3 sg13g2_inv_1 A rise_transition at 73.6925 ps, 10.8104 fF: tool 86.2516 ps, hand 86.2516 ps (-0.0000 percent, line 0.1)
+PASS    1d  ihp-sg13g2 H4 sg13g2_inv_1 A fall_transition at 86.2516 ps, 10.8104 fF: tool 73.6925 ps, hand 73.6925 ps (-0.0000 percent, line 0.1)
+PASS    1d  ihp-sg13g2 H5 sg13g2_nand2_1 A cell_fall at 174 ps, 64.8 fF: tool 564.044 ps, hand 564.044 ps (+0.0000 percent, line 0.1)
+PASS    1d  ihp-sg13g2 H6 sg13g2_nand2_1 B cell_rise at 250 ps, 50 fF: tool 384.973 ps, hand 384.973 ps (-0.0000 percent, line 0.1)
+PASS    1d  ihp-sg13g2 H7 sg13g2_inv_1 A cell_rise at 174 ps, 108 fF: tool 585.037 ps, hand 585.037 ps (+0.0000 percent, line 0.1)
+PASS    1d  ihp-sg13g2 pin capacitance of sg13g2_inv_1 A: tool 2.7026 fF, file 2.7026 fF (+0.0000 percent, line 0.1)
+PASS    1d  sky130A H1 inv_1 A cell_rise at 93.7087 ps, 8.96 fF: tool 141.36 ps, hand 141.36 ps (+0.0000 percent, line 0.1)
+PASS    1d  sky130A H2 inv_1 A cell_fall at 127.991 ps, 8.96 fF: tool 133.652 ps, hand 133.652 ps (-0.0000 percent, line 0.1)
+PASS    1d  sky130A H3 inv_1 A rise_transition at 93.7087 ps, 8.96 fF: tool 127.991 ps, hand 127.991 ps (-0.0000 percent, line 0.1)
+PASS    1d  sky130A H4 inv_1 A fall_transition at 127.991 ps, 8.96 fF: tool 93.7087 ps, hand 93.7087 ps (+0.0000 percent, line 0.1)
+PASS    1d  sky130A H5 nand2_1 A cell_fall at 79.3701 ps, 12.6428 fF: tool 217.556 ps, hand 217.556 ps (+0.0000 percent, line 0.1)
+PASS    1d  sky130A H6 nand2_1 B cell_rise at 150 ps, 10 fF: tool 209.967 ps, hand 209.967 ps (-0.0000 percent, line 0.1)
+PASS    1d  sky130A H7 inv_1 A cell_rise at 79.3701 ps, 43.7831 fF: tool 429.821 ps, hand 429.821 ps (+0.0000 percent, line 0.1)
+PASS    1d  sky130A pin capacitance of inv_1 A: tool 2.24 fF, file 2.24 fF (+0.0000 percent, line 0.1)
+PASS    1d  gf180mcuD H1 inv_1 I cell_rise at 447.901 ps, 19.384 fF: tool 505.211 ps, hand 505.211 ps (+0.0000 percent, line 0.1)
+PASS    1d  gf180mcuD H2 inv_1 I cell_fall at 636.804 ps, 19.384 fF: tool 367.861 ps, hand 367.861 ps (-0.0000 percent, line 0.1)
+PASS    1d  gf180mcuD H3 inv_1 I rise_transition at 447.901 ps, 19.384 fF: tool 636.804 ps, hand 636.804 ps (-0.0000 percent, line 0.1)
+PASS    1d  gf180mcuD H4 inv_1 I fall_transition at 636.804 ps, 19.384 fF: tool 447.901 ps, hand 447.901 ps (-0.0000 percent, line 0.1)
+PASS    1d  gf180mcuD H5 nand2_1 A1 cell_fall at 560.2 ps, 33.59 fF: tool 708.1 ps, hand 708.1 ps (-0.0000 percent, line 0.1)
+PASS    1d  gf180mcuD H6 nand2_1 A2 cell_rise at 400 ps, 12 fF: tool 439.619 ps, hand 439.619 ps (-0.0000 percent, line 0.1)
+PASS    1d  gf180mcuD H7 inv_1 I cell_rise at 560.2 ps, 60.72 fF: tool 1179 ps, hand 1179 ps (-0.0000 percent, line 0.1)
+PASS    1d  gf180mcuD pin capacitance of inv_1 I: tool 4.846 fF, file 4.846 fF (+0.0000 percent, line 0.1)
+PASS    2   ihp-sg13g2 O1: input_net_transition above the axis, 3761.1 (the axis ends at 2507.4): refused by OutsideTableError, the message names the cell, table, axis, value and end
+PASS    2   ihp-sg13g2 O2: input_net_transition below the axis, 9.3 (the axis ends at 18.6): refused by OutsideTableError, the message names the cell, table, axis, value and end
+PASS    2   ihp-sg13g2 O3: total_output_net_capacitance above the axis, 600 (the axis ends at 300): refused by OutsideTableError, the message names the cell, table, axis, value and end
+PASS    2   ihp-sg13g2 O4: total_output_net_capacitance below the axis, 0.5 (the axis ends at 1): refused by OutsideTableError, the message names the cell, table, axis, value and end
+PASS    2   sky130A O1: input_net_transition above the axis, 7500 (the axis ends at 5000): refused by OutsideTableError, the message names the cell, table, axis, value and end
+PASS    2   sky130A O2: input_net_transition below the axis, 5 (the axis ends at 10): refused by OutsideTableError, the message names the cell, table, axis, value and end
+PASS    2   sky130A O3: total_output_net_capacitance above the axis, 819.416 (the axis ends at 409.708): refused by OutsideTableError, the message names the cell, table, axis, value and end
+PASS    2   sky130A O4: total_output_net_capacitance below the axis, 0.25 (the axis ends at 0.5): refused by OutsideTableError, the message names the cell, table, axis, value and end
+PASS    2   gf180mcuD O1: input_net_transition above the axis, 10500 (the axis ends at 7000): refused by OutsideTableError, the message names the cell, table, axis, value and end
+PASS    2   gf180mcuD O2: input_net_transition below the axis, 10 (the axis ends at 20): refused by OutsideTableError, the message names the cell, table, axis, value and end
+PASS    2   gf180mcuD O3: total_output_net_capacitance above the axis, 478.6 (the axis ends at 239.3): refused by OutsideTableError, the message names the cell, table, axis, value and end
+PASS    2   gf180mcuD O4: total_output_net_capacitance below the axis, 0.5 (the axis ends at 1): refused by OutsideTableError, the message names the cell, table, axis, value and end
+PASS    3a  ihp-sg13g2: cell_rise of sg13g2_inv_1 doubled at the slow corner (7 lines of the file changed): H1 192.893 ps (twice the hand's 192.893: +0.0000%); H7 1170.07 ps (twice the hand's 1170.07: +0.0000%); H2 unchanged +0.0000%; H5 unchanged +0.0000%; H3 unchanged -0.0000%; line 0.1 percent
+PASS    3a  sky130A: cell_rise of inv_1 doubled at the slow corner (7 lines of the file changed): H1 282.72 ps (twice the hand's 282.72: +0.0000%); H7 859.642 ps (twice the hand's 859.642: +0.0000%); H2 unchanged -0.0000%; H5 unchanged +0.0000%; H3 unchanged -0.0000%; line 0.1 percent
+PASS    3a  gf180mcuD: cell_rise of inv_1 doubled at the slow corner (10 lines of the file changed): H1 1010.42 ps (twice the hand's 1010.42: +0.0000%); H7 2358 ps (twice the hand's 2358: -0.0000%); H2 unchanged -0.0000%; H5 unchanged -0.0000%; H3 unchanged -0.0000%; line 0.1 percent
+PASS    3b  ihp-sg13g2: cell_rise of sg13g2_inv_1 with its axes in the other order (a reader in file order would get 831.443 ps at H7, +42.1% off): H1 96.4464 ps (hand 96.4464: +0.0000%); H7 585.037 ps (hand 585.037: +0.0000%); line 0.1 percent
+PASS    3b  sky130A: cell_rise of inv_1 with its axes in the other order (a reader in file order would get 720.107 ps at H7, +67.5% off): H1 141.36 ps (hand 141.36: +0.0000%); H7 429.821 ps (hand 429.821: +0.0000%); line 0.1 percent
+PASS    3b  gf180mcuD: cell_rise of inv_1 with its axes in the other order (a reader in file order would find the point outside the table): H1 505.211 ps (hand 505.211: +0.0000%); H7 1179 ps (hand 1179: -0.0000%); line 0.1 percent
+PASS    4a  ihp-sg13g2: written by write_profile.py and loaded by spec/profile.py (kit ihp-sg13g2; corners fast, slow, typical)
+PASS    4a  sky130A: written by write_profile.py and loaded by spec/profile.py (kit sky130A; corners fast, slow, typical)
+PASS    4a  gf180mcuD: written by write_profile.py and loaded by spec/profile.py (kit gf180mcuD; corners fast, slow, typical)
+PASS    4b  ihp-sg13g2: kit, the three corners, core supply, the three timing files with their hashes, the reference inverter and its input capacitance, and the three gate delays are as the contract says
+PASS    4b  sky130A: kit, the three corners, core supply, the three timing files with their hashes, the reference inverter and its input capacitance, and the three gate delays are as the contract says
+PASS    4b  gf180mcuD: kit, the three corners, core supply, the three timing files with their hashes, the reference inverter and its input capacitance, and the three gate delays are as the contract says
+PASS    4c  ihp-sg13g2: tools/profile/gate/stubs/profiles/ihp-sg13g2.json is what write_profile.py writes now
+PASS    4c  sky130A: tools/profile/gate/stubs/profiles/sky130A.json is what write_profile.py writes now
+PASS    4c  gf180mcuD: tools/profile/gate/stubs/profiles/gf180mcuD.json is what write_profile.py writes now
+PASS    5   ihp-sg13g2 slow: profile 96.682 ps; the gate's reader 96.682 ps (+0.0000 percent; steady slews 86.25 rise, 73.69 fall ps; load 10.81 fF); the hand's 96.682 ps (-0.0000 percent); line 0.1 percent
+PASS    5   ihp-sg13g2 typical: profile 61.388 ps; the gate's reader 61.388 ps (-0.0000 percent; steady slews 58.88 rise, 48.01 fall ps; load 11.47 fF); line 0.1 percent
+PASS    5   ihp-sg13g2 fast: profile 40.81 ps; the gate's reader 40.81 ps (+0.0000 percent; steady slews 40.36 rise, 34.43 fall ps; load 12.232 fF); line 0.1 percent
+PASS    5   sky130A slow: profile 137.51 ps; the gate's reader 137.51 ps (+0.0000 percent; steady slews 128 rise, 93.71 fall ps; load 8.96 fF); the hand's 137.51 ps (-0.0000 percent); line 0.1 percent
+PASS    5   sky130A typical: profile 80.293 ps; the gate's reader 80.293 ps (+0.0000 percent; steady slews 85.36 rise, 52.68 fall ps; load 9.208 fF); line 0.1 percent
+PASS    5   sky130A fast: profile 54.348 ps; the gate's reader 54.348 ps (+0.0000 percent; steady slews 64.26 rise, 38.81 fall ps; load 9.212 fF); line 0.1 percent
+PASS    5   gf180mcuD slow: profile 436.54 ps; the gate's reader 436.54 ps (-0.0000 percent; steady slews 636.8 rise, 447.9 fall ps; load 19.384 fF); the hand's 436.54 ps (+0.0000 percent); line 0.1 percent
+PASS    5   gf180mcuD typical: profile 248.04 ps; the gate's reader 248.04 ps (-0.0000 percent; steady slews 366.3 rise, 261 fall ps; load 18.944 fF); line 0.1 percent
+PASS    5   gf180mcuD fast: profile 162.35 ps; the gate's reader 162.35 ps (+0.0000 percent; steady slews 239.7 rise, 173 fall ps; load 18.748 fF); line 0.1 percent
+PASS    6   ihp-sg13g2 slow (ss, 1.08 V, 125 C): SPICE chain 121.42 ps against the profile's 96.682 ps, ratio 1.256 (+25.6 percent, line 50)
+report  6   ihp-sg13g2 slow: the chain's rising stage 118.72 ps, falling stage 124.13 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.03 percent
+PASS    6   ihp-sg13g2 typical (tt, 1.2 V, 25 C): SPICE chain 78.251 ps against the profile's 61.388 ps, ratio 1.275 (+27.5 percent, line 50)
+report  6   ihp-sg13g2 typical: the chain's rising stage 76.152 ps, falling stage 80.35 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.03 percent
+PASS    6   ihp-sg13g2 fast (ff, 1.32 V, -40 C): SPICE chain 52.585 ps against the profile's 40.81 ps, ratio 1.289 (+28.9 percent, line 50)
+report  6   ihp-sg13g2 fast: the chain's rising stage 51.404 ps, falling stage 53.766 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.11 percent
+PASS    6   sky130A slow (ss, 1.6 V, 100 C): SPICE chain 149.82 ps against the profile's 137.51 ps, ratio 1.090 (+9.0 percent, line 50)
+report  6   sky130A slow: the chain's rising stage 163.82 ps, falling stage 135.81 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.06 percent
+PASS    6   sky130A typical (tt, 1.8 V, 25 C): SPICE chain 77.295 ps against the profile's 80.293 ps, ratio 0.963 (-3.7 percent, line 50)
+report  6   sky130A typical: the chain's rising stage 92.912 ps, falling stage 61.678 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.04 percent
+PASS    6   sky130A fast (ff, 1.95 V, -40 C): SPICE chain 49.871 ps against the profile's 54.348 ps, ratio 0.918 (-8.2 percent, line 50)
+report  6   sky130A fast: the chain's rising stage 68.389 ps, falling stage 31.352 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.10 percent
+PASS    6   gf180mcuD slow (ss, 4.5 V, 125 C): SPICE chain 272.22 ps against the profile's 436.54 ps, ratio 0.624 (-37.6 percent, line 50)
+report  6   gf180mcuD slow: the chain's rising stage 320.9 ps, falling stage 223.54 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.19 percent
+PASS    6   gf180mcuD typical (typical, 5 V, 25 C): SPICE chain 156.93 ps against the profile's 248.04 ps, ratio 0.633 (-36.7 percent, line 50)
+report  6   gf180mcuD typical: the chain's rising stage 186.02 ps, falling stage 127.84 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.16 percent
+PASS    6   gf180mcuD fast (ff, 5.5 V, -40 C): SPICE chain 105.14 ps against the profile's 162.35 ps, ratio 0.648 (-35.2 percent, line 50)
+report  6   gf180mcuD fast: the chain's rising stage 125.32 ps, falling stage 84.963 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.21 percent
+report  7   ihp-sg13g2 T6 against the tool (T6 recorded no file hashes; no pass line): typical: T6 61 ps, tool 61.39 ps; slow: T6 97 ps, tool 96.68 ps
+report  7   sky130A T6 against the tool (T6 recorded no file hashes; no pass line): typical: T6 80 ps, tool 80.29 ps; slow: T6 138 ps, tool 137.5 ps
+report  7   gf180mcuD T6 against the tool (T6 recorded no file hashes; no pass line): typical: T6 238 to 248 ps, tool 248 ps; slow: T6 415 to 437 ps, tool 436.5 ps
+report  7   ihp-sg13g2 metal Metal1 against the technology LEF's own text (no pass line): min_width_um 0.16 (LEF line 75: 0.16, +0.00%); thickness_um 0.4 (LEF line 90: 0.4, +0.00%); sheet_resistance_ohm_sq 0.135 (LEF line 93: 0.135, +0.00%)
+report  7   sky130A metal met1 against the technology LEF's own text (no pass line): min_width_um 0.14 (LEF line 107: 0.14, +0.00%); thickness_um 0.35 (LEF line 115: 0.35, +0.00%); sheet_resistance_ohm_sq 0.125 (LEF line 129: 0.125, +0.00%)
+report  7   gf180mcuD metal Metal1 against the technology LEF's own text (no pass line): min_width_um 0.23 (LEF line 89: 0.23, +0.00%); thickness_um 0.54 (LEF line 94: 0.54, +0.00%); sheet_resistance_ohm_sq 0.09 (LEF line 102: 0.09, +0.00%)
+        79 passed, 0 failed, 15 reports with no pass line, in 2795 s
+GATE A: PASSED
