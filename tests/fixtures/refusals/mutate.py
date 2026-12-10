@@ -239,6 +239,8 @@ MANUAL = [
      '(value.startswith("0") or int(value) > 9999) and int(value) > 0', 'value.startswith("0") and int(value) > 0'),
     ("--jobs: a leading zero is refused", "gates/run",
      '(value.startswith("0") or int(value) > 9999) and int(value) > 0', 'int(value) > 9999 and int(value) > 0'),
+    ("run_gates: controls are run only for the gates asked for", "gates/run",
+     'selected is ALL or (selected is not None and p["id"] in selected)', 'True'),
     ("check_controls: every control's entry is checked in every run", "gates/run",
      'bad = 0\n    for i, c in enumerate(p.get("controls", [])):', 'bad = 0\n    for i, c in enumerate([]):'),
     # sim/spice.py: the four signs of a simulator that failed
@@ -417,6 +419,7 @@ CENTRAL = [
      [RUN_T + "test_a_line_of_a_gate_s_output_that_holds_an_escape_is_written_out"]),
     ("fail: the message is shown", [RUN_T + "test_a_failure_whose_words_hold_a_form_feed_is_written_out_and_does_not_start_a_line"]),
     ("ok: the message is shown", [RUN_T + "test_an_ok_whose_words_hold_an_escape_is_written_out"]),
+    ("run_gates: controls are run only for the gates asked for", [RUN_T + "test_controls_are_not_run_unless_asked_for"]),
     ("Quantity: finiteness is checked before order",
      [PROFILE_T + "Quantities.test_a_range_with_not_a_number_in_it_is_refused_as_not_finite"]),
     # TR4: the one command's third round (OC3): its writer's tests where one catches the removal, else TR4's

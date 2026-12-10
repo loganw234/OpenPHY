@@ -198,10 +198,16 @@ class Refusals(unittest.TestCase):
                      "--controls", absent=["control 'c-pass': the kept run tests/kept_1.txt is what the gate prints now"])
 
     def test_controls_are_not_run_unless_asked_for(self):
+        # (TR4) The control that must fail runs a gate that passes, so a run of it would be a failure; its kept run
+        # ends with the verdict its must calls for, as the registry check (the one command's third round) demands
+        # of every control in every run. A plain run checks the entry ("registry: parcel M, control ...") and runs
+        # no control: no control's own line ("gate M, control ...") and no failure.
         self.gate_copy(controls=(("passed", "fail"), ("passed", "pass")))
+        self.c.write("tests/kept_0.txt", "".join(l + "\n" for l in MODES["notpassed"][0]))
         code, out = self.c.run("--no-tests")
-        self.assertNotIn("control 'c-fail'", out)
+        self.assertNotIn("gate M, control", out)
         self.assertNotIn("FAIL", out)
+        self.assertEqual(code, 3, out)
 
     def test_a_registry_that_cannot_be_read_stops_the_gates_being_run(self):
         self.gate_copy()
@@ -226,7 +232,11 @@ class Refusals(unittest.TestCase):
     def test_an_argument_it_does_not_know_gives_exit_code_2_and_the_usage(self):
         code, out = self.c.run("--nonsense")
         self.assertEqual(code, 2, out)
-        self.assertIn("python -I gates/run [--controls] [--hash] [--no-tests]", out)
+        # (TR4) the usage as the one command's third round writes it, its three forms
+        for form in ("python -I gates/run [--no-tests] [--gate-tests]",
+                     "python -I gates/run --controls[=ID[,ID...]] [--jobs N] [--no-tests] [--gate-tests]",
+                     "python -I gates/run --hash"):
+            self.assertIn(form, out)
         self.assertNotIn("ok    ", out)
 
     def test_a_part_run_with_a_failure_is_a_failure_and_not_a_part_run(self):
