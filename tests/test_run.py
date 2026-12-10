@@ -884,7 +884,10 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
 
     def test_a_selection_of_gates_can_never_give_a_pass(self):
         """Every control as it must be, the lead's tests run and passing: the same tree passes with --controls,
-        and with a selection that names every gate; with one gate of four named, it gives no pass."""
+        and with a selection that names every gate; with one gate of four named, it gives no pass. This test does
+        not depend on two controls running at the same time, and does not show that they did: whether a run is a
+        part run is worked out from the one reading of the registry and from which gates' whole sets were run,
+        after every thread has ended, so the answer is the same whether the threads overlapped or not."""
         TheOneCommand.these_are_the_leads_tests(self, TheOneCommand.A_TEST % 1)
         self.fake_controls()
         code, out = self.c.run("--controls", with_tests=True)
@@ -1111,7 +1114,10 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
 
     def test_the_environment_is_asked_once_and_printed_where_a_serial_run_prints_it(self):
         """A and X need the image (a made-up env/run answers); M does not. With X's controls only, and A's work
-        present, a serial run asks at A's gate, after M's controls and before X's: so does a run with jobs."""
+        present, a serial run asks at A's gate, after M's controls and before X's: so does a run with jobs.
+        This test does not depend on two controls running at the same time, and does not show that they did:
+        under --jobs the environment is asked in the main thread before any gate's thread starts, so no thread can
+        ask it, overlap or not. Two threads asking at the same moment is tested on its own (the lock test)."""
         self.fake_controls(in_image=("A", "X"))
         self.c.write("tests/fake_work_gate.py", "print('PASS  work')\nprint('GATE A: PASSED')\n")
         self.c.write("tools/profile/liberty.py", "# stands for the parcel's work\n")
@@ -1476,6 +1482,66 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
                  "    t.join()\n"
                  "print('asked %d times' % len(open(os.path.join(ROOT, 'build', 'asked')).read().split()))\n"
                  "sys.exit(0)\n")
+
+    # --- every Python child of the one command runs with -I and -B
+
+    RECORD = ("import json, subprocess\n"
+              "class Recorded(subprocess.Popen):\n"
+              "    def __init__(self, args, *a, **k):\n"
+              "        with open(os.path.join(ROOT, 'build', 'children.txt'), 'a') as f:\n"
+              "            f.write(json.dumps([str(x) for x in args]) + '\\n')\n"
+              "        super().__init__(args, *a, **k)\n"
+              "os.makedirs(os.path.join(ROOT, 'build'), exist_ok=True)\n"
+              "subprocess.Popen = Recorded\n")
+
+    def pycache_in(self, root):
+        return sorted(os.path.relpath(os.path.join(b, d), root) for b, dirs, _ in os.walk(root) for d in dirs if d == "__pycache__")
+
+    def test_every_python_child_of_the_one_command_runs_with_dash_i_and_dash_b(self):
+        """A run that starts every kind of child: the budget's check, the lead's tests, a gate's own tests and its
+        controls through env/run (made up, answering as pinned), and the environment check. Each command that
+        starts Python (this interpreter, or python3 after env/run's '--') has -I and -B before its script."""
+        TheOneCommand.these_are_the_leads_tests(self, TheOneCommand.A_TEST % 1)
+        TheOneCommand.only_m_has_tests(self, TheOneCommand.A_TEST % 1, in_image=True)
+        self.fake_controls(in_image=("M",))
+        self.c.write("env/run", TheOneCommand.FAKE_ENV % ("ENVIRONMENT: as pinned", 0))
+        shutil.rmtree(self.c.path("build"), ignore_errors=True)
+        code, out = self.driven(self.RECORD, "--controls=M", "--gate-tests")
+        self.assertIn("ok    the lead's tests (tests/) pass: 1 tests", out)
+        self.assertIn("ok    gate M's own tests (model/gate/tests) pass: 1 tests", out)
+        self.assertIn("ok    gate M, control 'pass 1': passed, as it must", out)
+        self.assertIn("environment: as pinned (env/run --check)", out)
+        children = [json.loads(l) for l in self.c.read("build/children.txt").splitlines()]
+        pythons = []
+        for argv in children:
+            if argv[0] == sys.executable:
+                pythons.append(argv)
+            if "--" in argv and argv[argv.index("--") + 1:argv.index("--") + 2] == ["python3"]:
+                pythons.append(argv[argv.index("--") + 1:])
+        kinds = [" ".join(a for a in argv if not a.startswith("-") and a != argv[0])[-40:] for argv in pythons]
+        self.assertTrue(any("budget.py" in k for k in kinds), kinds)
+        self.assertTrue(any("unittest" in " ".join(a) and "tests" in " ".join(a) for a in pythons), kinds)
+        self.assertTrue(any(a[-1:] == ["--check"] for a in pythons), kinds)
+        self.assertTrue(any("fake_M_1.py" in " ".join(a) for a in pythons), kinds)
+        for argv in pythons:
+            script = next((i for i, a in enumerate(argv[1:], 1) if not a.startswith("-")), len(argv))
+            self.assertIn("-I", argv[1:script], argv)
+            self.assertIn("-B", argv[1:script], argv)
+        self.assertEqual(self.pycache_in(self.c.root), [])
+
+    def test_a_run_of_the_one_command_leaves_no_compiled_file_in_the_tree(self):
+        """python -I -B gates/run --no-tests on a copy (which holds no __pycache__ when made): none afterwards."""
+        self.assertEqual(self.pycache_in(self.c.root), [])
+        env = dict(os.environ)
+        env.pop("OPENPHY_IN_IMAGE", None)
+        env.pop("OPENPHY_ENV_HOST", None)
+        env["OPENPHY_NO_DOCKER"] = "1"
+        p = subprocess.run([sys.executable, "-I", "-B", self.c.path("gates/run"), "--no-tests"], cwd=self.c.root, env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        out = p.stdout.decode("utf-8", "replace")
+        self.assertEqual(last_line(out), "part run (the tests were not run): no pass given (5 notes)", out)
+        self.assertEqual(p.returncode, 3, out)
+        self.assertEqual(self.pycache_in(self.c.root), [], out)
 
     def test_two_threads_that_ask_the_environment_at_once_ask_it_once(self):
         """at_once asks before any thread starts, so no two threads ask; the lock is the second guard, tested

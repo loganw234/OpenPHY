@@ -65,7 +65,21 @@ out); gate X writes under `build/gateX/` only (its child processes run with `-B`
 tree (its scratch is a temporary directory outside it). No two write the same file. A gate registered later is
 to be read for the same before it is run with others. `python -I gates/run --hash` (given alone: with
 `--controls` it is refused) prints each gate's hash, the hash of its pass lines and the hash of each manifest of fetched files, which the
-lead enters in the registry when one changes.
+lead enters in the registry when one changes. Every Python process the one command starts itself (the
+budget's check, the lead's tests, a gate's own tests, a gate, a control, the environment check) runs with
+`-I -B`, so `python -I -B gates/run` itself leaves no compiled file in the tree.
+
+What it cannot show, besides the limit of `--jobs` above. A kept run is compared with what differs between
+two honest runs taken out first: a time written as `in N s` at the end of a line, and a line that gives the
+Python version; a difference in those alone is not seen. Within one control, what a gate's own child processes
+write and read is theirs: the clearing comes before the control, not between the children of one gate, so a
+compiled file one of gate A's `write_profile.py` processes writes (it runs without `-B`) can be read by the next
+within the same control. A file is checked for line endings as text unless its name ends in a known binary type
+(`.png`, `.pdf`, `.gds`, `.gz` and the like) or a NUL byte is in its first 8192 bytes: a text file under such a
+name, or with a NUL near its start, is not checked. Two of the tests under `--jobs` ("a selection can never give
+a pass", "the environment is asked once") do not depend on controls running at the same time and do not show
+that they did: the first because a part run is worked out after every thread has ended, the second because the
+environment is asked before any thread starts; the tests of the clearing under `--jobs` do show it.
 
 It needs Python 3 (3.12 is what it has been run on) with numpy. It lists the tree with git when the tree is a
 git checkout, and by walking it with `.gitignore`'s rules when it is not. Gates that need a simulator run
