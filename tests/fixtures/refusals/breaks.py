@@ -1,10 +1,10 @@
 """Breaks of the removal harness (mutate.py), each of which a test of tests/test_refusals_harness.py must catch by name.
 
-    python -I tests/fixtures/refusals/breaks.py          # from the root of the tree; a scratch copy is made
+    python -I -B tests/fixtures/refusals/breaks.py       # from the root of the tree; a scratch copy is made
 
 For each break: the tree is copied to a scratch directory (as mutate.py copies it), one text of the copy's mutate.py
 is replaced, the harness's tests are run in the copy, and the break counts as caught only if every test named for it
-failed or errored. The unbroken copy is run first and must pass. Exit code 0 only when every break was caught.
+failed or errored (a break marked "assert": failed an assertion; an error is not enough). The unbroken copy is run first and must pass. Exit code 0 only when every break was caught.
 (TR3, 2026-12-10: the verifier WTR broke the harness eight ways in a scratch copy; three of them passed every test.
 These are its eight, as they apply to the harness as it is now, and the breaks of what TR3 added.)
 """
