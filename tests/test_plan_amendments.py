@@ -193,7 +193,9 @@ class PlanAmendments(unittest.TestCase):
         sec_start = self.plan.index("\n## 12. Amendments after approval")
         outside = self.plan[body_start:sec_start]
         headings = set(re.findall(r"^\*\*A(\d+)\. ", self.sec12, re.M))
-        note = re.compile(r"\*\[The lead's\s+note,\s+\d{4}-\d{2}-\d{2}:\s+(.+?)"
+        # (the note's own words may not hold "]*": without that, a note that had lost its pointer was read as one
+        # note together with the next note that had one, and passed; the lead's mend, 2026-12-10)
+        note = re.compile(r"\*\[The lead's\s+note,\s+\d{4}-\d{2}-\d{2}:\s+((?:(?!\]\*).)+?)"
                           r"\(Section\s+12:\s+(A\d+(?:,\s+A\d+)*)\.\)\]\*", re.S)
         spans = []
         bad = []
