@@ -271,6 +271,147 @@ class PaperChecks(unittest.TestCase):
         self.assertIn("so this point carries no pass", text)
 
 
+class Reported(object):
+    """Stands where the gate's Model stands: the recovered phase is the input less an error the test chooses."""
+
+    def __init__(self, error):
+        self.error = error          # error(config, x) -> array or number, in UI
+        self.ui_run = 0
+
+    def run(self, config, x, seed):
+        return x - self.error(config, x), np.zeros(x.size)
+
+
+class OwnChecks(unittest.TestCase):
+    """Checks 3a, 3b and 3c: the project's own lines, driven with a recovered phase written down directly."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.check = load_check()
+        cls.auth = read(os.path.join(GATE, "authority.json"))
+        cls.targets = read(os.path.join(ROOT, "spec", "targets.json"))
+        cls.lines = cls.targets["pass_lines"]["M"]
+        cls.widths = read(os.path.join(ROOT, "spec", "interface.json"))["word_widths_bits"]
+        cls.setting = read(os.path.join(GATE, "stubs", "pass_setting.json"))
+
+    def marks(self, fn, name, *args):
+        self.check.LINES[:] = []
+        out = io.StringIO()
+        keep, sys.stdout = sys.stdout, out
+        try:
+            fn(*args)
+        finally:
+            sys.stdout = keep
+        return [m for m, n in self.check.LINES if n == name and m != "report"], out.getvalue()
+
+    # --- 3a
+
+    def closed_form(self, cfg):
+        loop = self.auth["paper_loop"]
+        a_ui = self.auth["gate_choices"]["ramp_ppm_per_us"] * 1e-6 * loop["ui_ps"] * 1e-12 / 1e-6
+        return a_ui * cfg["word_ui"] ** 2 / (loop["linear"]["loop_gain_per_word"] * cfg["freq_gain"])
+
+    def test_3a_holds_the_settled_error_on_both_sides(self):
+        line = self.lines["ramp_error_within_percent"] / 100.0
+        for scale, want in ((1.0, "PASS"), (1 + 0.8 * line, "PASS"), (1 - 0.8 * line, "PASS"), (1 + 1.3 * line, "FAIL"), (1 - 1.3 * line, "FAIL"), (-1.0, "FAIL")):
+            got, text = self.marks(self.check.check_3a, "3a", Reported(lambda cfg, x: scale * self.closed_form(cfg)), self.auth, self.lines)
+            self.assertEqual(set(got), {want}, "scale %.3f\n%s" % (scale, text))
+            self.assertEqual(len(got), 2)
+
+    def test_3a_is_run_with_the_linear_detector_and_no_limit(self):
+        seen = []
+
+        def error(cfg, x):
+            seen.append((cfg["detector"], cfg["freq_limit_steps_per_word"]))
+            return self.closed_form(cfg)
+        self.marks(self.check.check_3a, "3a", Reported(error), self.auth, self.lines)
+        self.assertEqual(set(json.dumps(s, sort_keys=True) for s in seen), {json.dumps((self.auth["paper_loop"]["linear"]["detector"], None), sort_keys=True)})
+
+    # --- 3b
+
+    def follow_3b(self, off_pp, on_peak, spike=0.0):
+        """Spread off: an error that alternates, off_pp peak to peak. Spread on: an error in step with the offset,
+        on_peak at the most, with one spike on top if asked."""
+        def error(cfg, x):
+            if np.ptp(x) == 0:
+                return 0.5 * off_pp * np.where(np.arange(x.size) % 2, 1.0, -1.0)
+            rate = np.gradient(x)
+            e = on_peak * rate / np.abs(rate).max()
+            if spike:
+                e = e.copy()
+                e[(3 * x.size) // 4] += spike
+            return e
+        return self.marks(self.check.check_3b, "3b", Reported(error), self.auth, self.lines, self.targets, dict(self.setting), self.widths)
+
+    def lines_3b(self):
+        step = self.targets["rates"]["5g0"]["receiver"]["rotator_step_ui"]
+        sys_line = self.lines["tracking_error_ui_peak"]
+        return step + self.lines["loop_dither_ui_pp"], sys_line, 0.5 * (step + 2 * sys_line + self.lines["loop_dither_ui_pp"])
+
+    def test_3b_passes_an_error_inside_every_line(self):
+        off_line, sys_line, worst_line = self.lines_3b()
+        got, text = self.follow_3b(0.5 * off_line, 0.8 * sys_line)
+        self.assertEqual(set(got), {"PASS"}, text)
+        self.assertEqual(len(got), 10, text)             # two jitter levels: spread off, and two stimuli each with its control
+
+    def test_3b_fails_a_spread_off_error_over_its_line(self):
+        off_line, sys_line, worst_line = self.lines_3b()
+        got, text = self.follow_3b(1.2 * off_line, 0.8 * sys_line)
+        self.assertEqual(got.count("FAIL"), 2, text)
+        self.assertIn("spread off: error %.4f UI peak to peak" % (1.2 * off_line), text)
+
+    def test_3b_fails_a_repeating_error_over_its_line(self):
+        off_line, sys_line, worst_line = self.lines_3b()
+        self.assertLess(1.1 * sys_line, worst_line)        # so the repeating error's line is the one that catches it
+        got, text = self.follow_3b(0.2 * off_line, 1.1 * sys_line)
+        self.assertEqual(got.count("FAIL"), 4, text)
+
+    def test_3b_fails_a_worst_error_over_its_line_though_the_repeating_part_is_inside(self):
+        off_line, sys_line, worst_line = self.lines_3b()
+        # one sample in a million: the spike stands over the line whatever the repeating part is doing under it
+        got, text = self.follow_3b(0.2 * off_line, 0.5 * sys_line, spike=worst_line + 0.6 * sys_line)
+        self.assertEqual(got.count("FAIL"), 4, text)
+        self.assertIn("repeating error %.4f UI peak" % (0.5 * sys_line), text)
+
+    def test_3b_fails_its_control_when_the_error_does_not_fall_with_the_spread_off(self):
+        off_line, sys_line, worst_line = self.lines_3b()
+        got, text = self.follow_3b(0.9 * off_line, 0.1 * off_line)      # smaller with the spread on than off
+        self.assertEqual(got.count("FAIL"), 4, text)
+        self.assertEqual(text.count("with the spread off the error must fall, and it does not"), 4, text)
+
+    def test_3b_refuses_a_setting_the_lane_could_not_have(self):
+        frame = self.targets["frame"]
+        finest = 2 ** frame["rotator_bits"] / float(frame["n_interleave"])
+        for change, words in ((dict(detector={"kind": "linear"}), "detector is not bang-bang"),
+                              (dict(dpc_steps_per_ui=2 * finest), "steps per UI; spec/targets.json gives the rotator"),
+                              (dict(word_ui=16), "is not a width in spec/interface.json"),
+                              (dict(update_ui=frame["n_interleave"] + 1), "can change once per oscillator"),
+                              (dict(latency_words=0), "latency is under one word")):
+            s = dict(self.setting, **change)
+            self.assertTrue(any(words in r for r in self.check.check_setting(s, self.targets, self.widths)), (change, self.check.check_setting(s, self.targets, self.widths)))
+            got, text = self.marks(self.check.check_3b, "3b", Reported(lambda cfg, x: 0.0), self.auth, self.lines, self.targets, s, self.widths)
+            self.assertEqual(got, ["FAIL"], text)
+        s = dict(self.setting)
+        del s["phase_gain"]
+        self.assertEqual(self.check.check_setting(s, self.targets, self.widths), ["the setting has no 'phase_gain'"])
+        self.assertEqual(self.check.check_setting(dict(self.setting), self.targets, self.widths), [])
+
+    # --- 3c
+
+    def test_3c_passes_only_a_loop_that_holds_the_small_offset_and_loses_the_large(self):
+        c = self.lines["control_step_per_word"]
+        held = self.auth["gate_choices"]["held_if_worst_error_under_ui"]
+
+        def errors(at_small, at_large):
+            def error(cfg, x):
+                ppm = (x[-1] - x[0]) / (x.size - 1) * 1e6
+                return at_small if abs(ppm - c["must_hold_ppm"]) < 1 else at_large
+            return self.marks(self.check.check_3c, "3c", Reported(error), self.auth, self.lines, self.targets)[0]
+        self.assertEqual(errors(0.5 * held, 50.0), ["PASS", "PASS"])
+        self.assertEqual(errors(1.5 * held, 50.0), ["FAIL", "PASS"])
+        self.assertEqual(errors(0.5 * held, 0.5 * held), ["PASS", "FAIL"])
+
+
 class ReadmeAndAuthority(unittest.TestCase):
     def test_the_readme_names_the_offsets_the_gate_drives(self):
         auth = read(os.path.join(GATE, "authority.json"))
