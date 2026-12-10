@@ -17,16 +17,23 @@ command starts there with an empty build/, so a file it needs from an earlier co
 call; and a file the command deleted does not come back as a deletion. What comes back is carried in memory, so
 it is for results and logs, not for waveform dumps of hundreds of megabytes.
 OPENPHY_ENV_SSH, if set, is the ssh command to use, as a JSON list (the default is ssh with no password prompt).
+
+A container does not outlive its caller. The command gets an empty standard input of its own; the container's
+input is a pipe this script holds open and never writes to. When this script ends, however it ends, or when the
+machine that called it goes away, the pipe ends, a watcher in the container stops the command, and the
+container ends with it. Every container started here carries the label in LABEL, so they can be listed.
 """
 import base64
 import hashlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -39,24 +46,69 @@ UNREACHED = 4                                      # exit code when the other ma
 OPENMP_THREADS = 1                                 # threads one program may make by OpenMP inside the image. ngspice
                                                    # takes about seven cores a run if left alone and ignores
                                                    # OMP_NUM_THREADS; this limit it obeys, and its results are the same.
+DOCKER = ["docker"]                                # the Docker command; a test puts a stand-in here, in its own copy
+LABEL = "org.openphy.env-run=1"                    # on every container this script starts
+# What the container runs in place of the command alone: the command with an empty input of its own, and a
+# watcher on the container's input that stops the command when that input ends (see the last paragraph above).
+# The watcher holds nothing of the command's output, and is ended when the command ends by itself.
+TIED = ('exec 3<&0 0</dev/null; "$@" 3<&- & c=$!; '
+        '(cat <&3; kill "$c"; sleep 5; kill -9 "$c") >/dev/null 2>&1 & w=$!; '
+        'wait "$c"; r=$?; kill "$w" 2>/dev/null; exit "$r"')
 
 
-def docker(inner):
-    """Run inner (a list) in the image, here. Returns the exit code."""
+def run_tied(cmd, env=None, watch=None):
+    """Run cmd and return its exit code. Its standard input is a pipe nothing is written to. The pipe ends when
+    this process ends, however it ends, and, if watch is given (a file descriptor this process reads to its
+    end), when watch ends: that is how the other machine learns that its caller has gone away."""
+    proc = subprocess.Popen(cmd, env=env, stdin=subprocess.PIPE)
+
+    def let_go():
+        try:
+            proc.stdin.close()
+        except OSError:
+            pass
+
+    def until_the_caller_goes():
+        try:
+            while os.read(watch, 65536):         # the descriptor itself: a thread left inside a buffered
+                pass                             # reader would stop the interpreter from ending cleanly
+        except OSError:
+            pass
+        let_go()
+
+    if watch is not None:
+        threading.Thread(target=until_the_caller_goes, daemon=True).start()
+    try:
+        return proc.wait()
+    finally:
+        let_go()
+
+
+def own_input():
+    """The descriptor of this process's standard input, or None if it has none."""
+    try:
+        return sys.stdin.fileno()
+    except (AttributeError, ValueError, OSError):
+        return None
+
+
+def docker(inner, watch=None):
+    """Run inner (a list) in the image, here. Returns the exit code. The container ends when this process does,
+    and when watch does (see run_tied)."""
     with io.open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
         image = json.load(f)["image"]
     ref = "%s@%s" % (image["name"], image["digest"])
-    have = subprocess.run(["docker", "image", "inspect", ref], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    have = subprocess.run(DOCKER + ["image", "inspect", ref], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if have.returncode:
         print("env/run: Docker does not have %s. Pulling it is the owner's call; this script never pulls." % ref)
         return 3
     env = dict(os.environ, MSYS_NO_PATHCONV="1")
-    cmd = ["docker", "run", "--rm", "--network", "none",
+    cmd = DOCKER + ["run", "--rm", "-i", "--network", "none", "--label", LABEL,
            "-e", "IIC_OSIC_TOOLS_QUIET=1", "-e", "OPENPHY_IN_IMAGE=1", "-e", "OMP_THREAD_LIMIT=%d" % OPENMP_THREADS,
            "-v", "%s:%s" % (ROOT, image["mount"]), "-w", image["mount"],
-           "--entrypoint", "/bin/bash", ref, "-lc", 'exec "$@"', "env-run"] + inner
+           "--entrypoint", "/bin/bash", ref, "-lc", TIED, "env-run"] + inner
     sys.stdout.flush()
-    return subprocess.call(cmd, env=env)
+    return run_tied(cmd, env, watch)
 
 
 def inner_of(argv):
@@ -130,7 +182,7 @@ def remote_side(mark):
     os.remove(os.path.join(ROOT, ARGV_FILE))        # the command then sees the tree and nothing else
     before = snapshot(ROOT)
     inner = inner_of(argv)
-    code = 2 if inner is None else docker(inner)
+    code = 2 if inner is None else docker(inner, watch=own_input())      # this side's input ends when the caller goes
     packed = io.BytesIO()
     pack_changes(ROOT, before, packed)
     sys.stdout.flush()                 # anything this script itself printed goes out before the mark
@@ -161,7 +213,16 @@ def on_host(host, argv):
         pack_tree(ROOT, argv, up)
         up.seek(0)
         ssh = json.loads(os.environ["OPENPHY_ENV_SSH"]) if os.environ.get("OPENPHY_ENV_SSH") else SSH
-        proc = subprocess.Popen(ssh + [host, 'python -I -c "%s"' % (PY_THERE % (there, mark))], stdin=up, stdout=subprocess.PIPE)
+        proc = subprocess.Popen(ssh + [host, 'python -I -c "%s"' % (PY_THERE % (there, mark))], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+        def send():                   # the tree goes up, and the input then stays open until the run is over: its
+            try:                      # end is what tells the other machine that this one has gone away
+                shutil.copyfileobj(up, proc.stdin, 1 << 20)
+                proc.stdin.flush()
+            except (OSError, ValueError):
+                pass
+        sender = threading.Thread(target=send, daemon=True)
+        sender.start()
         owed = b""                    # a line end held back: the one before the mark is the copy's, not the command's
         tail = None
         for line in proc.stdout:
@@ -173,6 +234,11 @@ def on_host(host, argv):
             out.flush()
             owed = line[len(body):]
         proc.wait()
+        sender.join(10)               # with the other end gone a write still under way fails at once
+        try:
+            proc.stdin.close()
+        except (OSError, ValueError):
+            pass
     if tail is None:
         out.write(owed)
         out.flush()
