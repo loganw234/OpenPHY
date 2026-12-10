@@ -765,5 +765,299 @@ class TheOneCommand(unittest.TestCase):
         self.assertIn("needs a control that must fail and one that must pass", out)
 
 
+def last_line(out):
+    return [l for l in out.replace("\r\n", "\n").split("\n") if l.strip()][-1]
+
+
+def lines_of(out):
+    return out.replace("\r\n", "\n").split("\n")
+
+
+class SomeGatesAndManyAtOnce(unittest.TestCase):
+    """--controls=ID[,ID...] (the controls of some gates: a part run, never a pass) and --jobs N (the control sets
+    of different gates at the same time, printed as a run with --jobs 1 prints them). Every registered gate is
+    given two made-up controls of a second or less, so no test here waits on a real gate."""
+
+    def setUp(self):
+        self.c = Copy()
+        self.addCleanup(self.c.close)
+
+    def ids(self):
+        return [p["id"] for p in self.c.json("gates/parcels.json")["registered"]]
+
+    def fake_controls(self, before=None, wrong=(), in_image=()):
+        """Each registered parcel gets two controls: 0 must fail and 1 must pass, each a script of its own under
+        tests/ with a kept run that matches. before: {(id, n): code the script runs first}; wrong: the (id, n)
+        whose kept run differs from what the script prints; in_image: the ids that need the image."""
+        before = before or {}
+        reg = self.c.json("gates/parcels.json")
+        for p in reg["registered"]:
+            p["in_image"] = p["id"] in in_image
+            p["controls"] = []
+            for n, must in enumerate(("fail", "pass")):
+                last = p["verdicts"]["not_passed" if must == "fail" else "passed"]
+                said = "PASS  %s %d" % (p["id"], n)
+                script, kept = "tests/fake_%s_%d.py" % (p["id"], n), "tests/fake_%s_%d.txt" % (p["id"], n)
+                self.c.write(script, "import os, sys, time\nROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n"
+                             + before.get((p["id"], n), "") + "print(%r)\nprint(%r)\nsys.exit(%d)\n" % (said, last, 1 if must == "fail" else 0))
+                self.c.write(kept, "%s\n%s\n" % ("PASS  another figure" if (p["id"], n) in wrong else said, last))
+                p["controls"].append({"name": "%s %d" % (must, n), "command": [script], "must": must, "kept": kept})
+        self.c.put_json("gates/parcels.json", reg)
+
+    def refused(self, *args):
+        code, out = self.c.run(*args)
+        self.assertEqual(code, 2, out)
+        self.assertTrue(out.startswith("gates/run refused: "), out)
+        self.assertIn("; nothing was run", out)
+        self.assertNotIn("python ", out)            # the first line of a run that has begun
+        self.assertNotIn("ok    ", out)
+        return out
+
+    # --- the selection
+
+    def test_three_registered_gates_so_the_tests_below_mean_what_they_say(self):
+        self.assertEqual(self.ids(), ["M", "A", "X"])
+
+    def test_a_selection_of_gates_can_never_give_a_pass(self):
+        """Every control as it must be, the lead's tests run and passing: the same tree passes with --controls,
+        and with a selection that names every gate; with one gate of three named, it gives no pass."""
+        TheOneCommand.these_are_the_leads_tests(self, TheOneCommand.A_TEST % 1)
+        self.fake_controls()
+        code, out = self.c.run("--controls", with_tests=True)
+        self.assertEqual((code, last_line(out)), (0, "all checks passed (5 notes)"), out)
+        code, out = self.c.run("--controls=X,M,A", with_tests=True)
+        self.assertEqual((code, last_line(out)), (0, "all checks passed (5 notes)"), out)
+        self.assertNotIn("PART RUN", out)
+        for args in (("--controls=M",), ("--controls=M,A", "--jobs", "2")):
+            code, out = self.c.run(*args, with_tests=True)
+            self.assertNotEqual(code, 0, out)
+            self.assertEqual(code, 3, out)
+            self.assertNotIn("all checks passed", out)
+            self.assertIn("no pass given", last_line(out))
+        self.assertEqual(last_line(out), "part run (the controls of gate X were not run): no pass given (5 notes)")
+        self.assertIn("ok    the lead's tests (tests/) pass: 1 tests", out)
+
+    def test_a_part_run_says_on_a_line_of_its_own_which_gates_controls_were_run_and_which_were_not(self):
+        TheOneCommand.these_are_the_leads_tests(self, TheOneCommand.A_TEST % 1)
+        self.fake_controls()
+        code, out = self.c.run("--controls=M", with_tests=True)
+        lines = [l for l in lines_of(out) if l.strip()]
+        self.assertEqual(lines[-2:], [
+            "PART RUN: the controls of gate M were run; the controls of gates A, X were not run: their kept runs were "
+            "not checked in this run",
+            "part run (the controls of gates A, X were not run): no pass given (5 notes)"], out)
+        self.assertEqual(code, 3, out)
+
+    def test_a_selection_runs_the_named_gates_controls_only_and_everything_else_as_before(self):
+        self.fake_controls()
+        code, out = self.c.run("--controls=A")
+        self.assertIn("ok    gate A, control 'fail 0': not passed, as it must", out)
+        self.assertIn("ok    gate A, control 'pass 1': the kept run tests/fake_A_1.txt is what the gate prints now", out)
+        self.assertNotIn("gate M, control", out)
+        self.assertNotIn("gate X, control", out)
+        self.assertIn("ok    registry: ", out)
+        self.assertIn("note  gate M not run: the parcel's work (model/loop.py) does not exist yet", out)
+        self.assertEqual(last_line(out), "part run (the tests were not run; the controls of gates M, X were not run): "
+                                         "no pass given (5 notes)")
+        self.assertIn("PART RUN: the controls of gate A were run; the controls of gates M, X were not run: their kept "
+                      "runs were not checked in this run", out)
+        self.assertEqual(code, 3, out)
+        code, out = self.c.run()
+        self.assertEqual(last_line(out), "part run (the tests were not run): no pass given (5 notes)")
+        self.assertNotIn("PART RUN", out)
+
+    def test_a_part_run_with_a_failure_still_says_what_was_not_run(self):
+        self.fake_controls(wrong={("M", 1)})
+        self.c.write("zzz/a.txt", "x\n")
+        code, out = self.c.run("--controls=M")
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL  gate M, control 'pass 1': the kept run tests/fake_M_1.txt is not what the gate prints now", out)
+        self.assertIn("FAIL  registry: zzz/a.txt is under no parcel's directories", out)
+        lines = [l for l in lines_of(out) if l.strip()]
+        self.assertEqual(lines[-2:], [
+            "PART RUN: the controls of gate M were run; the controls of gates A, X were not run: their kept runs were "
+            "not checked in this run", "2 FAILED"], out)
+
+    def test_a_selected_gate_whose_controls_were_not_reached_is_named_as_not_run(self):
+        """A control with no command stops the walk of the gates (a failure by name, as in a run of all of them):
+        the gates after it, though named, are not among those whose controls were run."""
+        self.fake_controls()
+        reg = self.c.json("gates/parcels.json")
+        del reg["registered"][1]["controls"][0]["command"]
+        self.c.put_json("gates/parcels.json", reg)
+        code, out = self.c.run("--controls=M,A,X")
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL  gates could not be checked: an entry is missing or has the wrong shape (KeyError: 'command')", out)
+        self.assertIn("PART RUN: the controls of gate M were run; the controls of gates A, X were not run", out)
+
+    def test_names_that_are_not_registered_parcels_are_refused_before_anything_runs(self):
+        out = self.refused("--controls=Q")
+        self.assertIn("--controls=Q: Q is no registered parcel (the registered parcels are M, A, X)", out)
+        out = self.refused("--controls=M,D,m")
+        self.assertIn("--controls=M,D,m: D, m are no registered parcel", out)       # D is reserved, not registered
+        for bad in ("--controls=", "--controls=M,", "--controls=,M", "--controls=M,,A"):
+            out = self.refused(bad)
+            self.assertIn("an id is empty", out)
+
+    def test_a_selection_given_twice_or_with_the_whole_is_refused(self):
+        for args in (("--controls=M", "--controls=A"), ("--controls", "--controls=A"), ("--controls=A", "--controls")):
+            self.assertIn("--controls is given more than once", self.refused(*args))
+        self.fake_controls()
+        code, out = self.c.run("--controls", "--controls")
+        self.assertNotIn("refused", out)
+        self.assertEqual(code, 3, out)
+
+    def test_a_selection_is_checked_against_the_registry_and_refused_if_it_cannot_be(self):
+        self.c.write("gates/parcels.json", "{\n")
+        out = self.refused("--controls=M")
+        self.assertIn("--controls=M could not be checked against the registry: gates/parcels.json is not JSON", out)
+        self.c.put_json("gates/parcels.json", {"registered": [{"name": "no id"}]})
+        out = self.refused("--controls=M")
+        self.assertIn("could not be checked against the registry: gates/parcels.json has an entry missing", out)
+
+    def test_a_number_of_jobs_that_is_not_one_or_more_is_refused(self):
+        for args in (("--jobs", "0"), ("--jobs", "x"), ("--jobs=-1",), ("--jobs", "1.5"), ("--jobs=",), ("--jobs",),
+                     ("--jobs", "2", "--jobs", "2"), ("--jobs", " 2")):
+            out = self.refused("--controls", *args)
+            self.assertTrue("--jobs is given more than once" in out or "it takes a whole number of 1 or more" in out, out)
+        self.assertIn("--jobs '0': it takes a whole number of 1 or more", self.refused("--jobs", "0"))
+
+    def test_an_argument_it_does_not_know_still_prints_the_help(self):
+        for args in (("--controls=M", "--job", "2"), ("--controls:M",), ("--jobs", "2", "x")):
+            code, out = self.c.run(*args)
+            self.assertEqual(code, 2, out)
+            self.assertTrue(out.startswith("The one command."), out)
+            self.assertIn("--controls=ID[,ID...]", out)
+            self.assertIn("--jobs N", out)
+
+    # --- many at once
+
+    SLOW = "time.sleep(1.5)\n"
+    CRASH = "raise SystemExit(4)\n"
+
+    def same_either_way(self, *args, **more):
+        """The output of the same copy with --jobs 1, with no --jobs, and with more jobs than gates; returned once
+        all are seen to be the same lines."""
+        jobs = more.pop("jobs", ("2", "3", "8"))
+        serial = self.c.run(*(args + ("--jobs", "1")), **more)
+        self.assertEqual(serial, self.c.run(*args, **more))
+        for n in jobs:
+            self.assertEqual(serial, self.c.run(*(args + ("--jobs", n)), **more), "--jobs %s" % n)
+        return serial
+
+    def test_a_run_with_many_jobs_prints_the_same_lines_in_the_same_order_as_a_run_with_one(self):
+        """Gate M, first in the registry, is the slowest, so a run that printed each gate as it ended would print
+        it last; one of A's kept runs is wrong and one of X's controls crashes: failures in one gate do not stop
+        the others, and are printed where they are in a serial run."""
+        self.fake_controls(before={("M", 0): self.SLOW, ("M", 1): self.SLOW, ("X", 0): self.CRASH}, wrong={("A", 1)})
+        code, out = self.same_either_way("--controls")
+        self.assertEqual(code, 1, out)
+        self.assertEqual(last_line(out), "2 FAILED")
+        at = [out.index(s) for s in ("PASS  M 0", "gate M, control 'pass 1': the kept run", "PASS  A 0",
+                                     "FAIL  gate A, control 'pass 1': the kept run", "FAIL  gate X, control 'fail 0': the gate reached no verdict",
+                                     "PASS  X 1", "ok    gate X, control 'pass 1': the kept run")]
+        self.assertEqual(at, sorted(at), out)
+        code, out = self.same_either_way("--controls=M,X", jobs=("2",))
+        self.assertIn("PART RUN: the controls of gates M, X were run; the controls of gate A were not run", out)
+
+    WAIT = ("me, other = os.path.join(ROOT, 'build', 'at_once_%s'), os.path.join(ROOT, 'build', 'at_once_%s')\n"
+            "os.makedirs(os.path.dirname(me), exist_ok=True)\n"
+            "open(me, 'w').close()\n"
+            "t = time.time()\n"
+            "while not os.path.exists(other) and time.time() - t < 8:\n"
+            "    time.sleep(0.05)\n"
+            "if not os.path.exists(other):\n"
+            "    print('waited in vain for the other gate')\n"
+            "    sys.exit(7)\n")
+
+    def test_with_two_jobs_two_gates_controls_run_at_the_same_time_and_with_one_they_do_not(self):
+        """The first control of M and of A each leave a file and wait (eight seconds at most) for the other's."""
+        self.fake_controls(before={("M", 0): self.WAIT % ("M", "A"), ("A", 0): self.WAIT % ("A", "M")})
+
+        def run(*args):
+            shutil.rmtree(self.c.path("build"), ignore_errors=True)
+            return self.c.run(*args)
+
+        code, out = run("--controls=M,A", "--jobs", "2")
+        self.assertNotIn("waited in vain", out)
+        self.assertIn("ok    gate M, control 'fail 0': not passed, as it must", out)
+        self.assertIn("ok    gate A, control 'fail 0': not passed, as it must", out)
+        self.assertEqual(code, 3, out)
+        code, out = run("--controls=M,A")
+        self.assertIn("waited in vain for the other gate", out)
+        self.assertIn("FAIL  gate M, control 'fail 0': the gate reached no verdict", out)
+        self.assertIn("ok    gate A, control 'fail 0': not passed, as it must", out)
+
+    def test_the_environment_is_asked_once_and_printed_where_a_serial_run_prints_it(self):
+        """A and X need the image (a made-up env/run answers); M does not. With X's controls only, and A's work
+        present, a serial run asks at A's gate, after M's controls and before X's: so does a run with jobs."""
+        self.fake_controls(in_image=("A", "X"))
+        self.c.write("tests/fake_work_gate.py", "print('PASS  work')\nprint('GATE A: PASSED')\n")
+        self.c.write("tools/profile/liberty.py", "# stands for the parcel's work\n")
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][1]["command"] = ["tests/fake_work_gate.py"]
+        self.c.put_json("gates/parcels.json", reg)
+        for pinned in (True, False):
+            said = ("ENVIRONMENT: as pinned", 0) if pinned else ("ENVIRONMENT: NOT AS PINNED", 1)
+            self.c.write("env/run", TheOneCommand.FAKE_ENV % said)
+            code, out = self.same_either_way("--controls=M,X", jobs=("2", "3"))
+            if pinned:
+                self.assertEqual(out.count("environment: as pinned (env/run --check)"), 1, out)
+                at = [out.index(s) for s in ("ok    gate M, control 'pass 1': the kept run", "environment: as pinned",
+                                             "PASS  work", "ok    gate A passes", "PASS  X 0")]
+                self.assertEqual(code, 3, out)
+            else:
+                self.assertEqual(out.count("FAIL  environment: not as pinned"), 1, out)
+                at = [out.index(s) for s in ("ok    gate M, control 'pass 1': the kept run", "FAIL  environment: not as pinned",
+                                             "FAIL  gate A reached no verdict", "FAIL  gate X, control 'fail 0': the gate reached no verdict")]
+                self.assertNotIn("PASS  X 0", out)
+                self.assertEqual(code, 1, out)
+            self.assertEqual(at, sorted(at), out)
+        # and with the environment asked by the first gate whose controls run, with no work in front of it
+        os.remove(self.c.path("tools/profile/liberty.py"))
+        self.c.write("env/run", TheOneCommand.FAKE_ENV % ("ENVIRONMENT: as pinned", 0))
+        code, out = self.same_either_way("--controls")
+        self.assertEqual(out.count("environment: as pinned (env/run --check)"), 1, out)
+        at = [out.index(s) for s in ("ok    gate M, control 'pass 1': the kept run", "environment: as pinned", "PASS  A 0")]
+        self.assertEqual(at, sorted(at), out)
+
+    def test_with_jobs_a_compiled_file_still_cannot_stand_in_for_a_gates_source(self):
+        """As test_a_compiled_file_cannot_stand_in_for_a_gates_source, with two gates' controls at the same time:
+        the tree is cleared of compiled files before any of them starts."""
+        import importlib.util
+        from importlib import _bootstrap_external as ext
+        self.fake_controls()
+        self.c.write("tests/fake_helper.py", "LAST, CODE = 'GATE M: NOT PASSED', 1\n")
+        self.c.write("tests/fake_M_0.py", "import os, sys\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n"
+                                          "import fake_helper\nprint('PASS  M 0')\nprint(fake_helper.LAST)\nsys.exit(fake_helper.CODE)\n")
+        helper = self.c.path("tests/fake_helper.py")
+        forged = compile("LAST, CODE = 'GATE M: PASSED', 0\n", helper, "exec")
+        st = os.stat(helper)
+        cached = importlib.util.cache_from_source(helper)
+        os.makedirs(os.path.dirname(cached), exist_ok=True)
+        with open(cached, "wb") as f:
+            f.write(ext._code_to_timestamp_pyc(forged, int(st.st_mtime), st.st_size))
+        alone = subprocess.run([sys.executable, "-I", self.c.path("tests/fake_M_0.py")], stdout=subprocess.PIPE)
+        self.assertIn(b"GATE M: PASSED", alone.stdout, "the forged file is not taken by Python, so this test shows nothing")
+        code, out = self.c.run("--controls=M,A", "--jobs", "2")
+        self.assertIn("ok    gate M, control 'fail 0': not passed, as it must", out)
+        self.assertIn("ok    gate M, control 'fail 0': the kept run tests/fake_M_0.txt is what the gate prints now", out)
+        self.assertFalse(os.path.exists(cached))
+
+    def test_with_jobs_an_entry_that_stops_the_walk_stops_it_where_a_serial_run_does(self):
+        """X's kept run is wrong too: its controls do run at the same time, and what they found must count no
+        more than what they printed, which is nothing."""
+        self.fake_controls(before={("M", 0): self.SLOW}, wrong={("X", 1)})
+        reg = self.c.json("gates/parcels.json")
+        del reg["registered"][1]["controls"][1]["command"]
+        self.c.put_json("gates/parcels.json", reg)
+        code, out = self.same_either_way("--controls", jobs=("3",))
+        self.assertEqual(code, 1, out)
+        self.assertEqual(last_line(out), "1 FAILED")
+        self.assertIn("ok    gate A, control 'fail 0'", out)
+        self.assertIn("FAIL  gates could not be checked: an entry is missing or has the wrong shape (KeyError: 'command')", out)
+        self.assertNotIn("gate X, control", out)
+
+
 if __name__ == "__main__":
     unittest.main()
