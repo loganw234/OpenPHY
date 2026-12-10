@@ -84,5 +84,29 @@ class Tally(unittest.TestCase):
         self.assertNotIn("    return 0\n", body)
 
 
+class Guards(unittest.TestCase):
+    """A run that is not asked for exactly starts nothing (SB, 2026-12-10: a 'run --help' once started gates/run's tests)."""
+
+    def setUp(self):
+        self.m = harness()
+
+        def nothing_may_start(*a, **k):
+            raise AssertionError("the run began to build a tree")
+        self.m.tempfile = type("T", (), {"mkdtemp": staticmethod(nothing_may_start)})
+
+    def test_an_argument_it_does_not_know_starts_nothing(self):
+        for argv in (["--help"], ["--file", "spec/pad.py", "--fast"], ["spec/pad.py"]):
+            with self.subTest(argv=argv):
+                self.assertEqual(self.m.cmd_run(argv), 2)
+
+    def test_a_run_that_would_start_gates_runs_tests_must_say_so(self):
+        self.assertEqual(self.m.cmd_run(["--tests", "all"]), 2)
+        self.assertEqual(self.m.cmd_run(["--file", "gates/run"]), 2)
+        with self.assertRaisesRegex(AssertionError, "began to build a tree"):
+            self.m.cmd_run(["--file", "gates/run", "--with-gates-run"])
+        with self.assertRaisesRegex(AssertionError, "began to build a tree"):
+            self.m.cmd_run(["--file", "spec/pad.py", "--workers", "1"])
+
+
 if __name__ == "__main__":
     unittest.main()

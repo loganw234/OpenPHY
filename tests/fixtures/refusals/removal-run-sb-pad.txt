@@ -1,0 +1,32 @@
+machine: <machine>; python 3.12.15; tests: all; workers 1; weakened: no
+CLEAN    spec/pad.py        unmutated tree, tests tests.test_budget:  [Ran 38 tests in 3.470s; OK] (3 s)
+CAUGHT   AN66  spec/pad.py:66 raise  raise PadError("the pattern's order must be a whole number from 1 to 12, not %r" % (order,   FAIL: test_refusals (tests.test_budget.Pad.test_refusals) [order 0] [Ran 12 tests in 1.356s; FAILED (failures=1)]  (1 s)
+CAUGHT   AN94  spec/pad.py:94 raise  raise PadError("%s must be a positive number, not %r" % (name, v))   ERROR: test_refusals (tests.test_budget.Pad.test_refusals) [no capacitance] [Ran 12 tests in 1.392s; FAILED (errors=1)]  (1 s)
+CAUGHT   AN101  spec/pad.py:101 raise  raise PadError("the network is critically damped (two equal poles), which this module does   FAIL: test_refusals (tests.test_budget.Pad.test_refusals) [critically damped] [Ran 12 tests in 1.307s; FAILED (failures=1)]  (1 s)
+CAUGHT   AN164  spec/pad.py:164 raise  raise PadError("the rate must be a positive number of Gb/s, not %r" % (rate_gbps,))   ERROR: test_refusals (tests.test_budget.Pad.test_refusals) [rate 0] [Ran 12 tests in 1.321s; FAILED (errors=1)]  (1 s)
+CAUGHT   AN166  spec/pad.py:166 raise  raise PadError("the de-emphasis must be a number of dB, zero or more, not %r" % (deemphasi   FAIL: test_refusals (tests.test_budget.Pad.test_refusals) [negative de-emphasis] [Ran 12 tests in 1.433s; FAILED (failures=1)]  (1 s)
+CAUGHT   AN168  spec/pad.py:168 raise  raise PadError("shifts_ui must be four numbers each within half a UI, not %r" % (shifts,))   FAIL: test_refusals (tests.test_budget.Pad.test_refusals) [a shift of half a UI] [Ran 12 tests in 1.359s; FAILED (failures=1)]  (1 s)
+CAUGHT   AN208  spec/pad.py:208 raise  raise PadError("the recursion does not return to the closed form at boundary %d of %d (%r    FAIL: test_a_recursion_that_does_not_close_is_refused (tests.test_budget.Pad.test_a_recursion_that_does_not_close_is_refused) [Ran 6 tests in 1.130s; FAILED (failures=1)]  (1 s)
+CAUGHT   AN211  spec/pad.py:211 raise  raise PadError("the output crossed the threshold %d times in one period" % len(crossings))   ERROR: test_a_pattern_with_no_crossing_is_refused (tests.test_budget.Pad.test_a_pattern_with_no_crossing_is_refused) [Ran 4 tests in 0.862s; FAILED (errors=1)]  (1 s)
+CAUGHT   H102  spec/pad.py, by hand: a1 holds the wire's term   FAIL: test_5g_top_capacitance_is_the_verifiers_figure_to_four_decimals (tests.test_budget.Pad.test_5g_top_capacitance_is_the_verifiers_figure_to_four_decimals) (db=3.5) [Ran 2 tests in 0.452s; FAILED (failures=1)]  (0 s)
+CAUGHT   H103  spec/pad.py, by hand: de-emphasis has its second tap   FAIL: test_5g_top_capacitance_is_the_verifiers_figure_to_four_decimals (tests.test_budget.Pad.test_5g_top_capacitance_is_the_verifiers_figure_to_four_decimals) (db=3.5) [Ran 2 tests in 0.478s; FAILED (failures=1)]  (0 s)
+CAUGHT   H104  spec/pad.py, by hand: the pattern is repeated four times   FAIL: test_a_slow_network_on_a_short_pattern_closes_its_period (tests.test_budget.Pad.test_a_slow_network_on_a_short_pattern_closes_its_period) [Ran 7 tests in 0.534s; FAILED (failures=1)]  (0 s)
+CAUGHT   H105  spec/pad.py, by hand: the unit is made odd   FAIL: test_the_pattern_puts_every_window_on_every_boundary (tests.test_budget.Pad.test_the_pattern_puts_every_window_on_every_boundary) (order=3) [Ran 16 tests in 1.359s; FAILED (failures=1)]  (1 s)
+CAUGHT   H106  spec/pad.py, by hand: a boundary moves by its own shift   FAIL: test_a_boundary_shift_adds_to_the_loss_exactly (tests.test_budget.Pad.test_a_boundary_shift_adds_to_the_loss_exactly) (rate=5.0, boundary=0, shift=0.05) [Ran 3 tests in 0.444s; FAILED (failures=1)]  (0 s)
+CAUGHT   H107  spec/pad.py, by hand: the transient is summed over earlier repeats   ERROR: test_a_slow_network_on_a_short_pattern_closes_its_period (tests.test_budget.Pad.test_a_slow_network_on_a_short_pattern_closes_its_period) [Ran 7 tests in 1.193s; FAILED (errors=1)]  (1 s)
+CAUGHT   H108  spec/pad.py, by hand: the closed form counts later steps from the last period   ERROR: test_check_passes_on_what_it_writes_and_fails_otherwise (tests.test_budget.CheckCommand.test_check_passes_on_what_it_writes_and_fails_otherwise) [Ran 1 test in 0.007s; FAILED (errors=1)]  (0 s)
+CAUGHT   H109  spec/pad.py, by hand: the recursion carries the transient   ERROR: test_check_passes_on_what_it_writes_and_fails_otherwise (tests.test_budget.CheckCommand.test_check_passes_on_what_it_writes_and_fails_otherwise) [Ran 1 test in 0.006s; FAILED (errors=1)]  (0 s)
+CAUGHT   H110  spec/pad.py, by hand: the slope zeros split each piece   FAIL: test_a_piece_with_two_crossings_and_ends_of_one_sign (tests.test_budget.Pad.test_a_piece_with_two_crossings_and_ends_of_one_sign) [real poles] [Ran 5 tests in 0.915s; FAILED (failures=1)]  (1 s)
+CAUGHT   H111  spec/pad.py, by hand: the real poles' slope zero   FAIL: test_a_piece_with_two_crossings_and_ends_of_one_sign (tests.test_budget.Pad.test_a_piece_with_two_crossings_and_ends_of_one_sign) [real poles] [Ran 5 tests in 1.088s; FAILED (failures=1)]  (1 s)
+CAUGHT   H112  spec/pad.py, by hand: each crossing is bisected to the tolerance   FAIL: test_5g_top_capacitance_is_the_verifiers_figure_to_four_decimals (tests.test_budget.Pad.test_5g_top_capacitance_is_the_verifiers_figure_to_four_decimals) (db=3.5) [Ran 2 tests in 0.299s; FAILED (failures=1)]  (0 s)
+CAUGHT   H113  spec/pad.py, by hand: crossings are folded modulo one UI   FAIL: test_a_boundary_shift_adds_to_the_loss_exactly (tests.test_budget.Pad.test_a_boundary_shift_adds_to_the_loss_exactly) (rate=5.0, boundary=0, shift=-0.05) [Ran 3 tests in 0.513s; FAILED (failures=1)]  (0 s)
+CAUGHT   H114  spec/pad.py, by hand: the largest gap goes round the circle   FAIL: test_5g_top_capacitance_is_the_verifiers_figure_to_four_decimals (tests.test_budget.Pad.test_5g_top_capacitance_is_the_verifiers_figure_to_four_decimals) (db=3.5) [Ran 2 tests in 0.544s; FAILED (failures=1)]  (0 s)
+TOTAL {'CAUGHT': 21} of 21
+  spec/profile.py: {}
+  spec/extractors.py: {}
+  gates/run: {}
+  sim/spice.py: {}
+  env/run: {}
+  spec/budget.py: {}
+  spec/pad.py: {'CAUGHT': 21}
+21 of 21 caught

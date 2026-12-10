@@ -3,6 +3,7 @@
     python -I tests/fixtures/refusals/mutate.py list                         # the list, with counts, and the cross-check
     python -I tests/fixtures/refusals/mutate.py run  --tests existing|all|new [--workers 3] [--only SUBSTRING or ID] [--out FILE]
                                                     [--prior FILE] [--survivors-of FILE] [--weaken W1-...,W2-...] [--timeout SECONDS]
+                                                    [--file spec/budget.py]
 
 Run it from the root of the tree. On aibox: OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I tests/fixtures/refusals/mutate.py run ...
 (env/run does not send build/, so give --out a path that env/run brings back, under build/, and read files such as --prior from the tree.)
@@ -38,8 +39,9 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.getcwd()          # run from the root of the tree (env/run does)
-FILES = ["spec/profile.py", "spec/extractors.py", "gates/run", "sim/spice.py", "env/run"]
-PREFIX = {"spec/profile.py": "P", "spec/extractors.py": "X", "gates/run": "R", "sim/spice.py": "S", "env/run": "E"}
+FILES = ["spec/profile.py", "spec/extractors.py", "gates/run", "sim/spice.py", "env/run", "spec/budget.py", "spec/pad.py"]
+PREFIX = {"spec/profile.py": "P", "spec/extractors.py": "X", "gates/run": "R", "sim/spice.py": "S", "env/run": "E",
+          "spec/budget.py": "B", "spec/pad.py": "N"}
 EXIT_CODE_FILES = ("gates/run", "env/run")      # a return of a number above zero, or of UNREACHED, is how these refuse
 SKIP = shutil.ignore_patterns(".git", ".ledger", "build", "__pycache__", "*.pyc", "*.raw", "*.log", ".env-run-argv.json")
 
@@ -157,6 +159,97 @@ MANUAL = [
     ("env/run: the switch forbids a container on this machine", "env/run",
      'if os.environ.get("OPENPHY_NO_DOCKER") == "1":', 'if False:'),
     ("env/run: the switch answers with an exit code of its own", "env/run", '        return NOT_HERE\n', '        return 0\n'),
+    # spec/budget.py and spec/pad.py: the transmit budget and the sampler's line (SB, 2026-12-10). Every raise in the two
+    # files is found and removed automatically; these are the figures and conditions that are not a raise.
+    # (second round, 2026-12-10, with the lead's correction the same morning: tx_bounded worked out per rate)
+    ("spec/budget.py, by hand: the plan's 0.100 stands", "spec/budget.py", '"tx_bounded_ui_pp": 0.100,', '"tx_bounded_ui_pp": 0.110,'),
+    ("spec/budget.py, by hand: the duty range is 0.020", "spec/budget.py", '"tx_duty_cycle_ui_pp": 0.020,', '"tx_duty_cycle_ui_pp": 0.040,'),
+    ("spec/budget.py, by hand: the adjacent-edge random figure is 0.5 ps", "spec/budget.py", '"value": 0.5,\n        "standing": "assumed",',
+     '"value": 0.4,\n        "standing": "assumed",'),
+    ("spec/budget.py, by hand: the capture is held to 5 sigma", "spec/budget.py", '"value": 5.0,\n        "standing": "assumed",',
+     '"value": 4.6,\n        "standing": "assumed",'),
+    ("spec/budget.py, by hand: the spacing is the rate's own", "spec/budget.py",
+     'spacing = {g: by_rate[g]["receiver"]["phase_spacing_ui_pp"]', 'spacing = {g: by_rate[5.0]["receiver"]["phase_spacing_ui_pp"]'),
+    ("spec/budget.py, by hand: the edge band counts the duty range", "spec/budget.py",
+     'band = {g: spacing[g] + duty for g in TX_RATES_GBPS}', 'band = {g: spacing[g] for g in TX_RATES_GBPS}'),
+    ("spec/budget.py, by hand: the pulse's random part is in UI at the rate", "spec/budget.py",
+     'return ASSUMED["pulse_capture_sigmas"]["value"] * adjacent_ps * g / 1000.0', 'return ASSUMED["pulse_capture_sigmas"]["value"] * adjacent_ps * 5.0 / 1000.0'),
+    ("spec/budget.py, by hand: the eye leaves its random part", "spec/budget.py",
+     'leaves["%s\'s eye width" % proto] = 1.0 - lim["eye_width_min_ui"] - tx_random_at_ber', 'leaves["%s\'s eye width" % proto] = 1.0 - lim["eye_width_min_ui"]'),
+    ("spec/budget.py, by hand: the deterministic-jitter limit is among what binds", "spec/budget.py",
+     'leaves["%s\'s deterministic jitter" % proto] = lim["deterministic_jitter_max_ui"]', 'pass'),
+    ("spec/budget.py, by hand: the smallest pulse leaves its random part", "spec/budget.py",
+     'leaves["%s\'s smallest pulse" % proto] = 1.0 - lim["smallest_pulse_min_ui"] - pulse_random_ui(g, adjacent_ps)',
+     'leaves["%s\'s smallest pulse" % proto] = 1.0 - lim["smallest_pulse_min_ui"]'),
+    ("spec/budget.py, by hand: the smallest of what is left binds", "spec/budget.py",
+     'binds = min(sorted(leaves), key=lambda k: leaves[k])', 'binds = max(sorted(leaves), key=lambda k: leaves[k])'),
+    ("spec/budget.py, by hand: the sensitivity uses the figure asked", "spec/budget.py",
+     'bounded_by_rate(g, tx_random_at_ber, ps)[0]', 'bounded_by_rate(g, tx_random_at_ber)[0]'),
+    ("spec/budget.py, by hand: the stage's share is what tx_bounded leaves after the band", "spec/budget.py",
+     'stage[g] = tx_bounded[g] - band[g]', 'stage[g] = tx_bounded[g] - spacing[g]'),
+    ("spec/budget.py, by hand: each case's loss is at its own capacitance", "spec/budget.py",
+     'loss = pad.pad_loss_ui(g, db, c, l_nh, r_ohm)', 'loss = pad.pad_loss_ui(g, db, caps[-1], l_nh, r_ohm)'),
+    ("spec/budget.py, by hand: the simulated line takes off the pad's loss", "spec/budget.py",
+     'sim = 1.0 - loss - tx_bounded[g]', 'sim = 1.0 - tx_bounded[g]'),
+    ("spec/budget.py, by hand: the simulated line takes off the rate's tx_bounded", "spec/budget.py",
+     'sim = 1.0 - loss - tx_bounded[g]', 'sim = 1.0 - loss - ALLOT["tx_bounded_ui_pp"]'),
+    ("spec/budget.py, by hand: the width at the error ratio takes off the random part", "spec/budget.py",
+     'eye_at_ber[g] = 1.0 - tx_bounded[g] - tx_random_at_ber', 'eye_at_ber[g] = 1.0 - tx_bounded[g]'),
+    ("spec/budget.py, by hand: the eye with the pad's loss is reported at the error ratio", "spec/budget.py",
+     'with_pad.setdefault(g, []).append(sim - tx_random_at_ber)', 'with_pad.setdefault(g, []).append(sim)'),
+    ("spec/budget.py, by hand: every rate's limits are checked", "spec/budget.py",
+     'for key, e in sorted(PROTOCOL_TX_LIMITS[proto].items()):', 'for key, e in sorted(PROTOCOL_TX_LIMITS[proto].items())[1:]:'),
+    ("spec/budget.py, by hand: the eye limit is a floor", "spec/budget.py",
+     'if eye_at_ber[g] < v - PULSE_TOLERANCE_UI:', 'if eye_at_ber[g] > v:'),
+    ("spec/budget.py, by hand: the deterministic-jitter limit is a ceiling", "spec/budget.py",
+     'if tx_bounded[g] > v + PULSE_TOLERANCE_UI:', 'if tx_bounded[g] < v:'),
+    ("spec/budget.py, by hand: the smallest-pulse check counts the pulse's random part", "spec/budget.py",
+     'ours = 1.0 - tx_bounded[g] - rnd', 'ours = 1.0 - tx_bounded[g]'),
+    ("spec/budget.py, by hand: the smallest pulse is allowed the float's tolerance", "spec/budget.py",
+     'if ours < v - PULSE_TOLERANCE_UI:', 'if ours < v:'),
+    ("spec/budget.py, by hand: the smallest pulse is allowed no more than the tolerance", "spec/budget.py",
+     'if ours < v - PULSE_TOLERANCE_UI:', 'if ours < v - 10 * PULSE_TOLERANCE_UI:'),
+    ("spec/budget.py, by hand: 'nothing to spare' only when equal within the tolerance", "spec/budget.py",
+     'exact = abs(ours - v) <= PULSE_TOLERANCE_UI', 'exact = True'),
+    ("spec/budget.py, by hand: what the shift's exclusion rests on is the entry's own", "spec/budget.py",
+     'if e["deemphasis_shift_left_out"] == "read" else', 'if True else'),
+    ("spec/budget.py, by hand: a shift read to be left out carries its standing", "spec/budget.py",
+     'if (e["deemphasis_shift_left_out"] == "read") != ("deemphasis_shift_standing" in e):', 'if False:'),
+    ("spec/budget.py, by hand: the de-emphasis tolerance is the figure read", "spec/budget.py",
+     '"deemphasis_tolerance_db": READ["pcie_5g_deemphasis_tolerance_db"]["value"],', '"deemphasis_tolerance_db": 0.25,'),
+    ("spec/budget.py, by hand: the words carry the pad's loss measured with no de-emphasis", "spec/budget.py",
+     'max(zero_db), bind_words', '0.0, bind_words'),
+    ("spec/budget.py, by hand: the own-link report counts the receiver", "spec/budget.py",
+     'used = loss + tx_bounded[g] + by_rate[g]["receiver"]["bounded_total_ui"] + random_total', 'used = loss + tx_bounded[g] + random_total'),
+    ("spec/budget.py, by hand: the own-link report counts the pad's loss", "spec/budget.py",
+     '"transmit_bounded_ui": r(loss + tx_bounded[g]),', '"transmit_bounded_ui": r(tx_bounded[g]),'),
+    ("spec/budget.py, by hand: the metastability line takes the difference of the two Qs", "spec/budget.py",
+     'final_input = half_input - (q_meta - q) * ALLOT', 'final_input = half_input - q_meta * ALLOT'),
+    ("spec/budget.py, by hand: the metastability line takes the noise scale allotted", "spec/budget.py",
+     '(q_meta - q) * ALLOT["sampler_input_noise_mv_rms_max"]', '(q_meta - q) * 20.0'),
+    ("spec/budget.py, by hand: --check compares the file", "spec/budget.py", 'if old != new:', 'if False:'),
+    ("spec/pad.py, by hand: a1 holds the wire's term", "spec/pad.py",
+     'a1 = (l_ps + r * r * capacitance_pf) / (2.0 * r)', 'a1 = (r * r * capacitance_pf) / (2.0 * r)'),
+    ("spec/pad.py, by hand: de-emphasis has its second tap", "spec/pad.py",
+     'a, c = (1.0 + rr) / 2.0, (1.0 - rr) / 2.0', 'a, c = (1.0 + rr) / 2.0, 0.0'),
+    ("spec/pad.py, by hand: the pattern is repeated four times", "spec/pad.py", 'return unit * 4', 'return unit'),
+    ("spec/pad.py, by hand: the unit is made odd", "spec/pad.py", 'if len(unit) % 2 == 0:', 'if False:'),
+    ("spec/pad.py, by hand: a boundary moves by its own shift", "spec/pad.py",
+     't = [(i + shifts[i % 4]) * ui for i in range(n)]', 't = [(i + shifts[0]) * ui for i in range(n)]'),
+    ("spec/pad.py, by hand: the transient is summed over earlier repeats", "spec/pad.py",
+     'k1 = p2 / ((p1 - p2) * (1.0 - cmath.exp(p1 * period)))', 'k1 = p2 / (p1 - p2)'),
+    ("spec/pad.py, by hand: the closed form counts later steps from the last period", "spec/pad.py",
+     'tau = [(t[m] - t[k]) if k <= m else (t[m] - t[k] + period) for k in range(n)]', 'tau = [(t[m] - t[k] + period) for k in range(n)]'),
+    ("spec/pad.py, by hand: the recursion carries the transient", "spec/pad.py",
+     's1 = s1 * cmath.exp(p1 * span) + step[nxt] * j1', 's1 = s1 + step[nxt] * j1'),
+    ("spec/pad.py, by hand: the slope zeros split each piece", "spec/pad.py",
+     'cuts = [0.0] + _slope_zeros(s1, s2, p1, p2, span, complex_pair) + [span]', 'cuts = [0.0, span]'),
+    ("spec/pad.py, by hand: the real poles' slope zero", "spec/pad.py",
+     'u = math.log(-b / a) / (p1.real - p2.real)', 'u = -1.0'),
+    ("spec/pad.py, by hand: each crossing is bisected to the tolerance", "spec/pad.py", 'while hi - lo > PIECE_TOL_PS:', 'while hi - lo > 1.0:'),
+    ("spec/pad.py, by hand: crossings are folded modulo one UI", "spec/pad.py",
+     'phase = sorted(x % ui for x in crossings)', 'phase = sorted(x % (2 * ui) for x in crossings)'),
+    ("spec/pad.py, by hand: the largest gap goes round the circle", "spec/pad.py", ' + [phase[0] + ui - phase[-1]]', ''),
 ]
 
 
@@ -276,8 +369,12 @@ TEST_FILES = {
     "gates/run": ["tests.test_run"],
     "sim/spice.py": ["tests.test_sim"],
     "env/run": ["tests.test_env"],
+    "spec/budget.py": ["tests.test_p0a", "tests.test_budget"],
+    "spec/pad.py": ["tests.test_budget"],
 }
 NEW_FILES = {
+    "spec/budget.py": ["tests.test_budget"],
+    "spec/pad.py": ["tests.test_budget"],
     "spec/profile.py": ["tests.test_refusals_profile"],
     "spec/extractors.py": ["tests.test_refusals_profile"],
     "gates/run": ["tests.test_refusals_run"],
@@ -365,7 +462,19 @@ def summarize(code, out):
     return "%s [%s]" % (first[0] if first else "", "; ".join(tail))
 
 
+RUN_FLAGS = {"--tests": 1, "--workers": 1, "--only": 1, "--out": 1, "--timeout": 1, "--weaken": 1, "--file": 1,
+             "--survivors-of": 1, "--prior": 1, "--with-gates-run": 0}
+
+
 def cmd_run(argv):
+    # SB, 2026-12-10: an argument this does not know (a 'run --help') used to start a full run, gates/run's long
+    # tests included. Now anything unknown is refused, and a run that would start gates/run's tests must say so.
+    i = 0
+    while i < len(argv):
+        if argv[i] not in RUN_FLAGS:
+            print("mutate.py run: '%s' is not an argument it knows (%s); nothing was started" % (argv[i], sorted(RUN_FLAGS)))
+            return 2
+        i += 1 + RUN_FLAGS[argv[i]]
     which = argv[argv.index("--tests") + 1] if "--tests" in argv else "existing"
     workers = int(argv[argv.index("--workers") + 1]) if "--workers" in argv else 3
     only = argv[argv.index("--only") + 1] if "--only" in argv else None
@@ -374,6 +483,8 @@ def cmd_run(argv):
     if "--weaken" in argv:
         WEAKEN.extend(argv[argv.index("--weaken") + 1].split(","))
     muts = [m for m in all_mutants() if not only or only in m["name"] or only == m["id"]]
+    if "--file" in argv:        # only the removals in this one file (a name can mention another file's path)
+        muts = [m for m in muts if m["file"] == argv[argv.index("--file") + 1]]
     if "--survivors-of" in argv:
         survivors = set()
         with io.open(argv[argv.index("--survivors-of") + 1], encoding="utf-8") as f:
@@ -384,6 +495,12 @@ def cmd_run(argv):
         muts = [m for m in muts if m["id"] in survivors]
     not_applied = [m for m in muts if m["text"] is None]
     muts = [m for m in muts if m["text"] is not None]
+    files = [f for f in FILES if any(m["file"] == f for m in muts)]
+    print("this run starts, for %d removals in %s, only the test modules %s" % (
+        len(muts), files, sorted(set(x for f in files for x in TEST_FILES[f] + NEW_FILES[f]))), flush=True)
+    if "gates/run" in files and "--with-gates-run" not in argv:
+        print("mutate.py run: this run would start gates/run's tests; give --with-gates-run to mean it. Nothing was started")
+        return 2
     base = tempfile.mkdtemp(prefix="openphy-mut-")
     lock = threading.Lock()
     results = []
@@ -413,14 +530,15 @@ def cmd_run(argv):
         if which == "existing":
             return TEST_FILES[rel]
         if prior.get(mid) == "SURVIVED":
-            return NEW_FILES[rel] + TEST_FILES[rel]
-        return TEST_FILES[rel] + NEW_FILES[rel]
+            return list(dict.fromkeys(NEW_FILES[rel] + TEST_FILES[rel]))
+        return list(dict.fromkeys(TEST_FILES[rel] + NEW_FILES[rel]))
 
-    # the unmutated tree must pass first, on each file's tests
+    # the unmutated tree must pass first, on the tests of each file that has a removal in this run (SB, 2026-12-10:
+    # before, every file's tests ran even for a run --only one file, which put gates/run's long tests on every run)
     t = os.path.join(base, "clean")
     copy_tree(t)
     emit("machine: %s; python %s; tests: %s; workers %d; weakened: %s" % (os.environ.get("COMPUTERNAME") or os.uname().nodename, sys.version.split()[0], which, workers, ",".join(WEAKEN) or "no"))
-    for rel in FILES:
+    for rel in [f for f in FILES if any(m["file"] == f for m in muts)]:
         code, out, secs = run_tests(t, mods_for(rel), timeout)
         emit("%-8s %-18s unmutated tree, tests %s: %s (%d s)" % ("CLEAN" if code == 0 else "NOT CLEAN", rel, " ".join(mods_for(rel)), summarize(code, out), secs))
         if code != 0:

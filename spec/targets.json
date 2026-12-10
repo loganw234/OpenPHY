@@ -3,10 +3,11 @@
   "allotments": {
     "clock_random_ui_rms": 0.008,
     "loop_dither_ui_pp": 0.02,
-    "note": "Every figure here is the lead's proposal. None is measured. Parcels M, F1, F2, F3 and F4 each report what they reach against their line, and a change here is a seam commit.",
+    "note": "Every figure here is the lead's proposal. None is measured. Parcels M, F1, F2, F3 and F4 each report what they reach against their line, and a change here is a seam commit. tx_bounded_ui_pp here is the plan's 0.100, a ceiling: each rate's figure is the smaller of it and what each protocol limit read for the rate leaves, worked out in pass_lines.F3. The output stage's own share (tx_stage_ui_pp) is not here: it is what the rate's tx_bounded_ui_pp leaves after its clock edge band.",
     "phase_spacing_ring_turn_pp": 0.0075,
     "phase_spacing_rotator_ui_pp": 0.02,
     "rotator_nonlinearity_turn_pp": 0.0075,
+    "sampler_input_noise_mv_rms_max": 20.0,
     "sampler_metastability_share_of_ber": 0.1,
     "sampler_random_ui_rms": 0.006,
     "sampler_smallest_input_mv_pp": 50.0,
@@ -56,9 +57,20 @@
       "value": 0.25,
       "why": "PLAN D16. IHP's bond-pad model is empty (FINDINGS 35). About twice the 0.13 pF of the one design read that reached 6.25 Gb/s without an inductor."
     },
+    "pulse_capture_sigmas": {
+      "standing": "assumed",
+      "value": 5.0,
+      "why": "a capture of 1e6 UI of the compliance pattern holds at most about 5e5 lone pulses; the smallest of 5e5 draws from a normal spread is expected near 4.6 sigma; 5 is used (the lead's choice)"
+    },
     "termination_ohm": {
       "value": 50.0,
       "why": "Each side; 100 ohm differential."
+    },
+    "tx_adjacent_edge_random_ps_rms": {
+      "standing": "assumed",
+      "value": 0.5,
+      "what": "The RMS of the random part of one lone pulse's width: the edge that opens a bit against the edge that closes it. The same in ps at both rates (0.0025 UI at 5 Gb/s, 0.00125 at 2.5).",
+      "why": "the lead's estimate, nothing measured: a ring near 1.25 GHz with a phase noise near -95 dBc/Hz at 1 MHz gathers about 0.2 ps over 200 ps, and two clock paths of a few gates add a few tenths each; the absolute allotment (tx_random_ui_rms) is mostly slow and common to neighbouring edges. Parcel F1 is to measure it."
     }
   },
   "channel": {
@@ -107,8 +119,28 @@
     "standing": "computed",
     "standing_note": "from one reading of one chip (FINDINGS 38), which is read once"
   },
+  "own_link_report": {
+    "2.5": {
+      "case": "6.0 dB, 1.016 pF",
+      "left_ui": 0.4808,
+      "random_total_ui_at_ber": 0.199,
+      "receiver_bounded_ui": 0.1978,
+      "transmit_bounded_ui": 0.1224,
+      "used_ui": 0.5192
+    },
+    "5": {
+      "case": "6.0 dB, 1.016 pF",
+      "left_ui": 0.4332,
+      "random_total_ui_at_ber": 0.199,
+      "receiver_bounded_ui": 0.2356,
+      "transmit_bounded_ui": 0.1322,
+      "used_ui": 0.5668
+    },
+    "about": "A report with no line (the lead's decision 5 of 2026-12-10): our own transmitter, at the case of the largest pad loss, straight into our own receiver with no channel, closed as the receive budget closes (bounded parts added, random parts in root-sum-square at the error ratio). The de-emphasis's shift through the pad is counted here: our receiver sees it.",
+    "standing": "computed"
+  },
   "pad_model": {
-    "about": "PLAN D16. F3 must pass at the top of the capacitance range and reports the bottom.",
+    "about": "PLAN D16. F3's eye-width lines are worked out at each end of the capacitance range (the lead's decision 1 of 2026-12-10); before it F3 was held at the top and reported the bottom.",
     "bond_inductance_nh": {
       "standing": "assumed",
       "value": 1.0,
@@ -136,6 +168,7 @@
       "value": 50.0,
       "why": "Each side; 100 ohm differential."
     },
+    "topology": "Per side: an ideal source behind a resistance equal to the termination, the total capacitance (pad and protection) to ground at the die, the bond wire, the termination to ground. spec/pad.py solves it.",
     "total_capacitance_pf": [
       0.484,
       1.016
@@ -199,8 +232,11 @@
     },
     "F2": {
       "about": "F2's lines.",
+      "edge_sampler_note": "The edge sampler gets no metastability line: a late edge decision is a stale vote, not a bit error. Its rate is a report handed to the loop's model (M).",
       "input_passes_ghz": 3.0,
       "metastability_error_ratio": 1e-13,
+      "metastability_final_input_max_mv": 18.71,
+      "metastability_note": "The script's conversion of metastability_error_ratio to a circuit figure, not the gate's (the lead's decision 7 of 2026-12-10). A data sampler errs this way only when its input at the sampling instant is smaller than the smallest input it still resolves in the time allowed (its 'final input'). With the contract of smallest_input_mv_pp (an eye of 50 mV pp at 1e-12, so 25 mV either side) and a Gaussian tail of scale sampler_input_noise_mv_rms_max (20 mV, allotted) below it, the input is under the final input at a ratio of 1e-13 when final input <= 25 - (Q(1e-13) - Q(1e-12)) x 20 = 25 - 0.3143 x 20 = 18.71 mV. The line holds the largest final input the sampler shows within the resolve time to this figure.",
       "offset_note": "The trim range is the one read (FINDINGS 27). That three sigma of the spread must lie inside it is the lead's reading of 'inside the trim range'.",
       "offset_three_sigma_inside_mv": 45.0,
       "resolve_note": "half a lane clock period at 1.5 GHz",
@@ -208,45 +244,209 @@
       "rests_on": {
         "input_passes_ghz": "the plan's row for this parcel",
         "metastability_error_ratio": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it: a tenth of the bit error ratio",
+        "metastability_final_input_max_mv": "computed from metastability_error_ratio, the contract of smallest_input_mv_pp and the allotted noise scale sampler_input_noise_mv_rms_max (the lead's assumption, set large on purpose; the link model owes a bound on it); the conversion is the lead's decision 7 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
         "offset_three_sigma_inside_mv": "one design's trim range, confirmed (FINDINGS 27); that three sigma must lie inside it is the lead's reading",
         "resolve_within_ps": "the plan's row for this parcel: half a lane clock period at 1.5 GHz",
-        "smallest_input_mv_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it"
+        "smallest_input_mv_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it; what it is (the eye at the sampling instant at the link's error ratio) is the lead's decision 6 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)"
       },
-      "smallest_input_mv_pp": 50.0
+      "smallest_input_mv_pp": 50.0,
+      "smallest_input_note": "A contract (the lead's decision 6 of 2026-12-10): the differential eye at the sampler's input, at the sampling instant, at the link's bit error ratio (1e-12). The link model and the receive front end owe it; the sampler is held to it."
     },
     "F3": {
-      "about": "F3's lines. Height is the de-emphasised level at the smallest swing read, times what the pad network may keep.",
+      "about": "F3's lines. Height is the de-emphasised level at the smallest swing read, times what the pad network may keep. Width is worked out per rate, de-emphasis and end of the capacitance range.",
       "applied_duty_cycle_ui_pp": 0.02,
-      "applied_phase_spacing_ui_pp": 0.05,
+      "applied_phase_spacing_ui_pp": {
+        "2.5": 0.035,
+        "5": 0.05
+      },
+      "capacitance_pf": [
+        0.484,
+        1.016
+      ],
       "deemphasis_db": [
         3.5,
         6.0
       ],
+      "deemphasis_tolerance_db": 0.5,
+      "deemphasis_tolerance_note": "The de-emphasis a stage gives must lie within this of the level asked, the same at both levels and both rates. At 2.5 Gb/s only the -3.5 dB level is a PCI Express case; the tolerance is applied at 6 dB there as the lead's choice. The output stage's gate reads it from here.",
+      "edge_band_note": "tx_duty_cycle_ui_pp is a range: any clock's high time lies within 0.020 UI of half its period (0.010 either way). So every rising and falling edge that bounds a bit lies in a band of the rate's phase spacing plus this range (edge_band_ui_pp), whichever way a stage forms its windows. A gate that applies clock errors applies them to the edges, inside that band, and never adds them to a result. No gate yet holds the duty range: the output stage's gate draft applied +-0.020, which is twice it.",
+      "edge_band_ui_pp": {
+        "2.5": 0.055,
+        "5": 0.07
+      },
       "eye_height_min_mv": {
         "3.5 dB": 481.2,
         "6.0 dB": 360.9
       },
-      "eye_width_at_ber_ui": 0.7593,
-      "eye_width_min_ui_simulated": 0.9,
-      "eye_width_note": "A simulation shows only the bounded part, so the line a simulated eye is held to is 1 UI less the bounded allotment, with the phase-spacing and duty-cycle errors below applied. The width at the claim's bit error ratio takes the random allotment off as well; it is computed, not simulated.",
+      "eye_width_at_ber_ui": {
+        "2.5": 0.7593,
+        "5": 0.7718
+      },
+      "eye_width_min_ui_simulated": {
+        "2.5": {
+          "3.5 dB": {
+            "0.484 pF": 0.8913,
+            "1.016 pF": 0.8864
+          },
+          "6.0 dB": {
+            "0.484 pF": 0.8856,
+            "1.016 pF": 0.8776
+          }
+        },
+        "5": {
+          "3.5 dB": {
+            "0.484 pF": 0.8951,
+            "1.016 pF": 0.8854
+          },
+          "6.0 dB": {
+            "0.484 pF": 0.8837,
+            "1.016 pF": 0.8678
+          }
+        }
+      },
+      "eye_width_note": "A simulation shows only the bounded part, and it does include the de-emphasis's shift of the crossings through the pad. So for each case the line a simulated eye is held to, with the clock errors applied to the edges inside the edge band (never added to a result), is 1 UI less the ideal source's loss to the pad network (spec/pad.py, solved exactly) less the rate's tx_bounded_ui_pp. The width at the claim's bit error ratio leaves the shift out, as PCI Express's measurement at 5.0 GT/s does as read: 1 - tx_bounded_ui_pp - 2 x Q x tx_random_ui_rms; it is computed, not simulated, and held to the protocol's limit in protocol_tx_limits.",
+      "pad_loss_and_band_by_case": {
+        "2.5": {
+          "3.5 dB": {
+            "0.484 pF": {
+              "edge_band_ui": 0.055,
+              "eye_width_at_ber_ui_with_pad_loss": 0.7506,
+              "eye_width_at_ber_ui_without_pad_loss": 0.7593,
+              "eye_width_min_ui_simulated": 0.8913,
+              "pad_loss_ui": 0.0087,
+              "stage_ui": 0.045
+            },
+            "1.016 pF": {
+              "edge_band_ui": 0.055,
+              "eye_width_at_ber_ui_with_pad_loss": 0.7457,
+              "eye_width_at_ber_ui_without_pad_loss": 0.7593,
+              "eye_width_min_ui_simulated": 0.8864,
+              "pad_loss_ui": 0.0136,
+              "stage_ui": 0.045
+            }
+          },
+          "6.0 dB": {
+            "0.484 pF": {
+              "edge_band_ui": 0.055,
+              "eye_width_at_ber_ui_with_pad_loss": 0.7449,
+              "eye_width_at_ber_ui_without_pad_loss": 0.7593,
+              "eye_width_min_ui_simulated": 0.8856,
+              "pad_loss_ui": 0.0144,
+              "stage_ui": 0.045
+            },
+            "1.016 pF": {
+              "edge_band_ui": 0.055,
+              "eye_width_at_ber_ui_with_pad_loss": 0.7369,
+              "eye_width_at_ber_ui_without_pad_loss": 0.7593,
+              "eye_width_min_ui_simulated": 0.8776,
+              "pad_loss_ui": 0.0224,
+              "stage_ui": 0.045
+            }
+          }
+        },
+        "5": {
+          "3.5 dB": {
+            "0.484 pF": {
+              "edge_band_ui": 0.07,
+              "eye_width_at_ber_ui_with_pad_loss": 0.7544,
+              "eye_width_at_ber_ui_without_pad_loss": 0.7718,
+              "eye_width_min_ui_simulated": 0.8951,
+              "pad_loss_ui": 0.0174,
+              "stage_ui": 0.0175
+            },
+            "1.016 pF": {
+              "edge_band_ui": 0.07,
+              "eye_width_at_ber_ui_with_pad_loss": 0.7447,
+              "eye_width_at_ber_ui_without_pad_loss": 0.7718,
+              "eye_width_min_ui_simulated": 0.8854,
+              "pad_loss_ui": 0.0271,
+              "stage_ui": 0.0175
+            }
+          },
+          "6.0 dB": {
+            "0.484 pF": {
+              "edge_band_ui": 0.07,
+              "eye_width_at_ber_ui_with_pad_loss": 0.743,
+              "eye_width_at_ber_ui_without_pad_loss": 0.7718,
+              "eye_width_min_ui_simulated": 0.8837,
+              "pad_loss_ui": 0.0288,
+              "stage_ui": 0.0175
+            },
+            "1.016 pF": {
+              "edge_band_ui": 0.07,
+              "eye_width_at_ber_ui_with_pad_loss": 0.7271,
+              "eye_width_at_ber_ui_without_pad_loss": 0.7718,
+              "eye_width_min_ui_simulated": 0.8678,
+              "pad_loss_ui": 0.0447,
+              "stage_ui": 0.0175
+            }
+          }
+        }
+      },
+      "pulse_capture_sigmas": 5.0,
       "rates_gbps": [
         2.5,
         5.0
       ],
       "rests_on": {
-        "applied_duty_cycle_ui_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
-        "applied_phase_spacing_ui_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "applied_duty_cycle_ui_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it; read as a range (0.010 either way) by the lead's decision 2 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
+        "applied_phase_spacing_ui_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it; the rate's own figure (rates.*.receiver.phase_spacing_ui_pp), where it was the D=1 figure at both rates before the lead's decision 2 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
+        "capacitance_pf": "pad_model.total_capacitance_pf: both ends carry a line, by the lead's decision 1 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
         "deemphasis_db": "the plan's row for this parcel",
+        "deemphasis_tolerance_db": "read, confirmed: PCI Express at 5.0 GT/s, -3.5 dB level 3.0 to 4.0 dB and -6 dB level 5.5 to 6.5 dB, in two publishers' documents that quote the Base 2.x tables (read.pcie_5g_deemphasis_tolerance_db); a later revision's wider range is one reading and not used; at 2.5 Gb/s applied at 6 dB as the lead's choice (the lead's decision of 2026-12-10, moving the figure from the output stage's gate, where it was its writer's assumption)",
+        "edge_band_ui_pp": "computed: the rate's phase_spacing_ui_pp (allotted) plus the duty-cycle range (allotted); one band for every edge that bounds a bit, by the lead's decision 2 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
         "eye_height_min_mv": "the smallest swing read (confirmed, FINDINGS table 2.3), de-emphasised, times an allotted share of 0.9",
-        "eye_width_at_ber_ui": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it; computed, not simulated",
-        "eye_width_min_ui_simulated": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "eye_width_at_ber_ui": "computed, not simulated: 1 - tx_bounded_ui_pp - 2 x Q x tx_random_ui_rms (the de-emphasis's shift left out, as the protocol's measurement at 5.0 GT/s leaves it out as read); held to the protocol's eye limit in protocol_tx_limits, by the lead's decisions of 2026-12-10 (the owner's to overrule), made after a study and its verifier showed that an ideal source could not meet 0.9 UI at 5 Gb/s once the pad was counted (it loses 0.0447 UI to the pad at 6 dB and 1.016 pF), after the pad's loss was measured to be nothing without de-emphasis (at most 0.0001 UI in all six cases of 0.364, 0.484 and 1.016 pF at both rates), and after the output-stage stub's own cost at 2.5 Gb/s (0.0285 to 0.0352 UI) was seen: the plan's 0.100 is kept as a ceiling, and each rate's tx_bounded_ui_pp is the smaller of it and what each protocol limit read for the rate leaves (at 5 Gb/s PCI Express's smallest pulse, 0.0875 UI; at 2.5 Gb/s the plan's 0.100, 0.1000 UI); the stage's share is what that leaves after the clock edge band (0.0175 UI at 5 Gb/s, 0.0450 at 2.5). The order of events: at 05:04 the lead set the stage's share at 5 Gb/s to 0.030 UI, what the 0.100 leaves after the band and what the smallest-pulse limit was then taken to leave, before the researcher's answer on how the smallest pulse is measured (the smallest lone pulse in a capture of 1e6 UI, with random jitter not taken out); corrected between 05:08 and 05:11 the same morning, after it, to 0.0175, with the pulse's random part counted as pulse_capture_sigmas times tx_adjacent_edge_random_ps_rms. The simulated line is allowed the de-emphasis's shift on top because the protocol's own measurement at 5.0 GT/s, as read, leaves it out (for the eye width and for the smallest pulse, two publishers, each of the specification's own tables or method: the IDT datasheet's note 10 on its copy of the Base 2.1 table (seen in the saved page by two verifiers), and a LeCroy operator's manual for its PCI Express 2.0 package, Revision A, February 2008, which cites Base 2.0 (read in a text extraction of the PDF by the researcher, a verifier and the lead; the page image was not seen); for the deterministic jitter above 1.5 MHz, those two and a Tektronix methods document that quotes a draft's note requiring it while saying its own tool does not do it. Nothing read contradicts it; nothing read says it for 2.5 GT/s; the specification itself was not read)",
+        "eye_width_min_ui_simulated": "computed: 1 - pad_loss_ui - tx_bounded_ui_pp (the rate's) for each case, by the lead's decisions of 2026-12-10 (the owner's to overrule), made after a study and its verifier showed that an ideal source could not meet 0.9 UI at 5 Gb/s once the pad was counted (it loses 0.0447 UI to the pad at 6 dB and 1.016 pF), after the pad's loss was measured to be nothing without de-emphasis (at most 0.0001 UI in all six cases of 0.364, 0.484 and 1.016 pF at both rates), and after the output-stage stub's own cost at 2.5 Gb/s (0.0285 to 0.0352 UI) was seen: the plan's 0.100 is kept as a ceiling, and each rate's tx_bounded_ui_pp is the smaller of it and what each protocol limit read for the rate leaves (at 5 Gb/s PCI Express's smallest pulse, 0.0875 UI; at 2.5 Gb/s the plan's 0.100, 0.1000 UI); the stage's share is what that leaves after the clock edge band (0.0175 UI at 5 Gb/s, 0.0450 at 2.5). The order of events: at 05:04 the lead set the stage's share at 5 Gb/s to 0.030 UI, what the 0.100 leaves after the band and what the smallest-pulse limit was then taken to leave, before the researcher's answer on how the smallest pulse is measured (the smallest lone pulse in a capture of 1e6 UI, with random jitter not taken out); corrected between 05:08 and 05:11 the same morning, after it, to 0.0175, with the pulse's random part counted as pulse_capture_sigmas times tx_adjacent_edge_random_ps_rms. The simulated line is allowed the de-emphasis's shift on top because the protocol's own measurement at 5.0 GT/s, as read, leaves it out (for the eye width and for the smallest pulse, two publishers, each of the specification's own tables or method: the IDT datasheet's note 10 on its copy of the Base 2.1 table (seen in the saved page by two verifiers), and a LeCroy operator's manual for its PCI Express 2.0 package, Revision A, February 2008, which cites Base 2.0 (read in a text extraction of the PDF by the researcher, a verifier and the lead; the page image was not seen); for the deterministic jitter above 1.5 MHz, those two and a Tektronix methods document that quotes a draft's note requiring it while saying its own tool does not do it. Nothing read contradicts it; nothing read says it for 2.5 GT/s; the specification itself was not read)",
+        "pad_loss_and_band_by_case": "computed: pad_loss_ui by spec/pad.py (an ideal source into pad_model, solved exactly; held by tests to the study's and its verifier's figures), the band, the stage's share and the lines of each case; reported. Worked per case by the lead's decision 1 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
+        "pulse_capture_sigmas": "assumed: a capture of 1e6 UI of the compliance pattern holds at most about 5e5 lone pulses; the smallest of 5e5 draws from a normal spread is expected near 4.6 sigma; 5 is used (the lead's choice)",
         "rates_gbps": "the plan's row for this parcel",
         "swing_min_v_reported_against": "read, confirmed (FINDINGS table 2.3); reported, no pass",
-        "transmit_clock_random_ps_rms_at_5g": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it"
+        "transmit_clock_random_ps_rms_at_5g": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "tx_adjacent_edge_random_ps_rms": "assumed: the lead's estimate, nothing measured: a ring near 1.25 GHz with a phase noise near -95 dBc/Hz at 1 MHz gathers about 0.2 ps over 200 ps, and two clock paths of a few gates add a few tenths each; the absolute allotment (tx_random_ui_rms) is mostly slow and common to neighbouring edges. Parcel F1 is to measure it.",
+        "tx_bounded_binds": "computed: which of those sets tx_bounded_ui_pp at each rate, by the lead's decisions of 2026-12-10 (the owner's to overrule), made after a study and its verifier showed that an ideal source could not meet 0.9 UI at 5 Gb/s once the pad was counted (it loses 0.0447 UI to the pad at 6 dB and 1.016 pF), after the pad's loss was measured to be nothing without de-emphasis (at most 0.0001 UI in all six cases of 0.364, 0.484 and 1.016 pF at both rates), and after the output-stage stub's own cost at 2.5 Gb/s (0.0285 to 0.0352 UI) was seen: the plan's 0.100 is kept as a ceiling, and each rate's tx_bounded_ui_pp is the smaller of it and what each protocol limit read for the rate leaves (at 5 Gb/s PCI Express's smallest pulse, 0.0875 UI; at 2.5 Gb/s the plan's 0.100, 0.1000 UI); the stage's share is what that leaves after the clock edge band (0.0175 UI at 5 Gb/s, 0.0450 at 2.5). The order of events: at 05:04 the lead set the stage's share at 5 Gb/s to 0.030 UI, what the 0.100 leaves after the band and what the smallest-pulse limit was then taken to leave, before the researcher's answer on how the smallest pulse is measured (the smallest lone pulse in a capture of 1e6 UI, with random jitter not taken out); corrected between 05:08 and 05:11 the same morning, after it, to 0.0175, with the pulse's random part counted as pulse_capture_sigmas times tx_adjacent_edge_random_ps_rms. The simulated line is allowed the de-emphasis's shift on top because the protocol's own measurement at 5.0 GT/s, as read, leaves it out (for the eye width and for the smallest pulse, two publishers, each of the specification's own tables or method: the IDT datasheet's note 10 on its copy of the Base 2.1 table (seen in the saved page by two verifiers), and a LeCroy operator's manual for its PCI Express 2.0 package, Revision A, February 2008, which cites Base 2.0 (read in a text extraction of the PDF by the researcher, a verifier and the lead; the page image was not seen); for the deterministic jitter above 1.5 MHz, those two and a Tektronix methods document that quotes a draft's note requiring it while saying its own tool does not do it. Nothing read contradicts it; nothing read says it for 2.5 GT/s; the specification itself was not read)",
+        "tx_bounded_leaves_ui": "computed: what the plan and each protocol limit read leave at each rate, by the lead's decisions of 2026-12-10 (the owner's to overrule), made after a study and its verifier showed that an ideal source could not meet 0.9 UI at 5 Gb/s once the pad was counted (it loses 0.0447 UI to the pad at 6 dB and 1.016 pF), after the pad's loss was measured to be nothing without de-emphasis (at most 0.0001 UI in all six cases of 0.364, 0.484 and 1.016 pF at both rates), and after the output-stage stub's own cost at 2.5 Gb/s (0.0285 to 0.0352 UI) was seen: the plan's 0.100 is kept as a ceiling, and each rate's tx_bounded_ui_pp is the smaller of it and what each protocol limit read for the rate leaves (at 5 Gb/s PCI Express's smallest pulse, 0.0875 UI; at 2.5 Gb/s the plan's 0.100, 0.1000 UI); the stage's share is what that leaves after the clock edge band (0.0175 UI at 5 Gb/s, 0.0450 at 2.5). The order of events: at 05:04 the lead set the stage's share at 5 Gb/s to 0.030 UI, what the 0.100 leaves after the band and what the smallest-pulse limit was then taken to leave, before the researcher's answer on how the smallest pulse is measured (the smallest lone pulse in a capture of 1e6 UI, with random jitter not taken out); corrected between 05:08 and 05:11 the same morning, after it, to 0.0175, with the pulse's random part counted as pulse_capture_sigmas times tx_adjacent_edge_random_ps_rms. The simulated line is allowed the de-emphasis's shift on top because the protocol's own measurement at 5.0 GT/s, as read, leaves it out (for the eye width and for the smallest pulse, two publishers, each of the specification's own tables or method: the IDT datasheet's note 10 on its copy of the Base 2.1 table (seen in the saved page by two verifiers), and a LeCroy operator's manual for its PCI Express 2.0 package, Revision A, February 2008, which cites Base 2.0 (read in a text extraction of the PDF by the researcher, a verifier and the lead; the page image was not seen); for the deterministic jitter above 1.5 MHz, those two and a Tektronix methods document that quotes a draft's note requiring it while saying its own tool does not do it. Nothing read contradicts it; nothing read says it for 2.5 GT/s; the specification itself was not read)",
+        "tx_bounded_ui_pp": "computed: the smaller of the plan's 0.100 (an allotment) and what each protocol limit read for the rate leaves, by the lead's decisions of 2026-12-10 (the owner's to overrule), made after a study and its verifier showed that an ideal source could not meet 0.9 UI at 5 Gb/s once the pad was counted (it loses 0.0447 UI to the pad at 6 dB and 1.016 pF), after the pad's loss was measured to be nothing without de-emphasis (at most 0.0001 UI in all six cases of 0.364, 0.484 and 1.016 pF at both rates), and after the output-stage stub's own cost at 2.5 Gb/s (0.0285 to 0.0352 UI) was seen: the plan's 0.100 is kept as a ceiling, and each rate's tx_bounded_ui_pp is the smaller of it and what each protocol limit read for the rate leaves (at 5 Gb/s PCI Express's smallest pulse, 0.0875 UI; at 2.5 Gb/s the plan's 0.100, 0.1000 UI); the stage's share is what that leaves after the clock edge band (0.0175 UI at 5 Gb/s, 0.0450 at 2.5). The order of events: at 05:04 the lead set the stage's share at 5 Gb/s to 0.030 UI, what the 0.100 leaves after the band and what the smallest-pulse limit was then taken to leave, before the researcher's answer on how the smallest pulse is measured (the smallest lone pulse in a capture of 1e6 UI, with random jitter not taken out); corrected between 05:08 and 05:11 the same morning, after it, to 0.0175, with the pulse's random part counted as pulse_capture_sigmas times tx_adjacent_edge_random_ps_rms. The simulated line is allowed the de-emphasis's shift on top because the protocol's own measurement at 5.0 GT/s, as read, leaves it out (for the eye width and for the smallest pulse, two publishers, each of the specification's own tables or method: the IDT datasheet's note 10 on its copy of the Base 2.1 table (seen in the saved page by two verifiers), and a LeCroy operator's manual for its PCI Express 2.0 package, Revision A, February 2008, which cites Base 2.0 (read in a text extraction of the PDF by the researcher, a verifier and the lead; the page image was not seen); for the deterministic jitter above 1.5 MHz, those two and a Tektronix methods document that quotes a draft's note requiring it while saying its own tool does not do it. Nothing read contradicts it; nothing read says it for 2.5 GT/s; the specification itself was not read)",
+        "tx_stage_sensitivity_ui_pp": "computed, reported, no line: tx_stage_ui_pp with tx_adjacent_edge_random_ps_rms at 0.3 and 1 ps, by the lead's decisions of 2026-12-10 (the owner's to overrule), made after a study and its verifier showed that an ideal source could not meet 0.9 UI at 5 Gb/s once the pad was counted (it loses 0.0447 UI to the pad at 6 dB and 1.016 pF), after the pad's loss was measured to be nothing without de-emphasis (at most 0.0001 UI in all six cases of 0.364, 0.484 and 1.016 pF at both rates), and after the output-stage stub's own cost at 2.5 Gb/s (0.0285 to 0.0352 UI) was seen: the plan's 0.100 is kept as a ceiling, and each rate's tx_bounded_ui_pp is the smaller of it and what each protocol limit read for the rate leaves (at 5 Gb/s PCI Express's smallest pulse, 0.0875 UI; at 2.5 Gb/s the plan's 0.100, 0.1000 UI); the stage's share is what that leaves after the clock edge band (0.0175 UI at 5 Gb/s, 0.0450 at 2.5). The order of events: at 05:04 the lead set the stage's share at 5 Gb/s to 0.030 UI, what the 0.100 leaves after the band and what the smallest-pulse limit was then taken to leave, before the researcher's answer on how the smallest pulse is measured (the smallest lone pulse in a capture of 1e6 UI, with random jitter not taken out); corrected between 05:08 and 05:11 the same morning, after it, to 0.0175, with the pulse's random part counted as pulse_capture_sigmas times tx_adjacent_edge_random_ps_rms. The simulated line is allowed the de-emphasis's shift on top because the protocol's own measurement at 5.0 GT/s, as read, leaves it out (for the eye width and for the smallest pulse, two publishers, each of the specification's own tables or method: the IDT datasheet's note 10 on its copy of the Base 2.1 table (seen in the saved page by two verifiers), and a LeCroy operator's manual for its PCI Express 2.0 package, Revision A, February 2008, which cites Base 2.0 (read in a text extraction of the PDF by the researcher, a verifier and the lead; the page image was not seen); for the deterministic jitter above 1.5 MHz, those two and a Tektronix methods document that quotes a draft's note requiring it while saying its own tool does not do it. Nothing read contradicts it; nothing read says it for 2.5 GT/s; the specification itself was not read)",
+        "tx_stage_ui_pp": "computed, not an allotment of its own: tx_bounded_ui_pp less edge_band_ui_pp, by the lead's decisions of 2026-12-10 (the owner's to overrule), made after a study and its verifier showed that an ideal source could not meet 0.9 UI at 5 Gb/s once the pad was counted (it loses 0.0447 UI to the pad at 6 dB and 1.016 pF), after the pad's loss was measured to be nothing without de-emphasis (at most 0.0001 UI in all six cases of 0.364, 0.484 and 1.016 pF at both rates), and after the output-stage stub's own cost at 2.5 Gb/s (0.0285 to 0.0352 UI) was seen: the plan's 0.100 is kept as a ceiling, and each rate's tx_bounded_ui_pp is the smaller of it and what each protocol limit read for the rate leaves (at 5 Gb/s PCI Express's smallest pulse, 0.0875 UI; at 2.5 Gb/s the plan's 0.100, 0.1000 UI); the stage's share is what that leaves after the clock edge band (0.0175 UI at 5 Gb/s, 0.0450 at 2.5). The order of events: at 05:04 the lead set the stage's share at 5 Gb/s to 0.030 UI, what the 0.100 leaves after the band and what the smallest-pulse limit was then taken to leave, before the researcher's answer on how the smallest pulse is measured (the smallest lone pulse in a capture of 1e6 UI, with random jitter not taken out); corrected between 05:08 and 05:11 the same morning, after it, to 0.0175, with the pulse's random part counted as pulse_capture_sigmas times tx_adjacent_edge_random_ps_rms. The simulated line is allowed the de-emphasis's shift on top because the protocol's own measurement at 5.0 GT/s, as read, leaves it out (for the eye width and for the smallest pulse, two publishers, each of the specification's own tables or method: the IDT datasheet's note 10 on its copy of the Base 2.1 table (seen in the saved page by two verifiers), and a LeCroy operator's manual for its PCI Express 2.0 package, Revision A, February 2008, which cites Base 2.0 (read in a text extraction of the PDF by the researcher, a verifier and the lead; the page image was not seen); for the deterministic jitter above 1.5 MHz, those two and a Tektronix methods document that quotes a draft's note requiring it while saying its own tool does not do it. Nothing read contradicts it; nothing read says it for 2.5 GT/s; the specification itself was not read)"
       },
       "swing_min_v_reported_against": 0.8,
       "transmit_clock_note": "PCI Express at 5 GT/s limits low-frequency jitter to 3.0 ps RMS (read once, FINDINGS 2.4). The allotment is inside it.",
-      "transmit_clock_random_ps_rms_at_5g": 2.0
+      "transmit_clock_random_ps_rms_at_5g": 2.0,
+      "tx_adjacent_edge_random_ps_rms": 0.5,
+      "tx_bounded_binds": {
+        "2.5": "the plan's 0.100",
+        "5": "PCI Express's smallest pulse"
+      },
+      "tx_bounded_leaves_ui": {
+        "2.5": {
+          "PCI Express's eye width": 0.1093,
+          "the plan's 0.100": 0.1
+        },
+        "5": {
+          "PCI Express's deterministic jitter": 0.15,
+          "PCI Express's eye width": 0.1093,
+          "PCI Express's smallest pulse": 0.0875,
+          "the plan's 0.100": 0.1
+        }
+      },
+      "tx_bounded_note": "Worked out, not typed: at each rate the smaller of the plan's 0.100 and what each protocol limit read for the rate leaves (the eye: 1 - limit - 2 x Q x tx_random_ui_rms; the deterministic jitter: the limit; the smallest pulse: 1 - limit - pulse_capture_sigmas x tx_adjacent_edge_random_ps_rms in UI). It is the clock edge band plus the stage's own closure; the de-emphasis's shift through the pad is left out of it.",
+      "tx_bounded_ui_pp": {
+        "2.5": 0.1,
+        "5": 0.0875
+      },
+      "tx_stage_note": "Not an allotment of its own: what tx_bounded_ui_pp leaves after the rate's clock edge band. A stage is held to it through the simulated line, with the clock errors applied to its edges.",
+      "tx_stage_sensitivity_note": "A report with no line: the stage's share at other figures of tx_adjacent_edge_random_ps_rms. The stage's allotment at 5 Gb/s hangs on a figure nobody has measured.",
+      "tx_stage_sensitivity_ui_pp": {
+        "5": {
+          "0.3 ps": 0.0225,
+          "1 ps": 0.005
+        }
+      },
+      "tx_stage_ui_pp": {
+        "2.5": 0.045,
+        "5": 0.0175
+      }
     },
     "F4": {
       "band_ghz": [
@@ -343,6 +543,104 @@
         "ihp-sg13g2": "field_solve"
       },
       "wire_within_percent": 10.0
+    }
+  },
+  "protocol_tx_limits": {
+    "about": "The protocols' own transmit limits, by protocol and rate (Gb/s), each with where it was read, its standing, where it is measured, what it includes and what it leaves out (the lead's decision 3 of 2026-12-10, second round). The script holds the budget to each, by name, and stops if one is not met; 'checks' gives each with its room, and the reports with no line beside them.",
+    "checks": {
+      "PCI Express": {
+        "2.5": {
+          "eye_width_min_ui": {
+            "limit": 0.75,
+            "met": true,
+            "ours": 0.7593,
+            "room": 0.0093,
+            "with_pad_loss_note": "A report with no line: the eye at the error ratio with the pad's loss counted is 0.7369 to 0.7506 UI over the four cases. If the de-emphasis's shift were counted inside the limit, not every case at 2.5 Gb/s would meet 0.75 at this random allotment; whether it is left out at this rate has not been read.",
+            "with_pad_loss_report": [
+              0.7369,
+              0.7506
+            ]
+          },
+          "median_to_max_jitter_max_ui": {
+            "limit": 0.125,
+            "note": "Not checked: the budget holds no figure of this kind (a median-to-maximum spread of the crossings); the output stage's gate can measure it.",
+            "report": true
+          }
+        },
+        "5": {
+          "deterministic_jitter_max_ui": {
+            "limit": 0.15,
+            "met": true,
+            "ours": 0.0875,
+            "room": 0.0625
+          },
+          "eye_width_min_ui": {
+            "limit": 0.75,
+            "met": true,
+            "ours": 0.7718,
+            "room": 0.0218,
+            "with_pad_loss_note": "A report with no line: the eye at the error ratio with the pad's loss counted is 0.7271 to 0.7544 UI over the four cases. If the de-emphasis's shift were counted inside the limit, not every case at 5 Gb/s would meet 0.75 at this random allotment; that it is left out rests on these readings: for the eye width and for the smallest pulse, two publishers, each of the specification's own tables or method: the IDT datasheet's note 10 on its copy of the Base 2.1 table (seen in the saved page by two verifiers), and a LeCroy operator's manual for its PCI Express 2.0 package, Revision A, February 2008, which cites Base 2.0 (read in a text extraction of the PDF by the researcher, a verifier and the lead; the page image was not seen); for the deterministic jitter above 1.5 MHz, those two and a Tektronix methods document that quotes a draft's note requiring it while saying its own tool does not do it. Nothing read contradicts it; nothing read says it for 2.5 GT/s; the specification itself was not read.",
+            "with_pad_loss_report": [
+              0.7271,
+              0.7544
+            ]
+          },
+          "low_frequency_jitter_max_ps_rms": {
+            "limit": 3.0,
+            "note": "A report with no line: tx_random_ui_rms is 2.00 ps RMS over the full band at 5 Gb/s. How much of it lies between 10 kHz and 1.5 MHz is not known.",
+            "ours_full_band": 2.0,
+            "report": true
+          },
+          "smallest_pulse_min_ui": {
+            "limit": 0.9,
+            "met": true,
+            "note": "Met with nothing to spare (equal within 1e-09 UI, the tolerance for the float): this limit sets tx_bounded_ui_pp at this rate. The lone pulse's random part, 5 x 0.5 ps RMS, is 0.01250 UI; the stage's share after the clock edge band of 0.0700 UI is 0.0175 UI.",
+            "ours": 0.9,
+            "random_part_ui": 0.0125,
+            "room": 0.0,
+            "tolerance_ui": 1e-09
+          }
+        }
+      }
+    },
+    "limits": {
+      "PCI Express": {
+        "2.5": {
+          "deemphasis_shift_left_out": "not read",
+          "includes": "random jitter, at 1e-12, in the eye width",
+          "leaves_out": "spread-spectrum and reference-clock jitter. Whether the de-emphasis's shift of the crossings is inside the eye at this rate: not read",
+          "limits": {
+            "eye_width_min_ui": 0.75,
+            "median_to_max_jitter_max_ui": 0.125
+          },
+          "measured_at": "the transmitter's pins, into the compliance load",
+          "source": "Two publishers' documents that quote the PCI Express Base specification's transmitter table: an IDT datasheet's Table 19 (with its notes) and a Tektronix test guide's Table 2. The specification itself was not read. Read by research RT, checked by its verifier VRT against the saved documents (2026-12-10)",
+          "standing": "confirmed",
+          "standing_note": "two publishers of one specification's tables, not the specification"
+        },
+        "5": {
+          "deemphasis_shift_left_out": "read",
+          "deemphasis_shift_standing": "for the eye width and for the smallest pulse, two publishers, each of the specification's own tables or method: the IDT datasheet's note 10 on its copy of the Base 2.1 table (seen in the saved page by two verifiers), and a LeCroy operator's manual for its PCI Express 2.0 package, Revision A, February 2008, which cites Base 2.0 (read in a text extraction of the PDF by the researcher, a verifier and the lead; the page image was not seen); for the deterministic jitter above 1.5 MHz, those two and a Tektronix methods document that quotes a draft's note requiring it while saying its own tool does not do it. Nothing read contradicts it; nothing read says it for 2.5 GT/s; the specification itself was not read",
+          "includes": "random jitter, at 1e-12, in the eye width. In the smallest pulse, the random part of a lone pulse's width: the lead's reading of 'the smallest pulse seen in a capture of 1e6 UI', not a document's statement; the limit's row in the IDT table says nothing about random jitter either way",
+          "leaves_out": "spread-spectrum and reference-clock jitter; and the de-emphasis's own timing jitter, removed by an additional high-pass function before the eye width, the deterministic jitter and the smallest pulse are figured",
+          "level_note": "Both levels are specified at 5.0 GT/s (five publishers: PLX, IDT, Agilent, Tektronix, LeCroy), each with a tolerance of 0.5 dB; the link partner's bit selects, and -6 dB is selected when that bit is 0 (one publisher, a PLX erratum); what a link uses when no bit is sent was not read. So a transmitter cannot offer one level only, and both stay held.",
+          "limits": {
+            "deterministic_jitter_max_ui": 0.15,
+            "eye_width_min_ui": 0.75,
+            "low_frequency_jitter_max_ps_rms": 3.0,
+            "smallest_pulse_min_ui": 0.9
+          },
+          "measured_at": "the transmitter's pins, into the compliance load (de-embedded to the pins). The smallest pulse: the smallest lone pulse seen in a capture of 1e6 UI of the compliance pattern, not carried to an error ratio (the researcher's second answer, checked)",
+          "source": "Two publishers' documents that quote the PCI Express Base specification's transmitter table: an IDT datasheet's Table 19 (with its notes) and a Tektronix test guide's Table 2. The specification itself was not read. Read by research RT, checked by its verifier VRT against the saved documents (2026-12-10) (the low-frequency figure also in a TI datasheet)",
+          "standing": "confirmed",
+          "standing_note": "two publishers of one specification's tables, not the specification"
+        }
+      }
+    },
+    "not_binding": {
+      "USB": {
+        "5": "No entry that binds. The limits read (total jitter at most 0.66 UI and deterministic jitter at most 0.43 UI, at 1e-12) are at the far end of a reference channel after a reference equaliser, not at the transmitter, and the specification was not read (its download asks for an agreement). A datasheet the research found is marked confidential and nothing from it is used."
+      }
     }
   },
   "rates": {
@@ -765,6 +1063,22 @@
       "source": "FINDINGS 4.2: IHP input pad and IHP analog pad",
       "standing": "confirmed"
     },
+    "pcie_5g_deemphasis_tolerance_db": {
+      "levels_db": {
+        "3.5": [
+          3.0,
+          4.0
+        ],
+        "6.0": [
+          5.5,
+          6.5
+        ]
+      },
+      "not_used": "A later revision, as one test guide (Keysight) implements it, allows more: -3.5 dB from 2.5 to 4.5 dB and -6 dB from 4.5 to 7.5 dB. One reading; not used.",
+      "source": "Two publishers' documents that quote the PCI Express Base 2.x transmitter table at 5.0 GT/s (an IDT datasheet's Table 19 and a Tektronix test guide's Table 2); read by research RT, checked by its verifier VRT",
+      "standing": "confirmed",
+      "value": 0.5
+    },
     "pcie_5g_low_frequency_jitter_ps_rms": {
       "source": "FINDINGS 2.4",
       "standing": "read once",
@@ -818,6 +1132,7 @@
       "value": 0.35
     }
   },
+  "receive_closure_note": "The receive closure above is not changed by the transmit budget (the lead's decision 5 of 2026-12-10): a receiver is held to the protocol's own test stimulus, which already stands for a compliant transmitter and channel. own_link_report shows our own transmitter into our own receiver with no channel, as a report with no line.",
   "spread": {
     "depth_ppm": 5300.0,
     "max_slope_ppm_per_us": 1250.0,
