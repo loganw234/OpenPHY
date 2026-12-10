@@ -325,7 +325,15 @@ class TheSettingFollowsSpread(unittest.TestCase):
     """The setting against stimuli the gate does not use: other seeds, a spread far end with a 600 ppm
     offset on top (separate references), and the rate at a divider of 2 (SATA at 3 Gb/s, 5000 ppm). The lines
     are the gate's (spec/targets.json): repeating error 0.040 UI peak, worst 0.5 (step + 2 x 0.040 + dither).
-    Each case carries its own control: a rotator allowed half the largest step per update must break a line."""
+    Each case carries its own control: a rotator allowed half the largest step per update must break a line.
+    The jitter is the two levels at which the gate holds check 3b's lines: the incoming signal's, and that with
+    the receiver's own allotment in quadrature (the jitter the budget assumes at the detector)."""
+
+    @staticmethod
+    def held_levels():
+        ui_ps = 1000.0 / TARGETS["rates"]["5g0"]["line_rate_gbps"]
+        incoming = TARGETS["read"]["usb_rx_random_jitter_ps_rms"]["value"] / ui_ps
+        return incoming, math.hypot(incoming, TARGETS["rates"]["5g0"]["receiver"]["random_ui_rms"])
 
     def holds(self, cfg, x, ui_s, rate_hz, seeds):
         line = TARGETS["pass_lines"]["M"]
@@ -347,7 +355,7 @@ class TheSettingFollowsSpread(unittest.TestCase):
 
     def test_5g_spread_plus_offset_other_seeds(self):
         ui_s = 200e-12
-        for sigma in (0.0121, 0.0375):
+        for sigma in self.held_levels():
             cfg = dict(SETTING, random_jitter_ui_rms=sigma, transition_density=0.5)
             for off in (600.0, -600.0):
                 x = spread_phase(1000000, ui_s, 5300.0, 33e3, 1250.0, offset_ppm=off)
@@ -358,7 +366,7 @@ class TheSettingFollowsSpread(unittest.TestCase):
         cfg = dict(SETTING, dpc_steps_per_ui=128, phase_gain=2 * SETTING["phase_gain"],
                    freq_gain=2 * SETTING["freq_gain"], freq_limit_steps_per_word=2 * SETTING["freq_limit_steps_per_word"],
                    max_steps_per_update=2 * SETTING["max_steps_per_update"],
-                   lane=dict(SETTING["lane"], divider=2), random_jitter_ui_rms=0.0375, transition_density=0.5)
+                   lane=dict(SETTING["lane"], divider=2), random_jitter_ui_rms=self.held_levels()[1], transition_density=0.5)
         for rate in (30e3, 33e3):
             x = spread_phase(1000000, ui_s, 5000.0, rate)
             self.check(cfg, x, ui_s, rate, seeds=(31, 32))

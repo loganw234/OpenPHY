@@ -4,12 +4,14 @@ Parcel M's files: everything under `model/` except `model/gate/`, which is the l
 the repository, with Python 3 and numpy:
 
 ```
-python -I model/gate/check.py                              # the lead's gate; its last line is the verdict
+python -I model/gate/check.py                              # the lead's gate (runs this model in a process of its own)
 python -I -m unittest discover -s model/tests -t . -q      # parcel M's tests (about 5 minutes)
 python -I model/analysis/mutate.py                         # breaks the model on purpose; every break must be caught
 python -I model/analysis/compare_stub.py                   # this model against the lead's stub, call for call
 python -I model/analysis/lowfreq.py [--model]              # the low-frequency tolerance: bounds, linear model, model
-python -I model/analysis/setting_margins.py --variants     # check 3b's lines over many seeds, and what each demand costs
+python -I model/analysis/rate_3b.py --variants             # check 3b as a rate over 64 or more seeds, and each demand eased
+python -I model/analysis/windup.py                         # why a step limit that binds can stop the loop locking
+python -I model/analysis/setting_margins.py --variants     # first round's count, with the old gate's stimuli (superseded)
 python -I model/analysis/findings.py                       # the lead's findings 1, 2 and 4, re-measured
 python -I model/analysis/nonlinearity.py                   # what the rotator's nonlinearity leaves in the error
 ```
@@ -60,6 +62,9 @@ any of them):
 `model/setting.json` is the setting check 3b runs. Its `lane` entry is this model's own (the gate ignores it,
 and with it the model refuses anything a rotator at the oscillator's frequency could not do).
 
+The gate runs this model in a process of its own and shows anything it prints as `model said:`. The model
+imports math and numpy only, reads no file, writes none, starts no process and prints nothing.
+
 ## What each test holds (model/tests/)
 
 Run them with `python -I -m unittest discover -s model/tests -t . -q` (14 + 7 tests, about five minutes on a
@@ -81,7 +86,10 @@ test catches it; a break counts as caught only by a failing assertion, and only 
   refused (D = 1, 2, 4). The code changes only on the oscillator period's grid, at its offset (five cases at
   D = 1, 2, 4), and an update interval off the grid is refused. At D = 2 and D = 4 the code wraps more than a
   hundred turns, each turn moves the phase 4/D UI, the phase never jumps by more than the step limit, and the
-  recovered slope reads the offset. A nonlinearity that repeats once a turn shows in the error at
+  recovered slope reads the 1500 ppm offset within 1 percent while the loop is locked (worst error under
+  0.1 UI). The largest step is scaled with D (2 D steps per 4 UI, the same slew in UI as at D = 1). With 2
+  steps at D = 4 the slew is 1953 ppm and acquiring 1500 ppm winds the accumulator up and the loop never
+  locks (`model/analysis/windup.py`; see "What nothing holds"). A nonlinearity that repeats once a turn shows in the error at
   5300e-6 / 4 cycles per UI (6.625 MHz at 5 Gb/s) at least half its amplitude and 20 times the ideal
   rotator's, and not at four times that frequency (what a 1-UI turn would give).
 - **Latency** (1). After a phase step the code first moves exactly `latency_words` words after the step's
@@ -131,9 +139,17 @@ test catches it; a break counts as caught only by a failing assertion, and only 
 - **Rates.** The setting is checked at 5 Gb/s (gate and tests) and at 3 Gb/s with a divider of 2 (tests);
   a divider of 4 only for the rotator's geometry. Gains are scaled with the divider (steps per UI double);
   no other setting per rate is proposed.
-- **Check 3b's lines are extremes of one random run.** The spread-off line is a peak-to-peak and the worst
-  line a maximum, each over a million UI of one seed. `model/analysis/setting_margins.py` counts them over
-  seeds; nothing turns them into a rate of failure.
+- **The accumulator winds up.** The update rule of model/gate/README.md (which this model follows, as the
+  lead's stub does) lets the code chase the accumulator by at most the largest step and never holds the
+  accumulator back. When the step limit binds for long the accumulator runs away and the loop does not
+  recover: at D = 4 with 2 steps per 4 UI (1953 ppm), from rest at 1500 ppm, the accumulator ends 754 UI
+  ahead of the code and the worst error is 75 UI; the stub prints the same figures. A built accumulator
+  would be clamped to the code; nothing here models that. At 5 Gb/s the setting slews 7812 ppm and its
+  accumulator stays within a step of the code; at other rates the largest step must be scaled with D.
+- **Check 3b's lines are extremes of random runs.** The gate now holds them on eight seeds.
+  `model/analysis/rate_3b.py` counts misses over 64 or more other seeds with the gate's own stimuli and
+  measurement; a count of that size bounds a rate only roughly (no miss in 128 runs is a rate under about
+  2.3 percent at 95 percent confidence).
 - **The low-frequency tolerance is not reproduced.** `model/analysis/lowfreq.py` shows why it cannot be with
   Table II's gains at four points, and the model's shortfall elsewhere; the cause in the paper's chip or its
   measurement is not known.

@@ -11,8 +11,9 @@ here, so that nothing is chosen on them.
 
 For each jitter level, each stimulus and each line: on how many runs it is missed, and the largest figure
 against the line. With --variants the same at the two held levels for the setting with each demand eased:
-one more word of latency, a largest step of 1, and a code change once a word (20 UI): at D = 1 with a word
-of 20 UI the only update intervals on the oscillator's grid of 4 UI that divide the word are 4 and 20.
+one to four more words of latency, a largest step one smaller, and a code change once a word (20 UI) with the
+largest step kept and with it raised to keep the same slew in ppm: at D = 1 with a word of 20 UI the only
+update intervals on the oscillator's grid of 4 UI that divide the word are 4 and 20.
 
 --allow-gate-seeds runs the gate's own seeds, only to show that this script reads them as the gate does
 (compare with the gate's 3b lines); nothing is to be chosen on that output.
@@ -119,6 +120,7 @@ def main(argv):
     ap.add_argument("--variants", action="store_true")
     ap.add_argument("--setting", default="model/setting.json")
     ap.add_argument("--allow-gate-seeds", action="store_true")
+    ap.add_argument("--pick", default=None, help="with --variants, only the cases named (separated by semicolons), e.g. 'latency 4 words'")
     args = ap.parse_args(argv)
     fr = frame()
     seeds = seeds_from(args.seeds)
@@ -130,11 +132,18 @@ def main(argv):
     cases = [("setting", base, [lv for lv in fr["levels"]])]
     if args.variants:
         held = [lv for lv in fr["levels"] if lv[2]]
-        cases += [("latency %d words" % (base["latency_words"] + 1), dict(base, latency_words=base["latency_words"] + 1), held),
-                  ("largest step 1", dict(base, max_steps_per_update=1), held),
-                  ("a change every word (%d UI)" % base["word_ui"], dict(base, update_ui=base["word_ui"]), held)]
-    print("check 3b as a rate: %s, seeds %s (%d), %d UI a run; the gate's seeds %s left out"
-          % (args.setting, args.seeds, len(seeds), fr["n"], fr["gate_seeds"]))
+        lat, W, U, m = base["latency_words"], base["word_ui"], base["update_ui"], base["max_steps_per_update"]
+        cases += [("latency %d words" % (lat + k), dict(base, latency_words=lat + k), held) for k in (1, 2, 3, 4)]
+        cases += [("largest step %d" % (m - 1), dict(base, max_steps_per_update=m - 1), held),
+                  ("a change every word (%d UI)" % W, dict(base, update_ui=W), held),
+                  ("a change every word (%d UI), largest step %d (the same slew)" % (W, m * W // U),
+                   dict(base, update_ui=W, max_steps_per_update=m * W // U), held)]
+        if args.pick:
+            keep = [p.strip() for p in args.pick.split(";")]
+            cases = [c for c in cases if c[0] == "setting" and "setting" in keep or any(c[0] == k for k in keep)]
+    print("check 3b as a rate: %s, seeds %s (%d), %d UI a run; %s"
+          % (args.setting, args.seeds, len(seeds), fr["n"],
+             "THE GATE'S OWN SEEDS, to compare with the gate's lines only" if bad else "the gate's seeds %s left out" % fr["gate_seeds"]))
     print("lines: spread off %.4f UI pp; repeating %.4f UI peak; worst %.4f UI" % (fr["line_off"], fr["line_sys"], fr["line_worst"]))
     sys.stdout.flush()
     with ProcessPoolExecutor(max_workers=args.jobs) as ex:
