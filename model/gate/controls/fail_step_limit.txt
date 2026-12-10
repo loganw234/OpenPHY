@@ -1,0 +1,7 @@
+gate M  model: model/gate/stubs/fail_step_limit.py
+        python 3.12.3, numpy 2.5.5
+PASS    3c  control, one step of 1/64 UI per 20-UI word (limit 781.2 ppm), offset 500 ppm: worst error 0.029 UI; it must hold, and it holds
+FAIL    3c  control, one step of 1/64 UI per 20-UI word (limit 781.2 ppm), offset 5000 ppm: worst error 0.073 UI; it must lose lock, and it holds
+FAIL    3c  the code's step limit: over any 20 UI (one update) the recovered phase moved at most 13.000000 steps of 1/64 UI in the 2 runs of this check; the setting allows 1 (max_steps_per_update), and 1e-06 of a step for the arithmetic
+        1 passed, 2 failed, 0 with no pass; 1.2 million UI simulated in 1 s
+GATE M: NOT PASSED

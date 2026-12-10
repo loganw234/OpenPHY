@@ -1,0 +1,474 @@
+#!/usr/bin/env python3
+"""Deliberate breaks of gate M's checker, and whether tests/test_gate_m.py catches each.
+
+    python -I tests/breaks_gate_m.py                  every break, six at a time
+    python -I tests/breaks_gate_m.py --jobs 8         eight at a time
+    python -I tests/breaks_gate_m.py --only a,b       the breaks named
+    python -I tests/breaks_gate_m.py --tree DIR       break the checker of another tree (a break whose text is not
+                                                      in that checker is said so and not counted)
+    python -I tests/breaks_gate_m.py --list           check that every break's text is found once, and stop
+    python -I tests/breaks_gate_m.py --quick          run the fast tests first, and the slow ones (the whole-tree
+                                                      test and check 3b's) only where no fast test catches the
+                                                      break; a line then names the fast tests that catch it only
+    python -I tests/breaks_gate_m.py --part 0:56      the breaks of the list from 0 up to 56
+    python -I tests/breaks_gate_m.py --out FILE       each line also written to FILE (under build/ through env/run)
+
+On the desktop it is not run: it is run in the image on aibox, at most two at a time (the lead, 2026-12-10):
+    OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I tests/breaks_gate_m.py --jobs 2 --quick --out build/breaks.txt
+
+It is not a test that the one command runs (its name does not match test*.py): one pass takes about as long as
+the test file takes, once for each break, and it is run by hand when the checker or its tests change.
+
+Each break is an exact replacement of text that must be found once in model/gate/check.py. For each, the files
+the tests need (model/gate/, spec/, tests/__init__.py, tests/test_gate_m.py) are copied to a new temporary
+folder, the break is made there, and tests/test_gate_m.py is run there. The tree's own files are never changed.
+The files are copied once, when the run starts, so the tree may be edited while it runs. A break is CAUGHT if at least one test fails or errs, and the line names those tests. The tests are first run
+on an unbroken copy, which must pass: otherwise no line below means anything.
+
+Every place in check.py that decides a verdict is meant to have a break here: each comparison against a line,
+each figure taken from authority.json or spec/targets.json, each all() or any(), each slice that says which part
+of a run counts, each guard that refuses. Where a clause cannot be broken without another clause catching the
+same model (it is implied by another), that is said below, beside the break that would have been its own.
+"""
+import argparse
+import concurrent.futures
+import io
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# (name, text found once in model/gate/check.py, what it becomes)
+BREAKS = [
+    # --- the gate's own rules: one escaping printer, everything read before the model, a verdict from the count
+    ("say: lines not escaped",
+     '''    print(shown(line))''', '''    print(line)'''),
+    ("say: results not counted",
+     '''        LINES.append((mark, name))''', '''        pass'''),
+    ("model said: printed past say",
+     '''            say(None, None, "        model said: %s" % line)''', '''            print("        model said: %s" % line)'''),
+    ("head line printed past say",
+     '''    say(None, None, "gate M  model: %s"''', '''    print("gate M  model: %s"'''),
+    ("unexpected error not caught in the gate's words",
+     '''    except Exception as exc:''', '''    except ZeroDivisionError as exc:'''),
+    ("process not closed before the model",
+     '''    keep_out()               # before''', '''    pass                     # before'''),
+    ("readings read after the model exists",
+     '''    readings = read_readings(auth)
+    setting = ''', '''    readings = None
+    setting = '''),
+    ("setting read again after the model exists",
+     '''            check_3b(model, auth, lines, targets, setting, widths)''', '''            check_3b(model, auth, lines, targets, read_json(setting_path), widths)'''),
+    ("a result with no key is not refused",
+     '''            if key not in out:''', '''            if False:'''),
+    ("a result of the wrong length is not refused",
+     '''            if arr.shape != phase_in.shape:''', '''            if False:'''),
+    ("a result that is not finite is not refused",
+     '''            if not np.all(np.isfinite(arr)):''', '''            if False:'''),
+    ("a model's error is not the gate's stop",
+     '''        head = self.answer()
+        if not head.get("ok"):
+            self.close()
+            raise SystemExit("the model raised %s" % told(head))''', '''        head = self.answer()
+        if False:
+            pass'''),
+    ("failures not counted",
+     '''    fails = sum(1 for m, _ in LINES if m == "FAIL")''', '''    fails = 0'''),
+    ("no pass ignored",
+     '''    if fails or nopass:''', '''    if fails:'''),
+    ("a part run given a pass",
+     '''    if only != ORDER:''', '''    if False:'''),
+    ("a setting named that is not the paper's is taken",
+     '''    if len(found) != 1:''', '''    if False:'''),
+    # --- 1a and 1c
+    ("1a: crossing at -6 dB (VD)",
+     '''        if db[j] >= -3.0103 > db[j + 1]:
+            t = (db[j] + 3.0103) / (db[j] - db[j + 1])''', '''        if db[j] >= -6.0206 > db[j + 1]:
+            t = (db[j] + 6.0206) / (db[j] - db[j + 1])'''),
+    ("1a: no inverted run (VD)",
+     '''    return abs(np.dot((yp - ym)[settle:], w)) / abs(np.dot(2 * x[settle:], w))''',
+     '''    return abs(np.dot(yp[settle:], w)) / abs(np.dot(x[settle:], w))'''),
+    ("1a: peaking without the parabola (VD)",
+     '''        peak = b - 0.25 * (a - c) * off''', '''        peak = b'''),
+    ("1a: tone counted from its start",
+     '''ch["ui_a_run"], seed + i, ch["settle_ui"]) for i, f in enumerate(freqs)])''', '''ch["ui_a_run"], seed + i, 0) for i, f in enumerate(freqs)])'''),
+    ("1a: tone ten times the authority's",
+     '''gain_at(model, config, f, ui_s, ch["tone_ui_peak"],''', '''gain_at(model, config, f, ui_s, 10 * ch["tone_ui_peak"],'''),
+    ("1a: one seed for every point",
+     '''ch["ui_a_run"], seed + i, ch["settle_ui"])''', '''ch["ui_a_run"], seed, ch["settle_ui"])'''),
+    ("1a: bandwidth not held",
+     '''        good = abs(d_db) <= lines["transfer_peaking_within_db"] and abs(d_bw) <= lines["transfer_bandwidth_within_percent"]''',
+     '''        good = abs(d_db) <= lines["transfer_peaking_within_db"]'''),
+    ("1a: peaking line doubled",
+     '''        good = abs(d_db) <= lines["transfer_peaking_within_db"] and''', '''        good = abs(d_db) <= 2 * lines["transfer_peaking_within_db"] and'''),
+    ("1a: two settings of three",
+     '''    for i, st in enumerate(loop["settings"]):''', '''    for i, st in enumerate(loop["settings"][:2]):'''),
+    ("1a: one seed for every setting",
+     '''ch["seed_1a"]["first"] + ch["seed_1a"]["per_setting"] * i''', '''ch["seed_1a"]["first"]'''),
+    ("1c: latency not changed",
+     '''latency_words=own["latency_times"] * loop["config"]["latency_words"])''', '''latency_words=loop["config"]["latency_words"])'''),
+    ("1c: the middle setting written in",
+     '''    st = setting_named(auth, own["setting"])''', '''    st = loop["settings"][1]'''),
+    ("1c: no crossing taken for a miss",
+     ''' or math.isnan(bw)
+    times''', '''
+    times'''),
+    ("1c: bandwidth's miss not counted",
+     '''    missed = abs(d_db) > lines["transfer_peaking_within_db"] or abs(d_bw) > lines["transfer_bandwidth_within_percent"] or''',
+     '''    missed = abs(d_db) > lines["transfer_peaking_within_db"] or'''),
+    # --- 1b
+    ("1b: Gaussian at twice the jitter (VD)",
+     '''    sigma, dens = config["random_jitter_ui_rms"], config["transition_density"]''',
+     '''    sigma, dens = 2 * config["random_jitter_ui_rms"], config["transition_density"]'''),
+    ("1b: every bit time a transition",
+     '''    sigma, dens = config["random_jitter_ui_rms"], config["transition_density"]''',
+     '''    sigma, dens = config["random_jitter_ui_rms"], 1.0'''),
+    ("1b: sampler at 0.4 UI from the edge",
+     '''            tot += n * (0.5 * math.erfc((0.5 - e) / sigma / r2) + 0.5 * math.erfc((0.5 + e) / sigma / r2))''',
+     '''            tot += n * (0.5 * math.erfc((0.4 - e) / sigma / r2) + 0.5 * math.erfc((0.4 + e) / sigma / r2))'''),
+    ("1b: the search turned the wrong way",
+     '''        if bad(mid):
+            hi = mid
+        else:
+            lo = mid''', '''        if bad(mid):
+            lo = mid
+        else:
+            hi = mid'''),
+    ("1b: counted from the tone's start",
+     '''        return ber_of((x - y)[settle:], sigma''', '''        return ber_of((x - y), sigma'''),
+    ("1b: tone at full size from the start",
+     '''    rise = np.where(k < settle, 0.5 - 0.5 * np.cos(np.pi * k / settle), 1.0)''', '''    rise = np.ones(n)'''),
+    ("1b: settling one period",
+     '''math.ceil(ch["settle_periods"] * per)''', '''math.ceil(per)'''),
+    ("1b: a figure at the search's edge taken",
+     '''            if mine in edges:''', '''            if False:'''),
+    ("1b: readings a factor apart still gated",
+     '''            if spread_r > factor:''', '''            if False:'''),
+    ("1b: inside the factor of one reading enough",
+     '''            elif all(1.0 / factor <= r <= factor for r in ratios):''', '''            elif any(1.0 / factor <= r <= factor for r in ratios):'''),
+    ("1b: no lower bound",
+     '''            elif all(1.0 / factor <= r <= factor for r in ratios):''', '''            elif all(0.0 <= r <= factor for r in ratios):'''),
+    ("1b: only points above twice the bandwidth gated",
+     '''            if f_khz * 1e-3 <= st["bandwidth_mhz"]:''', '''            if f_khz * 1e-3 <= 2 * st["bandwidth_mhz"]:'''),
+    ("1b: readings of unequal length taken",
+     '''        if any(len(p) != n for p in pts):''', '''        if False:'''),
+    ("1b: error ratio of 1e-6",
+     '''            mine = tolerance(model, cfg, f_khz * 1e3, ui_s, jt["bit_error_ratio"], ch)''', '''            mine = tolerance(model, cfg, f_khz * 1e3, ui_s, 1e-6, ch)'''),
+    # --- 2 (a clause not broken here is implied by another: below the limit the slope's own line by the
+    # held-lock line, since a slope 1 percent off moves the error 6.75 UI over the half counted; the trace's
+    # sign, past the limit, by the window line; and loss of lock at 3000 ppm by the slope's band)
+    ("2: counted from the run's start",
+     '''    half = counted_from(n, auth)''', '''    half = 0'''),
+    ("2: window line doubled",
+     '''        tied = float(np.abs(gap).max()) <= reach + slack''', '''        tied = float(np.abs(gap).max()) <= 2 * (reach + slack)'''),
+    ("2: trace never past the limit not held",
+     '''        capped = top <= limit * (1.0 + tol)''', '''        capped = True'''),
+    ("2: trace below the limit not held to the offset",
+     '''abs(slope / ppm - 1) <= tol and abs(trace / ppm - 1) <= tol and tied and capped''', '''abs(slope / ppm - 1) <= tol and tied and capped'''),
+    ("2: trace past the limit not held to it",
+     '''abs(slope / ppm - 1) <= tol and abs(abs(trace) / limit - 1) <= tol and trace * ppm > 0 and tied''', '''abs(slope / ppm - 1) <= tol and trace * ppm > 0 and tied'''),
+    ("2: steady error's sign not held",
+     '''                    and capped and mean * ppm > 0 and abs(off)''', '''                    and capped and abs(off)'''),
+    ("2: steady error line doubled",
+     '''abs(off) <= lines["steady_error_within_percent"])''', '''abs(off) <= 2 * lines["steady_error_within_percent"])'''),
+    ("2: lost lock without the trace at the limit",
+     '''            good = (worst > lost_over and abs(top / limit - 1) <= tol and tied''', '''            good = (worst > lost_over and tied'''),
+    ("2: lost lock with no upper bound on the slope",
+     '''limit - reach - slack <= abs(slope) <= limit + reach + slack)''', '''limit - reach - slack <= abs(slope))'''),
+    ("2: lost lock with no lower bound on the slope",
+     '''limit - reach - slack <= abs(slope) <= limit + reach + slack)''', '''abs(slope) <= limit + reach + slack)'''),
+    ("2: no regime for the proportional path",
+     '''        elif abs(ppm) < limit + reach:''', '''        elif abs(ppm) < limit:'''),
+    ("2: two offsets of four",
+     '''    for ppm in ch["offsets_ppm"]:''', '''    for ppm in ch["offsets_ppm"][:2]:'''),
+    ("2: one window over the whole half",
+     '''    win = ch["check_2"]["window_words"] * W''', '''    win = (n - half) // 1'''),
+    ("2: the proportional path's reach doubled",
+     '''    reach = cfg["phase_gain"] * votes / (S * W) * 1e6''', '''    reach = 2 * cfg["phase_gain"] * votes / (S * W) * 1e6'''),
+    ("2: the middle setting written in",
+     '''setting_named(auth, ch["check_2"]["setting"])["freq_gain"]''', '''loop["settings"][1]["freq_gain"]'''),
+    ("2: vote counted without the jitter's spread",
+     '''    p = 0.5 * math.erfc(-err_ui / sigma / math.sqrt(2.0))''', '''    p = 0.5 * math.erfc(-err_ui / sigma)'''),
+    ("2: a tie in the vote counted as a vote",
+     '''    return sum(pr * (1 if s > 0 else -1 if s < 0 else 0) for s, pr in dist.items())''', '''    return sum(pr * (1 if s >= 0 else -1) for s, pr in dist.items())'''),
+    # --- 3a
+    ("3a: counted from the run's start",
+     '''        got = float((x - y)[counted_from(n, auth):].mean())''', '''        got = float((x - y).mean())'''),
+    ("3a: closed form without one word",
+     '''    want = a_ui * W * W / (K * st["freq_gain"])''', '''    want = a_ui * W / (K * st["freq_gain"])'''),
+    ("3a: ramp twice as steep",
+     '''    x = 0.5 * a_ui * k * k''', '''    x = a_ui * k * k'''),
+    ("3a: ramp written in",
+     '''    slope_ppm_us = auth["gate_choices"]["ramp_ppm_per_us"]''', '''    slope_ppm_us = 100.0'''),
+    ("3a: line doubled",
+     '''        good = abs(off) <= lines["ramp_error_within_percent"]''', '''        good = abs(off) <= 2 * lines["ramp_error_within_percent"]'''),
+    ("3a: the paper's decimation, not the linear model's",
+     '''detector=loop["linear"]["detector"], decimation=loop["linear"]["decimation"])''', '''detector=loop["linear"]["detector"], decimation=loop["config"]["decimation"])'''),
+    ("3a: two settings of three",
+     '''        if st["name"] not in ch["settings"]:''', '''        if st["name"] not in ch["settings"][1:]:'''),
+    # --- 3b
+    ("3b: counted from UI 0 (VD)",
+     '''    k0 = int(skip_periods * per)''', '''    k0 = 0'''),
+    ("3b: skip not given by the authority",
+     '''        ons.append(follow(x, y, ui_s, rate, ch["skip_periods"], ch["bins"]))''', '''        ons.append(follow(x, y, ui_s, rate, 0, ch["bins"]))'''),
+    ("3b: tracking lines held on any seed",
+     '''        say(mark(all(flags)), "3b", "%s, %s, %s: repeating''', '''        say(mark(any(flags)), "3b", "%s, %s, %s: repeating'''),
+    ("3b: spread-off line held on any seed",
+     '''    say(mark(all(flags)), "3b", "%s, spread off''', '''    say(mark(any(flags)), "3b", "%s, spread off'''),
+    ("3b: control held on any seed",
+     '''        say(mark(all(flags)), "3b", "control, %s''', '''        say(mark(any(flags)), "3b", "control, %s'''),
+    ("3b: repeating error not held",
+     '''            flags = [o["systematic"] <= line_sys and o["worst"] <= line_worst for o in ons]''', '''            flags = [o["worst"] <= line_worst for o in ons]'''),
+    ("3b: worst-error line doubled",
+     '''    line_worst = 0.5 * (step''', '''    line_worst = 1.0 * (step'''),
+    ("3b: spread-off line with two rotator steps",
+     '''    line_off = step + lines["loop_dither_ui_pp"]''', '''    line_off = 2 * step + lines["loop_dither_ui_pp"]'''),
+    ("3b: control not held",
+     '''            flags = [f["worst"] < o["worst"] for o, f in zip(ons, offs)]''', '''            flags = [True for o, f in zip(ons, offs)]'''),
+    ("3b: the budget's level only reported",
+     '''        (assumed, "incoming jitter and the receiver's own, %.4f UI rms" % assumed, True),''',
+     '''        (assumed, "incoming jitter and the receiver's own, %.4f UI rms" % assumed, False),'''),
+    ("3b: the paper's level held",
+     '''% (paper, paper / assumed), False),''', '''% (paper, paper / assumed), True),'''),
+    ("3b: receiver's jitter added, not in quadrature",
+     '''    assumed = math.hypot(incoming, r5["random_ui_rms"])''', '''    assumed = incoming + r5["random_ui_rms"]'''),
+    ("3b: incoming jitter over a nanosecond, not a bit time",
+     '''    incoming = targets["read"]["usb_rx_random_jitter_ps_rms"]["value"] / ui_ps''', '''    incoming = targets["read"]["usb_rx_random_jitter_ps_rms"]["value"] / 1000.0'''),
+    ("3b: one seed of eight",
+     '''    seeds = list(ch["seeds"])''', '''    seeds = list(ch["seeds"])[:1]'''),
+    ("3b: a shorter run",
+     '''    n = ch["ui_a_run"]
+    seeds = ''', '''    n = ch["ui_a_run"] // 2
+    seeds = '''),
+    ("3b: spread at half its depth",
+     '''np.cumsum(spread_ppm(n, ui_s, sp["depth_ppm"], hi_rate, sp["max_slope_ppm_per_us"]))''',
+     '''np.cumsum(spread_ppm(n, ui_s, 0.5 * sp["depth_ppm"], hi_rate, sp["max_slope_ppm_per_us"]))'''),
+    ("3b: ramps at half the slope limit",
+     '''sp["depth_ppm"], hi_rate, sp["max_slope_ppm_per_us"]))''', '''sp["depth_ppm"], hi_rate, 0.5 * sp["max_slope_ppm_per_us"]))'''),
+    ("3b: triangle at the top rate",
+     '''np.cumsum(spread_ppm(n, ui_s, sp["depth_ppm"], lo_rate)) * 1e-6, lo_rate),''', '''np.cumsum(spread_ppm(n, ui_s, sp["depth_ppm"], hi_rate)) * 1e-6, lo_rate),'''),
+    ("3b: still phase on a code",
+     '''    still = np.full(n, ch["still_phase_steps"] / setting["dpc_steps_per_ui"])''', '''    still = np.zeros(n)'''),
+    ("3b: density written in",
+     '''        cfg = dict(setting, random_jitter_ui_rms=sigma, transition_density=auth["gate_choices"]["transition_density"])''',
+     '''        cfg = dict(setting, random_jitter_ui_rms=sigma, transition_density=0.5)'''),
+    ("3b: a refused setting run anyway",
+     '''    if refusals:
+        return''', '''    if False:
+        return'''),
+    ("3b: a rotator finer than the lane's taken",
+     '''    if setting["dpc_steps_per_ui"] > finest:''', '''    if setting["dpc_steps_per_ui"] > 2 * finest:'''),
+    ("3b: any word taken",
+     '''    if setting["word_ui"] not in widths:''', '''    if False:'''),
+    ("3b: any update rate taken",
+     '''    if upd % frame["n_interleave"]:''', '''    if False:'''),
+    ("3b: no latency taken",
+     '''    if setting["latency_words"] < 1:''', '''    if setting["latency_words"] < 0:'''),
+    ("3b: a linear detector taken",
+     '''    if setting["detector"].get("kind") != "bang-bang":''', '''    if False:'''),
+    ("3b: a setting with no phase gain taken",
+     '''"latency_words", "dpc_steps_per_ui", "phase_gain", "freq_gain", "detector", "decimation"):''', '''"latency_words", "dpc_steps_per_ui", "freq_gain", "detector", "decimation"):'''),
+    # --- the step limit (3b and 3c)
+    ("step limit: not held",
+     '''    good = moved <= limit + slack''', '''    good = True'''),
+    ("step limit: half a step of slack",
+     '''    slack = auth["gate_choices"]["step_limit_slack_steps"]''', '''    slack = 0.5'''),
+    ("step limit: read from one bit time to the next",
+     '''    return float(np.abs(y[upd:] - y[:-upd]).max()) * steps_per_ui''', '''    return float(np.abs(y[1:] - y[:-1]).max()) * steps_per_ui'''),
+    ("step limit: read in UI, not steps",
+     '''    return float(np.abs(y[upd:] - y[:-upd]).max()) * steps_per_ui''', '''    return float(np.abs(y[upd:] - y[:-upd]).max())'''),
+    ("step limit: 3b's spread-off runs not read",
+     '''            moved, runs = max(moved, steps_moved(y0, upd, steps)), runs + 1''', '''            runs = runs + 1'''),
+    ("step limit: 3b's spread-on runs not read",
+     '''                moved, runs = max(moved, steps_moved(y, upd, steps)), runs + 1''', '''                runs = runs + 1'''),
+    ("step limit: 3b's limit taken as null",
+     '''    limit = setting.get("max_steps_per_update")''', '''    limit = None'''),
+    ("step limit: 3c's runs not read",
+     '''        moved = max(moved, steps_moved(y, cfg["update_ui"], cfg["dpc_steps_per_ui"]))''', '''        pass'''),
+    ("step limit: 3c's one step taken as two",
+     '''"freq_limit_steps_per_word": None, "max_steps_per_update": 1,''', '''"freq_limit_steps_per_word": None, "max_steps_per_update": 2,'''),
+    # --- 3c
+    ("3c: counted from the run's start",
+     '''        worst = float(np.abs((x - y)[counted_from(n, auth):]).max())''', '''        worst = float(np.abs(x - y).max())'''),
+    ("3c: held line doubled",
+     '''        held = worst < auth["gate_choices"]["held_if_worst_error_under_ui"]''', '''        held = worst < 2 * auth["gate_choices"]["held_if_worst_error_under_ui"]'''),
+    ("3c: lost line halved",
+     '''        lost = worst > auth["gate_choices"]["lost_if_worst_error_over_ui"]''', '''        lost = worst > 0.5 * auth["gate_choices"]["lost_if_worst_error_over_ui"]'''),
+    ("3c: either state enough",
+     '''        good = held if must_hold else lost''', '''        good = held or lost'''),
+    ("3c: density written in",
+     '''"transition_density": auth["gate_choices"]["transition_density"]}''', '''"transition_density": 0.5}'''),
+    ("3c: the paper's jitter not given",
+     '''           "random_jitter_ui_rms": auth["paper_loop"]["config"]["random_jitter_ui_rms"], "transition_density"''',
+     '''           "random_jitter_ui_rms": 0.01, "transition_density"'''),
+    # --- the counted share and the setting names (F6: figures moved from check.py to authority.json)
+    ("counted share written in",
+     '''    return int(n * auth["gate_choices"]["counted_from_share_of_run"])''', '''    return n // 2'''),
+]
+
+COPIED = (os.path.join("model", "gate"), "spec")
+OUT = None
+
+
+def say(line):
+    print(line)
+    sys.stdout.flush()
+    if OUT is not None:
+        OUT.write(line + "\n")
+        OUT.flush()
+
+
+def copy_tree(src, dst):
+    for rel in COPIED:
+        shutil.copytree(os.path.join(src, rel), os.path.join(dst, rel), ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    os.makedirs(os.path.join(dst, "tests"))
+    for name in ("__init__.py", "test_gate_m.py"):
+        shutil.copy(os.path.join(src, "tests", name), os.path.join(dst, "tests", name))
+
+
+SLOW = ("test_a_model_cannot_change_a_file_the_checker_has_still_to_read", "test_a_model_that_ends_its_process_is_no_verdict")
+
+
+def slow(test_id):
+    """The tests that take most of the file's time: the one that runs the gate on a whole tree, and check 3b's."""
+    name = test_id.rsplit(".", 1)[-1]
+    return name in SLOW or ".OwnChecks.test_3b_" in test_id
+
+
+def run_set(which):
+    """Run the tests of tests/test_gate_m.py under the current folder: 'fast', 'slow' or 'all'. (Started by run_tests.)"""
+    import unittest
+    sys.path.insert(0, os.getcwd())
+    suite = unittest.defaultTestLoader.discover("tests", pattern="test_gate_m.py", top_level_dir=".")
+
+    def flat(s):
+        for t in s:
+            if isinstance(t, unittest.TestSuite):
+                for u in flat(t):
+                    yield u
+            else:
+                yield t
+    keep = [t for t in flat(suite) if which == "all" or (slow(t.id()) == (which == "slow"))]
+    result = unittest.TextTestRunner(stream=sys.stdout, verbosity=1).run(unittest.TestSuite(keep))
+    return 0 if result.wasSuccessful() else 1
+
+
+def run_tests(tree, which="all"):
+    env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1")
+    p = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--run-set", which],
+                       cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+    out = p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+    caught = sorted(set(m.group(1) for m in re.finditer(r"^(?:FAIL|ERROR): (\S+) \(", out, re.M)))
+    return p.returncode, caught, out
+
+
+def one(src, brk, quick=False):
+    name, old, new = brk
+    work = tempfile.mkdtemp(prefix="openphy-break-")
+    try:
+        copy_tree(src, work)
+        path = os.path.join(work, "model", "gate", "check.py")
+        with io.open(path, encoding="utf-8") as f:
+            text = f.read()
+        if name is not None:
+            if text.count(old) != 1:
+                return name, None, [], "its text is found %d times in this checker" % text.count(old)
+            with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text.replace(old, new))
+        t0 = time.time()
+        if quick:
+            code, caught, out = run_tests(work, "fast")
+            if caught:
+                return name, code, caught + ["(the slow tests not run)"], "%.0f s" % (time.time() - t0)
+            code, caught, out = run_tests(work, "slow")
+        else:
+            code, caught, out = run_tests(work)
+        return name, code, caught, "%.0f s" % (time.time() - t0) if code == 0 or caught else out[-2000:]
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(description="Deliberate breaks of gate M's checker.")
+    ap.add_argument("--tree", default=ROOT, help="the tree whose checker is broken and whose tests are run (default: this one)")
+    ap.add_argument("--jobs", type=int, default=6)
+    ap.add_argument("--only", default=None)
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--quick", action="store_true", help="run the fast tests first, and the slow ones only if no fast test catches the break")
+    ap.add_argument("--part", default=None, help="FROM:TO, the breaks of the list from FROM up to TO (counted from 0)")
+    ap.add_argument("--out", default=None, help="also write each line to this file")
+    ap.add_argument("--run-set", default=None, help=argparse.SUPPRESS)
+    args = ap.parse_args(argv)
+    if args.run_set:
+        return run_set(args.run_set)
+    if args.out:
+        global OUT
+        if os.path.dirname(args.out):
+            os.makedirs(os.path.dirname(args.out), exist_ok=True)
+        OUT = io.open(args.out, "w", encoding="utf-8", newline="\n")
+    src = os.path.abspath(args.tree)
+    names = [b[0] for b in BREAKS]
+    if len(set(names)) != len(names):
+        raise SystemExit("two breaks have the same name")
+    chosen = BREAKS if args.only is None else [b for b in BREAKS if b[0] in args.only.split(",")]
+    if args.part:
+        a, b = args.part.split(":")
+        chosen = chosen[int(a or 0):int(b) if b else None]
+    with io.open(os.path.join(src, "model", "gate", "check.py"), encoding="utf-8") as f:
+        text = f.read()
+    if args.list:
+        bad = [(n, text.count(o)) for n, o, _ in chosen if text.count(o) != 1]
+        for n, c in bad:
+            print("NOT ONCE  %s (found %d times)" % (n, c))
+        print("%d breaks, %d whose text is not found once" % (len(chosen), len(bad)))
+        return 1 if bad else 0
+    say("tree: %s; %d breaks, %d at a time%s" % (src, len(chosen), args.jobs, "; the slow tests only where no fast one catches" if args.quick else ""))
+    snap = tempfile.mkdtemp(prefix="openphy-breaks-from-")      # the tree as it is now: editing it during the run changes nothing
+    try:
+        copy_tree(src, snap)
+        return run_all(snap, chosen, args.jobs, args.quick)
+    finally:
+        shutil.rmtree(snap, ignore_errors=True)
+
+
+def run_all(src, chosen, jobs, quick):
+    t0 = time.time()
+    name, code, caught, how = one(src, (None, "", ""))
+    if code != 0:
+        say("the tests do not pass on the unbroken checker, so no break means anything:")
+        say(how)
+        return 2
+    say("unbroken: the tests pass (%s)" % how)
+    sys.stdout.flush()
+    results = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = {pool.submit(one, src, b, quick): b[0] for b in chosen}
+        for fu in concurrent.futures.as_completed(futures):
+            name, code, caught, how = fu.result()
+            results[name] = (code, caught, how)
+            say("  done %d of %d (%s, %s)" % (len(results), len(chosen), name, how if code == 0 or caught or code is None else "see below"))
+    applied = caught_n = 0
+    for name in [b[0] for b in chosen]:
+        code, caught, how = results[name]
+        if code is None:
+            say("NOT APPLIED  %s: %s" % (name, how))
+            continue
+        applied += 1
+        if caught:
+            caught_n += 1
+            say("CAUGHT       %s: by %s" % (name, ", ".join(c.rsplit(".", 1)[-1] for c in caught)))
+        elif code != 0:
+            say("CAUGHT?      %s: the tests did not pass and named no test:\n%s" % (name, how))
+        else:
+            say("NOT CAUGHT   %s" % name)
+    say("%d of %d breaks caught%s; %.0f s" % (caught_n, applied, "" if applied == len(chosen) else " (%d not applied to this checker)" % (len(chosen) - applied), time.time() - t0))
+    return 0 if caught_n == applied == len(chosen) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

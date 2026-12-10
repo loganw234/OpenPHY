@@ -3,9 +3,11 @@
 The stubs in model/gate/stubs/ show the gate on whole models and take minutes. These take a second: each hands
 check 2 a recovered phase and a frequency trace written down directly, so the check's own logic is what is tested.
 """
+import copy
 import importlib.util
 import io
 import json
+import math
 import os
 import re
 import sys
@@ -35,7 +37,7 @@ class MadeUp(object):
 
     def __init__(self, check, auth, lines, steady_scale=1.0, limit_negative=None, limit_positive=None, trace_follows=True,
                  wobble_ppm=0.0, trace_scale_past_limit=1.0, spike=False,
-                 trace_scale_below_limit=1.0, lost=None, spike_everywhere=False):
+                 trace_scale_below_limit=1.0, lost=None, spike_everywhere=False, touch=True, start_ui=0.0):
         loop = auth["paper_loop"]
         cfg = dict(loop["config"], freq_gain=loop["settings"][1]["freq_gain"])
         self.check, self.cfg = check, cfg
@@ -48,6 +50,7 @@ class MadeUp(object):
         self.wobble_ppm, self.trace_scale_past_limit, self.spike = wobble_ppm, trace_scale_past_limit, spike
         self.trace_scale_below_limit, self.lost = trace_scale_below_limit, lost
         self.spike_everywhere = spike_everywhere
+        self.touch, self.start_ui = touch, start_ui
         self.ui_run = 0
 
     def run(self, config, x, seed):
@@ -67,7 +70,8 @@ class MadeUp(object):
             y, fr = sign * limit * 1e-6 * k, np.full(n, sign * limit)
             if self.lost is not None:          # (the phase's slope, the trace's level), with the trace touching the limit once
                 y, fr = sign * self.lost[0] * 1e-6 * k, np.full(n, sign * self.lost[1])
-                fr[10] = sign * limit
+                if self.touch:
+                    fr[10] = sign * limit
             if self.spike:
                 fr[10] = 2 * sign * limit          # once, early, outside the half the other tests read
         if not self.trace_follows:
@@ -75,6 +79,9 @@ class MadeUp(object):
         if self.spike_everywhere:
             fr = np.array(fr, dtype=float)
             fr[10] = 6 * sign * limit          # once, early: the mean of the half the check reads is untouched
+        if self.start_ui:
+            y = y.copy()
+            y[:n // 4] += self.start_ui        # a start the loop settles from, in the first quarter: outside what is counted
         return y, fr
 
 
@@ -168,6 +175,58 @@ class CheckTwo(unittest.TestCase):
         limit = self.lines["integral_path_saturates_ppm"]
         got, text = self.marks(limit_negative=1.1 * limit, limit_positive=1.1 * limit)
         self.assertIn("FAIL", got.values(), text)
+
+    # --- added 2026-12-10 (GM3): each a break of check.py that the tests above let through
+
+    def test_a_start_in_the_first_half_of_the_run_is_not_counted(self):
+        # five UI off in the first quarter: what a loop settling from the gate's own start may do
+        got, text = self.marks(start_ui=5.0)
+        self.assertEqual(got, {900: "PASS", 1000: "PASS", -1000: "PASS", 3000: "PASS"}, text)
+
+    def test_a_steady_error_of_the_wrong_sign_fails(self):
+        got, text = self.marks(steady_scale=-1.0)
+        self.assertEqual((got[1000], got[-1000]), ("FAIL", "FAIL"), text)
+
+    def test_a_trace_that_wanders_by_more_than_the_window_line_but_under_twice_it_fails(self):
+        # 79 ppm: the trace's top, 979 ppm, is inside 1 percent of the limit, so only the window line can catch it
+        got, text = self.marks(wobble_ppm=79.0)
+        self.assertEqual(got[900], "FAIL", text)
+        self.assertRegex(text, r"offset \+900 ppm: .*largest 979\.0, .*apart by 7[1-9]\.\d ppm at most")
+
+    def test_a_trace_that_never_reaches_the_limit_fails_where_lock_is_lost(self):
+        # phase 960 ppm and trace 955: inside the window line and the slope's band; only the trace's top is short
+        got, text = self.marks(lost=(960.0, 955.0), touch=False)
+        self.assertEqual(got[3000], "FAIL", text)
+
+    def test_a_phase_faster_than_the_limit_and_the_proportional_path_fails_where_lock_is_lost(self):
+        # phase 1045 ppm, trace 980: 65 ppm apart (inside the window line), the trace inside 1 percent of the limit;
+        # only the slope's upper bound (limit, reach and slack: 1042.4 ppm) is left to catch it
+        got, text = self.marks(lost=(1045.0, 980.0))
+        self.assertEqual(got[3000], "FAIL", text)
+        self.assertIn("apart by 65.0 ppm", text)
+
+    def test_check_2_drives_the_setting_seed_and_length_gate_choices_name(self):
+        auth = copy.deepcopy(self.auth)
+        auth["gate_choices"]["check_2"]["setting"] = "frug=2^-12"
+        seen = []
+
+        class Record(object):
+            def run(inner, config, x, seed):
+                seen.append((dict(config), x.size, seed))
+                return x.copy(), np.full(x.size, (x[-1] - x[0]) / (x.size - 1) * 1e6)
+        self.check.LINES[:] = []
+        out = io.StringIO()
+        keep, sys.stdout = sys.stdout, out
+        try:
+            self.check.check_2(Record(), auth, self.lines)
+        finally:
+            sys.stdout = keep
+        want = dict(auth["paper_loop"]["config"], freq_gain=auth["paper_loop"]["settings"][0]["freq_gain"])
+        self.assertEqual(len(seen), len(auth["gate_choices"]["offsets_ppm"]))
+        for cfg, n, seed in seen:
+            self.assertEqual(cfg, want)
+            self.assertEqual(n, auth["gate_choices"]["check_2"]["ui_a_run"])
+            self.assertEqual(seed, auth["gate_choices"]["check_2"]["seed"])
 
 
 class PaperChecks(unittest.TestCase):
@@ -279,6 +338,87 @@ class PaperChecks(unittest.TestCase):
         self.assertIn("NO PASS", got, text)
         self.assertIn("so this point carries no pass", text)
 
+    # --- added 2026-12-10 (GM3): each a break of check.py that the tests above let through
+
+    def quiet(self, fn, *args):
+        self.check.LINES[:] = []
+        out = io.StringIO()
+        keep, sys.stdout = sys.stdout, out
+        try:
+            fn(*args)
+        finally:
+            sys.stdout = keep
+        return out.getvalue()
+
+    def test_1a_runs_each_of_the_papers_settings_in_the_papers_loop_from_its_own_seed(self):
+        seen = []
+
+        def transfer(model, cfg, ui_s, seed, ch):
+            seen.append((dict(cfg), ui_s, seed, ch))
+            st = self.setting(cfg)
+            return st["peaking_db"], st["bandwidth_mhz"] * 1e6
+        self.check.transfer = transfer
+        self.quiet(self.check.check_1a, None, self.auth, self.lines)
+        loop, ch = self.auth["paper_loop"], self.auth["gate_choices"]["transfer"]
+        self.assertEqual([s[0] for s in seen], [dict(loop["config"], freq_gain=st["freq_gain"]) for st in loop["settings"]])
+        self.assertEqual([s[2] for s in seen], [ch["seed_1a"]["first"] + ch["seed_1a"]["per_setting"] * i for i in range(len(loop["settings"]))])
+        self.assertEqual(set(s[1] for s in seen), {loop["ui_ps"] * 1e-12})
+        self.assertTrue(all(s[3] == ch for s in seen))
+
+    def test_1c_runs_the_setting_and_the_latency_gate_choices_name(self):
+        auth = copy.deepcopy(self.auth)
+        auth["gate_choices"]["check_1c"].update(setting="frug=2^-12", latency_times=3)
+        seen = []
+
+        def transfer(model, cfg, ui_s, seed, ch):
+            seen.append((dict(cfg), seed))
+            return 9.0, 9e6
+        self.check.transfer = transfer
+        text = self.quiet(self.check.check_1c, None, auth, self.lines)
+        loop = auth["paper_loop"]
+        want = dict(loop["config"], freq_gain=loop["settings"][0]["freq_gain"], latency_words=3 * loop["config"]["latency_words"])
+        self.assertEqual(seen, [(want, auth["gate_choices"]["transfer"]["seed_1c"])])
+        self.assertIn("control, frug=2^-12 with the latency times 3", text)
+        auth["gate_choices"]["check_1c"]["setting"] = "frug=2^-13"
+        with self.assertRaises(SystemExit):              # a name that is not one of the paper's settings stops the gate
+            self.quiet(self.check.check_1c, None, auth, self.lines)
+
+    def test_1b_drives_every_point_of_both_readings_at_the_papers_error_ratio(self):
+        seen = []
+
+        def tolerance(model, cfg, f_hz, ui_s, target, ch):
+            seen.append((cfg["freq_gain"], round(f_hz, 6), ui_s, target, ch, dict(cfg)))
+            return 0.5
+        self.check.tolerance = tolerance
+        self.quiet(self.check.check_1b, None, self.auth, self.lines)
+        loop, jt = self.auth["paper_loop"], self.auth["jitter_tolerance"]
+        readings = [read(os.path.join(GATE, name)) for name in jt["readings"]]
+        want = []
+        for st in loop["settings"]:
+            pts = [r["curves"][st["name"]]["points"] for r in readings]
+            for j in range(len(pts[0])):
+                want.append((st["freq_gain"], round(sum(p[j]["f_khz"] for p in pts) / len(pts) * 1e3, 6)))
+        self.assertEqual([s[:2] for s in seen], want)
+        for s in seen:
+            self.assertEqual(s[2:5], (loop["ui_ps"] * 1e-12, jt["bit_error_ratio"], self.auth["gate_choices"]["tolerance"]))
+            self.assertEqual(s[5], dict(loop["config"], freq_gain=s[0]))
+
+    def test_1b_fails_readings_with_different_numbers_of_points(self):
+        second = self.auth["jitter_tolerance"]["readings"][1]
+        real = self.check.read_json
+
+        def read_json(path):
+            data = real(path)
+            if os.path.basename(path) == second:
+                for curve in data["curves"].values():
+                    del curve["points"][-1]
+            return data
+        self.check.read_json = read_json
+        self.tolerance_gives(scale=1.0)
+        got, text = self.marks(self.check.check_1b, "1b")
+        self.assertEqual(got, ["FAIL"] * 3, text)
+        self.assertEqual(text.count("the readings do not have the same number of points"), 3, text)
+
 
 class ToleranceItself(unittest.TestCase):
     """The gate's own search of check 1b, driven with a recovered phase written down directly: what tone it
@@ -335,6 +475,142 @@ class ToleranceItself(unittest.TestCase):
             return e
         self.assertEqual(self.search(1.9e6, before)[0], hi)
         self.assertEqual(self.search(1.9e6, after)[0], lo)
+
+
+class Measurements(unittest.TestCase):
+    """The gate's own measuring functions, each given an input whose right answer is known without them.
+    Added 2026-12-10 (GM3): the seam's verifier VD broke three of them (1a's crossing taken at -6 dB, 1a without
+    its inverted run, the peaking without its parabola) and no test saw it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.check = load_check()
+        cls.auth = read(os.path.join(GATE, "authority.json"))
+        cls.ui_s = cls.auth["paper_loop"]["ui_ps"] * 1e-12
+
+    def test_the_gain_at_a_tone_cancels_what_does_not_turn_with_the_tone(self):
+        # a loop's own wander at the tone's frequency, the same whichever way the tone goes: the inverted run removes it
+        f, amp, n, settle = 1.0e6, 0.01, 200000, 40000
+
+        class Loop(object):
+            def run(inner, config, x, seed):
+                k = np.arange(x.size)
+                return 0.7 * x + 0.004 * np.sin(2 * np.pi * f * self.ui_s * k + 0.3), np.zeros(x.size)
+        self.assertAlmostEqual(self.check.gain_at(Loop(), {}, f, self.ui_s, amp, n, 5, settle), 0.7, delta=1e-9)
+
+    def test_the_transfer_drives_the_tones_the_authority_names_and_counts_after_their_settling(self):
+        ch = self.auth["gate_choices"]["transfer"]
+        seen = []
+
+        class Loop(object):
+            def run(inner, config, x, seed):
+                seen.append((x.copy(), seed))
+                y = 0.7 * x
+                y[:ch["settle_ui"]] = 3.0 * x[:ch["settle_ui"]]        # the start, before the count: a larger gain
+                return y, np.zeros(x.size)
+        pk, bw = self.check.transfer(Loop(), {}, self.ui_s, 40, ch)
+        self.assertAlmostEqual(pk, 20 * math.log10(0.7), delta=1e-9)
+        self.assertTrue(math.isnan(bw))                              # flat at -3.1 dB: no crossing from above
+        freqs = np.geomspace(ch["from_hz"], ch["to_hz"], ch["points"])
+        self.assertEqual(len(seen), 2 * ch["points"])
+        for i, f in enumerate(freqs):
+            (xp, sp), (xm, sm) = seen[2 * i], seen[2 * i + 1]
+            self.assertEqual((sp, sm), (40 + i, 40 + i))
+            np.testing.assert_array_equal(xm, -xp)
+            self.assertAlmostEqual(float(np.abs(xp).max()), ch["tone_ui_peak"], delta=1e-3 * ch["tone_ui_peak"])
+            self.assertLessEqual(xp.size, ch["ui_a_run"])
+            self.assertGreater(xp.size, ch["ui_a_run"] - 1.0 / (f * self.ui_s) - 1)
+            k = np.arange(xp.size)
+            np.testing.assert_allclose(xp, ch["tone_ui_peak"] * np.sin(2 * np.pi * f * self.ui_s * k), atol=1e-12)
+
+    def test_the_peaking_is_the_top_of_a_parabola_through_the_three_highest_points(self):
+        ch = self.auth["gate_choices"]["transfer"]
+        freqs = np.geomspace(ch["from_hz"], ch["to_hz"], ch["points"])
+        lf = np.log10(freqs)
+        top = 0.5 * (lf[6] + lf[7]) + 0.2 * (lf[7] - lf[6])           # between two points, nearer the second
+        db = 2.5 - 80.0 * (lf - top) ** 2
+        pk, _ = self.check.peak_and_bandwidth(freqs, 10 ** (db / 20))
+        self.assertAlmostEqual(pk, 2.5, delta=1e-9)
+        self.assertGreater(2.5 - db.max(), 0.03)                    # so the highest point alone would be off by more than that
+
+    def test_the_bandwidth_is_the_first_3_db_crossing_above_the_peak(self):
+        ch = self.auth["gate_choices"]["transfer"]
+        freqs = np.geomspace(ch["from_hz"], ch["to_hz"], ch["points"])
+        lf = np.log10(freqs)
+        # rising to 2 dB at the fourth point, falling in a straight line (in dB against log f) to -12 dB at the
+        # twelfth, then back up to -2 dB and down again: the crossing is between two points and found by a line
+        db = np.interp(np.arange(len(lf)), [0, 3, 11, 14, 17], [0.0, 2.0, -12.0, -2.0, -20.0])
+        _, bw = self.check.peak_and_bandwidth(freqs, 10 ** (db / 20))
+        j = 3 + int((2.0 + 3.0103) / 14.0 * 8)
+        t = (db[j] - 20 * math.log10(math.sqrt(0.5))) / (db[j] - db[j + 1])
+        want = 10 ** (lf[j] + t * (lf[j + 1] - lf[j]))
+        self.assertGreater(db[j], -3.0103)
+        self.assertLess(db[j + 1], -3.0103)
+        self.assertAlmostEqual(bw / want, 1.0, delta=1e-4)
+
+    def test_the_error_ratio_of_a_steady_error_is_the_gaussians(self):
+        sigma, dens = 0.05, 0.5
+        for err in (0.0, 0.1, -0.2):
+            want = dens * (0.5 * math.erfc((0.5 - err) / (sigma * math.sqrt(2))) + 0.5 * math.erfc((0.5 + err) / (sigma * math.sqrt(2))))
+            got = self.check.ber_of(np.full(1000, err), sigma, dens, 4000)
+            self.assertAlmostEqual(got / want, 1.0, delta=1e-6)
+
+    def test_the_tolerance_of_a_clock_that_never_moves_is_found_independently(self):
+        """With no loop the error is the tone itself. Its error ratio, averaged over the tone's phase with the
+        Gaussian on each edge, is computed here without the gate's histogram, and solved for 1e-10."""
+        cfg = dict(self.auth["paper_loop"]["config"], freq_gain=self.auth["paper_loop"]["settings"][0]["freq_gain"])
+        ch = self.auth["gate_choices"]["tolerance"]
+        target = self.auth["jitter_tolerance"]["bit_error_ratio"]
+
+        class Still(object):
+            def run(inner, config, x, seed):
+                return np.zeros(x.size), np.zeros(x.size)
+        got = self.check.tolerance(Still(), cfg, 2.0e6, self.ui_s, target, ch)
+        sig, dens = cfg["random_jitter_ui_rms"], cfg["transition_density"]
+        wave = np.sin(2 * np.pi * (np.arange(4096) + 0.5) / 4096)
+        erfc = np.frompyfunc(math.erfc, 1, 1)
+
+        def ratio(pp):
+            e = 0.5 * pp * wave
+            return dens * float(np.mean(0.5 * erfc((0.5 - e) / (sig * math.sqrt(2))) + 0.5 * erfc((0.5 + e) / (sig * math.sqrt(2)))))
+        lo, hi = 0.01, 1.0
+        for _ in range(60):
+            mid = 0.5 * (lo + hi)
+            lo, hi = (lo, mid) if ratio(mid) > target else (mid, hi)
+        self.assertAlmostEqual(got / lo, 1.0, delta=1e-3)
+
+    def test_follow_counts_after_the_periods_it_skips(self):
+        rate, skip, bins = 30e3, 2, 512
+        per = 1.0 / (rate * self.ui_s)
+        n = int(6 * per)
+        x = np.zeros(n)
+        e = 0.001 * np.sin(2 * np.pi * np.arange(n) / per)
+        e[:int(skip * per) - 1] = 0.5                       # the start, inside the periods skipped
+        got = self.check.follow(x, x - e, self.ui_s, rate, skip, bins)
+        self.assertAlmostEqual(got["worst"], 0.001, delta=1e-5)
+        self.assertAlmostEqual(got["pp"], 0.002, delta=2e-5)
+        self.assertAlmostEqual(got["systematic"], 0.001, delta=2e-5)
+
+    def test_the_mean_vote_is_the_exact_count(self):
+        import itertools
+        for err, sigma, dens, group in ((0.02, 0.0375, 0.5, 4), (-0.01, 0.0157, 0.7, 3)):
+            p = 0.5 * math.erfc(-err / (sigma * math.sqrt(2)))
+            want = 0.0
+            for outcome in itertools.product((1, -1, 0), repeat=group):
+                pr = 1.0
+                for o in outcome:
+                    pr *= dens * p if o == 1 else dens * (1 - p) if o == -1 else 1 - dens
+                s = sum(outcome)
+                want += pr * (s > 0) - pr * (s < 0)
+            self.assertAlmostEqual(self.check.mean_vote(err, sigma, dens, group), want, delta=1e-12)
+        e = self.check.steady_error(0.3, 0.0375, 0.5, 4)
+        self.assertAlmostEqual(self.check.mean_vote(e, 0.0375, 0.5, 4), 0.3, delta=1e-9)
+
+    def test_the_counted_part_of_a_run_begins_where_the_authority_says(self):
+        auth = copy.deepcopy(self.auth)
+        self.assertEqual(self.check.counted_from(1000000, auth), 500000)
+        auth["gate_choices"]["counted_from_share_of_run"] = 0.25
+        self.assertEqual(self.check.counted_from(1000000, auth), 250000)
 
 
 class Reported(object):
@@ -447,7 +723,7 @@ class OwnChecks(unittest.TestCase):
         off_line, sys_line, worst_line = self.lines_3b()
         got, text = self.follow_3b(0.5 * off_line, 0.8 * sys_line)
         self.assertEqual(set(got), {"PASS"}, text)
-        self.assertEqual(len(got), 10, text)             # two jitter levels held: spread off, and two stimuli each with its control
+        self.assertEqual(len(got), 11, text)             # two jitter levels held: spread off, and two stimuli each with its control; the step limit
         self.assertEqual(len([1 for m, n in self.check.LINES if n == "3b" and m == "report"]), 6, text)      # the paper's jitter, and the rotator's line
 
     def test_3b_runs_every_seed_at_every_level_and_holds_two_of_the_three_levels(self):
@@ -507,7 +783,8 @@ class OwnChecks(unittest.TestCase):
         off_line, sys_line, worst_line = self.lines_3b()
         # one sample in a million: the spike stands over the line whatever the repeating part is doing under it
         got, text = self.follow_3b(0.2 * off_line, 0.5 * sys_line, spike=worst_line + 0.6 * sys_line)
-        self.assertEqual(got.count("FAIL"), 4, text)
+        fails = [l for l in text.splitlines() if l.startswith("FAIL") and "the code's step limit" not in l]
+        self.assertEqual(len(fails), 4, text)          # (a spike of one sample in the phase is also a move past the step limit)
         self.assertIn("repeating error at most %.4f UI peak" % (0.5 * sys_line), text)
 
     def test_3b_fails_its_control_when_the_error_does_not_fall_with_the_spread_off(self):
@@ -571,7 +848,8 @@ class OwnChecks(unittest.TestCase):
             def error(cfg, x):
                 ppm = (x[-1] - x[0]) / (x.size - 1) * 1e6
                 return at_small if abs(ppm - c["must_hold_ppm"]) < 1 else at_large
-            return self.marks(self.check.check_3c, "3c", Reported(error), self.auth, self.lines, self.targets)[1 if text else 0]
+            got = self.marks(self.check.check_3c, "3c", Reported(error), self.auth, self.lines, self.targets)
+            return got[1] if text else got[0][:2]          # the two lock lines (the step line is tested below)
         self.assertEqual(errors(0.5 * held, 50.0), ["PASS", "PASS"])
         self.assertEqual(errors(1.5 * held, 50.0), ["FAIL", "PASS"])
         self.assertEqual(errors(0.5 * held, 0.5 * held), ["PASS", "FAIL"])
@@ -581,6 +859,214 @@ class OwnChecks(unittest.TestCase):
         self.assertEqual(errors(0.5 * held, between), ["PASS", "FAIL"])
         self.assertIn("it must lose lock, and it does neither", errors(0.5 * held, between, text=True))
         self.assertEqual(errors(0.5 * held, 1.01 * lost), ["PASS", "PASS"])
+
+    # --- added 2026-12-10 (GM3): each a break of check.py that the tests above let through
+
+    def recorded(self, fn, *args):
+        """Run a check with a model that follows perfectly and records what it was given."""
+        seen = []
+
+        class Record(object):
+            def run(inner, config, x, seed):
+                seen.append((dict(config), x.copy(), seed))
+                return x.copy(), np.zeros(x.size)
+        self.marks(fn, "-", Record(), *args)
+        return seen
+
+    def test_3a_counts_only_the_second_half_of_the_run(self):
+        def error(cfg, x):
+            e = np.full(x.size, self.closed_form(cfg))
+            e[:x.size // 4] *= 10.0                        # the loop settling from the gate's own start
+            return e
+        got, text = self.marks(self.check.check_3a, "3a", Reported(error), self.auth, self.lines)
+        self.assertEqual(got, ["PASS"] * 3, text)
+
+    def test_3a_drives_the_ramp_and_the_linear_loop_the_authority_names(self):
+        auth = copy.deepcopy(self.auth)
+        auth["gate_choices"]["ramp_ppm_per_us"] = 50.0
+        loop = auth["paper_loop"]
+        seen = self.recorded(self.check.check_3a, auth, self.lines)
+        self.assertEqual(len(seen), 3)
+        a_ui = 50.0 * loop["ui_ps"] * 1e-12           # ppm per microsecond, as UI per UI per UI
+        for (cfg, x, seed), st in zip(seen, loop["settings"]):
+            self.assertEqual(cfg, dict(loop["config"], freq_gain=st["freq_gain"], freq_limit_steps_per_word=None,
+                                       detector=loop["linear"]["detector"], decimation=loop["linear"]["decimation"]))
+            self.assertEqual((x.size, seed), (auth["gate_choices"]["check_3a"]["ui_a_run"], auth["gate_choices"]["check_3a"]["seed"]))
+            self.assertEqual(x[0], 0.0)
+            np.testing.assert_allclose(np.diff(x[:1000], 2), a_ui, rtol=1e-6)
+
+    def test_3b_counts_only_after_the_periods_it_skips(self):
+        off_line, sys_line, worst_line = self.lines_3b()
+        start = int(self.auth["gate_choices"]["check_3b"]["skip_periods"] / (self.targets["spread"]["rate_khz"][1] * 1e3 * 200e-12)) - 10
+
+        def error(cfg, x, seed):
+            if np.ptp(x) == 0:
+                e = 0.25 * off_line * np.where(np.arange(x.size) % 2, 1.0, -1.0)
+            else:
+                rate = np.gradient(x)
+                e = 0.8 * sys_line * rate / np.abs(rate).max()
+            e = e.copy()
+            e[:start] += 0.3 * (1.0 - np.arange(start) / float(start))     # the start, inside the periods skipped, dying away slowly
+            return e
+        auth = copy.deepcopy(self.auth)
+        auth["gate_choices"]["check_3b"]["seeds"] = auth["gate_choices"]["check_3b"]["seeds"][:2]
+        got, text = self.marks(self.check.check_3b, "3b", ReportedBySeed(error), auth, self.lines, self.targets, dict(self.setting), self.widths)
+        self.assertEqual(set(got), {"PASS"}, text)
+
+    def test_3b_drives_the_spread_the_still_phase_and_the_density_the_files_name(self):
+        auth = copy.deepcopy(self.auth)
+        auth["gate_choices"]["transition_density"] = 0.7
+        auth["gate_choices"]["check_3b"].update(still_phase_steps=0.4, ui_a_run=700000, seeds=[5, 6])
+        seen = self.recorded(self.check.check_3b, auth, self.lines, self.targets, dict(self.setting), self.widths)
+        sp = self.targets["spread"]
+        S = self.setting["dpc_steps_per_ui"]
+        ui_s = 1e-9 / self.targets["rates"]["5g0"]["line_rate_gbps"]
+        levels = self.levels_3b()
+        self.assertEqual(len(seen), 3 * 3 * 2)
+        want_cfg = dict(self.setting, transition_density=0.7)
+        del want_cfg["about"]
+        for i, (cfg, x, seed) in enumerate(seen):
+            level, kind = levels[i // 6], (i % 6) // 2
+            self.assertEqual(cfg, dict(want_cfg, random_jitter_ui_rms=cfg["random_jitter_ui_rms"]))
+            self.assertAlmostEqual(cfg["random_jitter_ui_rms"], level, delta=1e-12)
+            self.assertEqual((x.size, seed), (700000, [5, 6][i % 2]))
+            if kind == 0:
+                np.testing.assert_array_equal(x, np.full(x.size, 0.4 / S))
+                continue
+            f = np.diff(x) * 1e6                                  # the offset at each UI, in ppm
+            rate = sp["rate_khz"][1 if kind == 1 else 0] * 1e3
+            per = 1.0 / (rate * ui_s)
+            self.assertAlmostEqual(float(f.min()), -sp["depth_ppm"], delta=1e-3 * sp["depth_ppm"])
+            self.assertGreater(float(f.max()), -1e-3 * sp["depth_ppm"])
+            self.assertAlmostEqual(float(f[int(per / 2)]), -sp["depth_ppm"], delta=0.01 * sp["depth_ppm"])
+            self.assertAlmostEqual(float(f[int(per) + 2]), 0.0, delta=0.01 * sp["depth_ppm"])
+            steepest = float(np.abs(np.diff(f)).max()) / (ui_s * 1e6)          # ppm per microsecond
+            if kind == 1:
+                self.assertAlmostEqual(steepest, sp["max_slope_ppm_per_us"], delta=0.01 * sp["max_slope_ppm_per_us"])
+            else:
+                self.assertAlmostEqual(float(f[int(per / 4)]), -0.5 * sp["depth_ppm"], delta=0.01 * sp["depth_ppm"])
+                self.assertAlmostEqual(steepest, sp["depth_ppm"] / (0.5 * per * ui_s * 1e6), delta=0.01 * steepest)
+
+    # --- the step limit (added 2026-12-10: README, "changes made after results were seen")
+
+    def step_3b(self, jump, where, setting=None):
+        """Every line of 3b met; at the paper's jitter, in the runs named ('off' or 'on'), the phase climbs by
+        `jump` rotator steps in four equal moves one UI apart, holds for 100 UI, and comes down the same way."""
+        off_line, sys_line, worst_line = self.lines_3b()
+        paper = self.levels_3b()[2]
+        S = self.setting["dpc_steps_per_ui"]
+
+        def error(cfg, x, seed):
+            off = np.ptp(x) == 0
+            if off:
+                e = 0.5 * off_line * np.where(np.arange(x.size) % 2, 1.0, -1.0)
+            else:
+                rate = np.gradient(x)
+                e = 0.8 * sys_line * rate / np.abs(rate).max()
+            if abs(cfg["random_jitter_ui_rms"] - paper) < 1e-12 and (off if where == "off" else not off):
+                stair = np.zeros(x.size)
+                i0 = x.size // 2
+                for q in range(4):
+                    stair[i0 + q:] += jump / 4.0 / S
+                    stair[i0 + 100 + q:] -= jump / 4.0 / S
+                e = e - stair                              # the phase is x - e: it climbs by the stair
+            return e
+        auth = copy.deepcopy(self.auth)
+        auth["gate_choices"]["check_3b"]["seeds"] = auth["gate_choices"]["check_3b"]["seeds"][:2]      # two seeds: these tests are about the step line
+        got, text = self.marks(self.check.check_3b, "3b", ReportedBySeed(error), auth, self.lines, self.targets,
+                               dict(setting or self.setting), self.widths)
+        return got, text
+
+    def test_3b_holds_the_step_limit_at_every_level_of_jitter_and_only_there(self):
+        limit = self.setting["max_steps_per_update"]
+        got, text = self.step_3b(limit, "off")
+        self.assertEqual(set(got), {"PASS"}, text)
+        self.assertIn("the recovered phase moved at most %.6f steps of 1/64 UI in the 18 runs of this check, at all 3 levels of jitter" % limit, text)
+        got, text = self.step_3b(limit + 0.5, "off")
+        fails = [l for l in text.splitlines() if l.startswith("FAIL")]
+        self.assertEqual(len(fails), 1, text)
+        self.assertIn("the code's step limit", fails[0])
+
+    def test_3b_holds_the_step_limit_over_an_update_and_not_only_from_one_bit_time_to_the_next(self):
+        # four moves of 0.625 steps one UI apart: none is over the limit of 2, together they are 2.5 inside one update
+        got, text = self.step_3b(2.5, "off")
+        self.assertIn("FAIL", got, text)
+
+    def test_3b_holds_the_step_limit_in_the_runs_with_the_spread_on(self):
+        got, text = self.step_3b(3.0, "on")
+        fails = [l for l in text.splitlines() if l.startswith("FAIL")]
+        self.assertEqual(len(fails), 1, text)
+        self.assertIn("the code's step limit", fails[0])
+
+    def test_3b_gives_the_arithmetic_a_millionth_of_a_step_and_no_more(self):
+        limit = self.setting["max_steps_per_update"]
+        self.assertEqual(self.auth["gate_choices"]["step_limit_slack_steps"], 1e-6)
+        self.assertEqual(set(self.step_3b(limit + 2e-7, "off")[0]), {"PASS"})
+        self.assertIn("FAIL", self.step_3b(limit + 1e-3, "off")[0])
+
+    def test_3b_holds_no_step_limit_where_the_setting_gives_none(self):
+        got, text = self.step_3b(2.5, "off", setting=dict(self.setting, max_steps_per_update=None))
+        self.assertEqual(set(got), {"PASS"}, text)
+        self.assertIn("max_steps_per_update is null), so none is held", text)
+
+    def test_steps_moved_reads_any_span_of_one_update_wherever_the_updates_fall(self):
+        S = 64.0
+        for at in (0, 1, 3):                    # updates every 4 UI, starting at three different places
+            code = np.zeros(400)
+            for u in range(at, 400, 4):
+                code[u:] += 2 if u % 8 == at % 8 else -1
+            self.assertAlmostEqual(self.check.steps_moved(code / S, 4, S), 2.0, delta=1e-12)
+        every_ui = np.arange(400) / S             # one step at every bit time: four in one update of 4 UI
+        self.assertAlmostEqual(self.check.steps_moved(every_ui, 4, S), 4.0, delta=1e-9)
+
+    def three_c(self, at_small, at_large):
+        """3c with the phase given: at_small(x) and at_large(x) are the recovered phase at each offset."""
+        c = self.lines["control_step_per_word"]
+
+        def error(cfg, x):
+            ppm = (x[-1] - x[0]) / (x.size - 1) * 1e6
+            return x - (at_small(x) if abs(ppm - c["must_hold_ppm"]) < 1 else at_large(x))
+        return self.marks(self.check.check_3c, "3c", Reported(error), self.auth, self.lines, self.targets)
+
+    def test_3c_holds_the_loop_to_its_one_step_a_word(self):
+        still = lambda x: np.zeros(x.size)
+        got, text = self.three_c(lambda x: x.copy(), still)
+        self.assertEqual(got, ["PASS", "PASS", "PASS"], text)
+        self.assertIn("over any 20 UI (one update) the recovered phase moved at most 0.640000 steps", text)
+        # a loop that holds 5000 ppm has moved 6.4 steps a word: it fails the control and the step limit
+        got, text = self.three_c(lambda x: x.copy(), lambda x: x.copy())
+        self.assertEqual(got, ["PASS", "FAIL", "FAIL"], text)
+
+        def stair(x):
+            y, i0 = x.copy(), x.size // 2
+            for q in range(4):
+                y[i0 + 5 * q:] += 0.3 / 64          # four moves 5 UI apart inside one word: 1.2 steps with the offset's 0.64
+                y[i0 + 400 + 5 * q:] -= 0.3 / 64
+            return y
+        got, text = self.three_c(stair, still)
+        self.assertEqual(got, ["PASS", "PASS", "FAIL"], text)
+
+    def test_3c_counts_only_the_second_half_of_the_run(self):
+        def start(x):
+            y = x.copy()
+            y[:x.size // 4] += 1.0
+            return y
+        got, text = self.three_c(start, lambda x: np.zeros(x.size))
+        self.assertEqual(got[:2], ["PASS", "PASS"], text)
+
+    def test_3c_drives_the_loop_the_lines_and_the_authority_name(self):
+        auth = copy.deepcopy(self.auth)
+        auth["gate_choices"]["transition_density"] = 0.7
+        c, own = self.lines["control_step_per_word"], auth["gate_choices"]["control_loop"]
+        seen = self.recorded(self.check.check_3c, auth, self.lines, self.targets)
+        want = {"word_ui": c["word_ui"], "update_ui": c["word_ui"], "latency_words": own["latency_words"], "dpc_steps_per_ui": 1.0 / c["step_ui"],
+                "phase_gain": own["phase_gain"], "freq_gain": own["freq_gain"], "freq_limit_steps_per_word": None, "max_steps_per_update": 1,
+                "detector": {"kind": "bang-bang"}, "decimation": {"kind": "boxcar"},
+                "random_jitter_ui_rms": auth["paper_loop"]["config"]["random_jitter_ui_rms"], "transition_density": 0.7}
+        self.assertEqual([s[0] for s in seen], [want, want])
+        for (cfg, x, seed), ppm in zip(seen, (c["must_hold_ppm"], c["must_lose_ppm"])):
+            self.assertEqual((x.size, seed), (auth["gate_choices"]["check_3c"]["ui_a_run"], auth["gate_choices"]["check_3c"]["seed"]))
+            np.testing.assert_allclose(x, ppm * 1e-6 * np.arange(x.size))
 
 
 class ReadmeAndAuthority(unittest.TestCase):
@@ -632,6 +1118,111 @@ class ReadmeAndAuthority(unittest.TestCase):
         self.assertEqual(auth["gate_choices"]["check_3a"]["settings"], [s["name"] for s in auth["paper_loop"]["settings"]])
         with io.open(os.path.join(GATE, "README.md"), encoding="utf-8") as f:
             self.assertIn("at each of the paper's three settings", f.read())
+
+
+class TheVerdict(unittest.TestCase):
+    """How judge() turns the lines into a verdict, and how main() orders its reading, closing and starting.
+    Added 2026-12-10 (GM3): each a break of check.py that the tests before let through."""
+
+    def setUp(self):
+        self.check = load_check()
+        self.auth = read(os.path.join(GATE, "authority.json"))
+        self.targets = read(os.path.join(ROOT, "spec", "targets.json"))
+
+    def judge(self, marks, only=None):
+        check = self.check
+        for name in ("1a", "1b", "1c", "2", "3a", "3b", "3c"):
+            def fake(*args, name=name):
+                for m in marks.get(name, ["PASS"]):
+                    check.say(m, name, "made up")
+            setattr(check, "check_" + name, fake)
+
+        class Mod(object):
+            def close(inner):
+                pass
+
+        class Fake(object):
+            mod, ui_run = Mod(), 0
+        check.LINES[:] = []
+        out = io.StringIO()
+        keep, sys.stdout = sys.stdout, out
+        try:
+            code = check.judge(Fake(), only or check.ORDER, self.auth, {}, self.targets, [], "x", {}, [])
+        finally:
+            sys.stdout = keep
+        return code, out.getvalue().splitlines()
+
+    def test_every_line_passed_is_a_pass(self):
+        code, lines = self.judge({})
+        self.assertEqual((code, lines[-1]), (0, "GATE M: PASSED"))
+        self.assertIn("        7 passed, 0 failed, 0 with no pass", "\n".join(lines))
+
+    def test_one_failure_or_one_point_with_no_pass_is_not_a_pass(self):
+        for marks in ({"3c": ["PASS", "FAIL"]}, {"1b": ["PASS", "NO PASS"]}):
+            code, lines = self.judge(marks)
+            self.assertEqual((code, lines[-1]), (1, "GATE M: NOT PASSED"), marks)
+
+    def test_a_report_is_no_pass_and_no_failure(self):
+        code, lines = self.judge({"2": ["report", "PASS"]})
+        self.assertEqual((code, lines[-1]), (0, "GATE M: PASSED"))
+
+    def test_a_part_run_is_given_no_pass(self):
+        code, lines = self.judge({}, only=["2", "3b"])
+        self.assertEqual((code, lines[-1]), (1, "GATE M: part run (2,3b), no pass given"))
+
+    def test_everything_is_read_and_the_process_closed_before_the_model_exists(self):
+        check, events = self.check, []
+        real = check.read_json
+
+        def read_json(path):
+            events.append("read " + os.path.basename(path))
+            return real(path)
+
+        class Child(object):
+            def __init__(inner, path):
+                events.append("model")
+
+            def simulate(inner, config, x, seed):
+                return {"phase_out_ui": np.zeros(len(x)), "freq_ppm": np.zeros(len(x))}
+
+            def close(inner):
+                pass
+        check.read_json, check.Child = read_json, Child
+        check.keep_out = lambda: events.append("closed")
+        out = io.StringIO()
+        keep, sys.stdout = sys.stdout, out
+        try:
+            check.main(["--model", os.path.join(GATE, "stubs", "pass_loop.py"), "--setting", os.path.join(GATE, "stubs", "pass_setting.json"), "--only", "3c"])
+        finally:
+            sys.stdout = keep
+        self.assertEqual(events[-2:], ["closed", "model"], events)
+        reads = sorted(e for e in events if e.startswith("read "))
+        want = ["read " + n for n in ["authority.json", "interface.json", "pass_setting.json", "targets.json"] + self.auth["jitter_tolerance"]["readings"]]
+        self.assertEqual(reads, sorted(want), events)
+
+    def test_a_model_that_breaks_the_contract_stops_the_gate(self):
+        n = 10
+
+        def model(out):
+            class Mod(object):
+                def simulate(inner, config, x, seed):
+                    return out
+            return self.check.Model(Mod())
+        good = np.zeros(n)
+        for out, words in (({"phase_out_ui": good}, "has no 'freq_ppm'"),
+                           ({"phase_out_ui": np.zeros(n - 1), "freq_ppm": good}, "has (9,) entries for (10,) UI"),
+                           ({"phase_out_ui": good, "freq_ppm": np.full(n, np.nan)}, "is not finite everywhere")):
+            with self.assertRaises(SystemExit) as stop:
+                model(out).run({}, np.zeros(n), 1)
+            self.assertIn(words, str(stop.exception.code))
+
+    def test_every_line_the_gate_prints_goes_through_say(self):
+        with io.open(os.path.join(GATE, "check.py"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(text.count("print("), 1, "check.py prints somewhere other than say()")
+        body = text[text.index("def say("):text.index("def read_json(")]
+        self.assertIn("    print(shown(line))", body)
+        self.assertNotIn("sys.stdout.write", text)
 
 
 NO_LOOP = ("import numpy as np\n"
@@ -738,6 +1329,12 @@ class TheModelIsKeptApart(unittest.TestCase):
             code, lines, _ = self.gate(source)
             self.assertNotEqual(code, 0, way)
             self.assertFalse(any(l.startswith("GATE M:") for l in lines), (way, lines))
+
+    def test_a_model_that_raises_stops_the_gate_in_the_gates_words(self):
+        # added 2026-12-10 (GM3): the stop must be the gate's own, naming the model's error, and not some later failure
+        code, lines, _ = self.gate("def simulate(config, phase_in_ui, seed):\n    raise ValueError('no')\n")
+        self.assertNotEqual(code, 0)
+        self.assertEqual(lines[-1], "the model raised ValueError: no", lines)
 
     def test_a_line_break_in_a_models_error_does_not_start_a_line(self):
         """The text of an error is the model's too. Measured on 2026-12-10, before it was escaped: a model that
