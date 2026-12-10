@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The gate of parcel A: the process profile.
 
-    python -I env/run -- python3 -I tools/profile/gate/check.py                 the parcel's tool, its committed profiles
-    python -I env/run -- python3 -I tools/profile/gate/check.py --tool DIR --profiles DIR
-    python -I env/run -- python3 -I tools/profile/gate/check.py --only 1d,2     some checks only (no verdict is given for a part run)
+    python -I env/run -- python3 -I -B tools/profile/gate/check.py                 the parcel's tool, its committed profiles
+    python -I env/run -- python3 -I -B tools/profile/gate/check.py --tool DIR --profiles DIR
+    python -I env/run -- python3 -I -B tools/profile/gate/check.py --only 1d,2     some checks only (no verdict is given for a part run)
 
 It runs inside the pinned image (kit files, ngspice). tools/profile/gate/README.md states what the parcel must
 provide and what each check does. Pass lines are read from spec/targets.json (pass_lines.A); the hand worksheet,
@@ -87,6 +87,23 @@ def read_json(path):
 def pct(got, want):
     """Signed difference of got from want, in percent of want."""
     return 100.0 * (got - want) / abs(want)
+
+
+def finite(v):
+    """A number that is not NaN, inf or -inf (a bool is not a number here)."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def within(d, bound):
+    """True only for a finite d whose size is at most a finite bound. Every comparison of a figure with a line or a bound
+    in the gate is written with this or with apart(): a figure that is NaN, inf or -inf is never within and never apart,
+    so it fails by construction, whichever way round a comparison is put."""
+    return finite(d) and finite(bound) and abs(d) <= bound
+
+
+def apart(d, bound):
+    """True only for a finite d whose size is more than a finite bound: NaN, inf and -inf are never apart."""
+    return finite(d) and finite(bound) and abs(d) > bound
 
 
 PASS_KEYS = ("lookup_within_percent", "spice_within_percent", "spice_against_by_kit", "chain_within_percent", "spice_report_only", "rests_on")
@@ -405,9 +422,9 @@ def re_add(r):
     top = h["f00"] + u * (h["f01"] - h["f00"])
     bot = h["f10"] + u * (h["f11"] - h["f10"])
     res = (top + t * (bot - top)) * 1000.0
-    if abs(res - r["expected_ps"]) > 1e-6 * abs(res):
+    if not within(res - r["expected_ps"], 1e-6 * abs(res)):
         bad.append("re-added %.9g ps, the worksheet says %.9g ps" % (res, r["expected_ps"]))
-    if abs(x * 1000.0 - r["input_transition_ps"]) > 1e-6 or abs(y * 1000.0 - r["load_ff"]) > 1e-6:
+    if not (within(x * 1000.0 - r["input_transition_ps"], 1e-6) and within(y * 1000.0 - r["load_ff"], 1e-6)):
         bad.append("the point in ps and fF is not the point in ns and pF")
     return res, bad
 
@@ -447,7 +464,7 @@ def check_1a(kits, auth, cache):
             heads = " ".join(q["text"] for q in c["header_quote"])
             nv = re.search(r"nom_voltage\s*:\s*([-0-9.eE+]+)", heads)
             nt = re.search(r"nom_temperature\s*:\s*([-0-9.eE+]+)", heads)
-            if not nv or abs(float(nv.group(1)) - c["supply_v"]) > 1e-9 or not nt or abs(float(nt.group(1)) - c["temperature_c"]) > 1e-9:
+            if not nv or not within(float(nv.group(1)) - c["supply_v"], 1e-9) or not nt or not within(float(nt.group(1)) - c["temperature_c"], 1e-9):
                 bad.append("%s: the file's own header does not say %g V and %g C" % (cname, c["supply_v"], c["temperature_c"]))
             if not re.search(r"time_unit\s*:\s*\"?1ns", heads) or not re.search(r"capacitive_load_unit\s*\(\s*1(\.0*)?\s*,\s*\"?pf", heads):
                 bad.append("%s: the file's units are not ns and pF" % cname)
@@ -497,13 +514,13 @@ def check_1b(kits, auth):
             worst = max(worst, abs(res - r["expected_ps"]) / abs(res))
         fo = k.a["hand_fo4_slow"]
         h1, h2 = k.hand("H1")["expected_ps"], k.hand("H2")["expected_ps"]
-        if abs(0.5 * (h1 + h2) - fo["delay_ps"]) > 1e-6 * fo["delay_ps"]:
+        if not within(0.5 * (h1 + h2) - fo["delay_ps"], 1e-6 * fo["delay_ps"]):
             bad.append("the slow corner's gate delay is not the mean of H1 and H2")
-        if abs(4 * k.a["pin_capacitance"]["value_pf"] - fo["load_pf"]) > 1e-9:
+        if not within(4 * k.a["pin_capacitance"]["value_pf"] - fo["load_pf"], 1e-9):
             bad.append("the load is not four input capacitances")
         for hid, key in (("H3", "rise_slew_ps"), ("H4", "fall_slew_ps")):
             got, want = k.hand(hid)["expected_ps"], fo[key]
-            if abs(got - want) > 2e-5 * want:
+            if not within(got - want, 2e-5 * want):
                 bad.append("%s does not close the fixed point (%.6f against %.6f ps)" % (hid, got, want))
         if bad:
             say("FAIL", "1b", "%s: the worksheet does not add up: %s" % (k.id, "; ".join(bad[:3])))
@@ -516,15 +533,16 @@ def check_1c(kits, line):
     """The gate's own reader agrees with the hand worksheet, so it can be trusted at the other corners."""
     for k in kits:
         lib = libref.Lib(k.path("slow"))
-        worst, where = 0.0, ""
+        worst, where, ds = 0.0, "", []
         for r in k.a["hand_lookups"]:
             got = 1000.0 * lib.lookup_ns(r["cell"], r["output_pin"], r["related_pin"], r["table"], r["input_transition_ps"] / 1000.0, r["load_ff"] / 1000.0)
             d = abs(pct(got, r["expected_ps"]))
-            if d > worst:
+            ds.append(d)
+            if finite(worst) and (not finite(d) or d > worst):     # a figure that is not a number is the worst there is
                 worst, where = d, r["id"]
         fo = lib.fixed_point_fo4(k.inv["cell"], k.inv["input_pin"], k.inv["output_pin"])
         dd = pct(fo[0], k.a["hand_fo4_slow"]["delay_ps"])
-        ok = worst <= line and abs(dd) <= line
+        ok = all(within(d, line) for d in ds) and within(dd, line)
         say("PASS" if ok else "FAIL", "1c", "%s: the gate's own reader against the hand worksheet: 7 lookups, worst %.5f percent (%s); gate delay %.5f ps against the hand's %.5f (%+.5f percent); line %g percent"
             % (k.id, worst, where, fo[0], k.a["hand_fo4_slow"]["delay_ps"], dd, line))
 
@@ -539,7 +557,7 @@ def check_1d(kits, tool, line):
                 say("FAIL", "1d", "%s %s: the tool raised %s: %s" % (k.id, r["id"], type(exc).__name__, str(exc)[:120]))
                 continue
             d = pct(got, r["expected_ps"])
-            say("PASS" if abs(d) <= line else "FAIL", "1d", "%s %s %s %s %s at %.6g ps, %.6g fF: tool %.6g ps, hand %.6g ps (%+.4f percent, line %g)"
+            say("PASS" if within(d, line) else "FAIL", "1d", "%s %s %s %s %s at %.6g ps, %.6g fF: tool %.6g ps, hand %.6g ps (%+.4f percent, line %g)"
                 % (k.id, r["id"], r["cell"].split("__")[-1], r["related_pin"], r["table"], r["input_transition_ps"], r["load_ff"], got, r["expected_ps"], d, line))
         pc = k.a["pin_capacitance"]
         try:
@@ -549,7 +567,7 @@ def check_1d(kits, tool, line):
             continue
         want = pc["value_pf"] * 1000.0
         d = pct(got, want)
-        say("PASS" if abs(d) <= line else "FAIL", "1d", "%s pin capacitance of %s %s: tool %.6g fF, file %.6g fF (%+.4f percent, line %g)"
+        say("PASS" if within(d, line) else "FAIL", "1d", "%s pin capacitance of %s %s: tool %.6g fF, file %.6g fF (%+.4f percent, line %g)"
             % (k.id, k.inv["cell"].split("__")[-1], k.inv["input_pin"], got, want, d, line))
         # a pin that tells: the two inputs of the two-input cell differ in the file (by 0.5 to 7 percent), so a tool that
         # answers for the cell, or for the first pin, or for any pin, is seen on the second
@@ -561,7 +579,7 @@ def check_1d(kits, tool, line):
                 continue
             want = x["value_pf"] * 1000.0
             d = pct(got, want)
-            say("PASS" if abs(d) <= line else "FAIL", "1d", "%s pin capacitance of %s %s: tool %.6g fF, file %.6g fF (%+.4f percent, line %g)"
+            say("PASS" if within(d, line) else "FAIL", "1d", "%s pin capacitance of %s %s: tool %.6g fF, file %.6g fF (%+.4f percent, line %g)"
                 % (k.id, k.nand["cell"].split("__")[-1], x["pin"], got, want, d, line))
 
 
@@ -579,7 +597,7 @@ def refusal_misses(msg, cell, table, axis, value, end):
         if token not in msg:
             miss.append(what)
     for what, want in (("the value asked for", value), ("the end of the axis it passed", end)):
-        if not any(abs(n - want) <= 1e-4 * abs(want) for n in nums):
+        if not any(within(n - want, 1e-4 * abs(want)) for n in nums):
             miss.append(what)
     for other in AXES:
         if other != axis and other in msg:
@@ -604,7 +622,7 @@ def case_faults(k):
             continue
         lo, hi = ends[c["axis"]]
         limit = hi if c["side"] == "above" else lo
-        if abs(c["limit_ps_or_ff"] - limit) > 1e-9 * abs(limit):
+        if not within(c["limit_ps_or_ff"] - limit, 1e-9 * abs(limit)):
             bad.append("%s says the axis ends at %g, the quoted index says %g" % (c["id"], c["limit_ps_or_ff"], limit))
         slew, load = c["input_transition_ps"], c["load_ff"]
         value, other = (slew, load) if c["axis"] == AXES[0] else (load, slew)
@@ -615,7 +633,7 @@ def case_faults(k):
         past = ratio > 1.0 if c["side"] == "above" else ratio < 1.0
         if not past:
             bad.append("%s: %g is not %s %g" % (c["id"], value, c["side"], limit))
-        elif c["beyond"] == "near" and abs(ratio - 1.0) > NEAR_RATIO:
+        elif c["beyond"] == "near" and not within(ratio - 1.0, NEAR_RATIO):
             bad.append("%s: %g is not just beyond %g" % (c["id"], value, limit))
         elif c["beyond"] == "far" and not (ratio >= 1.4 or ratio <= 0.6):
             bad.append("%s: %g is not far beyond %g" % (c["id"], value, limit))
@@ -687,14 +705,14 @@ def check_3a(kits, tool, line, work):
                 got = k.call(tool, r, out)
                 d = pct(got, 2.0 * r["expected_ps"])
                 msgs.append("%s %.6g ps (twice the hand's %.6g: %+.4f%%)" % (r["id"], got, 2.0 * r["expected_ps"], d))
-                if abs(d) > line:
+                if not within(d, line):
                     bad.append("%s did not double" % r["id"])
             for hid in ("H2", "H5", "H3"):
                 r = k.hand(hid)
                 got = k.call(tool, r, out)
                 d = pct(got, r["expected_ps"])
                 msgs.append("%s unchanged %+.4f%%" % (hid, d))
-                if abs(d) > line:
+                if not within(d, line):
                     bad.append("%s changed although its table was not touched" % hid)
         except Exception as exc:
             bad.append("the tool raised %s: %s" % (type(exc).__name__, str(exc)[:100]))
@@ -720,14 +738,14 @@ def check_3b(kits, tool, line, work):
             naive *= 1000.0
             dn = pct(naive, h7["expected_ps"])
             how = "would get %.6g ps at H7, %+.1f%% off" % (naive, dn)
-            if abs(dn) < 1.0:
+            if not apart(dn, 1.0):
                 bad.append("the control does not discriminate: a reader in file order gets %.6g ps, within 1 percent of the right %.6g" % (naive, h7["expected_ps"]))
         try:
             for r in (h1, h7):
                 got = k.call(tool, r, out)
                 d = pct(got, r["expected_ps"])
                 msgs.append("%s %.6g ps (hand %.6g: %+.4f%%)" % (r["id"], got, r["expected_ps"], d))
-                if abs(d) > line:
+                if not within(d, line):
                     bad.append("%s reads wrong with the axes exchanged" % r["id"])
         except Exception as exc:
             bad.append("the tool raised %s: %s" % (type(exc).__name__, str(exc)[:100]))
@@ -804,7 +822,7 @@ def check_4b(kits, loaded, line):
                     bad.append("corner %s %s is %r, the contract says %r" % (cname, key, got[key], c[key]))
         try:
             core = prof.supply("core_v").value()
-            if abs(core - k.a["corners"]["typical"]["supply_v"]) > 1e-9:
+            if not within(core - k.a["corners"]["typical"]["supply_v"], 1e-9):
                 bad.append("core_v is %g V, the typical corner's supply is %g V" % (core, k.a["corners"]["typical"]["supply_v"]))
         except Exception as exc:
             bad.append("core_v: %s" % str(exc)[:80])
@@ -824,7 +842,7 @@ def check_4b(kits, loaded, line):
         else:
             cap = ref.get("input_cap_ff")
             want = k.a["pin_capacitance"]["value_pf"] * 1000.0
-            if not cap or "value" not in cap or abs(pct(cap["value"], want)) > line or cap.get("unit") != "fF" or cap.get("corner") != "slow":
+            if not cap or "value" not in cap or not finite(cap["value"]) or not within(pct(cap["value"], want), line) or cap.get("unit") != "fF" or cap.get("corner") != "slow":
                 bad.append("reference_inverter.input_cap_ff is not the slow file's %.6g fF as a value in fF with corner 'slow'" % want)
         for cname in ("slow", "typical", "fast"):
             q = d["gate_delay_ps"].get(cname)
@@ -879,12 +897,12 @@ def check_5(kits, loaded, line):
                 refs[key] = libref.Lib(k.path(cname)).fixed_point_fo4(k.inv["cell"], k.inv["input_pin"], k.inv["output_pin"])
             ref = refs[key]
             d1 = pct(got, ref[0])
-            ok = abs(d1) <= line
+            ok = within(d1, line)
             text = "%s %s: profile %.5g ps; the gate's reader %.5g ps (%+.4f percent; steady slews %.4g rise, %.4g fall ps; load %.5g fF)" % (k.id, cname, got, ref[0], d1, ref[1], ref[2], ref[3])
             if cname == "slow":
                 hand = k.a["hand_fo4_slow"]["delay_ps"]
                 d2 = pct(got, hand)
-                ok = ok and abs(d2) <= line
+                ok = ok and within(d2, line)
                 text += "; the hand's %.5g ps (%+.4f percent)" % (hand, d2)
             say("PASS" if ok else "FAIL", "5", text + "; line %g percent" % line)
 
@@ -926,7 +944,7 @@ def check_6(kits, loaded, lines, tag, report_only, chain_line=None):
             if line is None:
                 say("report", "6", what + "; no line: %s)" % report_only[k.id])
             else:
-                ok = abs(off) <= line
+                ok = within(off, line)
                 say("PASS" if ok else "FAIL", "6", what + ", line %g)" % line)
             say("report", "6", "%s %s: the chain's rising stage %.5g ps, falling stage %.5g ps; the stages read are 5 and 6 of nine, each stage's three copies driving three more; stages 3, 4 and 7 differ from them by at most %.2f percent"
                 % (k.id, cname, r["rise_ps"], r["fall_ps"], r["settled_pct"]))
@@ -965,7 +983,7 @@ def check_6_chain_delay(k, prof, cname, chain_ps, line):
         say("FAIL", "6", "%s %s chain_delay_ps: %s" % (k.id, cname, parcel_text(str(exc).replace("\n", " "))))
         return
     off = pct(got, chain_ps)
-    say("PASS" if abs(off) <= line else "FAIL", "6", "%s %s: the profile's chain_delay_ps %.5g ps against the gate's chain %.5g ps (%+.3f percent, line %g)"
+    say("PASS" if within(off, line) else "FAIL", "6", "%s %s: the profile's chain_delay_ps %.5g ps against the gate's chain %.5g ps (%+.3f percent, line %g)"
         % (k.id, cname, got, chain_ps, off, line))
 
 
@@ -985,18 +1003,20 @@ def grid_rules(auth):
         if not isinstance(e, dict) or "value" not in e or not e.get("reason") or not e.get("decided_by"):
             raise ValueError("authority.json grid_points.%s is not a value with its reason and who decided it" % key)
         out[key] = e["value"]
-    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-    if not (isinstance(out["at_least_counted"], int) and not isinstance(out["at_least_counted"], bool) and 1 <= out["at_least_counted"] <= 8):
-        raise ValueError("authority.json grid_points.at_least_counted is not a whole number from 1 to 8")
-    if not (num(out["tune_within_percent"]) and out["tune_within_percent"] > 0):
-        raise ValueError("authority.json grid_points.tune_within_percent is not a number above 0")
-    if not (num(out["self_check_margin"]) and out["self_check_margin"] > 0):
-        raise ValueError("authority.json grid_points.self_check_margin is not a number above 0")
-    if not (isinstance(out["rounds"], int) and not isinstance(out["rounds"], bool) and 0 <= out["rounds"] <= 50):
-        raise ValueError("authority.json grid_points.rounds is not a whole number from 0 to 50")
+    # what each value takes (README, The gate's own lines): a value outside is refused by name, before anything runs
+    whole = lambda v: isinstance(v, int) and not isinstance(v, bool)
+    if not (whole(out["at_least_counted"]) and 4 <= out["at_least_counted"] <= 8):
+        raise ValueError("authority.json grid_points.at_least_counted is not a whole number from 4 to 8")
+    if not (finite(out["tune_within_percent"]) and 0.1 <= out["tune_within_percent"] <= 3.0):
+        raise ValueError("authority.json grid_points.tune_within_percent is not a number from 0.1 to 3")
+    if not (finite(out["self_check_margin"]) and 1.0 <= out["self_check_margin"] <= 3.0):
+        raise ValueError("authority.json grid_points.self_check_margin is not a number from 1 to 3")
+    if not (whole(out["rounds"]) and 2 <= out["rounds"] <= 20):
+        raise ValueError("authority.json grid_points.rounds is not a whole number from 2 to 20")
     sw = out["sweep"]
-    if not (isinstance(sw, list) and len(sw) >= 2 and all(num(x) and x >= 0 for x in sw) and sw[0] == 0 and sw == sorted(sw)):
-        raise ValueError("authority.json grid_points.sweep is not a rising list of multiples starting at 0")
+    if not (isinstance(sw, list) and 3 <= len(sw) <= 20 and all(finite(x) for x in sw) and sw[0] == 0
+            and all(b > a for a, b in zip(sw, sw[1:])) and sw[-1] <= 20.0):
+        raise ValueError("authority.json grid_points.sweep is not 3 to 20 strictly rising multiples from 0 to at most 20")
     return out
 
 
@@ -1034,7 +1054,9 @@ def check_6_grid(kits, against, line, tag, measure=None, corners=CORNERS, rules=
                     if e["reached"]:
                         parts.append("%s, SPICE %.5g ps (%+.1f%%; input %.4g ps, %+.2f%%, driver load %.3g fF)" % (head, e["spice_ps"], e["off_pct"], e["slew_in_ps"], e["tune_pct"], e["c_drv_ff"]))
                     else:
-                        parts.append("%s, NOT COUNTED: %s (closest input %.4g ps, %+.1f%%)" % (head, "not settled in the rounds allowed" if e.get("unsettled") else "faster than the driver makes with no load added", e["slew_in_ps"], e["tune_pct"]))
+                        why = ("SPICE gave no finite figure" if e.get("no_figure") else "not settled in the rounds allowed" if e.get("unsettled")
+                               else "faster than the driver makes with no load added")
+                        parts.append("%s, NOT COUNTED: %s (closest input %.4g ps, %+.1f%%)" % (head, why, e["slew_in_ps"], e["tune_pct"]))
                 say("report", "6", "%s %s grid %s (%s around slew %.4g ps, load %.4g fF): %s" % (k.id, cname, es[0]["table"], es[0]["table"], es[0]["fixed_slew_ps"], es[0]["fixed_load_ff"], "; ".join(parts)))
             counted = [e for e in res if e["reached"]]
             gone = ["%s at %.4g ps, %.4g fF" % (e["table"], e["slew_ps"], e["load_ff"]) for e in res if not e["reached"]]
@@ -1046,7 +1068,7 @@ def check_6_grid(kits, against, line, tag, measure=None, corners=CORNERS, rules=
             else:
                 text = "%s %s at the table's grid points: no entry counted (%s)" % (k.id, cname, ", ".join(gone))
             if held:
-                ok = len(counted) >= least and all(abs(e["off_pct"]) <= line for e in counted)
+                ok = len(counted) >= least and all(within(e["off_pct"], line) for e in counted)
                 say("PASS" if ok else "FAIL", "6", text + "; line %g, at least %d counted%s" % (line, least, "" if len(counted) >= least else ": FEWER THAN %d COUNTED" % least))
             else:
                 say("report", "6", text + "; no line (%s)" % ("this kit's SPICE is held to the chain" if against[k.id] == "chain" else "this kit is reported only"))
@@ -1072,7 +1094,8 @@ def check_6_grid_resolving(k, libs, got, line, held, margin=None):
             say("FAIL" if held else "report", "6", "%s: the neighbour self-check could not read the %s table at the %s entries: %s" % (k.id, there, here, str(exc)[:120]))
             return
         for e, dv in zip(got[here], diffs):
-            if best is None or abs(dv) < abs(best[0]):
+            # a difference that is not a number is the smallest there is: it can tell nothing apart
+            if best is None or (finite(best[0]) and (not finite(dv) or abs(dv) < abs(best[0]))):
                 best = (dv, here, there, e)
     if best is None:
         if held:
@@ -1081,7 +1104,7 @@ def check_6_grid_resolving(k, libs, got, line, held, margin=None):
     dv, here, there, e = best
     say("report", "6", "%s: at the grid points, the smallest difference of a neighbouring corner's table is %+.1f percent (the %s file's %s at %.4g ps, %.4g fF against the %s file's entry); the line is %g percent"
         % (k.id, dv, there, e["table"], e["slew_ps"], e["load_ff"], here, line))
-    if held and not abs(dv) > margin * line:
+    if held and not apart(dv, margin * line):
         say("FAIL", "6", "%s: NO PASS: the line of %g percent cannot tell a corner's table from its neighbour's at the grid points (smallest difference %.1f percent; it must be over %g times the line)" % (k.id, line, abs(dv), margin))
 
 
@@ -1096,7 +1119,7 @@ def neighbour_effect(k, chains):
         if spice_corner not in chains:
             continue
         eff = 100.0 * (chains[spice_corner] / ref[delay_corner] - 1.0)
-        if best is None or abs(eff) < abs(best[0]):
+        if best is None or (finite(best[0]) and (not finite(eff) or abs(eff) < abs(best[0]))):
             best = (eff, spice_corner, delay_corner)
     return best
 
@@ -1109,7 +1132,7 @@ def check_6_resolving(k, chains, line):
     eff, spice_corner, delay_corner = neighbour_effect(k, chains)
     say("report", "6", "%s: the smallest effect of a delay taken at the neighbouring corner is %+.1f percent (the %s chain against the %s corner's delay, the gate's reader's delays); the line is %g percent"
         % (k.id, eff, spice_corner, delay_corner, line))
-    if not abs(eff) > line:
+    if not apart(eff, line):
         say("FAIL", "6", "%s: NO PASS: the line of %g percent cannot tell a corner from its neighbour (the smallest effect of a neighbouring corner's delay is %.1f percent)" % (k.id, line, abs(eff)))
 
 

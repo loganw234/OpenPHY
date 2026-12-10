@@ -1,6 +1,6 @@
 """A failing stub of parcel A's gate (the passing stub's copy, giving the typical corner's chain delay at slow): the command that writes a profile.
 
-    python3 -I write_profile.py KIT OUT.json
+    python3 -I -B write_profile.py KIT OUT.json
 
 It needs PDK_ROOT (the image sets it). It finds liberty.py next to itself. It is a stub: the corners and file names
 are read from the gate's authority.json, which the parcel's tool may not do.

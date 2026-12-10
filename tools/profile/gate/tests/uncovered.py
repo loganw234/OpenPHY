@@ -1,6 +1,6 @@
 """List the lines of the gate's own files that no scenario executes, per function.
 
-    python -I env/run -- python3 -I tools/profile/gate/tests/uncovered.py [--lines]
+    python -I env/run -- python3 -I -B tools/profile/gate/tests/uncovered.py [--lines]
 
 It runs the tests that judge the gate as it is (not the deliberate breaks, which run a mutated copy) under sys.settrace
 and prints, for check.py, libref.py, gridpoint.py and sim/chain.py (the chain, moved from spicechain.py), the executable lines never reached, counted per function.

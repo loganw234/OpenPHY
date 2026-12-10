@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What lies behind the SPICE check's figures: not part of the verdict, kept as controls/diagnose.txt.
 
-    python -I env/run -- python3 -I tools/profile/gate/diagnose.py
+    python -I env/run -- python3 -I -B tools/profile/gate/diagnose.py
 
 For each kit at its slow corner it asks three things the chain of check 6 cannot separate:
 

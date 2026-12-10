@@ -71,9 +71,9 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
         '    for other in AXES:\n        if other != axis and other in msg:\n            miss.append(', '    for other in ():\n        if other != axis and other in msg:\n            miss.append(')
     brk("check 2 does not look at what refusal_misses found", "refusal_message_is_judged", '                if miss:\n                    say("FAIL", "2", "%s: refused by name, but', '                if False:\n                    say("FAIL", "2", "%s: refused by name, but')
     brk("the numbers of the message are accepted within 10 times instead of 1e-4 (verifier's break)", "refusal_message_is_judged",
-        'if not any(abs(n - want) <= 1e-4 * abs(want) for n in nums):', 'if not any(abs(n - want) <= 10.0 * abs(want) for n in nums):')
+        'if not any(within(n - want, 1e-4 * abs(want)) for n in nums):', 'if not any(within(n - want, 10.0 * abs(want)) for n in nums):')
     brk("the numbers of the message are accepted within 1e-3", "refusal_message_is_judged",
-        'if not any(abs(n - want) <= 1e-4 * abs(want) for n in nums):', 'if not any(abs(n - want) <= 1e-3 * abs(want) for n in nums):')
+        'if not any(within(n - want, 1e-4 * abs(want)) for n in nums):', 'if not any(within(n - want, 1e-3 * abs(want)) for n in nums):')
     brk("the axis variable is not looked for in the message (verifier's break)", "refusal_message_is_judged",
         '("the axis variable", axis)):', '("the axis variable", cell)):')
     brk("the cell is not looked for in the message (verifier's break)", "refusal_message_is_judged",
@@ -154,10 +154,10 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
         return ok and [m for m, n, t in good if n == "2" and "the 8 cases hold" in t] == ["PASS"]
 
     for old, new, label in (
-            ('if abs(c["limit_ps_or_ff"] - limit) > 1e-9 * abs(limit):', 'if False:', "the limit of a case is not held to the quoted axis end"),
+            ('if not within(c["limit_ps_or_ff"] - limit, 1e-9 * abs(limit)):', 'if False:', "the limit of a case is not held to the quoted axis end"),
             ('        if not (olo <= other <= ohi):', '        if False:', "the other coordinate of a case is not held inside its axis"),
             ('        past = ratio > 1.0 if c["side"] == "above" else ratio < 1.0\n', '        past = True\n', "a case need not be beyond its end"),
-            ('elif c["beyond"] == "near" and abs(ratio - 1.0) > NEAR_RATIO:', 'elif False:', "a near case need not be near"),
+            ('elif c["beyond"] == "near" and not within(ratio - 1.0, NEAR_RATIO):', 'elif False:', "a near case need not be near"),
             ('elif c["beyond"] == "far" and not (ratio >= 1.4 or ratio <= 0.6):', 'elif False:', "a far case need not be far"),
             ('elif c["beyond"] not in ("near", "far"):', 'elif False:', "a case may be neither near nor far"),
             ('if seen.get((axis, side, beyond)) != 1:', 'if False:', "a missing or doubled case is not looked for"),
@@ -213,7 +213,7 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
     brk("1d lets a tool that stops on a NAND pin fall over the gate", "pin_capacitance_tells_pins",
         'except Exception as exc:\n                say("FAIL", "1d", "%s pin capacitance of %s %s: the tool raised', 'except ZeroDivisionError as exc:\n                say("FAIL", "1d", "%s pin capacitance of %s %s: the tool raised')
     brk("1d compares the NAND's pins on one side only", "pin_capacitance_tells_pins",
-        'say("PASS" if abs(d) <= line else "FAIL", "1d", "%s pin capacitance of %s %s: tool %.6g fF, file %.6g fF (%+.4f percent, line %g)"\n                % (k.id, k.nand',
+        'say("PASS" if within(d, line) else "FAIL", "1d", "%s pin capacitance of %s %s: tool %.6g fF, file %.6g fF (%+.4f percent, line %g)"\n                % (k.id, k.nand',
         'say("PASS" if d <= line else "FAIL", "1d", "%s pin capacitance of %s %s: tool %.6g fF, file %.6g fF (%+.4f percent, line %g)"\n                % (k.id, k.nand')
 
     # ------------------------------------------------------------------ the tool does not stand on the gate

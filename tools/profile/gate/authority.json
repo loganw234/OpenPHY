@@ -2675,26 +2675,34 @@
   "gf180mcuD": "the kit's SPICE view of the cell is two transistors with no capacitor, diffusion area or perimeter, and its Liberty table was characterised with parasitics: the chain is 40 to 42 percent fast on the schematic and 21 to 24 percent fast with the layout extracted by Magic, so a schematic chain cannot be held to the table (README, What the SPICE check found)"
  },
  "grid_points": {
-  "about": "The gate's own values that decide the grid-point part of check 6 (README, The checks, row 6). They are lines of the gate, covered by the gate's hash in gates/parcels.json, not by the pass-line hash; check.py refuses a file without them.",
+  "about": "The gate's own values that decide the grid-point part of check 6 (README, The checks, row 6, and The gate's own lines). They are lines of the gate, covered by the gate's hash in gates/parcels.json, not by the pass-line hash; check.py refuses a file without them, and a value outside what each takes (takes, below; check.grid_rules), before anything runs. set_in says in which round the value was set and, as it was, whether any grid-point result had been seen then; takes was set in round 8, after results had been seen (WA7's report of round 7).",
   "at_least_counted": {
    "value": 4,
    "reason": "a corner is held only if at least half of its 8 entries (the two-by-two cell of each of cell_rise and cell_fall) are reached, so that it rests on at least one whole column of each table or both columns of one",
-   "decided_by": "GA6 (gate A's writer), round 6, 2026-12-10; moved here on the lead's decision of round 7 (2026-12-10)"
+   "decided_by": "GA6 (gate A's writer), round 6, 2026-12-10; moved here on the lead's decision of round 7 (2026-12-10)",
+   "set_in": "round 6, by the lead in GA6's brief (item 2: 'a kit with fewer than four counted entries at a corner is a FAIL'), before any grid-point result existed (the first, GA6's probe, is in the ledger at 05:20 on 2026-12-10; the brief came before it)",
+   "takes": "a whole number from 4 to 8: fewer than 4 would hold a corner on less than one whole column of each table; 8 is all"
   },
   "tune_within_percent": {
    "value": 1.0,
    "reason": "the transition at the driven input must be the table's slew entry within 1 percent between the file's own thresholds (GA6's brief, item 2)",
-   "decided_by": "the lead, GA6's brief, 2026-12-10"
+   "decided_by": "the lead, GA6's brief, 2026-12-10",
+   "set_in": "round 6, by the lead in GA6's brief (item 2, 'within 1 percent'), before any grid-point result existed",
+   "takes": "a number from 0.1 to 3: under 0.1 the real decks at slow were not shown to settle (WA7 counted 4 at 0.1, inputs within 0.07); at 3.3 typical's cell_fall at 18.6 ps, 1 fF is counted with nothing added, so a tolerance of 3.3 or more counts an entry the driver does not reach (GA6's figure); 3 stays under it. Set after those results were seen"
   },
   "self_check_margin": {
    "value": 1.0,
    "reason": "the neighbouring corner's same table must differ from the entry by more than this times the line, or the line cannot tell the corners apart (NO PASS); 1.0 is the brief's 'more than the line'",
-   "decided_by": "the lead, GA6's brief, 2026-12-10"
+   "decided_by": "the lead, GA6's brief, 2026-12-10",
+   "set_in": "round 6, by the lead in GA6's brief (item 2, 'differ ... by more than the line'), before any grid-point result existed; made a value of authority.json in round 7",
+   "takes": "a number from 1 to 3: under 1 the line could be wider than the difference it must tell apart; above 3 it asks for a difference no kit's corners are known to give (SG13G2's smallest is 24.2 percent, 1.6 times the line). Set after that result was seen"
   },
   "rounds": {
    "value": 6,
    "reason": "decks after the first sweep, at most, to bring the driver's load to the entry's slew; in round 6's runs every entry that was reached settled in two decks",
-   "decided_by": "GA6 (gate A's writer), round 6, 2026-12-10; moved here on the lead's decision of round 7 (2026-12-10)"
+   "decided_by": "GA6 (gate A's writer), round 6, 2026-12-10; moved here on the lead's decision of round 7 (2026-12-10)",
+   "set_in": "round 6, by GA6, written in gridpoint.py before the first grid-point result (the ledger's entry of 04:57 on 2026-12-10 names gridpoint.py written; the first results are at 05:20); not changed after. Its reason's figure ('settled in two decks') was written in round 7, after results were seen",
+   "takes": "a whole number from 2 to 20: with 0, real SPICE at slow counts no entry (WA7), a FAIL on a correct kit; one round after the sweep was not shown to be enough; 20 bounds the time. Set after WA7's result was seen"
   },
   "sweep": {
    "value": [
@@ -2709,7 +2717,9 @@
     5.0
    ],
    "reason": "multiples of the first guess of the driver's load tried in the first deck; 0 is first, so an entry faster than the driver makes with nothing added is seen as not reached",
-   "decided_by": "GA6 (gate A's writer), round 6, 2026-12-10; moved here on the lead's decision of round 7 (2026-12-10)"
+   "decided_by": "GA6 (gate A's writer), round 6, 2026-12-10; moved here on the lead's decision of round 7 (2026-12-10)",
+   "set_in": "round 6, by GA6, written in gridpoint.py before the first grid-point result (as rounds); not changed after",
+   "takes": "3 to 20 multiples, strictly rising, the first 0 and the last at most 20 (the deck's own long-load end is 20 times the entry, gridpoint.deck): 0 first so that an entry faster than the driver with nothing added is seen as not reached; a repeated multiple adds nothing (WA7 found [0.0, 0.0] taken). Set in round 8, after results"
   }
  }
 }

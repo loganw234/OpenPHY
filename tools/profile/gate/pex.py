@@ -2,7 +2,7 @@
 """Experiment, not part of the verdict: the gf180mcu chain with the reference inverter's layout, extracted with its
 parasitics, in place of the schematic netlist.
 
-    python -I env/run -- python3 -I tools/profile/gate/pex.py
+    python -I env/run -- python3 -I -B tools/profile/gate/pex.py
 
 The kit's SPICE and CDL views of gf180mcu_fd_sc_mcu7t5v0__inv_1 are two transistors and nothing else (no capacitor,
 no diffusion area or perimeter). Its layout view (libs.ref/.../mag/*.mag) is in the image, and Magic is too: the
