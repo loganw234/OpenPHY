@@ -36,18 +36,36 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 sys.path.insert(1, ROOT)
-import doubling      # noqa: E402
-import fieldsolve    # noqa: E402
-import layout        # noqa: E402
-import strict        # noqa: E402
-# everything the gate will use is loaded now, before any of the parcel's code runs
-from spec import extractors      # noqa: E402
+import importlib     # noqa: E402
 
-PORTS = {"plate": ["top", "bot"], "wire_r": ["a", "b"], "wire_c": ["w"], "pair": ["p", "n"]}
+# every module the gate will use is loaded now, before any of the parcel's code runs. A module that is absent or
+# cannot be loaded is not a traceback: it is kept here, and main() prints a FAIL that names its file and the verdict
+# NOT PASSED. (spec/__init__.py and spec/extractors.py are not the gate's; the other four are.)
+MODULES = (("doubling", "doubling", "calib/gate/doubling.py"), ("fieldsolve", "fieldsolve", "calib/gate/fieldsolve.py"),
+           ("layout", "layout", "calib/gate/layout.py"), ("strict", "strict", "calib/gate/strict.py"),
+           ("extractors", "spec.extractors", "spec/__init__.py and spec/extractors.py"))
+LOAD_FAILS = []
+
+
+def _load(module, files):
+    try:
+        return importlib.import_module(module)
+    except BaseException as exc:      # noqa: B902 (a module's own SystemExit too: the gate prints the verdict)
+        LOAD_FAILS.append("%s could not be loaded (%s: %s)" % (files, type(exc).__name__, str(exc)[:300]))
+        return None
+
+
+doubling = _load("doubling", MODULES[0][2])
+fieldsolve = _load("fieldsolve", MODULES[1][2])
+layout = _load("layout", MODULES[2][2])
+strict = _load("strict", MODULES[3][2])
+extractors = _load("spec.extractors", MODULES[4][2])
+
+PORTS = {"plate": ["top", "bot"], "subplate": ["top"], "side": ["top", "bot"], "wire_r": ["a", "b"], "wire_c": ["w"], "pair": ["p", "n"]}
 GUARDED = ["calib/gate", "spec", "sim", "env", "gates"]
 
 PARTS = ["inputs", "solve", "extract", "passed", "ring"]
-STRUCTS = ["plate_large", "plate_small", "wire_r", "wire_c", "pair"]
+STRUCTS = ["plate_large", "plate_small", "sub_large", "sub_small", "side", "wire_r", "wire_c", "pair"]
 LINES = []
 WORK = os.path.join(ROOT, "build", "gateX")
 
@@ -334,6 +352,14 @@ def part_inputs(auth):
     take(["sky130A met1 thickness"], lambda: grab(skm, r"^\s*height\s+allm1\s+[0-9.]+\s+([0-9.]+)"), [sk["plate"]["inputs_as_read"]["met1_thickness_um"]])
     take(["sky130A height allm2"], lambda: grab(skm, r"^\s*height\s+allm2\s+([0-9.]+)"), [sk["plate"]["inputs_as_read"]["met2_bottom_um"]])
     take(["sky130A rm1"], lambda: grab(pdk(sk["files"]["rc_typical"]["path"]), r"^\+\s*rm1\s*=\s*([0-9.]+)"), [sk["wire_r"]["inputs_as_read"]["rpsq_ohm"]])
+    # the four figures of magic_terms, which the changed-file control's wire lines rest on (the first such line in
+    # each file is the default variant's: the lines authority.json names)
+    for kit, ka, key in (("SG13G2", sg, "magic_extract"), ("sky130A", sk, "magic_tech")):
+        mt = ka["magic_terms"]
+        for word, fig in (("defaultareacap", "area_af_per_um2"), ("defaultperimeter", "perimeter_af_per_um")):
+            take(["%s %s %s (Magic)" % (kit, word, mt["layer"])],
+                 lambda path=pdk(ka["files"][key]["path"]), word=word: grab(path, r"^\s*%s\s+allm1\s+metal1\s+([0-9.]+)\s*$" % word),
+                 [mt[fig]])
     for kit, ka, lay in (("ihp-sg13g2", sg, "Metal1"), ("sky130A", sk, "met1")):
         lef = pdk(ka["files"]["tech_lef"]["path"])
         take(["%s LEF %s %s" % (kit, lay, w) for w in ("CPERSQDIST", "EDGECAPACITANCE", "WIDTH")],
@@ -478,14 +504,27 @@ def new_seed():
     return int.from_bytes(os.urandom(8), "big")
 
 
-def draw_factors(rng, kinds, lo, hi, apart):
-    """A factor for each kind, in hundredths from lo to hi, any two at least apart: sorted offsets, spaced, shuffled
-    onto the kinds (authority.json draw 'what')."""
-    slack = hi - lo - (len(kinds) - 1) * apart
-    if slack < 0:
-        raise ValueError("%d kinds cannot be %d hundredths apart between %d and %d" % (len(kinds), apart, lo, hi))
-    offs = sorted(rng.randint(0, slack) for _ in kinds)
-    vals = [lo + o + i * apart for i, o in enumerate(offs)]
+def draw_factors(rng, kinds, lo, hi, num, den):
+    """A factor for each kind, in whole hundredths from lo to hi, any two in a ratio of at least num/den (in whole
+    numbers: den x larger >= num x smaller), drawn smallest first, each as randint over every value that leaves room
+    for the rest, then shuffled onto the kinds (authority.json draw 'what')."""
+    def up(v):                                   # the least whole number of hundredths at least num/den times v
+        return -(-v * num // den)
+
+    def room(v, k):                              # whether k more factors fit above v
+        for _ in range(k):
+            v = up(v)
+        return v <= hi
+    vals, a = [], lo
+    for i in range(len(kinds)):
+        b = hi
+        while b >= a and not room(b, len(kinds) - 1 - i):
+            b -= 1
+        if b < a:
+            raise ValueError("%d kinds cannot be drawn in a ratio of %d/%d between %d and %d hundredths" % (len(kinds), num, den, lo, hi))
+        v = rng.randint(a, b)
+        vals.append(v)
+        a = up(v)
     rng.shuffle(vals)
     return {k: v / 100.0 for k, v in zip(kinds, vals)}
 
@@ -498,7 +537,7 @@ def draw(auth, seed):
     if tuple(d["kinds"]) != doubling.KINDS:
         raise ValueError("authority.json draw 'kinds' %s is not doubling.py's %s" % (d["kinds"], list(doubling.KINDS)))
     lo, hi = d["factor_hundredths"]
-    factors = draw_factors(rng, d["kinds"], lo, hi, d["apart_hundredths"])
+    factors = draw_factors(rng, d["kinds"], lo, hi, *d["ratio_at_least"])
     sizes = {}
     for kit in sorted(auth["kits"]):
         sizes[kit] = {}
@@ -527,7 +566,7 @@ def drawn_kit(ka, sizes):
     k = copy.deepcopy(ka)
     for name, s in sizes.items():
         st = k["structures"][name]
-        st["side_um" if st["kind"] == "plate" else "length_um"] = s
+        st["side_um" if st["kind"] in ("plate", "subplate") else "length_um"] = s
     return k
 
 
@@ -653,9 +692,10 @@ def total(cs, a):
     return sum(hits)
 
 
-def per_area(c1, c2, auth_kit):
-    """The plate per area, aF/um^2, from the two plates' top-bot capacitances in farads."""
-    s1, s2 = auth_kit["structures"]["plate_large"]["side_um"], auth_kit["structures"]["plate_small"]["side_um"]
+def per_area(c1, c2, auth_kit, large="plate_large", small="plate_small"):
+    """Per area, aF/um^2, from two squares' capacitances in farads (the plates' top-bot, or the Metal1 squares'
+    to the substrate with large="sub_large", small="sub_small")."""
+    s1, s2 = auth_kit["structures"][large]["side_um"], auth_kit["structures"][small]["side_um"]
     # C(s) = a s^2 + 4 p s for an upper square of side s inside a wider lower plate; two sizes give a
     return (c1 * s2 - c2 * s1) / (s1 * s1 * s2 - s2 * s2 * s1) * 1e18
 
@@ -672,14 +712,15 @@ def held_file(ka, path):
 
 
 def figures(got):
-    """The five figures the gate takes from one extraction of the five structures, by its own arithmetic.
+    """The figures the gate takes from one extraction of the seven structures, by its own arithmetic.
     Raises ValueError, by name, for a figure that is not there."""
     c1, c2 = cap(got["plate_large"][0], "top", "bot"), cap(got["plate_small"][0], "top", "bot")
     rr = strict.effective_r(got["wire_r"][1], "a", "b")
     if rr is None:
         raise ValueError("the netlist of wire_r has no resistor path between 'a' and 'b'")
     return {"c1": c1, "c2": c2, "r": rr, "rc": sum(got["wire_r"][0].values()), "w": total(got["wire_c"][0], "w"),
-            "pair": cap(got["pair"][0], "n", "p"), "pair_gnd": total(got["pair"][0], "p") - cap(got["pair"][0], "n", "p")}
+            "pair": cap(got["pair"][0], "n", "p"), "pair_gnd": total(got["pair"][0], "p") - cap(got["pair"][0], "n", "p"),
+            "s1": total(got["sub_large"][0], "top"), "s2": total(got["sub_small"][0], "top"), "side": cap(got["side"][0], "top", "bot")}
 
 
 def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved, factors):
@@ -815,16 +856,19 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved, factors):
             missed.append("extraction file not the kit's own")
             say("report", "extract", "%s: the changed-file control is not run: a pair whose extraction files are not the kit's own cannot pass" % who)
             raise _NoControl()
-        repl, counts = {}, {}
-        ddir = os.path.join(WORK, "changed", "%s__%s" % (ext, kit))
-        if os.path.isdir(ddir):
-            shutil.rmtree(ddir)
-        os.makedirs(ddir)
-        for src in files:
-            dst = os.path.join(ddir, os.path.basename(src))
-            for k, v in doubling.scale_file(src, dst, factors).items():
-                counts[k] = counts.get(k, 0) + v
-            repl[src] = dst
+        def copies(name, fk):
+            repl, counts = {}, {}
+            ddir = os.path.join(WORK, name, "%s__%s" % (ext, kit))
+            if os.path.isdir(ddir):
+                shutil.rmtree(ddir)
+            os.makedirs(ddir)
+            for src in files:
+                dst = os.path.join(ddir, os.path.basename(src))
+                for k, v in doubling.scale_file(src, dst, fk).items():
+                    counts[k] = counts.get(k, 0) + v
+                repl[src] = dst
+            return repl, counts
+        repl, counts = copies("changed", factors)
         say("report", "extract", "%s control: every capacitance figure in %s times its kind's factor: %s"
             % (who, pq(", ".join(os.path.basename(x) for x in files), 200),
                "; ".join("%s %.2f (%s)" % (kd, factors[kd], ", ".join("%d %s" % (v, w) for w, v in sorted(counts.items()) if doubling.KIND_OF[w] == kd) or "none")
@@ -833,42 +877,42 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved, factors):
         for cell in STRUCTS:
             chg[cell] = call_extract(flow, ext, kit, gds, cell, ka, replace=repl)
         f2 = figures(chg)
+        # a second copy, every kind as in the first but the sideoverlap kind at 1, for the side structure only: Magic
+        # 8.3.706 spreads the sideoverlap fringe by a rule that also reads the overlap kind's figure (GX6's probe), so
+        # the side moves by the sideoverlap kind's factor only beside a copy whose overlap kind is the same
+        repl_b = copies("changed_b", dict(factors, sideoverlap=1.0))[0]
+        side_b = cap(call_extract(flow, ext, kit, gds, "side", ka, replace=repl_b)[0], "top", "bot")
+
+        def held(what, before, after, want, why, than="before"):
+            """One line of the control: after / before must be want within the line. A figure of 0 before (a
+            structure with no capacitance at all: the netlist reader refuses a value that is not above 0) is a
+            ZeroDivisionError, a FAIL by the handler below, which ends the control there."""
+            ratio = after / before
+            good = within(ratio, want, dl)
+            say(mark(good), "extract", "%s control%s: %s, %.3f times %s (%s: must be that within %g %%)"
+                % (who, tag, what, ratio, than, why, dl))
+            return 0 if good else 1
+        # the plate per area (two squares' top-bot, the edge taken out) is the overlap kind's figure
         ad = per_area(f2["c1"], f2["c2"], ka)
-        # the plate per area is the overlap kind's figure: it moves by that kind's factor and, where there is a
-        # line, then misses it
-        fo = factors["overlap"]
-        moved = within(ad / a, fo, dl)
-        fails = (not within(ad, ka["plate"]["hand_af_per_um2"], pl)) if ka["plate"]["has_line"] else True
-        good = moved and fails
-        gate_fail += 0 if good else 1
-        say(mark(good), "extract", "%s control%s: plate per area %.2f aF/um^2, %.3f times before (the overlap kind's %.2f: must be that within %g %%)%s"
-            % (who, tag, ad, ad / a, fo, dl,
-               "" if not ka["plate"]["has_line"] else "; against the hand figure it is off %+.1f %% and %s" % (off_pct(ad, ka["plate"]["hand_af_per_um2"]), "fails, as it must" if fails else "passes, which it must not")))
+        gate_fail += held("plate per area %.2f aF/um^2" % ad, a, ad, factors["overlap"], "the overlap kind's %.2f" % factors["overlap"])
+        # the upper strip beside the lower plate meets it only by the fringe from its edge: the sideoverlap kind
+        gate_fail += held("side, top-bot %.1f aF" % (f2["side"] * 1e18), side_b, f2["side"], factors["sideoverlap"],
+                          "the sideoverlap kind's %.2f" % factors["sideoverlap"], than="the second copy's %.1f aF" % (side_b * 1e18))
+        say("report", "extract", "%s control: side, top-bot %.3f times before with every kind changed, %.3f with the sideoverlap kind at 1; no line"
+            % (who, f2["side"] / fig["side"], side_b / fig["side"]))
+        # a Metal1 square over the substrate, per area (two squares, the edge taken out): the area kind
+        sa, sd = per_area(fig["s1"], fig["s2"], ka, "sub_large", "sub_small"), per_area(f2["s1"], f2["s2"], ka, "sub_large", "sub_small")
+        gate_fail += held("Metal1 square to the substrate per area %.2f aF/um^2" % sd, sa, sd, factors["area"], "the area kind's %.2f" % factors["area"])
         # the pair's coupling is the sidewall kind's figure
-        fs = factors["sidewall"]
-        if not fig["pair"] > 0:
-            good, ratio = False, float("nan")
-        else:
-            ratio = f2["pair"] / fig["pair"]
-            good = within(ratio, fs, dl)
-        gate_fail += 0 if good else 1
-        say(mark(good), "extract", "%s control%s: pair, coupling p-n %.1f aF, %.3f times before (the sidewall kind's %.2f: must be that within %g %%)"
-            % (who, tag, f2["pair"] * 1e18, ratio, fs, dl))
+        gate_fail += held("pair, coupling p-n %.1f aF" % (f2["pair"] * 1e18), fig["pair"], f2["pair"], factors["sidewall"],
+                          "the sidewall kind's %.2f" % factors["sidewall"])
         # a lone wire is the area kind's figure and the perimeter kind's, in the file's own terms
         for key, cell, name in (("w", "wire_c", "wire_c, capacitance on w"), ("rc", "wire_r", "wire_r, its capacitance")):
             want, ta, tp = wire_ratio(ka, cell, factors)
-            if not fig[key] > 0:
-                good, ratio = False, float("nan")
-            else:
-                ratio = f2[key] / fig[key]
-                good = within(ratio, want, dl)
-            gate_fail += 0 if good else 1
-            say(mark(good), "extract", "%s control%s: %s %.1f aF, %.3f times before (expected %.3f = (%.2f x %.1f + %.2f x %.1f) / %.1f, the area and perimeter kinds' factors on the file's own terms for this wire: must be that within %g %%)"
-                % (who, tag, name, f2[key] * 1e18, ratio, want, factors["area"], ta, factors["perimeter"], tp, ta + tp, dl))
-        good = within(f2["r"] / rr, 1.0, dl)
-        gate_fail += 0 if good else 1
-        say(mark(good), "extract", "%s control%s: wire_r, resistance a-b %.3f ohm, %.4f times before (the file's resistances are unchanged: must be 1 within %g %%)"
-            % (who, tag, f2["r"], f2["r"] / rr, dl))
+            gate_fail += held("%s %.1f aF" % (name, f2[key] * 1e18), fig[key], f2[key], want,
+                              "expected %.3f = (%.2f x %.1f + %.2f x %.1f) / %.1f, the area and perimeter kinds' factors on the file's own terms for this wire"
+                              % (want, factors["area"], ta, factors["perimeter"], tp, ta + tp))
+        gate_fail += held("wire_r, resistance a-b %.3f ohm" % f2["r"], rr, f2["r"], 1.0, "the file's resistances are unchanged, so 1")
         if fig["pair_gnd"] > 0:
             say("report", "extract", "%s control: pair, p to everything but n, %.3f times before (a lone wire's terms would give %.3f); no line (Magic 8.3.706 shields the facing edges' fringe by a rule of its own, which does not follow the file's terms)"
                 % (who, f2["pair_gnd"] / fig["pair_gnd"], wire_ratio(ka, "pair", factors)[0]))
@@ -1111,6 +1155,12 @@ def main(argv):
     """The gate. An error it does not expect ends on a FAIL line of its own, the error's text cut and escaped,
     and the verdict NOT PASSED, never on Python's traceback, whose last line could be any text."""
     try:
+        if LOAD_FAILS:
+            for why in LOAD_FAILS:
+                say("FAIL", "gate", why)
+            print("GATE X: NOT PASSED")
+            sys.stdout.flush()
+            return 1
         return run(argv)
     except SystemExit:
         raise
@@ -1207,8 +1257,10 @@ def run(argv):
     if changed:
         say("FAIL", "guard", "files the gate rests on changed while the parcel's processes ran: %s" % ", ".join(changed[:10]))
     else:
-        say("PASS", "guard", "the %d files the gate rests on (every file under %s; the ring's netlist and table, and third_party/MANIFEST.json%s) are as they were before the parcel's processes ran"
-            % (len(guard), ", ".join(GUARDED), "; the run's layouts" if "extract" in only else ""))
+        # no count here: the number of files under spec, sim, env and gates (and the gate's own kept runs) moves
+        # whenever a file is added there, and a kept run must stay what the gate prints (the lead, 2026-12-10)
+        say("PASS", "guard", "the files the gate rests on (every file under %s; the ring's netlist and table, and third_party/MANIFEST.json%s) are as they were before the parcel's processes ran"
+            % (", ".join(GUARDED), "; the run's layouts" if "extract" in only else ""))
     fails = sum(1 for m, _, _ in LINES if m == "FAIL")
     passes = sum(1 for m, _, _ in LINES if m == "PASS")
     reports = sum(1 for m, _, _ in LINES if m == "report")

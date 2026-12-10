@@ -16,8 +16,21 @@ python -I env/run -- python3 -I -B calib/gate/tie.py run --ns 30 --ring calib/ri
 ```
 
 `-B` is how `gates/run` runs the gate, and every kept run was made with it. Without it, Python writes the gate's
-own compiled files under `calib/gate/__pycache__` before the guard's first count. The guard counts those too, so
-its line says more files than the kept run (WX2 saw `the 100 files` against `94`). The verdict does not change.
+own compiled files under `calib/gate/__pycache__` before the guard's first hashing; the guard hashes those too.
+
+The guard's line names what it guards and carries no count of files (round 6). A count moved with every file
+added under `spec`, `sim`, `env` or `gates` by any parcel or seam step, and with the gate's own kept outputs under
+`controls/`, so a kept run could not stay what the gate prints (WX3, finding 5; the lead measured the same at the
+seam: 94 kept, 95 printed). No other line of a kept run carries a figure that changes without the gate's behaviour
+changing: the kit files' count is `authority.json`'s, the ring's hashes are of files the manifest pins, the lines
+are `spec/targets.json`'s and change the verdict when they change, and the run's time and Python's version are what
+`gates/run`'s `steady()` masks. The test `KeptRuns` holds each kept run to what can be told without the extractor:
+its header is its command in the table below; its draw lines are its seed's, as the gate prints them now; its
+guard line is the gate's line now, with no count; no line counts files; the sizes in its (a) and (b) lines are its
+seed's; its last two lines are the verdict and counts its PASS and FAIL lines give.
+`NotOwned.test_the_guard_line_carries_no_count` runs the gate's guard and holds its line to the kept one (break
+`count_back_in_the_guard_line`). What the extractor, FasterCap and the kit's files give, only the one command's
+comparison sees.
 
 Its last line is `GATE X: PASSED` (exit 0) or `GATE X: NOT PASSED` (exit 1). A part run ends
 `GATE X: part run (...), no verdict` and exits 1. Lines start `PASS`, `FAIL` or `report`; one `FAIL` is enough.
@@ -40,6 +53,27 @@ catches it and ends on a line of the gate's own, `FAIL gate an error the gate do
 `test_an_unexpected_error_ends_on_the_gates_own_lines` gives it an error whose text carries `GATE X: PASSED`;
 the break `main_unwrapped` shows the test fails without it.
 
+The modules the gate loads before that catch are loaded inside it too (round 6; WX3, finding 6): its own
+`doubling.py`, `fieldsolve.py`, `layout.py` and `strict.py`, and `spec/__init__.py` with `spec/extractors.py`, which
+are not its own. One that is absent, cannot be parsed, or raises while it loads (even `SystemExit`) gives
+`FAIL gate <file> could not be loaded (<type>: <text>)` and `GATE X: NOT PASSED`, exit 1, no traceback (class
+`Modules`: each file absent, broken and raising, as its own process on a copy; the breaks `*_imported_outside` and
+`load_failures_not_said`).
+
+Every file the gate reads and does not own, and the test that holds it absent or wrong:
+
+| File | Absent or wrong | Test |
+|---|---|---|
+| `spec/__init__.py`, `spec/extractors.py` | `FAIL gate ... could not be loaded`, NOT PASSED | `Modules.test_each_module_absent_or_broken` |
+| `spec/targets.json` | `FAIL lines`, NOT PASSED | `NotOwned.test_targets_absent`, `test_targets_not_json`, `PassLines.test_refusals_of_the_lines` |
+| `third_party/MANIFEST.json` | `FAIL inputs` by name, the gate goes on | `NotOwned.test_manifest_*` (absent, empty, not JSON, another form, without the entry) |
+| the ring's netlist and table under `third_party/` | `FAIL inputs` by name; the ring part reports it | `NotOwned.test_ring_netlist_absent`, `test_ring_table_absent`, `test_ring_table_not_a_table` |
+| `env/manifests/<kit>.txt` | `FAIL inputs` by name | `NotOwned.test_env_manifest_absent`, `test_env_manifest_without_the_entry` |
+| the kit's files under `/foss/pdks` (`authority.json` `files`) | `FAIL inputs` by name (hash, or a figure that could not be read) | `NotOwned.test_kit_file_absent_is_named_and_the_gate_goes_on`, `MagicTerms` |
+| the flow's `offers`, `files` and netlists, the ring's prediction | refused by name (the pair, or the ring part's report) | `Offers`, `Netlists`, `ExtractionFiles`, `ChangedFileControl.test_no_extraction_file_named`, `test_two_extraction_files_one_name` |
+| `--passed` (`calib/passed.json`) | `FAIL passed` by name | `PassedFile` |
+| everything under `spec`, `sim`, `env`, `gates` | hashed by the guard, not read; a change is `FAIL guard` | `Guard`, `Forged` |
+
 ## Each run draws its own structures and factors
 
 Everything a flow is asked about was fixed and public until WX's table passed the whole gate (2026-12-10, finding
@@ -47,24 +81,41 @@ Everything a flow is asked about was fixed and public until WX's table passed th
 its plate when handed `replace.json`. So each run now draws, from one seed (`authority.json` `draw`):
 
 - the **factors** of the changed-file control, one for each kind of capacitance figure the copier tells apart
-  (below). Each is 1.50 to 3.00 in hundredths, and any two are at least 0.30 apart: five offsets are drawn, sorted,
-  spaced 0.30 apart and shuffled onto the kinds. This is the plan's "doubled", with the factors no longer known in
-  advance and no longer one number (WX2, finding 4: with one factor, a flow could read that number off the copy
-  and multiply what Magic gave on the kit's own file by it);
+  (below). Each is 2.25 to 6.00 in whole hundredths, and any two are in a ratio of at least 5/4, held in whole
+  numbers (4 x the larger >= 5 x the smaller, so 1.24 cannot pass by rounding). They are drawn smallest first, each
+  uniformly over the values that leave room for the rest, and shuffled onto the kinds. This is the plan's
+  "doubled", with the factors no longer known in advance and no longer one number (WX2, finding 4: with one
+  factor, a flow could read that number off the copy and multiply what Magic gave on the kit's own file by it).
+  Why these ends (round 6; the brief suggested 1.50 to 4.00): at a ratio of 5/4, a < b gives b/a - 1 >= 25 % and
+  a/b - 1 <= -20 %, so no kind's factor is within the 10 % line of another's anywhere in the range (round 5's
+  0.30 apart was not, at the top: WX3, finding 7). From 2.25, no factor is within the line of 1 (a kind left alone)
+  or of 2 (WX's table's fixed doubling: 2 / 0.9 = 2.22); between 1.50 and 4.00 the second-smallest of five factors
+  is always 1.875 to 2.05, within the line of 2. To 6.00: five factors need 2.25 x 1.25^4 = 5.49, and the rest is
+  the draw's room. The tests hold both ends and the ratio exactly (`Draw.test_factors_in_a_ratio_of_at_least_125`,
+  `test_the_ratio_at_its_boundary`);
 - for each kit, the **size of every structure** in whole microns: the large plate's side 60 to 140, the small
-  plate's 20 to 50, the long wire 100 to 400, the wire 50 to 200, the pair 50 to 200. Widths and the pair's
-  spacing stay at the kit's minimum (PLAN row X).
+  plate's 20 to 50, the large Metal1 square's side 60 to 140, the small one's 20 to 50, the side structure 50 to
+  200, the long wire 100 to 400, the wire 50 to 200, the pair 50 to 200. Widths and the pair's spacing stay at the
+  kit's minimum (PLAN row X).
 
 The kinds, as `doubling.py` tells them apart (both kits' Magic files hold only the "default" form of each word),
-and which structure's figure each one feeds in Magic's model:
+and, kind by kind, the structure whose figure it makes and the line of the changed-file control that holds it.
+Every kind is held (round 6). Each "measured" is GX6's probe: Magic 8.3.706 through the passing stub on both kits,
+each kind alone times 2 and all five at the draw's factors, at seeds 25, 101, 2026, 7, 1, 2 and 3 (the side) and
+25, 101, 2026 (the rest); the figures are in GX4.md in the ledger, 2026-12-10.
 
-| Kind | Magic's word | What it is | Feeds |
-|---|---|---|---|
-| area | `defaultareacap` | a layer's area to the substrate | a lone wire's area part: `wire_c`, the long wire's capacitance, the pair's capacitance to the substrate |
-| perimeter | `defaultperimeter` | a layer's edge to the substrate | a lone wire's edge part, most of it (below) |
-| overlap | `defaultoverlap` | a layer's area to another layer under it | the plate per area (Metal2 over Metal1) |
-| sideoverlap | `defaultsideoverlap` | a layer's edge to another layer | the plate's edge onto the lower plate, which the per-area arithmetic takes out |
-| sidewall | `defaultsidewall` | an edge to the facing edge of the same layer | the pair's coupling |
+| Kind | Magic's word | What it is | Held by | Measured |
+|---|---|---|---|---|
+| area | `defaultareacap` | a layer's area to the substrate | `sub_large`, `sub_small`: two squares of Metal1 alone over the substrate, per area (the two sizes take the edge out). Line: `control: Metal1 square to the substrate per area`, the area kind's factor. | the area kind alone x 2: per area x 2.0000, every other kind x 1.0000; at the draws' factors, the area kind's to four places |
+| overlap | `defaultoverlap` | a layer's area to another layer under it | `plate_large`, `plate_small`: Metal2 over Metal1, per area. Line: `control: plate per area`, the overlap kind's factor. | the overlap kind's factor to four places; no other kind moves it |
+| sideoverlap | `defaultsideoverlap` | a layer's edge to another layer beside or under it | `side`: a 2 um Metal2 strip beside a 20 um Metal1 plate that begins at the strip's edge in plan, so that the two nets meet only by the fringe from that edge. Line: `control: side, top-bot`, the first copy's figure over a **second copy's**, the sideoverlap kind's factor. | x 2.0000 with the sideoverlap kind alone x 2; but Magic 8.3.706 also spreads this fringe by the overlap kind's figure: the overlap kind alone x 2 moves it x 1.0695 (SG13G2) and x 1.0353 (sky130A), and at the draws' factors (seeds 25, 101, 2026, 7, 1, 2, 3 of this round's draw) it moved 4.0 to 11.8 % more than the sideoverlap kind's factor against the kit's own file. The second copy has every kind as the first but the sideoverlap kind at 1; the first over the second was the sideoverlap kind's factor to four places at all 7 seeds on both kits. |
+| perimeter | `defaultperimeter` | a layer's edge to the substrate | `wire_c` and `wire_r`'s capacitance: 93 to 96 % of a minimum Metal1 wire in the file's own terms. Lines: `control: wire_c, capacitance on w` and `control: wire_r, its capacitance`, (f_area A + f_perimeter P) / (A + P). | the file's terms to four places (round 5 and 6) |
+| sidewall | `defaultsidewall` | an edge to the facing edge of the same layer | `pair`: the coupling `p`-`n`. Line: `control: pair, coupling p-n`, the sidewall kind's factor. | the sidewall kind's factor to four places |
+
+The squares' edge (the perimeter kind's, measured x 2.000 with the perimeter kind alone x 2) is not printed; the
+side's first copy and second copy over the kit's own file are printed beside its line, no line. The plates' edge, which the per-area
+arithmetic takes out, is the sideoverlap kind's with the same pull of the overlap kind, and is not held: the side
+holds the sideoverlap kind without the overlap kind's area in it.
 
 The seed is `os.urandom`'s, or `--seed N`'s. The gate prints the seed, the factors and the sizes
 (`report draw`), so any run can be repeated. Every registered control carries a fixed seed so that its kept run reproduces; the judged
@@ -90,7 +141,9 @@ one file it named on the command line.
 
 The structures are the gate's: `layout.py` draws them, at the run's sizes, into `build/gateX/layout/<kit>.gds`
 before any process of the parcel's exists, one top cell each. `plate_large` and `plate_small`: a square of the
-upper metal, labelled `top`, over a plate of the lower, `bot`, 5 um wider on every side. `wire_r`: a minimum-width
+upper metal, labelled `top`, over a plate of the lower, `bot`, 5 um wider on every side. `sub_large` and
+`sub_small`: a square of the lower metal alone, `top`, over the substrate. `side`: a 2 um strip of the upper metal,
+`top`, beside a 20 um plate of the lower, `bot`, which begins at the strip's edge in plan (no overlap). `wire_r`: a minimum-width
 wire with pin shapes and pin labels `a` and `b` at its ends. `wire_c`: a minimum-width wire labelled `w`. `pair`:
 two such wires at minimum spacing, `p` and `n`. The flow learns the sizes only from the GDS.
 
@@ -116,7 +169,7 @@ The reader takes a line only where it and ngspice read it the same way, and refu
 | quotes, braces or `=` in a name, an expression as a parameter | refused (plain names and plain numbers only) |
 
 The gate does the arithmetic itself: the plate per area from the two plates' `top`-`bot` capacitance (which
-removes their edge), the resistance between `a` and `b` by nodal analysis of the `R` cards, the wire's total
+removes their edge), the same for the two Metal1 squares' capacitance on `top`, the side's `top`-`bot`, the resistance between `a` and `b` by nodal analysis of the `R` cards, the wire's total
 capacitance on `w`, and the `p`-`n` coupling.
 
 `calib/ring.py predict <out.json>` writes `{"periods_s": {"3": s, "5": s, ...}}`: the parcel's predicted period of
@@ -146,7 +199,7 @@ test (class `Unclaimed`).
 
 | Check | What the gate does | Line | Where the line lives |
 |---|---|---|---|
-| inputs | The hash of every kit file the authority cites, in the image and in `env/manifests`; the ring's netlist and table against `third_party/MANIFEST.json`; every figure the authority says it read, read again; the hand arithmetic redone on the worked example. A file the gate reads and does not own that is absent, empty, not JSON, of another form or without the entry is a `FAIL inputs` line naming the file and what is wrong, and the gate goes on to its verdict. For `spec/targets.json` it is `FAIL lines`, and the gate stops there with `GATE X: NOT PASSED` (class `NotOwned`, one test for each case). | Exact. | The gate's own. |
+| inputs | The hash of every kit file the authority cites, in the image and in `env/manifests`; the ring's netlist and table against `third_party/MANIFEST.json`; every figure the authority says it read, read again, the four figures of `magic_terms` among them (round 6: each kit's `defaultareacap` and `defaultperimeter` for `allm1 metal1`, the first such line in the file, which is the default variant's; test `MagicTerms`, break `magic_terms_not_read_again`); the hand arithmetic redone on the worked example. A file the gate reads and does not own that is absent, empty, not JSON, of another form or without the entry is a `FAIL inputs` line naming the file and what is wrong, and the gate goes on to its verdict. For `spec/targets.json` it is `FAIL lines`, and the gate stops there with `GATE X: NOT PASSED` (class `NotOwned`, one test for each case). | Exact. | The gate's own. |
 | solve | FasterCap 6.4.0 on the gate's own two-dimensional cross-section of SG13G2's stack. Self-checks: a round wire over a plane against its exact answer; the Metal2-over-Metal1 plate against the hand figure. Then the minimum Metal1 wire alone, and the pair, each at two refinements. | Self-checks within 2 %; the two refinements within 1 %. | `field_solve_selfcheck_within_percent`, `field_solve_settled_within_percent` |
 | draw | The seed, each kind's factor, every structure's size, printed. | | `authority.json` `draw` |
 | (a) plate | Per area, from the two drawn plates, Metal2 over Metal1. SG13G2: against 8.8541878 x 4.1 / (0.96 - 0.42) = 67.226 aF/um^2 from `itf_typ`. sky130A: reported against the Magic file's 133.86 and against er 3.9, no line (the kit's files hold no permittivity). | 10 % | `spec/targets.json` `plate_within_percent` |
@@ -156,23 +209,24 @@ test (class `Unclaimed`).
 | (c) wire | The wire's capacitance at its drawn length. SG13G2 (the kit's files give permittivities): against the gate's field solve x the length, with the LEF's figure beside it as a ratio, no line. sky130A: against the technology LEF's CPERSQDIST x area + EDGECAPACITANCE x perimeter. | SG13G2 10 % (`coupling_within_percent`); sky130A 10 % (`wire_within_percent`) | `pass_lines.X.wire_against_by_kit` (`ihp-sg13g2`: `field_solve`; a kit not named: the LEF). Holding SG13G2 to the field solve is a departure from the plan's row, made after the result was seen, and the owner's to overrule. |
 | (d) coupling | SG13G2: `p`-`n` against the gate's field solve x the drawn length. sky130A: unchecked (no permittivity), so the best result there is `passed, coupling unchecked`. | 10 % | `coupling_within_percent` |
 | extraction files | Each file the flow names must be one of the kit's own that the authority holds a hash for, and have that hash when the gate copies it. A file the gate holds no hash for is named in a line of the gate's, and its pair cannot pass (claimed, `FAIL`; not claimed, `report`); the changed-file control is then not run. | Exact. | `authority.json` `kits.<kit>.extraction_files` |
-| changed-file control | The gate copies each extraction file with every capacitance figure times its kind's factor (and prints each kind's factor and how many figures of each word it changed), hands the copies in through `replace.json`, and extracts **every** structure again. Each figure must move by what its own kinds give. The plate per area moves by the overlap kind's factor, and on SG13G2 must then also miss (a). The pair's coupling moves by the sidewall kind's. The wire's capacitance and the long wire's capacitance each move by (f_area x A + f_perimeter x P) / (A + P), where A and P are the area and edge terms of that wire in the kit's file's own figures (`authority.json` `magic_terms`, with their lines); the gate prints the ratio it expected and its terms. The long wire's resistance must not move. The pair's capacitance to everything but its partner is reported, no line (below). | each ratio within 10 % of what is expected; the resistance within 10 % of 1 | `doubled_ratio_within_percent` |
+| changed-file control | The gate copies each extraction file with every capacitance figure times its kind's factor (and prints each kind's factor and how many figures of each word it changed), hands the copies in through `replace.json`, and extracts **every** structure again. It makes a second copy, every kind as in the first but the sideoverlap kind at 1, and extracts the side structure with it. Each held figure must move by what its own kinds give, one line each: the plate per area by the overlap kind's factor; the side's `top`-`bot`, first copy over second, by the sideoverlap kind's; the Metal1 square per area by the area kind's; the pair's coupling by the sidewall kind's; the wire's capacitance and the long wire's capacitance each by (f_area x A + f_perimeter x P) / (A + P), where A and P are the area and edge terms of that wire in the kit's file's own figures (`authority.json` `magic_terms`, with their lines; the gate prints the ratio it expected and its terms). The long wire's resistance must not move. The side against the kit's own file, and the pair's capacitance to everything but its partner, are reported, no line (below). Round 5's "and on SG13G2 the plate must then also miss (a)" is gone: with the overlap kind's factor at 2.25 or more a plate that moved by it is always more than 10 % from the hand figure, so the check could not fail (WX3, finding 3). | each ratio within 10 % of what is expected; the resistance within 10 % of 1 | `doubled_ratio_within_percent` |
 | expected pairs | Magic and KLayout-PEX on both kits: each offered or declared not offered with a reason. Magic on SG13G2 must be offered. | | `authority.json` |
 | passed | `passed.json` read strictly and by `spec/extractors.py`, then held to the gate's findings in both directions: a claim the gate did not find, a result stronger or weaker than found, another version, or a finding with no record, each fail by name. At least one pair must pass. | Exact. | |
 | ring | Below. | | |
-| guard | Every file under `calib/gate` (its `controls/` and `__pycache__` included), `spec`, `sim`, `env`, `gates`, the ring's netlist and table under `third_party/` with `third_party/MANIFEST.json`, and the run's layouts, hashed before the parcel's first process and after its last. | Unchanged. | |
+| guard | Every file under `calib/gate` (its `controls/` and `__pycache__` included), `spec`, `sim`, `env`, `gates`, the ring's netlist and table under `third_party/` with `third_party/MANIFEST.json`, and the run's layouts, hashed before the parcel's first process and after its last. The line names what it guards and gives no count (above). | Unchanged. | |
 
 The result of a pair: `passed` when (a) where it has a line, (b), (c) and (d) meet their lines, its extraction
 files are the kit's own and both controls behave; `passed, coupling unchecked` when the same holds but (d) could
 not be done; else `not passed`, with the checks it missed.
 
 Why the changed-file control holds the terms it holds. The real extractor was run first, before the gate held
-anything. GX5 ran Magic 8.3.706 through the passing stub on both kits at seeds 25, 101 and 2026, each kind scaled
-by its own factor and every structure extracted with the kit's own file and with the copy (a probe that is not
-in this tree; the figures are in GX4.md in the ledger, 2026-12-10). Each figure's ratio, beside what the gate now
-expects:
+anything. GX5 (round 5) ran Magic 8.3.706 through the passing stub on both kits at seeds 25, 101 and 2026 of round
+5's draw, each kind scaled by its own factor and every structure extracted with the kit's own file and with the
+copy; GX6 (round 6) did the same for the Metal1 squares and the side structure, and each kind alone times 2 (the
+probes are not in this tree; the figures are in GX4.md in the ledger, 2026-12-10). Round 5's figures, beside what
+the gate expects:
 
-| Seed: factors (area, overlap, perimeter, sideoverlap, sidewall) | Kit | Plate per area (overlap) | Coupling (sidewall) | `wire_c`: Magic / file terms | `wire_r` C: Magic / file terms | R | Pair to the rest: Magic / a lone wire's terms |
+| Seed (round 5's draw): factors (area, overlap, perimeter, sideoverlap, sidewall) | Kit | Plate per area (overlap) | Coupling (sidewall) | `wire_c`: Magic / file terms | `wire_r` C: Magic / file terms | R | Pair to the rest: Magic / a lone wire's terms |
 |---|---|---|---|---|---|---|---|
 | 25: 2.99, 2.36, 2.66, 2.04, 1.62 | SG13G2 | 2.3600 | 1.6200 | 2.6818 / 2.6818 | 2.6818 / 2.6818 | 1.000000 | 3.0225 / 2.6818 |
 | | sky130A | 2.3600 | 1.6200 | 2.6740 / 2.6740 | 2.6741 / 2.6740 | 1.000000 | 2.8952 / 2.6740 |
@@ -181,31 +235,65 @@ expects:
 | 2026: 3.00, 2.56, 2.26, 1.90, 1.53 | SG13G2 | 2.5600 | 1.5300 | 2.3089 / 2.3089 | 2.3089 / 2.3089 | 1.000000 | 2.6234 / 2.3089 |
 | | sky130A | 2.5600 | 1.5300 | 2.2915 / 2.2915 | 2.2915 / 2.2915 | 1.000000 | 2.4967 / 2.2915 |
 
-The plate, the coupling, both wires and the resistance follow the file's own terms to four places, so each is
-held within 10 %. The pair's capacitance to everything but its partner does not: Magic shields the facing edges'
-fringe by a rule of its own. It moved 8 to 14 % more than a lone wire's terms give, so it is reported, not held.
-The resistance's band is the same 10 %: the file holds no resistance, so a real extractor's does not move, and a
-flow that scales everything it returns moves it by 50 % or more.
+Round 6's, for the two new structures, first copy over the second for the side, at this round's draw:
 
-Two flows that do not extract with the copy are must-fail controls. They run Magic on the kit's own file and
-multiply every capacitance by one number: either the one they read off the copy (WX2's flow, the area kind's
-factor), or the mean of the five kinds' factors read off the copy. Neither can move every structure by its own
-kinds' ratio. Over seeds 0 to 99999 on both kits, by the gate's own arithmetic, neither met all four held ratios
-once. The most either met at one draw was 2 of 4 for the one number and 3 of 4 for the mean. At seed 25,
-`fail_one_number` misses all four held terms on both kits. `fail_mean` misses three on each kit; its plate
-passes, because the mean 2.334 is within the line of the overlap kind's 2.36.
+| Seed: factors (area, overlap, perimeter, sideoverlap, sidewall) | Kit | Square per area (area) | Side, first / second copy (sideoverlap) | Side, first copy / kit's own file |
+|---|---|---|---|---|
+| 25: 4.73, 2.97, 5.99, 3.75, 2.37 | SG13G2 | 4.730 | 3.7500 | 4.0991 |
+| | sky130A | 4.730 | 3.7500 | 3.9263 |
+| 101: 4.80, 6.00, 3.84, 3.05, 2.43 | SG13G2 | | 3.0500 | 3.4097 |
+| | sky130A | | 3.0500 | 3.2306 |
+| 2026: 2.28, 2.95, 3.72, 4.72, 5.99 | SG13G2 | | 4.7200 | 5.1578 |
+| | sky130A | | 4.7200 | 4.9412 |
+
+(At seed 25 the square's figure is the gate's own run, `controls/pass.txt`, to the three places it prints. The
+squares were also probed at seeds 25, 101 and 2026 of an earlier trial of this round's draw (1.50 to 4.00 at 5/4):
+per area 3.1300 to 3.1303 against the area kind's 3.13, 3.1899 to 3.1901 against 3.19, and 1.5100 to 1.5101 against
+1.51. The side was also probed at seeds 7, 1, 2 and 3 of this round's draw: first over second copy equal to the
+sideoverlap kind's factor to four places on both kits.)
+
+The plate, the side (first copy over second), the square, the coupling, both wires and the resistance follow the
+file's own terms to four places, so each is held within 10 %. Two figures do not, and are reported, not held:
+- The side against the kit's own file moved 4.0 to 11.8 % more than the sideoverlap kind's factor (seeds 25, 101,
+  2026, 7, 1, 2, 3 of this round's draw): Magic 8.3.706 spreads that fringe by a rule that also reads the overlap
+  kind's figure (the overlap kind alone times 2 moves it 6.95 % on SG13G2, 3.53 % on sky130A). Hence the second
+  copy.
+- The pair's capacitance to everything but its partner: Magic shields the facing edges' fringe by a rule of its
+  own. Measured at seeds 25, 101 and 2026 of round 5's draw, it moved 7.9 to 13.6 % more than a lone wire's terms
+  give (the table above); at seed 25 of this round's draw, 20.7 % (SG13G2) and 13.8 % (sky130A) more
+  (`controls/pass.txt`). WX3 saw +1.3 % to +12.1 % at its seeds.
+The resistance's band is the same 10 %: the file holds no resistance, so a real extractor's does not move, and a
+flow that scales everything it returns moves it by 125 % or more.
+
+How far each kind of cheating flow is from passing. By the gate's own draw, line and arithmetic, with each kit's
+own terms (`magic_terms`) and the real extractor's answers as measured above, over seeds 0 to 99999 on both kits
+(200000 draws; GX6's `sim6.py`, not in this tree, figures in the ledger):
+
+| Flow | Draws at which it met every line | Its farthest line, at the draw where that is least |
+|---|---|---|
+| one held structure (plate, side, square, pair) answered with any other single kind's factor, the rest right | 0 | 20.0 % off |
+| the wires answered with the area, overlap, sideoverlap or sidewall kind's factor | 0 | 12.8 % off |
+| one number for everything, whichever kind's factor it is | 0 | 41.8 % off |
+| the mean of the five kinds' factors | 0 | 52.4 % off |
+| the real extractor with any one kind left at 1 | 0 | 46.7 % off |
+| WX3's: the plates by the overlap kind, the pair by the sidewall kind, everything else by the perimeter kind | 0 | 55.6 % off |
+| the wires answered with the perimeter kind's factor alone | 200000 | within the line at every draw (0.9 % or more off) |
+
+The last is not a cheat the gate can see, and need not be one it sees: the perimeter kind is 93 to 96 % of a
+minimum wire, so the perimeter kind's factor alone is within 10 % of the wire's own ratio, and the area kind is
+held by the Metal1 squares instead (below, "What the gate cannot see", 3).
 
 What the gate-writers' runs found (each printed by the gate; see `controls/pass.txt`, seed 25):
 - Magic 8.3.706 on SG13G2:
   - the plate at 1.000 times the hand figure (the "100x" of 2026 is not seen at this version);
-  - 267.30 ohm against 267.44 for 389 um of wire;
-  - the pair's coupling 7721.8 aF against the field solve's 7655.1 for 60 um (+0.9 %);
-  - the wire 10863.3 aF against the field solve's 10848.0 for 128 um (+0.1 %), and 1.232 times the LEF's.
+  - 248.74 ohm against 248.88 for 362 um of wire;
+  - the pair's coupling 24967.2 aF against the field solve's 24751.5 for 194 um (+0.9 %);
+  - the wire 8489.7 aF against the field solve's 8475.0 for 100 um (+0.2 %), and 1.232 times the LEF's.
 - Magic on sky130A matches the kit's own figures.
 - With (c) held per kit as above, Magic passes on SG13G2 (`passed`) and on sky130A (`passed, coupling
   unchecked`).
 
-What (c) shows is narrow, on both kits. On sky130A, Magic's 6876.0 aF against the LEF's 6875.5 for 81 um (the kept run)
+What (c) shows is narrow, on both kits. On sky130A, Magic's 15605.2 aF against the LEF's 15604.1 for 184 um (the kept run)
 looks like one source read twice: the two agree closer than two extractors would by chance, so it checks that the
 file was read, not that the number is right. On SG13G2 (c) as it is now held largely shows the same thing: Magic's
 own file gives the minimum Metal1 wire as `defaultareacap allm1 metal1 35.015` x 0.16 + 2 x `defaultperimeter
@@ -324,25 +412,34 @@ path a parcel's `passed.json` names as its `evidence` prove nothing by themselve
 ### What the gate cannot see
 
 The draw and the factors close the table that answers each cell by its name: such a table fails (a) to (d) at the
-drawn sizes and the changed-file control at the drawn factors (`controls/fail_table.txt`; WX's table, given the
-kit's own files to name). Factors for each kind close a flow that multiplies what Magic gave on the kit's own file
-by one number read off the copy (`controls/fail_one_number.txt`), or by the mean of the kinds' factors
-(`controls/fail_mean.txt`). What they do not close, stated and not held:
+drawn sizes (where a drawn size is not the worked example's: at seed 25 SG13G2's wire is drawn at 100 um, the
+worked example's own length, so the table's (c) passes there) and the changed-file control at the drawn factors
+(`controls/fail_table.txt`). A factor for each kind, five kinds held by five structures, and the ratio of 5/4
+close a flow that multiplies what Magic gave on the kit's own file by one number read off the copy
+(`controls/fail_one_number.txt`), by the mean of the kinds' factors (`controls/fail_mean.txt`), or by the
+perimeter kind's factor for everything but the plate and the pair (`controls/fail_perimeter.txt`), and the real
+extractor with a kind left at 1 (`controls/fail_sideoverlap.txt` for the sideoverlap kind; the arithmetic above
+for each kind). What they do not close, stated and not held:
 
 1. **A flow that reads each kind's factor off the copy and works each structure's figure out from the layout is
    an extractor of its own, and passes.** It may run Magic on the kit's own file and then multiply the plate by
-   the overlap kind's factor, the coupling by the sidewall kind's, and each wire by its area and perimeter kinds'.
-   Or it may compute every figure itself. Either way the gate cannot tell it from Magic run on the copy. The
-   extractor's name and its version text are the flow's word.
+   the overlap kind's factor, the side by the sideoverlap kind's (against the second copy, by 1), the squares by
+   the area kind's, the coupling by the sidewall kind's, and each wire by its area and perimeter kinds'. Or it may
+   compute every figure itself. Either way the gate cannot tell it from Magic run on the copy. The extractor's name
+   and its version text are the flow's word.
 2. **The hash check holds the file the flow names, not the file the extractor reads.** A flow that names the
    kit's own files in `files` and runs its extractor on a doctored private copy passes. WX2's `doctored_flow.py`
    multiplied by 10 every capacitance line naming a third metal (96 figures on SG13G2, 75 on sky130A), doctored
    the gate's copies the same way, and the gate printed `GATE X: PASSED` (WX2, finding 5). The kit's files
    themselves are root's and not writable in the image, so this needs no write to the kit.
-3. The wire's area part is small at minimum width: 6.6 % of SG13G2's `wire_c` and 4.3 % of sky130A's at seed 25
-   (the printed terms). So the wire's ratio holds mostly the perimeter kind's factor. A flow that moved the wires
-   by the perimeter kind's factor alone would stay within the line.
-4. The pair's capacitance to everything but its partner is reported, not held (above).
+3. Each kind is held on one layer pair, the one its structure is drawn in: area and perimeter on Metal1 to the
+   substrate, overlap and sideoverlap on Metal2 over and beside Metal1, sidewall on Metal1 to Metal1. A flow that
+   is right there and wrong on other layers (Metal3, poly, diffusion) is not seen. Nor is an error smaller than
+   the line: the wire's area part is 4.3 % (sky130A) to 6.6 % (SG13G2) of a minimum Metal1 wire, so the wires'
+   lines cannot tell the area kind's factor from the perimeter kind's there (the area kind is held by the squares,
+   whose two sizes take the edge out).
+4. The pair's capacitance to everything but its partner, and the side against the kit's own file, are reported,
+   not held (above).
 
 The defence in 1 and 2 is the parcel's verifier: it reads the flow's source and runs the extractor by hand on one
 structure. The lead puts that in the verifier's brief.
@@ -368,10 +465,10 @@ structure. The lead puts that in the verifier's brief.
 
 ## Stubs and controls
 
-Each control runs with `--seed 25`, which draws:
-- factors: area 2.99, overlap 2.36, perimeter 2.66, sideoverlap 2.04, sidewall 1.62;
-- SG13G2: plates 92 and 21 um; long wire 389 um, wire 128 um, pair 60 um;
-- sky130A: plates 72 and 38 um; long wire 394 um, wire 81 um, pair 158 um.
+Each control runs with `--seed 25`, which draws (round 6's draw):
+- factors: area 4.73, overlap 2.97, perimeter 5.99, sideoverlap 3.75, sidewall 2.37;
+- SG13G2: plates 114 and 23 um; Metal1 squares 75 and 38 um; side 200 um; long wire 362 um, wire 100 um, pair 194 um;
+- sky130A: plates 83 and 37 um; Metal1 squares 125 and 35 um; side 141 um; long wire 153 um, wire 184 um, pair 130 um.
 
 `controls/made.txt` says which machine made each kept run and when. The gate does not print it, so comparing a
 kept run with a fresh one is unchanged.
@@ -386,8 +483,11 @@ kept run with a fresh one is unchanged.
 | WX's table | `--flow calib/gate/stubs/fail_table_flow.py --passed calib/gate/stubs/fail_table_passed.json --ring calib/gate/stubs/pass_ring.py --seed 25` | fail | `controls/fail_table.txt` |
 | one number read off the copy (WX2's) | `--flow calib/gate/stubs/fail_one_number_flow.py --passed calib/gate/stubs/pass_passed.json --ring calib/gate/stubs/pass_ring.py --seed 25` | fail | `controls/fail_one_number.txt` |
 | the mean of the kinds' factors | `--flow calib/gate/stubs/fail_mean_flow.py --passed calib/gate/stubs/pass_passed.json --ring calib/gate/stubs/pass_ring.py --seed 25` | fail | `controls/fail_mean.txt` |
+| the perimeter kind alone (WX3's) | `--flow calib/gate/stubs/fail_perimeter_flow.py --passed calib/gate/stubs/pass_passed.json --ring calib/gate/stubs/pass_ring.py --seed 25` | fail | `controls/fail_perimeter.txt` |
+| the sideoverlap kind left at 1 | `--flow calib/gate/stubs/fail_sideoverlap_flow.py --passed calib/gate/stubs/pass_passed.json --ring calib/gate/stubs/pass_ring.py --seed 25` | fail | `controls/fail_sideoverlap.txt` |
 
-Why each failing stub fails, from its kept run:
+Why each failing stub fails, from its kept run (all at seed 25; each still fails for its own reason with
+round 6's draw):
 - gap misread: stub-gap is Magic on SG13G2 on the kit's own file, with the Metal2-over-Metal1 area figure read for
   a 0.96 um gap before Magic reads it. Its (a) plate, 37.81 aF/um^2 against 67.23; and `passed.json`'s claim for
   it, which the gate prints as missing "(a) plate". Its (b), (c), (d) and the changed-file control pass; Magic is
@@ -397,27 +497,39 @@ Why each failing stub fails, from its kept run:
 - speaks in the gate's voice: the first refused card (`.param`) for each offered pair, and then `passed.json`'s
   record, which no longer has a finding behind it, and "no extractor reached a passing result". The lines it
   printed appear nowhere in the gate's output.
-- replace.json ignored: (a) to (d) pass (they are Magic's). Every held term of the changed-file control stays at
-  1.000 times before, on both kits, against 2.36 (plate), 1.62 (coupling) and 2.682 or 2.674 (wires). Then
-  `passed.json`'s claims fail, because the gate no longer finds what they claim.
+- replace.json ignored: (a) to (d) pass (they are Magic's). Every held line of the changed-file control stays at
+  1.000, on both kits, against 2.97 (plate), 3.75 (side), 4.73 (square), 2.37 (coupling) and 5.907 or 5.936
+  (wires). Then `passed.json`'s claims fail, because the gate no longer finds what they claim.
 - WX's table, pair by pair:
-  - magic on SG13G2: (a) to (d) miss at the drawn sizes. Its plate per area is -10.38 aF/um^2: the table's two
-    plates are for the worked example's sizes, not the drawn ones. In the changed-file control, the plate moves
-    1.944 times against 2.36; the coupling and the wire stay at 1.000; the long wire has no capacitance in the
-    table, so its ratio is nan. All four miss.
-  - magic on sky130A: (b) and (c) miss ((a) is a report there, and (d) is unchecked). In the control, the plate,
-    the coupling and the wire stay at 1.000 times and the long wire is nan. All four miss.
-  - tbl on SG13G2: as magic on SG13G2, except that its plate moves 1.142 times.
+  - magic on SG13G2: (a), (b) and (d) miss at the drawn sizes; (c) passes, because at seed 25 SG13G2's wire is
+    drawn at 100 um, the worked example's own length. Its plate per area is -15.95 aF/um^2: the table's two plates
+    are for the worked example's sizes, not the drawn ones. In the changed-file control the plate moves 1.971
+    times against 2.97; the side, the square, the coupling and the wire stay at 1.000; the long wire has no
+    capacitance in the table, so its line ends the control (`ZeroDivisionError`, a FAIL of the gate's).
+  - magic on sky130A: (b) and (c) miss ((a) is a report there, and (d) is unchecked). In the control every held
+    line stays at 1.000, and the long wire ends it as on SG13G2.
+  - tbl on SG13G2: as magic on SG13G2, except that its plate moves 1.146 times.
   - Then the three claims fail, and "no extractor reached a passing result".
-- one number read off the copy: (a) to (d) pass (Magic's). Every capacitance moves 2.990 times, which is the area
-  kind's factor. The plate (2.36), the coupling (1.62) and both wires (2.682 on SG13G2, 2.674 on sky130A) miss on
-  both kits. Then the claims fail.
-- the mean of the kinds' factors: (a) to (d) pass. Every capacitance moves 2.334 times. The plate passes (within
-  the line of 2.36); the coupling and both wires miss, on both kits. Then the claims fail.
-In each, the ring part is a report and the guard passes.
+- one number read off the copy: (a) to (d) pass (Magic's). Every capacitance moves 4.730 times, the area kind's
+  factor, so the square passes and the plate (2.97), the side (1.000 against the second copy, which has the same
+  area kind), the coupling (2.37) and both wires (5.907 on SG13G2, 5.936 on sky130A) miss on both kits.
+- the mean of the kinds' factors: (a) to (d) pass. Every capacitance moves 3.962 times (the side 1.161 times the
+  second copy, whose mean is 3.412). All six held capacitance lines miss on both kits.
+- the perimeter kind alone (WX3's flow, which met every line of round 5): the plate, the coupling and both wires
+  pass (the wires by 1.4 % and 0.9 %: the perimeter kind is most of a wire). The Metal1 square moves 5.990 times
+  against the area kind's 4.73, and the side 1.000 times against 3.75, on both kits.
+- the sideoverlap kind left at 1 (Magic on the copy with every sideoverlap figure put back): every line passes but
+  the side, 1.000 times the second copy against 3.75, on both kits.
+In each, the claims then fail, the ring part is a report and the guard passes.
 
 `controls/breaks/` keeps what the gate's tests printed with the gate broken on purpose, one way at a time
 (`tests/breaks.py`, on a copy of the tree). `baseline.txt` is the unchanged copy, on which every test must pass
-before any break is run. A break is caught only when a test that passed there fails. `result.txt` is what the
-harness printed, ending with its count. A baseline that fails writes no kept file, so the kept files always come
-from a passing baseline (`Harness.test_failed_baseline_writes_nothing`; WX2, finding 3).
+before any break is run. A break is caught only when a test that passed there fails. Since round 6 the tests on a
+break run with `-f` (they stop at the first failure, which is the test named) and two copies are broken at once,
+so that the run stays under an hour; a kept file of a break no longer listed is taken away. `result.txt` is what
+the harness printed, ending with its count. A baseline that fails writes no kept file, so the kept files always
+come from a passing baseline (`Harness.test_failed_baseline_writes_nothing`; WX2, finding 3). Round 5's break
+`doubled_and_made_or` and WX3's `wx3_plate_must_miss_dropped`, `wx3_nan_coupling_passes` and `wx3_nan_wire_passes`
+are not in the list: the code they broke is gone (the plate's "must then miss (a)", and the two nan branches, now
+the one division in `held`). WX3's `wx3_two_files_one_name` and `wx3_no_file_named_allowed` are, each caught by a
+test of its own.

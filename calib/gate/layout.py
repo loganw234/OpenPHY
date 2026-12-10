@@ -18,6 +18,19 @@ def rects_of(struct, w_min, s_min):
         labels.append((lo, "text", "bot", -margin / 2.0, -margin / 2.0))
         rects.append((up, 0.0, 0.0, side, side, "drawing"))
         labels.append((up, "text", "top", side / 2.0, side / 2.0))
+    elif kind == "subplate":
+        side, lay = struct["side_um"], struct["layer"]
+        rects.append((lay, 0.0, 0.0, side, side, "drawing"))
+        labels.append((lay, "text", "top", side / 2.0, side / 2.0))
+    elif kind == "side":
+        # the upper strip beside the lower plate, not over it: the lower plate begins at the strip's edge in plan, so
+        # the two nets meet only by the fringe from that edge (no overlap area between them)
+        ln, wu, wl = struct["length_um"], struct["upper_width_um"], struct["lower_width_um"]
+        lo, up = struct["lower"], struct["upper"]
+        rects.append((up, 0.0, 0.0, ln, wu, "drawing"))
+        labels.append((up, "text", "top", ln / 2.0, wu / 2.0))
+        rects.append((lo, 0.0, wu, ln, wu + wl, "drawing"))
+        labels.append((lo, "text", "bot", ln / 2.0, wu + wl / 2.0))
     elif kind == "wire_r":
         ln, w, lay, pin = struct["length_um"], w_min, struct["layer"], struct["pin_um"]
         rects.append((lay, 0.0, 0.0, ln, w, "drawing"))

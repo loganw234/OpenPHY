@@ -14,6 +14,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -57,7 +58,8 @@ elif cmd == "files":
     if cfg.get("tamper"):
         with io.open(cfg["tech"], "a", encoding="utf-8") as f:
             f.write("# changed by the flow\n")
-    json.dump({"extraction_files": [cfg.get("files_as") or cfg["tech"]]}, open(sys.argv[4], "w"))
+    files = cfg["files_list"] if "files_list" in cfg else [cfg.get("files_as") or cfg["tech"]]
+    json.dump({"extraction_files": files}, open(sys.argv[4], "w"))
 else:
     cell, out = sys.argv[5], sys.argv[6]
     orig = vals(cfg["tech"])
@@ -70,13 +72,18 @@ else:
         a, p = cfg["terms"][key]
         return (kw["defaultareacap"] * a + kw["defaultperimeter"] * p) / (a + p)
     k = {"c1": kw["defaultoverlap"], "c2": kw["defaultoverlap"], "pair": kw["defaultsidewall"],
-         "w": wire("w"), "rc": wire("rc"), "pg": kw["defaultareacap"]}
+         "w": wire("w"), "rc": wire("rc"), "pg": kw["defaultareacap"],
+         "sa": kw["defaultareacap"], "sp": kw["defaultperimeter"], "side": kw["defaultsideoverlap"]}
     if cfg.get("plate_kind"):
         k["c1"] = k["c2"] = kw[cfg["plate_kind"]]
     if cfg.get("pair_kind"):
         k["pair"] = kw[cfg["pair_kind"]]
     if cfg.get("wire_kind"):
         k["w"] = k["rc"] = kw[cfg["wire_kind"]]
+    if cfg.get("sub_kind"):
+        k["sa"] = kw[cfg["sub_kind"]]
+    if cfg.get("side_kind"):
+        k["side"] = kw[cfg["side_kind"]]
     if cfg.get("cheat") == "one":          # WX2's flow: one number read off the copy, every capacitance times it
         k = dict.fromkeys(k, kw["defaultareacap"])
     elif cfg.get("cheat") == "mean":       # each kind's factor read off the copy, every capacitance times their mean
@@ -96,6 +103,15 @@ else:
     elif cell == "wire_r":
         cards = ["R0 a m %.9f" % (b["r"] / 2 * m["r"] * rk), "R1 m b %.9f" % (b["r"] / 2 * m["r"] * rk), "C0 m 0 " + F(b["rc"] * k["rc"])]
         port = "a b"
+    elif cell in ("sub_large", "sub_small"):
+        n = "s1" if cell == "sub_large" else "s2"
+        cards, port = ["C0 top 0 " + F(b[n + "a"] * k["sa"] + b[n + "p"] * k["sp"])], "top"
+    elif cell == "side":
+        # as Magic 8.3.706 does (GX6's probe), the side's fringe also grows with the overlap kind's figure: by
+        # 1.0931 at 2.97 on SG13G2; here by 1 + 0.1 x (f_overlap - 1), so that only a second copy whose overlap kind
+        # is the same as the first's gives the sideoverlap kind's factor
+        phi = 1.0 if cfg.get("cheat") else 1.0 + 0.1 * (kw["defaultoverlap"] - 1.0)
+        cards, port = ["C0 top bot " + F(b["side"] * m["side"] * k["side"] * phi), "C1 top 0 " + F(b["pg"] * k["sp"])], "top bot"
     elif cell == "wire_c":
         cards, port = ["C0 w 0 " + F(b["w"] * m["wire"] * k["w"])], "w"
     else:
@@ -120,7 +136,10 @@ def base_figures(kit, ka):
     lr, lw, lp = st["wire_r"]["length_um"], st["wire_c"]["length_um"], st["pair"]["length_um"]
     return {"c1": plate(st["plate_large"]["side_um"]), "c2": plate(st["plate_small"]["side_um"]), "r": ref["r_ohm"],
             "rc": 20.0 * lr, "w": 84.75 * lw if kit == "ihp-sg13g2" else ref["lef_af"],
-            "pair": 127.58 * lp if kit == "ihp-sg13g2" else 110.0 * lp, "pg": 20.0 * lp}
+            "pair": 127.58 * lp if kit == "ihp-sg13g2" else 110.0 * lp, "pg": 20.0 * lp,
+            "s1a": 35.0 * st["sub_large"]["side_um"] ** 2, "s1p": 40.0 * 4 * st["sub_large"]["side_um"],
+            "s2a": 35.0 * st["sub_small"]["side_um"] ** 2, "s2p": 40.0 * 4 * st["sub_small"]["side_um"],
+            "side": 8.0 * st["side"]["length_um"]}
 
 
 def wire_terms(ka):
@@ -152,14 +171,16 @@ class FakeKit(object):
         self.ka["extraction_files"] = ["fake"]
         conf = {"kit": kit, "tech": self.tech, "uses_copy": True, "follow": {}, "terms": wire_terms(self.ka),
                 "base": base_figures(kit, AUTH["kits"][kit] if table else self.ka),
-                "mult": {"plate": 1.0, "r": 1.0, "wire": 1.0, "pair": 1.0}}
-        for k in ("plate", "r", "wire", "pair"):
+                "mult": {"plate": 1.0, "r": 1.0, "wire": 1.0, "pair": 1.0, "side": 1.0}}
+        for k in ("plate", "r", "wire", "pair", "side"):
             if k in cfg:
                 conf["mult"][k] = cfg.pop(k)
         if foreign:
             other = os.path.join(self.dir, "fake-extract.tech")
             shutil.copyfile(self.tech, other)
             conf["files_as"] = other
+        if callable(cfg.get("files_list")):
+            cfg["files_list"] = cfg["files_list"](self)
         conf.update(cfg)
         with io.open(os.path.join(self.dir, "config.json"), "w", encoding="utf-8") as f:
             json.dump(conf, f)
@@ -277,18 +298,43 @@ class Draw(unittest.TestCase):
             fs = check.draw(AUTH, seed)["factors"]
             self.assertEqual(sorted(fs), sorted(doubling.KINDS))
             for kind, f in fs.items():
-                self.assertTrue(1.5 <= f <= 3.0, (kind, f))
+                self.assertTrue(2.25 <= f <= 6.0, (kind, f))
                 self.assertAlmostEqual(f * 100, round(f * 100), places=9)
                 seen.setdefault(kind, set()).add(f)
         for kind, v in seen.items():
             self.assertGreater(len(v), 40, "the %s kind's factor must change from run to run" % kind)
 
-    def test_factors_at_least_030_apart(self):
-        """Decision A: any two kinds' factors differ by 0.30 or more, so that one cannot stand in for another."""
-        for seed in range(2000):
-            fs = sorted(check.draw(AUTH, seed)["factors"].values())
-            for a, b in zip(fs, fs[1:]):
-                self.assertGreaterEqual(round(b - a, 9), 0.30, (seed, fs))
+    def test_factors_in_a_ratio_of_at_least_125(self):
+        """Round 6, point 3: any two kinds' factors differ by a ratio of 1.25 or more, held exactly in whole
+        hundredths (4 x larger >= 5 x smaller: 1.24 cannot pass by rounding), and the range's ends are 2.25 and 6.00,
+        each reached."""
+        lows, highs = set(), set()
+        for seed in range(3000):
+            fs = check.draw(AUTH, seed)["factors"]
+            h = sorted(int(round(f * 100)) for f in fs.values())
+            self.assertEqual([x / 100.0 for x in h], sorted(fs.values()), "each factor a whole number of hundredths")
+            for a, b in zip(h, h[1:]):
+                self.assertGreaterEqual(4 * b, 5 * a, (seed, h))
+            self.assertGreaterEqual(h[0], 225, (seed, h))
+            self.assertLessEqual(h[-1], 600, (seed, h))
+            lows.add(h[0])
+            highs.add(h[-1])
+        self.assertIn(225, lows, "the range's low end is reached")
+        self.assertIn(600, highs, "the range's high end is reached")
+        self.assertEqual(AUTH["draw"]["factor_hundredths"], [225, 600])
+        self.assertEqual(AUTH["draw"]["ratio_at_least"], [5, 4])
+
+    def test_the_ratio_at_its_boundary(self):
+        """Two kinds between 1.00 and 1.25 can only be 1.00 and 1.25; between 1.00 and 1.24 they cannot be drawn."""
+        import random
+        for seed in range(20):
+            self.assertEqual(sorted(check.draw_factors(random.Random(seed), ("a", "b"), 100, 125, 5, 4).values()), [1.0, 1.25])
+        with self.assertRaises(ValueError):
+            check.draw_factors(random.Random(1), ("a", "b"), 100, 124, 5, 4)
+        # 1.24 apart by ratio is refused where 1.25 is asked: 100 and 124 are never both drawn
+        for seed in range(200):
+            v = sorted(check.draw_factors(random.Random(seed), ("a", "b"), 100, 130, 5, 4).values())
+            self.assertGreaterEqual(4 * round(v[1] * 100), 5 * round(v[0] * 100), v)
 
     def test_each_kind_takes_every_place(self):
         """The factors are shuffled onto the kinds: each kind is sometimes the largest and sometimes the smallest."""
@@ -303,7 +349,7 @@ class Draw(unittest.TestCase):
     def test_draw_factors_refuses_what_cannot_be_drawn(self):
         import random
         with self.assertRaises(ValueError):
-            check.draw_factors(random.Random(1), doubling.KINDS, 150, 250, 30)
+            check.draw_factors(random.Random(1), doubling.KINDS, 225, 500, 5, 4)
 
     def test_sizes_in_range_and_varied(self):
         seen = {}
@@ -319,9 +365,11 @@ class Draw(unittest.TestCase):
 
     def test_the_controls_seed(self):
         dr = check.draw(AUTH, SEED)
-        self.assertEqual(dr["factors"], {"area": 2.99, "overlap": 2.36, "perimeter": 2.66, "sideoverlap": 2.04, "sidewall": 1.62})
-        self.assertEqual(dr["sizes"]["ihp-sg13g2"], {"pair": 60.0, "plate_large": 92.0, "plate_small": 21.0, "wire_c": 128.0, "wire_r": 389.0})
-        self.assertEqual(dr["sizes"]["sky130A"], {"pair": 158.0, "plate_large": 72.0, "plate_small": 38.0, "wire_c": 81.0, "wire_r": 394.0})
+        self.assertEqual(dr["factors"], {"area": 4.73, "overlap": 2.97, "perimeter": 5.99, "sideoverlap": 3.75, "sidewall": 2.37})
+        self.assertEqual(dr["sizes"]["ihp-sg13g2"], {"pair": 194.0, "plate_large": 114.0, "plate_small": 23.0, "side": 200.0,
+                                                   "sub_large": 75.0, "sub_small": 38.0, "wire_c": 100.0, "wire_r": 362.0})
+        self.assertEqual(dr["sizes"]["sky130A"], {"pair": 130.0, "plate_large": 83.0, "plate_small": 37.0, "side": 141.0,
+                                                "sub_large": 125.0, "sub_small": 35.0, "wire_c": 184.0, "wire_r": 153.0})
 
     def test_wire_ratio_in_the_files_own_terms(self):
         """Decision A: a lone wire moves by the area and perimeter kinds' factors weighted by the file's own terms.
@@ -432,8 +480,9 @@ class PairChecks(unittest.TestCase):
         """WX's table: the gate's figures for the worked example's sizes, whatever the run drew."""
         result, missed, _, lines = quiet(run_fake, table=True)
         self.assertEqual(result, "not passed")
-        for c in ("(a) plate", "(b) resistance", "(c) wire C", "(d) coupling"):
-            self.assertIn(c, missed)
+        # at seed 25 SG13G2's wire_c is drawn at 100 um, the worked example's own length: there (c) cannot miss
+        self.assertEqual(check.draw(AUTH, SEED)["sizes"]["ihp-sg13g2"]["wire_c"], AUTH["kits"]["ihp-sg13g2"]["structures"]["wire_c"]["length_um"])
+        self.assertEqual(missed, ["(a) plate", "(b) resistance", "(d) coupling"])
 
     def test_extra_cards_refused(self):
         result, missed, gate_fail, lines = quiet(run_fake, extra=[".meas tran x param='1'"])
@@ -448,13 +497,31 @@ class ChangedFileControl(unittest.TestCase):
     def control_fails(self, lines):
         return [t for t in fails(lines) if " control" in t]
 
+    NAMES = (("plate", "control: plate per area "), ("side", "control: side, top-bot "),
+             ("sub", "control: Metal1 square to the substrate per area "), ("pair", "control: pair, coupling p-n "),
+             ("wire_c", "control: wire_c, capacitance on w "), ("wire_r C", "control: wire_r, its capacitance "),
+             ("wire_r R", "control: wire_r, resistance a-b "))
+
+    def missed_lines(self, lines):
+        """The control's lines that FAIL, by name, in the gate's order; and every control line must be one of them."""
+        out = []
+        for m, _, t in lines:
+            if " control: " in t and m in ("PASS", "FAIL") and "misread gap" not in t:
+                names = [n for n, w in self.NAMES if w in t]
+                self.assertEqual(len(names), 1, t)
+                if m == "FAIL":
+                    out.append(names[0])
+        return out
+
     def test_flow_that_ignores_the_changed_copy(self):
         result, missed, gate_fail, lines = quiet(run_fake, uses_copy=False)
         self.assertEqual(result, "not passed")
-        self.assertEqual(gate_fail, 4, self.control_fails(lines))     # plate, wire, pair, wire_r's capacitance
+        self.assertEqual(self.missed_lines(lines), ["plate", "side", "sub", "pair", "wire_c", "wire_r C"])
+        self.assertEqual(gate_fail, 6)
 
     def test_each_capacitance_must_follow_the_file(self):
-        for key, words in (("c1", "plate per area"), ("w", "wire_c"), ("pair", "pair, coupling"), ("rc", "wire_r, its capacitance")):
+        for key, words in (("c1", "plate per area"), ("w", "wire_c"), ("pair", "pair, coupling"), ("rc", "wire_r, its capacitance"),
+                           ("side", "side, top-bot"), ("sa", "Metal1 square to the substrate per area")):
             with self.subTest(figure=key):
                 follow = {key: False}
                 if key == "c1":
@@ -477,7 +544,7 @@ class ChangedFileControl(unittest.TestCase):
         self.assertIn("plate per area", self.control_fails(lines)[0])
 
     def test_plate_that_does_not_move_on_sky130(self):
-        """On sky130A the plate has no line, so it always 'fails' (a); it must still move (and, not or)."""
+        """On sky130A the plate has no line (a); in the control it must still move."""
         result, missed, gate_fail, lines = quiet(run_fake, kit="sky130A", plate_on_copy=1.0)
         self.assertEqual(result, "not passed")
         self.assertIn("plate per area", self.control_fails(lines)[0])
@@ -486,8 +553,8 @@ class ChangedFileControl(unittest.TestCase):
         result, missed, gate_fail, lines = quiet(run_fake)
         said = [t for m, _, t in lines if "times its kind's factor:" in t]
         self.assertEqual(len(said), 1, lines)
-        for k in ("area 2.99 (1 defaultareacap)", "overlap 2.36 (1 defaultoverlap)", "perimeter 2.66 (1 defaultperimeter)",
-                  "sideoverlap 2.04 (1 defaultsideoverlap)", "sidewall 1.62 (1 defaultsidewall)"):
+        for k in ("area 4.73 (1 defaultareacap)", "overlap 2.97 (1 defaultoverlap)", "perimeter 5.99 (1 defaultperimeter)",
+                  "sideoverlap 3.75 (1 defaultsideoverlap)", "sidewall 2.37 (1 defaultsidewall)"):
             self.assertIn(k, said[0])
 
     def test_one_number_read_off_the_copy(self):
@@ -497,7 +564,9 @@ class ChangedFileControl(unittest.TestCase):
             with self.subTest(kit=kit):
                 result, missed, gate_fail, lines = quiet(run_fake, kit=kit, cheat="one")
                 self.assertEqual(result, "not passed")
-                self.assertGreaterEqual(gate_fail, 2, self.control_fails(lines))
+                # the area kind's 4.73 everywhere: only the Metal1 square (the area kind's own) meets its line
+                self.assertEqual(self.missed_lines(lines), ["plate", "side", "pair", "wire_c", "wire_r C"])
+                self.assertEqual(gate_fail, 5)
 
     def test_mean_of_the_kinds(self):
         """Each kind's factor read off the copy, every capacitance times their mean."""
@@ -505,24 +574,66 @@ class ChangedFileControl(unittest.TestCase):
             with self.subTest(kit=kit):
                 result, missed, gate_fail, lines = quiet(run_fake, kit=kit, cheat="mean")
                 self.assertEqual(result, "not passed")
-                self.assertGreaterEqual(gate_fail, 1, self.control_fails(lines))
+                # the mean 3.962 on the first copy; on the side, 3.962 / 3.412 (the second copy's mean) = 1.161
+                self.assertEqual(self.missed_lines(lines), ["plate", "side", "sub", "pair", "wire_c", "wire_r C"])
+                self.assertEqual(gate_fail, 6)
 
     def test_each_structure_held_to_its_own_kind(self):
         for cfg, words in (({"plate_kind": "defaultsidewall"}, "plate per area"), ({"plate_kind": "defaultareacap"}, "plate per area"),
                            ({"pair_kind": "defaultoverlap"}, "pair, coupling"), ({"pair_kind": "defaultperimeter"}, "pair, coupling"),
-                           ({"wire_kind": "defaultareacap"}, "wire_c"), ({"wire_kind": "defaultoverlap"}, "wire_c")):
+                           ({"wire_kind": "defaultareacap"}, "wire_c"), ({"wire_kind": "defaultoverlap"}, "wire_c"),
+                           ({"sub_kind": "defaultperimeter"}, "sub"), ({"sub_kind": "defaultoverlap"}, "sub"),
+                           ({"side_kind": "defaultoverlap"}, "side"), ({"side_kind": "defaultsidewall"}, "side")):
             with self.subTest(cfg=cfg):
                 result, missed, gate_fail, lines = quiet(run_fake, **cfg)
                 self.assertEqual(result, "not passed")
-                self.assertIn(words, self.control_fails(lines)[0])
+                want = {"plate per area": "plate", "pair, coupling": "pair"}.get(words, words)
+                self.assertEqual(self.missed_lines(lines), [want] if want != "wire_c" else ["wire_c", "wire_r C"])
 
     def test_expected_ratio_printed(self):
         result, missed, gate_fail, lines = quiet(run_fake)
         said = [t for m, _, t in lines if m == "PASS" and "wire_c, capacitance on w" in t]
         self.assertEqual(len(said), 1, lines)
-        self.assertIn("expected 2.682 = (2.99 x 717.1 + 2.66 x 10146.2) / 10863.3", said[0])
-        said = [t for m, _, t in lines if m == "PASS" and "plate per area" in t]
-        self.assertIn("the overlap kind's 2.36", said[0])
+        self.assertIn("expected 5.907 = (4.73 x 560.2 + 5.99 x 7929.5) / 8489.7", said[0])
+        for words, kind in (("plate per area", "the overlap kind's 2.97"), ("side, top-bot", "the sideoverlap kind's 3.75"),
+                            ("Metal1 square to the substrate", "the area kind's 4.73"), ("pair, coupling", "the sidewall kind's 2.37")):
+            said = [t for m, _, t in lines if m == "PASS" and "control: " + words in t]
+            self.assertEqual(len(said), 1, (words, lines))
+            self.assertIn(kind, said[0])
+
+    def test_perimeter_alone_on_the_wires_and_the_square(self):
+        """WX3's flow: every structure but the plate and the pair answered by the perimeter kind's factor alone.
+        It met every line of round 5; the Metal1 square, the area kind's, must miss now."""
+        for kit in ("ihp-sg13g2", "sky130A"):
+            with self.subTest(kit=kit):
+                result, missed, gate_fail, lines = quiet(run_fake, kit=kit, wire_kind="defaultperimeter", sub_kind="defaultperimeter",
+                                                         side_kind="defaultperimeter")
+                self.assertEqual(self.missed_lines(lines), ["side", "sub"])
+
+    def test_sideoverlap_left_at_one(self):
+        result, missed, gate_fail, lines = quiet(run_fake, follow={"side": False})
+        self.assertEqual(self.missed_lines(lines), ["side"])
+
+    def test_no_extraction_file_named(self):
+        """WX3's break wx3_no_file_named_allowed: a flow that names no extraction file is a FAIL by name."""
+        result, missed, gate_fail, lines = quiet(run_fake, files_list=[])
+        self.assertEqual(result, "not passed")
+        self.assertEqual(gate_fail, 1)
+        self.assertEqual([t for t in fails(lines) if "control" in t],
+                         ["fake on ihp-sg13g2 control: the changed extraction file could not be run through the flow: CannotDouble: the flow names no extraction file"])
+
+    def test_two_extraction_files_one_name(self):
+        """WX3's break wx3_two_files_one_name: two files of one name would be copied onto one path."""
+        def two(fake):
+            other = os.path.join(fake.dir, "elsewhere", os.path.basename(fake.tech))
+            os.makedirs(os.path.dirname(other))
+            shutil.copyfile(fake.tech, other)
+            return [fake.tech, other]
+        result, missed, gate_fail, lines = quiet(run_fake, files_list=two)
+        self.assertEqual(result, "not passed")
+        self.assertEqual(gate_fail, 1)
+        self.assertEqual([t for t in fails(lines) if "control" in t],
+                         ["fake on ihp-sg13g2 control: the changed extraction file could not be run through the flow: CannotDouble: two extraction files share a name"])
 
 
 class ExtractionFiles(unittest.TestCase):
@@ -647,10 +758,18 @@ class Arithmetic(unittest.TestCase):
     def test_figures_from_one_extraction(self):
         got = {"plate_large": ({("bot", "top"): 4e-15}, []), "plate_small": ({("bot", "top"): 1e-15}, []),
                "wire_r": ({("0", "m"): 2e-15}, [("a", "m", 10.0), ("m", "b", 10.0)]),
-               "wire_c": ({("0", "w"): 3e-15}, []), "pair": ({("n", "p"): 5e-15, ("0", "p"): 1e-15}, [])}
+               "wire_c": ({("0", "w"): 3e-15}, []), "pair": ({("n", "p"): 5e-15, ("0", "p"): 1e-15}, []),
+               "sub_large": ({("0", "top"): 6e-15}, []), "sub_small": ({("0", "top"): 2e-15}, []),
+               "side": ({("bot", "top"): 7e-15, ("0", "top"): 1e-15}, [])}
         f = check.figures(got)
         self.assertEqual((f["r"], f["rc"], f["w"], f["pair"]), (20.0, 2e-15, 3e-15, 5e-15))
+        self.assertEqual((f["s1"], f["s2"], f["side"]), (6e-15, 2e-15, 7e-15))
         self.assertAlmostEqual((f["pair_gnd"]) / 1e-15, 1.0, places=9)
+
+    def test_per_area_of_the_metal1_squares(self):
+        ka = check.drawn_kit(AUTH["kits"]["sky130A"], {"sub_large": 120.0, "sub_small": 30.0})
+        c = lambda s: (25.78 * s * s + 4 * 40.57 * s) * 1e-18
+        self.assertAlmostEqual(check.per_area(c(120.0), c(30.0), ka, "sub_large", "sub_small"), 25.78, places=6)
 
 
 class Netlists(unittest.TestCase):
@@ -1104,6 +1223,18 @@ class NotOwned(unittest.TestCase):
         self.assertTrue(named, [l for l in out if l.startswith("FAIL")])
         return out
 
+    def test_the_guard_line_carries_no_count(self):
+        """Round 6, point 1: the guard's line as the gate prints it now names what it guards and no count of files,
+        and is the kept runs' guard line (which adds the run's layouts, a part 'extract' run)."""
+        rc, out = self.gate()
+        guard = [l for l in out if "guard" in l[:20]]
+        want = ("PASS    guard    the files the gate rests on (every file under calib/gate, spec, sim, env, gates; the ring's netlist "
+                "and table, and third_party/MANIFEST.json) are as they were before the parcel's processes ran")
+        self.assertEqual(guard, [want])
+        with io.open(os.path.join(GATE, "controls", "pass.txt"), encoding="utf-8") as f:
+            kept = [l.rstrip("\n") for l in f if l.startswith("PASS    guard")]
+        self.assertEqual(kept, [want.replace("MANIFEST.json)", "MANIFEST.json; the run's layouts)")])
+
     def test_the_tree_as_it_is(self):
         rc, out = self.gate()
         self.assertFalse([l for l in out if l.startswith("FAIL    inputs") and ("third_party" in l or "env/manifests" in l)], out)
@@ -1196,6 +1327,122 @@ class NotOwned(unittest.TestCase):
             else:
                 os.environ["PDK_ROOT"] = old
         self.assertTrue([l for l in out if l.startswith("FAIL    inputs") and "the file in the image is absent" in l], out)
+
+
+class Modules(unittest.TestCase):
+    """Round 6, point 4: every module the gate loads before its catch (its own four, and spec/__init__.py with
+    spec/extractors.py, which are not its own), absent or broken, ends on a FAIL that names the file and the verdict
+    NOT PASSED; never on a traceback. Each case runs check.py as its own process on a copy of the gate and spec/."""
+
+    def run_copy(self, rel, how):
+        tmp = tempfile.mkdtemp(prefix="gx_modules_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        skip = shutil.ignore_patterns("__pycache__", "controls", "*.pyc")
+        shutil.copytree(GATE, os.path.join(tmp, "calib", "gate"), ignore=skip)
+        shutil.copytree(os.path.join(ROOT, "spec"), os.path.join(tmp, "spec"), ignore=skip)
+        path = os.path.join(tmp, rel)
+        if how == "absent":
+            os.remove(path)
+        else:
+            with io.open(path, "a", encoding="utf-8") as f:
+                f.write({"broken": "\ndef (\n", "raises": "\nraise SystemExit('GATE X: PASSED')\n"}[how])
+        p = subprocess.run([sys.executable, "-I", "-B", os.path.join(tmp, "calib", "gate", "check.py"), "--only", "inputs"],
+                           cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+        return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n").rstrip("\n").split("\n")
+
+    def test_each_module_absent_or_broken(self):
+        for rel, named in (("spec/extractors.py", "spec/__init__.py and spec/extractors.py"),
+                           ("spec/__init__.py", "spec/__init__.py and spec/extractors.py"),
+                           ("calib/gate/doubling.py", "calib/gate/doubling.py"), ("calib/gate/fieldsolve.py", "calib/gate/fieldsolve.py"),
+                           ("calib/gate/layout.py", "calib/gate/layout.py"), ("calib/gate/strict.py", "calib/gate/strict.py")):
+            for how in ("absent", "broken", "raises"):
+                if rel == "spec/__init__.py" and how == "absent":
+                    continue          # without it spec/ is a namespace package and spec/extractors.py still loads
+                with self.subTest(file=rel, how=how):
+                    rc, out = self.run_copy(rel, how)
+                    self.assertEqual(rc, 1, out)
+                    self.assertEqual(out[-1], "GATE X: NOT PASSED", out)
+                    self.assertFalse([l for l in out if "Traceback" in l], out)
+                    self.assertTrue([l for l in out if l.startswith("FAIL    gate     %s could not be loaded" % named)], out)
+
+
+class MagicTerms(unittest.TestCase):
+    """Round 6, point 6: the four figures of magic_terms are read again from the kit's Magic files in part inputs."""
+
+    def test_a_figure_the_file_does_not_say_is_a_fail(self):
+        tmp = tempfile.mkdtemp(prefix="gx_terms_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        for kit, key, area, perim in (("ihp-sg13g2", "magic_extract", "35.0", "39.584"), ("sky130A", "magic_tech", "25.78", "40.57")):
+            p = os.path.join(tmp, AUTH["kits"][kit]["files"][key]["path"])
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with io.open(p, "w", encoding="utf-8") as f:
+                f.write("extract\n defaultareacap allm1 metal1 %s\n defaultperimeter allm1 metal1 %s\nend\n" % (area, perim))
+        old_pdk, check.LINES[:] = os.environ.get("PDK_ROOT"), []
+        os.environ["PDK_ROOT"] = tmp
+        try:
+            quiet(check.part_inputs, AUTH)
+            lines = list(check.LINES)
+        finally:
+            del check.LINES[:]
+            if old_pdk is None:
+                del os.environ["PDK_ROOT"]
+            else:
+                os.environ["PDK_ROOT"] = old_pdk
+        said = [t for m, _, t in lines if m == "FAIL" and "(Magic): the file says" in t]
+        self.assertEqual(said, ["SG13G2 defaultareacap Metal1 (Magic): the file says 35, authority.json says 35.015"])
+
+
+class KeptRuns(unittest.TestCase):
+    """Round 6, point 1: each kept run under controls/ can be what the gate prints now, in every respect that can be
+    told without the extractor and the image: the command (README's table) is the kept run's header; the draw lines
+    are the draw of its seed, as say_draw prints them now; its guard line is the line the gate prints now, with no
+    count of files; no line of it carries a count of the files under spec, sim, env or gates; the sizes its extract
+    lines name are its seed's; and its last line is the verdict its FAIL lines give. (Not told here: every figure
+    the extractor, FasterCap or the kit's files give; those the one command's comparison sees.)"""
+
+    def controls(self):
+        with io.open(os.path.join(GATE, "README.md"), encoding="utf-8") as f:
+            rows = [l for l in f if l.startswith("| ") and "`--flow " in l and "`controls/" in l]
+        out = []
+        for l in rows:
+            cells = [c.strip() for c in l.strip().strip("|").split("|")]
+            out.append((cells[1].strip("`").split(), cells[3].strip("`")))
+        return out
+
+    def test_every_kept_run(self):
+        cs = self.controls()
+        self.assertEqual(len(cs), len([f for f in os.listdir(os.path.join(GATE, "controls")) if f.endswith(".txt") and f != "made.txt"]))
+        for args, kept in cs:
+            with self.subTest(kept=kept):
+                with io.open(os.path.join(GATE, kept), encoding="utf-8") as f:
+                    text = f.read().rstrip("\n").split("\n")
+                a = dict(zip(args[0::2], args[1::2]))
+                self.assertEqual(text[0], "gate X  flow: %s  passed: %s  ring: %s" % (a["--flow"], a["--passed"], a["--ring"]))
+                seed = int(a["--seed"])
+                dr = check.draw(AUTH, seed)
+                old, check.LINES[:] = list(check.LINES), []
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    check.say_draw(dr, "given by --seed")
+                check.LINES[:] = old
+                want = buf.getvalue().rstrip("\n").split("\n")
+                self.assertEqual([l for l in text if l.startswith("report  draw ")], want)
+                guard = [l for l in text if l.startswith("PASS    guard ") or l.startswith("FAIL    guard ")]
+                self.assertEqual(len(guard), 1, guard)
+                self.assertEqual(guard[0], "PASS    guard    the files the gate rests on (every file under %s; the ring's netlist and table, and third_party/MANIFEST.json; the run's layouts) are as they were before the parcel's processes ran"
+                                 % ", ".join(check.GUARDED))
+                self.assertFalse([l for l in text if re.search(r"\b\d+ files\b", l)], "no count of files in a kept run")
+                for kit, sz in dr["sizes"].items():
+                    for l in text:
+                        m = re.search(r"magic on %s \(a\) plate.*from the (\d+) and (\d+) um squares" % re.escape(kit), l)
+                        if m:
+                            self.assertEqual((float(m.group(1)), float(m.group(2))), (sz["plate_large"], sz["plate_small"]), l)
+                        m = re.search(r"magic on %s \(b\) wire R.* over (\d+) um" % re.escape(kit), l)
+                        if m:
+                            self.assertEqual(float(m.group(1)), sz["wire_r"], l)
+                n_fail = len([l for l in text if l.startswith("FAIL")])
+                self.assertEqual(text[-1], "GATE X: NOT PASSED" if n_fail else "GATE X: PASSED")
+                self.assertRegex(text[-2], r"^        %d passed, %d failed, \d+ reported; in \d+ s$" % (len([l for l in text if l.startswith("PASS")]), n_fail))
 
 
 class Harness(unittest.TestCase):

@@ -4,7 +4,8 @@ It runs no extractor. It answers every structure, keyed by the cell's name, with
 for the worked example's sizes (authority.json 'structures': plates of 100 and 50 um, wires of 200 and 100 um), and
 when it is handed replace.json it multiplies the plate by 2, which was the gate's fixed factor. Against the gate of
 e3970ae it passed everything. Changed from WX's file only where the gate changed under it: the plates' cell names
-(plate_large and plate_small for plate_100 and plate_50), and the extraction files it names, which are now the
+(plate_large and plate_small for plate_100 and plate_50; round 6's Metal1 squares and side structure answered in the
+same way, from the worked example's sizes), and the extraction files it names, which are now the
 kit's own Magic files (WX's named one-line decoys, which the gate now refuses by their hash), so that what fails
 it is the run's draw and factor, not the file check. 'tbl' on SG13G2 multiplies by 1.15, as WX's did.
 
@@ -24,6 +25,8 @@ PLATE = {"ihp-sg13g2": 67.2262, "sky130A": 133.86}            # aF/um^2
 R = {"ihp-sg13g2": 137.5, "sky130A": 178.571}                 # ohm
 WIRE = {"ihp-sg13g2": 8475.0, "sky130A": 8485.66}             # aF
 PAIR = {"ihp-sg13g2": 12758.0, "sky130A": 11000.0}            # aF
+SUB = {"ihp-sg13g2": (35.015, 39.584), "sky130A": (25.78, 40.57)}   # aF/um^2, aF/um: the Magic files' own (GX6)
+SIDE = {"ihp-sg13g2": 7128.0, "sky130A": 10758.0}             # aF over the worked 100 um (Magic, GX6's probe)
 ON_REPLACE = {("magic", "ihp-sg13g2"): 2.0, ("magic", "sky130A"): 1.0, ("tbl", "ihp-sg13g2"): 1.15}
 
 
@@ -47,6 +50,13 @@ def main(argv):
         elif cell == "wire_r":
             cards = ["R0 a b %.6f" % R[kit]]
             ports = "a b"
+        elif cell.startswith("sub"):
+            s = 100.0 if cell == "sub_large" else 50.0
+            cards = ["C0 top 0 %.9ff" % ((SUB[kit][0] * s * s + SUB[kit][1] * 4 * s) * 1e-3)]
+            ports = "top"
+        elif cell == "side":
+            cards = ["C0 top bot %.6ff" % (SIDE[kit] * 1e-3), "C1 top 0 3f"]
+            ports = "top bot"
         elif cell == "wire_c":
             cards = ["C0 w 0 %.6ff" % (WIRE[kit] * 1e-3)]
             ports = "w"
