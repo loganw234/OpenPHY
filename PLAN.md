@@ -1031,7 +1031,9 @@ with 3 dB, or 5 to 16 MHz with 1 dB, at 5.0 GT/s.
   reference clock and not on a circuit of ours in this round; the lane-to-lane skew
   (`lane_to_lane_skew_max_ns`), since the first version is one lane; and the AC coupling capacitance
   (`ac_coupling_nf`), which the output stage must drive and its gate may report. Of that block only the AC
-  common mode (`ac_common_mode_max_mv_pp`) is held as a line (A5).
+  common mode (`ac_common_mode_max_mv_pp`) is held as a line (A5): 150 mVpp at 2.5 GT/s and 100 mVpp at
+  5.0 GT/s, over 0.03 to 500 MHz with no de-embedding. The 5.0 GT/s figure is VRP's, where RP gave 150: it
+  is the one cell of Table 8-6 on which the two readers did not agree (above).
 
 The approved D14 left open whether these figures bind the transmit PLL or describe filters applied to the
 reference. On RP's reading the lead takes them to bind the transmit PLL. That is the lead's decision, the
@@ -1351,7 +1353,9 @@ states are named there too.
   (`tracking_allotted_ui_pp`); for the second reading of the 5.0 GT/s eye to close, the tracking error would
   have to stay within 0.0237 UI pp (`tracking_for_reading_ii_to_close_ui_pp`), and gate M's pass lines do not
   move. Nothing of the 33 kHz tone is counted beyond the residual. The residual taken as a sinusoid and the
-  loop as first order at 2 MHz are assumed.
+  loop as first order at 2 MHz are assumed. The receiver's test applies one 33 kHz tone at 2.5 and at
+  5.0 GT/s; RP2 found no amplitude for it in the text, and that the 75 ps residual is that tone's amplitude
+  at 5.0 GT/s is VRP's inference.
 - `own_link_report` and `receive_closure_note`: our own transmitter, at the case of the largest pad loss,
   straight into our own receiver with no channel, is a report with no line (the lead's decision 5 of
   2026-12-10, as the file names it). The receiver is held only to the protocol's own test stimulus, which stands for a
