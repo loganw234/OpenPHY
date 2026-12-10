@@ -296,6 +296,35 @@ class TheOneCommand(unittest.TestCase):
         code, out = self.c.run("--controls")
         self.assertIn("the gate reached no verdict", out)
 
+    def fake_gate(self, printed, kept):
+        """A gate of three lines that fails in a second, and a kept run for it (None: no kept run)."""
+        self.c.write("tests/fake_gate.py", "import sys\nfor line in %r:\n    print(line)\nprint('GATE M: NOT PASSED')\nsys.exit(1)\n" % (printed,))
+        if kept is not None:
+            self.c.write("tests/fake_kept.txt", "".join(line + "\n" for line in kept) + "GATE M: NOT PASSED\n")
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][0]["controls"] = [
+            {"name": "the one under test", "command": ["tests/fake_gate.py"], "must": "fail", "kept": "tests/fake_kept.txt"}]
+        self.c.put_json("gates/parcels.json", reg)
+        return self.c.run("--controls")[1]
+
+    def test_a_kept_run_that_matches(self):
+        out = self.fake_gate(["FAIL  x 1.25", "        9 failed; 3 million UI simulated in 12 s"],
+                             ["FAIL  x 1.25", "        9 failed; 3 million UI simulated in 99 s"])
+        self.assertIn("control 'the one under test': not passed, as it must", out)
+        self.assertIn("the kept run tests/fake_kept.txt is what the gate prints now", out)
+
+    def test_a_kept_run_with_another_figure(self):
+        out = self.fake_gate(["FAIL  x 1.25", "        9 failed"], ["FAIL  x 1.26", "        9 failed"])
+        self.assertIn("the kept run tests/fake_kept.txt is not what the gate prints now (first difference at line 1)", out)
+
+    def test_a_kept_run_with_a_line_more(self):
+        out = self.fake_gate(["FAIL  x 1.25"], ["FAIL  x 1.25", "FAIL  y 2"])
+        self.assertIn("the kept run tests/fake_kept.txt is not what the gate prints now", out)
+
+    def test_a_control_with_no_kept_run(self):
+        out = self.fake_gate(["FAIL  x 1.25"], None)
+        self.assertIn("control 'the one under test': there is no kept run (tests/fake_kept.txt)", out)
+
     def test_a_registered_gate_must_have_both_kinds_of_control(self):
         self.control_copy(["model/gate/absent.py"], "fail")
         code, out = self.c.run()
