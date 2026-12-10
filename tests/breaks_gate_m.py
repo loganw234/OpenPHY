@@ -72,9 +72,7 @@ BREAKS = [
     ("process not closed before the model",
      '''    keep_out()               # before''', '''    pass                     # before'''),
     ("readings read after the model exists",
-     '''    readings = read_readings(auth)
-    setting = ''', '''    readings = None
-    setting = '''),
+     '''        for name in auth.get("jitter_tolerance", {}).get("readings", []):''', '''        for name in []:'''),
     ("setting read again after the model exists",
      '''            heard_in("3b", check_3b, model, auth, lines, targets, setting, widths)''', '''            heard_in("3b", check_3b, model, auth, lines, targets, read_json(setting_path), widths)'''),
     ("a result with no key is not refused",
@@ -84,11 +82,9 @@ BREAKS = [
     ("a result that is not finite is not refused",
      '''            if not np.all(np.isfinite(arr)):''', '''            if False:'''),
     ("a model's error is not the gate's stop",
-     '''        head = self.answer()
-        if not head.get("ok"):
+     '''        if not head.get("ok"):
             self.close()
-            raise SystemExit("the model raised %s" % told(head))''', '''        head = self.answer()
-        if False:
+            raise SystemExit("the model raised %s" % told(head))''', '''        if False:
             pass'''),
     ("failures not counted",
      '''    fails = sum(1 for m, _ in LINES if m == "FAIL")''', '''    fails = 0'''),
@@ -289,7 +285,7 @@ BREAKS = [
     ("3b: any update rate taken",
      '''    if upd % frame["n_interleave"]:''', '''    if False:'''),
     ("3b: no latency taken",
-     '''    if setting["latency_words"] < 1:''', '''    if setting["latency_words"] < 0:'''),
+     '''lambda v: whole(v, 1)),''', '''lambda v: whole(v, 0)),'''),
     ("3b: a linear detector taken",
      '''    if setting["detector"].get("kind") != "bang-bang":''', '''    if False:'''),
     ("3b: a setting with no phase gain taken",
@@ -403,6 +399,86 @@ BREAKS = [
      '''    if not ''' '''chosen:''', '''    if False:''', HARNESS),
     ("harness: a break not applied counted a success (WM3)",
      '''0 if caught_n == applied ''' '''== len(chosen) else 1''', '''0 if caught_n == applied else 1''', HARNESS),
+    # --- the verifier WM5's breaks of the fifth round's code (2026-12-10), with this tree's texts (GM6)
+    ("WM5-1: a gain decimator with no gain taken",
+     '''        return number(v.get("gain"))''', '''        return True'''),
+    ("WM5-2: unread tests only the first entry of an array",
+     '''    bad = [n for n, v in figures if not np.all(np.isfinite(v))]''', '''    bad = [n for n, v in figures if not np.all(np.isfinite(np.ravel(v)[:1]))]'''),
+    ("WM5-3: a latency of a fraction of a word taken",
+     '''lambda v: whole(v, 1)),''', '''lambda v: number(v, 1.0, False)),'''),
+    ("WM5-4: readable tests only the worst error",
+     '''    return all(math.isfinite(v) for v in figures.values())''', '''    return math.isfinite(figures["worst"])'''),
+    ("WM5-5: 3b's unread runs told only past 18",
+     '''    if unreadable:''', '''    if len(unreadable) > 18:'''),
+    ("WM5-6: 1c's peaking not tested",
+     '''    if unread("1c", "control, %s" % st["name"], [("the peaking", pk), ("the bandwidth", bw)]):''',
+     '''    if unread("1c", "control, %s" % st["name"], [("the bandwidth", bw)]):'''),
+    ("WM5-7: Python's max for 3b's spread-off step sums",
+     '''            moved, runs = float(np.maximum(moved, steps_moved(y0, upd, steps))), runs + 1''',
+     '''            moved, runs = max(moved, steps_moved(y0, upd, steps)), runs + 1'''),
+    ("WM5-8: 2's phase against the trace not tested",
+     '''("its largest", top), ("the phase against the trace", gap), ("the mean error", err.mean())]):''',
+     '''("its largest", top), ("the mean error", err.mean())]):'''),
+    # --- GM6 (2026-12-10): one or more breaks for each of the lead's decisions E1 to E8
+    ("GM6 E1: 1a's bandwidth not tested",
+     '''        if unread("1a", st["name"], [("the peaking", pk), ("the bandwidth", bw)]):''',
+     '''        if unread("1a", st["name"], [("the peaking", pk)]):'''),
+    ("GM6 E1: 3a's settled error not tested",
+     '''[("the settled error", got)]):''', '''[]):'''),
+    ("GM6 E2: pass_lines.M not read",
+     '''            faults += [("M", r) for r in check_lines(lines)]''', '''            faults += []'''),
+    ("GM6 E2: a pass line the gate does not know taken",
+     '''    for key in sorted(set(lines) - set(LINE_KEYS)):''', '''    for key in ():'''),
+    ("GM6 E2: a pass line of inf taken",
+     '''def lines_number(v, least=0.0, above=True, most=None):
+    return number(v, least, above) and''', '''def lines_number(v, least=0.0, above=True, most=None):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and'''),
+    ("GM6 E2: the control's offsets not compared",
+     '''        if not bad and not c["must_lose_ppm"] > c["must_hold_ppm"]:''', '''        if False:'''),
+    ("GM6 E3: a setting of null read as no setting",
+     '''    if not isinstance(value, dict):
+        return None, "it holds''', '''    if value is not None and not isinstance(value, dict):
+        return None, "it holds'''),
+    ("GM6 E3: a gate file's fault not named",
+     '''            faults.append(("M", "the gate's file %s cannot be used: %s" % (named(path), why)))''',
+     '''            faults.append(("M", "the gate's file cannot be used"))'''),
+    ("GM6 E3: a number of 400 digits tested as a float",
+     '''    if isinstance(v, int) and abs(v) > BIGGEST:
+        return False
+    return math.isfinite(v)''', '''    if isinstance(v, int) and abs(v) > BIGGEST:
+        return True
+    return math.isfinite(v)'''),
+    ("GM6 E4: a result of another kind cast, in Model",
+     '''            if got.dtype.kind not in "fiu":''', '''            if got.dtype.kind not in "fiucUOb":'''),
+    ("GM6 E4: a result of another kind cast, in the child",
+     '''                if got.dtype.kind not in "fiu":''', '''                if got.dtype.kind not in "fiucUOb":''', "model/gate/child.py"),
+    ("GM6 E5a: the report says the declared steps were kept whatever was measured",
+     '''    kept = unstepped <= tol''', '''    kept = True'''),
+    ("GM6 E5a: the report's measured change taken from the codes again",
+     '''                ups = np.abs(np.diff(y[::upd]))''', '''                ups = np.abs(np.diff(np.round(y * steps)[::upd])) / steps'''),
+    ("GM6 E5b: more than a UI at one change taken",
+     '''    if setting["max_steps_per_update"] > setting["dpc_steps_per_ui"]:''', '''    if False:'''),
+    ("GM6 E5b: an update that does not divide the word taken",
+     '''    if setting["word_ui"] % upd0:''', '''    if False:'''),
+    ("GM6 E5b: a vote that does not divide the word taken",
+     '''    if setting["decimation"]["kind"] == "vote" and setting["word_ui"] % setting["decimation"]["group_ui"]:''', '''    if False:'''),
+    ("GM6 E5b: a rotator of fractional steps taken",
+     '''lambda v: whole(v, 2)),''', '''lambda v: number(v, 1.0)),'''),
+    ("GM6 E5c: the README's limit on the declared rotator taken out",
+     '''- The rotator the setting declares. The gate does not hold the model to it''', '''- The rotator.''', "model/gate/README.md"),
+    ("GM6 E6: 1c's bandwidth above the sweep told as unread",
+     '''    if above_sweep("1c",''', '''    if False and above_sweep("1c",'''),
+    ("GM6 E6: the README's limit on a bandwidth above the sweep taken out",
+     '''- A bandwidth above the sweep, in 1c.''', '''- Bandwidth.''', "model/gate/README.md"),
+    ("GM6 E7: the README's limit on a closed form taken out",
+     '''- A closed form, from a time-step model.''', '''- Form.''', "model/gate/README.md"),
+    ("GM6 E7: the README's may-not list without the latency",
+     '''have a latency under one word;''', ''';''', "model/gate/README.md"),
+    ("GM6 E8: a test's subprocess without -B",
+     '''
+            p = subprocess.run([sys.executable, "-I", "-B", os.path.join(GATE, "check.py"), "--model", path, "--only", "3c"],''',
+     '''
+            p = subprocess.run([sys.executable, "-I", os.path.join(GATE, "check.py"), "--model", path, "--only", "3c"],''', "tests/test_gate_m.py"),
     # --- WM4's six (2026-12-10), with the texts of this tree
     ("WM4: overflow not heard",
      '''over="warn", invalid="warn"''', '''over="ignore", invalid="warn"'''),
@@ -450,10 +526,10 @@ BREAKS = [
     ("GM5: a null step limit taken",
      '''("a whole number of steps, at least 1", lambda v: whole(v)),''', '''("a whole number of steps, at least 1", lambda v: v is None or whole(v)),'''),
     ("GM5: true taken for a whole number",
-     '''    return isinstance(v, int) and not isinstance(v, bool) and v >= least''', '''    return isinstance(v, int) and v >= least'''),
+     '''    return isinstance(v, int) and not isinstance(v, bool) and least <= v <= most''', '''    return isinstance(v, int) and least <= v <= most'''),
     ("GM5: an infinite gain taken",
-     '''    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and''',
-     '''    return isinstance(v, (int, float)) and not isinstance(v, bool) and'''),
+     '''    return math.isfinite(v) and (v > least if above else v >= least)''',
+     '''    return (v > least if above else v >= least)'''),
     ("GM5: a vote of no group taken",
      '''        return whole(v.get("group_ui"))''', '''        return True'''),
     ("GM5: the frequency limit not required",
