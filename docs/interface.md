@@ -10,6 +10,12 @@ either. Where a figure is quoted here, its source and standing are in that file.
 A lane carries a raw parallel word with its clock, in each direction: transmit and receive. The word is 10, 20
 or 40 bits wide. The lane does not know what the bits mean.
 
+Bit 0 of a word is the first bit on the line and the highest bit is the last, in both directions. A received
+word holds its bits in the order they arrived, the earliest in bit 0. Which bit of the stream lands in bit 0
+of a received word is not fixed by the lane: finding where a code word starts is the adapter's. An adapter
+that sends 10-bit code words puts the first-sent bit of a code word in the lowest bit, and in a 20- or 40-bit
+word the first code word in the lowest ten bits.
+
 Everything that gives the bits meaning belongs to an adapter, one per protocol: encoding, the elastic buffer,
 loopback, scrambling and link training. This is the division that the PHY Interface for PCI Express calls its
 SerDes architecture (PLAN D1).

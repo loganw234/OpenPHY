@@ -324,7 +324,10 @@ def build():
             "phase_spacing_turn_pp": ALLOT["phase_spacing_ring_turn_pp"],
             "phase_spacing_ps_pp_at_ghz": {"%g" % f: r(ALLOT["phase_spacing_ring_turn_pp"] * 1000.0 / f, 2) for f in (1.25, 1.5, 1.62)},
             "phase_spacing_note": "Three sigma under mismatch, as a share of the oscillator's period at the frequency simulated. "
-                                  "A share of the period is the same share of a bit time at every rate that frequency serves at D=1.",
+                                  "It is an error in time: one period is 4 bit times at D=1, so this share of a period is "
+                                  "four times that share of a bit time there (0.0075 of a period is 0.030 UI), half that at D=2 "
+                                  "and a quarter at D=4, as rates.*.receiver.phase_spacing_ring_ui_pp has it. The picosecond "
+                                  "figures beside this note are the line.",
             "covers_band_at_fast_corner_ghz": BAND_GHZ,
             "reported_lines_ghz": {"1.62": margin["lines_ghz"]["1.62"]["schematic"],
                                    "0.625": margin["lines_ghz"]["0.625"]["schematic"]},
