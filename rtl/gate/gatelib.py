@@ -7,6 +7,7 @@ Conventions (authority.json, interface_fixed_by_this_gate): a stream is a string
 character i is the i-th bit sent. A word of W bits sends its bit 0 first, so word t of a stream is the integer whose
 bit j is character t*W+j. Running disparity 0 is RD-, 1 is RD+.
 """
+import re
 import json
 import os
 
@@ -208,6 +209,79 @@ def parse_prefixed(text, letter, ncols, expect=None, nkey=1):
     if expect is not None and len(rows) != expect:
         raise OutputError("%d '%s' lines in the output, the testbench must print %d" % (len(rows), letter, expect))
     return rows
+
+
+# ---- the source rules of N1, on the file's bytes as they are -------------------------------------------------------
+_NAME = "A-Za-z0-9_$"
+_NAMECH = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$")
+_STUB_STRING = re.compile(r'(\$readmem[bh]\s*\(\s*)"(?:[A-Za-z0-9_.-]|/(?![/*]))*"')
+
+
+def strip_comments(text):
+    """Comments removed by reading the text left to right, as a compiler does: a // or /* that comes first wins.
+    Strings cannot reach here (N1 refuses every double quote, bar the table path of a stub), so none is read."""
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        two = text[i:i + 2]
+        if two == "//":
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+            out.append(" ")
+        elif two == "/*":
+            j = text.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+            out.append(" ")
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
+def _line(text, pos):
+    return text.count("\n", 0, pos) + 1
+
+
+def scan_source_bytes(data, stub, allowed_names):
+    """The rules of N1 on one file's bytes, comments and all, so that no difference between a scan's reading of comments
+    and the compiler's can matter. Returns (findings, text) where text is the file with comments removed and a stub's
+    table path taken out, for the other checks. Rules: only printable ASCII, tab and newline; every `$` begins one of
+    allowed_names, is not inside a name, and is followed by a character that is not part of a name; no double quote (a stub's $readmemb or
+    $readmemh path excepted); every backtick begins `timescale or `default_nettype; and, in the code, a dot appears
+    only in a named port connection or inside a number."""
+    finds = []
+    bad = [i for i, b in enumerate(data) if not (b in (9, 10) or 32 <= b <= 126)]
+    if bad:
+        raw = data[:bad[0]]
+        finds.append("a byte 0x%02x on line %d (only printable ASCII, tab and newline are allowed)" % (data[bad[0]], raw.count(b"\n") + 1))
+        data = bytes(b if (b in (9, 10) or 32 <= b <= 126) else 63 for b in data)
+    text = data.decode("ascii")
+    ok_dollar = re.compile("(?:%s)(?![%s])" % ("|".join(re.escape(a) for a in sorted(allowed_names)), _NAME))
+    for m in re.finditer(r"\$", text):
+        p = m.start()
+        if not ok_dollar.match(text, p) or (p > 0 and text[p - 1] in _NAMECH):
+            name = re.match(r"\$[%s]*" % _NAME, text[p:]).group()
+            finds.append("line %d: %s (a $ may begin only %s, and not inside a name)" % (_line(text, p), name, ", ".join(sorted(allowed_names))))
+    body = text
+    if stub:
+        body = _STUB_STRING.sub(lambda m: m.group(1) + "0", text)
+    for m in re.finditer(r'"', body):
+        finds.append("line %d: a double quote (none is allowed)" % _line(body, m.start()))
+    for m in re.finditer(r"`", body):
+        if not re.match(r"`(?:timescale|default_nettype)(?![%s])" % _NAME, body[m.start():]):
+            finds.append("line %d: a backtick that does not begin `timescale or `default_nettype: %s" % (_line(body, m.start()), body[m.start():m.start() + 12].split("\n")[0]))
+    code = strip_comments(body)
+    for m in re.finditer(r"\.", code):
+        p = m.start()
+        before = code[:p].rstrip()
+        port = bool(re.match(r"\.\s*[A-Za-z_][A-Za-z0-9_$]*\s*\(", code[p:])) and before[-1:] in ("(", ",")
+        k = p
+        while k > 0 and code[k - 1] in "0123456789_":
+            k -= 1
+        number = k < p and code[p - 1].isdigit() and code[p + 1:p + 2].isdigit() and not (k > 0 and (code[k - 1] in _NAMECH or code[k - 1] == "'"))
+        if not (port or number):
+            finds.append("line %d: a dot that is not in a named port connection or a number: %s" % (_line(code, p), code[max(0, p - 10):p + 12].replace("\n", " ").strip()))
+    return finds, code
 
 
 # ---- the encoder and decoder sweeps --------------------------------------------------------------------------------

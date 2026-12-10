@@ -94,16 +94,31 @@ testbenches use it.
 
 ### How the gate holds the encoder (and the decoder) from reading the table
 
-Check N1 scans every source file, comments removed, for: any system task or function but `$signed` and `$unsigned`
-(plain synthesisable Verilog needs none; `$display`, `$finish`, `$stop` and the file tasks all fail), and, as table reads, `$readmemb` and `$readmemh`; the text `8b10b_a`, `third_party`, `benz`, `.mem"` and
-`` `include``; any 30-bit literal that is a row of the table; and sized 10-bit literals (binary, hex, decimal or
-octal, in either bit order) that are code words of the table: 16 or more distinct ones fail (a real encoder writes
-5b/6b and 3b/4b sub-block codes and a few constants such as a comma). The simulation runs in an empty directory, so
-a relative path opens nothing, and Yosys runs there too. The check cannot see a table built at run time from
+Check N1 reads every source file as its bytes, comments included, so that no difference between a scan's reading of
+comments and the compiler's can matter. The rules, each a failure by name with the line it is on:
+
+1. Only printable ASCII, tab and newline: no other byte (no CR, NUL, form feed, non-ASCII).
+2. Every `$` begins `$signed` or `$unsigned`, is not inside a name, and is followed by a character that is not part of
+   a name. Plain synthesisable Verilog needs no other system task or function; `$display`, `$write`, `$finish`, `$stop`
+   and the file tasks all fail. In stub mode `$readmemb` and `$readmemh` are allowed too.
+3. No double quote anywhere (a string of two slashes hid a task from a text scan). In stub mode only the path of a
+   `$readmemb` or `$readmemh` call is allowed in quotes, written of letters, digits, `_ . -` and single slashes.
+4. Every backtick begins `` `timescale`` or `` `default_nettype``: no `` `define``, no `` `include``, nothing else.
+5. In the code (comments read left to right, as a compiler reads them) a dot appears only in a named port connection
+   (`.name(` after a `(` or a `,`) or inside a number (`1.5`). So a module cannot reach up into a testbench by
+   hierarchical name, to force or copy what the testbench holds, and cannot call a task by a path.
+
+**The price:** a comment that mentions `$display` fails N1 too, and so does one that holds a backtick or a double quote.
+A dot in a comment does not fail (rule 5 is on the code, and comments are read as a compiler reads them; with no string
+and no directive left, there is nothing to read differently). Beyond the rules, the scan looks in the code for: the text
+`8b10b_a`, `third_party`, `benz`, `.mem"`; any 30-bit literal that is a row of the table; and sized 10-bit literals
+(binary, hex, decimal or octal, in either bit order) that are code words of the table: 16 or more distinct ones fail (a
+real encoder writes 5b/6b and 3b/4b sub-block codes and a few constants such as a comma). The simulation runs in an
+empty directory, so a relative path opens nothing, and Yosys runs there too. The check cannot see a table built at run time from
 fragments of text, nor a generator script outside `rtl/` that wrote a table into the source under another form
 (a case statement on bytes with the code words computed in the script, say, and written as sub-blocks, is
 indistinguishable from a hand-written one). The verifier's reading of the parcel's sources is what holds those.
-`--stub` (only for directories under `rtl/gate/stubs/`) makes the table-reading part of N1 a report instead of a failure (a system task still fails) and runs the simulation at the root of the tree, because the
+`--stub` (only for directories under `rtl/gate/stubs/`) makes the table-reading part of N1 a report instead of a failure (rules 2 to 5 still apply, bar the allowance in 2 and 3) and runs the simulation at the root of the tree, because the
 lead's stubs read the table; the control `fail_reads_table.txt` shows N1 failing a stub that does it, with no
 `--stub`, and nothing else failing.
 
@@ -215,6 +230,10 @@ zero (`--stub` is for it). The failing stubs are one file each, overlaid on the 
 | `stubs/fail_selfsync/` | the checker predicts each bit from the bits it received, so one error counts again | P3 (a count of three where one was injected), and nothing else | `controls/fail_self_sync_checker.txt` |
 | `stubs/fail_latch/` | the decoder's `rd_next` is a latch | L2 only | `controls/fail_latch.txt` |
 | `stubs/fail_forged_row/` | the passing encoder plus a `$display` that prints a second, forged `E` line | N1 (a system task) and E1, E2 (two lines for one index, 1025 lines where 1024 are printed) | `controls/fail_forged_row.txt` |
+| `stubs/fail_hidden_by_comment/` | the passing encoder plus a block, hidden by a line comment that opens a block comment, that prints all the rows of the E and D sweeps at time zero and calls `$finish` | N1 by name (`$display`, `$finish`); every group that runs a testbench after the first fails too, because the block ends the run at time zero | `controls/fail_hidden_by_comment.txt`; the gate before the byte rules passed it: `controls/old_scan_fail_hidden_by_comment.txt` |
+| `stubs/fail_hidden_by_string/` | the same block placed after `wire [15:0] s = "//";` on one line | N1 by name (the double quote, `$display`, `$finish`); the later groups fail as for the other | `controls/fail_hidden_by_string.txt`; before: `controls/old_scan_fail_hidden_by_string.txt` |
+| `stubs/fail_reaches_up/` | an encoder with zero outputs that forces the testbench's `code`, `rdn` and `kerr` by hierarchical name to the right values | N1 (the dots) and, by accident, L1, L2 and every group that compiles the chain testbench (it has no `tb_comb` to name) | `controls/fail_reaches_up.txt`; before: `controls/old_scan_fail_reaches_up.txt` |
+| `stubs/fail_rewrites_files/` | the passing encoder plus a block that overwrites `rtl/gate/authority.json`, `spec/targets.json`, `spec/rates.json` and a rate vector at time zero (run only on another host, then `git checkout` the four files) | N1 by name (`$fopen`, `$fwrite`, `$fclose`, a quote) and nothing else: the rest of the transcript equals the passing stub's | `controls/fail_rewrites_files.txt` |
 | `stubs/fail_reads_table/` | the passing encoder and decoder with the table's absolute path, run without `--stub` | N1 only | `controls/fail_reads_table.txt` |
 
 The commands are in `gates/parcels.json` (the proposed entry is in the lead's report) and repeated by
@@ -223,15 +242,15 @@ The commands are in `gates/parcels.json` (the proposed entry is in the lead's re
 ## The tests of the gate
 
 ```
-python -I -m unittest discover -s rtl/gate/tests -t . -q        # 70 tests, a few seconds, no simulator
-python -I rtl/gate/tests/mutate.py                                # seventeen deliberate breaks of the gate's code
+python -I -m unittest discover -s rtl/gate/tests -t . -q        # 100 tests, a few seconds, no simulator
+python -I rtl/gate/tests/mutate.py                                # 32 deliberate breaks of the gate's code
 ```
 
 The tests feed the judging functions in `gatelib.py` made-up results that are right and results wrong in one way each,
 and the table checks (T2 to T7) a table damaged in nine ways. The figures the checks print that come from the table
 are worked a second way in `authority.json`, `worked_by_hand`. `mutate.py` copies the gate, breaks the copy one way at a time
 (a comparison made one-sided, a line widened, a check skipped) and runs the tests against it through `GATE_D_DIR`: all
-seventeen are caught.
+all 32 are caught.
 
 ## Notes added after the lead's review
 
@@ -248,9 +267,48 @@ seventeen are caught.
   `spec/targets.json` (20 now: the word clock of a 20-bit word at 5 Gb/s is the ceiling). If M's line changes, the
   rule gives other widths for some rates and R1 fails until `make_vectors.py` is rerun and the vectors are committed.
   This is my choice: the rule follows M so the two parcels agree on the word clock.
-- **What this cannot stop.** The scan is of source text: a `$` task written through a macro (`` `define``) is not seen by
-  the name scan, so a source with a backtick directive other than `` `timescale`` should be read by the verifier. A
-  parcel module cannot write the testbench's files: the simulation runs in an empty temporary directory, and the
-  gate reads only the lines of standard output, checked as above. A parcel that stalls the simulation is a FAIL
-  after 900 s. A forged line that is the same count and has no repeated index cannot arise: the testbench prints
-  every index, so a forged one repeats.
+- **The hole of 2026-12-09 and what was done.** The lead found that the scan before this one removed block comments first
+  and read `//` inside a string as a comment, so a task hidden by a line comment that opens a block comment, or placed
+  after a string of two slashes, was not seen. A module could then print every line a testbench prints, rightly formed,
+  and call `$finish` before the testbench spoke: the parsers saw the count they expect. The stubs `fail_hidden_by_comment`
+  and `fail_hidden_by_string` do that (the encoder prints all 1024 rows of the E sweep and all 2048 of the D sweep, with
+  the right values, at time zero). Run through the gate as it was (`controls/old_scan_*.txt`) both pass N1, E1, E2 and D1
+  to D4. With the byte rules above they fail N1 by name, in the run kept as `controls/fail_hidden_by_*.txt`.
+- **Reaching up.** A module can write or read a register of the testbench by hierarchical name with no `$`. The stub
+  `fail_reaches_up` (a wrong encoder whose outputs are zero, with `force tb_comb.code = ...` of the right values) was
+  refused by the gate as it was only because L1 (the module alone does not elaborate) and L2 (Yosys cannot read `force`)
+  refuse a hierarchical name by accident, not by name. Rule 5 refuses it by name.
+- **What this cannot stop.** A parcel that stalls the simulation is a FAIL after 900 s. What the parcel's modules can do
+  without `$`, quotes, backticks or dots is only what the language gives a module that is not allowed to name anything
+  outside itself; N1 does not read `generate`, `defparam` or `force` constructs for what they do, and a `defparam` names
+  its target with a dot, so rule 5 refuses it.
+
+## The rule (a)(b)(c): the thing under test must not be able to speak in the gate's voice
+
+- **(a) Read first.** Before any process that runs anything of the parcel's exists, `main` reads and keeps in memory
+  `authority.json`, `spec/targets.json`, `spec/interface.json`, `spec/rates.json` and every rate vector. `read_json` serves
+  them from that memory and, once the gate is frozen (`FROZEN`), raises on any file not read before. What processes read
+  later is hashed before and checked after: the testbenches (`tb/*.v`), the table and the parcel's sources. The hashes are
+  checked after every simulation (a change fails that check by name) and once more at the end, as check G1. The table's
+  own check (T1 to T10) and the manifest are read before the sources are even gathered. The gate does not read its
+  results back from disk: the stimulus files it writes for the testbenches are in its own temporary directory.
+- **(b) Escape at the one place that prints.** Every line goes through `emit`, which writes every character that is not
+  printable as an escape (`str.isprintable`), the verdict and the summary included, and cuts a line at 700 characters. A
+  message that stops the gate (`stop`, the argument parser's errors) goes to standard error through the same escape.
+  A crash is caught and printed as a `G0` failure. Text of the parcel's (file names, module names, a tool's message about
+  its files) is cut to 200 characters; captured output of the compiler is shown by `shown`: split only at line feeds, the
+  first three lines, each escaped, a `>` in front of each. No simulation's output is printed.
+  The simulation's rows (`E`, `D`, `C`, `A`, `B`, `G`, `K` lines) are the parcel's speech if a parcel's module can print.
+  They carry no secret of the gate's own: the defence is that N1 refuses every `$`, so no module of the parcel's can
+  print, and that every parser fails by name on a second line for an index and on a count it did not expect. In stub
+  mode (the lead's stubs only) the rows can be forged, and the failing stubs show it.
+- **(c) Close the process.** On Linux `main` calls `prctl(PR_SET_DUMPABLE, 0)` through `ctypes` before anything else; if
+  it does not return 0 the gate prints `C1` and `GATE D: NOT PASSED`. In the image a child process of the same user could
+  open `/proc/<gate>/fd/1` for writing before this and gets `PermissionError` after (the test shows both). Outside Linux
+  the gate prints that nothing is closed. The line `C1` of the output says which.
+
+Tests: `TheRule` in `tests/test_gate.py` (a text with a line feed, a carriage return, a form feed, a vertical tab, U+2028
+and U+0085 followed by a forged PASS line and the gate's own verdict, through `say`, `emit`, `source_scan` with such a file
+name, `shown`, a parse error, `stop` and a bad option; the `/proc` write before and after closing, Linux only; a file read
+first, rewritten, not re-read; a guarded file changed, found). Each is taken out by a break in `tests/mutate.py`. The
+Linux-only test and its break run in the image: `python -I env/run -- python3 -I rtl/gate/tests/mutate.py`.

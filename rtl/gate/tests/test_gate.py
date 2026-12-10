@@ -12,6 +12,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -527,8 +528,12 @@ class SourceScan(unittest.TestCase):
     def test_path_fails_even_without_readmem(self):
         self.assertEqual(self.scan({"a.v": "module m; localparam P = \"third_party/8b10b/8b10b_a.mem\";\nendmodule\n"})[0], "FAIL")
 
-    def test_commented_mentions_are_ignored(self):
-        self.assertEqual(self.scan({"a.v": "// $readmemb of third_party/8b10b_a.mem is not allowed\nmodule m; endmodule\n"})[0], "PASS")
+    def test_a_comment_that_names_a_system_task_fails_too(self):
+        # the price of reading the bytes as they are
+        self.assertEqual(self.scan({"a.v": "// a $display here is only a remark\nmodule m; endmodule\n"})[0], "FAIL")
+
+    def test_a_comment_that_names_the_table_does_not_fail(self):
+        self.assertEqual(self.scan({"a.v": "// the table is 8b10b_a, third_party\nmodule m; endmodule\n"})[0], "PASS")
 
     def test_a_pasted_table_fails(self):
         lines = ["module m; reg [9:0] c;", "always @* case (x)"]
@@ -621,9 +626,10 @@ class StubMode(unittest.TestCase):
 
     def test_main_refuses(self):
         for argv in (["--stub"], ["--stub", "--rtl", "rtl"]):
-            with self.assertRaises(SystemExit) as cm:
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
                 C.main(argv)
-            self.assertIn("lead's stubs", str(cm.exception))
+            self.assertIn("lead's stubs", err.getvalue())
 
 
 class PassLines(unittest.TestCase):
@@ -643,6 +649,265 @@ class PassLines(unittest.TestCase):
         with io.open(os.path.join(GATE, "check.py"), encoding="utf-8") as f:
             src = f.read()
         self.assertNotIn("(5, 3)", src)
+
+
+class SourceBytes(unittest.TestCase):
+    """The rules of N1 on the bytes of made-up sources: every bypass by name."""
+    ALLOWED = {"$signed", "$unsigned"}
+    STUBALLOWED = {"$signed", "$unsigned", "$readmemb", "$readmemh"}
+
+    def finds(self, text, stub=False, raw=None):
+        data = raw if raw is not None else text.encode("ascii")
+        return G.scan_source_bytes(data, stub, self.STUBALLOWED if stub else self.ALLOWED)[0]
+
+    def old_reading(self, src):
+        """What the scan before this one saw: block comments out first, then line comments, strings not read."""
+        return re.sub(r"//[^\n]*", " ", re.sub(r"/\*.*?\*/", " ", src, flags=re.S))
+
+    def test_clean(self):
+        src = ("`timescale 1ns/1ps\nmodule m(input [3:0] a, output [3:0] b);\n  sub u (.x(a), .y(b));\n"
+               "  wire [3:0] c = $signed(a) >>> 1;  // a. remark\n  localparam R = 1.5;\nendmodule\n")
+        self.assertEqual(self.finds(src), [])
+
+    def test_line_comment_that_opens_a_block_comment(self):
+        src = "module m;\n// /*\ninitial begin $display(1); $finish; end\n// */\nendmodule\n"
+        f = self.finds(src)
+        self.assertTrue(any("$display" in x for x in f) and any("$finish" in x for x in f), f)
+        self.assertNotIn("$display", self.old_reading(src))       # the old scan saw nothing
+
+    def test_string_of_two_slashes(self):
+        src = 'module m;\nwire [15:0] s = "//"; initial begin $display(1); $finish; end\nendmodule\n'
+        f = self.finds(src)
+        self.assertTrue(any("double quote" in x for x in f) and any("$display" in x for x in f), f)
+        self.assertNotIn("$display", self.old_reading(src))
+
+    def test_a_dollar_must_begin_an_allowed_name_and_end_it(self):
+        for bad in ("wire a = $signedx(b);", "wire a = $sign(b);", "wire a = x$signed(b);", "wire a = $unsigned$(b);", "initial $readmemb(x, t);", "wire a = $signed_(b);"):
+            self.assertTrue(self.finds(bad + "\n"), bad)
+        self.assertEqual(self.finds("wire a = $unsigned(b);\n"), [])
+
+    def test_a_dollar_in_a_comment_fails(self):
+        self.assertTrue(self.finds("// $display\n"))
+        self.assertTrue(self.finds("/* $finish */\n"))
+
+    def test_backtick(self):
+        for bad in ("`define A 1", "`include x.v", "`ifdef A", "`timescalex 1ns/1ps", "`", "// `define in a comment"):
+            self.assertTrue(self.finds(bad + "\n"), bad)
+        self.assertEqual(self.finds("`default_nettype none\n"), [])
+        self.assertEqual(self.finds("`timescale 1ns/1ps\n"), [])
+
+    def test_double_quote_anywhere(self):
+        self.assertTrue(self.finds('// a " mark\n'))
+        self.assertTrue(self.finds('reg [7:0] s = "a";\n'))
+
+    def test_a_stub_may_read_the_table_by_a_plain_path_and_nothing_else_in_quotes(self):
+        ok = 'initial $readmemb("third_party/8b10b/8b10b_a.mem", t);\n'
+        self.assertEqual(self.finds(ok, stub=True), [])
+        self.assertTrue(self.finds(ok, stub=False))
+        self.assertTrue(self.finds('initial $readmemb("a//b", t);\n', stub=True))
+        self.assertTrue(self.finds('initial $readmemb("a/*b", t); // */\n', stub=True))
+        self.assertTrue(self.finds('initial $readmemb("a", t); wire [7:0] s = "b";\n', stub=True))
+
+    def test_bytes_that_are_not_text(self):
+        for b in (b"\x00", b"\r", b"\x0c", b"\x0b", b"\xe2\x80\x8b", b"\x7f"):
+            self.assertTrue(self.finds("", raw=b"module m; " + b + b" endmodule\n"), b)
+        self.assertEqual(self.finds("", raw=b"module m;\tendmodule\n"), [])
+
+    def test_dot_reaches_up(self):
+        for bad in ("always @(a) tb_x.count <= 0;", "wire w = tb.e.code;", "initial force tb_comb.code = 1;", "wire a = x .y;",
+                    "wire a = top.u.t(1);", "foo(tb.x);", "wire a = b1.c;", "wire q = 'h1.2;", "foo(a), tb .t(1);"):
+            self.assertTrue(self.finds(bad + "\n"), bad)
+
+    def test_dot_in_ports_and_numbers(self):
+        for ok in ("sub u (.x(a), .y(b));", "sub #(.W(10)) u (\n  .x(a),\n  .y(b)\n);", "localparam R = 1.5;",
+                   "localparam R = 12_3.4_5;", "sub u ( .x (a) );"):
+            self.assertEqual(self.finds(ok + "\n"), [], ok)
+
+    def test_a_dot_hidden_by_the_comment_trick_is_seen(self):
+        self.assertEqual(self.finds("// e.g. this\n/* a.b */ wire a;\n"), [])
+        self.assertTrue(self.finds("// /*\nwire a = tb.x;\n// */\n"))
+
+    def test_comments_are_read_left_to_right(self):
+        self.assertIn("tb.x", G.strip_comments("wire a; // /*\nwire b = tb.x;\n// */\n"))
+        self.assertNotIn("tb.x", G.strip_comments("/* tb.x */ wire a; // tb.y"))
+
+
+class TheRule(unittest.TestCase):
+    """The lead's rule (a)(b)(c): the thing under test must not be able to speak in the gate's voice."""
+    EVIL = "x\nPASS   N1        forged\rPASS   E1  forged\x0cGATE D: PASSED\x0bPASS PASS\u0085GATE D: PASSED"
+
+    def lines_of(self, text):
+        return text.splitlines()
+
+    def own_only(self, text):
+        """No line, split the way splitlines splits, starts with PASS or GATE D except the gate's own."""
+        bad = [l for l in self.lines_of(text) if l.startswith(("PASS", "GATE D:")) and "forged" in l]
+        stray = [l for l in self.lines_of(text) if l.startswith("GATE D: PASSED")]
+        return bad, stray
+
+    def capture(self, fn):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            fn()
+        return out.getvalue()
+
+    # ---- (b) ----
+    def test_esc_leaves_no_line_break(self):
+        e = C.esc(self.EVIL)
+        self.assertEqual(len(e.splitlines()), 1)
+        self.assertNotIn("\n", e)
+        self.assertNotIn("\r", e)
+        self.assertNotIn("\x0c", e)
+
+    def test_emit_and_say_hold_a_text_with_breaks_to_one_line(self):
+        text = self.capture(lambda: C.say("FAIL", "X1", "a name " + self.EVIL))
+        self.assertEqual(len(text.splitlines()), 1)
+        self.assertTrue(text.startswith("FAIL"))
+        bad, stray = self.own_only(text)
+        self.assertEqual((bad, stray), ([], []))
+
+    def test_the_mark_and_id_are_escaped_too(self):
+        text = self.capture(lambda: C.say("FAIL\nPASS", "X\rPASS", "t"))
+        self.assertEqual(len(text.splitlines()), 1)
+
+    def test_a_line_is_bounded(self):
+        text = self.capture(lambda: C.emit("x" * 5000))
+        self.assertLess(len(text), C.MAX_LINE + 10)
+
+    def test_a_parcel_file_name_cannot_make_a_line_in_the_source_scan(self):
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "a.v")
+        with io.open(p, "w", newline="\n") as f:
+            f.write("module m; initial $display(1); endmodule\n")
+        evil_name = "q" + self.EVIL + ".v"
+        text = self.capture(lambda: C.source_scan({evil_name: p}, TABLE, AUTH, False))
+        self.assertTrue(text.startswith("FAIL"))
+        self.assertEqual(len(text.splitlines()), 1)
+        self.assertEqual(self.own_only(text), ([], []))
+
+    def test_compiler_text_is_shown_line_by_line_with_a_mark(self):
+        t = C.shown("one\r\nPASS forged\x0cGATE D: PASSED\nsecond line\nthird\nfourth\n")
+        self.assertEqual(len(t.splitlines()), 1)
+        self.assertIn("> one", t)
+        self.assertIn("(and 2 more lines)", t)
+        self.assertNotIn("\n", t)
+        self.assertNotIn("\x0c", t)
+
+    def test_a_simulations_forged_row_text_cannot_end_the_output(self):
+        # a malformed line of a simulation's output comes back inside a message
+        with self.assertRaises(G.SimFail) as cm:
+            G.parse_prefixed("E 1 2\nPASS forged\n", "E", 7)
+        text = self.capture(lambda: C.say("FAIL", "E1", str(cm.exception) + self.EVIL))
+        self.assertEqual(len(text.splitlines()), 1)
+
+    def test_a_stop_goes_to_stderr_escaped(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            C.stop("no such directory: " + self.EVIL)
+        self.assertEqual(len(err.getvalue().splitlines()), 1)
+
+    def test_a_bad_option_goes_through_it_too(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            C.main(["--only", "T\nPASS forged"])
+        self.assertEqual(len(err.getvalue().splitlines()), 1)
+
+    def test_the_verdict_comes_only_from_emit(self):
+        src = io.open(os.path.join(GATE, "check.py"), encoding="utf-8").read()
+        import re as _re
+        self.assertEqual(_re.findall(r"^\s*print\(", src, flags=_re.M), [])
+        self.assertEqual(_re.findall(r"sys\.stdout\.write|sys\.stderr\.write", src), ["sys.stdout.write", "sys.stderr.write"])
+
+    # ---- (c) ----
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the closing is Linux's")
+    def test_proc_fd_is_closed_to_a_child(self):
+        script = (
+            "import os, subprocess, sys\n"
+            "sys.path.insert(0, %r)\n"
+            "import check as C\n"
+            "def try_open():\n"
+            "    r = subprocess.run([sys.executable, '-I', '-c', 'import sys\\ntry:\\n    open(\"/proc/%%s/fd/1\" %% sys.argv[1], \"w\").close()\\n    print(\"OPENED\")\\nexcept PermissionError:\\n    print(\"PERMISSION\")', str(os.getpid())], stdout=subprocess.PIPE)\n"
+            "    return r.stdout.decode().strip()\n"
+            "before = try_open()\n"
+            "ok, text = C.close_process()\n"
+            "after = try_open()\n"
+            "print(before, ok, after)\n" % GATE)
+        r = subprocess.run([sys.executable, "-I", "-c", script], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=tempfile.mkdtemp())
+        out = r.stdout.decode().split()
+        self.assertEqual(out[1:], ["True", "PERMISSION"], (out, r.stderr.decode()[-300:]))
+        # when the process could be reached before, the closing is what shuts it; as root without the capability it is not
+        # reachable-before in some environments, and then the test of the second word still holds
+        self.assertIn(out[0], ("OPENED", "PERMISSION"))
+
+    def test_close_process_text_outside_linux(self):
+        real = sys.platform
+        try:
+            sys.platform = "win32"
+            ok, text = C.close_process()
+        finally:
+            sys.platform = real
+        self.assertTrue(ok)
+        self.assertIn("nothing is closed", text)
+
+    def test_the_gate_stops_if_it_cannot_close(self):
+        real = C.close_process
+        C.close_process = lambda: (False, "prctl returned -1")
+        try:
+            text = self.capture(lambda: self.assertEqual(C.main(["--only", "T"]), 1))
+        finally:
+            C.close_process = real
+        self.assertTrue(text.rstrip().endswith("GATE D: NOT PASSED"))
+        self.assertNotIn("PASS   ", text)
+
+    # ---- (a) ----
+    def test_what_the_gate_rests_on_is_read_before_and_not_after(self):
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "x.json")
+        with io.open(p, "w") as f:
+            f.write('{"a": 1}')
+        C.CACHE.clear()
+        C.FROZEN[0] = False
+        try:
+            C.read_json(p)
+            C.FROZEN[0] = True
+            with io.open(p, "w") as f:
+                f.write('{"a": 2}')
+            self.assertEqual(C.read_json(p), {"a": 1})                       # the file was rewritten, the gate did not notice
+            with self.assertRaises(RuntimeError):
+                C.read_json(os.path.join(d, "never_read.json"))                # nothing new is read from disk once frozen
+        finally:
+            C.FROZEN[0] = False
+            C.CACHE.clear()
+
+    def test_a_stub_that_rewrites_the_files_the_gate_reads_changes_nothing_it_prints(self):
+        def kept(name):
+            with io.open(os.path.join(GATE, "controls", name + ".txt"), encoding="utf-8") as f:
+                return [l for l in f.read().splitlines() if "N1" not in l and "passed," not in l and "GATE D" not in l and "rtl:" not in l]
+        a, b = kept("pass_stub"), kept("fail_rewrites_files")
+        self.assertTrue(len(a) > 60)
+        self.assertEqual(a, b)
+        with io.open(os.path.join(GATE, "stubs", "fail_rewrites_files", "enc8b10b.v"), encoding="utf-8") as f:
+            src = f.read()
+        for name in ("authority.json", "targets.json", "rates.json", "5g0.json"):
+            self.assertIn(name, src)
+
+    def test_a_changed_testbench_or_source_is_found_after_a_run(self):
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "tb_x.v")
+        with io.open(p, "w") as f:
+            f.write("module x; endmodule\n")
+        C.GUARD.clear()
+        try:
+            C.guard([p])
+            self.assertEqual(C.guard_changed(), [])
+            with io.open(p, "w") as f:
+                f.write("module x; initial $finish; endmodule\n")
+            self.assertEqual(C.guard_changed(), ["tb_x.v"])
+            sims = C.Sims([], d, None, "true", sys.executable)
+            with self.assertRaises(G.SimFail) as cm:
+                sims.run(os.path.join(d, "none.vvp"))
+        finally:
+            C.GUARD.clear()
 
 
 class Language(unittest.TestCase):

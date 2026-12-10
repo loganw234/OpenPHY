@@ -36,10 +36,62 @@ LINES = []
 TIMEOUT_S = 900
 
 
+MAX_LINE = 700        # a line of the output is cut here, so a parcel's text cannot take up the report
+MAX_PARCEL = 200      # text of the parcel's in a message is cut to this
+
+
+def esc(text):
+    """Every character that is not printable is written as an escape, so that no text of any origin can end a line."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in str(text))
+
+
+def cut(text, n=MAX_PARCEL):
+    """Text of the parcel's (a name, a message of a tool about its files), escaped and bounded."""
+    t = esc(text)
+    return t if len(t) <= n else t[:n] + "..."
+
+
+def emit(text):
+    """The one place the gate prints. Every line, the verdict included, goes through here."""
+    t = esc(text)
+    if len(t) > MAX_LINE:
+        t = t[:MAX_LINE] + "..."
+    sys.stdout.write(t + "\n")
+    sys.stdout.flush()
+
+
+def stop(text, code=2):
+    """A message that stops the gate (it goes to standard error, escaped), and the exit."""
+    sys.stdout.flush()
+    sys.stderr.write(esc(text)[:MAX_LINE] + "\n")
+    sys.stderr.flush()
+    raise SystemExit(code)
+
+
+def shown(text, limit=3):
+    """Captured output of a parcel's process or of a tool run on its files: the first lines, split only at line feeds,
+    each escaped and bounded, joined with a mark in front of each."""
+    lines = [l for l in text.split("\n") if l.strip()]
+    out = " | ".join("> " + cut(l) for l in lines[:limit])
+    return out + (" (and %d more lines)" % (len(lines) - limit) if len(lines) > limit else "")
+
+
 def say(mark, cid, text):
     LINES.append((mark, cid))
-    print("%-6s %-9s %s" % (mark, cid, text))
-    sys.stdout.flush()
+    emit("%-6s %-9s %s" % (esc(mark), esc(cid), text))
+
+
+def close_process():
+    """Rule (c): on Linux the gate's process is made not dumpable (PR_SET_DUMPABLE 0), which closes /proc/<gate>/fd and
+    debugger attach to the other processes of the same user, the parcel's simulations among them. Returns (ok, text)."""
+    if not sys.platform.startswith("linux"):
+        return True, "nothing is closed: this is not Linux, so /proc/<gate>/fd is not shut to the parcel's processes"
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+    r = libc.prctl(4, 0, 0, 0, 0)
+    if r != 0:
+        return False, "prctl(PR_SET_DUMPABLE, 0) returned %d (errno %d)" % (r, ctypes.get_errno())
+    return True, "PR_SET_DUMPABLE is 0: /proc/<gate>/fd and a debugger's attach are closed to the parcel's processes"
 
 
 def verdict(cid, bad, good, limit=3, note=""):
@@ -61,14 +113,55 @@ def pass_line(targets, auth, name):
     return v, " [%s %s proposed]" % (name, v)
 
 
+CACHE = {}        # what the gate rests on, read before the first process that runs anything of the parcel's
+FROZEN = [False]
+GUARD = {}        # sha256 of the files that processes read later (testbenches, the table, the parcel's sources)
+
+
+def sha_file(path):
+    with io.open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def preload(path):
+    """Rule (a): read a file of the gate's now; None if it is not there."""
+    path = os.path.normpath(path)
+    try:
+        with io.open(path, encoding="utf-8") as f:
+            CACHE[path] = json.load(f)
+    except FileNotFoundError:
+        CACHE[path] = None
+    return CACHE[path]
+
+
 def read_json(path):
-    with io.open(path, encoding="utf-8") as f:
-        return json.load(f)
+    path = os.path.normpath(path)
+    if path in CACHE:
+        return json.loads(json.dumps(CACHE[path]))
+    if FROZEN[0]:
+        raise RuntimeError("the gate read %s after the first process of the parcel's; it must be read first" % os.path.basename(path))
+    return preload(path)
 
 
-def strip_comments(text):
-    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
-    return re.sub(r"//[^\n]*", " ", text)
+def guard(paths):
+    for p in paths:
+        GUARD[os.path.normpath(p)] = sha_file(p)
+
+
+def guard_changed():
+    """Names of the guarded files whose content is no longer what it was when the gate read them."""
+    out = []
+    for p, h in sorted(GUARD.items()):
+        try:
+            now = sha_file(p)
+        except OSError:
+            now = None
+        if now != h:
+            out.append(os.path.basename(p))
+    return out
+
+
+strip_comments = G.strip_comments
 
 
 def write_hex(path, values, width):
@@ -101,7 +194,7 @@ class Sims:
             r = subprocess.run(cmd, cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             if r.returncode:
                 lines = [l for l in r.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
-                self.built[key] = "did not compile with iverilog -g2001: " + " | ".join(lines[:3])
+                self.built[key] = "did not compile with iverilog -g2001: " + shown("\n".join(lines))
             else:
                 self.built[key] = exe
         if self.built[key].startswith("did not compile"):
@@ -114,6 +207,9 @@ class Sims:
             r = subprocess.run([self.vvp, "-n", exe] + list(plusargs), cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=TIMEOUT_S)
         except subprocess.TimeoutExpired:
             raise SimFail("the testbench %s did not finish in %d s (an endless loop in the parcel's logic?)" % (os.path.basename(exe).rsplit("_", 1)[0], TIMEOUT_S))
+        changed = guard_changed()
+        if changed:
+            raise SimFail("a file the gate reads changed while the simulation ran: %s" % ", ".join(cut(c, 60) for c in changed[:4]))
         return r.stdout.decode("utf-8", "replace")
 
 
@@ -178,7 +274,7 @@ def gather(dirs):
     files = {}
     for d in dirs:
         if not os.path.isdir(d):
-            raise SystemExit("no such directory: %s" % d)
+            stop("no such directory: %s" % cut(d))
         for name in sorted(os.listdir(d)):
             p = os.path.join(d, name)
             if os.path.isfile(p) and name.endswith((".v", ".vh")):
@@ -210,6 +306,9 @@ def literal_values(text, width):
     return out
 
 
+RULES = "the bytes of every source, comments included, hold no $ but $signed and $unsigned, no double quote, no backtick but `timescale and `default_nettype, and no dot outside a named port connection or a number"
+
+
 def source_scan(files, table, auth, stub):
     """N1. Any system task or function but the allowed names fails, always. Reading or writing out the table fails,
     except in stub mode, where it is reported (the lead's stubs read it)."""
@@ -227,11 +326,10 @@ def source_scan(files, table, auth, stub):
         rows30.add(int("".join(str(r["k"])) + format(r["byte"], "08b") + r["s"][0] + r["s"][1] + str(r["flag"]), 2))
     found_words = set()
     for name, p in files.items():
-        with io.open(p, encoding="utf-8", errors="replace") as f:
-            text = strip_comments(f.read())
-        for m in sorted(set(re.findall(r"\$\w+", text))):
-            if m not in allowed:
-                tasks.append("%s uses %s" % (name, m))
+        with io.open(p, "rb") as f:
+            data = f.read()
+        finds, text = G.scan_source_bytes(data, stub, allowed)
+        tasks += ["%s: %s" % (name, x) for x in finds]
         for task in sc["table_read_names"]:
             if task in text:
                 hits.append("%s uses %s" % (name, task))
@@ -247,10 +345,10 @@ def source_scan(files, table, auth, stub):
     if len(found_words) >= sc["table_words_limit"]:
         hits.append("the sources write out %d distinct code words of the table (the line is %d)" % (len(found_words), sc["table_words_limit"]))
     if stub:
-        verdict("N1", tasks, "no system task or function but %s and, for the stub, %s" % (", ".join(sc["allowed_system_names"]), ", ".join(sc["table_read_names"])))
+        verdict("N1", tasks, "%s (a stub may also begin $readmemb and $readmemh with a path in quotes)" % RULES)
         say("report", "N1 table", "stub mode: the sources read the table, which only the lead's stubs may do (%d findings: %s)" % (len(hits), "; ".join(hits[:3])))
     else:
-        verdict("N1", tasks + hits, "no source calls a system task or function (only %s are allowed), reads the table or writes it out: no include, no mention of the table's path, %d distinct table words (line %d)" % (", ".join(sc["allowed_system_names"]), len(found_words), sc["table_words_limit"]))
+        verdict("N1", tasks + hits, "%s; and no reading of the table or copy of it: no include, no mention of its path, %d distinct table words (line %d)" % (RULES, len(found_words), sc["table_words_limit"]))
 
 
 def stub_dirs_ok(dirs):
@@ -511,7 +609,7 @@ def rate_checks(sims, table, auth, tmp, prbs_cache, targets, files_ok):
     for i, r in enumerate(rates):
         want = G.build_vector(table, rates, i, widths, word_ui, auth)
         p = G.vector_path(ROOT, r["id"])
-        if not os.path.isfile(p):
+        if CACHE.get(os.path.normpath(p)) is None:
             bad.append("%s has no vector file" % r["id"])
             continue
         have = read_json(p)
@@ -557,8 +655,13 @@ def rate_checks(sims, table, auth, tmp, prbs_cache, targets, files_ok):
 
 
 # ---- main ---------------------------------------------------------------------------------------------------------------------
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        stop("check.py: error: " + message)
+
+
 def main(argv):
-    ap = argparse.ArgumentParser(description="The gate of parcel D.")
+    ap = Parser(description="The gate of parcel D.")
     ap.add_argument("--rtl", action="append", default=None, help="a directory of the parcel's .v files; may be repeated, a later one replaces files of the same name")
     ap.add_argument("--table", default=os.path.join(ROOT, "third_party", "8b10b", "8b10b_a.mem"))
     ap.add_argument("--only", default=None, help="comma-separated groups from: " + ",".join(GROUPS))
@@ -567,19 +670,37 @@ def main(argv):
     only = GROUPS if args.only is None else [g.strip() for g in args.only.split(",")]
     for g in only:
         if g not in GROUPS:
-            raise SystemExit("no group named '%s' (there are: %s)" % (g, ", ".join(GROUPS)))
+            stop("no group named '%s' (there are: %s)" % (cut(g, 40), ", ".join(GROUPS)))
     if args.stub and not stub_dirs_ok(args.rtl):
-        raise SystemExit("--stub is for the lead's stubs: it needs one or more --rtl directories, all under rtl/gate/stubs/. The parcel's own sources (rtl/) are never run in stub mode.")
+        stop("--stub is for the lead's stubs: it needs one or more --rtl directories, all under rtl/gate/stubs/. The parcel's own sources (rtl/) are never run in stub mode.")
     dirs = args.rtl or [os.path.join(ROOT, "rtl")]
+    t0 = time.time()
+    # (c) close the process, (a) read first: before the first process that runs anything of the parcel's exists
+    closed, closed_text = close_process()
+    if not closed:
+        emit("FAIL   C1        the gate's process could not be closed: " + closed_text)
+        emit("GATE D: NOT PASSED")
+        return 1
     auth = read_json(os.path.join(HERE, "authority.json"))
     targets = read_json(os.path.join(ROOT, "spec", "targets.json"))
-    t0 = time.time()
-    print("gate D  rtl: %s%s" % (", ".join(os.path.relpath(d, ROOT).replace(os.sep, "/") for d in dirs), "  (stub mode)" if args.stub else ""))
+    read_json(os.path.join(ROOT, "spec", "interface.json"))
+    read_json(os.path.join(ROOT, "spec", "rates.json"))
+    vdir = os.path.join(ROOT, "rtl", "gate", "vectors")
+    for name in (sorted(os.listdir(vdir)) if os.path.isdir(vdir) else []):
+        if name.endswith(".json"):
+            read_json(os.path.join(vdir, name))
+    for rate in read_json(os.path.join(ROOT, "spec", "rates.json"))["rates"]:
+        read_json(G.vector_path(ROOT, rate["id"]))
+    tbdir = os.path.join(HERE, "tb")
+    guard([os.path.join(tbdir, n) for n in sorted(os.listdir(tbdir)) if n.endswith(".v")] + [args.table])
+    FROZEN[0] = True
+    emit("gate D  rtl: %s%s" % (", ".join(cut(os.path.relpath(d, ROOT).replace(os.sep, "/"), 120) for d in dirs), "  (stub mode)" if args.stub else ""))
+    say("report", "C1", closed_text)
     tools = {n: shutil.which(n) for n in ("iverilog", "vvp", "yosys")}
     miss = [n for n, p in tools.items() if p is None]
     if miss:
         say("FAIL", "V1", "%s not found: this gate runs in the tool image (python -I env/run -- python3 -I rtl/gate/check.py)" % ", ".join(miss))
-        print("GATE D: NOT PASSED")
+        emit("GATE D: NOT PASSED")
         return 1
     ver = {}
     for n, flag in (("iverilog", "-V"), ("yosys", "-V")):
@@ -594,6 +715,7 @@ def main(argv):
     if table is not None:
         bounds, bnote = table_bounds_lines(table, auth, targets)
     files = gather([d for d in dirs])
+    guard(list(files.values()))
     mods = modules_in(files)
     tmp = tempfile.mkdtemp(prefix="gateD_")
     cwd = ROOT if args.stub else os.path.join(tmp, "empty")
@@ -621,19 +743,36 @@ def main(argv):
                 rate_checks(sims, table, auth, tmp, cache, targets, files)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    changed = guard_changed()
+    if changed:
+        say("FAIL", "G1", "a file the gate reads changed during the run: %s" % ", ".join(cut(c, 60) for c in changed[:6]))
+    else:
+        say("PASS", "G1", "the testbenches, the table and the parcel's sources are what they were when the gate read them")
     fails = sum(1 for m, _ in LINES if m == "FAIL")
     passes = sum(1 for m, _ in LINES if m == "PASS")
     reports = sum(1 for m, _ in LINES if m == "report")
-    print("       %d passed, %d failed, %d reports in %.0f s" % (passes, fails, reports, time.time() - t0))
+    emit("       %d passed, %d failed, %d reports in %.0f s" % (passes, fails, reports, time.time() - t0))
     if fails:
-        print("GATE D: NOT PASSED")
+        emit("GATE D: NOT PASSED")
         return 1
     if only != GROUPS:
-        print("GATE D: part run (%s), no pass given" % ",".join(only))
+        emit("GATE D: part run (%s), no pass given" % ",".join(only))
         return 1
-    print("GATE D: PASSED")
+    emit("GATE D: PASSED")
     return 0
 
 
+def run(argv):
+    """main, with a crash turned into a failure the gate prints itself (the text of an exception can hold the parcel's)."""
+    try:
+        return main(argv)
+    except SystemExit:
+        raise
+    except BaseException as e:
+        emit("FAIL   G0        the gate stopped on %s: %s" % (type(e).__name__, cut(e, 300)))
+        emit("GATE D: NOT PASSED")
+        return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(run(sys.argv[1:]))
