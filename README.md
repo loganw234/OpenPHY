@@ -37,15 +37,23 @@ stubs: those that must fail and one that must pass. A control counts only if the
 and its output must be the run kept beside the gate. `--controls=M,X` runs the controls of the named gates
 only (ids as in `gates/parcels.json`; an id that is no registered parcel is refused before anything runs). A
 run that leaves out any registered gate's controls is a part run: it gives no pass (exit code 3 if nothing
-failed), and a line beginning `PART RUN:` says whose controls were run and whose were not. `--jobs N` runs the
-controls of up to N gates at the same time (one gate's controls still one after another); each gate's output
-is held and printed whole, in the registry's order, the same lines a run with `--jobs 1` (the default) prints.
-The tree is cleared of compiled files once before they start, and the environment check is asked once, before
-them. Gates whose controls run at the same time must not write the same files: read from their code on
-2026-12-10, gate M writes nothing in the tree, gate A writes under `build/gate-A/` and `build/sim/gateA_*`, and
-gate X under `build/gateX/`. A gate registered later is to be read for the same before it is run with others.
-Before any gate runs, every compiled Python file in the
-tree is removed, so a gate, its stubs and the work it judges are run from source. `python -I gates/run --hash`
+failed), and a line beginning `PART RUN:` says whose controls were run and whose were not; a gate whose
+controls stopped part-way counts as not run. `--jobs N` (N from 1 to 9999; only with `--controls` or
+`--controls=...`, and refused otherwise or with `--hash`) runs the controls of up to N gates at the same time
+(one gate's controls still one after another); each gate's output is held and printed whole, in the registry's
+order, the same lines a run with `--jobs 1` (the default) prints. The environment check is asked once, before
+they start. Before every run of a gate, each control included, and before each gate's own tests, every
+compiled Python file in the tree is removed, so a gate, its stubs and the work it judges are run from source; under `--jobs` each gate's thread
+does the same before each of its controls, while the others run: a file another thread or process removed
+first is passed over, and a `__pycache__` directory that a file has just been written into is emptied and tried
+again three times, then left, its new file removed by the next clearing. Gates whose controls run at the same
+time must not write the same files. Read from their code on 2026-12-10, during its controls: gate M writes
+nothing in the tree (it and its child process run with `-B`); gate A writes under `build/gate-A/`, and the
+compiled files of each stub's `liberty.py` in `tools/profile/gate/stubs/<stub>/__pycache__/`, because it runs
+the stub's `write_profile.py` without `-B` (`build/sim/gateA_*` only in its check 6, which the controls leave
+out); gate X writes under `build/gateX/` only (its child processes run with `-B`); gate D writes nothing in the
+tree (its scratch is a temporary directory outside it). No two write the same file. A gate registered later is
+to be read for the same before it is run with others. `python -I gates/run --hash`
 prints each gate's hash, the hash of its pass lines and the hash of each manifest of fetched files, which the
 lead enters in the registry when one changes.
 
