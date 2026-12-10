@@ -79,7 +79,7 @@ BREAKS = [
      '+ [("the harness", [HARNESS_TESTS])]', '',
      [T + "Run.test_the_unbroken_run_includes_the_harness_s_own_tests_and_their_names_are_kept"]),
     ("B16 a central test that did not pass on the unbroken tree does not stop the run",
-     '            if any(name == x or name.startswith(x + ".") for x in mods) and name not in clean:',
+     '            if covered(name, mods) and name not in clean:',
      '            if False:',
      [T + "Run.test_a_central_test_that_did_not_pass_on_the_unbroken_tree_stops_the_run"]),
     ("B17 the record does not say which tree it is of",
@@ -128,6 +128,76 @@ BREAKS = [
     ("B27 a removal in LIMITED runs every test of its file",
      '        if mid is not None and by_id[mid]["name"] in LIMITED:', '        if False:',
      [T + "Run.test_a_removal_in_limited_runs_only_the_tests_named_for_it_and_its_line_says_so"]),
+    # TR5: the verifier WTR4's twelve breaks of the fourth round's code (K1 to K12, its finding 8), and breaks of what
+    # TR5 added. Each must be caught by an assertion of the tests named, not by an error.
+    ("K1 the unbroken run is made once",
+     '        for once in ("first", "second"):', '        for once in ("first",):',
+     [T + "Run.test_the_unbroken_run_is_made_twice_for_every_group"], "assert"),
+    ("K2 the two unbroken runs are compared, a run with itself",
+     '        if names_seen[0] != names_seen[1]:', '        if names_seen[0] != names_seen[0]:',
+     [T + "Run.test_an_unbroken_tree_whose_test_names_change_between_two_runs_stops_the_run",
+      T + "Run.test_names_that_change_in_the_second_group_only_stop_the_run"], "assert"),
+    ("K3 a LIMITED name of more than one removal is not refused",
+     '        if n > 1:\n            lines.append("LIMITED', '        if False:\n            lines.append("LIMITED',
+     [T + "TheList.test_a_limited_name_of_more_than_one_removal_is_refused"], "assert"),
+    ("K4 a LIMITED name of no removal is not refused",
+     '        elif n == 0:\n            lines.append("LIMITED', '        elif False:\n            lines.append("LIMITED',
+     [T + "Run.test_a_limited_name_of_no_removal_is_refused_by_run_as_by_list"], "assert"),
+    ("K5 a part run's line says LIMITED",
+     'if m["name"] in LIMITED and not names and names_for is None else ""', 'if m["name"] in LIMITED else ""',
+     [T + "Run.test_a_part_run_runs_the_tests_it_names_for_a_limited_removal_and_its_line_does_not_say_limited"], "assert"),
+    ("K6 LIMITED goes before --names",
+     '        if names:\n            return names\n        if mid is not None and by_id[mid]["name"] in LIMITED:\n'
+     '            return list(LIMITED[by_id[mid]["name"]])\n',
+     '        if mid is not None and by_id[mid]["name"] in LIMITED:\n            return list(LIMITED[by_id[mid]["name"]])\n'
+     '        if names:\n            return names\n',
+     [T + "Run.test_a_part_run_runs_the_tests_it_names_for_a_limited_removal_and_its_line_does_not_say_limited"], "assert"),
+    ("K7 any value of OPENPHY_IN_IMAGE reads as in the image",
+     '    if os.environ.get("OPENPHY_IN_IMAGE") != "1":', '    if not os.environ.get("OPENPHY_IN_IMAGE"):',
+     [T + "Run.test_only_openphy_in_image_set_to_1_says_the_run_is_in_the_image"], "assert"),
+    ("K8 the machine's own time is written as UTC",
+     'datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ (UTC)")',
+     'datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ (UTC)")',
+     [T + "Run.test_the_record_s_date_is_the_time_in_utc_and_not_the_machine_s_own"], "assert"),
+    ("K9 the runner is started without -I",
+     'p = subprocess.run([sys.executable, "-I", "-B", "-c", RUNNER, marks] + modules',
+     'p = subprocess.run([sys.executable, "-B", "-c", RUNNER, marks] + modules',
+     [T + "Runner.test_every_test_runs_to_the_end_and_each_result_is_taken_from_its_own_file"], "assert"),
+    ("K10 the tests that passed are kept for the first group only",
+     '        clean.update(good)\n', '        clean.update(good if not clean else [])\n',
+     [T + "Run.test_a_test_that_passed_in_any_group_is_one_a_removal_can_be_caught_by"], "assert"),
+    ("K11 a removal in LIMITED runs its file's tests too",
+     '            return list(LIMITED[by_id[mid]["name"]])\n',
+     '            return list(LIMITED[by_id[mid]["name"]]) + TEST_FILES[rel]\n',
+     [T + "Run.test_a_removal_in_limited_runs_only_the_tests_named_for_it_and_its_line_says_so"], "assert"),
+    ("K12 the machine line names the image without its digest",
+     '    named = "%s:%s@%s" % (image["name"], image["tag"], image["digest"])',
+     '    named = "%s:%s" % (image["name"], image["tag"])',
+     [T + "Run.test_the_record_says_whether_it_was_made_in_a_container_of_the_pinned_image_and_names_the_image"], "assert"),
+    ("B30 a removal that is not a refusal is run and counted",
+     '    muts = [m for m in muts if not not_a_refusal(m)]\n', '',
+     [T + "Run.test_a_removal_that_is_not_a_refusal_is_left_out_of_what_was_chosen_and_said_so"], "assert"),
+    ("B31 a NOT_REFUSALS entry that names no removal, or two, is not refused",
+     '        if n != 1:\n            lines.append("NOT A REFUSAL', '        if False:\n            lines.append("NOT A REFUSAL',
+     [T + "TheList.test_a_not_a_refusal_entry_that_names_no_removal_or_two_is_refused"], "assert"),
+    ("B32 a return of a number anywhere in gates/run is an exit code",
+     'func in EXIT_CODE_FUNCTIONS.get(rel, ())', 'rel in EXIT_CODE_FILES',
+     [T + "TheList.test_a_return_of_a_number_is_an_exit_code_only_in_a_function_whose_result_is_the_exit_code",
+      T + "TheList.test_the_list_as_it_stands_leaves_out_what_cannot_be_caught_and_says_why"], "assert"),
+    ("B33 the cases of a match are not walked",
+     '            for case in getattr(st, "cases", []):', '            for case in []:',
+     [T + "TheList.test_a_raise_inside_a_match_case_is_found"], "assert"),
+    ("B34 --names-for runs every removal on every test named",
+     '                return list(names_for[mid])\n', '                return sorted(set(t for m in muts for t in names_for[m["id"]]))\n',
+     [T + "Run.test_names_for_runs_each_removal_on_its_own_tests_and_the_unbroken_tree_on_all_of_them"], "assert"),
+    ("B35 LIMITED's tests are not run on the unbroken tree",
+     'mods_for(rel) + sorted(set(t for t in limited_of(rel) if not covered(t, mods_for(rel)))))',
+     'mods_for(rel))',
+     [T + "Run.test_the_tests_limited_names_are_run_on_the_unbroken_tree_and_must_pass_there"], "assert"),
+    ("B36 a CENTRAL test of a module the run does not run is asked for all the same",
+     '                here_c = tuple(t for t in m["central"] if covered(t, mods))',
+     '                here_c = tuple(m["central"])',
+     [T + "Run.test_a_central_test_of_a_module_the_run_does_not_run_is_named_and_not_asked_for"], "assert"),
 ]
 
 RUNNER = r'''
@@ -135,22 +205,25 @@ import sys, unittest
 sys.path.insert(0, '.')
 class R(unittest.TextTestResult):
     def addFailure(self, t, e):
-        super().addFailure(t, e); print('BROKE', t.id(), flush=True)
+        super().addFailure(t, e); print('BROKE FAIL', t.id(), flush=True)
     def addError(self, t, e):
-        super().addError(t, e); print('BROKE', t.id(), flush=True)
+        super().addError(t, e); print('BROKE ERROR', t.id(), flush=True)
     def addSubTest(self, t, s, e):
         super().addSubTest(t, s, e)
         if e is not None:
-            print('BROKE', t.id(), flush=True)
+            print('BROKE', 'FAIL' if issubclass(e[0], t.failureException) else 'ERROR', t.id(), flush=True)
 unittest.main(module=None, argv=['x', 'tests.test_refusals_harness'], testRunner=unittest.TextTestRunner(resultclass=R, stream=sys.stderr))
 '''
 
 
 def run(tree):
+    """(exit code, the tests that failed or errored, the tests that failed an assertion, the runner's last lines)."""
     p = subprocess.run([sys.executable, "-I", "-B", "-c", RUNNER], cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    failed = sorted(set(l.split(None, 1)[1].strip() for l in p.stdout.decode("utf-8", "replace").splitlines() if l.startswith("BROKE ")))
+    marks = [l.split(None, 2)[1:] for l in p.stdout.decode("utf-8", "replace").splitlines() if l.startswith("BROKE ")]
+    failed = sorted(set(t.strip() for w, t in marks))
+    asserted = sorted(set(t.strip() for w, t in marks if w == "FAIL"))
     tail = [l for l in p.stderr.decode("utf-8", "replace").splitlines() if l.startswith(("Ran ", "OK", "FAILED"))]
-    return p.returncode, failed, "; ".join(tail)
+    return p.returncode, failed, asserted, "; ".join(tail)
 
 
 def main():
@@ -160,24 +233,27 @@ def main():
     path = os.path.join(tree, "tests", "fixtures", "refusals", "mutate.py")
     with io.open(path, encoding="utf-8", newline="") as f:
         unbroken = f.read()
-    code, failed, tail = run(tree)
+    code, failed, asserted, tail = run(tree)
     print("UNBROKEN  exit %d, failing %s [%s]" % (code, failed or "-", tail), flush=True)
     if code != 0:
         shutil.rmtree(base, ignore_errors=True)
         return 4
     caught = 0
-    for name, old, new, must in BREAKS:
+    for name, old, new, must, *how in BREAKS:
         if unbroken.count(old) != 1:
             print("NOT APPLIED  %s: the text occurs %d times" % (name, unbroken.count(old)), flush=True)
             continue
         with io.open(path, "w", encoding="utf-8", newline="") as f:
             f.write(unbroken.replace(old, new))
-        code, failed, tail = run(tree)
-        missing = [t for t in must if t not in failed]
+        code, failed, asserted, tail = run(tree)
+        # a break marked "assert" is caught only when each test named for it fails an assertion (an error is not
+        # enough: TR5, WTR4's K1 made eleven tests error and none fail)
+        missing = [t for t in must if t not in (asserted if how == ["assert"] else failed)]
         word = "CAUGHT" if not missing and code != 0 else "MISSED"
         caught += word == "CAUGHT"
         print("%-7s %s  [%s]\n        failing: %s%s" % (word, name, tail, ", ".join(t.replace(T, "") for t in failed) or "-",
-                                                       "\n        named and not failing: " + ", ".join(t.replace(T, "") for t in missing) if missing else ""), flush=True)
+                                                       "\n        named and not failing%s: " % (" an assertion" if how == ["assert"] else "")
+                                                       + ", ".join(t.replace(T, "") for t in missing) if missing else ""), flush=True)
     with io.open(path, "w", encoding="utf-8", newline="") as f:
         f.write(unbroken)
     shutil.rmtree(base, ignore_errors=True)

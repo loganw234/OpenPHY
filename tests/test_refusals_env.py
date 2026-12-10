@@ -60,12 +60,31 @@ class Env(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             code = fn(*args)
             out.flush()
-        return code, buf.getvalue().decode("utf-8")
+        text = buf.getvalue().decode("utf-8")
+        out.detach()
+        return code, text
 
     def on_host(self, mode, argv=("--", "echo", "x")):
+        """on_host against the stand-in ssh. env/run's on_host leaves the ssh process's stdout open when it returns
+        (a ResourceWarning when the process object is collected: TR5, the lead's run traced it here), so the
+        processes it starts are kept and their pipes closed after it returns."""
         env = {"FAKE_MODE": mode, "OPENPHY_ENV_SSH": json.dumps([sys.executable, "-I", "-B", self.fake])}
-        with mock.patch.object(self.mod, "ROOT", self.tree), mock.patch.dict(os.environ, env):
-            return self.called(self.mod.on_host, "other", list(argv))
+        made = []
+        real = subprocess.Popen
+
+        def popen(*a, **k):
+            p = real(*a, **k)
+            made.append(p)
+            return p
+        try:
+            with mock.patch.object(self.mod, "ROOT", self.tree), mock.patch.dict(os.environ, env), \
+                    mock.patch.object(self.mod.subprocess, "Popen", popen):
+                return self.called(self.mod.on_host, "other", list(argv))
+        finally:
+            for p in made:
+                for pipe in (p.stdout, p.stdin, p.stderr):
+                    if pipe is not None:
+                        pipe.close()
 
     # --- a machine that went wrong is no result, with an exit code of its own
 
