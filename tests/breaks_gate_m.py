@@ -3,9 +3,11 @@
 
     python -I tests/breaks_gate_m.py                  every break, six at a time
     python -I tests/breaks_gate_m.py --jobs 8         eight at a time
-    python -I tests/breaks_gate_m.py --only a,b       the breaks named
+    python -I tests/breaks_gate_m.py --only "NAME" --only "NAME"
+                                                      the breaks named, each by its whole name (a name may hold a
+                                                      comma); a name that is no break's stops the harness
     python -I tests/breaks_gate_m.py --tree DIR       break the checker of another tree (a break whose text is not
-                                                      in that checker is said so and not counted)
+                                                      in that checker is said so, and the run is then no success)
     python -I tests/breaks_gate_m.py --list           check that every break's text is found once, and stop
     python -I tests/breaks_gate_m.py --quick          run the fast tests first, and the slow ones (the whole-tree
                                                       test and check 3b's) only where no fast test catches the
@@ -19,11 +21,20 @@ On the desktop it is not run: it is run in the image on aibox, at most two at a 
 It is not a test that the one command runs (its name does not match test*.py): one pass takes about as long as
 the test file takes, once for each break, and it is run by hand when the checker or its tests change.
 
-Each break is an exact replacement of text that must be found once in model/gate/check.py. For each, the files
-the tests need (model/gate/, spec/, tests/__init__.py, tests/test_gate_m.py) are copied to a new temporary
-folder, the break is made there, and tests/test_gate_m.py is run there. The tree's own files are never changed.
-The files are copied once, when the run starts, so the tree may be edited while it runs. A break is CAUGHT if at least one test fails or errs, and the line names those tests. The tests are first run
-on an unbroken copy, which must pass: otherwise no line below means anything.
+Each break is an exact replacement of text that must be found once in model/gate/check.py, or, where the break
+names another file, in that file (the harness's own breaks are of this file). For each, the files the tests need
+(model/gate/, spec/, tests/__init__.py, tests/test_gate_m.py, tests/breaks_gate_m.py) are copied to a new
+temporary folder, the break is made there, and tests/test_gate_m.py is run there. The tree's own files are never
+changed. The files are copied once, when the run starts, so the tree may be edited while it runs.
+
+The tests are first run on an unbroken copy. Every test must pass there (or be skipped), or no line below means
+anything: the harness then names each test that did not pass, with the first line of what it reported, and
+stops. A break is CAUGHT only when a test that passed on the unbroken copy fails or errs, by name, on the broken
+one; the line names those tests and says of each whether it failed or erred. A broken copy whose tests stop
+without naming such a test (the process ended, a test that was skipped unbroken now fails) is NOT CAUGHT.
+A run in which no break was chosen, or one was not applied, is not a success. (Until 2026-12-10 any non-zero
+exit counted as caught, --only split names at commas, and a choice of nothing ran nothing and exited 0: the
+verifier WM3 found those, its finding 5.)
 
 Every place in check.py that decides a verdict is meant to have a break here: each comparison against a line,
 each figure taken from authority.json or spec/targets.json, each all() or any(), each slice that says which part
@@ -42,8 +53,10 @@ import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CHECKER = "model/gate/check.py"
+HARNESS = "tests/breaks_gate_m.py"
 
-# (name, text found once in model/gate/check.py, what it becomes)
+# (name, text found once in the file, what it becomes[, the file, from the tree's root, if not the checker])
 BREAKS = [
     # --- the gate's own rules: one escaping printer, everything read before the model, a verdict from the count
     ("say: lines not escaped",
@@ -63,7 +76,7 @@ BREAKS = [
     setting = ''', '''    readings = None
     setting = '''),
     ("setting read again after the model exists",
-     '''            check_3b(model, auth, lines, targets, setting, widths)''', '''            check_3b(model, auth, lines, targets, read_json(setting_path), widths)'''),
+     '''            heard_in("3b", check_3b, model, auth, lines, targets, setting, widths)''', '''            heard_in("3b", check_3b, model, auth, lines, targets, read_json(setting_path), widths)'''),
     ("a result with no key is not refused",
      '''            if key not in out:''', '''            if False:'''),
     ("a result of the wrong length is not refused",
@@ -279,9 +292,31 @@ BREAKS = [
     ("step limit: half a step of slack",
      '''    slack = auth["gate_choices"]["step_limit_slack_steps"]''', '''    slack = 0.5'''),
     ("step limit: read from one bit time to the next",
-     '''    return float(np.abs(y[upd:] - y[:-upd]).max()) * steps_per_ui''', '''    return float(np.abs(y[1:] - y[:-1]).max()) * steps_per_ui'''),
+     '''    for k in range(1, upd):''', '''    for k in range(1, 1):'''),
     ("step limit: read in UI, not steps",
-     '''    return float(np.abs(y[upd:] - y[:-upd]).max()) * steps_per_ui''', '''    return float(np.abs(y[upd:] - y[:-upd]).max())'''),
+     '''    return float(span.max()) * steps_per_ui''', '''    return float(span.max())'''),
+    # --- the step limit holds the sum of the moves (2026-12-10, GM4, after WM3's finding 4)
+    ("step limit: the net move again (WM3)",
+     '''    d = np.abs(np.diff(y))
+    m = d.size - upd + 1                     # the spans of upd moves
+    span = d[0:m].copy()
+    for k in range(1, upd):
+        span += d[k:k + m]
+    return float(span.max()) * steps_per_ui''', '''    return float(np.abs(y[upd:] - y[:-upd]).max()) * steps_per_ui'''),
+    ("step limit: the sum over a span one UI short",
+     '''    for k in range(1, upd):''', '''    for k in range(1, upd - 1):'''),
+    ("step limit: the sum over a span one UI long",
+     '''    m = d.size - upd + 1                     # the spans of upd moves
+    span = d[0:m].copy()
+    for k in range(1, upd):''', '''    m = d.size - upd
+    span = d[0:m].copy()
+    for k in range(1, upd + 1):'''),
+    ("step limit: the absolute value dropped",
+     '''    d = np.abs(np.diff(y))''', '''    d = np.diff(y)'''),
+    ("step limit: the slack doubled",
+     '''    good = moved <= limit + slack''', '''    good = moved <= limit + 2 * slack'''),
+    ("step limit: the slack written in",
+     '''    slack = auth["gate_choices"]["step_limit_slack_steps"]''', '''    slack = 1e-6'''),
     ("step limit: 3b's spread-off runs not read",
      '''            moved, runs = max(moved, steps_moved(y0, upd, steps)), runs + 1''', '''            runs = runs + 1'''),
     ("step limit: 3b's spread-on runs not read",
@@ -291,7 +326,7 @@ BREAKS = [
     ("step limit: 3c's runs not read",
      '''        moved = max(moved, steps_moved(y, cfg["update_ui"], cfg["dpc_steps_per_ui"]))''', '''        pass'''),
     ("step limit: 3c's one step taken as two",
-     '''"freq_limit_steps_per_word": None, "max_steps_per_update": 1,''', '''"freq_limit_steps_per_word": None, "max_steps_per_update": 2,'''),
+     '''"max_steps_per_update": 1,''', '''"max_steps_per_update": 2,'''),
     # --- 3c
     ("3c: counted from the run's start",
      '''        worst = float(np.abs((x - y)[counted_from(n, auth):]).max())''', '''        worst = float(np.abs(x - y).max())'''),
@@ -309,9 +344,60 @@ BREAKS = [
     # --- the counted share and the setting names (F6: figures moved from check.py to authority.json)
     ("counted share written in",
      '''    return int(n * auth["gate_choices"]["counted_from_share_of_run"])''', '''    return n // 2'''),
+    # --- figures written in again (2026-12-10, GM4, after WM3's finding 6: the first four were let through)
+    ("2: the half written in (WM3)",
+     '''    half = counted_from(n, auth)''', '''    half = n // 2'''),
+    ("3a: the half written in (WM3)",
+     '''        got = float((x - y)[counted_from(n, auth):].mean())''', '''        got = float((x - y)[n // 2:].mean())'''),
+    ("3c: the half written in (WM3)",
+     '''        worst = float(np.abs((x - y)[counted_from(n, auth):]).max())''', '''        worst = float(np.abs((x - y)[n // 2:]).max())'''),
+    ("3c: the detector written in",
+     '''"detector": own["detector"],''', '''"detector": {"kind": "bang-bang"},'''),
+    ("3c: the decimator written in",
+     '''"decimation": own["decimation"],''', '''"decimation": {"kind": "boxcar"},'''),
+    ("3c: the frequency register's limit written in",
+     '''"freq_limit_steps_per_word": own["freq_limit_steps_per_word"],''', '''"freq_limit_steps_per_word": None,'''),
+    ("3b: the rate written in",
+     '''    rate = targets["rates"][ch["rate"]]''', '''    rate = targets["rates"]["5g0"]'''),
+    ("1a: crossing at -4 dB (WM3)",
+     '''        if db[j] >= -3.0103 > db[j + 1]:
+            t = (db[j] + 3.0103) / (db[j] - db[j + 1])''', '''        if db[j] >= -4.0 > db[j + 1]:
+            t = (db[j] + 4.0) / (db[j] - db[j + 1])'''),
+    # --- no line past the one printer: a warning (2026-12-10, GM4, after WM3's finding 7)
+    ("a warning in a check let through",
+     '''    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")''', '''    seen = []
+    if True:'''),
+    ("a warning of the arithmetic only reported",
+     '''        if arithmetic:''', '''        if False:'''),
+    ("a warning outside a check printed past say",
+     '''    warnings.showwarning = warned''', '''    pass'''),
+    ("warnings not heard in the gate",
+     '''def main(argv):
+    hear_warnings()''', '''def main(argv):
+    pass'''),
+    # --- the harness itself (2026-12-10, GM4, after WM3's finding 5). Each text is split in two below (two
+    # literals side by side), so that it is found once in this file: in the code, and not in this list.
+    ("harness: the unbroken copy's failing tests not named",
+     '''        for i, s, f in''' ''' bad:''', '''        for i, s, f in bad[:0]:''', HARNESS),
+    ("harness: --only split at commas",
+     '''    wanted = ''' '''list(only)''', '''    wanted = [p for w in only for p in w.split(",")]''', HARNESS),
+    ("harness: a name that is no break's chooses nothing",
+     '''    if ''' '''unknown:''', '''    if False:''', HARNESS),
+    ("harness: a test that did not pass unbroken counted",
+     '''for i in ''' '''sorted(passed) if''', '''for i in sorted(told) if''', HARNESS),
+    ("harness: a run that names no test counted caught",
+     '''        if ''' '''r["caught"]:''', '''        if r["caught"] or r["code"]:''', HARNESS),
+    ("harness: an error told as a failure",
+     '''            told[test.id()] = ("''' '''errored", first(err))''', '''            told[test.id()] = ("failed", first(err))''', HARNESS),
+    ("harness: no break chosen counted a success",
+     '''    if not ''' '''chosen:''', '''    if False:''', HARNESS),
+    ("harness: a break not applied counted a success (WM3)",
+     '''0 if caught_n == applied ''' '''== len(chosen) else 1''', '''0 if caught_n == applied else 1''', HARNESS),
 ]
 
 COPIED = (os.path.join("model", "gate"), "spec")
+TESTS = ("__init__.py", "test_gate_m.py", "breaks_gate_m.py")
 OUT = None
 
 
@@ -323,12 +409,18 @@ def say(line):
         OUT.flush()
 
 
+def target(brk):
+    """The file a break is made in, from the tree's root."""
+    return brk[3] if len(brk) > 3 else CHECKER
+
+
 def copy_tree(src, dst):
     for rel in COPIED:
         shutil.copytree(os.path.join(src, rel), os.path.join(dst, rel), ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     os.makedirs(os.path.join(dst, "tests"))
-    for name in ("__init__.py", "test_gate_m.py"):
-        shutil.copy(os.path.join(src, "tests", name), os.path.join(dst, "tests", name))
+    for name in TESTS:
+        if os.path.isfile(os.path.join(src, "tests", name)):
+            shutil.copy(os.path.join(src, "tests", name), os.path.join(dst, "tests", name))
 
 
 SLOW = ("test_a_model_cannot_change_a_file_the_checker_has_still_to_read", "test_a_model_that_ends_its_process_is_no_verdict")
@@ -340,8 +432,23 @@ def slow(test_id):
     return name in SLOW or ".OwnChecks.test_3b_" in test_id
 
 
-def run_set(which):
-    """Run the tests of tests/test_gate_m.py under the current folder: 'fast', 'slow' or 'all'. (Started by run_tests.)"""
+def one_line(text):
+    """A text on one line, as the harness writes it: what is not printable written out as an escape, and cut."""
+    text = "".join(c if c.isprintable() and c != "\t" else c.encode("unicode_escape").decode("ascii") for c in str(text))
+    return text[:300]
+
+
+def first(err):
+    """The first line of what a test reported: the exception's own first line."""
+    import traceback
+    lines = "".join(traceback.format_exception_only(err[0], err[1])).splitlines()
+    return one_line(lines[0] if lines else err[0].__name__)
+
+
+def run_set(which, outcomes):
+    """Run the tests of tests/test_gate_m.py under the current folder: 'fast', 'slow' or 'all', and write each test's
+    outcome to the file outcomes, one line each: state, the test's id and the first line it reported, between
+    tabs. The state is passed, failed, errored, skipped or not run. (Started by run_tests.)"""
     import unittest
     sys.path.insert(0, os.getcwd())
     suite = unittest.defaultTestLoader.discover("tests", pattern="test_gate_m.py", top_level_dir=".")
@@ -354,79 +461,173 @@ def run_set(which):
             else:
                 yield t
     keep = [t for t in flat(suite) if which == "all" or (slow(t.id()) == (which == "slow"))]
-    result = unittest.TextTestRunner(stream=sys.stdout, verbosity=1).run(unittest.TestSuite(keep))
+    told = {}
+    held = []          # errors of a class's or a module's setting up, which stop its tests before they run
+
+    class Result(unittest.TextTestResult):
+        def addSuccess(self, test):
+            super().addSuccess(test)
+            told.setdefault(test.id(), ("passed", ""))
+
+        def addFailure(self, test, err):
+            super().addFailure(test, err)
+            told[test.id()] = ("failed", first(err))
+
+        def addError(self, test, err):
+            super().addError(test, err)
+            if not hasattr(test, "_testMethodName"):
+                held.append((test.id(), first(err)))
+                return
+            told[test.id()] = ("errored", first(err))
+
+        def addSkip(self, test, reason):
+            super().addSkip(test, reason)
+            told[test.id()] = ("skipped", one_line(reason))
+
+        def addSubTest(self, test, subtest, err):
+            super().addSubTest(test, subtest, err)
+            if err is not None:
+                state = "failed" if issubclass(err[0], test.failureException) else "errored"
+                told[test.id()] = (state, first(err))
+
+        def addUnexpectedSuccess(self, test):
+            super().addUnexpectedSuccess(test)
+            told[test.id()] = ("failed", "an unexpected success")
+
+    result = unittest.TextTestRunner(stream=sys.stdout, verbosity=1, resultclass=Result).run(unittest.TestSuite(keep))
+    for t in keep:
+        tid = t.id()
+        if tid in told:
+            continue
+        where = tid.rsplit(".", 1)[0]
+        stop = [(h, f) for h, f in held if h.endswith("(%s)" % where) or h.endswith("(%s)" % where.rsplit(".", 1)[0])]
+        told[tid] = ("errored", one_line("%s: %s" % stop[0])) if stop else ("not run", "")
+    with io.open(outcomes, "w", encoding="utf-8", newline="\n") as f:
+        for tid in sorted(told):
+            f.write("%s\t%s\t%s\n" % (told[tid][0], tid, told[tid][1]))
+        for h, why in held:
+            f.write("held\t%s\t%s\n" % (one_line(h), why))
     return 0 if result.wasSuccessful() else 1
 
 
 def run_tests(tree, which="all"):
+    """Run the tests of the tree's tests/test_gate_m.py. Returns the exit code, each test's (state, first line) by
+    its id, and what was printed."""
     env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1")
-    p = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--run-set", which],
+    outcomes = os.path.join(tree, "harness-outcomes-%s.txt" % which)
+    if os.path.exists(outcomes):
+        os.remove(outcomes)
+    p = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--run-set", which, "--outcomes", outcomes],
                        cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
     out = p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
-    caught = sorted(set(m.group(1) for m in re.finditer(r"^(?:FAIL|ERROR): (\S+) \(", out, re.M)))
-    return p.returncode, caught, out
+    told = {}
+    if os.path.isfile(outcomes):
+        with io.open(outcomes, encoding="utf-8") as f:
+            for line in f.read().splitlines():
+                state, tid, what = line.split("\t", 2)
+                if state != "held":
+                    told[tid] = (state, what)
+    return p.returncode, told, out
 
 
-def one(src, brk, quick=False):
-    name, old, new = brk
+def short(tid):
+    return tid.rsplit(".", 1)[-1]
+
+
+def caught_in(told, passed):
+    """The tests that passed on the unbroken copy and fail or err here, by name: (id, state, first line)."""
+    return [(i,) + told[i] for i in sorted(passed) if i in told and told[i][0] in ("failed", "errored")]
+
+
+def one(src, brk, quick=False, passed=()):
+    """Make one break on a copy and run the tests there. brk None: the unbroken copy. Returns a dict: applied, why
+    (if not applied), code, told (each test's outcome), caught (the tests that passed unbroken and fail or err here,
+    as (id, state, first line)), how (the time taken, or the end of what was printed if nothing was caught)."""
     work = tempfile.mkdtemp(prefix="openphy-break-")
     try:
         copy_tree(src, work)
-        path = os.path.join(work, "model", "gate", "check.py")
-        with io.open(path, encoding="utf-8") as f:
-            text = f.read()
-        if name is not None:
-            if text.count(old) != 1:
-                return name, None, [], "its text is found %d times in this checker" % text.count(old)
+        if brk is not None:
+            path = os.path.join(work, *target(brk).split("/"))
+            text = ""
+            if os.path.isfile(path):
+                with io.open(path, encoding="utf-8") as f:
+                    text = f.read()
+            if text.count(brk[1]) != 1:
+                return {"applied": False, "why": "its text is found %d times in %s" % (text.count(brk[1]), target(brk)), "code": None,
+                        "told": {}, "caught": [], "how": ""}
             with io.open(path, "w", encoding="utf-8", newline="\n") as f:
-                f.write(text.replace(old, new))
+                f.write(text.replace(brk[1], brk[2]))
         t0 = time.time()
-        if quick:
-            code, caught, out = run_tests(work, "fast")
+        note = ""
+        if quick and brk is not None:
+            code, told, out = run_tests(work, "fast")
+            caught = caught_in(told, passed)
             if caught:
-                return name, code, caught + ["(the slow tests not run)"], "%.0f s" % (time.time() - t0)
-            code, caught, out = run_tests(work, "slow")
+                note = " (the slow tests not run)"
+            else:
+                code, told, out = run_tests(work, "slow")
         else:
-            code, caught, out = run_tests(work)
-        return name, code, caught, "%.0f s" % (time.time() - t0) if code == 0 or caught else out[-2000:]
+            code, told, out = run_tests(work)
+        caught = caught_in(told, passed)
+        how = "%.0f s%s" % (time.time() - t0, note)
+        if brk is not None and not caught and code != 0:
+            how += "; the tests did not pass, and named no test that passed unbroken:\n" + out[-2000:]
+        return {"applied": True, "why": "", "code": code, "told": told, "caught": caught, "how": how, "out": out}
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def choose(only):
+    """The breaks named, each by its whole name. A name that is no break's stops the harness."""
+    if only is None:
+        return list(BREAKS)
+    wanted = list(only)
+    names = set(b[0] for b in BREAKS)
+    unknown = [w for w in wanted if w not in names]
+    if unknown:
+        raise SystemExit("no break is named %s (--only takes one whole name each time; --list shows them)" % ", ".join(repr(w) for w in unknown))
+    return [b for b in BREAKS if b[0] in wanted]
 
 
 def main(argv):
     ap = argparse.ArgumentParser(description="Deliberate breaks of gate M's checker.")
     ap.add_argument("--tree", default=ROOT, help="the tree whose checker is broken and whose tests are run (default: this one)")
     ap.add_argument("--jobs", type=int, default=6)
-    ap.add_argument("--only", default=None)
+    ap.add_argument("--only", action="append", default=None, help="a break, by its whole name; give it once for each break")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--quick", action="store_true", help="run the fast tests first, and the slow ones only if no fast test catches the break")
     ap.add_argument("--part", default=None, help="FROM:TO, the breaks of the list from FROM up to TO (counted from 0)")
     ap.add_argument("--out", default=None, help="also write each line to this file")
     ap.add_argument("--run-set", default=None, help=argparse.SUPPRESS)
+    ap.add_argument("--outcomes", default=None, help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
     if args.run_set:
-        return run_set(args.run_set)
+        return run_set(args.run_set, args.outcomes)
+    names = [b[0] for b in BREAKS]
+    if len(set(names)) != len(names):
+        raise SystemExit("two breaks have the same name")
+    chosen = choose(args.only)
+    if args.part:
+        a, b = args.part.split(":")
+        chosen = chosen[int(a or 0):int(b) if b else None]
+    src = os.path.abspath(args.tree)
+    if args.list:
+        bad = []
+        for brk in chosen:
+            path = os.path.join(src, *target(brk).split("/"))
+            with io.open(path, encoding="utf-8") as f:
+                count = f.read().count(brk[1])
+            if count != 1:
+                bad.append((brk[0], count))
+        for n, c in bad:
+            print("NOT ONCE  %s (found %d times)" % (n, c))
+        print("%d breaks, %d whose text is not found once" % (len(chosen), len(bad)))
+        return 1 if bad or not chosen else 0
     if args.out:
         global OUT
         if os.path.dirname(args.out):
             os.makedirs(os.path.dirname(args.out), exist_ok=True)
         OUT = io.open(args.out, "w", encoding="utf-8", newline="\n")
-    src = os.path.abspath(args.tree)
-    names = [b[0] for b in BREAKS]
-    if len(set(names)) != len(names):
-        raise SystemExit("two breaks have the same name")
-    chosen = BREAKS if args.only is None else [b for b in BREAKS if b[0] in args.only.split(",")]
-    if args.part:
-        a, b = args.part.split(":")
-        chosen = chosen[int(a or 0):int(b) if b else None]
-    with io.open(os.path.join(src, "model", "gate", "check.py"), encoding="utf-8") as f:
-        text = f.read()
-    if args.list:
-        bad = [(n, text.count(o)) for n, o, _ in chosen if text.count(o) != 1]
-        for n, c in bad:
-            print("NOT ONCE  %s (found %d times)" % (n, c))
-        print("%d breaks, %d whose text is not found once" % (len(chosen), len(bad)))
-        return 1 if bad else 0
     say("tree: %s; %d breaks, %d at a time%s" % (src, len(chosen), args.jobs, "; the slow tests only where no fast one catches" if args.quick else ""))
     snap = tempfile.mkdtemp(prefix="openphy-breaks-from-")      # the tree as it is now: editing it during the run changes nothing
     try:
@@ -437,36 +638,46 @@ def main(argv):
 
 
 def run_all(src, chosen, jobs, quick):
-    t0 = time.time()
-    name, code, caught, how = one(src, (None, "", ""))
-    if code != 0:
-        say("the tests do not pass on the unbroken checker, so no break means anything:")
-        say(how)
+    """Returns 0 only if at least one break was chosen, every break was applied, and every one was caught; 2 if the
+    tests do not pass on the unbroken copy or nothing was chosen; 1 otherwise."""
+    if not chosen:
+        say("no break was chosen, so nothing was tried: that is not a success")
         return 2
-    say("unbroken: the tests pass (%s)" % how)
-    sys.stdout.flush()
+    t0 = time.time()
+    base = one(src, None)
+    told = base["told"]
+    bad = sorted((i, s, f) for i, (s, f) in told.items() if s not in ("passed", "skipped"))
+    passed = set(i for i, (s, _) in told.items() if s == "passed")
+    if base["code"] != 0 or bad or not passed:
+        say("the tests do not pass on the unbroken checker, so no break means anything. The tests that did not pass (%s):" % base["how"])
+        for i, s, f in bad:
+            say("  %s  %s: %s" % (s, short(i), f))
+        if not bad:
+            say("  (no test is named: the end of what was printed follows)\n" + base.get("out", "")[-2000:])
+        return 2
+    say("unbroken: %d tests pass, %d skipped (%s)" % (len(passed), sum(1 for s, _ in told.values() if s == "skipped"), base["how"]))
     results = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-        futures = {pool.submit(one, src, b, quick): b[0] for b in chosen}
+        futures = {pool.submit(one, src, b, quick, passed): b[0] for b in chosen}
         for fu in concurrent.futures.as_completed(futures):
-            name, code, caught, how = fu.result()
-            results[name] = (code, caught, how)
-            say("  done %d of %d (%s, %s)" % (len(results), len(chosen), name, how if code == 0 or caught or code is None else "see below"))
+            name = futures[fu]
+            r = fu.result()
+            results[name] = r
+            say("  done %d of %d (%s, %s)" % (len(results), len(chosen), name, r["how"].split("\n")[0] if r["applied"] else "not applied"))
     applied = caught_n = 0
     for name in [b[0] for b in chosen]:
-        code, caught, how = results[name]
-        if code is None:
-            say("NOT APPLIED  %s: %s" % (name, how))
+        r = results[name]
+        if not r["applied"]:
+            say("NOT APPLIED  %s: %s" % (name, r["why"]))
             continue
         applied += 1
-        if caught:
+        if r["caught"]:
             caught_n += 1
-            say("CAUGHT       %s: by %s" % (name, ", ".join(c.rsplit(".", 1)[-1] for c in caught)))
-        elif code != 0:
-            say("CAUGHT?      %s: the tests did not pass and named no test:\n%s" % (name, how))
+            say("CAUGHT       %s: by %s%s" % (name, ", ".join("%s (%s)" % (short(i), s) for i, s, _ in r["caught"]),
+                                             " (the slow tests not run)" if "(the slow tests not run)" in r["how"] else ""))
         else:
-            say("NOT CAUGHT   %s" % name)
-    say("%d of %d breaks caught%s; %.0f s" % (caught_n, applied, "" if applied == len(chosen) else " (%d not applied to this checker)" % (len(chosen) - applied), time.time() - t0))
+            say("NOT CAUGHT   %s%s" % (name, "" if r["code"] == 0 else ": " + r["how"].split("; ", 1)[-1]))
+    say("%d of %d breaks caught%s; %.0f s" % (caught_n, applied, "" if applied == len(chosen) else " (%d not applied to this tree)" % (len(chosen) - applied), time.time() - t0))
     return 0 if caught_n == applied == len(chosen) else 1
 
 

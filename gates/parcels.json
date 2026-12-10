@@ -25,7 +25,7 @@
         "model/"
       ],
       "gate": "model/gate",
-      "gate_sha256": "f0a186d0d34fe66d79be9a3ffb650b38dbf5d295b18cb41e1a5c896da7c06e24",
+      "gate_sha256": "0b93deb20f43a0188db5292a0632c42af651802f9b6deeb798078c2f3e8cba4f",
       "pass_lines_sha256": "e52a24da8cb0505de18c65b7b057b87c18bb0f5ec17cae8a0210861379deed53",
       "work": "model/loop.py",
       "in_image": true,
@@ -70,6 +70,20 @@
           ],
           "must": "fail",
           "kept": "model/gate/controls/fail_step_limit.txt"
+        },
+        {
+          "name": "failing stub: steps up and down inside an update",
+          "command": [
+            "model/gate/check.py",
+            "--model",
+            "model/gate/stubs/fail_step_dither.py",
+            "--setting",
+            "model/gate/stubs/pass_setting.json",
+            "--only",
+            "3c"
+          ],
+          "must": "fail",
+          "kept": "model/gate/controls/fail_step_dither.txt"
         },
         {
           "name": "passing stub",
