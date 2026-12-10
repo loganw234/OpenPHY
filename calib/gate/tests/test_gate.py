@@ -115,7 +115,7 @@ else:
         port = "a b"
     elif cell in ("sub_large", "sub_small"):
         n = "s1" if cell == "sub_large" else "s2"
-        sm = cfg.get("s2_mult", 1.0) if n == "s2" else 1.0
+        sm = cfg.get("s2_mult", 1.0) * (cfg.get("s2_copy_mult", 1.0) if copy else 1.0) if n == "s2" else 1.0
         cards, port = ["C0 top 0 " + F((b[n + "a"] * k["sa"] + b[n + "p"] * k["sp"]) * sm)], "top"
     elif cell == "side":
         # as Magic 8.3.706 does (GX6's probe), the side's fringe also grows with the overlap kind's figure: by
@@ -1783,6 +1783,13 @@ class PerArea(unittest.TestCase):
         f = fails(lines)
         self.assertEqual(len(f), 1, f)
         self.assertTrue(f[0].startswith("fake on ihp-sg13g2 control: plate per area -"), f[0])
+        self.assertIn(": the figure with the changed copies is -", f[0])
+
+    def test_squares_with_the_changed_copies(self):
+        result, missed, gate_fail, lines = call(self, quiet, run_fake, s2_copy_mult=10.0)
+        f = fails(lines)
+        self.assertEqual(len(f), 1, f)
+        self.assertTrue(f[0].startswith("fake on ihp-sg13g2 control: Metal1 square to the substrate per area -"), f[0])
         self.assertIn(": the figure with the changed copies is -", f[0])
 
 
