@@ -110,9 +110,12 @@
     "adjacent_edge_unmeasured": "The random jitter between neighbouring edges (0.5 ps) is assumed; nobody has measured it.",
     "allotments_unmeasured": "Every allotment is a proposal; nothing behind any of them is measured.",
     "behavioural_clock_and_package": "Whether a behavioural clock recovery or a behavioural package is applied to the eye at the pins at 2.5 and 5.0 GT/s is not stated.",
+    "bounded_added_linearly": "Bounded parts are added linearly, which is conservative: their worst cases may not coincide.",
     "channel_isi": "No channel or test-channel intersymbol interference is in the receive sums; it must fit in left_ui.",
     "channel_minimum": "Reading Table 8-15's '<' as a minimum is an inference.",
     "channel_with_temperature": "The receiver must keep its error ratio as the channel's loss changes with temperature and humidity (VRP2, p1369); no sum or line counts that change.",
+    "clock_path_supply": "The supply tone is applied to the stage's supply with ideal clock edges: supply noise reaching the stage through the clock path that feeds it is not tried.",
+    "combinations_physical": "Whether the four phase spacings' summing to one period makes some of the 256 combinations impossible is not worked out; the count is an upper bound on what a gate applies.",
     "common_mode_at_pins": "The common-mode tone is specified at the pins and applied at the sampler's inputs: what the front end between them does to it (attenuation, or conversion to a differential signal) is held by no line.",
     "common_mode_in_sums": "The receive sums count the common-mode tone only through the sampler's own lines (F2 met with the tone on); nothing of it is in used_ui.",
     "crosstalk_not_held": "One lane in the first version: no line holds crosstalk from a neighbouring lane.",
@@ -120,6 +123,7 @@
     "edge_band_conservative": "The clock edge band is counted wholly as not data-dependent; that is conservative, and the part of it that is not static has no figure of its own.",
     "gaussian_tails": "Every random part is taken as Gaussian to 1e-12 (Q = 7.03); a tail that is not Gaussian is not seen.",
     "generator_de_emphasis": "The stress generator's de-emphasis at 2.5 GT/s is not given.",
+    "incoming_meaning": "From the fifth round rates.*.incoming is the stimulus of the protocol that sets the rate's margin; a reader expecting USB's figure there at 5 Gb/s is wrong (USB's is under by_protocol).",
     "loop_unknown": "Our loop's order and real bandwidth, and a far end's jitter spectrum, are unknown; tracking is one allotment.",
     "pad_model": "The pad's loss is an ideal source into an assumed bond and termination; no extracted pad is in it.",
     "pins_or_pad": "Whether PCI Express's transmit figures are at the pins or the die pad is not chosen.",
@@ -131,7 +135,8 @@
     "standing": "computed",
     "stressed_eye_2g5": "At 2.5 GT/s the stressed eye's error ratio, the clock it is seen against and the 33 kHz tone's amplitude are not stated; the receive line at 2.5 Gb/s rests on an inference too.",
     "stressed_eye_5g": "What the 5.0 GT/s stressed eye's width holds (error ratio, random jitter inside, the clock) is not stated; the receive line at 5 Gb/s rests on an inference.",
-    "supply_tone_stimulus": "The stage's supply tone's amplitude and frequencies are assumed, no supply network is modelled, and nothing between the listed frequencies is tried. Eight phases of a tone can miss a peak that falls between them; how long 'after settling' is has no figure; and turning noise into timing by the slowest slew takes the edge as a straight line there.",
+    "subset_showing": "A gate may apply a subset of the clock errors' combinations on its writer's own showing of which clock edge sets each bit's boundaries; no line of the budget judges that showing, so a verifier of that gate must.",
+    "supply_tone_stimulus": "The stage's supply tone's amplitude and frequencies are assumed, no supply network is modelled, and nothing between the listed frequencies is tried. Eight phases of a tone can miss a peak that falls between them, under-reading a single tone's peak to peak by up to 1 - cos(pi/8), 7.6 percent; how long 'after settling' is has no figure; and turning noise into timing by the slowest slew takes the edge as a straight line there.",
     "test_duration": "No duration or bit count for PCI Express's receiver test was found.",
     "unread_protocols": "DisplayPort and 1000BASE-X receivers are unread; SATA's 0.52 stands in.",
     "usb_far_end": "USB's normative figures at the connector and the far end cannot be checked by this budget alone.",
@@ -1584,7 +1589,7 @@
             "bounded_ui": 0.6,
             "note": "The 120 MHz common-mode tone is beside the eye: a line for the sampler (pass_lines.F2).",
             "random_ui_rms": 0.0,
-            "source": "PCI Express's stressed eye, PCI Express Base Specification, Revision 6.0, Table 8-10 (page 1380); at the receiver's pins (TP2); no receiver equalisation assumed at these rates (8.4.1.6, page 1368), taken whole as bounded; At 2.5 GT/s the text states that the 100 MHz tone is used to reach the stressed eye's width (note 10), channel loss its height (note 9), and gives no random-jitter figure. It does not state that the width is a total at an error ratio (RP2), the clock the eye is seen against (VRP2b), or the amplitude of the single 33 kHz tone the receiver's test applies at 2.5 and 5.0 GT/s (VRP2). The budget infers: a total at 1e-12, seen against the same behavioural clock recovery as the transmit figures (first order, 1.5 MHz), with no further tone inside or beside it. An inference, the lead's (fifth round, A)",
+            "source": "PCI Express's stressed eye, PCI Express Base Specification, Revision 6.0, Table 8-10 (page 1380); at the receiver's pins (TP2); no receiver equalisation assumed at these rates (8.4.1.6, page 1368), taken whole as bounded. At 2.5 GT/s the text states that the 100 MHz tone is used to reach the stressed eye's width (note 10), channel loss its height (note 9), and gives no random-jitter figure. It does not state that the width is a total at an error ratio (RP2), the clock the eye is seen against (VRP2b), or the amplitude of the single 33 kHz tone the receiver's test applies at 2.5 and 5.0 GT/s (RP2; VRP2 agrees the tone is single). The budget infers: a total at 1e-12, seen against the same behavioural clock recovery as the transmit figures (first order, 1.5 MHz), with no further tone inside or beside it. An inference, the lead's (fifth round, A)",
             "standing": "assumed"
           },
           "left_ui": 0.0615,
@@ -1605,7 +1610,7 @@
         "bounded_ui": 0.6,
         "note": "The 120 MHz common-mode tone is beside the eye: a line for the sampler (pass_lines.F2).",
         "random_ui_rms": 0.0,
-        "source": "PCI Express's stressed eye, PCI Express Base Specification, Revision 6.0, Table 8-10 (page 1380); at the receiver's pins (TP2); no receiver equalisation assumed at these rates (8.4.1.6, page 1368), taken whole as bounded; At 2.5 GT/s the text states that the 100 MHz tone is used to reach the stressed eye's width (note 10), channel loss its height (note 9), and gives no random-jitter figure. It does not state that the width is a total at an error ratio (RP2), the clock the eye is seen against (VRP2b), or the amplitude of the single 33 kHz tone the receiver's test applies at 2.5 and 5.0 GT/s (VRP2). The budget infers: a total at 1e-12, seen against the same behavioural clock recovery as the transmit figures (first order, 1.5 MHz), with no further tone inside or beside it. An inference, the lead's (fifth round, A)",
+        "source": "PCI Express's stressed eye, PCI Express Base Specification, Revision 6.0, Table 8-10 (page 1380); at the receiver's pins (TP2); no receiver equalisation assumed at these rates (8.4.1.6, page 1368), taken whole as bounded. At 2.5 GT/s the text states that the 100 MHz tone is used to reach the stressed eye's width (note 10), channel loss its height (note 9), and gives no random-jitter figure. It does not state that the width is a total at an error ratio (RP2), the clock the eye is seen against (VRP2b), or the amplitude of the single 33 kHz tone the receiver's test applies at 2.5 and 5.0 GT/s (RP2; VRP2 agrees the tone is single). The budget infers: a total at 1e-12, seen against the same behavioural clock recovery as the transmit figures (first order, 1.5 MHz), with no further tone inside or beside it. An inference, the lead's (fifth round, A)",
         "standing": "assumed"
       },
       "left_note": "leans on the receive-side inference of its rate (RX_ST_INFERENCE or RX_ST_INFERENCE_2G5, standing assumed)",
@@ -2083,7 +2088,11 @@
   },
   "receive_closure_note": "The receive closure above is not changed by the transmit budget (the lead's decision 5 of 2026-12-10): a receiver is held to the protocol's own test stimulus, which already stands for a compliant transmitter and channel. own_link_report shows our own transmitter into our own receiver with no channel, as a report with no line.",
   "receive_side_report": {
-    "about": "The receive closure per protocol (the lead's decision A1 of the fourth round): each rate's left_ui is the smallest over the protocols it serves whose receiver figures were read, and rates.*.left_set_by names it. At 5.0 GT/s PCI Express's line is reading (i), an inference (RX_ST_INFERENCE, standing assumed), with the two harsher readings reported beside it. Common clock only in the first version (A6).",
+    "about": "The receive closure per protocol (the lead's decision A1 of the fourth round): each rate's left_ui is the smallest over the protocols it serves whose receiver figures were read, and rates.*.left_set_by names it. At 2.5 GT/s PCI Express's line rests on an inference (RX_ST_INFERENCE_2G5, standing assumed); at 5.0 GT/s it is reading (i), an inference (RX_ST_INFERENCE, standing assumed), with the two harsher readings reported beside it. Both records are in inference_records. Common clock only in the first version (A6).",
+    "inference_records": {
+      "2.5": "At 2.5 GT/s the text states that the 100 MHz tone is used to reach the stressed eye's width (note 10), channel loss its height (note 9), and gives no random-jitter figure. It does not state that the width is a total at an error ratio (RP2), the clock the eye is seen against (VRP2b), or the amplitude of the single 33 kHz tone the receiver's test applies at 2.5 and 5.0 GT/s (RP2; VRP2 agrees the tone is single). The budget infers: a total at 1e-12, seen against the same behavioural clock recovery as the transmit figures (first order, 1.5 MHz), with no further tone inside or beside it. An inference, the lead's (fifth round, A)",
+      "5": "The text gives no error ratio for the 5.0 GT/s stressed eye's width, does not say its 3.4 ps RMS random jitter is inside it, and does not say what clock it is seen against (RP2, VRP2, VRP2b). The budget reads the width as a total at 1e-12 with the random jitter inside it, by its own method: incoming bounded closure 0.68 - 2 Q x 3.4 ps, random parts in root-sum-square with ours. An inference, the lead's (fourth round, A3)"
+    },
     "pcie": {
       "channel_minimum_reading": {
         "standing": "assumed",
@@ -2174,7 +2183,7 @@
     },
     "ssc_residual_5g": {
       "first_order_loop_at_2_mhz_leaves_ui_pp": 0.00619,
-      "note": "A report, no line (the lead's A4). The readers cannot say whether the 75 ps residual at 33 kHz is inside the stressed eye. It is slow against any loop we will build: a first-order loop at 2 MHz leaves 0.0062 UI of it (75 ps = 0.375 UI x 0.033 / sqrt(0.033^2 + 2^2)), well inside the 0.080 UI pp the tracking allotment holds (set by following USB's spread). The single 33 kHz tone the receiver's test applies at 2.5 and 5.0 GT/s has no amplitude in the text (VRP2): nothing of it is counted beyond this residual. For reading (ii) to close, the tracking error would have to stay within 0.0237 UI pp. Assumed: the residual is a sinusoid of that pp (a triangle's higher harmonics would leave more, still small at 33 kHz), the loop is first order at the lead's 2 MHz; gate M's pass lines do not move.",
+      "note": "A report, no line (the lead's A4). The readers cannot say whether the 75 ps residual at 33 kHz is inside the stressed eye. It is slow against any loop we will build: a first-order loop at 2 MHz leaves 0.0062 UI of it (75 ps = 0.375 UI x 0.033 / sqrt(0.033^2 + 2^2)), well inside the 0.080 UI pp the tracking allotment holds (set by following USB's spread). The receiver's test applies a single 33 kHz tone at 2.5 and 5.0 GT/s (RP2, VRP2); RP2 finds no amplitude for it in the text; at 5.0 GT/s VRP infers the 75 ps residual is that tone's amplitude. Nothing of the tone is counted beyond this residual. For reading (ii) to close, the tracking error would have to stay within 0.0237 UI pp. Assumed: the residual is a sinusoid of that pp (a triangle's higher harmonics would leave more, still small at 33 kHz), the loop is first order at the lead's 2 MHz; gate M's pass lines do not move.",
       "residual_ui_pp": 0.375,
       "tone_khz": 33.0,
       "tracking_allotted_ui_pp": 0.08,

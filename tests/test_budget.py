@@ -576,6 +576,69 @@ class TransmitBudget(unittest.TestCase):
         self.assertIn("need not probe 2 to 5 MHz", lq["about"])
         self.assertNotIn("0.48", lq["about"])
 
+    # The texts pinned whole (the lead's decision A of the sixth round). Each entry is a path in spec/targets.json and the
+    # SHA-256 of the text there (UTF-8). A phrase test holds only a phrase; this table holds the whole of each stated
+    # limit, each inference record and each method note, so any change to one of these texts is made in two places on
+    # purpose (the text in spec/budget.py and its hash here), and a verifier compares this table with the text.
+    PINNED_TEXTS = {
+        ('limits_of_this_budget', 'adjacent_edge_unmeasured'): 'e4b48d0ac2c646916ca4e84e9ed70ab4887eeb66091327e60a71e82cf1003a96',
+        ('limits_of_this_budget', 'allotments_unmeasured'): '260dd58890eb4ac877a378342b2990d9c518b0f8e67fc39a72b820c120b3d2b6',
+        ('limits_of_this_budget', 'behavioural_clock_and_package'): '9a9f2be92d34f5ee6c5589e405dec9fc5ab83ecc44852c964479cc5ce4e36cd7',
+        ('limits_of_this_budget', 'bounded_added_linearly'): '93254c55ee564924c6b52ae79d3db86cb88e254bfaef17e587e11113b6353d3b',
+        ('limits_of_this_budget', 'channel_isi'): 'cbdd899bfb412a3d59072550a176897ccba8476ec999b0a826887050f586ffaa',
+        ('limits_of_this_budget', 'channel_minimum'): '35ada0744b81d75a7f8b70f1d2ff53f9af80b6a75d272f704726ddf747a1e67c',
+        ('limits_of_this_budget', 'channel_with_temperature'): '558643feb4766c1f12cb522a958392ace0bb34915fe91be9017abe19349252b2',
+        ('limits_of_this_budget', 'clock_path_supply'): 'dc152e4696d4118586de1e6beaeafad307932e845c600f5336ef40224e08beca',
+        ('limits_of_this_budget', 'combinations_physical'): 'ea11e765cc2185b83013f29180a268a9aaeb95711d530da71779b14bc6c2e1ca',
+        ('limits_of_this_budget', 'common_mode_at_pins'): '23ce32cc0d7a21a66ff3ac036e84f15434654f5d0d68b78b26bb04e3b94b2d02',
+        ('limits_of_this_budget', 'common_mode_in_sums'): '4f25e91ecffb202f3fb2f31a8fcdf0660a862377b6eb300eb339378718ea5212',
+        ('limits_of_this_budget', 'crosstalk_not_held'): 'abc95313fe65abfb500ea798d2e3c899314e0b5f3371ba49f5d0ef3ddae5dcdf',
+        ('limits_of_this_budget', 'de_emphasis_shift'): 'b9eabf89c2e18825183a0cbe246eeaada5269e63bb09ac48a5330caefa9d33ab',
+        ('limits_of_this_budget', 'edge_band_conservative'): '4a8efc5e470030ca8cfa7868bb2fec9383cad7b9ff02738f83d5ce0319befef9',
+        ('limits_of_this_budget', 'gaussian_tails'): '18f4737386f71390beec1f142249ba38fa64ec5c954d42e57b6b524e205c8524',
+        ('limits_of_this_budget', 'generator_de_emphasis'): 'affef566ab24bbcb1cdfa4cbe422da6df1e63b0b3240af0dd76e5f8d6afa7060',
+        ('limits_of_this_budget', 'incoming_meaning'): 'b4cb473d717763441b34adbff33b3eea58c157eb92f116a357a9dd4b4c075779',
+        ('limits_of_this_budget', 'loop_unknown'): '59ee166ae7654bd8f727cb4170287ce5140b9717734670cd250aa9f1dc82704e',
+        ('limits_of_this_budget', 'pad_model'): 'f8e40bd6c517735f2d19572e1f13047084d1fb160cb0be062c1bef6bca934bf8',
+        ('limits_of_this_budget', 'pins_or_pad'): '7cf51eaa9410d67fa89e85e02f5474e67e6392232e8cc545bb5c27e35d11ba99',
+        ('limits_of_this_budget', 'random_independent'): '54344273bf1e74c681925d3df23b1d336a5b8e482f15c8dd1e61fa01c054b564',
+        ('limits_of_this_budget', 'return_loss'): 'a678989fbd0fb4818bebdb5965cc09410bbe7777f3cb261a20bf0ae4166a659f',
+        ('limits_of_this_budget', 'ring_measurement'): '3bb0b36bd8564a0c67fa2d5cf0544ee6f80d2aeaefddb873f7c03ad1fb516a24',
+        ('limits_of_this_budget', 'separate_clock'): 'd0c344bd187acadb161050f038112ec7635e33d985095a709e68cfd761709759',
+        ('limits_of_this_budget', 'ssc_residual'): '153fb5787add74e39bc7e39c736481bedd204e8548dada4222bcd11b9c965d7c',
+        ('limits_of_this_budget', 'stressed_eye_2g5'): 'f2a55aabfacff2b8b8b74a67823b093deab60a729915462224887a6b3957bfd6',
+        ('limits_of_this_budget', 'stressed_eye_5g'): '13283bcdd78f6c046a5e4fda66adba8f4ed12c354ec05f2166c756efbce21534',
+        ('limits_of_this_budget', 'subset_showing'): '881341502d91056446e538e1fe5034ffb9ba839c5d757deb7d853a8011bafc27',
+        ('limits_of_this_budget', 'supply_tone_stimulus'): 'c506d40fe509e4e1af7d48a29026f06f09b627777d6331f67bdb476a92abf30c',
+        ('limits_of_this_budget', 'test_duration'): 'f6d6fdf000606f401c70f24d66b4b66ab42f12fe117cf15fb5b4a46b71d7449e',
+        ('limits_of_this_budget', 'unread_protocols'): '7bd4bb3be884b71c55e9e48ddc9bb5e4eae73700246c99f2d2e7cc461d5af01d',
+        ('limits_of_this_budget', 'usb_far_end'): '295002eac408167dc9a974d5d88f15155099668b9c0c7609eab6ef5b17d51437',
+        ('limits_of_this_budget', 'width_at_1e12'): '7e1c71a77164978d5897a6a22fc238754494d5e9744e9419ca67e18125625d35',
+        ('receive_side_report', 'inference_records', '2.5'): '9be377c89fe2e35afc5f877973ccf3d310970560a374cf70b14f3268278a166e',
+        ('receive_side_report', 'inference_records', '5'): 'd91556a568e4770349846371422d1c1f317e376fd86926e9c7ee861564239016',
+        ('protocol_tx_limits', 'data_dependent_inference', 'words'): '5399f5b40be67c95f21b4e13977ac39ad8860cde1b4162dde5f9fbe42ef920ad',
+        ('pass_lines', 'F3', 'tx_stage_data_dependent_note'): 'ce58e3ecdfdb13534b1a6f9b1b4c78d5b7e9dc7279d515a33c29c75b37f198a7',
+        ('pass_lines', 'F3', 'tx_stage_uncorrelated_note'): '058c882e7060a7c870b599b6250f6da5a62c3f7111c03cccd6f90cec83b26d4c',
+        ('pass_lines', 'F3', 'rests_on', 'tx_stage_data_dependent_ui_pp'): 'b3b9f377300e05f0dcc811674886188ac38513fe16ffbf1322dd65fd902ad09b',
+        ('pass_lines', 'F3', 'rests_on', 'tx_stage_uncorrelated_ui_pp_line'): '248f8bbccb31b9fd7b8d72e8b20f4b504cdc0994cbeff898060c1c37f820e308',
+        ('pass_lines', 'F3', 'rests_on', 'tx_stage_uncorrelated_ui_pp_allotted'): '9f52addce96df2111761e4f4a2ef5ed272dfea4552409425e231a512c1b80fa0',
+        ('pass_lines', 'F3', 'eye_width_note'): '29f4481f5da27fcbc1b1f56df06f8eaa0f332bab1b700b67ded486e65ec2115c',
+        ('pass_lines', 'F3', 'rests_on', 'eye_width_min_ui_simulated'): 'cd17214ff60c11994054d3cc1947576aa7b460b0a9dcfee306fcaecd077d0d5b',
+        ('pass_lines', 'F1', 'ring_adjacent_edge_note'): 'b53de86a7deb77dfe9c71ff253778a08168428ce79a833712284a3c93aa9a385',
+        ('pass_lines', 'F2', 'rests_on', 'common_mode_tone_line'): '20e03e5b6a6272625f4e642b8f5909e135feb73dcb32af1a5c95954e4cd798c2',
+    }
+
+    def test_the_pinned_texts_are_whole(self):
+        t = targets()
+        for path, want in self.PINNED_TEXTS.items():
+            with self.subTest(path=path):
+                v = t
+                for k in path:
+                    v = v[k]
+                self.assertEqual(hashlib.sha256(v.encode("utf-8")).hexdigest(), want)
+        limits = {k for k in t["limits_of_this_budget"] if k not in ("about", "standing")}
+        self.assertEqual({p[1] for p in self.PINNED_TEXTS if p[0] == "limits_of_this_budget"}, limits)
+
     LIMIT_PHRASES = {
         "allotments_unmeasured": "nothing behind any of them is measured",
         "de_emphasis_shift": "three of the four limits at 5 Gb/s",
@@ -598,13 +661,18 @@ class TransmitBudget(unittest.TestCase):
         "generator_de_emphasis": "generator's de-emphasis",
         "channel_minimum": "'<' as a minimum is an inference",
         "stressed_eye_2g5": "rests on an inference too",
-        "supply_tone_stimulus": "nothing between the listed frequencies is tried",
+        "supply_tone_stimulus": "1 - cos(pi/8), 7.6 percent",
         "common_mode_at_pins": "held by no line",
         "common_mode_in_sums": "only through the sampler's own lines",
         "width_at_1e12": "not the width's definition",
         "random_independent": "assumes they are independent",
         "channel_with_temperature": "temperature and humidity",
         "ring_measurement": "not argued",
+        "subset_showing": "no line of the budget judges that showing",
+        "incoming_meaning": "the stimulus of the protocol that sets the rate's",
+        "clock_path_supply": "through the clock path that feeds it",
+        "bounded_added_linearly": "added linearly",
+        "combinations_physical": "upper bound on what a gate",
     }
 
     def test_the_limits_of_this_budget_are_stated(self):
@@ -707,7 +775,11 @@ class TransmitBudget(unittest.TestCase):
         self.assertEqual(self.t["rates"]["5g0"]["incoming"]["standing"], "assumed")
         self.assertAlmostEqual(self.t["rates"]["5g0"]["incoming"]["bounded_ui"] + self.t["rates"]["5g0"]["receiver"]["bounded_total_ui"]
                                + self.t["rates"]["5g0"]["random_total_ui_at_ber"], self.t["rates"]["5g0"]["used_ui"], places=3)
-        self.assertIn("has no amplitude in the text", rs["ssc_residual_5g"]["note"])
+        self.assertIn("RP2 finds no amplitude for it in the text", rs["ssc_residual_5g"]["note"])
+        self.assertIn("VRP infers the 75 ps residual is that tone's amplitude", rs["ssc_residual_5g"]["note"])
+        self.assertIn("RX_ST_INFERENCE_2G5", rs["about"])
+        self.assertIn("taken whole as bounded. At 2.5 GT/s", r25["incoming"]["source"])
+        self.assertIn("first order, %.1f MHz" % budget.CDR_CORNER_MHZ["2.5"], budget.RX_ST_INFERENCE_2G5)
         self.assertEqual(r25["by_protocol"]["PCI Express"]["incoming"]["bounded_ui"], 0.6)
         self.assertAlmostEqual(r5["by_protocol"]["PCI Express"]["incoming"]["bounded_ui"], 0.68 - 2 * self.q * 0.017, places=4)
         rd = rs["pcie_5g_readings"]
