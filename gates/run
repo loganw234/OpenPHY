@@ -11,8 +11,8 @@ Every failure is printed by name; the exit code is 0 only if nothing failed.
   --controls   also run each gate's controls: the stub that must fail and the
                stub that must pass. A control counts only if the gate reached
                its own verdict, and its output must be the kept run.
-  --hash       print each registered gate's current hash and stop (alone:
-               with --controls, --controls=ID,... or --jobs it is refused)
+  --hash       print each registered gate's current hash and stop (given
+               alone: with any other option it is refused)
   --no-tests   skip tests/ and the gates' own tests (the tests use this to run
                the command on changed copies of the tree). Such a run gives no
                pass: exit code 3.
@@ -31,7 +31,10 @@ Every failure is printed by name; the exit code is 0 only if nothing failed.
                controls run, and --jobs is refused before anything runs.
                The controls of one gate still run one after another; each
                gate's output is held and printed whole, in the registry's
-               order, the same lines a run with --jobs 1 prints. The gate of
+               order, the same lines a run with --jobs 1 prints (where a
+               failure to clear stops the walk, no control starts after it,
+               and what controls that had started print is printed after
+               the FAIL). The gate of
                each parcel whose work exists still runs alone, after them.
 
 It needs Python 3 with numpy. It uses git to list the tree when the tree is a
@@ -44,14 +47,16 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
-PY = [sys.executable, "-I", "-B"]      # every Python child: isolated, and no compiled file written in the tree
+# This process imports nothing from the tree (what it needs of spec/ it asks a child for: check_rates), so no
+# file under the tree, compiled or not, runs inside the judge itself.
 FAILS = []
 NOTES = []
 BINARY = (".png", ".pdf", ".gds", ".jpg", ".jpeg", ".gz", ".zip", ".oas", ".raw", ".xz", ".bz2")
@@ -306,9 +311,31 @@ def check_as_fetched(directories, manifests):
         ok("as fetched: %d files in %s, each the bytes that were fetched" % (count, ", ".join(directories)))
 
 
+FRAME = ("import json, sys\n"
+         "sys.path.insert(0, sys.argv[1])\n"
+         "from spec import budget\n"
+         "print(json.dumps([budget.N_INTERLEAVE, list(budget.BAND_GHZ), list(budget.DIVIDERS)]))\n")
+
+
+def frame():
+    """N, the band and the dividers, constants of spec/budget.py (the frame's owner), asked of a child process
+    (python_child: no compiled file under the tree is read), after the first clearing; never imported here."""
+    proc = python_child(["-c", FRAME, ROOT], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    text = proc.stdout.decode("utf-8", "replace")
+    lines = [l for l in text.splitlines() if l.strip()]
+    try:
+        n, band, dividers = json.loads(lines[-1])
+        lo, hi = band
+    except (IndexError, ValueError, TypeError):
+        raise Named("spec/budget.py could not be asked for N, the band and the dividers (exit %d; it said: %s)"
+                    % (proc.returncode, lines[-1] if lines else "nothing"))
+    if proc.returncode:
+        raise Named("spec/budget.py could not be asked for N, the band and the dividers (exit %d)" % proc.returncode)
+    return n, (lo, hi), dividers
+
+
 def check_rates():
-    from spec import budget       # the frame's owner: N, the band and the dividers are constants there
-    n, (lo, hi), dividers = budget.N_INTERLEAVE, budget.BAND_GHZ, budget.DIVIDERS
+    n, (lo, hi), dividers = frame()
     data = read_json("spec/rates.json")
     rates = data["rates"]
     bad = 0
@@ -344,7 +371,8 @@ def check_rates():
 
 
 def check_targets():
-    code = subprocess.call(PY + [os.path.join(ROOT, "spec", "budget.py"), "--check"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    code = python_child([os.path.join(ROOT, "spec", "budget.py"), "--check"], stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
     if code:
         fail("spec/targets.json is not what spec/budget.py writes")
     else:
@@ -427,41 +455,91 @@ def under(rel, directory):
     return rel.startswith(directory)
 
 
+FILE_LIKE = re.compile(r"\.[A-Za-z][A-Za-z0-9]*\Z")
+
+
+def names_a_file(arg):
+    """The path an argument of a control's command names, or None. An argument names a file when its value (the
+    whole argument; for one beginning with '-', what follows its first '=', and a '-' argument with no '=' names
+    nothing) holds a '/' or a '\\', or ends with a dot and a letter and letters or digits ('absent.py',
+    'x/y.json'; not '1.5' nor '3c')."""
+    if arg.startswith("-"):
+        if "=" not in arg:
+            return None
+        arg = arg.split("=", 1)[1]
+    if "/" in arg or "\\" in arg or FILE_LIKE.search(arg):
+        return arg
+    return None
+
+
+def path_in_tree(rel, directory_too=False):
+    """Why a path written in the registry is not a file inside the tree, or None if it is: written from the root
+    with '/', no backslash, no '..' and no '.' part, not absolute, and naming a regular file (not a link; with
+    directory_too, a directory that is not a link will do) whose real place is inside the tree."""
+    if not rel:
+        return "it is empty"
+    if "\\" in rel:
+        return "it is written with a backslash; a path in the registry is written with '/'"
+    if rel.startswith("/") or os.path.isabs(rel) or re.match(r"\A[A-Za-z]:", rel):
+        return "it is absolute; a path in the registry is written from the tree's root"
+    if any(part in ("..", ".", "") for part in rel.split("/")):
+        return "it has a '..', '.' or empty part; a path in the registry is written plainly from the tree's root"
+    full = os.path.join(ROOT, *rel.split("/"))
+    if not os.path.lexists(full):
+        return "it does not exist"
+    if os.path.islink(full) or not (os.path.isfile(full) or (directory_too and os.path.isdir(full))):
+        return "it is not a regular file" + (" or a directory" if directory_too else "")
+    real, root = os.path.normcase(os.path.realpath(full)), os.path.normcase(os.path.realpath(ROOT))
+    if not real.startswith(root + os.sep):
+        return "its real place is outside the tree"
+    return None
+
+
 def check_controls(p):
-    """Each control's entry, checked in every run (not only under --controls): a name; a command whose script, and
-    every argument written as a path (no leading '-', a '/' in it), exists; a must of 'pass' or 'fail'; a kept
-    file that exists and whose last line is the verdict the must calls for. One FAIL line each. Returns the count."""
+    """Each control's entry, checked in every run (not only under --controls): a name that is not blank once
+    stripped and is not another control's of the same gate; a command whose script, and every argument that names
+    a file (names_a_file), is a regular file inside the tree (path_in_tree); a must of 'pass' or 'fail'; a kept run
+    that is a regular file inside the tree and whose last line that is not blank is the verdict the must calls for.
+    One FAIL line each. Returns the count."""
     bad = 0
+    seen = set()
     for i, c in enumerate(p.get("controls", [])):
         name = c.get("name") if isinstance(c, dict) else None
-        what = "registry: parcel %s, control %s" % (p["id"], "'%s'" % name if isinstance(name, str) and name else "#%d" % (i + 1))
+        what = "registry: parcel %s, control %s" % (p["id"], "'%s'" % name if isinstance(name, str) and name.strip() else "#%d" % (i + 1))
         if not isinstance(c, dict):
             fail("%s: the entry is not an object" % what)
             bad += 1
             continue
-        if not isinstance(name, str) or not name:
-            fail("%s has no name" % what)
+        if not isinstance(name, str) or not name.strip():
+            fail("%s has no name (a name that is blank once stripped is none)" % what)
             bad += 1
+        elif name.strip() in seen:
+            fail("%s: another control of gate %s has the same name" % (what, p["id"]))
+            bad += 1
+        else:
+            seen.add(name.strip())
         cmd = c.get("command")
         if not isinstance(cmd, list) or not cmd or not all(isinstance(a, str) for a in cmd):
             fail("%s: its command is not a list of words" % what)
             bad += 1
         else:
-            for a in [cmd[0]] + [a for a in cmd[1:] if not a.startswith("-") and "/" in a]:
-                if not os.path.exists(os.path.join(ROOT, a)):
-                    fail("%s: its command names %s, which does not exist" % (what, a))
+            for at, a in [(0, cmd[0])] + [(1, x) for x in (names_a_file(y) for y in cmd[1:]) if x is not None]:
+                why = path_in_tree(a, directory_too=at > 0)
+                if why is not None:
+                    fail("%s: its command names %s, which is not a file inside the tree: %s" % (what, a, why))
                     bad += 1
         must = c.get("must")
         if must not in ("pass", "fail"):
             fail("%s: must is %r; it is 'pass' or 'fail'" % (what, must))
             bad += 1
         kept = c.get("kept")
-        if not isinstance(kept, str) or not os.path.isfile(os.path.join(ROOT, kept)):
-            fail("%s: its kept run (%s) does not exist" % (what, kept))
+        why = path_in_tree(kept) if isinstance(kept, str) else "it is not a path"
+        if why is not None:
+            fail("%s: its kept run (%s) is not a file inside the tree: %s" % (what, kept, why))
             bad += 1
         elif must in ("pass", "fail"):
             want = p.get("verdicts", {}).get("passed" if must == "pass" else "not_passed")
-            with io.open(os.path.join(ROOT, kept), encoding="utf-8", errors="replace") as f:
+            with io.open(os.path.join(ROOT, *kept.split("/")), encoding="utf-8", errors="replace") as f:
                 lines = [l.strip() for l in f.read().splitlines() if l.strip()]
             if not lines or lines[-1] != want:
                 fail("%s: its kept run %s does not end with %r, the verdict a control that must %s ends with"
@@ -630,11 +708,14 @@ def judge_tests(what, proc):
     """One line for a run of unittest: passed with its count, or what went wrong, with its last lines shown."""
     text = proc.stdout.decode("utf-8", "replace")
     n, said = unittest_said(text)
-    if proc.returncode == 0 and n and said is not None:
-        ok("%s pass: %d tests%s" % (what, n, " " + said if said else ""))
+    skipped = int(re.search(r"skipped=(\d+)", said).group(1)) if said and re.search(r"skipped=(\d+)", said) else 0
+    if proc.returncode == 0 and n and said is not None and skipped < n:
+        ok("%s pass: %d tests (%d skipped)" % (what, n, skipped))
         return
     behind_a_mark(text)
-    if n == 0:
+    if n and said is not None and proc.returncode == 0:
+        fail("%s: every one of the %d tests was skipped, which shows nothing" % (what, n))
+    elif n == 0:
         fail("%s: no test ran, which shows nothing" % what)
     elif n is None:
         fail("%s did not get as far as their count" % what)
@@ -653,41 +734,49 @@ def run_tests():
     except Named as exc:
         fail("the lead's tests (tests/) were not run: %s" % exc)
         return
-    proc = subprocess.run(PY + ["-m", "unittest", "discover", "-s", os.path.join(ROOT, "tests"), "-t", ROOT, "-q"],
-                          cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    proc = python_child(["-m", "unittest", "discover", "-s", os.path.join(ROOT, "tests"), "-t", ROOT, "-q"],
+                        cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     judge_tests("the lead's tests (tests/)", proc)
 
 
 def run_gate_tests(reg):
     """Each registered gate's own tests (<gate>/tests): what shows that the gate catches what it says it
-    catches. They are files of the gate, so the gate's hash covers them. They run where the gate runs: in the
-    image for a gate that needs it. A directory of tests in which no test ran is a failure, not a pass."""
+    catches. They are files of the gate, so the gate's hash covers them, and the hash is taken again just before
+    they run (still_registered). They run where the gate runs: in the image for a gate that needs it. A directory
+    of tests in which no test ran, or every test was skipped, is a failure, not a pass; a gate with no tests
+    directory (its hash unchanged) gets a line that says so."""
     for p in reg["registered"]:
         rel = p["gate"].rstrip("/") + "/tests"
-        if not os.path.isdir(os.path.join(ROOT, p["gate"])):
-            fail("gate %s's own tests were not run: its directory %s is not there at its turn" % (p["id"], p["gate"]))
+        if not still_registered(p, "before its own tests", "its own tests were not run"):
             continue
         if not os.path.isdir(os.path.join(ROOT, *rel.split("/"))):
+            ok("no tests of gate %s's own to run (%s is not there, and the gate's hash is the registered one)" % (p["id"], rel))
             continue
-        cleared()
-        args = ["-B", "-m", "unittest", "discover", "-s", rel, "-t", "."]
-        cmd = PY + args
+        try:
+            cleared()
+        except Named as exc:
+            fail("gate %s's own tests (%s) were not run: %s" % (p["id"], rel, exc))
+            continue
+        args = ["-m", "unittest", "discover", "-s", rel, "-t", "."]
         if p.get("in_image"):
             if not environment_as_pinned():
                 fail("gate %s's own tests (%s) were not run: they need the image" % (p["id"], rel))
                 continue
             if not IN_IMAGE:
-                cmd = PY + [os.path.join(ROOT, "env", "run"), "--", "python3", "-I"] + args
-        proc = subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                args = [os.path.join(ROOT, "env", "run"), "--"] + image_python() + args
+        proc = python_child(args, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         judge_tests("gate %s's own tests (%s)" % (p["id"], rel), proc)
 
 
 def steady(text):
-    """A gate's output with what differs between two honest runs taken out: the time taken, and tool versions."""
+    """A gate's output with what differs between two honest runs taken out, line by line: white space at the end
+    of a line is dropped; a time written ' in N s' (N whole seconds) at the very end of a line is masked; a line
+    that is, indentation apart, nothing but 'python' and a version (as '    python 3.12.3') is masked whole.
+    Everything else is compared as it stands."""
     out = []
     for line in text.replace("\r\n", "\n").splitlines():
         line = re.sub(r" in \d+ s$", " in N s", line.rstrip())
-        if re.match(r"^\s+python \d", line):
+        if re.fullmatch(r"\s*python \d+(\.\d+)+\S*", line):
             line = "        python (version)"
         out.append(line)
     return out
@@ -711,7 +800,7 @@ def ask_environment():
         # Inside the image there is no Docker to ask: the same check (env/inside.py) is run directly.
         check = [os.path.join(ROOT, "env", "inside.py"), "check"] if IN_IMAGE else [os.path.join(ROOT, "env", "run"), "--check"]
         how = "env/inside.py check, run inside the image" if IN_IMAGE else "env/run --check"
-        proc = subprocess.run(PY + check, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        proc = python_child(check, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         text = proc.stdout.decode("utf-8", "replace")
         lines = [l for l in text.replace("\r\n", "\n").splitlines() if l.strip()]
         ENVIRONMENT["ok"] = proc.returncode == 0 and bool(lines) and lines[-1].strip() == "ENVIRONMENT: as pinned"
@@ -736,28 +825,102 @@ def print_pending():
         PENDING.pop(0).replay()
 
 
+PREFIX_IN_IMAGE = "/tmp/openphy-pycache-"      # under a fresh container's /tmp: a new name each time, made by nothing
+
+
+def python_child(args, **kw):
+    """Run this interpreter on args as a child, with -I (isolated), -B (it writes no compiled file) and
+    -X pycache_prefix=<a fresh empty directory outside the tree, made for this child and removed when it ends>.
+    With the prefix, Python looks for a module's compiled file only under that directory, never in a __pycache__
+    beside the source (measured in the image's Python 3.12.3 on 2026-12-10, and held by a test), so no compiled
+    file under the tree is read by the child or by what it imports. What it does not cover is what the refusal in
+    clear_bytecode is for (a compiled or extension file Python loads with no __pycache__ in the way), and the
+    child's own children, which do not inherit the flags. Returns subprocess.run's result."""
+    prefix = tempfile.mkdtemp(prefix="openphy-pycache-")
+    try:
+        root = os.path.normcase(os.path.realpath(ROOT)) + os.sep
+        if os.path.normcase(os.path.realpath(prefix)).startswith(root):
+            raise Named("the directory for a child's compiled files, %s, is inside the tree (set TMPDIR to a place outside it)" % prefix)
+        return subprocess.run([sys.executable, "-I", "-B", "-X", "pycache_prefix=" + prefix] + args, **kw)
+    finally:
+        shutil.rmtree(prefix, ignore_errors=True)
+
+
+def image_python():
+    """python3 and its flags, for a Python process started inside the image through env/run: -I, -B, and a
+    pycache prefix under the /tmp of the container env/run starts for it (every container is new, so the
+    directory has never been made: nothing compiled can be read from it)."""
+    return ["python3", "-I", "-B", "-X", "pycache_prefix=" + PREFIX_IN_IMAGE + os.urandom(8).hex()]
+
+
+EXTENSION = (".so", ".pyd")     # every name an extension module can have ends so (.cpython-312-x86_64-linux-gnu.so, .abi3.so, .so; .pyd)
+AS_FETCHED = list(AS_FETCHED_ALWAYS)     # directories held byte for byte by their manifests: the refusal leaves them to it
+
+
+def in_place_of_source(base, dirs, names):
+    """What, in one directory, Python would load in place of a source (each found by experiment in the image's
+    Python, 2026-12-10; see the README): a compiled file outside a __pycache__ (loaded where no source of its
+    name is there; refused whether one is or not); an extension module (loaded before a source of the same name);
+    a package directory (one holding an __init__ of any of those kinds) beside a module of the same name (the
+    package is loaded). A __pycache__ is not among them: a child of this command reads none (python_child)."""
+    found = []
+    for name in names:
+        full = os.path.join(base, name)
+        if name.endswith(".pyc") and os.path.isfile(full):
+            found.append((full, "a compiled file outside a __pycache__, which Python loads where no source of its name is"))
+        elif name.endswith(EXTENSION) and os.path.isfile(full):
+            found.append((full, "an extension module, which Python loads before a source of the same name"))
+    for d in dirs:
+        if d != "__pycache__" and d + ".py" in names:
+            try:
+                inside = os.listdir(os.path.join(base, d))
+            except FileNotFoundError:          # gone since the walk listed it: it can be loaded no more
+                inside = []
+            inits = [n for n in inside if n.startswith("__init__.") and n.endswith((".py", ".pyc") + EXTENSION)]
+            if inits:
+                found.append((os.path.join(base, d), "a package beside %s.py, which Python loads in place of that module" % d))
+    return found
+
+
 def clear_bytecode():
-    """Remove every compiled Python file in the tree. A gate, its stubs and the work it judges are run from
-    source: a compiled file is outside every hash, and Python would run one in place of the source beside it.
-    With --jobs this runs before every control in each gate's thread, as in a serial run, while other gates'
-    processes may write compiled files and other threads clear the same tree: see remove_quietly."""
+    """Remove every compiled Python file in the tree, and refuse what Python would load in place of a source
+    (in_place_of_source): each is named, and once the walk is done the clearing fails, naming them. A gate, its
+    stubs and the work it judges are run from source: a compiled file is outside every hash. With --jobs this runs
+    before every control in each gate's thread, as in a serial run, while other gates' processes may write
+    compiled files and other threads clear the same tree: see remove_quietly."""
     removed = 0
+    refused = []
+    fetched = [os.path.normcase(os.path.join(ROOT, *d.rstrip("/").split("/"))) for d in AS_FETCHED]
     for base, dirs, names in os.walk(ROOT):
         if ".git" in dirs:
             dirs.remove(".git")
+        if any(os.path.normcase(base) == f or os.path.normcase(base).startswith(f + os.sep) for f in fetched):
+            dirs[:] = []           # fetched files are held byte for byte by their manifest: left as they are, all of them
+            continue
+        refused += in_place_of_source(base, dirs, names)
         if "__pycache__" in dirs:
             dirs.remove("__pycache__")
             removed += remove_quietly(os.path.join(base, "__pycache__"))
         for name in names:
             if name.endswith((".pyc", ".pyo")):
                 removed += remove_quietly(os.path.join(base, name))
+    if refused:
+        raise Named("Python would load these in place of a source, so nothing that runs Python from the tree is run "
+                    "until they are gone: %s" % "; ".join("%s (%s)" % (os.path.relpath(p, ROOT).replace(os.sep, "/"), why)
+                                                          for p, why in refused))
     return removed
+
+
+STOPPED = threading.Event()     # set when a clearing before a control fails: under --jobs, no control starts after it
 
 
 def cleared():
     """clear_bytecode, with an error that is not 'already gone' (a file or directory that cannot be removed or
-    listed) turned into a failure by name: a FAIL line with the path and the error, exit code 1, no traceback;
-    the walk of the gates stops there, so no control of that gate, nor of any gate after it, is run."""
+    listed) turned into a failure by name: a FAIL line with the path and the error, exit code 1, no traceback.
+    Before a control or a gate: the walk of the gates stops there, so no control of that gate, nor of any gate
+    after it, is run; under --jobs no control that has not started is started, in any gate, and one that had
+    started finishes and its result is printed. Before the lead's tests or a gate's own tests: those tests are
+    not run, and the run goes on."""
     try:
         return clear_bytecode()
     except OSError as exc:
@@ -792,16 +955,20 @@ def remove_quietly(path, tries=3):
 def run_one(parcel, command):
     """Run a gate. Returns (verdict, output): 'passed', 'not passed', or None if it reached no verdict. The tree
     is cleared of compiled files first, every time, in each gate's thread too under --jobs."""
-    cleared()
-    cmd = PY + ["-B", os.path.join(ROOT, command[0])] + command[1:]
+    try:
+        cleared()
+    except Named:
+        STOPPED.set()
+        raise
+    args = [os.path.join(ROOT, command[0])] + command[1:]
     if parcel.get("in_image"):
         if held() is None:
             print_pending()
         if not environment_as_pinned():
             return None, ""
         if not IN_IMAGE:
-            cmd = PY + [os.path.join(ROOT, "env", "run"), "--", "python3", "-I", "-B"] + command
-    proc = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            args = [os.path.join(ROOT, "env", "run"), "--"] + image_python() + command
+    proc = python_child(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     text = proc.stdout.decode("utf-8", "replace")
     pass_on(text)
     lines = [l for l in text.replace("\r\n", "\n").splitlines() if l.strip()]
@@ -814,14 +981,51 @@ def run_one(parcel, command):
     return None, text
 
 
+def still_registered(p, step, then):
+    """Just before a step of a registered gate: is its directory there, and are its hash and the hash of its pass
+    lines, taken now, the registry's? If not, a FAIL line naming the gate, the step and what was not run, and
+    False. A hash taken earlier in the run is never trusted for a later step."""
+    g = p["gate"].rstrip("/")
+    if not os.path.isdir(os.path.join(ROOT, *g.split("/"))):
+        fail("gate %s: its directory %s is not there %s, so %s" % (p["id"], p["gate"], step, then))
+        return False
+    now = gate_hash(g)
+    if now != p.get("gate_sha256"):
+        fail("gate %s: its files are not the registered ones %s (its hash is now %s), so %s" % (p["id"], step, now, then))
+        return False
+    try:
+        lines_now = pass_lines_hash(p["id"])
+    except Named as exc:
+        fail("gate %s: its pass lines could not be read %s (%s), so %s" % (p["id"], step, exc, then))
+        return False
+    if lines_now != p.get("pass_lines_sha256"):
+        fail("gate %s: its pass lines in spec/targets.json are not the registered ones %s (now %s), so %s"
+             % (p["id"], step, lines_now, then))
+        return False
+    return True
+
+
 def control_set(p):
-    """One gate's controls, one after another. Returns False, with a FAIL line, if the gate's directory is not
-    there when its turn comes (the gates a run owes are those of the one reading of the registry, whatever
-    is on the disk by then); True once every control has been run."""
+    """One gate's controls, one after another. Before each control the gate's directory and hashes are looked
+    at again (still_registered). Returns False, with a FAIL line, if the gate's directory is not there when its
+    turn comes (the gates a run owes are those of the one reading of the registry, whatever is on the disk by
+    then) or its hashes are not the registered ones before a control; False, with nothing printed, if a clearing
+    has failed elsewhere under --jobs (STOPPED); True once every control has been run."""
+    if STOPPED.is_set():
+        return False
     if not os.path.isdir(os.path.join(ROOT, p["gate"])):
         fail("gate %s: its directory %s is not there at its turn, so its controls were not run" % (p["id"], p["gate"]))
         return False
     for c in p.get("controls", []):
+        if STOPPED.is_set():
+            return False
+        if not still_registered(p, "before its control '%s'" % c["name"], "that control and those after it were not run"):
+            return False
+        why = path_in_tree(c["command"][0]) if isinstance(c["command"][0], str) else "it is not a path"
+        if why not in (None, "it does not exist"):          # one that is not there is run, and reaches no verdict
+            fail("gate %s, control '%s' was not run: its script %s is not a file inside the tree: %s"
+                 % (p["id"], c["name"], c["command"][0], why))
+            continue
         verdict, text = run_one(p, c["command"])
         want = "passed" if c["must"] == "pass" else "not passed"
         if verdict is None:
@@ -878,22 +1082,33 @@ def run_gates(reg, selected, jobs=1):
     gates = [p for p in reg["registered"] if p.get("verdicts")]
     chosen = [p for p in gates if selected is ALL or (selected is not None and p["id"] in selected)]
     ahead = at_once(chosen, jobs) if jobs > 1 and len(chosen) > 1 else {}
-    for p in gates:
+    for k, p in enumerate(gates):
         if p in chosen:
             if p["id"] in ahead:
                 if p.get("in_image") and p.get("controls"):
                     print_pending()
-                done = ahead[p["id"]].replay()
+                try:
+                    done = ahead[p["id"]].replay()
+                except Exception:
+                    # The walk stops here, as in a serial run; what the other gates' controls that had started did
+                    # is printed all the same (under --jobs they may have finished; none started after the stop).
+                    for q in gates[k + 1:]:
+                        if q["id"] in ahead:
+                            ahead[q["id"]].error = None
+                            ahead[q["id"]].replay()
+                    raise
             else:
                 done = control_set(p)
             if done:
                 CONTROLS_RUN.append(p["id"])      # only once the whole set has run (an exception above stops the walk)
         if not os.path.isdir(os.path.join(ROOT, p["gate"])):
-            if p not in chosen:              # a chosen gate's control_set has said so already
-                fail("gate %s: its directory %s is not there at its turn, so it was not run" % (p["id"], p["gate"]))
+            # Every time, whatever was said before: a gate whose directory went after its controls is not dropped.
+            fail("gate %s: its directory %s is not there at its turn, so it was not run" % (p["id"], p["gate"]))
             continue
         if not os.path.isfile(os.path.join(ROOT, p["work"])):
             note("gate %s not run: the parcel's work (%s) does not exist yet" % (p["id"], p["work"]))
+            continue
+        if not still_registered(p, "before it was run on the parcel's work", "it was not run"):
             continue
         verdict, _ = run_one(p, p["command"])
         if verdict == "passed":
@@ -902,6 +1117,14 @@ def run_gates(reg, selected, jobs=1):
             fail("gate %s reached no verdict (it stopped or crashed)" % p["id"])
         else:
             fail("gate %s does not pass" % p["id"])
+
+
+def hashes_at_the_end(reg):
+    """After the last step: every registered gate's directory, hash and pass-line hash, taken once more."""
+    held_up = [p["id"] for p in reg["registered"] if not still_registered(p, "at the end of the run", "the run gives no pass")]
+    if not held_up:
+        ok("the gates at the end of the run: each one's files and pass lines are still the registered ones (%d gates)"
+           % len(reg["registered"]))
 
 
 def keep_out():
@@ -967,6 +1190,11 @@ def options(argv):
         raise Refused("--jobs sets how many gates' controls run at the same time, and %s; give it with --controls or "
                       "--controls=ID[,ID...] only" % ("with --hash no controls are run" if "--hash" in flags else
                                                          "without --controls no controls are run"))
+    if "--hash" in flags and len(flags) > 1:
+        others = list(flags)
+        others.remove("--hash")
+        raise Refused("--hash prints the hashes and runs nothing else, so it is given alone; with %s it is refused"
+                      % " ".join(others))
     return flags, selection, jobs
 
 
@@ -1041,9 +1269,20 @@ def main(argv):
         return 0
     print("python %s" % sys.version.split()[0])
     sys.stdout.flush()
-    files = tree_files()
     reg0 = guard("gates/parcels.json", registry) or {}
-    guard("line endings", check_line_endings, files, reg0.get("as_fetched_directories", []))
+    fetched = reg0.get("as_fetched_directories", [])
+    AS_FETCHED.extend(d for d in fetched if isinstance(d, str) and d not in AS_FETCHED)
+    # The first clearing, before any Python process is started from the tree: if what Python would load in place
+    # of a source is there, or the tree cannot be cleared, nothing that runs Python from the tree is run.
+    try:
+        cleared()
+    except Named as exc:
+        fail("before anything was run: %s" % exc)
+        print("")
+        print("%d FAILED" % len(FAILS))
+        return 1
+    files = tree_files()          # listed after the clearing, which removes files a listing before it would hold
+    guard("line endings", check_line_endings, files, fetched)
     guard("as fetched", check_as_fetched, reg0.get("as_fetched_directories", []), reg0.get("as_fetched_manifest_sha256", {}))
     rates = guard("spec/rates.json", check_rates)
     guard("spec/targets.json", check_targets)
@@ -1056,6 +1295,7 @@ def main(argv):
         guard("the gates' own tests", run_gate_tests, reg)
     if reg is not None:
         guard("gates", run_gates, reg, selected, jobs or 1)
+        guard("the gates at the end of the run", hashes_at_the_end, reg)
     env = guard("env/kits.json", read_json, "env/kits.json")
     if env is not None and not env.get("image", {}).get("digest"):
         note("the tool image is not pinned yet (P0b); no gate that needs a simulator has been run")

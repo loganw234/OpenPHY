@@ -120,11 +120,17 @@ def docker(inner, watch=None):
     return run_tied(cmd, env, watch)
 
 
+def python_in_image():
+    """python3 with -I, -B and a pycache prefix under the /tmp of the new container (a new name each time, made by
+    nothing): it neither writes a compiled file in the tree nor reads one from it."""
+    return ["python3", "-I", "-B", "-X", "pycache_prefix=/tmp/openphy-pycache-" + os.urandom(8).hex()]
+
+
 def inner_of(argv):
     if argv and argv[0] == "--check":
-        return ["python3", "env/inside.py", "check"]
+        return python_in_image() + ["env/inside.py", "check"]
     if argv and argv[0] == "--write-manifests":
-        return ["python3", "env/inside.py", "write"]
+        return python_in_image() + ["env/inside.py", "write"]
     if argv and argv[0] == "--":
         return argv[1:]
     return None
@@ -203,8 +209,8 @@ def remote_side(mark):
 
 PY_THERE = ("import sys,tarfile,subprocess,shutil;d='%s';"
             "tarfile.open(fileobj=sys.stdin.buffer,mode='r|').extractall(d,filter='data');"
-            "c=subprocess.call([sys.executable,'-I',d+'/env/run','--remote-side','%s']);"
-            "shutil.rmtree(d,ignore_errors=True);sys.exit(c)")
+            "c=subprocess.call([sys.executable,'-I','-B','-X','pycache_prefix='+d+'-pycache',d+'/env/run','--remote-side','%s']);"
+            "shutil.rmtree(d,ignore_errors=True);shutil.rmtree(d+'-pycache',ignore_errors=True);sys.exit(c)")
 
 
 def on_host(host, argv):
@@ -222,7 +228,8 @@ def on_host(host, argv):
         pack_tree(ROOT, argv, up)
         up.seek(0)
         ssh = json.loads(os.environ["OPENPHY_ENV_SSH"]) if os.environ.get("OPENPHY_ENV_SSH") else SSH
-        proc = subprocess.Popen(ssh + [host, 'python -I -c "%s"' % (PY_THERE % (there, mark))], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        proc = subprocess.Popen(ssh + [host, 'python -I -B -X pycache_prefix=%s-pycache -c "%s"' % (there, PY_THERE % (there, mark))],
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
         def send():                   # the tree goes up, and the input then stays open until the run is over: its
             try:                      # end is what tells the other machine that this one has gone away
