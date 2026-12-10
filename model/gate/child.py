@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""The model under test, in a process of its own. check.py starts it; it is not run by hand.
+
+    python3 -I -B model/gate/child.py MODEL.py
+
+The checker judges in its own process and this one only computes, so a model can neither change the checker
+nor print in its voice. Requests come on standard input. Answers go back on the pipe that was standard
+output when this process started; before the model is loaded standard output is pointed at standard error,
+so whatever the model prints is shown as the model's and is never read as an answer. The model is compiled
+from its source text here, never taken from a compiled file.
+
+A request is 4 bytes (a length, little-endian), that many bytes of JSON {"config": ..., "seed": ..., "n": N},
+then N float64 (little-endian): the phase to follow. An answer is 4 bytes, that many bytes of JSON, then the
+arrays the JSON names, each as float64. The first answer, sent before any request, says whether the model
+loaded.
+"""
+import io
+import json
+import os
+import struct
+import sys
+import types
+
+KEYS = ("phase_out_ui", "freq_ppm")
+
+
+def main(argv):
+    path = argv[0]
+    answers = os.fdopen(os.dup(sys.stdout.fileno()), "wb")
+    sys.stdout.flush()
+    os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
+    requests = sys.stdin.buffer
+
+    def send(head, arrays=()):
+        data = json.dumps(head).encode("utf-8")
+        answers.write(struct.pack("<I", len(data)) + data)
+        for a in arrays:
+            answers.write(a)
+        answers.flush()
+
+    try:
+        import numpy as np
+        with io.open(path, encoding="utf-8") as f:
+            source = f.read()
+        mod = types.ModuleType("model_under_test")
+        mod.__file__ = path
+        sys.modules["model_under_test"] = mod
+        exec(compile(source, path, "exec"), mod.__dict__)
+        if not hasattr(mod, "simulate"):
+            raise RuntimeError("it has no simulate(config, phase_in_ui, seed)")
+    except BaseException as e:        # a model that calls exit while loading is a model that did not load
+        send({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
+        return 1
+    send({"ok": True})
+
+    while True:
+        raw = requests.read(4)
+        if len(raw) < 4:
+            return 0
+        head = json.loads(requests.read(struct.unpack("<I", raw)[0]).decode("utf-8"))
+        n = head["n"]
+        phase_in = np.frombuffer(requests.read(8 * n), dtype="<f8").astype(np.float64)
+        try:
+            out = mod.simulate(head["config"], phase_in, head["seed"])
+            shapes, arrays = {}, []
+            for key in KEYS:
+                if key not in out:
+                    shapes[key] = None
+                    continue
+                arr = np.asarray(out[key], dtype=np.float64)
+                shapes[key] = list(arr.shape)
+                arrays.append(np.ascontiguousarray(arr, dtype="<f8").tobytes())
+            send({"ok": True, "shapes": shapes}, arrays)
+        except BaseException as e:    # exit included: the checker is told, and decides
+            send({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

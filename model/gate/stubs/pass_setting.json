@@ -1,13 +1,13 @@
 {
-  "about": "The setting the passing stub is run with in check (3): a loop for 5 Gb/s with the rotator of spec/targets.json. It is the lead's, found by a short search, and it is not a design. Parcel M writes its own at model/setting.json.",
+  "about": "The setting the passing stub is run with in check 3b: a loop for 5 Gb/s with the rotator of spec/targets.json. It is not a design. Its figures are those of parcel M's setting of round 1 (two words of latency, gains 0.02 and 0.0015, the register stopped at 8 steps a word, at most 2 steps an update), taken by the lead on 2026-12-09 when check 3b began to hold its lines on eight seeds: the lead's own earlier setting (three words, gains 0.03 and 0.0015, no limits) missed the dither line on one seed of the eight at the least jitter. Parcel M writes its own at model/setting.json, and what is here does not bind it.",
   "word_ui": 20,
   "update_ui": 4,
-  "latency_words": 3,
+  "latency_words": 2,
   "dpc_steps_per_ui": 64,
-  "phase_gain": 0.03,
+  "phase_gain": 0.02,
   "freq_gain": 0.0015,
-  "freq_limit_steps_per_word": null,
-  "max_steps_per_update": null,
+  "freq_limit_steps_per_word": 8,
+  "max_steps_per_update": 2,
   "detector": {"kind": "bang-bang"},
   "decimation": {"kind": "boxcar"}
 }

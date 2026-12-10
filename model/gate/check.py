@@ -14,12 +14,14 @@ ramp, what counts as lock, the control loop's gains), under "gate_choices", mark
 Exit code 0 only if every check ran and none failed.
 """
 import argparse
-import importlib.util
 import io
 import json
 import math
 import os
+import struct
+import subprocess
 import sys
+import threading
 import time
 
 import numpy as np
@@ -33,7 +35,7 @@ LINES = []
 
 def say(mark, name, text):
     LINES.append((mark, name))
-    print("%-7s %-3s %s" % (mark, name, text))
+    print("%-7s %-3s %s" % (mark, name, shown(text)))      # no text of any origin can start a line of its own
     sys.stdout.flush()
 
 
@@ -42,13 +44,119 @@ def read_json(path):
         return json.load(f)
 
 
-def load_model(path):
-    spec = importlib.util.spec_from_file_location("model_under_test", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    if not hasattr(mod, "simulate"):
-        raise SystemExit("%s has no simulate(config, phase_in_ui, seed)" % path)
-    return mod
+def plain(value):
+    """numpy's own number types, for JSON."""
+    if isinstance(value, np.generic):
+        return value.item()
+    raise TypeError("the gate's config holds a %s, which cannot be sent to the model" % type(value).__name__)
+
+
+def keep_out():
+    """Close this process to other processes of the same user, where the system has a way to: on Linux,
+    prctl(PR_SET_DUMPABLE, 0), after which another process that is not root can no longer open this one's files
+    under /proc or read its memory. Without it a model's process opened /proc/<the gate>/fd/1 and wrote a line
+    into the gate's own output with no mark in front (measured in the image, 2026-12-09). Elsewhere there is
+    no /proc and nothing is done. A gate that cannot do this on Linux does not run."""
+    if not sys.platform.startswith("linux"):
+        return "not Linux: there is no /proc to close"
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(4, 0, 0, 0, 0) != 0:       # 4 is PR_SET_DUMPABLE
+        raise SystemExit("the gate could not close its own process to others (prctl failed, errno %d)" % ctypes.get_errno())
+    return "closed to other processes (prctl)"
+
+
+def told(head):
+    """The error a model's process reports, as it may be printed: the text is the model's, so it is escaped and cut."""
+    return shown(str(head.get("error")))[:400]
+
+
+def shown(line):
+    """A line a model printed, as it is shown: every character that is not printable, and every character that
+    some reader takes for the end of a line, written out as an escape. A carriage return or a line separator
+    inside the line would otherwise put what follows it at the start of a line of its own, without the mark."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in line)
+
+
+class Child(object):
+    """The model under test, in a process of its own (model/gate/child.py says why and how they talk).
+    Nothing the model's process prints is read as a result: its two arrays come back on a pipe of their own,
+    and whatever it prints is shown with 'model said:' in front."""
+
+    SHOWN = 8       # lines of the model's own printing that are shown
+
+    def __init__(self, path):
+        self.path = path
+        self.said = []
+        self.proc = subprocess.Popen([sys.executable, "-I", "-B", os.path.join(HERE, "child.py"), os.path.abspath(path)],
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.listener = threading.Thread(target=self.listen, daemon=True)
+        self.listener.start()
+        head = self.answer()
+        if not head.get("ok"):
+            self.close()
+            raise SystemExit("%s did not load as a model: %s" % (shown(path), told(head)))
+
+    def listen(self):
+        for line in self.proc.stderr:
+            self.said.append(line.decode("utf-8", "replace").rstrip())
+
+    def take(self, n):
+        data = self.proc.stdout.read(n)
+        if len(data) != n:
+            self.close()
+            raise SystemExit("the model's process ended before it answered (it exited, or it crashed)")
+        return data
+
+    def answer(self):
+        size = struct.unpack("<I", self.take(4))[0]
+        return json.loads(self.take(size).decode("utf-8"))
+
+    def simulate(self, config, phase_in, seed):
+        x = np.ascontiguousarray(phase_in, dtype="<f8")
+        if x.ndim != 1:
+            raise SystemExit("the gate gives the model a phase of one dimension")
+        head = json.dumps({"config": config, "seed": int(seed), "n": int(x.size)}, default=plain).encode("utf-8")
+        try:
+            self.proc.stdin.write(struct.pack("<I", len(head)) + head + x.tobytes())
+            self.proc.stdin.flush()
+        except OSError:
+            self.close()
+            raise SystemExit("the model's process ended before it answered (it exited, or it crashed)")
+        head = self.answer()
+        if not head.get("ok"):
+            self.close()
+            raise SystemExit("the model raised %s" % told(head))
+        out = {}
+        for key in ("phase_out_ui", "freq_ppm"):
+            shape = head["shapes"].get(key)
+            if shape is None:
+                continue
+            count = 1
+            for s in shape:
+                count *= s
+            out[key] = np.frombuffer(self.take(8 * count), dtype="<f8").astype(np.float64).reshape(shape)
+        return out
+
+    def close(self):
+        """End the model's process and show what it printed. Called before the verdict, so that the verdict is last."""
+        if self.proc.poll() is None:
+            try:
+                self.proc.stdin.close()
+            except OSError:
+                pass
+            try:
+                self.proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait()
+        self.listener.join(timeout=10)
+        said, self.said = self.said, []
+        for line in said[:self.SHOWN]:
+            print("        model said: %s" % shown(line))
+        if len(said) > self.SHOWN:
+            print("        model said: (%d more lines)" % (len(said) - self.SHOWN))
+        sys.stdout.flush()
 
 
 class Model(object):
@@ -74,7 +182,7 @@ class Model(object):
 
 # ------------------------------------------------------------------ measurements
 
-def gain_at(model, config, f_hz, ui_s, amp_ui, n_ui, seed, settle=40000):
+def gain_at(model, config, f_hz, ui_s, amp_ui, n_ui, seed, settle):
     """|recovered / incoming| at one frequency, from a run with the tone and a run with it inverted."""
     per = 1.0 / (f_hz * ui_s)
     cycles = int((n_ui - settle) / per)
@@ -108,13 +216,14 @@ def peak_and_bandwidth(freqs, mag):
     return float(peak), float(bw)
 
 
-def transfer(model, config, ui_s, seed):
-    freqs = np.geomspace(0.25e6, 4.5e6, 18)
-    mag = np.array([gain_at(model, config, f, ui_s, 0.01, 1000000, seed + i) for i, f in enumerate(freqs)])
+def transfer(model, config, ui_s, seed, ch):
+    """Peaking and bandwidth from a swept tone; ch is gate_choices.transfer of authority.json."""
+    freqs = np.geomspace(ch["from_hz"], ch["to_hz"], ch["points"])
+    mag = np.array([gain_at(model, config, f, ui_s, ch["tone_ui_peak"], ch["ui_a_run"], seed + i, ch["settle_ui"]) for i, f in enumerate(freqs)])
     return peak_and_bandwidth(freqs, mag)
 
 
-def ber_of(err_ui, sigma, dens, bins=4000):
+def ber_of(err_ui, sigma, dens, bins):
     """Bit error ratio of a sampler half a UI from the tracked edge. The tracking error comes from the run;
     the random jitter of each edge is put on top as the Gaussian it is, so 1e-10 needs no 1e10 bits."""
     lo, hi = float(err_ui.min()), float(err_ui.max())
@@ -130,26 +239,29 @@ def ber_of(err_ui, sigma, dens, bins=4000):
     return dens * tot / err_ui.size
 
 
-SEARCH_EDGES = (0.02, 20.0)      # UI peak to peak; a result at either edge is not a measurement
-
-
-def tolerance(model, config, f_hz, ui_s, target, seed, settle=40000):
-    """The largest peak-to-peak sinusoidal jitter at f that keeps the bit error ratio at or under the target."""
+def tolerance(model, config, f_hz, ui_s, target, ch):
+    """The largest peak-to-peak sinusoidal jitter at f that keeps the bit error ratio at or under the target.
+    ch is gate_choices.tolerance of authority.json. The tone is brought in smoothly over the settling time,
+    which is at least a stated number of its periods, so that the gate's own start is not what is counted.
+    A result at either edge of the search is not a measurement."""
     per = 1.0 / (f_hz * ui_s)
-    n = settle + int(max(12 * per, 200000))
-    s = np.sin(2 * np.pi * f_hz * ui_s * np.arange(n))
+    settle = int(max(ch["settle_ui_at_least"], math.ceil(ch["settle_periods"] * per)))
+    n = settle + int(max(ch["periods_measured"] * per, ch["ui_measured_at_least"]))
+    k = np.arange(n)
+    rise = np.where(k < settle, 0.5 - 0.5 * np.cos(np.pi * k / settle), 1.0)
+    s = rise * np.sin(2 * np.pi * f_hz * ui_s * k)
     sigma, dens = config["random_jitter_ui_rms"], config["transition_density"]
 
     def bad(pp):
         x = 0.5 * pp * s
-        y, _ = model.run(config, x, seed)
-        return ber_of((x - y)[settle:], sigma, dens) > target
-    lo, hi = SEARCH_EDGES
+        y, _ = model.run(config, x, ch["seed"])
+        return ber_of((x - y)[settle:], sigma, dens, ch["histogram_bins"]) > target
+    lo, hi = ch["search_ui_pp"]
     if bad(lo):
         return lo
     if not bad(hi):
         return hi
-    for _ in range(14):
+    for _ in range(ch["halvings"]):
         mid = math.sqrt(lo * hi)
         if bad(mid):
             hi = mid
@@ -170,7 +282,7 @@ def spread_ppm(n_ui, ui_s, depth_ppm, rate_hz, slope_ppm_per_us=None):
     return -depth_ppm * np.clip((tri - (0.5 - ramp)) / (2 * ramp) + 0.5, 0.0, 1.0)
 
 
-def follow(x, y, ui_s, rate_hz, skip_periods=2, bins=512):
+def follow(x, y, ui_s, rate_hz, skip_periods, bins):
     """Split the error into the part that repeats with the spread and the rest."""
     per = 1.0 / (rate_hz * ui_s)
     k0 = int(skip_periods * per)
@@ -185,10 +297,11 @@ def follow(x, y, ui_s, rate_hz, skip_periods=2, bins=512):
 def check_1a(model, auth, lines):
     """Peaking and bandwidth of the paper's loop, measured by a swept tone, against the paper's three pairs."""
     loop = auth["paper_loop"]
+    ch = auth["gate_choices"]["transfer"]
     ui_s = loop["ui_ps"] * 1e-12
     for i, st in enumerate(loop["settings"]):
         cfg = dict(loop["config"], freq_gain=st["freq_gain"])
-        pk, bw = transfer(model, cfg, ui_s, 100 + 1000 * i)
+        pk, bw = transfer(model, cfg, ui_s, ch["seed_1a"]["first"] + ch["seed_1a"]["per_setting"] * i, ch)
         d_db = pk - st["peaking_db"]
         d_bw = 100.0 * (bw / 1e6 / st["bandwidth_mhz"] - 1.0)
         good = abs(d_db) <= lines["transfer_peaking_within_db"] and abs(d_bw) <= lines["transfer_bandwidth_within_percent"]
@@ -197,12 +310,20 @@ def check_1a(model, auth, lines):
                lines["transfer_bandwidth_within_percent"]))
 
 
-def check_1b(model, auth, lines):
-    """Jitter tolerance against the paper's measured figure, both readings, above the loop's bandwidth."""
+def read_readings(auth):
+    return [(name, read_json(os.path.join(HERE, name))) for name in auth["jitter_tolerance"]["readings"]]
+
+
+def check_1b(model, auth, lines, readings=None):
+    """Jitter tolerance against the paper's measured figure, both readings, above the loop's bandwidth.
+    The gate reads the readings before the model's process exists and hands them in."""
     loop = auth["paper_loop"]
     ui_s = loop["ui_ps"] * 1e-12
     jt = auth["jitter_tolerance"]
-    readings = [(name, read_json(os.path.join(HERE, name))) for name in jt["readings"]]
+    ch = auth["gate_choices"]["tolerance"]
+    edges = tuple(ch["search_ui_pp"])
+    if readings is None:
+        readings = read_readings(auth)
     factor = lines["jitter_tolerance_within_factor"]
     for st in loop["settings"]:
         cfg = dict(loop["config"], freq_gain=st["freq_gain"])
@@ -217,7 +338,7 @@ def check_1b(model, auth, lines):
             f_khz = sum(p[j]["f_khz"] for p in pts) / len(pts)
             paper = [p[j]["jtol_ui_pp"] for p in pts]
             unseen = all(p[j].get("unclear") for p in pts)
-            mine = tolerance(model, cfg, f_khz * 1e3, ui_s, jt["bit_error_ratio"], 7)
+            mine = tolerance(model, cfg, f_khz * 1e3, ui_s, jt["bit_error_ratio"], ch)
             ratios = [mine / v for v in paper]
             if f_khz * 1e-3 <= st["bandwidth_mhz"]:
                 below.append("%.0f kHz %.2f" % (f_khz, ratios[0]))
@@ -227,8 +348,8 @@ def check_1b(model, auth, lines):
                 st["name"], f_khz, mine, " and ".join("%.3f" % v for v in paper),
                 "; the marker is hidden under another curve in both, so each is an inference" if unseen else "",
                 " and ".join("%.2f" % r for r in ratios), factor)
-            if mine in SEARCH_EDGES:
-                say("FAIL", "1b", text + ". The model's figure is the edge of the search (%.2f to %.0f UI), so it is not a measurement" % SEARCH_EDGES)
+            if mine in edges:
+                say("FAIL", "1b", text + ". The model's figure is the edge of the search (%.2f to %.0f UI), so it is not a measurement" % edges)
                 continue
             hidden += 1 if unseen else 0
             gated += 1
@@ -247,7 +368,8 @@ def check_1c(model, auth, lines):
     loop = auth["paper_loop"]
     st = loop["settings"][1]
     cfg = dict(loop["config"], freq_gain=st["freq_gain"], latency_words=2 * loop["config"]["latency_words"])
-    pk, bw = transfer(model, cfg, loop["ui_ps"] * 1e-12, 5100)
+    ch = auth["gate_choices"]["transfer"]
+    pk, bw = transfer(model, cfg, loop["ui_ps"] * 1e-12, ch["seed_1c"], ch)
     d_db = pk - st["peaking_db"]
     d_bw = 100.0 * (bw / 1e6 / st["bandwidth_mhz"] - 1.0)
     missed = abs(d_db) > lines["transfer_peaking_within_db"] or abs(d_bw) > lines["transfer_bandwidth_within_percent"] or math.isnan(bw)
@@ -298,15 +420,15 @@ def check_2(model, auth, lines):
     reach = cfg["phase_gain"] * votes / (S * W) * 1e6          # the most the proportional path can add, in ppm
     slack = tol * limit
     held_under, lost_over = ch["held_if_worst_error_under_ui"], ch["lost_if_worst_error_over_ui"]
-    n = 1500000
+    n = ch["check_2"]["ui_a_run"]
     k = np.arange(n)
     half = n // 2
-    win = 4096 * W
+    win = ch["check_2"]["window_words"] * W
     nwin = (n - half) // win
     say("report", "2", "the proportional path can add %.1f ppm at most (%d votes a word); the integral path's limit is %.1f ppm" % (reach, votes, limit))
     for ppm in ch["offsets_ppm"]:
         x = ppm * 1e-6 * k
-        y, fr = model.run(cfg, x, 5)
+        y, fr = model.run(cfg, x, ch["check_2"]["seed"])
         slope = (y[-1] - y[half]) / (n - 1 - half) * 1e6
         err = (x - y)[half:]
         worst = float(np.abs(err).max())
@@ -316,10 +438,11 @@ def check_2(model, auth, lines):
         fs = fr[half:half + nwin * win].reshape(nwin, win)
         gap = (ys[:, -1] - ys[:, 0]) / (win - 1) * 1e6 - fs.mean(axis=1)
         tied = float(np.abs(gap).max()) <= reach + slack
+        capped = top <= limit * (1.0 + tol)        # a saturating register never reads past its limit, locked or not
         tie = "phase against trace, window by window: apart by %.1f ppm at most (line %.1f)" % (float(np.abs(gap).max()), reach + slack)
         if abs(ppm) < limit:
-            good = worst < held_under and abs(slope / ppm - 1) <= tol and abs(trace / ppm - 1) <= tol and tied
-            want = "holds lock, and both the recovered slope and the model's frequency trace read the offset"
+            good = worst < held_under and abs(slope / ppm - 1) <= tol and abs(trace / ppm - 1) <= tol and tied and capped
+            want = "holds lock, both the recovered slope and the model's frequency trace read the offset, and the trace never passes %.1f ppm" % limit
             more = ""
         elif abs(ppm) < limit + reach:
             need = (abs(ppm) - limit) / reach          # the mean vote needed, where one is every vote the same way
@@ -327,8 +450,8 @@ def check_2(model, auth, lines):
             mean = float(err.mean())
             off = 100.0 * (abs(mean) / want_err - 1.0)
             good = (worst < held_under and abs(slope / ppm - 1) <= tol and abs(abs(trace) / limit - 1) <= tol and trace * ppm > 0 and tied
-                    and mean * ppm > 0 and abs(off) <= lines["steady_error_within_percent"])
-            want = "holds lock on the proportional path, with the frequency trace stopped at %.1f ppm and the steady error that path needs" % limit
+                    and capped and mean * ppm > 0 and abs(off) <= lines["steady_error_within_percent"])
+            want = "holds lock on the proportional path, with the frequency trace stopped at %.1f ppm (never past it) and the steady error that path needs" % limit
             more = "; steady error %+.4f UI, by exact count %.4f, off %+.1f %% (line %.0f %%)" % (mean, want_err, off, lines["steady_error_within_percent"])
         else:
             good = (worst > lost_over and abs(top / limit - 1) <= tol and tied
@@ -345,15 +468,18 @@ def check_3a(model, auth, lines):
     ui_s = loop["ui_ps"] * 1e-12
     K = loop["linear"]["loop_gain_per_word"]
     W = loop["config"]["word_ui"]
-    n = 400000
+    ch = auth["gate_choices"]["check_3a"]
+    n = ch["ui_a_run"]
     k = np.arange(n, dtype=np.float64)
     slope_ppm_us = auth["gate_choices"]["ramp_ppm_per_us"]
     a_ui = slope_ppm_us * 1e-6 * ui_s / 1e-6                     # change of offset per UI, in UI per UI
     x = 0.5 * a_ui * k * k
-    for st in loop["settings"][1:]:
+    for st in loop["settings"]:
+        if st["name"] not in ch["settings"]:
+            continue
         cfg = dict(loop["config"], freq_gain=st["freq_gain"], freq_limit_steps_per_word=None,
                    detector=loop["linear"]["detector"], decimation=loop["linear"]["decimation"])
-        y, _ = model.run(cfg, x, 1)
+        y, _ = model.run(cfg, x, ch["seed"])
         got = float((x - y)[n // 2:].mean())
         want = a_ui * W * W / (K * st["freq_gain"])
         off = 100.0 * (got / want - 1.0)
@@ -387,14 +513,22 @@ def check_setting(setting, targets, widths):
     return bad
 
 
+def seeds_named(seeds):
+    if len(seeds) > 2 and list(seeds) == list(range(seeds[0], seeds[0] + len(seeds))):
+        return "seeds %d to %d" % (seeds[0], seeds[-1])
+    return "seeds " + ", ".join(str(s) for s in seeds)
+
+
 def check_3b(model, auth, lines, targets, setting, widths):
-    """The setting follows the spread stimulus inside the budget, at the least and at more input jitter."""
+    """The setting follows the spread stimulus inside the budget: on every seed, at the incoming signal's
+    jitter and at the jitter the budget itself assumes at the detector. At the paper's jitter it is reported."""
     refusals = check_setting(setting, targets, widths)
     for r in refusals:
         say("FAIL", "3b", r)
     if refusals:
         return
     sp = targets["spread"]
+    ch = auth["gate_choices"]["check_3b"]
     ui_ps = 1000.0 / targets["rates"]["5g0"]["line_rate_gbps"]      # 5 Gb/s: USB, the protocol the stimulus comes from
     ui_s = ui_ps * 1e-12
     r5 = targets["rates"]["5g0"]["receiver"]
@@ -402,36 +536,65 @@ def check_3b(model, auth, lines, targets, setting, widths):
     line_sys = lines["tracking_error_ui_peak"]
     line_worst = 0.5 * (step + 2 * lines["tracking_error_ui_peak"] + lines["loop_dither_ui_pp"])
     line_off = step + lines["loop_dither_ui_pp"]
-    n = 1000000
-    least = targets["read"]["usb_rx_random_jitter_ps_rms"]["value"] / ui_ps
-    more = auth["paper_loop"]["config"]["random_jitter_ui_rms"]
+    n = ch["ui_a_run"]
+    seeds = list(ch["seeds"])
+    named = seeds_named(seeds)
+    incoming = targets["read"]["usb_rx_random_jitter_ps_rms"]["value"] / ui_ps
+    assumed = math.hypot(incoming, r5["random_ui_rms"])
+    paper = auth["paper_loop"]["config"]["random_jitter_ui_rms"]
+    levels = [
+        (incoming, "incoming jitter alone, %.4f UI rms" % incoming, True),
+        (assumed, "incoming jitter and the receiver's own, %.4f UI rms" % assumed, True),
+        (paper, "the paper's jitter, %.4f UI rms, %.1f times what the budget assumes" % (paper, paper / assumed), False),
+    ]
     lo_rate, hi_rate = sp["rate_khz"][0] * 1e3, sp["rate_khz"][1] * 1e3
     stimuli = [
         ("ramps at the slope limit of %.0f ppm per microsecond, %.0f kHz" % (sp["max_slope_ppm_per_us"], hi_rate / 1e3),
          np.cumsum(spread_ppm(n, ui_s, sp["depth_ppm"], hi_rate, sp["max_slope_ppm_per_us"])) * 1e-6, hi_rate),
         ("triangle, %.0f kHz" % (lo_rate / 1e3), np.cumsum(spread_ppm(n, ui_s, sp["depth_ppm"], lo_rate)) * 1e-6, lo_rate),
     ]
-    still = np.full(n, 0.3 / setting["dpc_steps_per_ui"])          # spread off: a phase that sits between two codes
+    still = np.full(n, ch["still_phase_steps"] / setting["dpc_steps_per_ui"])      # spread off: a phase that sits between two codes
     upd = int(setting.get("update_ui") or setting["word_ui"])
     biggest = 0.0
-    for sigma, label in ((least, "least jitter, %.4f UI rms" % least), (more, "more jitter, %.4f UI rms" % more)):
+
+    def outside(flags):
+        out = [str(s) for s, good in zip(seeds, flags) if not good]
+        return "" if not out else "; outside on seed%s %s" % ("" if len(out) == 1 else "s", ", ".join(out))
+
+    for sigma, label, held in levels:
         cfg = dict(setting, random_jitter_ui_rms=sigma, transition_density=0.5)
         cfg.pop("about", None)
-        y0, _ = model.run(cfg, still, 3)
-        off = follow(still, y0, ui_s, hi_rate)
-        good = off["pp"] <= line_off
-        say("PASS" if good else "FAIL", "3b", "%s, spread off: error %.4f UI peak to peak (line %.4f: one rotator step and the dither allotment)" % (label, off["pp"], line_off))
+        tail = "" if held else ". Reported: no line is held at this jitter"
+
+        def mark(good):
+            return ("PASS" if good else "FAIL") if held else "report"
+        offs = []
+        for seed in seeds:
+            y0, _ = model.run(cfg, still, seed)
+            offs.append(follow(still, y0, ui_s, hi_rate, ch["skip_periods"], ch["bins"]))
+        flags = [o["pp"] <= line_off for o in offs]
+        say(mark(all(flags)), "3b", "%s, spread off, %s: error %.4f to %.4f UI peak to peak (line %.4f: one rotator step and the dither allotment); inside the line on %d of %d%s%s"
+            % (label, named, min(o["pp"] for o in offs), max(o["pp"] for o in offs), line_off, sum(flags), len(seeds), outside(flags), tail))
         for name, x, rate in stimuli:
-            y, _ = model.run(cfg, x, 3)
-            on = follow(x, y, ui_s, rate)
-            codes = np.round(y * setting["dpc_steps_per_ui"])
-            biggest = max(biggest, float(np.abs(np.diff(codes[::upd])).max()))
-            good = on["systematic"] <= line_sys and on["worst"] <= line_worst
-            say("PASS" if good else "FAIL", "3b", "%s, %s: repeating error %.4f UI peak (line %.3f); worst error %.4f UI (line %.4f)"
-                % (label, name, on["systematic"], line_sys, on["worst"], line_worst))
-            fell = off["systematic"] < on["systematic"] and off["worst"] < on["worst"]
-            say("PASS" if fell else "FAIL", "3b", "control, %s, %s: with the spread off the error must fall, and it %s (%.4f to %.4f UI worst)"
-                % (label, name, "does" if fell else "does not", on["worst"], off["worst"]))
+            ons = []
+            for seed in seeds:
+                y, _ = model.run(cfg, x, seed)
+                ons.append(follow(x, y, ui_s, rate, ch["skip_periods"], ch["bins"]))
+                codes = np.round(y * setting["dpc_steps_per_ui"])
+                biggest = max(biggest, float(np.abs(np.diff(codes[::upd])).max()))
+            flags = [o["systematic"] <= line_sys and o["worst"] <= line_worst for o in ons]
+            say(mark(all(flags)), "3b", "%s, %s, %s: repeating error at most %.4f UI peak (line %.3f); worst error at most %.4f UI (line %.4f); inside both on %d of %d%s%s"
+                % (label, name, named, max(o["systematic"] for o in ons), line_sys, max(o["worst"] for o in ons), line_worst,
+                   sum(flags), len(seeds), outside(flags), tail))
+            # The control is on the worst error. The repeating part is printed and not held: with the spread off
+            # it reads only the floor of its own measurement (the loop's dither folded into the bins), and a loop
+            # that follows a stimulus well has a repeating error no larger than that floor.
+            flags = [f["worst"] < o["worst"] for o, f in zip(ons, offs)]
+            j = min(range(len(seeds)), key=lambda i: ons[i]["worst"] - offs[i]["worst"])
+            say(mark(all(flags)), "3b", "control, %s, %s: with the spread off the worst error must fall on every seed, and it does on %d of %d (where it fell least, seed %d: %.4f to %.4f UI)%s; "
+                "the repeating part reads %.4f to %.4f UI with the spread off, the floor of that reading%s"
+                % (label, name, sum(flags), len(seeds), seeds[j], ons[j]["worst"], offs[j]["worst"], outside(flags),
+                   min(f["systematic"] for f in offs), max(f["systematic"] for f in offs), tail))
     say("report", "3b", "what this setting asks of the rotator and the logic, for the seam with F4: a code change every %d UI (%.0f MHz), "
         "the largest change seen %.0f steps of 1/%g UI, a latency of %d words of %d UI (%.1f ns)"
         % (upd, 1e6 / (upd * ui_ps), biggest, setting["dpc_steps_per_ui"], setting["latency_words"], setting["word_ui"],
@@ -446,16 +609,19 @@ def check_3c(model, auth, lines, targets):
            "phase_gain": own["phase_gain"], "freq_gain": own["freq_gain"], "freq_limit_steps_per_word": None, "max_steps_per_update": 1,
            "detector": {"kind": "bang-bang"}, "decimation": {"kind": "boxcar"},
            "random_jitter_ui_rms": auth["paper_loop"]["config"]["random_jitter_ui_rms"], "transition_density": 0.5}
-    n = 600000
+    n = auth["gate_choices"]["check_3c"]["ui_a_run"]
     k = np.arange(n)
     for ppm, must_hold in ((c["must_hold_ppm"], True), (c["must_lose_ppm"], False)):
         x = ppm * 1e-6 * k
-        y, _ = model.run(cfg, x, 9)
+        y, _ = model.run(cfg, x, auth["gate_choices"]["check_3c"]["seed"])
         worst = float(np.abs((x - y)[n // 2:]).max())
         held = worst < auth["gate_choices"]["held_if_worst_error_under_ui"]
-        good = held == must_hold
+        lost = worst > auth["gate_choices"]["lost_if_worst_error_over_ui"]
+        good = held if must_hold else lost
+        state = "holds" if held else ("loses lock" if lost else "does neither (its worst error lies between the two lines, %.2f and %.2f UI)"
+                                      % (auth["gate_choices"]["held_if_worst_error_under_ui"], auth["gate_choices"]["lost_if_worst_error_over_ui"]))
         say("PASS" if good else "FAIL", "3c", "control, one step of 1/%.0f UI per %d-UI word (limit %.1f ppm), offset %.0f ppm: worst error %.3f UI; it must %s, and it %s"
-            % (1.0 / c["step_ui"], c["word_ui"], c["limit_ppm"], ppm, worst, "hold" if must_hold else "lose lock", "holds" if held else "loses lock"))
+            % (1.0 / c["step_ui"], c["word_ui"], c["limit_ppm"], ppm, worst, "hold" if must_hold else "lose lock", state))
 
 
 def main(argv):
@@ -476,14 +642,27 @@ def main(argv):
     auth = read_json(os.path.join(HERE, "authority.json"))
     widths = read_json(os.path.join(ROOT, "spec", "interface.json"))["word_widths_bits"]
     lines = targets["pass_lines"]["M"]
-    model = Model(load_model(args.model))
     print("gate M  model: %s" % os.path.relpath(args.model, ROOT).replace(os.sep, "/"))
     print("        python %s, numpy %s" % (sys.version.split()[0], np.__version__))
+    sys.stdout.flush()
+    # Everything the checker reads from the disk is read here, before the model's process exists: the model
+    # runs with the rights of whoever runs the gate and could otherwise change a file between two checks.
+    readings = read_readings(auth)
+    setting = read_json(setting_path) if os.path.isfile(setting_path) else None
+    keep_out()               # before the model's process exists: it must not reach this one's output or memory
+    child = Child(args.model)
+    try:
+        return judge(Model(child), only, auth, lines, targets, widths, setting_path, setting, readings)
+    finally:
+        child.close()
+
+
+def judge(model, only, auth, lines, targets, widths, setting_path, setting, readings):
     t0 = time.time()
     if "1a" in only:
         check_1a(model, auth, lines)
     if "1b" in only:
-        check_1b(model, auth, lines)
+        check_1b(model, auth, lines, readings)
     if "1c" in only:
         check_1c(model, auth, lines)
     if "2" in only:
@@ -491,16 +670,17 @@ def main(argv):
     if "3a" in only:
         check_3a(model, auth, lines)
     if "3b" in only:
-        if not os.path.isfile(setting_path):
+        if setting is None:
             say("FAIL", "3b", "there is no setting at %s" % os.path.relpath(setting_path, ROOT).replace(os.sep, "/"))
         else:
             print("        setting: %s" % os.path.relpath(setting_path, ROOT).replace(os.sep, "/"))
-            check_3b(model, auth, lines, targets, read_json(setting_path), widths)
+            check_3b(model, auth, lines, targets, setting, widths)
     if "3c" in only:
         check_3c(model, auth, lines, targets)
     fails = sum(1 for m, _ in LINES if m == "FAIL")
     nopass = sum(1 for m, _ in LINES if m == "NO PASS")
     passes = sum(1 for m, _ in LINES if m == "PASS")
+    model.mod.close()        # the model's process is ended, and what it printed shown, before the verdict
     print("        %d passed, %d failed, %d with no pass; %.1f million UI simulated in %.0f s" % (passes, fails, nopass, model.ui_run / 1e6, time.time() - t0))
     if fails or nopass:
         print("GATE M: NOT PASSED")

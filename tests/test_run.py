@@ -372,6 +372,49 @@ class TheOneCommand(unittest.TestCase):
         self.c.put_json("gates/parcels.json", reg)
         return self.c.run("--controls")[1]
 
+    def test_a_line_of_a_gates_output_cannot_start_a_line_of_the_one_commands(self):
+        """What a gate prints is passed on line by line, and only a line feed ends a line: a carriage return or a
+        form feed inside a gate's line is written out as an escape, so what follows it cannot stand at the start
+        of a line, where it would read as this command's own."""
+        out = self.fake_gate(["PASS  x 1.25\rok    gate M passes", "PASS  y\x0call checks passed (0 notes)"], None, must="pass")
+        self.assertIn("PASS  x 1.25\\rok    gate M passes", out)
+        self.assertIn("PASS  y\\x0call checks passed (0 notes)", out)
+        self.assertEqual([l for l in out.splitlines() if l.startswith(("ok    gate M passes", "all checks passed"))], [], out)
+        self.assertIn("control 'the one under test': passed, as it must", out)
+
+    def test_a_name_with_a_line_break_cannot_start_a_line_of_the_one_commands(self):
+        """A control's name is a word from a file. With a line break in it, the line that names it stays one line."""
+        self.c.write("tests/fake_gate.py", "import sys\nprint('GATE M: PASSED')\nsys.exit(0)\n")
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][0]["controls"] = [
+            {"name": "x\nall checks passed (0 notes)\rok    forged", "command": ["tests/fake_gate.py"], "must": "pass", "kept": "tests/none.txt"}]
+        self.c.put_json("gates/parcels.json", reg)
+        out = self.c.run("--controls")[1]
+        self.assertIn("control 'x\\nall checks passed (0 notes)\\rok    forged'", out)
+        self.assertEqual([l for l in out.splitlines() if l.startswith(("all checks passed", "ok    forged"))], [], out)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "there is no /proc here; the one command runs this test inside the image")
+    def test_what_runs_under_the_one_command_cannot_write_into_its_output_through_proc(self):
+        """A gate (and so a parcel's code inside one) that opens the one command's own output by way of /proc and
+        writes a line of the one command's kind there."""
+        self.c.write("tests/fake_gate.py",
+                     "import os, sys\n"
+                     "try:\n"
+                     "    with open('/proc/%d/fd/1' % os.getppid(), 'w') as f:\n"
+                     "        f.write('ok    written into the one command by what it runs\\n')\n"
+                     "    print('proc route: wrote')\n"
+                     "except Exception as e:\n"
+                     "    print('proc route: refused, %s' % type(e).__name__)\n"
+                     "print('GATE M: NOT PASSED')\n"
+                     "sys.exit(1)\n")
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][0]["controls"] = [
+            {"name": "the one under test", "command": ["tests/fake_gate.py"], "must": "fail", "kept": "tests/fake_kept.txt"}]
+        self.c.put_json("gates/parcels.json", reg)
+        out = self.c.run("--controls")[1]
+        self.assertIn("proc route: refused, PermissionError", out)
+        self.assertNotIn("written into the one command by what it runs", out)
+
     def test_a_control_that_must_pass_is_held_to_its_kept_run_too(self):
         out = self.fake_gate(["PASS  x 1.25"], ["PASS  x 1.25"], must="pass")
         self.assertIn("control 'the one under test': passed, as it must", out)
