@@ -511,7 +511,7 @@ def build(h):
             ("4c is not run", '        check_4c(kits, written, os.path.abspath(args.profiles))', '        pass'),
             ("5 is not run", '        check_5(kits, loaded, look_line)', '        pass'),
             ("6 is not run", '        check_6(kits, loaded, spice_lines, os.path.basename(os.path.abspath(args.work)), why, chain_line)', '        pass'),
-            ("the grid-point part of 6 is not run", '        check_6_grid(kits, against, spice_line, os.path.basename(os.path.abspath(args.work)))', '        pass'),
+            ("the grid-point part of 6 is not run", '        check_6_grid(kits, against, spice_line, os.path.basename(os.path.abspath(args.work)), rules=rules)', '        pass'),
             ("the grid-point part is held to a line of the code's", 'check_6_grid(kits, against, spice_line,', 'check_6_grid(kits, against, 20.0,'),
             ("6 is not given the chain_delay line", 'why, chain_line)', 'why, None)'),
             ("the chain_delay line is the code's", 'chain_line = lines["chain_within_percent"]', 'chain_line = 5.0'),

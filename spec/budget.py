@@ -378,7 +378,10 @@ def build():
                                       "points (gate A's README); a kit not named here is held to its chain, as the plan says. "
                                       "Measured by gate A on 2026-12-10 (GA6, in env/run): SG13G2 at its grid points is within 4.8 "
                                       "percent of its table at every corner (19 of 24 entries counted; the 5 not counted are at the "
-                                      "18.6 ps slew entry, faster than the driver makes with nothing added).",
+                                      "18.6 ps slew entry, faster than the reference inverter makes as a driver with nothing "
+                                      "added). So the 15 percent line now bounds grid-point differences whose own spread is -3.2 to "
+                                      "+4.8 percent (8.0 points, worst 4.8): the room is 10.2 points above and 11.8 below at the "
+                                      "tightest corner (gate A's README, What check 6 cannot see).",
               "chain_within_percent": "the lead's assumption of 2026-12-10 (the owner's to overrule): the room between two honest "
                                       "decks of the same chain in the same simulator, set before any parcel's figure was seen. "
                                       "Two such decks: the verifier's separate deck of SG13G2's chain gave 111.64 ps at slow and "
@@ -391,8 +394,9 @@ def build():
                                    "extracted by Magic, so the plan's 15 would fail every correct tool there. The plan's row says "
                                    "the gate fails and the lead decides, in the ledger; this is that decision. By PLAN section 9 a "
                                    "kit whose SPICE check does not pass for a reason the lead cannot name is not yet shown to be "
-                                   "described well enough to choose from: that holds for this kit, and for ihp-sg13g2 while the "
-                                   "cause of its 15.5 to 16.9 percent is not found"},
+                                   "described well enough to choose from: that holds for this kit. (ihp-sg13g2, named here until "
+                                   "2026-12-10, is no longer: the cause of its chain's 15.5 to 16.9 percent was found, and it is "
+                                   "held at its table's grid points, spice_against_by_kit.)"},
         "D": {"codes": plan + ": 256 data and 12 control code words", "disparities": plan},
         "X": {"plate_within_percent": plan, "sg13g2_metal2_over_metal1_af_um2": plan + "; computed by the lead from the kit's stack, checked once (PLAN [C 16])",
               "resistance_within_percent": plan, "wire_against": plan + "; holds for a kit not named in wire_against_by_kit",
