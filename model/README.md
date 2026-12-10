@@ -116,6 +116,29 @@ test catches it; a break counts as caught only by a failing assertion, and only 
 - **Chain** (2). Through 6 dB of loss the edges spread with the data (more than 0.05 UI); 3.5 dB of
   de-emphasis halves that at least; with no loss and no pad there is no spread. PRBS7's period and balance.
 
+## Check 3b as a rate (`model/analysis/rate_3b.py`)
+
+The gate holds 3b's lines on eight seeds (101 to 108). Over other seeds, with the gate's own stimuli,
+measurement and lines (spread off 0.0356 UI pp; repeating 0.040 UI; worst 0.0578 UI), the setting misses:
+
+| jitter (UI rms) | seeds | spread off | ramps, repeating | ramps, worst | triangle, repeating | triangle, worst |
+|---|---|---|---|---|---|---|
+| 0.0121 (held) | 201-328 | 0 of 128 (0.0312) | 0 (0.0119) | 0 (0.0344) | 0 (0.0059) | 0 (0.0313) |
+| 0.0157 (held) | 201-328 | 0 of 128 (0.0312) | 0 (0.0145) | 0 (0.0363) | 0 (0.0063) | 0 (0.0314) |
+| 0.0375 (reported) | 201-328 | 30 of 128 (0.0469) | 0 (0.0330) | 0 (0.0565) | 0 (0.0145) | 0 (0.0401) |
+| 0.0375 (reported) | 401-464 | 14 of 64 (0.0469) | 0 (0.0323) | 2 of 64 (0.0591) | 0 (0.0127) | 0 (0.0400) |
+
+(in brackets, the largest figure.) A spread-off miss is the code hunting over three steps (0.0469 = 3/64);
+at the held levels it never hunts over more than two (0.0312).
+
+Each demand eased, seeds 401 to 464, at the two held levels: one or two more words of latency (3, 4) miss
+nothing; five words miss spread-off on 39 of 64 (0.0121) and 16 of 64 (0.0157); six on 64 of 64. A largest
+step of 1, and a change once a word (20 UI) with a step of 2, miss ramps and triangle on 64 of 64 (too
+little slew; the accumulator winds up). A change once a word with a step of 10 (the same slew as 2 every
+4 UI) misses the worst line on 64 of 64 (0.0928 ramps, 0.0761 triangle). So at the jitter the budget
+assumes, the update every oscillator period and a slew of 2 steps per period are needed; a latency of 2
+words is not: 4 words (16 ns) holds.
+
 ## What nothing holds
 
 - **The detector does not wrap.** The model's bang-bang detector takes the sign of the error however large;
