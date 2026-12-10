@@ -177,7 +177,7 @@ class TheRotatorWorksAtTheOscillatorsFrequency(unittest.TestCase):
                     freq_gain=SETTING["freq_gain"] * d,
                     freq_limit_steps_per_word=None if SETTING["freq_limit_steps_per_word"] is None
                     else SETTING["freq_limit_steps_per_word"] * d,
-                    max_steps_per_update=2,
+                    max_steps_per_update=2 * d,
                     lane=dict(SETTING["lane"], divider=d, update_offset_ui=offset),
                     random_jitter_ui_rms=0.0375, transition_density=0.5)
 
@@ -203,16 +203,17 @@ class TheRotatorWorksAtTheOscillatorsFrequency(unittest.TestCase):
     def test_turns_wrap_and_phase_follows_at_divider_two_and_four(self):
         for d in (2, 4):
             cfg = self.lane_cfg(d, 4)
-            n = 1200000
-            x = 800e-6 * np.arange(n)
+            n = 600000
+            x = 1500e-6 * np.arange(n)
             out = run(cfg, x)
             y, code = out["phase_out_ui"], out["code"]
             turns = (code[-1] - code[0]) / 256.0
             self.assertGreater(turns, 100)                     # the 8-bit code wrapped more than a hundred times
             self.assertAlmostEqual((y[-1] - y[0]) / turns, 4.0 / d, places=9)   # each turn is 4/D UI
-            self.assertLessEqual(np.abs(np.diff(y)).max(), 2.0 / cfg["dpc_steps_per_ui"] + 1e-12)  # no jump at a wrap
+            self.assertLessEqual(np.abs(np.diff(y)).max(), 2.0 * d / cfg["dpc_steps_per_ui"] + 1e-12)  # no jump at a wrap
             slope = (y[-1] - y[n // 2]) / (n - 1 - n // 2) * 1e6
-            self.assertAlmostEqual(slope / 800.0, 1.0, delta=0.01)
+            self.assertAlmostEqual(slope / 1500.0, 1.0, delta=0.01)
+            self.assertLess(np.abs((x - y)[n // 2:]).max(), 0.1)          # and it is locked while the slope is read
 
     def test_nonlinearity_repeats_once_per_turn(self):
         """Under a 5300 ppm offset at D=1 the rotator's nonlinearity repeats at 5300e-6 / 4 cycles per UI,
