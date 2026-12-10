@@ -23,7 +23,10 @@ Every failure is printed by name; the exit code is 0 only if nothing failed.
                registered gate's controls is a part run: it gives no pass
                (exit code 3 if nothing failed), and a line of its own says
                which gates' controls were run and which were not.
-  --jobs N     run the controls of up to N gates at the same time (default 1).
+  --jobs N     run the controls of up to N gates at the same time (default 1;
+               N is a whole number from 1 to 9999). Only with --controls or
+               --controls=ID[,ID...]: without either, or with --hash, no
+               controls run, and --jobs is refused before anything runs.
                The controls of one gate still run one after another; each
                gate's output is held and printed whole, in the registry's
                order, the same lines a run with --jobs 1 prints. The gate of
@@ -33,12 +36,12 @@ It needs Python 3 with numpy. It uses git to list the tree when the tree is a
 git checkout, and walks the directories with .gitignore's rules when it is not.
 Gates that need a simulator run inside the pinned image, through env/run.
 """
+import errno
 import hashlib
 import io
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import threading
@@ -422,7 +425,7 @@ def under(rel, directory):
 
 
 def check_registry(files, rates):
-    reg = read_json("gates/parcels.json")
+    reg = registry()
     registered, reserved = reg["registered"], reg["reserved"]
     bad = 0
 
@@ -679,28 +682,51 @@ def print_pending():
 
 def clear_bytecode():
     """Remove every compiled Python file in the tree. A gate, its stubs and the work it judges are run from
-    source: a compiled file is outside every hash, and Python would run one in place of the source beside it."""
+    source: a compiled file is outside every hash, and Python would run one in place of the source beside it.
+    With --jobs this runs before every control in each gate's thread, as in a serial run, while other gates'
+    processes may write compiled files and other threads clear the same tree: see remove_quietly."""
     removed = 0
     for base, dirs, names in os.walk(ROOT):
         if ".git" in dirs:
             dirs.remove(".git")
         if "__pycache__" in dirs:
             dirs.remove("__pycache__")
-            shutil.rmtree(os.path.join(base, "__pycache__"))
-            removed += 1
+            removed += remove_quietly(os.path.join(base, "__pycache__"))
         for name in names:
             if name.endswith((".pyc", ".pyo")):
-                os.remove(os.path.join(base, name))
-                removed += 1
+                removed += remove_quietly(os.path.join(base, name))
     return removed
 
 
-def run_one(parcel, command, clear=True):
-    """Run a gate. Returns (verdict, output): 'passed', 'not passed', or None if it reached no verdict.
-    clear=False only while other gates' controls run at the same time (at_once): the tree was cleared of
-    compiled files before they all started, and is not cleared under a run that is going on."""
-    if clear:
-        clear_bytecode()
+def remove_quietly(path, tries=3):
+    """Remove a file, or a directory and all in it, when another thread may be removing the same and another
+    gate's process may be writing into it. A file or directory gone before it is reached is not an error (another
+    clearing took it). A directory that a file has just appeared in, so that it cannot be removed, is emptied and
+    tried again, three times in all; if it still cannot be removed it is left, and what appeared in it is removed
+    by the next clearing (before the next control). Every other error is raised, as before. Returns 1 if it is
+    gone."""
+    try:
+        if not os.path.isdir(path) or os.path.islink(path):
+            os.remove(path)
+            return 1
+        for _ in range(tries):
+            for name in os.listdir(path):
+                remove_quietly(os.path.join(path, name), tries)
+            try:
+                os.rmdir(path)
+                return 1
+            except OSError as exc:
+                if exc.errno not in (errno.ENOTEMPTY, errno.EEXIST):
+                    raise
+        return 0
+    except FileNotFoundError:
+        return 1
+
+
+def run_one(parcel, command):
+    """Run a gate. Returns (verdict, output): 'passed', 'not passed', or None if it reached no verdict. The tree
+    is cleared of compiled files first, every time, in each gate's thread too under --jobs."""
+    clear_bytecode()
     cmd = PY + ["-B", os.path.join(ROOT, command[0])] + command[1:]
     if parcel.get("in_image"):
         if held() is None:
@@ -722,10 +748,10 @@ def run_one(parcel, command, clear=True):
     return None, text
 
 
-def control_set(p, clear=True):
+def control_set(p):
     """One gate's controls, one after another."""
     for c in p.get("controls", []):
-        verdict, text = run_one(p, c["command"], clear)
+        verdict, text = run_one(p, c["command"])
         want = "passed" if c["must"] == "pass" else "not passed"
         if verdict is None:
             fail("gate %s, control '%s': the gate reached no verdict (it stopped or crashed), so the control shows nothing"
@@ -752,18 +778,19 @@ def control_set(p, clear=True):
 def at_once(chosen, jobs):
     """The control sets of the chosen gates, up to jobs of them at the same time, each in a thread of its own
     whose output is held (each control is a process of its own; the threads only wait for them). Returns
-    {id: Held}. What is shared by the whole process is settled before any of them starts:
-      - compiled Python files: the tree is cleared once, here; no run clears it while another gate's run is going
-        on (it would delete what that run may be reading, and a removal that raced with one could fail).
-      - the environment check: asked here, once, its output held and printed where a run with --jobs 1 prints it.
+    {id: Held}. What is shared by the whole process:
+      - compiled Python files: the tree is cleared before every control, in that control's thread, as in a serial
+        run (run_one); a clearing that meets another thread's, or a file another gate's process writes or removes
+        meanwhile, is no error (remove_quietly).
+      - the environment check: asked here, once, before any of them starts, its output held and printed where a
+        run with --jobs 1 prints it.
       - failures and notes: held with the output and added in the registry's order (Held.replay).
     Two gates' controls could still meet in the tree itself, in files both write; the README says what each
     registered gate writes (read from their code: none of them writes where another does)."""
-    clear_bytecode()
     if "ok" not in ENVIRONMENT and any(p.get("in_image") and p.get("controls") for p in chosen):
         PENDING.append(held_run(environment_as_pinned))
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        running = [(p["id"], pool.submit(held_run, control_set, p, False)) for p in chosen]
+        running = [(p["id"], pool.submit(held_run, control_set, p)) for p in chosen]
     return dict((i, f.result()) for i, f in running)
 
 
@@ -851,6 +878,10 @@ def options(argv):
         else:
             raise Usage(a)
         i += 1
+    if jobs is not None and (selection is None or "--hash" in flags):
+        raise Refused("--jobs sets how many gates' controls run at the same time, and %s; give it with --controls or "
+                      "--controls=ID[,ID...] only" % ("with --hash no controls are run" if "--hash" in flags else
+                                                         "without --controls no controls are run"))
     return flags, selection, jobs
 
 
@@ -864,7 +895,8 @@ def selected_ids(selection):
         raise Refused("--controls=%s: an id is empty; the ids are written as in gates/parcels.json, separated by "
                       "commas" % selection)
     try:
-        registered = [p["id"] for p in read_json("gates/parcels.json")["registered"]]
+        reg = read_json("gates/parcels.json")
+        registered = [p["id"] for p in reg["registered"]]
     except Named as exc:
         raise Refused("--controls=%s could not be checked against the registry: %s" % (selection, exc))
     except (KeyError, TypeError, AttributeError, IndexError, ValueError) as exc:
@@ -875,10 +907,19 @@ def selected_ids(selection):
         raise Refused("--controls=%s: %s %s no registered parcel (the registered parcels are %s)"
                       % (selection, ", ".join(unknown), "is" if len(unknown) == 1 else "are", ", ".join(registered)))
     REGISTERED[:] = registered
+    REGISTRY.append(reg)
     return set(ids)
 
 
 REGISTERED = []     # with a selection: the registered parcels' ids, as read when the selection was checked
+REGISTRY = []       # with a selection: that one reading of gates/parcels.json, which the checks and the walk then use
+
+
+def registry():
+    """gates/parcels.json. With a selection, the one reading the selection was checked against, never a second:
+    the gates walked, and so those whose controls were not run, are the ones the selection was checked against,
+    whatever the file says by the time the walk begins."""
+    return REGISTRY[0] if REGISTRY else read_json("gates/parcels.json")
 
 
 def gates_named(ids):
@@ -916,7 +957,7 @@ def main(argv):
     print("python %s" % sys.version.split()[0])
     sys.stdout.flush()
     files = tree_files()
-    reg0 = guard("gates/parcels.json", read_json, "gates/parcels.json") or {}
+    reg0 = guard("gates/parcels.json", registry) or {}
     guard("line endings", check_line_endings, files, reg0.get("as_fetched_directories", []))
     guard("as fetched", check_as_fetched, reg0.get("as_fetched_directories", []), reg0.get("as_fetched_manifest_sha256", {}))
     rates = guard("spec/rates.json", check_rates)
