@@ -2,28 +2,42 @@
 
 Run: python -I -B -m unittest discover -s tests -t . -p "test_plan_amendments.py" -q
 
+Section 12 is the text from the line "## 12. Amendments after approval" to the next line that begins "## ", or
+to the end of the file. A7 is the text of section 12 from the line that begins "**A7. " to the line that
+begins "**A8. ". Sections 1 to 11 are the text from the line that begins "## 1. " to section 12.
+
 What this holds, and nothing else:
 1. Every occurrence in the plan of the opening words of the owner's two later answers ("Try for 5", "Hold to 6")
-   goes on exactly as his words do. Only a line break, with indentation and a quotation mark "> " after it, may
-   stand where his words have a space.
+   goes on exactly as his words do and ends where they end. Only a line break, with indentation and a
+   quotation mark "> " after it, may stand where his words have a space. After his last word may come only a
+   line's end, the file's end, a closing quotation mark (straight or curly), or a closing bracket ")" or "]".
 2. Every key of limits_of_this_budget except "about" and "standing" is named in backticks in section 12.
-3. Every pass-line key whose rests_on words contain "post-hoc", or both "after" and "seen", is named in backticks
-   in section 12 within a sentence or a table row that also says "after".
-4. Every pass-line key whose rests_on words do not begin with the plan's own words for "the plan's row" (the words
-   spec/budget.py gives them) is named in backticks in section 12.
-5. Every "The lead's note" outside section 12 and after the plan's preamble is in the form
-   "*[The lead's note, YYYY-MM-DD: ...]*" (a line break may stand where a space is), names at least one
-   amendment (A1, A2, ...), and every amendment it names is a heading ("**An.") in section 12.
+3. Every pass-line key whose rests_on words contain "post-hoc", or the word "after" anywhere, is named in
+   backticks in section 12 within a sentence or a table row that also says "after". Every "after" in the
+   rests_on words was read by a script when this rule was made, and each says a decision was made, decided or
+   added after something (figures, results, a review, a reading or a verifier's check).
+4. Every pass-line key whose rests_on words are not exactly the plan's own words for "the plan's row" (the
+   words spec/budget.py gives them) is named in backticks in A7. So a key not named in A7 has those words alone.
+5. Every bracketed note in sections 1 to 11, that is every "*[" there, and every "lead's note", "lead note" or
+   "leads note" there in any case, lies within a note of the form
+   "*[The lead's note, YYYY-MM-DD: ... (Section 12: An, Am.)]*" (a line break may stand where a space is).
+   The pointer names one or more amendments, each a heading ("**An. ") in section 12, and no other "A" and a
+   number stands in the note: the targets file labels some of the lead's decisions "A5", "B4" and so on, and
+   only the pointer form is taken as an amendment. The approved plan has no "*[" and no lead's note of its
+   own in sections 1 to 11; that was checked by a script against it when this rule was made.
 6. Every name in backticks in section 12 is a key of spec/targets.json (a dotted name is followed from the top
    of the file or from any object in it, "*" standing for any key). A name with "/" in it is a path and is not
    checked.
 
 What it cannot see: it holds names and exact quotations, not whether any sentence is true. A key named in the
-wrong place, a figure copied wrongly, a reading not marked as the lead's, a note in the wrong place or a note
-missing where an approved sentence needs one all pass. The owner's words are held only where they begin with
-the opening words above, as written (a lower-case or reworded opening is not seen). The preamble (the plan's
-text before section 1) is not searched for notes. Sentences are split at ". ", "? " or "! " before a capital
-letter, a backtick, an asterisk or a bracket; a table row is one unit.
+wrong place, a figure copied wrongly, a reading not marked as the lead's, a note in the wrong place, a pointer
+to the wrong amendment, or a note missing where an approved sentence needs one all pass. The owner's words are
+held only where they begin with the opening words above, as written (a lower-case or reworded opening is not
+seen). The preamble (the plan's text before section 1) is not searched for notes. A rests_on text that says a
+decision followed something without the word "after" (for example "following" or "once") is not seen by
+check 3. Sentences are split at ". ", "? " or "! " before a capital letter, a backtick, an asterisk or a
+bracket; a table row is one unit. It does not hold spec/targets.json to spec/budget.py: tests/test_budget.py
+does, and this test reads the file as it stands.
 """
 import json
 import os
@@ -142,13 +156,13 @@ class PlanAmendments(unittest.TestCase):
 
     def test_1_the_owners_later_answers_are_quoted_exactly_and_whole(self):
         for opening, answer in zip(OPENINGS, ANSWERS):
-            whole = re.compile(words_pattern(answer))
+            whole = re.compile(words_pattern(answer) + r"(?=$|\n|[\"\u201d)\]])")
             places = [m.start() for m in re.finditer(words_pattern(opening), self.plan)]
             self.assertTrue(places, "the plan nowhere quotes %r" % answer)
             for at in places:
                 line = self.plan.count("\n", 0, at) + 1
                 self.assertTrue(whole.match(self.plan, at),
-                                "PLAN.md:%d begins the owner's words %r and does not go on as he wrote them: %r"
+                                "PLAN.md:%d begins the owner's words %r and does not go on and end as he wrote them: %r"
                                 % (line, answer, self.plan[at:at + len(answer) + 10]))
 
     def test_2_every_limit_of_the_budget_is_named_in_section_12(self):
@@ -156,7 +170,7 @@ class PlanAmendments(unittest.TestCase):
         self.assertEqual(sorted(limits - self.named), [], "limits not named in backticks in section 12")
 
     def test_3_every_line_decided_after_figures_were_seen_is_named_beside_after(self):
-        posthoc = [(p, k) for p, k, w in self.rests_on() if "post-hoc" in w or ("after" in w and "seen" in w)]
+        posthoc = [(p, k) for p, k, w in self.rests_on() if "post-hoc" in w or re.search(r"\bafter\b", w)]
         self.assertTrue(posthoc, "no pass line rests on a decision made after figures were seen; the test reads nothing")
         said = units(self.sec12)
         missing = []
@@ -166,30 +180,39 @@ class PlanAmendments(unittest.TestCase):
                 missing.append("%s.%s" % (parcel, key))
         self.assertEqual(missing, [], "post-hoc lines not named in a sentence or row of section 12 that says 'after'")
 
-    def test_4_every_line_that_does_not_rest_on_the_row_alone_is_named(self):
+    def test_4_every_line_that_does_not_rest_on_the_row_alone_is_named_in_a7(self):
+        start = self.sec12.index("\n**A7. ")
+        end = self.sec12.index("\n**A8. ", start)
+        in_a7 = backticked(self.sec12[start:end])
         departing = ["%s.%s" % (p, k) for p, k, w in self.rests_on()
-                     if not w.startswith(self.row_words) and k not in self.named]
-        self.assertEqual(departing, [], "pass lines resting on more than the plan's row, not named in section 12")
+                     if w != self.row_words and k not in in_a7]
+        self.assertEqual(departing, [], "pass lines whose rests_on words are more than the plan's row, not named in A7")
 
     def test_5_the_lead_s_notes_are_in_form_and_point_to_amendments_that_exist(self):
         body_start = self.plan.index("\n## 1. ")
         sec_start = self.plan.index("\n## 12. Amendments after approval")
         outside = self.plan[body_start:sec_start]
         headings = set(re.findall(r"^\*\*A(\d+)\. ", self.sec12, re.M))
-        note = re.compile(r"\*\[The lead's\s+note,\s+\d{4}-\d{2}-\d{2}:\s+(.+?)\]\*", re.S)
-        good = {m.start() + 2: m.group(1) for m in note.finditer(outside)}
+        note = re.compile(r"\*\[The lead's\s+note,\s+\d{4}-\d{2}-\d{2}:\s+(.+?)"
+                          r"\(Section\s+12:\s+(A\d+(?:,\s+A\d+)*)\.\)\]\*", re.S)
+        spans = []
         bad = []
-        for m in re.finditer(r"The lead's\s+note", outside):
+        for m in note.finditer(outside):
+            spans.append((m.start(), m.end()))
             line = self.plan.count("\n", 0, body_start + m.start()) + 1
-            if m.start() not in good:
-                bad.append("PLAN.md:%d is not in the form *[The lead's note, YYYY-MM-DD: ...]*" % line)
-                continue
-            points = set(re.findall(r"\bA(\d+)\b", good[m.start()]))
-            if not points:
-                bad.append("PLAN.md:%d names no amendment" % line)
-            for n in sorted(points - headings):
+            points = set(re.findall(r"A(\d+)", m.group(2)))
+            for n in sorted(points - headings, key=int):
                 bad.append("PLAN.md:%d points to A%s, which is not a heading in section 12" % (line, n))
-        self.assertTrue(good, "no lead's note found; the test reads nothing")
+            for n in sorted(set(re.findall(r"\bA(\d+)\b", m.group(1))) - points, key=int):
+                bad.append("PLAN.md:%d names A%s outside its pointer" % (line, n))
+        marks = [m.start() for m in re.finditer(r"\*\[", outside)]
+        marks += [m.start() for m in re.finditer(r"lead(?:'s|s)?\s+note", outside, re.I)]
+        for at in sorted(set(marks)):
+            if not any(s <= at < e for s, e in spans):
+                line = self.plan.count("\n", 0, body_start + at) + 1
+                bad.append("PLAN.md:%d is a bracketed or lead's note not in the form "
+                           "*[The lead's note, YYYY-MM-DD: ... (Section 12: An.)]*" % line)
+        self.assertTrue(spans, "no lead's note found; the test reads nothing")
         self.assertEqual(bad, [])
 
     def test_6_every_key_named_in_section_12_is_in_the_targets_file(self):
