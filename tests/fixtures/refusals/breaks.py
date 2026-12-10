@@ -64,8 +64,11 @@ BREAKS = [
      '        return "CAUGHT" if all(t in named for t in central) else "MISSED"', '        return "CAUGHT"',
      [T + "Verdict.test_a_central_removal_is_caught_only_by_the_test_named_for_it",
       T + "Run.test_a_central_removal_caught_by_another_test_is_missed_and_fails_the_run"]),
-    ("B13 the runner stops at the first failure (-f)",
-     "argv=['x'] + sys.argv[2:]", "argv=['x', '-f'] + sys.argv[2:]",
+    # -f in argv would change nothing: unittest.main takes failfast from argv only when testRunner is a class, and
+    # here it is an instance; so the break sets failfast on the instance, which is what stopping early would take
+    ("B13 the runner stops at the first failure (failfast)",
+     "testRunner=unittest.TextTestRunner(resultclass=Result))",
+     "testRunner=unittest.TextTestRunner(resultclass=Result, failfast=True))",
      [T + "Runner.test_every_test_runs_to_the_end_and_each_result_is_taken_from_its_own_file"]),
     ("B14 the results are read from what is printed, not from the runner's file",
      "                    results.append((parts[0], parts[1].strip()))\n",

@@ -147,6 +147,8 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 1, printed)
         self.assertIn("DIED      Z2  made-up removal 2   worker 0 raised OSError: the disk is full", text)
         self.assertIn("NOT RUN   Z3  made-up removal 3   no worker was left to run it", text)
+        self.assertIn("TOTAL {'CAUGHT': 1, 'DIED': 1, 'NOT RUN': 1} of 3 chosen", text)     # each word is counted
+        self.assertNotIn("LOST", text)
         self.assertEqual(text.rstrip().splitlines()[-1], "1 of 3 caught: NOT ALL")
 
     def test_with_two_workers_one_that_raises_leaves_the_other_to_run_the_rest(self):
@@ -154,6 +156,11 @@ class Run(unittest.TestCase):
         code, text, printed = self.run_it([fake(i, "X%d" % i) for i in (1, 2, 3, 4)], "--workers", "2")
         self.assertEqual(code, 1, printed)
         self.assertIn("DIED      Z1", text)
+        total = [l for l in text.splitlines() if l.startswith("TOTAL ")]
+        self.assertEqual(len(total), 1, text)
+        self.assertIn("'DIED': 1", total[0])
+        self.assertTrue(total[0].endswith(" of 4 chosen"), total[0])
+        self.assertNotIn("LOST", text)
         self.assertEqual(text.rstrip().splitlines()[-1], "3 of 4 caught: NOT ALL")
 
     def test_a_run_in_which_every_removal_is_caught_exits_zero_and_says_so_last(self):
