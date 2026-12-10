@@ -70,8 +70,9 @@ def write_input(stack, conductors, path):
     return order
 
 
-def solve(stack, conductors, workdir, mesh, timeout=900):
-    """Run FasterCap in batch mode and return the capacitance matrix per metre."""
+def solve(stack, conductors, workdir, mesh, timeout):
+    """Run FasterCap in batch mode and return the capacitance matrix per metre. The timeout has no default: the
+    gate gives authority.json numbers.fastercap_timeout_s (GX7, F4)."""
     os.makedirs(workdir, exist_ok=True)
     rep = os.path.join(workdir, "report.json")
     if os.path.exists(rep):
