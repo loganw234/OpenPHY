@@ -56,8 +56,8 @@ class Tree(Copy):
     def __init__(self):
         Copy.__init__(self, skip=SKIP)
 
-    def run(self, *args):
-        return Copy.run(self, *args, with_tests=True)
+    def run(self, *args, **more):
+        return Copy.run(self, *args, with_tests=True, **more)
 
 
 class Refusals(unittest.TestCase):
