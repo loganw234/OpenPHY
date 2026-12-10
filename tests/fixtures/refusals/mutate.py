@@ -1,7 +1,7 @@
 """The removal harness: list every refusal in the files of FILES (seven: spec/profile.py, spec/extractors.py,
 gates/run, sim/spice.py, env/run, spec/budget.py, spec/pad.py), and remove each one in turn.
 
-    python -I tests/fixtures/refusals/mutate.py list          # the list, with counts, the cross-check, and what is refused
+    python -I -B tests/fixtures/refusals/mutate.py list       # the list, with counts, the cross-check, and what is refused
     python -I -B tests/fixtures/refusals/mutate.py run  --tests existing|all|new [--workers 3] [--only SUBSTRING or ID]
                        [--ids ID,ID,...] [--file spec/budget.py] [--names T,T,... | --names-for FILE] [--out FILE]
                        [--prior FILE] [--survivors-of FILE] [--weaken W1-...,W2-...] [--timeout SECONDS] [--with-gates-run]
