@@ -62,16 +62,32 @@ judge, after its arithmetic and before its line: the peaking and the bandwidth (
 the recovered slope, the worst error, the frequency trace's mean and largest, the phase against the trace and
 the mean error (2), the settled error (3a), each run's figures (3b), the worst error (3c). One that is not a
 finite number is a `FAIL` line of that check naming the figure, and no `PASS` is given on it. A bandwidth
-with no 3 dB crossing in the sweep is not a number too, and is failed the same way: 1c does not count it as
-a miss of 1a's lines. The step limit's sum, if not a number, is never at most the limit. Any other warning in a check is a `report` line, and a
+with no 3 dB crossing in the sweep is not a number too, and is failed: where the peaking is finite and the
+gain does not fall 3 dB inside the sweep, the line says that the bandwidth lies above the sweep's top
+(4.5 MHz), which the gate cannot measure, and so (in 1c) that it cannot count it as the miss it would be. The step limit's sum, if not a number, is never at most the limit. Any other warning in a check is a `report` line, and a
 warning outside a check is an unmarked line, `warning:`. Until 2026-12-10 numpy printed such a warning itself,
 past `say()`, with a line of the gate's source under it (the verifier WM3, with a model of zeros, its finding
-7). A model that returns infinities or not-a-numbers stops the gate before any arithmetic is done on them.
+7). A model that returns infinities or not-a-numbers stops the gate before any arithmetic is done on them;
+so does one that returns anything but an array of real numbers (complex numbers, strings, objects, true and
+false): the gate's child refuses it, and the gate stops with "the gate refused the model's result", naming
+the key and its kind. Nothing is cast: until 2026-12-10 a complex result was judged on its real part (the
+verifier WM5). An array of whole numbers, or of floats of another width, is taken as its values.
 A model that raises, exits or ends its process stops the gate with no verdict.
 An error the gate itself did not expect stops it the same way and in its own words, the error's text escaped
 and cut: Python's own report of an error would print that text as it is.
 Every file the checker reads (the pass lines, the authority, the two readings, the setting) is read before the
-model's process exists. The counts and the verdict come from the gate's own list of results, never from what
+model's process exists, and read whole (since 2026-12-10, the lead's decisions E2 and E3 after the verifier
+WM5). A file that is missing, is not JSON, or holds JSON of another kind than an object (null, a number, a list,
+a string) is a `FAIL` line naming the file and saying what is wrong with it. For the gate's own files
+(`spec/targets.json`, `spec/interface.json`, `authority.json`, the readings) that line is the gate's, marked
+`M`, and the model is not run; for the setting it is a line of 3b, the rest of the gate runs, and a part run
+without 3b does not read the setting at all. `pass_lines.M` is read whole before anything is run
+(`LINE_KEYS` in `check.py`): every line the gate uses must be there, each a finite number of the sign and
+range it needs (a tolerance above 0, the tolerance's factor at least 1, the control's offset to lose above the
+one to hold, its step under a UI, its word a whole number); a key the gate does not know, a key missing, or a
+value of another kind is a `FAIL` line naming it, and nothing is run. That file is guarded twice: by the hash
+the registry keeps of it, and by this reading. The reading holds the kind of each figure and not that it is
+the right figure: a line of 0.3 dB written as 3 dB is read as given. The counts and the verdict come from the gate's own list of results, never from what
 is on the screen.
 
 On Linux the gate also closes its own process to other processes of the same user before the model's exists
@@ -149,11 +165,20 @@ code is the phase register rounded down. `stubs/pass_loop.py` is a short file th
 
 The setting may not: use a detector other than bang-bang; have more code steps per UI than the rotator in
 `spec/targets.json` (64 at 5 Gb/s); use a word that is not a width in `spec/interface.json`; change the code
-more often than once per oscillator period (4 UI at 5 Gb/s). The last is the lead's reading of PLAN D6, where
+more often than once per oscillator period (4 UI at 5 Gb/s); have a latency under one word; declare a rotator
+that a rotator cannot be (see "The setting's keys": fewer than 2 steps a UI, a step limit of more than a UI at
+one change, an update that does not divide the word, a vote that does not divide the word). The last is the lead's reading of PLAN D6, where
 the rotator works at the oscillator's frequency.
 
-The gate prints what the setting asks of the rotator and the logic: how often the code changes, the largest
-change seen, and the latency in nanoseconds. Whether parcel F4 can make that is settled at the seam, not here.
+The gate prints what the setting declares to the rotator and the logic (how often the code changes, the
+declared step, the most steps at a change, the latency in nanoseconds), and beside it what the model showed:
+the largest change of its phase over one update with the spread on, in UI and in the declared steps. Where a
+change over an update is not a whole number of the declared steps (within
+`gate_choices.declared_steps_tolerance_steps`, a millionth of a step), the line says that the model's phase did
+not move in the declared steps and that what it declares is not what the model did. (Since 2026-12-10, the
+lead's decision E5a: the verifier WM5's model ran at 64 steps a UI under a setting that declared 1, passed 3b,
+and this line told F4 "1 steps of 1/1 UI".) Whether parcel F4 can make what is declared is settled at the seam,
+not here.
 
 Two things about check 3b changed on 2026-12-09, after parcel M's first report, and are the lead's to answer
 for. Until then each line was read from one run, from seed 3; parcel M showed that a setting passed or failed
@@ -218,11 +243,20 @@ Since 2026-12-10 (the lead's decision, after the verifier WM4 found that a setti
 `max_steps_per_update` was read as one with no limit), check 3b requires every key of the setting that the
 gate or the one call reads, each of its kind (`SETTING_KEYS` in `check.py`): `word_ui` (a whole number of bit
 times, at least 1), `update_ui` (null, meaning `word_ui`, or a whole number, at least 1), `latency_words` (a
-whole number), `dpc_steps_per_ui`, `phase_gain` and `freq_gain` (each a finite number above 0),
+whole number of words, at least 1: a latency under one word is refused), `dpc_steps_per_ui` (a whole number
+of steps a UI, at least 2), `phase_gain` and `freq_gain` (each a finite number above 0),
 `freq_limit_steps_per_word` (null, meaning no limit, or a number above 0), `max_steps_per_update` (a whole
 number of steps, at least 1; null is no longer "no limit"), `detector` (an object with a `kind`) and
-`decimation` (a boxcar, a vote with a whole `group_ui`, or a gain with a number). A key left out, or of the
-wrong kind, is a `FAIL` line of 3b naming it, and 3b runs nothing.
+`decimation` (a boxcar, a vote with a whole `group_ui`, or a gain with a finite number above 0). A whole
+number is at most 2^53, past which it cannot be tested as a number. And, since 2026-12-10 (the lead's decision
+E5b, after the verifier WM5), the rotator keys are held to what a rotator can be: `max_steps_per_update` is at
+most `dpc_steps_per_ui` (no more than a UI at one change), `update_ui` divides `word_ui`, and a vote's
+`group_ui` divides the word (the lead proposed that it divide the update; a vote over a whole word with the code
+moved at every oscillator period would then be refused, and that design is honest, so the word's bound is the
+one applied). A key left out, or of the wrong kind, or out of these bounds, is a `FAIL` line
+of 3b naming it, and 3b runs nothing; this holds for every value the verifier WM5 tried (strings, null, lists,
+true, not-a-number, infinities, whole numbers of 400 digits). A key the gate does not know (parcel M's `lane`)
+is not read by the gate and is handed to the model with the rest.
 
 ## What the gate rests on in `check.py`
 
@@ -322,6 +356,26 @@ the plan and the budget, and is put here so that it can be argued with:
   second half of each run (`counted_from_share_of_run`; runs of at most 1.5 million UI), and checks 2 and 3c
   use one seed each.
 - A model that hangs. There is no timeout: a model that never answers holds the gate forever.
+- The rotator the setting declares. The gate does not hold the model to it: a model may run at any steps a UI
+  and any step limit, whatever its setting says, and pass 3b. The step line holds the model's moves to the
+  declared limit, in the declared steps, and so holds nothing more than the declaration is worth; the report
+  to F4 says when the measured changes were not whole declared steps, and does no more. Parcel M's verifier
+  is to read the setting against the model's code.
+- A closed form, from a time-step model. The gate measures what comes back from the phase it gives; it cannot
+  tell a model that steps a loop bit by bit from one that computes the answer in closed form. The plan's row
+  asks for a time-step model; parcel M's verifier reads the code.
+- A bandwidth above the sweep, in 1c. A model whose bandwidth at the doubled latency lies above the sweep's top
+  (4.5 MHz) misses 1a's lines, which is what 1c asks, and is failed in 1c all the same: the gate measured no
+  bandwidth, and says so.
+- That a pass line is the right figure. `pass_lines.M` is read whole for kind, sign and range, and guarded by
+  the registry's hash; a figure of the right kind that is not the budget's is read as given.
+- The rest of the gate's own files, key by key. `authority.json`, `spec/interface.json`, the rest of
+  `spec/targets.json` and the readings are read whole only as far as their being JSON objects (and the
+  interface's widths a list of whole numbers); a key missing inside them, or of another kind, stops the gate
+  with Python's own error (a `KeyError` or a `TypeError`) and no verdict. They are guarded by the registry's
+  hash, not by this reading.
+- Keys of the setting the gate does not know. They are not read by the gate and are handed to the model with
+  the rest (parcel M's `lane`); what the model does with them is not seen.
 - That the same seed gives the same result. The gate requires it of a model and does not check it.
 - Other data. No bits are given: the model is given a transition density (`transition_density`, one fixed
   figure in each configuration the gate gives) and makes its detector's edges from it, so a loop's behaviour

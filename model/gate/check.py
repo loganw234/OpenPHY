@@ -101,6 +101,89 @@ def read_json(path):
         return json.load(f)
 
 
+def read_object(path):
+    """A file the gate reads, which must be a JSON object. Returns (the object, None), or (None, what is wrong with
+    the file, in words). Never raises: a file that is missing, unreadable, not JSON, too deep to read, or JSON of
+    another kind (null, a number, a list, a string) is a fault the gate names, not an error it did not expect.
+    Added 2026-12-10 (GM6) after the verifier WM5 had a setting of null reported as "no setting" and one of
+    a number, or not JSON at all, stop the gate."""
+    if not os.path.isfile(path):
+        return None, "there is no file there"
+    try:
+        with io.open(path, encoding="utf-8") as f:
+            value = json.load(f)
+    except (OSError, UnicodeDecodeError) as e:
+        return None, "it cannot be read (%s)" % type(e).__name__
+    except ValueError as e:
+        return None, "it is not JSON (%s)" % shown(str(e))[:120]
+    except RecursionError:
+        return None, "it is nested too deep to read"
+    if not isinstance(value, dict):
+        return None, "it holds %s, not a JSON object" % ("null" if value is None else "a list" if isinstance(value, list)
+                                                         else "a string" if isinstance(value, str) else "a number" if isinstance(value, (int, float)) else type(value).__name__)
+    return value, None
+
+
+def named(path):
+    return shown(os.path.relpath(path, ROOT).replace(os.sep, "/"))
+
+
+def lines_number(v, least=0.0, above=True, most=None):
+    return number(v, least, above) and (most is None or v <= most)
+
+
+# Every key of pass_lines.M the gate reads, with what it must be (the lead's decision E2 of 2026-12-10, after the
+# verifier WM5 found a missing key stopped the gate on a KeyError and a line of inf was used as given). A tolerance
+# is a finite number above 0; a factor at least 1; the control's offsets above 0 with the one to lose above the one
+# to hold. 'rests_on' says where each figure comes from and is not read. Any other key is refused by name.
+LINE_KEYS = {
+    "transfer_peaking_within_db": ("a finite number above 0", lambda v: lines_number(v)),
+    "transfer_bandwidth_within_percent": ("a finite number above 0", lambda v: lines_number(v)),
+    "jitter_tolerance_within_factor": ("a finite number of at least 1", lambda v: lines_number(v, 1.0, above=False)),
+    "integral_path_saturates_ppm": ("a finite number above 0", lambda v: lines_number(v)),
+    "integral_path_within_percent": ("a finite number above 0", lambda v: lines_number(v)),
+    "steady_error_within_percent": ("a finite number above 0", lambda v: lines_number(v)),
+    "ramp_error_within_percent": ("a finite number above 0", lambda v: lines_number(v)),
+    "tracking_error_ui_peak": ("a finite number above 0", lambda v: lines_number(v)),
+    "loop_dither_ui_pp": ("a finite number above 0", lambda v: lines_number(v)),
+    "control_step_per_word": ("an object (below)", lambda v: isinstance(v, dict)),
+    "rests_on": ("an object", lambda v: isinstance(v, dict)),
+}
+CONTROL_KEYS = {
+    "limit_ppm": ("a finite number above 0", lambda v: lines_number(v)),
+    "must_hold_ppm": ("a finite number above 0", lambda v: lines_number(v)),
+    "must_lose_ppm": ("a finite number above 0", lambda v: lines_number(v)),
+    "step_ui": ("a finite number above 0 and under 1", lambda v: lines_number(v) and v < 1),
+    "word_ui": ("a whole number of bit times, at least 1", lambda v: whole(v)),
+}
+
+
+def check_lines(lines):
+    """pass_lines.M read whole, before anything is run. Returns a list of refusals, each naming the key."""
+    if not isinstance(lines, dict):
+        return ["pass_lines.M of spec/targets.json is %s, not an object" % shown(json.dumps(lines))[:40]]
+    bad = []
+    for key in sorted(set(lines) - set(LINE_KEYS)):
+        bad.append("pass_lines.M has a key the gate does not know, '%s'" % shown(key)[:60])
+    for key, (kind, test) in LINE_KEYS.items():
+        if key not in lines:
+            bad.append("pass_lines.M has no '%s'" % key)
+        elif not test(lines[key]):
+            bad.append("pass_lines.M's '%s' is %s; it must be %s" % (key, shown(json.dumps(lines[key]))[:60], kind))
+    c = lines.get("control_step_per_word")
+    if isinstance(c, dict):
+        for key in sorted(set(c) - set(CONTROL_KEYS)):
+            bad.append("pass_lines.M.control_step_per_word has a key the gate does not know, '%s'" % shown(key)[:60])
+        for key, (kind, test) in CONTROL_KEYS.items():
+            if key not in c:
+                bad.append("pass_lines.M.control_step_per_word has no '%s'" % key)
+            elif not test(c[key]):
+                bad.append("pass_lines.M.control_step_per_word's '%s' is %s; it must be %s" % (key, shown(json.dumps(c[key]))[:60], kind))
+        if not bad and not c["must_lose_ppm"] > c["must_hold_ppm"]:
+            bad.append("pass_lines.M.control_step_per_word's must_lose_ppm is not above its must_hold_ppm")
+    return bad
+
+
 def plain(value):
     """numpy's own number types, for JSON."""
     if isinstance(value, np.generic):
@@ -181,6 +264,9 @@ class Child(object):
             self.close()
             raise SystemExit("the model's process ended before it answered (it exited, or it crashed)")
         head = self.answer()
+        if head.get("refused"):
+            self.close()
+            raise SystemExit("the gate refused the model's result: %s" % shown(str(head["refused"]))[:300])
         if not head.get("ok"):
             self.close()
             raise SystemExit("the model raised %s" % told(head))
@@ -228,7 +314,11 @@ class Model(object):
         for key in ("phase_out_ui", "freq_ppm"):
             if key not in out:
                 raise SystemExit("the model's result has no '%s'" % key)
-            arr = np.asarray(out[key], dtype=np.float64)
+            got = np.asarray(out[key])
+            if got.dtype.kind not in "fiu":
+                raise SystemExit("the model's '%s' is not an array of real numbers (numpy calls it %s); the gate takes no "
+                                 "other kind, and casts none" % (key, shown(str(got.dtype))[:40]))
+            arr = np.asarray(got, dtype=np.float64)
             if arr.shape != phase_in.shape:
                 raise SystemExit("the model's '%s' has %s entries for %s UI" % (key, arr.shape, phase_in.shape))
             if not np.all(np.isfinite(arr)):
@@ -402,6 +492,8 @@ def check_1a(model, auth, lines):
     for i, st in enumerate(loop["settings"]):
         cfg = dict(loop["config"], freq_gain=st["freq_gain"])
         pk, bw = transfer(model, cfg, ui_s, ch["seed_1a"]["first"] + ch["seed_1a"]["per_setting"] * i, ch)
+        if above_sweep("1a", st["name"], pk, bw, ch, "a match of the paper's"):
+            continue
         if unread("1a", st["name"], [("the peaking", pk), ("the bandwidth", bw)]):
             continue
         d_db = pk - st["peaking_db"]
@@ -467,6 +559,19 @@ def check_1b(model, auth, lines, readings=None):
             "Below the bandwidth, model/paper by the first reading, no line: %s" % (st["name"], gated, hidden, "; ".join(below)))
 
 
+def above_sweep(name, what, pk, bw, ch, cannot):
+    """A finite peaking with a bandwidth that is not a number: peak_and_bandwidth found no fall of the gain below
+    -3 dB above its peak inside the sweep, so the bandwidth lies above the sweep's top. The line is failed, since
+    the gate measured no bandwidth, and says why (the lead's decision E6, 2026-12-10: in 1c the gate cannot count
+    such a bandwidth as the miss it would be). Returns True when it has said so."""
+    if not (math.isfinite(pk) and isinstance(bw, float) and math.isnan(bw)):
+        return False
+    say("FAIL", name, "%s: peaking %.2f dB, and the gain does not fall 3 dB inside the sweep: the bandwidth lies above the sweep's top "
+        "(%.1f MHz), which the gate cannot measure, so it cannot count it as %s; this line is failed"
+        % (what, pk, ch["to_hz"] / 1e6, cannot))
+    return True
+
+
 def check_1c(model, auth, lines):
     """Control: with the latency doubled the model must miss the paper's pair."""
     loop = auth["paper_loop"]
@@ -475,6 +580,8 @@ def check_1c(model, auth, lines):
     cfg = dict(loop["config"], freq_gain=st["freq_gain"], latency_words=own["latency_times"] * loop["config"]["latency_words"])
     ch = auth["gate_choices"]["transfer"]
     pk, bw = transfer(model, cfg, loop["ui_ps"] * 1e-12, ch["seed_1c"], ch)
+    if above_sweep("1c", "control, %s" % st["name"], pk, bw, ch, "the miss it would be"):
+        return
     if unread("1c", "control, %s" % st["name"], [("the peaking", pk), ("the bandwidth", bw)]):
         return
     d_db = pk - st["peaking_db"]
@@ -601,12 +708,19 @@ def check_3a(model, auth, lines):
             % (st["name"], slope_ppm_us, got, want, off, lines["ramp_error_within_percent"]))
 
 
-def whole(v, least=1):
-    return isinstance(v, int) and not isinstance(v, bool) and v >= least
+BIGGEST = 2 ** 53          # a whole number past this cannot be held exactly as a float, nor tested as one (GM6, after WM5's 10^400)
+
+
+def whole(v, least=1, most=BIGGEST):
+    return isinstance(v, int) and not isinstance(v, bool) and least <= v <= most
 
 
 def number(v, least=0.0, above=True):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and (v > least if above else v >= least)
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return False
+    if isinstance(v, int) and abs(v) > BIGGEST:
+        return False
+    return math.isfinite(v) and (v > least if above else v >= least)
 
 
 def decimator(v):
@@ -628,8 +742,8 @@ def decimator(v):
 SETTING_KEYS = {
     "word_ui": ("a whole number of bit times, at least 1", lambda v: whole(v)),
     "update_ui": ("null or a whole number of bit times, at least 1", lambda v: v is None or whole(v)),
-    "latency_words": ("a whole number of words", lambda v: whole(v, 0)),
-    "dpc_steps_per_ui": ("a number above 0", lambda v: number(v)),
+    "latency_words": ("a whole number of words, at least 1", lambda v: whole(v, 1)),
+    "dpc_steps_per_ui": ("a whole number of rotator steps a UI, at least 2", lambda v: whole(v, 2)),
     "phase_gain": ("a number above 0", lambda v: number(v)),
     "freq_gain": ("a number above 0", lambda v: number(v)),
     "freq_limit_steps_per_word": ("null or a number above 0", lambda v: v is None or number(v)),
@@ -654,6 +768,22 @@ def check_setting(setting, targets, widths):
             bad.append("the setting's '%s' is %s; it must be %s" % (key, shown(json.dumps(setting[key]))[:80], kind))
     if bad:
         return bad
+    # What a rotator can be (the lead's decision E5b, 2026-12-10, after the verifier WM5's model ran at 64 steps a UI
+    # under a setting that declared 1, and its step line held nothing): the most the code may move at one update is
+    # at most one turn's worth of a UI, the code changes at a whole number of updates a word, and a vote's group
+    # fits a whole number of times in a word. (The brief asked that the group divide the update; a vote over a
+    # whole word with the code moved at every oscillator period is a design the writer can name as honest, so
+    # the bound applied is the word's, and the update's is proposed to the lead instead.)
+    upd0 = setting["update_ui"] or setting["word_ui"]
+    if setting["max_steps_per_update"] > setting["dpc_steps_per_ui"]:
+        bad.append("the setting's max_steps_per_update, %d, is more than its dpc_steps_per_ui, %d: more than a UI at one update"
+                   % (setting["max_steps_per_update"], setting["dpc_steps_per_ui"]))
+    if setting["word_ui"] % upd0:
+        bad.append("the setting's update_ui, %d, does not divide its word_ui, %d" % (upd0, setting["word_ui"]))
+    if setting["decimation"]["kind"] == "vote" and setting["word_ui"] % setting["decimation"]["group_ui"]:
+        bad.append("the setting's decimation, a vote over %d UI, does not divide its word of %d UI" % (setting["decimation"]["group_ui"], setting["word_ui"]))
+    if bad:
+        return bad
     if setting["detector"].get("kind") != "bang-bang":
         bad.append("the setting's detector is not bang-bang; the spread is followed with the detector the lane has")
     if setting["dpc_steps_per_ui"] > finest:
@@ -664,8 +794,6 @@ def check_setting(setting, targets, widths):
     if upd % frame["n_interleave"]:
         bad.append("the setting changes the code every %s UI; a rotator at the oscillator's frequency can change once per oscillator "
                    "period, which is %d UI here, or a multiple of it [the lead's reading of PLAN D6]" % (upd, frame["n_interleave"]))
-    if setting["latency_words"] < 1:
-        bad.append("the setting's latency is under one word")
     return bad
 
 
@@ -716,7 +844,8 @@ def check_3b(model, auth, lines, targets, setting, widths):
     still = np.full(n, ch["still_phase_steps"] / setting["dpc_steps_per_ui"])      # spread off: a phase that sits between two codes
     upd = int(setting.get("update_ui") or setting["word_ui"])
     steps = setting["dpc_steps_per_ui"]
-    biggest = 0.0
+    biggest = 0.0            # the largest change of the phase over one update, in UI, in the runs with the spread on
+    unstepped = 0.0          # the most such a change is off a whole number of the declared steps, in steps
     moved, runs = 0.0, 0
     unreadable = []          # runs whose figures could not be read, at any level: a FAIL below, at the paper's jitter too
 
@@ -749,8 +878,11 @@ def check_3b(model, auth, lines, targets, setting, widths):
                 if not readable(ons[-1]):
                     unreadable.append("%s, %s, seed %d" % (label, name, seed))
                 moved, runs = float(np.maximum(moved, steps_moved(y, upd, steps))), runs + 1
-                codes = np.round(y * setting["dpc_steps_per_ui"])
-                biggest = max(biggest, float(np.abs(np.diff(codes[::upd])).max()))
+                ups = np.abs(np.diff(y[::upd]))          # the phase's change over each update, in UI, as measured
+                if ups.size:
+                    biggest = float(np.maximum(biggest, ups.max()))
+                    off = np.abs(ups * steps - np.round(ups * steps))
+                    unstepped = float(np.maximum(unstepped, off.max()))
             flags = [o["systematic"] <= line_sys and o["worst"] <= line_worst and readable(o) for o in ons]
             say(mark(all(flags)), "3b", "%s, %s, %s: repeating error at most %.4f UI peak (line %.3f); worst error at most %.4f UI (line %.4f); inside both on %d of %d%s%s"
                 % (label, name, named, max(o["systematic"] for o in ons), line_sys, max(o["worst"] for o in ons), line_worst,
@@ -772,10 +904,20 @@ def check_3b(model, auth, lines, targets, setting, widths):
     # (check_setting has refused a setting whose max_steps_per_update is not a whole number of at least 1, null too)
     good, words = step_line(moved, setting["max_steps_per_update"], upd, steps, runs, auth, ", at all %d levels of jitter" % len(levels))
     say("PASS" if good else "FAIL", "3b", words)
-    say("report", "3b", "what this setting asks of the rotator and the logic, for the seam with F4: a code change every %d UI (%.0f MHz), "
-        "the largest change seen %.0f steps of 1/%g UI, a latency of %d words of %d UI (%.1f ns)"
-        % (upd, 1e6 / (upd * ui_ps), biggest, setting["dpc_steps_per_ui"], setting["latency_words"], setting["word_ui"],
-           setting["latency_words"] * setting["word_ui"] * ui_ps * 1e-3))
+    # The report to F4 gives what was measured beside what was declared (the lead's decision E5a, 2026-12-10): the
+    # verifier WM5's model ran at 64 steps a UI under a setting that declared 1, and this line told F4 "1 steps of
+    # 1/1 UI". The gate does not hold the phase to the grid (README); it says when the phase did not keep to it.
+    tol = auth["gate_choices"]["declared_steps_tolerance_steps"]
+    kept = unstepped <= tol
+    say("report", "3b", "what this setting declares, for the seam with F4: a code change every %d UI (%.0f MHz), steps of 1/%d UI, at most %d "
+        "steps at a change, a latency of %d words of %d UI (%.1f ns). What the model showed: the largest change of its phase over one "
+        "update, with the spread on, was %.6f UI, %.4f of the declared steps; %s"
+        % (upd, 1e6 / (upd * ui_ps), setting["dpc_steps_per_ui"], setting["max_steps_per_update"], setting["latency_words"], setting["word_ui"],
+           setting["latency_words"] * setting["word_ui"] * ui_ps * 1e-3, biggest, biggest * steps,
+           ("every change over an update was a whole number of the declared steps (within %g of a step)" % tol) if kept else
+           ("its phase did not move in the declared steps: a change over an update was %.4f of a step off a whole number of them "
+            "(more than %g). The gate does not hold a model to the rotator its setting declares (README), and what this line "
+            "declares is not what the model did" % (unstepped, tol))))
 
 
 def check_3c(model, auth, lines, targets):
@@ -825,25 +967,55 @@ def main(argv):
         if c not in ORDER:
             raise SystemExit("no check named '%s' (there are: %s)" % (shown(c), ", ".join(ORDER)))
 
-    targets = read_json(os.path.join(ROOT, "spec", "targets.json"))
-    auth = read_json(os.path.join(HERE, "authority.json"))
-    widths = read_json(os.path.join(ROOT, "spec", "interface.json"))["word_widths_bits"]
-    lines = targets["pass_lines"]["M"]
     say(None, None, "gate M  model: %s" % os.path.relpath(args.model, ROOT).replace(os.sep, "/"))
     say(None, None, "        python %s, numpy %s" % (sys.version.split()[0], np.__version__))
     # Everything the checker reads from the disk is read here, before the model's process exists: the model
-    # runs with the rights of whoever runs the gate and could otherwise change a file between two checks.
-    readings = read_readings(auth)
-    setting = read_json(setting_path) if os.path.isfile(setting_path) else None
+    # runs with the rights of whoever runs the gate and could otherwise change a file between two checks. Each
+    # file is read whole: one that cannot be read, or is of the wrong kind, is a FAIL line naming it, and the
+    # model is not run (the lead's decisions E2 and E3, 2026-12-10, after the verifier WM5).
+    faults = []
+    files = {}
+    for key, path in (("targets", os.path.join(ROOT, "spec", "targets.json")), ("auth", os.path.join(HERE, "authority.json")),
+                      ("interface", os.path.join(ROOT, "spec", "interface.json"))):
+        files[key], why = read_object(path)
+        if why:
+            faults.append(("M", "the gate's file %s cannot be used: %s" % (named(path), why)))
+    targets, auth = files["targets"], files["auth"]
+    lines = widths = readings = setting = None
+    if not faults:
+        widths = files["interface"].get("word_widths_bits")
+        if not (isinstance(widths, list) and widths and all(whole(w) for w in widths)):
+            faults.append(("M", "spec/interface.json's word_widths_bits is not a list of whole numbers"))
+        pl = targets.get("pass_lines")
+        lines = pl.get("M") if isinstance(pl, dict) else None
+        if lines is None:
+            faults.append(("M", "spec/targets.json has no pass_lines.M"))
+        else:
+            faults += [("M", r) for r in check_lines(lines)]
+        readings = []
+        for name in auth.get("jitter_tolerance", {}).get("readings", []):
+            value, why = read_object(os.path.join(HERE, name))
+            if why:
+                faults.append(("1b", "the reading %s cannot be used: %s" % (named(os.path.join(HERE, name)), why)))
+            readings.append((name, value))
+    setting_why = None
+    if not faults and "3b" in only:          # a setting that cannot be used fails 3b and stops nothing else
+        setting, setting_why = read_object(setting_path)
+    if faults:
+        for name, text in faults:
+            say("FAIL", name, text)
+        say(None, None, "        %d passed, %d failed, 0 with no pass; the model was not run" % (0, len(faults)))
+        say(None, None, "GATE M: NOT PASSED")
+        return 1
     keep_out()               # before the model's process exists: it must not reach this one's output or memory
     child = Child(args.model)
     try:
-        return judge(Model(child), only, auth, lines, targets, widths, setting_path, setting, readings)
+        return judge(Model(child), only, auth, lines, targets, widths, setting_path, setting, readings, setting_why)
     finally:
         child.close()
 
 
-def judge(model, only, auth, lines, targets, widths, setting_path, setting, readings):
+def judge(model, only, auth, lines, targets, widths, setting_path, setting, readings, setting_why=None):
     t0 = time.time()
     if "1a" in only:
         heard_in("1a", check_1a, model, auth, lines)
@@ -857,9 +1029,9 @@ def judge(model, only, auth, lines, targets, widths, setting_path, setting, read
         heard_in("3a", check_3a, model, auth, lines)
     if "3b" in only:
         if setting is None:
-            say("FAIL", "3b", "there is no setting at %s" % os.path.relpath(setting_path, ROOT).replace(os.sep, "/"))
+            say("FAIL", "3b", "the setting %s cannot be used: %s" % (named(setting_path), setting_why or "there is no file there"))
         else:
-            say(None, None, "        setting: %s" % os.path.relpath(setting_path, ROOT).replace(os.sep, "/"))
+            say(None, None, "        setting: %s" % named(setting_path))
             heard_in("3b", check_3b, model, auth, lines, targets, setting, widths)
     if "3c" in only:
         heard_in("3c", check_3c, model, auth, lines, targets)

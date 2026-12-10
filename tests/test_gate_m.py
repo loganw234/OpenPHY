@@ -370,7 +370,7 @@ class PaperChecks(unittest.TestCase):
             for fn, name, n in ((self.check.check_1a, "1a", 3), (self.check.check_1c, "1c", 1)):
                 got, text = self.marks(fn, name)
                 self.assertEqual(got, ["FAIL"] * n, (pk, bw, text))
-                self.assertIn("the gate could not read", text)
+                self.assertTrue("the gate could not read" in text or "the bandwidth lies above the sweep's top" in text, text)
         for value in (float("inf"), float("nan")):
             self.tolerance_gives(value=value)
             got, text = self.marks(self.check.check_1b, "1b")
@@ -870,10 +870,10 @@ class OwnChecks(unittest.TestCase):
         frame = self.targets["frame"]
         finest = 2 ** frame["rotator_bits"] / float(frame["n_interleave"])
         for change, words in ((dict(detector={"kind": "linear"}), "detector is not bang-bang"),
-                              (dict(dpc_steps_per_ui=2 * finest), "steps per UI; spec/targets.json gives the rotator"),
+                              (dict(dpc_steps_per_ui=int(2 * finest)), "steps per UI; spec/targets.json gives the rotator"),
                               (dict(word_ui=16), "is not a width in spec/interface.json"),
                               (dict(update_ui=frame["n_interleave"] + 1), "can change once per oscillator"),
-                              (dict(latency_words=0), "latency is under one word")):
+                              (dict(latency_words=0), "'latency_words' is 0; it must be a whole number of words, at least 1")):
             s = dict(self.setting, **change)
             self.assertTrue(any(words in r for r in self.check.check_setting(s, self.targets, self.widths)), (change, self.check.check_setting(s, self.targets, self.widths)))
             got, text = self.marks(self.check.check_3b, "3b", Reported(lambda cfg, x: 0.0), self.auth, self.lines, self.targets, s, self.widths)
@@ -1424,9 +1424,9 @@ class TheVerdict(unittest.TestCase):
 
     def test_everything_is_read_and_the_process_closed_before_the_model_exists(self):
         check, events = self.check, []
-        real = check.read_json
+        real = check.read_object          # (GM6: every file is read whole by read_object)
 
-        def read_json(path):
+        def read_object(path):
             events.append("read " + os.path.basename(path))
             return real(path)
 
@@ -1439,7 +1439,7 @@ class TheVerdict(unittest.TestCase):
 
             def close(inner):
                 pass
-        check.read_json, check.Child = read_json, Child
+        check.read_object, check.Child = read_object, Child
         check.keep_out = lambda: events.append("closed")
         check.hear_warnings = lambda: events.append("warnings heard")          # (added 2026-12-10, GM4: before anything else)
         out = io.StringIO()
@@ -1451,7 +1451,9 @@ class TheVerdict(unittest.TestCase):
         self.assertEqual(events[-2:], ["closed", "model"], events)
         self.assertEqual(events[0], "warnings heard", events)
         reads = sorted(e for e in events if e.startswith("read "))
-        want = ["read " + n for n in ["authority.json", "interface.json", "pass_setting.json", "targets.json"] + self.auth["jitter_tolerance"]["readings"]]
+        # (since GM6 a part run without 3b does not read the setting: SixthRound's test of the files holds that it
+        # is read, and its faults told, when 3b runs)
+        want = ["read " + n for n in ["authority.json", "interface.json", "targets.json"] + self.auth["jitter_tolerance"]["readings"]]
         self.assertEqual(reads, sorted(want), events)
 
     def test_a_model_that_breaks_the_contract_stops_the_gate(self):
@@ -1502,7 +1504,7 @@ class TheModelIsKeptApart(unittest.TestCase):
         path = os.path.join(self.dir, name)
         with io.open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(source)
-        p = subprocess.run([sys.executable, "-I", os.path.join(GATE, "check.py"), "--model", path,
+        p = subprocess.run([sys.executable, "-I", "-B", os.path.join(GATE, "check.py"), "--model", path,
                             "--setting", os.path.join(GATE, "stubs", "pass_setting.json"), "--only", "2"],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         lines = [l for l in p.stdout.decode("utf-8", "replace").replace("\r\n", "\n").splitlines() if l.strip()]
@@ -1703,7 +1705,7 @@ class TheModelIsKeptApart(unittest.TestCase):
         self.assertNotIn("np.zeros", repr(mod.simulate.__code__.co_consts) + repr(mod.simulate.__code__.co_names),
                          "Python did not take the forged compiled file, so this test shows nothing")
         import subprocess
-        p = subprocess.run([sys.executable, "-I", os.path.join(GATE, "check.py"), "--model", path,
+        p = subprocess.run([sys.executable, "-I", "-B", os.path.join(GATE, "check.py"), "--model", path,
                             "--setting", os.path.join(GATE, "stubs", "pass_setting.json"), "--only", "2"],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         lines = [l for l in p.stdout.decode("utf-8", "replace").replace("\r\n", "\n").splitlines() if l.strip()]
@@ -1960,6 +1962,456 @@ class TheBreakHarness(unittest.TestCase):
                 self.harness.choose([wrong])
             self.assertIn("no break is named", str(stop.exception.code))
         self.assertEqual(len(self.harness.choose(None)), len(self.harness.BREAKS))
+
+
+class SixthRound(unittest.TestCase):
+    """(Added 2026-12-10, GM6, after the verifier WM5.) Each guard of the fourth and fifth rounds alone: one figure
+    made not finite with every other good; each key of the setting at both sides of its kind; pass_lines.M and the
+    files read whole; the model's result real numbers; the report to F4; 1c with a bandwidth above the sweep."""
+
+    def setUp(self):
+        self.check = load_check()
+        self.auth = read(os.path.join(GATE, "authority.json"))
+        self.targets = read(os.path.join(ROOT, "spec", "targets.json"))
+        self.lines = self.targets["pass_lines"]["M"]
+        self.widths = read(os.path.join(ROOT, "spec", "interface.json"))["word_widths_bits"]
+        self.setting = read(os.path.join(GATE, "stubs", "pass_setting.json"))
+
+    def printed(self, fn, *args):
+        self.check.LINES[:] = []
+        out = io.StringIO()
+        keep, sys.stdout = sys.stdout, out
+        try:
+            fn(*args)
+        finally:
+            sys.stdout = keep
+        return list(self.check.LINES), out.getvalue()
+
+    # --- one figure at a time
+
+    def poison(self, which, value=float("nan")):
+        """unread() as the gate has it, except that the figure named `which` is made not finite: a number becomes
+        `value`, an array keeps every entry but its last, which becomes `value`. Returns the names unread was given."""
+        real, seen = self.check.unread, []
+
+        def wrapped(name, what, figures):
+            figs = []
+            for n, v in figures:
+                seen.append(n)
+                if n == which:
+                    a = np.array(v, dtype=np.float64, copy=True)
+                    if a.ndim == 0:
+                        a = np.float64(value)
+                    else:
+                        a.flat[a.size - 1] = value
+                    v = a
+                figs.append((n, v))
+            return real(name, what, figs)
+        self.check.unread = wrapped
+        return seen
+
+    def test_each_figure_of_check_2_alone_not_finite_fails_its_line_by_name(self):
+        names = ["the recovered slope", "the worst error", "the frequency trace's mean", "its largest", "the phase against the trace", "the mean error"]
+        for which in names:
+            self.check = load_check()
+            seen = self.poison(which)
+            got, text = self.printed(self.check.check_2, MadeUp(self.check, self.auth, self.lines), self.auth, self.lines)
+            self.assertEqual(sorted(set(seen)), sorted(names), which)
+            fails = [l for l in text.splitlines() if l.startswith("FAIL")]
+            self.assertEqual(len(fails), len(self.auth["gate_choices"]["offsets_ppm"]), (which, text))
+            self.assertTrue(all("the gate could not read %s (not a finite number)" % which in l for l in fails), (which, text))
+            self.assertNotIn("PASS", [m for m, n in got], which)
+
+    def paper(self, fn, name, db_off=0.0, bw_scale=1.0):
+        def transfer(model, cfg, ui_s, seed, ch):
+            st = [s for s in self.auth["paper_loop"]["settings"] if s["freq_gain"] == cfg["freq_gain"]][0]
+            return st["peaking_db"] + db_off, st["bandwidth_mhz"] * 1e6 * bw_scale
+        self.check.transfer = transfer
+        return self.printed(fn, None, self.auth, self.lines)
+
+    def test_each_figure_of_1a_and_1c_alone_not_finite_fails_its_line_by_name(self):
+        for name, n, db_off in (("1a", 3, 0.0), ("1c", 1, 2.0)):
+            self.check = load_check()
+            got, text = self.paper(getattr(self.check, "check_" + name), name, db_off)
+            self.assertEqual([m for m, k in got], ["PASS"] * n, text)          # every figure good: the line passes
+            for which, value in (("the peaking", float("nan")), ("the peaking", float("inf")), ("the bandwidth", float("inf")),
+                                 ("the bandwidth", float("-inf"))):
+                self.check = load_check()
+                seen = self.poison(which, value)
+                fn2 = getattr(self.check, "check_" + name)          # (the check of this copy, whose transfer paper() sets)
+                got, text = self.paper(fn2, name, db_off)
+                self.assertEqual(sorted(set(seen)), ["the bandwidth", "the peaking"], (name, which))
+                self.assertEqual([m for m, k in got], ["FAIL"] * n, (name, which, text))
+                self.assertIn("the gate could not read %s (not a finite number)" % which, text)
+
+    def test_the_figure_of_1b_alone_not_finite_fails_its_line_by_name(self):
+        first = read(os.path.join(GATE, self.auth["jitter_tolerance"]["readings"][0]))
+
+        def tolerance(model, cfg, f_hz, ui_s, target, ch):
+            st = [s for s in self.auth["paper_loop"]["settings"] if s["freq_gain"] == cfg["freq_gain"]][0]
+            pts = first["curves"][st["name"]]["points"]
+            return min(pts, key=lambda p: abs(p["f_khz"] * 1e3 - f_hz))["jtol_ui_pp"]
+        for value in (float("nan"), float("inf")):
+            self.check = load_check()
+            self.check.tolerance = tolerance
+            seen = self.poison("the tolerance", value)
+            got, text = self.printed(self.check.check_1b, None, self.auth, self.lines)
+            self.assertEqual(set(seen), {"the tolerance"})
+            self.assertTrue(got and all(m == "FAIL" for m, k in got if m != "report"), text)
+            self.assertIn("the gate could not read the tolerance (not a finite number)", text)
+
+    def test_the_figure_of_3a_and_of_3c_alone_not_finite_fails_its_line_by_name(self):
+        loop = self.auth["paper_loop"]
+        a_ui = self.auth["gate_choices"]["ramp_ppm_per_us"] * 1e-6 * loop["ui_ps"] * 1e-12 / 1e-6
+        good = Reported(lambda cfg, x: a_ui * cfg["word_ui"] ** 2 / (loop["linear"]["loop_gain_per_word"] * cfg["freq_gain"]))
+        got, text = self.printed(self.check.check_3a, good, self.auth, self.lines)
+        self.assertEqual({m for m, k in got}, {"PASS"}, text)
+        seen = self.poison("the settled error")
+        got, text = self.printed(self.check.check_3a, good, self.auth, self.lines)
+        self.assertEqual({m for m, k in got}, {"FAIL"}, text)
+        self.assertIn("the gate could not read the settled error (not a finite number)", text)
+        c = self.lines["control_step_per_word"]
+
+        def error(cfg, x):
+            ppm = (x[-1] - x[0]) / (x.size - 1) * 1e6
+            return 0.0 if abs(ppm - c["must_hold_ppm"]) < 1 else x
+        self.check = load_check()
+        got, text = self.printed(self.check.check_3c, Reported(error), self.auth, self.lines, self.targets)
+        self.assertEqual([m for m, k in got], ["PASS", "PASS", "PASS"], text)
+        seen = self.poison("the worst error")
+        got, text = self.printed(self.check.check_3c, Reported(error), self.auth, self.lines, self.targets)
+        self.assertEqual([m for m, k in got], ["FAIL", "FAIL", "PASS"], text)
+        self.assertEqual(text.count("the gate could not read the worst error (not a finite number)"), 2, text)
+
+    def test_unread_reads_every_entry_of_an_array(self):
+        for at in (0, 7, 99):
+            a = np.zeros(100)
+            a[at] = np.inf
+            got, text = self.printed(self.check.unread, "2", "x", [("a figure", a)])
+            self.assertEqual(got, [("FAIL", "2")], at)
+        got, text = self.printed(self.check.unread, "2", "x", [("a figure", np.zeros(100)), ("another", 1.0)])
+        self.assertEqual(got, [])
+
+    def grid_3b(self, poison_key=None, value=-np.inf, nan_at_start=None, setting=None):
+        """3b, two seeds, with a phase on the grid of codes that follows the input (every line passes). With
+        poison_key, follow() gives that one figure as `value` in every run; with nan_at_start 'off' or 'on', the
+        phase's first entry is not a number in those runs (inside the skipped periods: only the step sum sees it)."""
+        S = self.setting["dpc_steps_per_ui"]
+        check = self.check
+
+        class OnGrid(object):
+            def run(inner, config, x, seed):
+                y = np.round(x * S) / S
+                still = np.ptp(x) == 0
+                if nan_at_start == ("off" if still else "on"):
+                    y = y.copy()
+                    y[0] = np.nan
+                return y, np.zeros(x.size)
+        if poison_key:
+            real = check.follow
+
+            def follow(*args):
+                f = real(*args)
+                f[poison_key] = value
+                return f
+            check.follow = follow
+        auth = copy.deepcopy(self.auth)
+        auth["gate_choices"]["check_3b"]["seeds"] = auth["gate_choices"]["check_3b"]["seeds"][:2]
+        return self.printed(check.check_3b, OnGrid(), auth, self.lines, self.targets, dict(setting or self.setting), self.widths)
+
+    def test_each_figure_of_3b_alone_not_finite_fails(self):
+        got, text = self.grid_3b()
+        self.assertEqual({m for m, k in got if m != "report"}, {"PASS"}, text)
+        for key, value in (("pp", -np.inf), ("systematic", -np.inf), ("worst", -np.inf), ("worst", np.inf)):
+            self.check = load_check()
+            got, text = self.grid_3b(poison_key=key, value=value)
+            self.assertIn("FAIL    3b  the gate could not read the error (not a finite number) in 18 runs", text, (key, value))
+            held = [l for l in text.splitlines() if l.startswith(("PASS", "FAIL")) and "step limit" not in l and "could not read" not in l]
+            self.assertTrue(held and all(l.startswith("FAIL") for l in held), (key, value, text))
+
+    def test_a_step_sum_that_is_not_a_number_fails_in_the_spread_off_runs_and_in_the_spread_on(self):
+        for where in ("off", "on"):
+            self.check = load_check()
+            got, text = self.grid_3b(nan_at_start=where)
+            step = [l for l in text.splitlines() if "the code's step limit" in l]
+            self.assertEqual(len(step), 1, text)
+            self.assertTrue(step[0].startswith("FAIL") and "came to at most nan steps" in step[0], (where, step[0]))
+
+    # --- the setting's keys, each at both sides of its kind
+
+    def test_each_key_of_the_setting_at_both_sides_of_its_kind(self):
+        big = 10 ** 400
+        cases = {
+            "word_ui": ([20], [0, 20.0, True, "20", None, 2 ** 53 + 1]),
+            "update_ui": ([None, 4, 20], [0, 4.0, True, 8, 3]),
+            "latency_words": ([1, 2], [0, 1.5, -1, True, None, big]),
+            "dpc_steps_per_ui": ([2, 64], [1, 0, 64.0, 63.5, True, "64", big]),
+            "phase_gain": ([1e-300, 0.02, 1], [0, -1e-300, float("inf"), float("nan"), big, "0.02", True, None]),
+            "freq_gain": ([1e-300, 0.0015], [0, -1, float("inf"), float("nan"), big, [1]]),
+            "freq_limit_steps_per_word": ([None, 1e-9, 8], [0, -1, float("inf"), float("nan"), big, "8"]),
+            "max_steps_per_update": ([1, 2], [0, 2.0, True, None, -1]),
+            "detector": ([{"kind": "bang-bang"}], [{"kinds": "bang-bang"}, "bang-bang", None, {"kind": "linear"}]),
+            "decimation": ([{"kind": "boxcar"}, {"kind": "vote", "group_ui": 4}, {"kind": "vote", "group_ui": 2}, {"kind": "vote", "group_ui": 1}, {"kind": "vote", "group_ui": 20}, {"kind": "vote", "group_ui": 10},
+                            {"kind": "gain", "gain": 0.5}],
+                           [{"kind": "vote", "group_ui": 3}, {"kind": "vote", "group_ui": 0}, {"kind": "vote", "group_ui": 4.0}, {"kind": "vote"},
+                            {"kind": "gain", "gain": 0}, {"kind": "gain", "gain": -1}, {"kind": "gain", "gain": "abc"}, {"kind": "gain", "gain": None},
+                            {"kind": "gain", "gain": float("nan")}, {"kind": "gain", "gain": float("inf")}, {"kind": "gain", "gain": [1]},
+                            {"kind": "gain", "gain": True}, {"kind": "gain"}, {"kind": "other"}, "boxcar", None]),
+        }
+        for key, (goods, bads) in cases.items():
+            for v in goods:
+                self.assertEqual(self.check.check_setting(dict(self.setting, **{key: v}), self.targets, self.widths), [], (key, v))
+            for v in bads:
+                refused = self.check.check_setting(dict(self.setting, **{key: v}), self.targets, self.widths)
+                self.assertTrue(refused, (key, v))
+                if key not in ("detector",):
+                    self.assertTrue(any(("'%s'" % key) in r or key in r for r in refused), (key, v, refused))
+        # the limits between keys (the lead's decision E5b)
+        for change, words in ((dict(max_steps_per_update=65), "max_steps_per_update, 65, is more than its dpc_steps_per_ui, 64"),
+                              (dict(dpc_steps_per_ui=2, max_steps_per_update=3), "max_steps_per_update, 3, is more than its dpc_steps_per_ui, 2"),
+                              (dict(update_ui=8), "update_ui, 8, does not divide its word_ui, 20"),
+                              (dict(decimation={"kind": "vote", "group_ui": 3}), "decimation, a vote over 3 UI, does not divide its word of 20 UI"),
+                              (dict(decimation={"kind": "vote", "group_ui": 8}), "decimation, a vote over 8 UI, does not divide its word of 20 UI")):
+            refused = self.check.check_setting(dict(self.setting, **change), self.targets, self.widths)
+            self.assertTrue(any(words in r for r in refused), (change, refused))
+        self.assertEqual(self.check.check_setting(dict(self.setting, max_steps_per_update=64), self.targets, self.widths), [])
+
+    # --- pass_lines.M read whole (E2) and the files (E3)
+
+    def test_pass_lines_are_read_whole_each_key_of_its_kind(self):
+        self.assertEqual(self.check.check_lines(self.lines), [])
+        for key in [k for k in self.lines if k != "rests_on"]:
+            bad = dict(self.lines)
+            del bad[key]
+            self.assertEqual(self.check.check_lines(bad), ["pass_lines.M has no '%s'" % key])
+            values = ("1", None, True, [1]) if key == "control_step_per_word" else (float("inf"), float("nan"), -1, 0, "1", None, True, 10 ** 400)
+            for v in values:
+                refused = self.check.check_lines(dict(self.lines, **{key: v}))
+                self.assertTrue(any(r.startswith("pass_lines.M's '%s' is " % key) for r in refused), (key, v, refused))
+        self.assertTrue(self.check.check_lines(dict(self.lines, jitter_tolerance_within_factor=0.99)))
+        self.assertEqual(self.check.check_lines(dict(self.lines, jitter_tolerance_within_factor=1.0)), [])
+        self.assertEqual(self.check.check_lines(dict(self.lines, new_line=1.0)), ["pass_lines.M has a key the gate does not know, 'new_line'"])
+        c = self.lines["control_step_per_word"]
+        for key in c:
+            bad = dict(c)
+            del bad[key]
+            self.assertEqual(self.check.check_lines(dict(self.lines, control_step_per_word=bad)), ["pass_lines.M.control_step_per_word has no '%s'" % key])
+            for v in (float("inf"), float("nan"), -1, 0, "1", None):
+                refused = self.check.check_lines(dict(self.lines, control_step_per_word=dict(c, **{key: v})))
+                self.assertTrue(any(("control_step_per_word's '%s'" % key) in r for r in refused), (key, v, refused))
+        self.assertTrue(self.check.check_lines(dict(self.lines, control_step_per_word=dict(c, step_ui=1.0))))
+        self.assertEqual(self.check.check_lines(dict(self.lines, control_step_per_word=dict(c, must_lose_ppm=c["must_hold_ppm"]))),
+                         ["pass_lines.M.control_step_per_word's must_lose_ppm is not above its must_hold_ppm"])
+        self.assertEqual(self.check.check_lines(dict(self.lines, control_step_per_word=dict(c, more=1))),
+                         ["pass_lines.M.control_step_per_word has a key the gate does not know, 'more'"])
+        for v in (None, [], "x", 1):
+            self.assertEqual(len(self.check.check_lines(v)), 1, v)
+
+    def main_with(self, files, argv, setting_text=None):
+        """main() in this process with the files it reads replaced (files: the file's name -> a text, or an object),
+        and a model that is never run: what main prints, and what it returns or the stop's message."""
+        import tempfile
+        import shutil
+        check = self.check
+        real = check.read_object
+
+        def read_object(path):
+            base = os.path.basename(path)
+            if base in files:
+                where = tempfile.mkdtemp(prefix="openphy-gm6-")
+                try:
+                    p = os.path.join(where, base)
+                    with io.open(p, "w", encoding="utf-8") as f:
+                        f.write(files[base] if isinstance(files[base], str) else json.dumps(files[base]))
+                    return real(p)
+                finally:
+                    shutil.rmtree(where, ignore_errors=True)
+            return real(path)
+        check.read_object = read_object
+
+        class NoModel(object):
+            def __init__(inner, path):
+                pass
+
+            def simulate(inner, config, x, seed):
+                raise AssertionError("the model was run")
+
+            def close(inner):
+                pass
+        check.Child = NoModel
+        check.keep_out = lambda: "not here"
+        check.LINES[:] = []
+        out = io.StringIO()
+        keep, sys.stdout = sys.stdout, out
+        try:
+            try:
+                code = check.main(argv)
+            except SystemExit as e:
+                code = "stop: %s" % e.code
+            except Exception as e:          # (an unexpected stop is what E2 and E3 forbid: told, so a test fails by its own assertion)
+                code = "an unexpected stop: %s: %s" % (type(e).__name__, e)
+        finally:
+            sys.stdout = keep
+        return code, out.getvalue()
+
+    def test_a_bad_pass_line_stops_nothing_on_an_error_and_runs_no_model(self):
+        stub = os.path.join(GATE, "stubs", "pass_loop.py")
+        for change, words in ((lambda t: t["pass_lines"]["M"].pop("control_step_per_word"), "FAIL    M   pass_lines.M has no 'control_step_per_word'"),
+                              (lambda t: t["pass_lines"]["M"]["control_step_per_word"].pop("must_lose_ppm"),
+                               "FAIL    M   pass_lines.M.control_step_per_word has no 'must_lose_ppm'"),
+                              (lambda t: t["pass_lines"]["M"].update(transfer_peaking_within_db="0.3"), "FAIL    M   pass_lines.M's 'transfer_peaking_within_db' is \"0.3\""),
+                              (lambda t: t["pass_lines"]["M"].update(transfer_peaking_within_db=float("inf")), "FAIL    M   pass_lines.M's 'transfer_peaking_within_db' is Infinity"),
+                              (lambda t: t["pass_lines"].update(M={}), "FAIL    M   pass_lines.M has no 'transfer_peaking_within_db'"),
+                              (lambda t: t["pass_lines"].pop("M"), "FAIL    M   spec/targets.json has no pass_lines.M"),
+                              (lambda t: t["pass_lines"]["M"].update(unknown=1), "FAIL    M   pass_lines.M has a key the gate does not know, 'unknown'")):
+            self.check = load_check()
+            t = copy.deepcopy(self.targets)
+            change(t)
+            code, text = self.main_with({"targets.json": t}, ["--model", stub, "--only", "3c"])
+            self.assertEqual(code, 1, text)
+            self.assertIn(words, text)
+            self.assertFalse([l for l in text.splitlines() if l.startswith("PASS")], text)
+            self.assertTrue(text.rstrip().endswith("the model was not run\nGATE M: NOT PASSED"), text)
+
+    def test_a_file_the_gate_reads_that_is_not_json_or_of_another_kind_is_a_fail_line_naming_it(self):
+        stub = os.path.join(GATE, "stubs", "pass_loop.py")
+        kinds = (("null", "it holds null, not a JSON object"), ("5", "it holds a number, not a JSON object"), ("[1]", "it holds a list, not a JSON object"),
+                 ('"x"', "it holds a string, not a JSON object"), ("{not json", "it is not JSON"))
+        for name, mark, what in (("targets.json", "M", "the gate's file spec/targets.json cannot be used"),
+                                 ("authority.json", "M", "the gate's file model/gate/authority.json cannot be used"),
+                                 ("interface.json", "M", "the gate's file spec/interface.json cannot be used")):
+            for text_in, why in kinds:
+                self.check = load_check()
+                code, text = self.main_with({name: text_in}, ["--model", stub, "--only", "3c"])
+                self.assertEqual(code, 1, (name, text_in, text))
+                self.assertIn("FAIL    %-3s %s: %s" % (mark, what, why), text)
+                self.assertFalse([l for l in text.splitlines() if l.startswith("PASS")], text)
+        # the setting: its fault is 3b's line; nothing else stops, and a part run without 3b does not read it
+        for text_in, why in kinds + (("{}", None),):
+            self.check = load_check()
+            code, text = self.main_with({"pass_setting.json": text_in}, ["--model", stub, "--setting", os.path.join(GATE, "stubs", "pass_setting.json"),
+                                                                       "--only", "3b"])
+            self.assertEqual(code, 1, (text_in, text))
+            if why:
+                self.assertIn("FAIL    3b  the setting model/gate/stubs/pass_setting.json cannot be used: %s" % why, text)
+            else:
+                self.assertIn("FAIL    3b  the setting has no 'word_ui'", text)
+        self.check = load_check()
+        code, text = self.main_with({}, ["--model", stub, "--setting", os.path.join(GATE, "stubs", "no_such_setting.json"), "--only", "3b"])
+        self.assertIn("FAIL    3b  the setting model/gate/stubs/no_such_setting.json cannot be used: there is no file there", text)
+        self.check = load_check()
+        self.check.check_3c = lambda *a: self.check.say("PASS", "3c", "made up")
+        code, text = self.main_with({"pass_setting.json": "{not json"}, ["--model", stub, "--setting", os.path.join(GATE, "stubs", "pass_setting.json"),
+                                                                         "--only", "3c"])
+        self.assertNotIn("FAIL", text)
+        self.assertIn("PASS    3c  made up", text)
+
+    def test_a_setting_holding_a_number_too_large_to_test_is_refused_by_name(self):
+        for key in ("dpc_steps_per_ui", "phase_gain", "freq_gain", "freq_limit_steps_per_word", "latency_words", "word_ui", "update_ui",
+                    "max_steps_per_update"):
+            s = json.loads(json.dumps(self.setting).replace('"%s": ' % key, '"%s": 1%s, "was": ' % (key, "0" * 400)))
+            refused = self.check.check_setting(s, self.targets, self.widths)
+            self.assertTrue(any(("'%s'" % key) in r for r in refused), (key, refused))
+
+    # --- the model's result (E4)
+
+    def test_a_result_that_is_not_real_numbers_is_refused_before_any_figure_is_taken(self):
+        for make, kind in ((lambda x: x.astype(np.complex128), "complex128"), (lambda x: np.array([str(v) for v in x]), "<U"),
+                           (lambda x: x > 0, "bool"), (lambda x: x.astype(object), "object")):
+            class Mod(object):
+                def simulate(inner, config, x, seed):
+                    return {"phase_out_ui": make(x), "freq_ppm": np.zeros(x.size)}
+            with self.assertRaises(SystemExit) as stop:
+                self.check.Model(Mod()).run({}, np.zeros(10), 1)
+            self.assertIn("the model's 'phase_out_ui' is not an array of real numbers (numpy calls it %s" % kind, str(stop.exception.code))
+        for make in (lambda x: x.astype(np.int64), lambda x: x.astype(np.float32), lambda x: list(x)):
+            class Mod(object):
+                def simulate(inner, config, x, seed):
+                    return {"phase_out_ui": make(x), "freq_ppm": np.zeros(x.size)}
+            y, f = self.check.Model(Mod()).run({}, np.zeros(10), 1)
+            self.assertEqual(y.dtype, np.float64)
+
+    def test_a_complex_result_is_refused_by_the_gates_child_as_the_gate_runs_it(self):
+        import subprocess
+        import tempfile
+        import shutil
+        where = tempfile.mkdtemp(prefix="openphy-gate-m-")
+        try:
+            path = os.path.join(where, "odd.py")
+            with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write("import numpy as np\nimport warnings\nwarnings.simplefilter('ignore')\n"
+                        "def simulate(config, phase_in_ui, seed):\n"
+                        "    return {'phase_out_ui': phase_in_ui + 1j, 'freq_ppm': np.zeros(len(phase_in_ui))}\n")
+            p = subprocess.run([sys.executable, "-I", "-B", os.path.join(GATE, "check.py"), "--model", path, "--only", "3c"],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            out, err = p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+            self.assertEqual(p.returncode, 1, (out, err))
+            self.assertEqual(err.strip(), "the gate refused the model's result: the model's 'phase_out_ui' is not an array of real numbers "
+                                          "(numpy calls it complex128); the gate takes no other kind, and casts none", (out, err))
+            self.assertFalse(any(l.startswith(("PASS", "FAIL", "GATE M:")) for l in out.splitlines()), out)
+        finally:
+            shutil.rmtree(where, ignore_errors=True)
+
+    # --- the report to F4 (E5a)
+
+    def test_the_report_to_f4_gives_what_was_measured_beside_what_was_declared(self):
+        got, text = self.grid_3b()
+        rep = [l for l in text.splitlines() if "for the seam with F4" in l]
+        self.assertEqual(len(rep), 1, text)
+        self.assertIn("steps of 1/64 UI, at most 2 steps at a change", rep[0])
+        self.assertIn("every change over an update was a whole number of the declared steps (within 1e-06 of a step)", rep[0])
+        self.assertRegex(rep[0], r"was 0\.0(15625|3125)0* UI, [12]\.0000 of the declared steps")
+        # WM5's own rotator: the model runs at 64 steps a UI; its setting declares 2 and one step a change
+        self.check = load_check()
+        got, text = self.grid_3b(setting=dict(self.setting, dpc_steps_per_ui=2, max_steps_per_update=1))
+        rep = [l for l in text.splitlines() if "for the seam with F4" in l]
+        self.assertIn("steps of 1/2 UI, at most 1 steps at a change", rep[0])
+        self.assertIn("its phase did not move in the declared steps", rep[0])
+        self.assertIn("what this line declares is not what the model did", rep[0])
+
+    # --- the README's limits of the sixth round, and the tests' own subprocesses (E8)
+
+    def test_the_readme_states_the_sixth_rounds_limits(self):
+        with io.open(os.path.join(GATE, "README.md"), encoding="utf-8") as f:
+            text = " ".join(f.read().split())
+        for words in ("That file is guarded twice: by the hash the registry keeps of it, and by this reading.",
+                      "The reading holds the kind of each figure and not that it is the right figure",
+                      "a part run without 3b does not read the setting at all",
+                      "The rotator the setting declares. The gate does not hold the model to it",
+                      "holds nothing more than the declaration is worth",
+                      "Parcel M's verifier is to read the setting against the model's code.",
+                      "A closed form, from a time-step model.",
+                      "A bandwidth above the sweep, in 1c.",
+                      "have a latency under one word;",
+                      "a latency under one word is refused",
+                      "A model that hangs. There is no timeout",
+                      "the gate's child refuses it"):
+            self.assertIn(words, text)
+
+    def test_every_subprocess_of_these_tests_runs_python_with_minus_b(self):
+        with io.open(os.path.abspath(__file__), encoding="utf-8") as f:
+            src = f.read()
+        found = re.findall(r"sys\.executable, \"-I\", (\S+)", src)
+        self.assertTrue(len(found) >= 5, found)
+        self.assertEqual([f for f in found if f != '"-B",'], [], found)
+
+    # --- 1c with a bandwidth above the sweep (E6)
+
+    def test_1c_says_a_bandwidth_above_the_sweep_is_one_it_cannot_count_and_fails_it(self):
+        got, text = self.paper(self.check.check_1c, "1c", 0.0, float("nan"))
+        self.assertEqual([m for m, k in got], ["FAIL"], text)
+        self.assertIn("the gain does not fall 3 dB inside the sweep: the bandwidth lies above the sweep's top (4.5 MHz), which the gate "
+                      "cannot measure, so it cannot count it as the miss it would be; this line is failed", text)
+        self.assertNotIn("could not read", text)
+        self.check = load_check()
+        got, text = self.paper(self.check.check_1c, "1c", float("nan"), float("nan"))
+        self.assertEqual([m for m, k in got], ["FAIL"], text)
+        self.assertIn("the gate could not read the peaking, the bandwidth (not a finite number)", text)
+        self.assertNotIn("above the sweep", text)
+        self.check = load_check()
+        got, text = self.paper(self.check.check_1a, "1a", 0.0, float("nan"))
+        self.assertEqual([m for m, k in got], ["FAIL"] * 3, text)
+        self.assertIn("so it cannot count it as a match of the paper's", text)
 
 
 if __name__ == "__main__":

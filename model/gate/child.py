@@ -24,6 +24,10 @@ import types
 KEYS = ("phase_out_ui", "freq_ppm")
 
 
+class Refused(Exception):
+    """A result the gate takes from no model: not an array of real numbers."""
+
+
 def main(argv):
     path = argv[0]
     answers = os.fdopen(os.dup(sys.stdout.fileno()), "wb")
@@ -67,10 +71,16 @@ def main(argv):
                 if key not in out:
                     shapes[key] = None
                     continue
-                arr = np.asarray(out[key], dtype=np.float64)
+                got = np.asarray(out[key])
+                if got.dtype.kind not in "fiu":       # complex, strings, objects, booleans: refused, never cast (GM6, after WM5)
+                    raise Refused("the model's '%s' is not an array of real numbers (numpy calls it %s); the gate takes "
+                                  "no other kind, and casts none" % (key, got.dtype))
+                arr = np.asarray(got, dtype=np.float64)
                 shapes[key] = list(arr.shape)
                 arrays.append(np.ascontiguousarray(arr, dtype="<f8").tobytes())
             send({"ok": True, "shapes": shapes}, arrays)
+        except Refused as e:
+            send({"ok": False, "refused": str(e)})
         except BaseException as e:    # exit included: the checker is told, and decides
             send({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
 
