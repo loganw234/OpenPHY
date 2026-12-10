@@ -131,7 +131,7 @@
     "standing": "computed",
     "stressed_eye_2g5": "At 2.5 GT/s the stressed eye's error ratio, the clock it is seen against and the 33 kHz tone's amplitude are not stated; the receive line at 2.5 Gb/s rests on an inference too.",
     "stressed_eye_5g": "What the 5.0 GT/s stressed eye's width holds (error ratio, random jitter inside, the clock) is not stated; the receive line at 5 Gb/s rests on an inference.",
-    "supply_tone_stimulus": "The stage's supply tone's amplitude and frequencies are assumed, no supply network is modelled, and nothing between the listed frequencies is tried.",
+    "supply_tone_stimulus": "The stage's supply tone's amplitude and frequencies are assumed, no supply network is modelled, and nothing between the listed frequencies is tried. Eight phases of a tone can miss a peak that falls between them; how long 'after settling' is has no figure; and turning noise into timing by the slowest slew takes the edge as a straight line there.",
     "test_duration": "No duration or bit count for PCI Express's receiver test was found.",
     "unread_protocols": "DisplayPort and 1000BASE-X receivers are unread; SATA's 0.52 stands in.",
     "usb_far_end": "USB's normative figures at the connector and the far end cannot be checked by this budget alone.",
@@ -329,11 +329,11 @@
       "prbs_sync_words": 8,
       "rests_on": {
         "codes": "the plan's row for this parcel: 256 data and 12 control code words",
-        "comma_lock_words": "assumed by the lead on gate D's proposal: the plan says only 'within a stated number of words'; four is room for a registered aligner with a stage or two of pipeline",
+        "comma_lock_words": "assumed by the lead on gate D's proposal (the plan gives no figure for the time to lock): four is room for a registered aligner with a stage or two of pipeline; the lead's decision, the owner's to overrule",
         "disparities": "the plan's row for this parcel",
         "max_run_length": "computed by gate D from the published table over every pair of code words (its check T9); the gate holds the table to this figure and the parcel's line to the table's",
         "max_running_sum": "computed by gate D from the published table in the same walk (T9), from a start of -1 or +1",
-        "prbs_sync_words": "assumed by the lead on gate D's proposal: 31 bits are four words at the narrowest width, and eight leaves as many again"
+        "prbs_sync_words": "assumed by the lead on gate D's proposal (the plan gives no figure): 31 bits are four words at the narrowest width, and eight leaves as many again; the lead's decision, the owner's to overrule"
       }
     },
     "F1": {

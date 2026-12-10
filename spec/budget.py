@@ -1027,7 +1027,9 @@ LIMITS = {
     "stressed_eye_2g5": "At 2.5 GT/s the stressed eye's error ratio, the clock it is seen against and the 33 kHz tone's "
                         "amplitude are not stated; the receive line at 2.5 Gb/s rests on an inference too.",
     "supply_tone_stimulus": "The stage's supply tone's amplitude and frequencies are assumed, no supply network is "
-                            "modelled, and nothing between the listed frequencies is tried.",
+                            "modelled, and nothing between the listed frequencies is tried. Eight phases of a tone can "
+                            "miss a peak that falls between them; how long 'after settling' is has no figure; and turning "
+                            "noise into timing by the slowest slew takes the edge as a straight line there.",
     "common_mode_at_pins": "The common-mode tone is specified at the pins and applied at the sampler's inputs: what the "
                            "front end between them does to it (attenuation, or conversion to a differential signal) is "
                            "held by no line.",
@@ -1442,10 +1444,12 @@ def build():
                                    "described well enough to choose from: that holds for this kit. It no longer holds for "
                                    "ihp-sg13g2, whose 15.5 to 16.9 percent has a shown cause (spice_against_by_kit)"},
         "D": {"codes": plan + ": 256 data and 12 control code words", "disparities": plan,
-              "comma_lock_words": "assumed by the lead on gate D's proposal: the plan says only 'within a stated number of words'; "
-                                  "four is room for a registered aligner with a stage or two of pipeline",
-              "prbs_sync_words": "assumed by the lead on gate D's proposal: 31 bits are four words at the narrowest width, "
-                                 "and eight leaves as many again",
+              "comma_lock_words": "assumed by the lead on gate D's proposal (the plan gives no figure for the time to lock): "
+                                  "four is room for a registered aligner with a stage or two of pipeline; the lead's "
+                                  "decision, the owner's to overrule",
+              "prbs_sync_words": "assumed by the lead on gate D's proposal (the plan gives no figure): 31 bits are four words "
+                                 "at the narrowest width, and eight leaves as many again; the lead's decision, the owner's "
+                                 "to overrule",
               "max_run_length": "computed by gate D from the published table over every pair of code words (its check T9); "
                                 "the gate holds the table to this figure and the parcel's line to the table's",
               "max_running_sum": "computed by gate D from the published table in the same walk (T9), from a start of -1 or +1"},
