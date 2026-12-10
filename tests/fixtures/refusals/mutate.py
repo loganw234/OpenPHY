@@ -19,8 +19,12 @@ and then the ones that are not a call or a raise, written out by hand in MANUAL 
 
 Removing a refusal: the statement is replaced by `pass` (and, when the next statement is `bad += 1`, that goes too,
 so the check's own count does not remember what was removed). Each mutant is made in a private copy of the tree,
-the tests that bear on the file run in it with -f (stop at the first failure), and the result is CAUGHT (they fail)
-or SURVIVED (they pass with the refusal gone). A first run with nothing removed must pass, or nothing is shown.
+the tests that bear on the file run in it with -f (stop at the first failure), and the result is CAUGHT (they fail
+and the output names the test that failed), SURVIVED (they pass with the refusal gone), UNNAMED (the run ended badly
+and named no test: a crash of the runner is not a test that saw the removal) or TIMEOUT. A first run with nothing
+removed must pass, or nothing is shown. A hand-written removal whose text is no longer found once is NOT APPLIED: it
+is printed, written to --out and counted in the total. The run's exit code is 0 only when every removal in the total
+was CAUGHT; 4 when the unmutated tree does not pass; 1 otherwise.
 """
 import ast
 import io
@@ -334,6 +338,27 @@ def run_tests(tree, modules, timeout):
     return code, out, time.time() - t0
 
 
+def verdict(code, out):
+    """One removal's result from the test run's exit code and output."""
+    if code is None:
+        return "TIMEOUT"
+    if code == 0:
+        return "SURVIVED"
+    named = any(l.startswith(("FAIL:", "ERROR:")) for l in out.splitlines())
+    return "CAUGHT" if named else "UNNAMED"
+
+
+def tally(words, not_applied):
+    """(counts by word, total, exit code) for a run: every removal listed is in the total, applied or not."""
+    n = {}
+    for word in words:
+        n[word] = n.get(word, 0) + 1
+    if not_applied:
+        n["NOT APPLIED"] = not_applied
+    total = len(words) + not_applied
+    return n, total, (0 if total and n.get("CAUGHT", 0) == total else 1)
+
+
 def summarize(code, out):
     first = [l.strip() for l in out.splitlines() if l.startswith(("FAIL:", "ERROR:"))][:1]
     tail = [l for l in out.splitlines() if l.startswith(("Ran ", "OK", "FAILED"))]
@@ -357,9 +382,7 @@ def cmd_run(argv):
                 if len(parts) > 1 and parts[0] == "SURVIVED":
                     survivors.add(parts[1])
         muts = [m for m in muts if m["id"] in survivors]
-    for m in muts:
-        if m["text"] is None:
-            print("NOT APPLIED  %s  %s: %s" % (m["id"], m["name"], m["why"]), flush=True)
+    not_applied = [m for m in muts if m["text"] is None]
     muts = [m for m in muts if m["text"] is not None]
     base = tempfile.mkdtemp(prefix="openphy-mut-")
     lock = threading.Lock()
@@ -406,6 +429,9 @@ def cmd_run(argv):
             return 4
     shutil.rmtree(t, ignore_errors=True)
 
+    for m in not_applied:
+        emit("NOT APPLIED  %s  %s: %s" % (m["id"], m["name"], m["why"]))
+
     queue = list(muts)
 
     def work(n):
@@ -420,7 +446,7 @@ def cmd_run(argv):
             with io.open(path, "w", encoding="utf-8", newline="") as f:
                 f.write(m["text"])
             code, out, secs = run_tests(tree, mods_for(m["file"], m["id"]), timeout)
-            word = "TIMEOUT" if code is None else ("SURVIVED" if code == 0 else "CAUGHT")
+            word = verdict(code, out)
             emit("%-8s %s  %s   %s  (%d s)" % (word, m["id"], m["name"], summarize(code, out), secs))
             with lock:
                 results.append((word, m))
@@ -432,18 +458,17 @@ def cmd_run(argv):
         th.start()
     for th in threads:
         th.join()
-    n = {}
-    for word, m in results:
-        n[word] = n.get(word, 0) + 1
-    emit("TOTAL %s of %d" % (n, len(muts)))
+    n, total, code = tally([word for word, m in results], len(not_applied))
+    emit("TOTAL %s of %d" % (n, total))
     for rel in FILES:
         c = {}
         for word, m in results:
             if m["file"] == rel:
                 c[word] = c.get(word, 0) + 1
         emit("  %s: %s" % (rel, c))
+    emit("%d of %d caught%s" % (n.get("CAUGHT", 0), total, "" if code == 0 else ": NOT ALL"))
     shutil.rmtree(base, ignore_errors=True)
-    return 0
+    return code
 
 
 if __name__ == "__main__":
