@@ -28,6 +28,7 @@
       "gate_sha256": "f0a186d0d34fe66d79be9a3ffb650b38dbf5d295b18cb41e1a5c896da7c06e24",
       "pass_lines_sha256": "e52a24da8cb0505de18c65b7b057b87c18bb0f5ec17cae8a0210861379deed53",
       "work": "model/loop.py",
+      "in_image": true,
       "command": [
         "model/gate/check.py"
       ],
