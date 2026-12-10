@@ -560,9 +560,10 @@ is not such a showing. No row of section 6 is changed by this: F3's row already 
 "each D", F1's is stated at the oscillator's frequency, which the rate's divider does not change, and F2's is
 stated at the lane clock of 6 Gb/s (1.5 GHz), on which the owner's next answer bears.
 
-*The owner's answer on the sampler's clock, 2026-12-10 (added after approval).* The lead had asked whether,
-for the first version, the sampler is judged at the clock of 5 Gb/s (1.25 GHz, 400 ps to resolve) with 6 Gb/s
-only reported, or held to that of 6 Gb/s (1.5 GHz, 333.3 ps) as F2's row says:
+*The owner's answer on the sampler's clock, 2026-12-10 (added after approval).* The lead had asked "For the
+first version, is the sampler judged at 5 Gb/s's clock (400 ps) with 6 Gb/s only reported, or held to 6
+Gb/s's (333 ps) as the plan's row says?" (the lead's ledger, entry of 04:15; the clocks are 1.25 GHz and
+1.5 GHz, and 333 ps is 333.3 ps):
 
 > Hold to 6 if able, settling with 5 if unable
 
