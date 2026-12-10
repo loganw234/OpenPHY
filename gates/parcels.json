@@ -13,7 +13,10 @@
   "as_fetched_directories": [
     "third_party/"
   ],
-  "as_fetched_about": "Directories of files fetched from others and kept byte for byte: the line-ending check leaves them alone, and each file must be in the directory's MANIFEST.json with its source, licence and hash. They are the lead's.",
+  "as_fetched_about": "Directories of files fetched from others and kept byte for byte: the line-ending check leaves them alone, and each file there, whatever its name, must be in the directory's MANIFEST.json with its source, licence and hash. They are the lead's. as_fetched_manifest_sha256 holds the hash of each manifest (python -I gates/run --hash prints it), so that a fetched file cannot be changed together with its entry unseen: what was fetched changes only by a seam commit that changes this file too. A tree that has third_party/ must list it here.",
+  "as_fetched_manifest_sha256": {
+    "third_party/": "c20015a2831c5d6c8fd1ebb4c57b1bb58bb2736f9a08b8fa465a6df553ec3a3b"
+  },
   "registered": [
     {
       "id": "M",
@@ -22,7 +25,8 @@
         "model/"
       ],
       "gate": "model/gate",
-      "gate_sha256": "2bebfaa1909f1493a93f366818e744b4b92f6ef59bea6b385cdb964c8cbdebbd",
+      "gate_sha256": "d90c36c36498e8cff7df7382c9b67f982a424f381b27784056a20969e6961d6e",
+      "pass_lines_sha256": "e52a24da8cb0505de18c65b7b057b87c18bb0f5ec17cae8a0210861379deed53",
       "work": "model/loop.py",
       "command": [
         "model/gate/check.py"

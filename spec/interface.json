@@ -2,6 +2,12 @@
   "about": "The lane's digital face and the analog services it gives an adapter (PLAN D1 to D3). This file owns the word widths and the list of services; docs/interface.md describes them in words and must agree with it. A timing of null means the figure has not been set yet; whoever sets it changes this file by a seam commit.",
   "word_widths_bits": [10, 20, 40],
   "directions": ["transmit", "receive"],
+  "bit_order": {
+    "first_on_the_line": 0,
+    "what": "Bit 0 of a word is the first bit on the line and the highest bit is the last, in both directions. A received word holds its bits in the order they arrived, the earliest in bit 0. Which bit of the stream lands in bit 0 of a received word is not fixed by the lane: finding where a code word starts is the adapter's.",
+    "for_an_adapter": "An adapter that sends 10-bit code words puts the first-sent bit of a code word in the lowest bit, and in a 20- or 40-bit word the first code word in the lowest ten bits.",
+    "decided": "The lead's choice, 2026-12-09, in round 1 (P0b): the plan fixes the word and not its order, and the gate for parcel D could not be written without one. Changing it is a seam commit that also changes that gate."
+  },
   "adapter_owns": ["encoding", "elastic buffer", "loopback", "scrambling", "link training"],
   "services": [
     {

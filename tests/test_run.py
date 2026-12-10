@@ -51,9 +51,12 @@ class Copy(object):
     def put_json(self, rel, data):
         self.write(rel, json.dumps(data, indent=2) + "\n")
 
-    def run(self, *args):
+    def run(self, *args, **more):
+        env = dict(os.environ)
+        env.pop("OPENPHY_IN_IMAGE", None)          # these tests are of the command as run outside the image, wherever they run
+        env.update(more.get("env", {}))
         p = subprocess.run([sys.executable, "-I", self.path("gates/run"), "--no-tests"] + list(args),
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.root)
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.root, env=env)
         return p.returncode, p.stdout.decode("utf-8", "replace")
 
     def close(self):
@@ -194,8 +197,49 @@ class TheOneCommand(unittest.TestCase):
         self.c.write_bytes("third_party/8b10b/crlf.txt", data)
         man["sources"][0]["files"].append({"path": "third_party/8b10b/crlf.txt", "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
         self.c.put_json("third_party/MANIFEST.json", man)
+        self.hold_manifest()
         code, out = self.c.run()
         self.assertNotIn("FAIL", out)
+
+    def hold_manifest(self):
+        """Enter the copy's manifest in the copy's registry, as a seam commit would."""
+        import hashlib
+        with open(self.c.path("third_party/MANIFEST.json"), "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+        reg = self.c.json("gates/parcels.json")
+        reg["as_fetched_manifest_sha256"]["third_party/"] = digest
+        self.c.put_json("gates/parcels.json", reg)
+
+    def test_a_fetched_file_under_a_name_git_ignores(self):
+        for rel in ("third_party/8b10b/8b10b_b.log", "third_party/8b10b/chip3.raw", "third_party/8b10b/__pycache__/x.txt"):
+            self.c.write_bytes(rel, b"a\r\nb\r\n")
+            self.fails_with("%s is not in third_party/MANIFEST.json" % rel)
+            os.remove(self.c.path(rel))
+
+    def test_a_fetched_file_changed_together_with_its_entry(self):
+        import hashlib
+        data = self.c.read("third_party/8b10b/8b10b_a.mem").replace("0", "1", 1).encode("ascii")
+        self.c.write_bytes("third_party/8b10b/8b10b_a.mem", data)
+        man = self.c.json("third_party/MANIFEST.json")
+        hit = 0
+        for src in man["sources"]:
+            for f in src["files"]:
+                if f["path"] == "third_party/8b10b/8b10b_a.mem":
+                    f["sha256"] = hashlib.sha256(data).hexdigest()
+                    hit += 1
+        self.assertEqual(hit, 1)
+        self.c.put_json("third_party/MANIFEST.json", man)
+        self.fails_with("third_party/MANIFEST.json is not the manifest gates/parcels.json was written with")
+        self.hold_manifest()
+        code, out = self.c.run()
+        self.assertNotIn("as fetched: third_party/MANIFEST.json is not the manifest", out)
+
+    def test_the_fetched_directory_dropped_from_the_registry(self):
+        reg = self.c.json("gates/parcels.json")
+        reg["as_fetched_directories"] = []
+        self.c.put_json("gates/parcels.json", reg)
+        self.c.write("third_party/8b10b/8b10b_a.mem", self.c.read("third_party/8b10b/8b10b_a.mem").replace("0", "1", 1))
+        self.fails_with("the tree has third_party/ and gates/parcels.json does not list it in as_fetched_directories")
 
     # --- the owning files
 
@@ -231,6 +275,24 @@ class TheOneCommand(unittest.TestCase):
         spec["word_widths_bits"] = [10, 20, 4]
         self.c.put_json("spec/interface.json", spec)
         self.fails_with("docs/interface.md gives the word widths as [10, 20, 40]; spec/interface.json has [4, 10, 20]")
+
+    def test_the_first_bit_on_the_line_differs_between_the_file_and_the_words(self):
+        spec = self.c.json("spec/interface.json")
+        spec["bit_order"]["first_on_the_line"] = 9
+        self.c.put_json("spec/interface.json", spec)
+        self.fails_with("docs/interface.md says bit 0 of a word is first on the line; spec/interface.json says bit 9")
+
+    def test_the_first_bit_on_the_line_not_stated_in_the_words(self):
+        doc = self.c.read("docs/interface.md")
+        self.assertEqual(doc.count("Bit 0 of a word is the first bit on the line"), 1)
+        self.c.write("docs/interface.md", doc.replace("Bit 0 of a word is the first bit on the line", "The low bit of a word goes first"))
+        self.fails_with("'Bit N of a word is the first bit on the line'; it says it 0 times")
+
+    def test_the_first_bit_on_the_line_not_stated_in_the_file(self):
+        spec = self.c.json("spec/interface.json")
+        del spec["bit_order"]
+        self.c.put_json("spec/interface.json", spec)
+        self.fails_with("bit_order.first_on_the_line must say which bit of a word is first on the line")
 
     def test_a_service_moved_out_of_the_table_into_prose(self):
         doc = self.c.read("docs/interface.md")
@@ -295,6 +357,169 @@ class TheOneCommand(unittest.TestCase):
                            "model/gate/stubs/pass_setting.json", "--only", "3c"], "fail")
         code, out = self.c.run("--controls")
         self.assertIn("the gate reached no verdict", out)
+
+    def fake_gate(self, printed, kept, must="fail"):
+        """A gate of a few lines that reaches its verdict in a second, and a kept run for it (None: no kept run)."""
+        last, code = ("GATE M: NOT PASSED", 1) if must == "fail" else ("GATE M: PASSED", 0)
+        self.c.write("tests/fake_gate.py", "import sys\nfor line in %r:\n    print(line)\nprint(%r)\nsys.exit(%d)\n" % (printed, last, code))
+        if kept is not None:
+            self.c.write("tests/fake_kept.txt", "".join(line + "\n" for line in kept) + last + "\n")
+        elif os.path.exists(self.c.path("tests/fake_kept.txt")):
+            os.remove(self.c.path("tests/fake_kept.txt"))
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][0]["controls"] = [
+            {"name": "the one under test", "command": ["tests/fake_gate.py"], "must": must, "kept": "tests/fake_kept.txt"}]
+        self.c.put_json("gates/parcels.json", reg)
+        return self.c.run("--controls")[1]
+
+    def test_a_control_that_must_pass_is_held_to_its_kept_run_too(self):
+        out = self.fake_gate(["PASS  x 1.25"], ["PASS  x 1.25"], must="pass")
+        self.assertIn("control 'the one under test': passed, as it must", out)
+        self.assertIn("the kept run tests/fake_kept.txt is what the gate prints now", out)
+        out = self.fake_gate(["PASS  x 1.25"], ["PASS  x 1.26"], must="pass")
+        self.assertIn("the kept run tests/fake_kept.txt is not what the gate prints now (first difference at line 1)", out)
+        out = self.fake_gate(["PASS  x 1.25"], None, must="pass")
+        self.assertIn("there is no kept run", out)
+
+    def test_a_compiled_file_cannot_stand_in_for_a_gates_source(self):
+        """A gate imports a helper that says NOT PASSED. A compiled file made from another source (it says PASSED),
+        with the header Python checks (the source's time and size), is put where Python looks before the source.
+        Python alone runs the compiled file; the one command removes it and runs the source."""
+        import importlib.util
+        from importlib import _bootstrap_external as ext
+        self.c.write("tests/fake_helper.py", "LAST, CODE = 'GATE M: NOT PASSED', 1\n")
+        self.c.write("tests/fake_gate.py", "import os, sys\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n"
+                                           "import fake_helper\nprint('PASS  x 1')\nprint(fake_helper.LAST)\nsys.exit(fake_helper.CODE)\n")
+        self.c.write("tests/fake_kept.txt", "PASS  x 1\nGATE M: NOT PASSED\n")
+        helper = self.c.path("tests/fake_helper.py")
+        forged = compile("LAST, CODE = 'GATE M: PASSED', 0\n", helper, "exec")
+        st = os.stat(helper)
+        cached = importlib.util.cache_from_source(helper)
+
+        def plant():
+            os.makedirs(os.path.dirname(cached), exist_ok=True)
+            with open(cached, "wb") as f:
+                f.write(ext._code_to_timestamp_pyc(forged, int(st.st_mtime), st.st_size))
+
+        plant()
+        alone = subprocess.run([sys.executable, "-I", self.c.path("tests/fake_gate.py")], stdout=subprocess.PIPE)
+        self.assertIn(b"GATE M: PASSED", alone.stdout, "the forged file is not taken by Python, so this test shows nothing")
+        plant()
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][0]["controls"] = [
+            {"name": "the one under test", "command": ["tests/fake_gate.py"], "must": "fail", "kept": "tests/fake_kept.txt"}]
+        self.c.put_json("gates/parcels.json", reg)
+        code, out = self.c.run("--controls")
+        self.assertIn("control 'the one under test': not passed, as it must", out)
+        self.assertIn("the kept run tests/fake_kept.txt is what the gate prints now", out)
+        self.assertFalse(os.path.exists(cached))
+
+    # --- a gate that needs the image
+
+    FAKE_ENV = ("import subprocess, sys\n"
+                "a = sys.argv[1:]\n"
+                "if a == ['--check']:\n"
+                "    print('image  a made-up one')\n"
+                "    print(%r)\n"
+                "    sys.exit(%d)\n"
+                "cmd = a[a.index('--') + 1:]\n"
+                "assert cmd[:3] == ['python3', '-I', '-B'], cmd\n"
+                "sys.exit(subprocess.call([sys.executable, '-I', '-B'] + cmd[3:]))\n")
+
+    def in_image(self, pinned, exit_code=None):
+        """Parcel M's gate made a one-second one that 'needs the image', with a made-up env/run that answers the check."""
+        said, code = ("ENVIRONMENT: as pinned", 0) if pinned else ("ENVIRONMENT: NOT AS PINNED", 1)
+        self.c.write("env/run", self.FAKE_ENV % (said, code if exit_code is None else exit_code))
+        self.c.write("tests/fake_gate.py", "print('PASS  x 1')\nprint('GATE M: PASSED')\n")
+        self.c.write("model/loop.py", "# stands for the parcel's work\n")
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][0].update(in_image=True, command=["tests/fake_gate.py"])
+        self.c.put_json("gates/parcels.json", reg)
+        return self.c.run()
+
+    def test_a_gate_that_needs_the_image_runs_after_the_environment_check(self):
+        code, out = self.in_image(True)
+        self.assertIn("environment: as pinned (env/run --check)", out)
+        self.assertIn("gate M passes", out)
+        self.assertLess(out.index("environment: as pinned"), out.index("GATE M: PASSED"))
+
+    def test_a_gate_that_needs_the_image_is_not_run_in_another_environment(self):
+        code, out = self.in_image(False)
+        self.assertEqual(code, 1)
+        self.assertIn("environment: not as pinned", out)
+        self.assertNotIn("GATE M: PASSED", out)
+        self.assertNotIn("gate M passes", out)
+
+    def test_the_environment_check_is_read_by_its_last_line_and_by_its_exit_code(self):
+        code, out = self.in_image(False, exit_code=0)
+        self.assertIn("environment: not as pinned", out)
+        self.assertNotIn("gate M passes", out)
+        code, out = self.in_image(True, exit_code=1)
+        self.assertIn("environment: not as pinned", out)
+        self.assertNotIn("gate M passes", out)
+
+    def inside(self, pinned, exit_code=None):
+        """The one command run inside the image: env/run must not be called (there is no Docker there), and the
+        same check is run directly."""
+        self.in_image(True)
+        self.c.write("env/run", "import sys\nprint('env/run was called inside the image')\nsys.exit(9)\n")
+        said, code = ("ENVIRONMENT: as pinned", 0) if pinned else ("ENVIRONMENT: NOT AS PINNED", 1)
+        self.c.write("env/inside.py", "import sys\nassert sys.argv[1:] == ['check'], sys.argv\nprint('image  a made-up one')\n"
+                                      "print(%r)\nsys.exit(%d)\n" % (said, code if exit_code is None else exit_code))
+        return self.c.run(env={"OPENPHY_IN_IMAGE": "1"})
+
+    def test_inside_the_image_the_check_and_the_gate_are_run_directly(self):
+        code, out = self.inside(True)
+        self.assertNotIn("env/run was called inside the image", out)
+        self.assertIn("environment: as pinned", out)
+        self.assertIn("gate M passes", out)
+        self.assertLess(out.index("environment: as pinned"), out.index("GATE M: PASSED"))
+
+    def test_inside_the_image_the_check_is_read_by_its_last_line_and_by_its_exit_code(self):
+        code, out = self.inside(False, exit_code=0)
+        self.assertIn("environment: not as pinned", out)
+        self.assertNotIn("gate M passes", out)
+        code, out = self.inside(True, exit_code=1)
+        self.assertIn("environment: not as pinned", out)
+        self.assertNotIn("gate M passes", out)
+
+    def test_inside_the_image_a_gate_is_still_not_run_when_the_environment_is_not_as_pinned(self):
+        code, out = self.inside(False)
+        self.assertEqual(code, 1)
+        self.assertIn("environment: not as pinned", out)
+        self.assertNotIn("GATE M: PASSED", out)
+        self.assertNotIn("gate M passes", out)
+
+    # --- pass lines
+
+    def test_a_pass_line_changed_and_the_targets_written_again(self):
+        self.c.write("spec/budget.py", self.c.read("spec/budget.py").replace('"steady_error_within_percent": 15.0,', '"steady_error_within_percent": 40.0,'))
+        subprocess.check_call([sys.executable, "-I", self.c.path("spec/budget.py")], stdout=subprocess.DEVNULL, cwd=self.c.root)
+        self.fails_with("parcel M's pass lines in spec/targets.json are not the ones its gate was registered with")
+
+    def test_a_registered_parcel_with_no_hash_of_its_pass_lines(self):
+        reg = self.c.json("gates/parcels.json")
+        del reg["registered"][0]["pass_lines_sha256"]
+        self.c.put_json("gates/parcels.json", reg)
+        self.fails_with("parcel M's pass lines in spec/targets.json are not the ones its gate was registered with")
+
+    def test_a_kept_run_that_matches(self):
+        out = self.fake_gate(["FAIL  x 1.25", "        9 failed; 3 million UI simulated in 12 s"],
+                             ["FAIL  x 1.25", "        9 failed; 3 million UI simulated in 99 s"])
+        self.assertIn("control 'the one under test': not passed, as it must", out)
+        self.assertIn("the kept run tests/fake_kept.txt is what the gate prints now", out)
+
+    def test_a_kept_run_with_another_figure(self):
+        out = self.fake_gate(["FAIL  x 1.25", "        9 failed"], ["FAIL  x 1.26", "        9 failed"])
+        self.assertIn("the kept run tests/fake_kept.txt is not what the gate prints now (first difference at line 1)", out)
+
+    def test_a_kept_run_with_a_line_more(self):
+        out = self.fake_gate(["FAIL  x 1.25"], ["FAIL  x 1.25", "FAIL  y 2"])
+        self.assertIn("the kept run tests/fake_kept.txt is not what the gate prints now", out)
+
+    def test_a_control_with_no_kept_run(self):
+        out = self.fake_gate(["FAIL  x 1.25"], None)
+        self.assertIn("control 'the one under test': there is no kept run (tests/fake_kept.txt)", out)
 
     def test_a_registered_gate_must_have_both_kinds_of_control(self):
         self.control_copy(["model/gate/absent.py"], "fail")

@@ -7,39 +7,205 @@
 
 The image is named by digest in env/kits.json and nowhere else. If Docker does not have that digest, this
 stops and says so; it never pulls.
+
+On another machine. With OPENPHY_ENV_HOST=NAME in the environment (or --host NAME as the first argument) the
+same thing happens on the machine ssh calls NAME, which must have Docker with the pinned image, Python 3 and
+key-based ssh: this tree is copied there as it stands (not .git, not .ledger, not build/), this same script is
+run there, and every file the command wrote or changed comes back into this tree (build/ included), in one ssh
+call. Nothing is left there. The command's output and exit code are the remote command's. Two things to know: the
+command starts there with an empty build/, so a file it needs from an earlier command must be made in the same
+call; and a file the command deleted does not come back as a deletion. What comes back is carried in memory, so
+it is for results and logs, not for waveform dumps of hundreds of megabytes.
+OPENPHY_ENV_SSH, if set, is the ssh command to use, as a JSON list (the default is ssh with no password prompt).
 """
+import base64
+import hashlib
 import io
 import json
 import os
 import subprocess
 import sys
+import tarfile
+import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LEFT_OUT = (".git", ".ledger", "__pycache__")      # never copied to another machine
+SCRATCH = "build"                                  # at the root: not sent (it only grows), but what is written there comes back
+ARGV_FILE = ".env-run-argv.json"                   # the command, carried inside the copy so no shell has to quote it
+REMOTE_DIR = "openphy-remote"                      # under the home directory of the other machine
+SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=30"]
+UNREACHED = 4                                      # exit code when the other machine could not be used
+OPENMP_THREADS = 1                                 # threads one program may make by OpenMP inside the image. ngspice
+                                                   # takes about seven cores a run if left alone and ignores
+                                                   # OMP_NUM_THREADS; this limit it obeys, and its results are the same.
 
 
-def main(argv):
+def docker(inner):
+    """Run inner (a list) in the image, here. Returns the exit code."""
     with io.open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
         image = json.load(f)["image"]
     ref = "%s@%s" % (image["name"], image["digest"])
-    if argv and argv[0] == "--check":
-        inner = ["python3", "env/inside.py", "check"]
-    elif argv and argv[0] == "--write-manifests":
-        inner = ["python3", "env/inside.py", "write"]
-    elif argv and argv[0] == "--":
-        inner = argv[1:]
-    else:
-        print(__doc__)
-        return 2
     have = subprocess.run(["docker", "image", "inspect", ref], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if have.returncode:
         print("env/run: Docker does not have %s. Pulling it is the owner's call; this script never pulls." % ref)
         return 3
     env = dict(os.environ, MSYS_NO_PATHCONV="1")
     cmd = ["docker", "run", "--rm", "--network", "none",
-           "-e", "IIC_OSIC_TOOLS_QUIET=1",
+           "-e", "IIC_OSIC_TOOLS_QUIET=1", "-e", "OPENPHY_IN_IMAGE=1", "-e", "OMP_THREAD_LIMIT=%d" % OPENMP_THREADS,
            "-v", "%s:%s" % (ROOT, image["mount"]), "-w", image["mount"],
            "--entrypoint", "/bin/bash", ref, "-lc", 'exec "$@"', "env-run"] + inner
+    sys.stdout.flush()
     return subprocess.call(cmd, env=env)
+
+
+def inner_of(argv):
+    if argv and argv[0] == "--check":
+        return ["python3", "env/inside.py", "check"]
+    if argv and argv[0] == "--write-manifests":
+        return ["python3", "env/inside.py", "write"]
+    if argv and argv[0] == "--":
+        return argv[1:]
+    return None
+
+
+# ------------------------------------------------------------------ on another machine
+
+def tree_members(root, scratch=True):
+    """Every file of the tree, as (path on disk, name in the copy), sorted. Without scratch, build/ is left out."""
+    out = []
+    for base, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in LEFT_OUT and (scratch or base != root or d != SCRATCH))
+        for name in sorted(files):
+            if name in LEFT_OUT or name == ARGV_FILE or name.endswith(".pyc"):
+                continue
+            full = os.path.join(base, name)
+            out.append((full, os.path.relpath(full, root).replace(os.sep, "/")))
+    return out
+
+
+def pack_tree(root, argv, fileobj):
+    """Write the tree and the command into a tar stream."""
+    with tarfile.open(fileobj=fileobj, mode="w") as tar:
+        for full, name in tree_members(root, scratch=False):
+            tar.add(full, arcname=name, recursive=False)
+        data = json.dumps(argv).encode("utf-8")
+        info = tarfile.TarInfo(ARGV_FILE)
+        info.size = len(data)
+        info.mtime = 0
+        tar.addfile(info, io.BytesIO(data))
+
+
+def snapshot(root):
+    """Size and modification time of every file, for telling afterwards what a command wrote."""
+    return dict((name, (os.path.getsize(full), os.stat(full).st_mtime_ns)) for full, name in tree_members(root))
+
+
+def pack_changes(root, before, fileobj):
+    """A tar of every file that is new or whose size or time differs from the snapshot."""
+    with tarfile.open(fileobj=fileobj, mode="w") as tar:
+        for full, name in tree_members(root):
+            if before.get(name) != (os.path.getsize(full), os.stat(full).st_mtime_ns):
+                tar.add(full, arcname=name, recursive=False)
+
+
+def unpack(fileobj, root):
+    """Unpack a tar stream into root, refusing a member that would land outside it."""
+    with tarfile.open(fileobj=fileobj, mode="r|") as tar:
+        for member in tar:
+            target = os.path.normpath(os.path.join(root, member.name))
+            if not member.isfile() or os.path.isabs(member.name) or not (target + os.sep).startswith(os.path.normpath(root) + os.sep):
+                raise SystemExit("env/run: refused '%s' from the other machine: not a plain file inside the tree" % member.name)
+            tar.extract(member, root, set_attrs=True, filter="data")
+
+
+def remote_side(mark):
+    """What the copy does on the other machine: run the command it carries, then send back what the command wrote.
+
+    The command's output goes straight out. After it, on a line of its own, comes the mark this run was given,
+    then the exit code, then the files the command wrote as a tar in base64. The exit code travels in the
+    stream because a remote shell may flatten it to 0 or 1."""
+    with io.open(os.path.join(ROOT, ARGV_FILE), encoding="utf-8") as f:
+        argv = json.load(f)
+    os.remove(os.path.join(ROOT, ARGV_FILE))        # the command then sees the tree and nothing else
+    before = snapshot(ROOT)
+    inner = inner_of(argv)
+    code = 2 if inner is None else docker(inner)
+    packed = io.BytesIO()
+    pack_changes(ROOT, before, packed)
+    sys.stdout.flush()                 # anything this script itself printed goes out before the mark
+    out = sys.stdout.buffer
+    out.write(b"\n" + mark.encode("ascii") + b"\n" + str(code).encode("ascii") + b"\n" + base64.b64encode(packed.getvalue()) + b"\n")
+    out.flush()
+    return code
+
+
+PY_THERE = ("import sys,tarfile,subprocess,shutil;d='%s';"
+            "tarfile.open(fileobj=sys.stdin.buffer,mode='r|').extractall(d,filter='data');"
+            "c=subprocess.call([sys.executable,'-I',d+'/env/run','--remote-side','%s']);"
+            "shutil.rmtree(d,ignore_errors=True);sys.exit(c)")
+
+
+def on_host(host, argv):
+    """Copy the tree to the host, run this script there, bring back what the command wrote: one ssh call.
+    Returns the command's exit code, or UNREACHED."""
+    if inner_of(argv) is None:
+        print(__doc__)
+        return 2
+    key = "%s-%d-%d" % (hashlib.sha256(ROOT.encode("utf-8")).hexdigest()[:10], os.getpid(), int(time.time() * 1000) % 10 ** 10)
+    mark = "==env-run-%s==" % hashlib.sha256((key + repr(time.time())).encode("utf-8")).hexdigest()[:32]
+    there = "%s/%s" % (REMOTE_DIR, key)
+    sys.stdout.flush()
+    out = sys.stdout.buffer
+    with tempfile.TemporaryFile() as up:
+        pack_tree(ROOT, argv, up)
+        up.seek(0)
+        ssh = json.loads(os.environ["OPENPHY_ENV_SSH"]) if os.environ.get("OPENPHY_ENV_SSH") else SSH
+        proc = subprocess.Popen(ssh + [host, 'python -I -c "%s"' % (PY_THERE % (there, mark))], stdin=up, stdout=subprocess.PIPE)
+        owed = b""                    # a line end held back: the one before the mark is the copy's, not the command's
+        tail = None
+        for line in proc.stdout:
+            if line.rstrip(b"\r\n") == mark.encode("ascii"):
+                tail = proc.stdout.read()
+                break
+            body = line.rstrip(b"\n")
+            out.write(owed + body)
+            out.flush()
+            owed = line[len(body):]
+        proc.wait()
+    if tail is None:
+        out.write(owed)
+        out.flush()
+        sys.stdout.write("env/run: '%s' could not be used (ssh exit %d): the run did not finish there, so there is no result.\n" % (host, proc.returncode))
+        return UNREACHED
+    lines = tail.split(b"\n")
+    if len(lines) < 2 or not lines[0].strip().isdigit():
+        sys.stdout.write("env/run: what came back from '%s' after the run is not a result; nothing was brought back.\n" % host)
+        return UNREACHED
+    try:
+        files = base64.b64decode(lines[1].strip(), validate=True)
+    except ValueError:
+        sys.stdout.write("env/run: the files sent back from '%s' are damaged; nothing was brought back.\n" % host)
+        return UNREACHED
+    unpack(io.BytesIO(files), ROOT)
+    out.write(b"\n".join(lines[2:]))          # anything the other machine said after its result
+    out.flush()
+    return int(lines[0].strip())
+
+
+def main(argv):
+    if len(argv) == 2 and argv[0] == "--remote-side":
+        return remote_side(argv[1])
+    host = os.environ.get("OPENPHY_ENV_HOST", "")
+    if len(argv) >= 2 and argv[0] == "--host":
+        host, argv = argv[1], argv[2:]
+    if host and host != "local":
+        return on_host(host, argv)
+    inner = inner_of(argv)
+    if inner is None:
+        print(__doc__)
+        return 2
+    return docker(inner)
 
 
 if __name__ == "__main__":

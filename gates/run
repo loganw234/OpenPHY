@@ -21,6 +21,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -130,6 +131,12 @@ def gate_hash(rel_dir):
     return h.hexdigest()
 
 
+def pass_lines_hash(parcel_id):
+    """A hash of one parcel's pass lines as spec/targets.json holds them."""
+    lines = read_json("spec/targets.json")["pass_lines"].get(parcel_id)
+    return hashlib.sha256(json.dumps(lines, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 def check_line_endings(files, as_fetched):
     """Every text file is LF. A file is text unless its type is a known binary one or it holds a NUL byte."""
     bad = checked = 0
@@ -151,15 +158,44 @@ def check_line_endings(files, as_fetched):
         ok("line endings: %d text files, all LF" % checked)
 
 
-def check_as_fetched(files, directories):
-    """Files fetched from others are kept byte for byte: each is in its directory's MANIFEST.json with its hash, and nothing else is there."""
+AS_FETCHED_ALWAYS = ("third_party/",)      # held as fetched whenever the tree has it, whatever the registry lists
+
+
+def files_on_disk(directory):
+    """Every file under a directory, whatever .gitignore says of its name: a fetched file is held under any name."""
+    found = []
+    for base, dirs, names in os.walk(os.path.join(ROOT, directory)):
+        dirs.sort()
+        for name in sorted(names):
+            found.append(os.path.relpath(os.path.join(base, name), ROOT).replace(os.sep, "/"))
+    return found
+
+
+def manifest_hash(directory):
+    with open(os.path.join(ROOT, directory, "MANIFEST.json"), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def check_as_fetched(directories, manifests):
+    """Files fetched from others are kept byte for byte: each is in its directory's MANIFEST.json with its hash,
+    nothing else is there, and the manifest is the one the registry was written with."""
     bad = count = 0
+    for d in AS_FETCHED_ALWAYS:
+        if os.path.isdir(os.path.join(ROOT, d)) and d not in directories:
+            fail("as fetched: the tree has %s and gates/parcels.json does not list it in as_fetched_directories; "
+                 "files fetched from others are always held" % d)
+            bad += 1
     for d in directories:
+        got = manifest_hash(d)
+        if manifests.get(d) != got:
+            fail("as fetched: %sMANIFEST.json is not the manifest gates/parcels.json was written with (now %s); "
+                 "what was fetched changes only by a seam commit that also changes gates/parcels.json" % (d, got))
+            bad += 1
         listed = {}
         for src in read_json(d + "MANIFEST.json")["sources"]:
             for f in src["files"]:
                 listed[f["path"]] = f
-        present = [rel for rel in files if rel.startswith(d) and rel != d + "MANIFEST.json"]
+        present = [rel for rel in files_on_disk(d) if rel != d + "MANIFEST.json"]
         for rel in present:
             if rel not in listed:
                 fail("as fetched: %s is not in %sMANIFEST.json; a fetched file is listed with its source and hash" % (rel, d))
@@ -268,6 +304,17 @@ def check_interface():
         if widths != sorted(spec["word_widths_bits"]):
             fail("docs/interface.md gives the word widths as %s; spec/interface.json has %s" % (widths, sorted(spec["word_widths_bits"])))
             bad += 1
+    first = spec.get("bit_order", {}).get("first_on_the_line")
+    said = re.findall(r"Bit (\d+) of a word is the first bit on the line", doc)
+    if isinstance(first, bool) or not isinstance(first, int):
+        fail("spec/interface.json: bit_order.first_on_the_line must say which bit of a word is first on the line, as a whole number")
+        bad += 1
+    elif len(said) != 1:
+        fail("docs/interface.md must say once, in these words, 'Bit N of a word is the first bit on the line'; it says it %d times" % len(said))
+        bad += 1
+    elif int(said[0]) != first:
+        fail("docs/interface.md says bit %s of a word is first on the line; spec/interface.json says bit %d" % (said[0], first))
+        bad += 1
     rows = re.findall(r"^\| `([a-z_]+)` \|", doc, flags=re.M)
     ids = [s["id"] for s in spec["services"]]
     if len(ids) != len(set(ids)):
@@ -281,7 +328,7 @@ def check_interface():
         fail("docs/interface.md's table names a service '%s' that spec/interface.json does not have" % name)
         bad += 1
     if not bad:
-        ok("docs/interface.md and spec/interface.json agree on the word widths and on the table of services")
+        ok("docs/interface.md and spec/interface.json agree on the word widths, on which bit is first on the line and on the table of services")
 
 
 def under(rel, directory):
@@ -328,6 +375,11 @@ def check_registry(files, rates):
         if now != p["gate_sha256"]:
             fail("registry: parcel %s's gate has changed (now %s); a gate changes only by a seam commit "
                  "that also changes gates/parcels.json" % (p["id"], now))
+            bad += 1
+        lines_now = pass_lines_hash(p["id"])
+        if lines_now != p.get("pass_lines_sha256"):
+            fail("registry: parcel %s's pass lines in spec/targets.json are not the ones its gate was registered with "
+                 "(now %s); a pass line changes only by a seam commit that also changes gates/parcels.json" % (p["id"], lines_now))
             bad += 1
         for key in ("passed", "not_passed"):
             if not p.get("verdicts", {}).get(key):
@@ -434,11 +486,59 @@ def steady(text):
     return out
 
 
+ENVIRONMENT = {}
+IN_IMAGE = os.environ.get("OPENPHY_IN_IMAGE") == "1"      # env/run sets it for a command it runs inside the image
+
+
+def environment_as_pinned():
+    """Before the first gate that needs the image: is the environment the pinned one? Asked once a run."""
+    if "ok" not in ENVIRONMENT:
+        # Inside the image there is no Docker to ask: the same check (env/inside.py) is run directly.
+        check = [os.path.join(ROOT, "env", "inside.py"), "check"] if IN_IMAGE else [os.path.join(ROOT, "env", "run"), "--check"]
+        how = "env/inside.py check, run inside the image" if IN_IMAGE else "env/run --check"
+        proc = subprocess.run(PY + check, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        text = proc.stdout.decode("utf-8", "replace")
+        lines = [l for l in text.replace("\r\n", "\n").splitlines() if l.strip()]
+        ENVIRONMENT["ok"] = proc.returncode == 0 and bool(lines) and lines[-1].strip() == "ENVIRONMENT: as pinned"
+        if ENVIRONMENT["ok"]:
+            for l in lines:
+                if l.startswith(("image", "tool")):
+                    print("        " + l)
+            ok("environment: as pinned (%s)" % how)
+        else:
+            sys.stdout.write(text if text.endswith("\n") or not text else text + "\n")
+            fail("environment: not as pinned, or it could not be reached (%s); no gate that needs the image was run" % how)
+        sys.stdout.flush()
+    return ENVIRONMENT["ok"]
+
+
+def clear_bytecode():
+    """Remove every compiled Python file in the tree. A gate, its stubs and the work it judges are run from
+    source: a compiled file is outside every hash, and Python would run one in place of the source beside it."""
+    removed = 0
+    for base, dirs, names in os.walk(ROOT):
+        if ".git" in dirs:
+            dirs.remove(".git")
+        if "__pycache__" in dirs:
+            dirs.remove("__pycache__")
+            shutil.rmtree(os.path.join(base, "__pycache__"))
+            removed += 1
+        for name in names:
+            if name.endswith((".pyc", ".pyo")):
+                os.remove(os.path.join(base, name))
+                removed += 1
+    return removed
+
+
 def run_one(parcel, command):
     """Run a gate. Returns (verdict, output): 'passed', 'not passed', or None if it reached no verdict."""
-    cmd = PY + [os.path.join(ROOT, command[0])] + command[1:]
+    clear_bytecode()
+    cmd = PY + ["-B", os.path.join(ROOT, command[0])] + command[1:]
     if parcel.get("in_image"):
-        cmd = PY + [os.path.join(ROOT, "env", "run"), "--", "python3", "-I"] + command
+        if not environment_as_pinned():
+            return None, ""
+        if not IN_IMAGE:
+            cmd = PY + [os.path.join(ROOT, "env", "run"), "--", "python3", "-I", "-B"] + command
     proc = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     text = proc.stdout.decode("utf-8", "replace")
     sys.stdout.write(text if text.endswith("\n") or not text else text + "\n")
@@ -501,13 +601,16 @@ def main(argv):
     if "--hash" in argv:
         for p in read_json("gates/parcels.json")["registered"]:
             print(p["id"], gate_hash(p["gate"].rstrip("/")))
+            print(p["id"], "pass_lines", pass_lines_hash(p["id"]))
+        for d in read_json("gates/parcels.json").get("as_fetched_directories", []):
+            print("as_fetched", d, manifest_hash(d))
         return 0
     print("python %s" % sys.version.split()[0])
     sys.stdout.flush()
     files = tree_files()
     reg0 = guard("gates/parcels.json", read_json, "gates/parcels.json") or {}
     guard("line endings", check_line_endings, files, reg0.get("as_fetched_directories", []))
-    guard("as fetched", check_as_fetched, files, reg0.get("as_fetched_directories", []))
+    guard("as fetched", check_as_fetched, reg0.get("as_fetched_directories", []), reg0.get("as_fetched_manifest_sha256", {}))
     rates = guard("spec/rates.json", check_rates)
     guard("spec/targets.json", check_targets)
     guard("standings", check_standings)
