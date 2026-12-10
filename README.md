@@ -34,7 +34,17 @@ under no owner, if a text file has a carriage return in it, if
 an owning file is not what its script writes or uses a standing word outside `spec/standings.json`, or if a
 registered parcel's gate does not pass. `python -I gates/run --controls` also runs each gate against its
 stubs: those that must fail and one that must pass. A control counts only if the gate reached its verdict,
-and its output must be the run kept beside the gate. Before any gate runs, every compiled Python file in the
+and its output must be the run kept beside the gate. `--controls=M,X` runs the controls of the named gates
+only (ids as in `gates/parcels.json`; an id that is no registered parcel is refused before anything runs). A
+run that leaves out any registered gate's controls is a part run: it gives no pass (exit code 3 if nothing
+failed), and a line beginning `PART RUN:` says whose controls were run and whose were not. `--jobs N` runs the
+controls of up to N gates at the same time (one gate's controls still one after another); each gate's output
+is held and printed whole, in the registry's order, the same lines a run with `--jobs 1` (the default) prints.
+The tree is cleared of compiled files once before they start, and the environment check is asked once, before
+them. Gates whose controls run at the same time must not write the same files: read from their code on
+2026-12-10, gate M writes nothing in the tree, gate A writes under `build/gate-A/` and `build/sim/gateA_*`, and
+gate X under `build/gateX/`. A gate registered later is to be read for the same before it is run with others.
+Before any gate runs, every compiled Python file in the
 tree is removed, so a gate, its stubs and the work it judges are run from source. `python -I gates/run --hash`
 prints each gate's hash, the hash of its pass lines and the hash of each manifest of fetched files, which the
 lead enters in the registry when one changes.

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The one command.  python -I gates/run [--controls] [--hash] [--no-tests] [--gate-tests]
+                    python -I gates/run --controls=ID[,ID...] [--jobs N] [--no-tests] [--gate-tests]
 
 It checks the tree against the registry and the owning files, runs the lead's
 own tests and each registered gate's own tests, and runs the gate of every
@@ -15,6 +16,18 @@ Every failure is printed by name; the exit code is 0 only if nothing failed.
                pass: exit code 3.
   --gate-tests with --no-tests: run the gates' own tests all the same (still
                no pass). Without --no-tests they are run anyway.
+  --controls=ID[,ID...]
+               run the controls of the named gates only (ids as in
+               gates/parcels.json; an id that is no registered parcel is
+               refused before anything runs). A run that leaves out any
+               registered gate's controls is a part run: it gives no pass
+               (exit code 3 if nothing failed), and a line of its own says
+               which gates' controls were run and which were not.
+  --jobs N     run the controls of up to N gates at the same time (default 1).
+               The controls of one gate still run one after another; each
+               gate's output is held and printed whole, in the registry's
+               order, the same lines a run with --jobs 1 prints. The gate of
+               each parcel whose work exists still runs alone, after them.
 
 It needs Python 3 with numpy. It uses git to list the tree when the tree is a
 git checkout, and walks the directories with .gitignore's rules when it is not.
@@ -28,6 +41,8 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -50,31 +65,77 @@ def shown(line):
     return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in line)
 
 
+class Held(object):
+    """What one gate's controls printed, and the failures and notes they gave, held while other gates' controls
+    run at the same time (--jobs), to be printed whole and in the registry's order. An exception the work raised
+    is held too, and raised again where a run with --jobs 1 would have raised it."""
+
+    def __init__(self):
+        self.parts, self.fails, self.notes, self.error = [], [], [], None
+
+    def replay(self):
+        FAILS.extend(self.fails)
+        NOTES.extend(self.notes)
+        sys.stdout.write("".join(self.parts))
+        sys.stdout.flush()
+        if self.error is not None:
+            raise self.error
+
+
+HOLDING = threading.local()      # .held: the Held this thread prints into; unset: it prints to the output
+
+
+def held():
+    return getattr(HOLDING, "held", None)
+
+
+def write(text):
+    h = held()
+    if h is None:
+        sys.stdout.write(text)
+        sys.stdout.flush()
+    else:
+        h.parts.append(text)
+
+
+def held_run(fn, *args):
+    """Run fn with everything it prints, fails and notes held. Returns the Held."""
+    h = Held()
+    HOLDING.held = h
+    try:
+        fn(*args)
+    except Exception as exc:
+        h.error = exc
+    finally:
+        HOLDING.held = None
+    return h
+
+
 def pass_on(text):
     """Print another program's output (a gate's, the environment check's) line by line, each line shown as above.
     Only a line feed ends a line here."""
     if text:
         body = text.replace("\r\n", "\n")
         body = body[:-1] if body.endswith("\n") else body
-        sys.stdout.write("".join(shown(l) + "\n" for l in body.split("\n")))
-    sys.stdout.flush()
+        write("".join(shown(l) + "\n" for l in body.split("\n")))
+    else:
+        write("")
 
 
 def fail(msg):
-    FAILS.append(msg)
-    print("FAIL  " + shown(msg))
-    sys.stdout.flush()
+    h = held()
+    (FAILS if h is None else h.fails).append(msg)
+    write("FAIL  " + shown(msg) + "\n")
 
 
 def ok(msg):
-    print("ok    " + shown(msg))
-    sys.stdout.flush()
+    write("ok    " + shown(msg) + "\n")
 
 
 def note(msg):
-    NOTES.append(msg)
-    print("note  " + shown(msg))
-    sys.stdout.flush()
+    h = held()
+    (NOTES if h is None else h.notes).append(msg)
+    write("note  " + shown(msg) + "\n")
 
 
 def read_json(rel):
@@ -574,11 +635,19 @@ def steady(text):
 
 
 ENVIRONMENT = {}
+ENVIRONMENT_LOCK = threading.Lock()
 IN_IMAGE = os.environ.get("OPENPHY_IN_IMAGE") == "1"      # env/run sets it for a command it runs inside the image
 
 
 def environment_as_pinned():
-    """Before the first gate that needs the image: is the environment the pinned one? Asked once a run."""
+    """Before the first gate that needs the image: is the environment the pinned one? Asked once a run. (With
+    --jobs, at_once asks it before any gate's controls start, so no two threads ask it; the lock is a second
+    guard.)"""
+    with ENVIRONMENT_LOCK:
+        return ask_environment()
+
+
+def ask_environment():
     if "ok" not in ENVIRONMENT:
         # Inside the image there is no Docker to ask: the same check (env/inside.py) is run directly.
         check = [os.path.join(ROOT, "env", "inside.py"), "check"] if IN_IMAGE else [os.path.join(ROOT, "env", "run"), "--check"]
@@ -590,13 +659,22 @@ def environment_as_pinned():
         if ENVIRONMENT["ok"]:
             for l in lines:
                 if l.startswith(("image", "tool")):
-                    print("        " + shown(l))
+                    write("        " + shown(l) + "\n")
             ok("environment: as pinned (%s)" % how)
         else:
             pass_on(text)
             fail("environment: not as pinned, or it could not be reached (%s); no gate that needs the image was run" % how)
-        sys.stdout.flush()
     return ENVIRONMENT["ok"]
+
+
+PENDING = []        # with --jobs: what asking the environment printed, held until the place a run with --jobs 1 prints it
+
+
+def print_pending():
+    """Print the environment check's held output, if it is still held. Called (in the main thread only) just
+    before the first thing that needs the image is printed or run, which is where a run with --jobs 1 asks."""
+    while PENDING:
+        PENDING.pop(0).replay()
 
 
 def clear_bytecode():
@@ -617,11 +695,16 @@ def clear_bytecode():
     return removed
 
 
-def run_one(parcel, command):
-    """Run a gate. Returns (verdict, output): 'passed', 'not passed', or None if it reached no verdict."""
-    clear_bytecode()
+def run_one(parcel, command, clear=True):
+    """Run a gate. Returns (verdict, output): 'passed', 'not passed', or None if it reached no verdict.
+    clear=False only while other gates' controls run at the same time (at_once): the tree was cleared of
+    compiled files before they all started, and is not cleared under a run that is going on."""
+    if clear:
+        clear_bytecode()
     cmd = PY + ["-B", os.path.join(ROOT, command[0])] + command[1:]
     if parcel.get("in_image"):
+        if held() is None:
+            print_pending()
         if not environment_as_pinned():
             return None, ""
         if not IN_IMAGE:
@@ -639,34 +722,70 @@ def run_one(parcel, command):
     return None, text
 
 
-def run_gates(reg, controls):
-    for p in reg["registered"]:
-        if not os.path.isdir(os.path.join(ROOT, p["gate"])) or not p.get("verdicts"):
+def control_set(p, clear=True):
+    """One gate's controls, one after another."""
+    for c in p.get("controls", []):
+        verdict, text = run_one(p, c["command"], clear)
+        want = "passed" if c["must"] == "pass" else "not passed"
+        if verdict is None:
+            fail("gate %s, control '%s': the gate reached no verdict (it stopped or crashed), so the control shows nothing"
+                 % (p["id"], c["name"]))
             continue
-        if controls:
-            for c in p.get("controls", []):
-                verdict, text = run_one(p, c["command"])
-                want = "passed" if c["must"] == "pass" else "not passed"
-                if verdict is None:
-                    fail("gate %s, control '%s': the gate reached no verdict (it stopped or crashed), so the control shows nothing"
-                         % (p["id"], c["name"]))
-                    continue
-                if verdict != want:
-                    fail("gate %s, control '%s': it must %s and it did not" % (p["id"], c["name"], c["must"]))
-                    continue
-                ok("gate %s, control '%s': %s, as it must" % (p["id"], c["name"], verdict))
-                kept = c.get("kept")
-                if not kept or not os.path.isfile(os.path.join(ROOT, kept)):
-                    fail("gate %s, control '%s': there is no kept run (%s)" % (p["id"], c["name"], kept))
-                    continue
-                with io.open(os.path.join(ROOT, kept), encoding="utf-8") as f:
-                    old, new = steady(f.read()), steady(text)
-                if old != new:
-                    at = next((i for i, (a, b) in enumerate(zip(old, new)) if a != b), min(len(old), len(new)))
-                    fail("gate %s, control '%s': the kept run %s is not what the gate prints now (first difference at line %d)"
-                         % (p["id"], c["name"], kept, at + 1))
-                else:
-                    ok("gate %s, control '%s': the kept run %s is what the gate prints now" % (p["id"], c["name"], kept))
+        if verdict != want:
+            fail("gate %s, control '%s': it must %s and it did not" % (p["id"], c["name"], c["must"]))
+            continue
+        ok("gate %s, control '%s': %s, as it must" % (p["id"], c["name"], verdict))
+        kept = c.get("kept")
+        if not kept or not os.path.isfile(os.path.join(ROOT, kept)):
+            fail("gate %s, control '%s': there is no kept run (%s)" % (p["id"], c["name"], kept))
+            continue
+        with io.open(os.path.join(ROOT, kept), encoding="utf-8") as f:
+            old, new = steady(f.read()), steady(text)
+        if old != new:
+            at = next((i for i, (a, b) in enumerate(zip(old, new)) if a != b), min(len(old), len(new)))
+            fail("gate %s, control '%s': the kept run %s is not what the gate prints now (first difference at line %d)"
+                 % (p["id"], c["name"], kept, at + 1))
+        else:
+            ok("gate %s, control '%s': the kept run %s is what the gate prints now" % (p["id"], c["name"], kept))
+
+
+def at_once(chosen, jobs):
+    """The control sets of the chosen gates, up to jobs of them at the same time, each in a thread of its own
+    whose output is held (each control is a process of its own; the threads only wait for them). Returns
+    {id: Held}. What is shared by the whole process is settled before any of them starts:
+      - compiled Python files: the tree is cleared once, here; no run clears it while another gate's run is going
+        on (it would delete what that run may be reading, and a removal that raced with one could fail).
+      - the environment check: asked here, once, its output held and printed where a run with --jobs 1 prints it.
+      - failures and notes: held with the output and added in the registry's order (Held.replay).
+    Two gates' controls could still meet in the tree itself, in files both write; the README says what each
+    registered gate writes (read from their code: none of them writes where another does)."""
+    clear_bytecode()
+    if "ok" not in ENVIRONMENT and any(p.get("in_image") and p.get("controls") for p in chosen):
+        PENDING.append(held_run(environment_as_pinned))
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        running = [(p["id"], pool.submit(held_run, control_set, p, False)) for p in chosen]
+    return dict((i, f.result()) for i, f in running)
+
+
+CONTROLS_RUN = []       # the ids of the gates whose controls were run, in the order they were printed
+
+
+def run_gates(reg, selected, jobs=1):
+    """selected: None (no controls), ALL, or a set of ids. With jobs above 1 the chosen gates' control sets run
+    at the same time (at_once) and are printed here in the registry's order, each where a run with --jobs 1
+    prints it; the gate of each parcel whose work exists still runs alone, in that same order."""
+    gates = [p for p in reg["registered"] if os.path.isdir(os.path.join(ROOT, p["gate"])) and p.get("verdicts")]
+    chosen = [p for p in gates if selected is ALL or (selected is not None and p["id"] in selected)]
+    ahead = at_once(chosen, jobs) if jobs > 1 and len(chosen) > 1 else {}
+    for p in gates:
+        if p in chosen:
+            if p["id"] in ahead:
+                if p.get("in_image") and p.get("controls"):
+                    print_pending()
+                ahead[p["id"]].replay()
+            else:
+                control_set(p)
+            CONTROLS_RUN.append(p["id"])      # only once the whole set has run (an exception above stops the walk)
         if not os.path.isfile(os.path.join(ROOT, p["work"])):
             note("gate %s not run: the parcel's work (%s) does not exist yet" % (p["id"], p["work"]))
             continue
@@ -692,12 +811,98 @@ def keep_out():
             raise SystemExit("gates/run could not close its own process to others (prctl failed, errno %d)" % ctypes.get_errno())
 
 
+ALL = "all"        # --controls alone: every registered gate's controls
+
+
+class Usage(Exception):
+    """An argument this command does not know: the help is printed."""
+
+
+class Refused(Exception):
+    """An option given in a way this command will not run with; it says why, and nothing is run."""
+
+
+def options(argv):
+    """(the plain flags, the selection of controls as written or None, the number of jobs or None)."""
+    flags, selection, jobs = [], None, None
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("--hash", "--no-tests", "--gate-tests"):
+            flags.append(a)
+        elif a == "--controls" or a.startswith("--controls="):
+            given = ALL if a == "--controls" else a[len("--controls="):]
+            if selection is not None and (given is not ALL or selection is not ALL):
+                raise Refused("--controls is given more than once; give it once, with every gate whose controls are "
+                              "to run, the ids separated by commas")
+            selection = given
+        elif a == "--jobs" or a.startswith("--jobs="):
+            if jobs is not None:
+                raise Refused("--jobs is given more than once")
+            if a == "--jobs":
+                i += 1
+                value = argv[i] if i < len(argv) else ""
+            else:
+                value = a[len("--jobs="):]
+            if not re.match(r"^[1-9][0-9]{0,3}$", value):
+                raise Refused("--jobs '%s': it takes a whole number of 1 or more, the number of gates whose controls run "
+                              "at the same time" % value)
+            jobs = int(value)
+        else:
+            raise Usage(a)
+        i += 1
+    return flags, selection, jobs
+
+
+def selected_ids(selection):
+    """The gates a --controls=ID[,ID...] names, checked against gates/parcels.json before anything runs:
+    ALL for --controls alone, a set of ids, or None. A name that is no registered parcel is refused by name."""
+    if selection is None or selection is ALL:
+        return selection
+    ids = selection.split(",")
+    if any(not i for i in ids):
+        raise Refused("--controls=%s: an id is empty; the ids are written as in gates/parcels.json, separated by "
+                      "commas" % selection)
+    try:
+        registered = [p["id"] for p in read_json("gates/parcels.json")["registered"]]
+    except Named as exc:
+        raise Refused("--controls=%s could not be checked against the registry: %s" % (selection, exc))
+    except (KeyError, TypeError, AttributeError, IndexError, ValueError) as exc:
+        raise Refused("--controls=%s could not be checked against the registry: gates/parcels.json has an entry "
+                      "missing or of the wrong shape (%s: %s)" % (selection, type(exc).__name__, exc))
+    unknown = [i for i in ids if i not in registered]
+    if unknown:
+        raise Refused("--controls=%s: %s %s no registered parcel (the registered parcels are %s)"
+                      % (selection, ", ".join(unknown), "is" if len(unknown) == 1 else "are", ", ".join(registered)))
+    REGISTERED[:] = registered
+    return set(ids)
+
+
+REGISTERED = []     # with a selection: the registered parcels' ids, as read when the selection was checked
+
+
+def gates_named(ids):
+    if not ids:
+        return "no gate"
+    return ("gate " if len(ids) == 1 else "gates ") + ", ".join(ids)
+
+
 def main(argv):
-    for a in argv:
-        if a not in ("--controls", "--hash", "--no-tests", "--gate-tests"):
-            print(__doc__)
-            return 2
+    try:
+        flags, selection, jobs = options(argv)
+    except Usage:
+        print(__doc__)
+        return 2
+    except Refused as exc:
+        print("gates/run refused: %s; nothing was run" % shown(str(exc)))
+        return 2
     keep_out()
+    try:
+        selected = selected_ids(selection)
+    except Refused as exc:
+        print("gates/run refused: %s; nothing was run" % shown(str(exc)))
+        return 2
+    argv = flags          # what follows reads the plain flags from here; the selection and the jobs are above
     if "--hash" in argv:
         for p in read_json("gates/parcels.json")["registered"]:
             print(p["id"], gate_hash(p["gate"].rstrip("/")))
@@ -724,16 +929,31 @@ def main(argv):
     if reg is not None and ("--no-tests" not in argv or "--gate-tests" in argv):
         guard("the gates' own tests", run_gate_tests, reg)
     if reg is not None:
-        guard("gates", run_gates, reg, "--controls" in argv)
+        guard("gates", run_gates, reg, selected, jobs or 1)
     env = guard("env/kits.json", read_json, "env/kits.json")
     if env is not None and not env.get("image", {}).get("digest"):
         note("the tool image is not pinned yet (P0b); no gate that needs a simulator has been run")
+    # A selection of gates' controls is a part run whenever any registered gate's controls were not run, for
+    # whatever reason (not named, or not reached): such a run gives no pass, whatever else it shows.
+    not_run = []
+    if isinstance(selected, set):
+        not_run = [i for i in REGISTERED if i not in CONTROLS_RUN]
     print("")
+    if not_run:
+        print("PART RUN: the controls of %s were run; the controls of %s were not run: their kept runs were not "
+              "checked in this run" % (shown(gates_named(CONTROLS_RUN)), shown(gates_named(not_run))))
     if FAILS:
         print("%d FAILED" % len(FAILS))
         return 1
+    if "--no-tests" in argv and not_run:
+        print("part run (the tests were not run; the controls of %s were not run): no pass given (%d notes)"
+              % (shown(gates_named(not_run)), len(NOTES)))
+        return 3
     if "--no-tests" in argv:
         print("part run (the tests were not run): no pass given (%d notes)" % len(NOTES))
+        return 3
+    if not_run:
+        print("part run (the controls of %s were not run): no pass given (%d notes)" % (shown(gates_named(not_run)), len(NOTES)))
         return 3
     print("all checks passed (%d notes)" % len(NOTES))
     return 0
