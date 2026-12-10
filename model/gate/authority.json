@@ -91,6 +91,12 @@
       "note": "Check 3c: the loop the one-step-per-word rotator is tried in. Its gains were the passing stub's first setting's and are kept as they were."
     },
     "lock_note": "Checks 2 and 3c. A loop holds lock if its worst error is under the first figure and has lost it if over the second. Between the two it has done neither, and a line that asks for either fails.",
+    "transition_density": 0.5,
+    "transition_density_note": "Checks 3b and 3c: the chance that a bit time has a transition, given to the model with the setting. One half is the density of random data, and it is the paper loop's own (paper_loop.config), so every check drives the detector alike. A lower density gives a bang-bang loop fewer votes a word and so a larger error. It is the lead's choice, not a figure of a standard that was read. Until 2026-12-10 it was written in check.py; the seam's verifier VD found that (its F6).",
+    "counted_from_share_of_run": 0.5,
+    "counted_note": "Checks 2, 3a and 3c count only the part of each run from this share of its length on: the second half. The first half is left for the loop to settle from the gate's own start, where its registers and its phase are zero. Check 1a counts from transfer.settle_ui, 1b from its own settling time, 3b from check_3b.skip_periods. Until 2026-12-10 this was written in check.py as n // 2 (VD, F6).",
+    "step_limit_slack_steps": 1e-06,
+    "step_limit_note": "Checks 3b and 3c, wherever the setting gives max_steps_per_update (not null): over any span of update_ui bit times the recovered phase may move by that many rotator steps (1/dpc_steps_per_ui UI each) and by this slack more. The slack is for the arithmetic only. A phase that is a code divided by the steps per UI is rounded to about 2^-52 of its size, so the difference of two such phases under 1e5 UI is off by about 1e-9 of a step at 64 steps a UI; a millionth of a step is well above that and far under any real step. The line itself is the setting's own word, not a pass line. Added on 2026-12-10, after the verifier VD found that the gate handed a model the limit and never held the phase to it.",
     "transfer": {
       "from_hz": 250000.0,
       "to_hz": 4500000.0,
@@ -104,6 +110,11 @@
       },
       "seed_1c": 5100,
       "note": "Checks 1a and 1c. Each point is run once with the tone and once with it inverted, from the seed given plus the point's index. The settling time is two periods of the lowest tone."
+    },
+    "check_1c": {
+      "setting": "frug=2^-11",
+      "latency_times": 2,
+      "note": "Check 1c, the control: the paper's middle setting with its latency doubled, which must miss 1a's lines. Until 2026-12-10 the setting (the second of the list) and the factor were written in check.py (VD, F6)."
     },
     "tolerance": {
       "search_ui_pp": [
@@ -122,7 +133,9 @@
     "check_2": {
       "ui_a_run": 1500000,
       "seed": 5,
-      "window_words": 4096
+      "window_words": 4096,
+      "setting": "frug=2^-11",
+      "setting_note": "Check 2 drives the paper's middle setting. Until 2026-12-10 that was written in check.py as the second of the list (VD, F6)."
     },
     "check_3a": {
       "ui_a_run": 400000,
