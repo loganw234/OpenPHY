@@ -2,11 +2,12 @@
 """The gate of parcel X: each layout extractor checked on SG13G2 and sky130A, then the gf180mcu ring.
 
     python -I env/run -- python3 -I calib/gate/check.py                       the parcel's work
-    python -I env/run -- python3 -I calib/gate/check.py --flow F --passed P --ring R
+    python -I env/run -- python3 -I calib/gate/check.py --flow F --passed P --ring R --seed N
     python -I env/run -- python3 -I calib/gate/check.py --only inputs,solve   a part run gives no verdict
 
 It runs inside the pinned image (Magic, KLayout, FasterCap, ngspice and the kits are there). The gate draws the
-test structures itself, works its hand figures from the kit's files, solves the coupled pair's cross-section
+test structures itself, at sizes it draws for each run with the changed-file control's factor (from os.urandom, or
+--seed N to repeat a run), works its hand figures from the kit's files, solves the coupled pair's cross-section
 itself with FasterCap, and runs the parcel's flow, as its own process, to extract each structure into a netlist the
 gate names; the gate reads that netlist against an allow-list and does the arithmetic itself. It never imports
 the parcel's code, never parses the parcel's standard output, and never takes a number the parcel wrote down as a
@@ -17,11 +18,13 @@ name.
 Exit code 0 only if every part ran and nothing failed.
 """
 import argparse
+import copy
 import csv
 import hashlib
 import io
 import json
 import os
+import random
 import re
 import shutil
 import stat
@@ -44,7 +47,7 @@ PORTS = {"plate": ["top", "bot"], "wire_r": ["a", "b"], "wire_c": ["w"], "pair":
 GUARDED = ["calib/gate", "spec", "sim", "env", "gates"]
 
 PARTS = ["inputs", "solve", "extract", "passed", "ring"]
-STRUCTS = ["plate_100", "plate_50", "wire_r", "wire_c", "pair"]
+STRUCTS = ["plate_large", "plate_small", "wire_r", "wire_c", "pair"]
 LINES = []
 WORK = os.path.join(ROOT, "build", "gateX")
 
@@ -102,33 +105,35 @@ def protect():
     return True
 
 
-def own_output_files():
-    """The (device, inode) of the gate's own standard output and error, where they are files: a kept run is
-    written into controls/ while the gate runs, and that one file is the only one the guard passes over."""
-    out = set()
+def output_files():
+    """Which of the gate's standard output and error are regular files. The gate refuses to run so: a parcel's
+    process could open such a file by its path and write a verdict into it (WX, finding 4). A kept run is made
+    through a pipe (env/run's own output, redirected where env/run runs), and gates/run reads the gate through a
+    pipe."""
+    out = []
     for fd in (1, 2):
         try:
             st = os.fstat(fd)
         except OSError:
             continue
         if stat.S_ISREG(st.st_mode):
-            out.add((st.st_dev, st.st_ino))
+            out.append(fd)
     return out
 
 
-def guarded_hashes():
-    """The hash of every file the gate rests on (its own directory, controls/ included, spec/, sim/, env/,
-    gates/), for the guard; but not the file the gate's own output is being written to."""
-    out, skip = {}, own_output_files()
+def guarded_hashes(files=()):
+    """The hash of every file the gate rests on, for the guard: every file under its own directory (controls/
+    included), spec/, sim/, env/ and gates/, __pycache__ included, and the files named (the ring's netlist and
+    table under third_party/ with third_party/MANIFEST.json, and the gate's own layouts under build/gateX/)."""
+    out = {}
     for top in GUARDED:
-        for d, dirs, files in os.walk(os.path.join(ROOT, top)):
-            dirs[:] = [x for x in dirs if x != "__pycache__"]
-            for f in files:
+        for d, dirs, names in os.walk(os.path.join(ROOT, top)):
+            for f in names:
                 p = os.path.join(d, f)
-                st = os.stat(p)
-                if (st.st_dev, st.st_ino) in skip:
-                    continue
                 out[os.path.relpath(p, ROOT).replace(os.sep, "/")] = sha256(p)
+    for p in files:
+        full = p if os.path.isabs(p) else os.path.join(ROOT, p)
+        out[os.path.relpath(full, ROOT).replace(os.sep, "/")] = sha256(full) if os.path.isfile(full) else "missing"
     return out
 
 
@@ -403,6 +408,54 @@ def part_solve(auth, lines):
     return res
 
 
+# ------------------------------------------------------------------ the run's draw: the factor and the sizes
+
+def new_seed():
+    return int.from_bytes(os.urandom(8), "big")
+
+
+def draw(auth, seed):
+    """The factor of the changed-file control and every structure's size, from one seed (authority.json 'draw').
+    Returns {"seed", "factor", "sizes": {kit: {structure: microns}}}."""
+    rng = random.Random(seed)
+    lo, hi = auth["draw"]["factor_hundredths"]
+    factor = rng.randint(lo, hi) / 100.0
+    sizes = {}
+    for kit in sorted(auth["kits"]):
+        sizes[kit] = {}
+        for name in sorted(auth["kits"][kit]["structures"]):
+            a, b = auth["kits"][kit]["structures"][name]["draw_um"]
+            sizes[kit][name] = float(rng.randint(a, b))
+    return {"seed": seed, "factor": factor, "sizes": sizes}
+
+
+def drawn_kit(ka, sizes):
+    """The kit's authority with the run's sizes in place of the worked example's."""
+    k = copy.deepcopy(ka)
+    for name, s in sizes.items():
+        st = k["structures"][name]
+        st["side_um" if st["kind"] == "plate" else "length_um"] = s
+    return k
+
+
+def references(ka):
+    """The run's references for a kit, by the authority's own arithmetic on the drawn sizes: the resistance by
+    RPSQ x squares, the wire by the LEF's area and edge figures (CPERSQDIST x area + EDGECAPACITANCE x perimeter)."""
+    st = ka["structures"]
+    lay = st["wire_r"]["layer"]
+    w = ka["rules"][lay]["min_width_um"]
+    ln = st["wire_c"]["length_um"]
+    i = ka["wire_c"]["inputs_as_read"]
+    return {"r_ohm": ka["wire_r"]["inputs_as_read"]["rpsq_ohm"] * st["wire_r"]["length_um"] / w,
+            "lef_af": i["cpersqdist_pf_per_um2"] * 1e6 * w * ln + i["edgecapacitance_pf_per_um"] * 1e6 * 2 * (w + ln)}
+
+
+def say_draw(dr, source):
+    say("report", "draw", "seed %d (%s); the changed-file control's factor: %.2f" % (dr["seed"], source, dr["factor"]))
+    for kit, sz in sorted(dr["sizes"].items()):
+        say("report", "draw", "%s: %s (um)" % (kit, ", ".join("%s %g" % (n, s) for n, s in sorted(sz.items()))))
+
+
 # ------------------------------------------------------------------ the parcel's flow
 
 class FlowError(Exception):
@@ -419,7 +472,7 @@ def run_part_process(script, args, workdir, out_name, timeout=1200):
     log = os.path.join(workdir, "process.log")
     with open(log, "wb") as lf:
         try:
-            p = subprocess.run([sys.executable, "-I", script] + args, cwd=workdir, stdin=subprocess.DEVNULL,
+            p = subprocess.run([sys.executable, "-I", "-B", script] + args, cwd=workdir, stdin=subprocess.DEVNULL,
                                stdout=lf, stderr=subprocess.STDOUT, timeout=timeout)
         except subprocess.TimeoutExpired:
             raise FlowError("%s %s did not finish in %d s" % (os.path.basename(script), args[0], timeout))
@@ -439,11 +492,11 @@ def need_keys(obj, keys, where):
             raise strict.Refused("%s: '%s' must be non-empty text" % (where, pq(k)))
 
 
-NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.+-]{0,39}$")
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,39}")
 
 
 def plain_name(x, what):
-    if not NAME.match(x) or ".." in x:
+    if not NAME.fullmatch(x) or ".." in x:          # fullmatch: '$' would let a final newline through (WX 9)
         raise strict.Refused("%s '%s' is not a plain name (letters, digits, _ . + -, at most 40, no '..')" % (what, pq(x, 60)))
 
 
@@ -506,55 +559,79 @@ def total(cs, a):
     return sum(hits)
 
 
-def per_area(c100, c50, auth_kit):
-    s1, s2 = auth_kit["structures"]["plate_100"]["side_um"], auth_kit["structures"]["plate_50"]["side_um"]
+def per_area(c1, c2, auth_kit):
+    """The plate per area, aF/um^2, from the two plates' top-bot capacitances in farads."""
+    s1, s2 = auth_kit["structures"]["plate_large"]["side_um"], auth_kit["structures"]["plate_small"]["side_um"]
     # C(s) = a s^2 + 4 p s for an upper square of side s inside a wider lower plate; two sizes give a
-    return (c100 * s2 - c50 * s1) / (s1 * s1 * s2 - s2 * s2 * s1) * 1e18
+    return (c1 * s2 - c2 * s1) / (s1 * s1 * s2 - s2 * s2 * s1) * 1e18
 
 
-def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved):
-    """All checks on one extractor and kit. Returns (result, missed checks, failed gate checks)."""
+def held_file(ka, path):
+    """Whether path is one of the kit's own extraction files the authority holds a hash for. Returns
+    (sha256 the authority holds, or None, and why not)."""
+    for key in ka.get("extraction_files", []):
+        f = ka["files"][key]
+        if os.path.normpath(os.path.abspath(path)) == os.path.normpath(pdk(f["path"])):
+            return f["sha256"], ""
+    return None, "not one of the kit's files whose hash the gate holds (%s)" % (
+        ", ".join(pdk(ka["files"][k]["path"]) for k in ka.get("extraction_files", [])) or "none")
+
+
+def figures(got):
+    """The five figures the gate takes from one extraction of the five structures, by its own arithmetic.
+    Raises ValueError, by name, for a figure that is not there."""
+    c1, c2 = cap(got["plate_large"][0], "top", "bot"), cap(got["plate_small"][0], "top", "bot")
+    rr = strict.effective_r(got["wire_r"][1], "a", "b")
+    if rr is None:
+        raise ValueError("the netlist of wire_r has no resistor path between 'a' and 'b'")
+    return {"c1": c1, "c2": c2, "r": rr, "rc": sum(got["wire_r"][0].values()), "w": total(got["wire_c"][0], "w"),
+            "pair": cap(got["pair"][0], "n", "p"), "pair_gnd": total(got["pair"][0], "p") - cap(got["pair"][0], "n", "p")}
+
+
+def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved, factor):
+    """All checks on one extractor and kit; ka is the kit's authority with the run's drawn sizes. A pair claimed in
+    passed.json gets PASS and FAIL lines; a pair offered and not claimed gets the same checks as report lines,
+    whatever is wrong with it (a refused netlist, a missing value, a file the gate holds no hash for, a failed
+    control): it is then 'not passed', and only a claim of it could fail the gate. Returns (result, missed checks,
+    failed gate controls)."""
     mark = (lambda good: "PASS" if good else "FAIL") if claimed else (lambda good: "report")
     who = "%s on %s" % (ext, kit)
     tag = "" if claimed else " [not claimed in passed.json]"
-    gate_fail = 0
+    st = ka["structures"]
     got = {}
     for cell in STRUCTS:
         try:
             got[cell] = call_extract(flow, ext, kit, gds, cell, ka)
         except (FlowError, strict.Refused) as exc:
-            say("FAIL", "extract", "%s, %s: refused: %s" % (who, cell, pq(exc, 400)))
+            say(mark(False), "extract", "%s, %s%s: refused: %s" % (who, cell, tag, pq(exc, 400)))
             return "not passed", ["the flow"], 1
-    missed, checked = [], []
+    missed = []
     try:
-        c100, c50 = cap(got["plate_100"][0], "top", "bot"), cap(got["plate_50"][0], "top", "bot")
-        a = per_area(c100, c50, ka)
-        rr = strict.effective_r(got["wire_r"][1], "a", "b")
-        if rr is None:
-            raise ValueError("the netlist of wire_r has no resistor path between 'a' and 'b'")
-        cw = total(got["wire_c"][0], "w")
-        cc = cap(got["pair"][0], "n", "p")
+        fig = figures(got)
     except ValueError as exc:
-        say("FAIL", "extract", "%s: %s" % (who, pq(exc, 400)))
+        say(mark(False), "extract", "%s%s: %s" % (who, tag, pq(exc, 400)))
         return "not passed", ["the flow"], 1
+    gate_fail = 0
+    a = per_area(fig["c1"], fig["c2"], ka)
+    rr, cw, cc = fig["r"], fig["w"], fig["pair"]
+    ref = references(ka)
     pl = lines("plate_within_percent")
-    side = ka["structures"]["plate_100"]["side_um"]
+    s1, s2 = st["plate_large"]["side_um"], st["plate_small"]["side_um"]
     if ka["plate"]["has_line"]:
         h = ka["plate"]["hand_af_per_um2"]
         good = within(a, h, pl)
-        checked.append("a")
         if not good:
             missed.append("(a) plate")
         say(mark(good), "extract", "%s (a) plate%s: %.2f aF/um^2 from the %g and %g um squares (the %g um square alone, fringe in: %.2f); hand %.2f; ratio %.3f, off %+.1f %% (line %g %%)"
-            % (who, tag, a, side, ka["structures"]["plate_50"]["side_um"], side, c100 * 1e18 / side ** 2, h, a / h, off_pct(a, h), pl))
+            % (who, tag, a, s1, s2, s1, fig["c1"] * 1e18 / s1 ** 2, h, a / h, off_pct(a, h), pl))
         m = ka["plate"]["misread_af_per_um2"]
         bad_ok = within(a, m, pl)
         if good:
             # the plan's first control: a figure that meets the right stack must miss the misread one
             if bad_ok:
                 gate_fail += 1
-            say("FAIL" if bad_ok else "PASS", "extract", "%s control: the same comparison against the misread gap's %.2f: off %+.1f %%, %s"
-                % (who, m, off_pct(a, m), "within the line: the comparison cannot tell a wrong stack from a right one" if bad_ok else "outside the line, as it must"))
+            say(mark(not bad_ok), "extract", "%s control%s: the same comparison against the misread gap's %.2f: off %+.1f %%, %s"
+                % (who, tag, m, off_pct(a, m), "within the line: the comparison cannot tell a wrong stack from a right one" if bad_ok else "outside the line, as it must"))
         else:
             say("report", "extract", "%s control: against the misread gap's %.2f the plate is off %+.1f %% (%s the line)"
                 % (who, m, off_pct(a, m), "within" if bad_ok else "outside"))
@@ -563,28 +640,27 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved):
                 % (who, a / h, "is seen" if a / h > 10 or a / h < 0.1 else "is not seen"))
     else:
         f, s39 = ka["plate"]["file_figure_af_per_um2"], ka["plate"]["sio2_figure_af_per_um2"]
-        say("report", "extract", "%s (a) plate, no line (no permittivity in the kit's files): %.2f aF/um^2; the Magic file's own figure %.2f (ratio %.3f); er 3.9 over its gap %.2f (ratio %.3f)"
-            % (who, a, f, a / f, s39, a / s39))
+        say("report", "extract", "%s (a) plate, no line (no permittivity in the kit's files): %.2f aF/um^2 from the %g and %g um squares; the Magic file's own figure %.2f (ratio %.3f); er 3.9 over its gap %.2f (ratio %.3f)"
+            % (who, a, s1, s2, f, a / f, s39, a / s39))
     rl = lines("resistance_within_percent")
-    hr = ka["wire_r"]["hand_ohm"]
+    hr = ref["r_ohm"]
     good = within(rr, hr, rl)
-    checked.append("b")
     if not good:
         missed.append("(b) resistance")
-    say(mark(good), "extract", "%s (b) wire R%s: %.2f ohm; hand %.2f; off %+.1f %% (line %g %%)" % (who, tag, rr, hr, off_pct(rr, hr), rl))
-    hc = ka["wire_c"]["hand_af"]
-    ln = ka["structures"]["wire_c"]["length_um"]
+    say(mark(good), "extract", "%s (b) wire R%s: %.2f ohm over %g um; hand %.2f (RPSQ x squares); off %+.1f %% (line %g %%)"
+        % (who, tag, rr, st["wire_r"]["length_um"], hr, off_pct(rr, hr), rl))
+    hc = ref["lef_af"]
+    ln = st["wire_c"]["length_um"]
     against = lines.wire_against(kit)                # spec/targets.json pass_lines.X.wire_against_by_kit
     if against == "field_solve":
         wl = lines("coupling_within_percent")
         if solved.get("ok") and solved.get("wire_af_per_um"):
             fsw = solved["wire_af_per_um"] * ln
             good = within(cw * 1e18, fsw, wl)
-            checked.append("c")
             if not good:
                 missed.append("(c) wire C")
-            say(mark(good), "extract", "%s (c) minimum wire C%s: %.1f aF; the gate's field solve: %.1f (ends left out); off %+.1f %% (line %g %%)"
-                % (who, tag, cw * 1e18, fsw, off_pct(cw * 1e18, fsw), wl))
+            say(mark(good), "extract", "%s (c) minimum wire C%s: %.1f aF over %g um; the gate's field solve: %.1f (ends left out); off %+.1f %% (line %g %%)"
+                % (who, tag, cw * 1e18, ln, fsw, off_pct(cw * 1e18, fsw), wl))
         else:
             missed.append("(c) wire C (no field solve)")
             say(mark(False), "extract", "%s (c) minimum wire C%s: %.1f aF; not checked, because %s" % (
@@ -594,30 +670,30 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved):
     else:
         wl = lines("wire_within_percent")
         good = within(cw * 1e18, hc, wl)
-        checked.append("c")
         if not good:
             missed.append("(c) wire C")
-        say(mark(good), "extract", "%s (c) minimum wire C%s: %.1f aF; the kit's technology LEF: %.1f; off %+.1f %% (line %g %%)"
-            % (who, tag, cw * 1e18, hc, off_pct(cw * 1e18, hc), wl))
+        say(mark(good), "extract", "%s (c) minimum wire C%s: %.1f aF over %g um; the kit's technology LEF: %.1f; off %+.1f %% (line %g %%)"
+            % (who, tag, cw * 1e18, ln, hc, off_pct(cw * 1e18, hc), wl))
     coupling_checked = False
     if ka["pair"]["has_line"]:
         if solved.get("ok") and solved.get("pair_af_per_um"):
             cl = lines("coupling_within_percent")
-            fs = solved["pair_af_per_um"] * ka["structures"]["pair"]["length_um"]
+            fs = solved["pair_af_per_um"] * st["pair"]["length_um"]
             good = within(cc * 1e18, fs, cl)
-            checked.append("d")
             coupling_checked = True
             if not good:
                 missed.append("(d) coupling")
-            say(mark(good), "extract", "%s (d) pair coupling%s: %.1f aF; field solve %.1f; off %+.1f %% (line %g %%)"
-                % (who, tag, cc * 1e18, fs, off_pct(cc * 1e18, fs), cl))
+            say(mark(good), "extract", "%s (d) pair coupling%s: %.1f aF over %g um; field solve %.1f; off %+.1f %% (line %g %%)"
+                % (who, tag, cc * 1e18, st["pair"]["length_um"], fs, off_pct(cc * 1e18, fs), cl))
         else:
             say("report", "extract", "%s (d) pair coupling: %.1f aF; unchecked, because %s" % (
                 who, cc * 1e18, "the gate's field solve did not settle" if solved else "the part 'solve' was not run"))
     else:
-        say("report", "extract", "%s (d) pair coupling: %.1f aF; unchecked: %s" % (who, cc * 1e18, ka["pair"]["why_unchecked"].split(".")[0]))
+        say("report", "extract", "%s (d) pair coupling: %.1f aF over %g um; unchecked: %s" % (who, cc * 1e18, st["pair"]["length_um"], ka["pair"]["why_unchecked"].split(".")[0]))
 
-    # the plan's second control: the flow's extraction files, copied with their capacitances doubled
+    # the plan's second control: the kit's own extraction files, copied with every capacitance figure times the
+    # run's factor; every structure extracted again with the copies
+    dl = lines("doubled_ratio_within_percent")
     try:
         fj = strict.load_json(run_part_process(flow, ["files", ext, kit, "files.json"], os.path.join(WORK, "files", "%s__%s" % (ext, kit)), "files.json"))
         if not isinstance(fj, dict) or sorted(fj) != ["extraction_files"] or not isinstance(fj["extraction_files"], list) \
@@ -628,32 +704,70 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved):
             raise doubling.CannotDouble("the flow names no extraction file")
         if len(set(os.path.basename(x) for x in files)) != len(files):
             raise doubling.CannotDouble("two extraction files share a name")
+        foreign = []
         for src in files:
-            say("report", "extract", "%s: extraction file %s, sha256 %s" % (who, pq(src, 160), sha256(src)[:16]))
-        repl, nd = {}, 0
-        ddir = os.path.join(WORK, "doubled", "%s__%s" % (ext, kit))
+            want, why = held_file(ka, src)
+            if want is None:
+                foreign.append(src)
+                say(mark(False), "extract", "%s%s: extraction file %s is %s" % (who, tag, pq(src, 160), why))
+            elif sha256(src) != want:
+                foreign.append(src)
+                say(mark(False), "extract", "%s%s: extraction file %s is not as pinned now (sha256 %s..., the authority's %s...)"
+                    % (who, tag, pq(src, 160), sha256(src)[:12], want[:12]))
+            else:
+                say("report", "extract", "%s: extraction file %s, the kit's own (sha256 %s..., as the authority and env/manifests hold it)"
+                    % (who, pq(src, 160), want[:12]))
+        if foreign:
+            missed.append("extraction file not the kit's own")
+            say("report", "extract", "%s: the changed-file control is not run: a pair whose extraction files are not the kit's own cannot pass" % who)
+            raise _NoControl()
+        repl, counts = {}, {}
+        ddir = os.path.join(WORK, "changed", "%s__%s" % (ext, kit))
         if os.path.isdir(ddir):
             shutil.rmtree(ddir)
         os.makedirs(ddir)
         for src in files:
             dst = os.path.join(ddir, os.path.basename(src))
-            nd += doubling.double_file(src, dst)
+            for k, v in doubling.scale_file(src, dst, factor).items():
+                counts[k] = counts.get(k, 0) + v
             repl[src] = dst
-        d100 = cap(call_extract(flow, ext, kit, gds, "plate_100", ka, replace=repl)[0], "top", "bot")
-        d50 = cap(call_extract(flow, ext, kit, gds, "plate_50", ka, replace=repl)[0], "top", "bot")
-        ad = per_area(d100, d50, ka)
-        dl = lines("doubled_ratio_within_percent")
-        moved = within(ad / a, 2.0, dl)
+        say("report", "extract", "%s control: every capacitance figure in %s times %.2f: %s"
+            % (who, pq(", ".join(os.path.basename(x) for x in files), 200), factor,
+               ", ".join("%d %s" % (v, k) for k, v in sorted(counts.items()))))
+        chg = {}
+        for cell in STRUCTS:
+            chg[cell] = call_extract(flow, ext, kit, gds, cell, ka, replace=repl)
+        f2 = figures(chg)
+        ad = per_area(f2["c1"], f2["c2"], ka)
+        # the plate: moves by the factor and, where there is a line, misses it
+        moved = within(ad / a, factor, dl)
         fails = (not within(ad, ka["plate"]["hand_af_per_um2"], pl)) if ka["plate"]["has_line"] else True
         good = moved and fails
-        if not good:
-            gate_fail += 1
-        say("PASS" if good else "FAIL", "extract", "%s control: with %d capacitance figures doubled in %s, the plate is %.2f aF/um^2, %.3f times before (must be 2 within %g %%)%s"
-            % (who, nd, pq(", ".join(os.path.basename(x) for x in files), 200), ad, ad / a, dl,
+        gate_fail += 0 if good else 1
+        say(mark(good), "extract", "%s control%s: plate per area %.2f aF/um^2, %.3f times before (must be %.2f within %g %%)%s"
+            % (who, tag, ad, ad / a, factor, dl,
                "" if not ka["plate"]["has_line"] else "; against the hand figure it is off %+.1f %% and %s" % (off_pct(ad, ka["plate"]["hand_af_per_um2"]), "fails, as it must" if fails else "passes, which it must not")))
+        for key, name in (("w", "wire_c, capacitance on w"), ("pair", "pair, coupling p-n"), ("rc", "wire_r, its capacitance")):
+            if not fig[key] > 0:
+                good, ratio = False, float("nan")
+            else:
+                ratio = f2[key] / fig[key]
+                good = within(ratio, factor, dl)
+            gate_fail += 0 if good else 1
+            say(mark(good), "extract", "%s control%s: %s %.1f aF, %.3f times before (must be %.2f within %g %%)"
+                % (who, tag, name, f2[key] * 1e18, ratio, factor, dl))
+        good = within(f2["r"] / rr, 1.0, dl)
+        gate_fail += 0 if good else 1
+        say(mark(good), "extract", "%s control%s: wire_r, resistance a-b %.3f ohm, %.4f times before (the file's resistances are unchanged: must be 1 within %g %%)"
+            % (who, tag, f2["r"], f2["r"] / rr, dl))
+        if fig["pair_gnd"] > 0:
+            say("report", "extract", "%s control: pair, p to everything but n, %.3f times before; no line (Magic 8.3.706's fringe model does not scale it with the file)"
+                % (who, f2["pair_gnd"] / fig["pair_gnd"]))
+    except _NoControl:
+        pass
     except Exception as exc:
         gate_fail += 1
-        say("FAIL", "extract", "%s control: the doubled extraction file could not be run through the flow: %s: %s" % (who, type(exc).__name__, pq(exc, 400)))
+        say(mark(False), "extract", "%s control%s: the changed extraction file could not be run through the flow: %s: %s" % (who, tag, type(exc).__name__, pq(exc, 400)))
     if missed or gate_fail:
         result = "not passed"
     elif coupling_checked:
@@ -663,7 +777,41 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved):
     return result, missed, gate_fail
 
 
-def part_extract(auth, lines, flow_path, claims, hand, solved):
+class _NoControl(Exception):
+    pass
+
+
+def check_expected(auth, offers, absent, claims=()):
+    """Every pair the authority expects is offered, or declared not offered with a reason; a pair the plan asks for
+    (must_be_run) must be offered."""
+    for ep in auth["expected_pairs"]:
+        k = (ep["extractor"], ep["kit"])
+        if k in offers:
+            continue
+        if ep["must_be_run"]:
+            say("FAIL", "extract", "%s on %s is not offered, and the plan asks for it: %s" % (k[0], k[1], ep["why"]))
+        elif k in absent:
+            say("report", "extract", "%s on %s: not offered by the flow: %s" % (k[0], k[1], pq(absent[k], 300)))
+        else:
+            say("FAIL", "extract", "%s on %s is neither offered nor declared absent with a reason (not_offered)" % k)
+
+
+def write_layouts(auth, dr):
+    """The run's structures, drawn into build/gateX/layout/<kit>.gds before any process of the parcel's exists.
+    Returns ({kit: gds path}, {kit: the kit's authority with the drawn sizes})."""
+    gds, kits = {}, {}
+    d = os.path.join(WORK, "layout")
+    if os.path.isdir(d):
+        shutil.rmtree(d)
+    os.makedirs(d)
+    for kit, ka in sorted(auth["kits"].items()):
+        kits[kit] = drawn_kit(ka, dr["sizes"][kit])
+        gds[kit] = os.path.join(d, kit + ".gds")
+        layout.write_gds(kits[kit], gds[kit])
+    return gds, kits
+
+
+def part_extract(auth, lines, flow_path, claims, hand, solved, gds, kits, factor):
     results = {}
     flow = flow_path
     if not os.path.isfile(flow):
@@ -675,29 +823,15 @@ def part_extract(auth, lines, flow_path, claims, hand, solved):
         say("FAIL", "extract", "the flow's offers: %s" % pq(exc, 400))
         return results, None
     offers = list(offers_v)
-    for ep in auth["expected_pairs"]:
-        k = (ep["extractor"], ep["kit"])
-        if k in offers:
-            continue
-        if ep["must_be_run"]:
-            say("FAIL", "extract", "%s on %s is not offered, and the plan asks for it: %s" % (k[0], k[1], ep["why"]))
-        elif k in absent:
-            say("report", "extract", "%s on %s: not offered by the flow: %s" % (k[0], k[1], pq(absent[k], 300)))
-        else:
-            say("FAIL", "extract", "%s on %s is neither offered nor declared absent with a reason (not_offered)" % k)
-    gds = {}
-    for kit, ka in sorted(auth["kits"].items()):
-        d = os.path.join(WORK, "layout")
-        os.makedirs(d, exist_ok=True)
-        gds[kit] = os.path.join(d, kit + ".gds")
-        layout.write_gds(ka, gds[kit])
+    check_expected(auth, offers, absent)
     for ext, kit in offers:
-        if kit not in auth["kits"]:
-            say("FAIL", "extract", "%s on %s: the gate has no structures for kit %s" % (ext, kit, kit))
+        claimed = (ext, kit) in claims
+        if kit not in kits:
+            say("FAIL" if claimed else "report", "extract", "%s on %s: the gate has no structures for kit %s" % (ext, kit, kit))
             continue
         ver = offers_v[(ext, kit)]
-        say("report", "extract", "%s on %s: version as the flow gives it: %s" % (ext, kit, ver))
-        result, missed, _ = run_pair(flow, ext, kit, auth["kits"][kit], gds[kit], (ext, kit) in claims, lines, hand, solved)
+        say("report", "extract", "%s on %s: version as the flow gives it (the flow's word): %s" % (ext, kit, ver))
+        result, missed, _ = run_pair(flow, ext, kit, kits[kit], gds[kit], claimed, lines, hand, solved, factor)
         results[(ext, kit)] = {"result": result, "version": ver, "missed": missed}
         say("report", "extract", "result %s on %s: %s%s" % (ext, kit, result, (" (missed: %s)" % ", ".join(missed)) if missed else ""))
     return results, flow
@@ -805,10 +939,18 @@ def read_tie():
         return None, "calib/gate/controls/tie.json refused: %s" % pq(exc, 200)
 
 
-def part_ring(auth, lines, ring_path, tie=(None, "")):
-    """A report only: the plan's row X says the ring has no pass line. Nothing here can fail the gate."""
+def read_ring(auth):
+    """The ring's table and netlist, read once at the gate's start, before any process of the parcel's exists
+    (WX, finding 5): the measured fit and the netlist's sha256, kept in memory for part_ring."""
+    return measured_fit(auth), sha256(os.path.join(ROOT, auth["ring"]["netlist"]["path"]))
+
+
+def part_ring(auth, lines, ring_path, tie=(None, ""), ring=None):
+    """A report only: the plan's row X says the ring has no pass line. Nothing here can fail the gate. ring is
+    read_ring's, read before the parcel's first process."""
     ra = auth["ring"]
-    taps, slope, icpt, rmin, rmax, n, clks = measured_fit(auth)
+    fit, net_sha = ring
+    taps, slope, icpt, rmin, rmax, n, clks = fit
     rf = ra["measurements"]["readme_fit"]
     say("report", "ring", "measured fit, recomputed from %d rows of %s: T = %.4f ns x N + %.3f ns (residuals %+.2f to %+.2f ns); the page says %.3f x N + %.2f (%+.2f to %+.2f); %.1f ps of delay per inverter"
         % (n, os.path.basename(ra["measurements"]["path"]), slope, icpt, rmin, rmax, rf["ns_per_inverter"], rf["ns_fixed"], rf["residuals_ns"][0], rf["residuals_ns"][1], slope / 2 * 1e3))
@@ -829,7 +971,6 @@ def part_ring(auth, lines, ring_path, tie=(None, "")):
     say("report", "ring", "predicted fit: T = %.4f ns x N + %.3f ns; %.1f ps per inverter against the measured %.1f (ratio %.3f)"
         % (ps, my - ps * mx, ps / 2 * 1e3, slope / 2 * 1e3, ps / slope))
     # the tie is its own command (tie.py), run and kept by the lead; here only whether a kept one fits
-    net_sha = sha256(os.path.join(ROOT, ra["netlist"]["path"]))
     rec, why = tie
     if rec and rec.get("netlist_sha256") == net_sha and rec.get("prediction_sha256") == pred_sha:
         say("report", "ring", "tie kept for this netlist and this prediction (calib/gate/controls/tie.json): the gate's reduced ring at %d stages "
@@ -862,7 +1003,11 @@ def run(argv):
     ap.add_argument("--passed", default=os.path.join(ROOT, "calib", "passed.json"))
     ap.add_argument("--ring", default=os.path.join(ROOT, "calib", "ring.py"))
     ap.add_argument("--only", default=None, help="comma-separated parts from: " + ",".join(PARTS))
+    ap.add_argument("--seed", default=None, type=int,
+                    help="repeat a run's draw (the factor and the sizes); a registered control carries one, the judged command none")
     args = ap.parse_args(argv)
+    if args.seed is not None and args.seed < 0:
+        raise SystemExit("--seed must be a whole number, 0 or more")
     args.flow, args.passed, args.ring = (os.path.abspath(x) for x in (args.flow, args.passed, args.ring))
     only = PARTS if args.only is None else [p.strip() for p in args.only.split(",")]
     for p in only:
@@ -895,7 +1040,15 @@ def run(argv):
         print("GATE X: NOT PASSED")
         return 1
     print("        the gate's output is %s to the parcel's processes" % ("closed" if closed else "NOT closed (not Linux: a host run, not the gate)"))
+    as_files = output_files()
+    if as_files:
+        print("        the gate's %s: a process of the parcel's could open it by its path and write in it, so the gate "
+              "does not go on (make a kept run through a pipe, as env/run's own output is)"
+              % {(1,): "standard output is a file", (2,): "standard error is a file"}.get(tuple(as_files), "standard output and error are files"))
+        print("GATE X: NOT PASSED")
+        return 1
     tie = read_tie() if "ring" in only else (None, "")
+    ring = read_ring(auth)
     sys.stdout.flush()
     t0 = time.time()
     hand = part_inputs(auth) if "inputs" in only else {}
@@ -907,20 +1060,27 @@ def run(argv):
                 claims[(r["extractor"], r["kit"])] = r["result"]
         except Exception:
             pass            # part 'passed' says why, by name
-    guard = guarded_hashes()
+    guarded_files = ["third_party/MANIFEST.json", auth["ring"]["netlist"]["path"], auth["ring"]["measurements"]["path"]]
+    if "extract" in only:
+        dr = draw(auth, new_seed() if args.seed is None else args.seed)
+        say_draw(dr, "drawn from os.urandom" if args.seed is None else "given by --seed")
+        gds, kits = write_layouts(auth, dr)
+        guarded_files += sorted(gds.values())
+    guard = guarded_hashes(guarded_files)
     results = {}
     if "extract" in only:
-        results, _ = part_extract(auth, lines, args.flow, claims, hand, solved)
+        results, _ = part_extract(auth, lines, args.flow, claims, hand, solved, gds, kits, dr["factor"])
     if "passed" in only:
         part_passed(args.passed, results)
     if "ring" in only:
-        part_ring(auth, lines, args.ring, tie)
-    after = guarded_hashes()
+        part_ring(auth, lines, args.ring, tie, ring)
+    after = guarded_hashes(guarded_files)
     changed = sorted(k for k in set(guard) | set(after) if guard.get(k) != after.get(k))
     if changed:
         say("FAIL", "guard", "files the gate rests on changed while the parcel's processes ran: %s" % ", ".join(changed[:10]))
     else:
-        say("PASS", "guard", "the %d files under %s are as they were before the parcel's processes ran" % (len(guard), ", ".join(GUARDED)))
+        say("PASS", "guard", "the %d files the gate rests on (every file under %s; the ring's netlist and table, and third_party/MANIFEST.json%s) are as they were before the parcel's processes ran"
+            % (len(guard), ", ".join(GUARDED), "; the run's layouts" if "extract" in only else ""))
     fails = sum(1 for m, _, _ in LINES if m == "FAIL")
     passes = sum(1 for m, _, _ in LINES if m == "PASS")
     reports = sum(1 for m, _, _ in LINES if m == "report")

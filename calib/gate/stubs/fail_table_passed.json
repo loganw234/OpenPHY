@@ -1,0 +1,5 @@
+{"results": [
+  {"extractor": "magic", "kit": "ihp-sg13g2", "result": "passed", "version": "magic 8.3.706", "evidence": "WX table"},
+  {"extractor": "magic", "kit": "sky130A", "result": "passed, coupling unchecked", "version": "magic 8.3.706", "evidence": "WX table"},
+  {"extractor": "tbl", "kit": "ihp-sg13g2", "result": "passed", "version": "tbl 1", "evidence": "WX table"}
+]}

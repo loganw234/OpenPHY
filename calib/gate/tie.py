@@ -9,7 +9,8 @@ published gf180 ring at its shortest tap, for the lead to run and keep.
                                                                          with --keep write controls/tie.json, which the
                                                                          gate's ring report finds by the two hashes
     The gate-writer's run on aibox, one thread: 30 ns in 55 s of wall (about 33 simulated ns per wall minute),
-    period 4.405 ns over rising crossings 2 to 5 (the chip: 4.91 ns at 3 stages).
+    period 4.405 ns over rising crossings 2 to 5 (the measured fit at 3 stages: 4.91 ns; the chip's own
+    3-stage mean: 4.535 ns).
 
 What the published netlist is: the 14 taps are NOT separate rings. tapped_ring (src/ring_osc.v) is one chain of
 161 inverters (+ 4 spare), a 16-way multiplexer that picks the loop-back point, an AND with enable, and one head

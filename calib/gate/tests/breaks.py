@@ -1,72 +1,152 @@
-"""Break gate X on purpose, one way at a time, run its tests, keep what they print, and put the file back."""
+"""Break gate X on purpose, one way at a time, and show which of its own tests catches each break.
+
+    python -I env/run -- python3 -I calib/gate/tests/breaks.py
+
+It copies the tree (not build/, .git, __pycache__) to a scratch directory and works only there; the tree itself is
+never changed, so a harness that dies leaves no broken gate behind. First it runs the gate's tests on the unchanged
+copy, and stops with a named failure unless every test passes there. Then, for each break: the text to change must
+be in its file exactly once (a break whose text is not found is counted as NOT CAUGHT, and the run fails); the
+tests are run on the broken copy; the break is caught only when a test that passed on the unchanged copy fails, and
+the harness names those tests. The copy is put back after each break. What the tests printed on each break is kept
+in controls/breaks/<name>.txt, the baseline in controls/breaks/baseline.txt. The last line says how many breaks of
+how many were caught; the exit code is 0 only if all were.
+"""
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 OUT = os.path.join(ROOT, "calib", "gate", "controls", "breaks")
+C, S = "calib/gate/check.py", "calib/gate/strict.py"
 BREAKS = [
-    ("one_sided", "calib/gate/check.py",
-     "    return abs(got / want - 1.0) <= pct / 100.0",
-     "    return got / want - 1.0 <= pct / 100.0"),
-    ("say_unescaped", "calib/gate/check.py",
-     '    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in str(text))',
+    # the gate-writer's first nine
+    ("one_sided", C, "    return abs(got / want - 1.0) <= pct / 100.0", "    return got / want - 1.0 <= pct / 100.0"),
+    ("say_unescaped", C, '    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in str(text))',
      '    return str(text)'),
-    ("widened_plate_line", "calib/gate/check.py",
-     '    pl = lines("plate_within_percent")',
-     '    pl = 2 * lines("plate_within_percent")'),
-    ("widened_coupling_line", "calib/gate/check.py",
-     "        return self.t[key]\n",
-     '        return 2 * self.t[key] if key == "coupling_within_percent" else self.t[key]\n'),
-    ("main_unwrapped", "calib/gate/check.py",
-     "    try:\n        return run(argv)\n    except SystemExit:\n        raise\n    except BaseException as exc:",
+    ("widened_plate_line", C, '    pl = lines("plate_within_percent")', '    pl = 2 * lines("plate_within_percent")'),
+    ("widened_coupling_line", C, "        return self.t[key]\n", '        return 2 * self.t[key] if key == "coupling_within_percent" else self.t[key]\n'),
+    ("main_unwrapped", C, "    try:\n        return run(argv)\n    except SystemExit:\n        raise\n    except BaseException as exc:",
      "    try:\n        return run(argv)\n    except SystemExit:\n        raise\n    except ArithmeticError as exc:"),
-    ("skipped_resistance", "calib/gate/check.py",
-     "    good = within(rr, hr, rl)",
-     "    good = True"),
-    ("skipped_doubled_control", "calib/gate/check.py",
-     "        good = moved and fails",
-     "        good = True"),
-    ("reader_takes_dot_cards", "calib/gate/strict.py",
-     '            if screen(path, n, raw) != "card":\n                continue',
+    ("skipped_resistance", C, "    good = within(rr, hr, rl)", "    good = True"),
+    ("skipped_doubled_control", C, "        good = moved and fails", "        good = True"),
+    ("reader_takes_dot_cards", S, '            if screen(path, n, raw) != "card":\n                continue',
      '            if screen(path, n, raw) != "card" or (raw.startswith(".") and not raw.lower().startswith((".subckt", ".ends"))):\n'
      '                continue          # the break: unknown dot-cards passed over as if they were comments'),
-    ("passed_file_not_held", "calib/gate/check.py",
-     "        if k not in found:\n            bad += 1",
-     "        if False:\n            bad += 1"),
+    ("passed_file_not_held", C, "        if k not in found:\n            bad += 1", "        if False:\n            bad += 1"),
+    # WX's five that no test caught (finding 8), and the control's 'and' made 'or' (finding 1)
+    ("misread_control_dropped", C, "            if bad_ok:\n                gate_fail += 1", "            if False:\n                gate_fail += 1"),
+    ("expected_pairs_not_held", C, '        if ep["must_be_run"]:', "        if False:"),
+    ("offers_twice_allowed", C, '        if k in seen:\n            raise strict.Refused("%s names %s on %s twice" % (path, k[0], k[1]))\n        seen.add(k)\n        offers[k]',
+     "        seen.add(k)\n        offers[k]"),
+    ("per_area_is_the_large_square_alone", C, "    return (c1 * s2 - c2 * s1) / (s1 * s1 * s2 - s2 * s2 * s1) * 1e18", "    return c1 / (s1 * s1) * 1e18"),
+    ("wire_total_counts_ground_only", C, "    hits = [v for k, v in cs.items() if a in k and k[0] != k[1]]",
+     '    hits = [v for k, v in cs.items() if k == tuple(sorted((a, "0")))]'),
+    ("doubled_and_made_or", C, "        good = moved and fails", "        good = moved or fails"),
+    # WX's that were caught, kept so that they stay caught
+    ("version_not_held", C, '        elif rec["version"] != found[k]["version"]:', "        elif False:"),
+    ("no_record_not_held", C, "        if k not in have:\n            bad += 1", "        if False:\n            bad += 1"),
+    ("guard_sees_nothing", C, "    changed = sorted(k for k in set(guard) | set(after) if guard.get(k) != after.get(k))", "    changed = []"),
+    ("case_not_folded", S, "        a, b = t[1].lower(), t[2].lower()", "        a, b = t[1], t[2]"),
+    ("protect_off", C, "    if libc.prctl(4, 0, 0, 0, 0) != 0:", "    if libc.prctl(4, 1, 0, 0, 0) != 0:"),
+    # GX4's mends, each broken back
+    ("factor_fixed_at_two", C, "    factor = rng.randint(lo, hi) / 100.0", "    factor = 2.0"),
+    ("sizes_fixed", C, "            sizes[kit][name] = float(rng.randint(a, b))",
+     '            sizes[kit][name] = float(auth["kits"][kit]["structures"][name].get("side_um") or auth["kits"][kit]["structures"][name]["length_um"])'),
+    ("references_not_drawn", C, '    return {"r_ohm": ka["wire_r"]["inputs_as_read"]["rpsq_ohm"] * st["wire_r"]["length_um"] / w,',
+     '    return {"r_ohm": ka["wire_r"]["hand_ohm"],'),
+    ("control_plates_only", C, "                good = within(ratio, factor, dl)", "                good = True"),
+    ("resistance_may_follow", C, '        good = within(f2["r"] / rr, 1.0, dl)', "        good = True"),
+    ("any_file_taken", C, "        if foreign:\n", "        if False:\n"),
+    ("pinned_hash_not_rechecked", C, "            elif sha256(src) != want:", "            elif False:"),
+    ("unclaimed_refusal_fails", C, '            say(mark(False), "extract", "%s, %s%s: refused: %s"', '            say("FAIL", "extract", "%s, %s%s: refused: %s"'),
+    ("unclaimed_missing_value_fails", C, '        say(mark(False), "extract", "%s%s: %s" % (who, tag, pq(exc, 400)))',
+     '        say("FAIL", "extract", "%s%s: %s" % (who, tag, pq(exc, 400)))'),
+    ("unclaimed_control_fails", C, "        say(mark(good), \"extract\", \"%s control%s: plate per area",
+     "        say(\"PASS\" if good else \"FAIL\", \"extract\", \"%s control%s: plate per area"),
+    ("ring_table_read_late", C, "    fit, net_sha = ring\n", '    fit, net_sha = measured_fit(auth), sha256(os.path.join(ROOT, ra["netlist"]["path"]))\n'),
+    ("ring_table_not_guarded", C, '    guarded_files = ["third_party/MANIFEST.json", auth["ring"]["netlist"]["path"], auth["ring"]["measurements"]["path"]]',
+     "    guarded_files = []"),
+    ("pycache_not_guarded", C, "        for d, dirs, names in os.walk(os.path.join(ROOT, top)):\n",
+     '        for d, dirs, names in os.walk(os.path.join(ROOT, top)):\n            dirs[:] = [x for x in dirs if x != "__pycache__"]\n'),
+    ("output_file_allowed", C, "    as_files = output_files()", "    as_files = []"),
+    ("name_with_a_newline", C, '    if not NAME.fullmatch(x) or ".." in x:', '    if not re.match(NAME.pattern + "$", x) or ".." in x:'),
+    ("magic_continuation_taken", "calib/gate/doubling.py", '            if body.rstrip().endswith("\\\\"):', "            if False:"),
 ]
+
+TEST = [sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", "calib/gate/tests", "-t", ".", "-v"]
+ID = re.compile(r"^(test\w*) \(([\w.]+)\)")
+BAD = re.compile(r"^(FAIL|ERROR): (test\w*) \(([\w.]+)\)")
+
+
+def escaped(text):
+    """Every line with what is not printable written as an escape (a break can let such text through)."""
+    return "\n".join("".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in l)
+                     for l in text.replace("\r\n", "\n").split("\n"))
+
+
+def run_tests(copy):
+    p = subprocess.run(TEST, cwd=copy, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1800)
+    out = escaped(p.stdout.decode("utf-8", "replace"))
+    seen = {m.group(2) for m in map(ID.match, out.split("\n")) if m}
+    bad = sorted({m.group(3) for m in map(BAD.match, out.split("\n")) if m})
+    ran = [l for l in out.split("\n") if l.startswith("Ran ")]
+    return p.returncode, out, seen, bad, (ran[-1] if ran else "Ran nothing")
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for name, rel, old, new in BREAKS:
-        path = os.path.join(ROOT, rel)
-        keep = path + ".keep"
-        shutil.copyfile(path, keep)
-        try:
+    scratch = tempfile.mkdtemp(prefix="gx_breaks_")
+    copy = os.path.join(scratch, "tree")
+    try:
+        shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns("build", ".git", "__pycache__", "*.pyc"))
+        rc, out, seen, bad, ran = run_tests(copy)
+        last = out.rstrip("\n").split("\n")[-1]
+        with io.open(os.path.join(OUT, "baseline.txt"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("the unchanged copy\ntests exit %d; %s; %s\n\n%s" % (rc, ran, last, out))
+        if rc != 0 or bad or not seen or not last.startswith("OK"):
+            print("baseline: FAILED on the unchanged copy (exit %d; %s; failing: %s); no break was run" % (rc, ran, ", ".join(bad) or "none named"))
+            print("breaks: 0 of %d caught (no baseline)" % len(BREAKS))
+            return 1
+        print("baseline: %d tests, every one passed on the unchanged copy (%s; %s)" % (len(seen), ran, last))
+        sys.stdout.flush()
+        caught = 0
+        for name, rel, old, new in BREAKS:
+            path = os.path.join(copy, rel)
             with io.open(path, encoding="utf-8") as f:
                 text = f.read()
             if text.count(old) != 1:
-                raise SystemExit("%s: the text to break is in %s %d times" % (name, rel, text.count(old)))
-            with io.open(path, "w", encoding="utf-8", newline="\n") as f:
-                f.write(text.replace(old, new))
-            p = subprocess.run([sys.executable, "-I", "-m", "unittest", "discover", "-s", "calib/gate/tests", "-t", ".", "-q"],
-                               cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            out = p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
-            # a break can let unprintable text through (say_unescaped does): keep it escaped, the file LF only
-            out = "\n".join("".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in l)
-                            for l in out.split("\n"))
-            failed = [l for l in out.split("\n") if l.startswith("FAIL:") or l.startswith("ERROR:")]
-            head = "break: %s\nfile: %s\nreplaced: %r\nwith:     %r\ntests exit %d; caught by: %s\n\n" % (
-                name, rel, old, new, p.returncode, "; ".join(failed) or "NOTHING")
+                print("%-36s NOT CAUGHT: the text to break is in %s %d times" % (name, rel, text.count(old)))
+                sys.stdout.flush()
+                continue
+            try:
+                with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(text.replace(old, new))
+                rc, out, _, bad, ran = run_tests(copy)
+            finally:
+                with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(text)
+                for d, dirs, names in os.walk(copy):
+                    if "__pycache__" in dirs:
+                        shutil.rmtree(os.path.join(d, "__pycache__"))
+                        dirs.remove("__pycache__")
+            hit = [b for b in bad if b in seen]
+            head = "break: %s\nfile: %s\nreplaced: %r\nwith:     %r\ntests exit %d; %s; caught by: %s\n\n" % (
+                name, rel, old, new, rc, ran, "; ".join(hit) or "NOTHING")
             with io.open(os.path.join(OUT, name + ".txt"), "w", encoding="utf-8", newline="\n") as f:
                 f.write(head + out)
-            print("%-26s exit %d  %s" % (name, p.returncode, "; ".join(x.split(" (")[0] for x in failed) or "NOT CAUGHT"))
-        finally:
-            shutil.move(keep, path)
+            if hit:
+                caught += 1
+            print("%-36s %s" % (name, ("caught by " + ", ".join(h.rsplit(".", 2)[-2] + "." + h.rsplit(".", 1)[-1] for h in hit)) if hit else "NOT CAUGHT"))
+            sys.stdout.flush()
+        print("breaks: %d of %d caught" % (caught, len(BREAKS)))
+        return 0 if caught == len(BREAKS) else 1
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
