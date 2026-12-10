@@ -1452,7 +1452,10 @@ def build():
                                       "points (gate A's README); a kit not named here is held to its chain, as the plan says. "
                                       "Measured by gate A on 2026-12-10 (GA6, in env/run): SG13G2 at its grid points is within 4.8 "
                                       "percent of its table at every corner (19 of 24 entries counted; the 5 not counted are at the "
-                                      "18.6 ps slew entry, faster than the driver makes with nothing added).",
+                                      "18.6 ps slew entry, faster than the reference inverter makes as a driver with nothing "
+                                      "added). So the 15 percent line now bounds grid-point differences whose own spread is -3.2 to "
+                                      "+4.8 percent (8.0 points, worst 4.8): the room is 10.2 points above and 11.8 below at the "
+                                      "tightest corner (gate A's README, What check 6 cannot see).",
               "chain_within_percent": "the lead's assumption of 2026-12-10 (the owner's to overrule): the room between two honest "
                                       "decks of the same chain in the same simulator, set before any parcel's figure was seen. "
                                       "Two such decks: the verifier's separate deck of SG13G2's chain gave 111.64 ps at slow and "
@@ -1465,8 +1468,9 @@ def build():
                                    "extracted by Magic, so the plan's 15 would fail every correct tool there. The plan's row says "
                                    "the gate fails and the lead decides, in the ledger; this is that decision. By PLAN section 9 a "
                                    "kit whose SPICE check does not pass for a reason the lead cannot name is not yet shown to be "
-                                   "described well enough to choose from: that holds for this kit. It no longer holds for "
-                                   "ihp-sg13g2, whose 15.5 to 16.9 percent has a shown cause (spice_against_by_kit)"},
+                                   "described well enough to choose from: that holds for this kit. (ihp-sg13g2, named here until "
+                                   "2026-12-10, is no longer: the cause of its chain's 15.5 to 16.9 percent was found, and it is "
+                                   "held at its table's grid points, spice_against_by_kit.)"},
         "D": {"codes": plan + ": 256 data and 12 control code words", "disparities": plan,
               "comma_lock_words": "assumed by the lead on gate D's proposal (the plan gives no figure for the time to lock): "
                                   "four is room for a registered aligner with a stage or two of pipeline; the lead's "
