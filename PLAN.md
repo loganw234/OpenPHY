@@ -101,7 +101,9 @@ download and the disk; whether his long-run rule from another project holds here
 **The lead's reading, which is the lead's and not the owner's.** The first thing to deliver is one working
 serial lane and the generator that made it, shown on open process kits. The owner's aim is PCI Express Gen2
 (5 Gb/s); this plan commits its first silicon to the 2.5 Gb/s he called an acceptable compromise and attempts
-5 Gb/s on the same chip. The owner named Intel Foundry 16nm; that it is a FinFET process is the lead's reading
+5 Gb/s on the same chip. *[The lead's note, 2026-12-10: on the rate this sentence is overruled by the owner's
+answer of that day, quoted whole under O2 in section 5. The sentence is left as it was approved.]* The owner
+named Intel Foundry 16nm; that it is a FinFET process is the lead's reading
 of the findings. No GPU work is planned. Memory work is not planned here either, though the owner said parallel
 development is good; that is a gap he may want filled.
 
@@ -510,11 +512,14 @@ at each kit's nominal supply, and not those at 3.3 V. [C 9]
 
 *The lead's recommendation, as narrowed by PV2:* SG13G2 first, CMOS only. sky130 second, at the level of
 profiles and sized schematics until SG13G2 cells have been measured. First silicon commits to 2.5 Gb/s by
-either route of D6 and attempts 5 Gb/s on the same lane. Two things could reopen this: no trustworthy
+either route of D6 and attempts 5 Gb/s on the same lane. *[The lead's note, 2026-12-10: on the rate this
+sentence is overruled by the owner's answer quoted just below. It is left as it was approved.]* Two things
+could reopen this: no trustworthy
 extraction on SG13G2 (parcel X), and IHP's sample rule if it stops a designer measuring an open-run chip, which
 nobody checked.
 
-*The owner's answer on the first rate, 2026-12-10 (added after approval; the kit was not asked):*
+*The owner's answer on the first rate, 2026-12-10 (added after the plan's approval; the lead asked him about
+the rate only, so the half of this question about the first kit is not answered):*
 
 > Try for 5Gb/s, accepting 2.5 if unable
 
