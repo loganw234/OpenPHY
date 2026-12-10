@@ -15,7 +15,7 @@ python -I env/run -- python3 -I rtl/gate/check.py
 ```
 
 Its last line is `GATE D: PASSED` (exit 0) or `GATE D: NOT PASSED` (exit 1). Anything else means it did not finish.
-It takes between one and a half and three and a half minutes with the passing stub, by the load of the machine (the time is on the last count line of
+It takes between one and a half and three and a half minutes with the passing stub, by the load of the machine (aibox, 2026-12-10: 56 to 113 s for a failing stub, 105 s for the passing one) (the time is on the last count line of
 `controls/pass_stub.txt`); most of it is Yosys. `--only T,E,D` runs some groups (T table, N source scan, L language,
 E D encoder and decoder, S streams, A alignment, P pattern, R rate vectors) and gives no verdict. `--rtl DIR` names
 another directory of sources (repeatable; a later directory replaces files of the same name, which is how the
@@ -282,15 +282,15 @@ The commands are in `gates/parcels.json` (the proposed entry is in the lead's re
 ## The tests of the gate
 
 ```
-python -I -m unittest discover -s rtl/gate/tests -t . -q        # 100 tests, a few seconds, no simulator
-python -I rtl/gate/tests/mutate.py                                # 32 deliberate breaks of the gate's code
+python -I -m unittest discover -s rtl/gate/tests -t . -q        # 104 tests, a few seconds, no simulator
+python -I rtl/gate/tests/mutate.py                                # 34 deliberate breaks of the gate's code
 ```
 
 The tests feed the judging functions in `gatelib.py` made-up results that are right and results wrong in one way each,
 and the table checks (T2 to T7) a table damaged in nine ways. The figures the checks print that come from the table
 are worked a second way in `authority.json`, `worked_by_hand`. `mutate.py` copies the gate, breaks the copy one way at a time
 (a comparison made one-sided, a line widened, a check skipped) and runs the tests against it through `GATE_D_DIR`: all
-all 32 are caught.
+all 34 are caught (in the image: one of the breaks is Linux only).
 
 ## Notes added after the lead's review
 

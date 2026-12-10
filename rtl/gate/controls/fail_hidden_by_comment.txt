@@ -9,7 +9,7 @@ PASS   T5        no code word is used twice within a column, and a word in both 
 report T6        the flag column agrees with the count of ones in 268 of 268 rows
 PASS   T7        the table equals the standard's 5b/6b and 3b/4b construction for all 268 symbols at both disparities (536 code words)
 PASS   T8        268 code words (256 data, 12 control) at 2 disparities, as spec/targets.json pass_lines.D
-PASS   T9        from every pair of code words: longest run 5, largest running digital sum 3, as the lines [max_run_length 5 proposed] [max_running_sum 3 proposed]
+PASS   T9        from every pair of code words: longest run 5, largest running digital sum 3, as the lines [max_run_length 5, spec/targets.json] [max_running_sum 3, spec/targets.json]
 report T10       a comma pattern at a position that is not a code word's start occurs in 56 pairs of code words, all with K28.7 first
 FAIL   N1        enc8b10b.v: line 59: $test$plusargs (a $ may begin only $readmemb, $readmemh, $signed, $unsigned, and not inside a name); enc8b10b.v: line 59: $plusargs (a $ may begin only $readmemb, $readmemh, $signed, $unsigned, and not inside a name); enc8b10b.v: line 59: $display (a $ may begin only $readmemb, $readmemh, $signed, $unsigned, and not inside a name) (and 8 more)
 report N1 table  stub mode: the sources read the table, which only the lead's stubs may do (2 findings: dec8b10b.v uses $readmemb; enc8b10b.v uses $readmemb)
@@ -25,49 +25,49 @@ PASS   D4        the next disparity is right for all 536 valid pairs
 PASS   S1 W=10   the encoder's line words equal the table's for 60000 random symbols (data with control symbols mixed in, 3 streams)
 PASS   S2 W=10   the decoder, fed the table's line words, gives back all 60000 symbols with no error flag
 PASS   S3 W=10   encoder then decoder returns all 60000 symbols unchanged with no error flag
-PASS   S4 W=10   on the encoder's line: running disparity -1 or +1 after every code word, running sum at most 3 (the line 3), longest run 5 (the line 5) [max_run_length 5 proposed] [max_running_sum 3 proposed]
+PASS   S4 W=10   on the encoder's line: running disparity -1 or +1 after every code word, running sum at most 3 (the line 3), longest run 5 (the line 5) [max_run_length 5, spec/targets.json] [max_running_sum 3, spec/targets.json]
 PASS   S1 W=40   the encoder's line words equal the table's for 60000 random symbols (data with control symbols mixed in, 3 streams)
 PASS   S2 W=40   the decoder, fed the table's line words, gives back all 60000 symbols with no error flag
 PASS   S3 W=40   encoder then decoder returns all 60000 symbols unchanged with no error flag
-PASS   S4 W=40   on the encoder's line: running disparity -1 or +1 after every code word, running sum at most 3 (the line 3), longest run 5 (the line 5) [max_run_length 5 proposed] [max_running_sum 3 proposed]
-PASS   A1 W=10   W=10: 10 runs of 6000 bits, the line cut at each of the 10 bit offsets and the comma at each of the 10 positions in a word, K28.5 commas: aligned within 4 words of the comma's last bit, stays aligned, every word out is a window on the comma's code word grid [comma_lock_words 4 proposed]
-PASS   A2 W=10   W=10: 10 runs of 6000 bits, the line cut at each of the 10 bit offsets and the comma at each of the 10 positions in a word, K28.1 commas: aligned within 4 words of the comma's last bit, stays aligned, every word out is a window on the comma's code word grid [comma_lock_words 4 proposed]
-PASS   A3 W=10   W=10: 10 runs of 6000 bits at every bit offset, no comma at all (data and the other control symbols): aligned stays 0 and no realignment [comma_lock_words 4 proposed]
-PASS   A1 W=20   W=20: 40 runs of 6000 bits, the line cut at each of the 20 bit offsets and the comma at each of the 20 positions in a word, K28.5 commas: aligned within 4 words of the comma's last bit, stays aligned, every word out is a window on the comma's code word grid [comma_lock_words 4 proposed]
-PASS   A2 W=20   W=20: 40 runs of 6000 bits, the line cut at each of the 20 bit offsets and the comma at each of the 20 positions in a word, K28.1 commas: aligned within 4 words of the comma's last bit, stays aligned, every word out is a window on the comma's code word grid [comma_lock_words 4 proposed]
-PASS   A3 W=20   W=20: 40 runs of 6000 bits at every bit offset, no comma at all (data and the other control symbols): aligned stays 0 and no realignment [comma_lock_words 4 proposed]
-PASS   A1 W=40   W=40: 160 runs of 6000 bits, the line cut at each of the 40 bit offsets and the comma at each of the 40 positions in a word, K28.5 commas: aligned within 4 words of the comma's last bit, stays aligned, every word out is a window on the comma's code word grid [comma_lock_words 4 proposed]
-PASS   A2 W=40   W=40: 160 runs of 6000 bits, the line cut at each of the 40 bit offsets and the comma at each of the 40 positions in a word, K28.1 commas: aligned within 4 words of the comma's last bit, stays aligned, every word out is a window on the comma's code word grid [comma_lock_words 4 proposed]
-PASS   A3 W=40   W=40: 160 runs of 6000 bits at every bit offset, no comma at all (data and the other control symbols): aligned stays 0 and no realignment [comma_lock_words 4 proposed]
+PASS   S4 W=40   on the encoder's line: running disparity -1 or +1 after every code word, running sum at most 3 (the line 3), longest run 5 (the line 5) [max_run_length 5, spec/targets.json] [max_running_sum 3, spec/targets.json]
+PASS   A1 W=10   W=10: 10 runs of 6000 bits, the line cut at each of the 10 bit offsets and the comma at each of the 10 positions in a word, K28.5 commas: aligned within 4 words of the comma's last bit, stays aligned, every word out is a window on the comma's code word grid [comma_lock_words 4, spec/targets.json]
+PASS   A2 W=10   W=10: 10 runs of 6000 bits, the line cut at each of the 10 bit offsets and the comma at each of the 10 positions in a word, K28.1 commas: aligned within 4 words of the comma's last bit, stays aligned, every word out is a window on the comma's code word grid [comma_lock_words 4, spec/targets.json]
+PASS   A3 W=10   W=10: 10 runs of 6000 bits at every bit offset, no comma at all (data and the other control symbols): aligned stays 0 and no realignment [comma_lock_words 4, spec/targets.json]
+PASS   A1 W=20   W=20: 40 runs of 6000 bits, the line cut at each of the 20 bit offsets and the comma at each of the 20 positions in a word, K28.5 commas: aligned within 4 words of the comma's last bit, stays aligned, every word out is a window on the comma's code word grid [comma_lock_words 4, spec/targets.json]
+PASS   A2 W=20   W=20: 40 runs of 6000 bits, the line cut at each of the 20 bit offsets and the comma at each of the 20 positions in a word, K28.1 commas: aligned within 4 words of the comma's last bit, stays aligned, every word out is a window on the comma's code word grid [comma_lock_words 4, spec/targets.json]
+PASS   A3 W=20   W=20: 40 runs of 6000 bits at every bit offset, no comma at all (data and the other control symbols): aligned stays 0 and no realignment [comma_lock_words 4, spec/targets.json]
+PASS   A1 W=40   W=40: 160 runs of 6000 bits, the line cut at each of the 40 bit offsets and the comma at each of the 40 positions in a word, K28.5 commas: aligned within 4 words of the comma's last bit, stays aligned, every word out is a window on the comma's code word grid [comma_lock_words 4, spec/targets.json]
+PASS   A2 W=40   W=40: 160 runs of 6000 bits, the line cut at each of the 40 bit offsets and the comma at each of the 40 positions in a word, K28.1 commas: aligned within 4 words of the comma's last bit, stays aligned, every word out is a window on the comma's code word grid [comma_lock_words 4, spec/targets.json]
+PASS   A3 W=40   W=40: 160 runs of 6000 bits at every bit offset, no comma at all (data and the other control symbols): aligned stays 0 and no realignment [comma_lock_words 4, spec/targets.json]
 PASS   P1 W=10 PRBS7 the generator's 20008 words equal the reference pattern (bit n = bit n-6 xor bit n-7, all ones after reset, bit 0 of a word first)
-PASS   P2 W=10 PRBS7 no error injected over 20008 words: the checker counts 0, and is synced by word 1 of at most 8 [prbs_sync_words 8 proposed]
-PASS   P3 W=10 PRBS7 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8 proposed]
+PASS   P2 W=10 PRBS7 no error injected over 20008 words: the checker counts 0, and is synced by word 1 of at most 8 [prbs_sync_words 8, spec/targets.json]
+PASS   P3 W=10 PRBS7 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8, spec/targets.json]
 PASS   P1 W=10 PRBS31 the generator's 20008 words equal the reference pattern (bit n = bit n-28 xor bit n-31, all ones after reset, bit 0 of a word first)
-PASS   P2 W=10 PRBS31 no error injected over 20008 words: the checker counts 0, and is synced by word 4 of at most 8 [prbs_sync_words 8 proposed]
-PASS   P3 W=10 PRBS31 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8 proposed]
+PASS   P2 W=10 PRBS31 no error injected over 20008 words: the checker counts 0, and is synced by word 4 of at most 8 [prbs_sync_words 8, spec/targets.json]
+PASS   P3 W=10 PRBS31 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8, spec/targets.json]
 PASS   P1 W=20 PRBS7 the generator's 20008 words equal the reference pattern (bit n = bit n-6 xor bit n-7, all ones after reset, bit 0 of a word first)
-PASS   P2 W=20 PRBS7 no error injected over 20008 words: the checker counts 0, and is synced by word 1 of at most 8 [prbs_sync_words 8 proposed]
-PASS   P3 W=20 PRBS7 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8 proposed]
+PASS   P2 W=20 PRBS7 no error injected over 20008 words: the checker counts 0, and is synced by word 1 of at most 8 [prbs_sync_words 8, spec/targets.json]
+PASS   P3 W=20 PRBS7 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8, spec/targets.json]
 PASS   P1 W=20 PRBS31 the generator's 20008 words equal the reference pattern (bit n = bit n-28 xor bit n-31, all ones after reset, bit 0 of a word first)
-PASS   P2 W=20 PRBS31 no error injected over 20008 words: the checker counts 0, and is synced by word 2 of at most 8 [prbs_sync_words 8 proposed]
-PASS   P3 W=20 PRBS31 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8 proposed]
+PASS   P2 W=20 PRBS31 no error injected over 20008 words: the checker counts 0, and is synced by word 2 of at most 8 [prbs_sync_words 8, spec/targets.json]
+PASS   P3 W=20 PRBS31 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8, spec/targets.json]
 PASS   P1 W=40 PRBS7 the generator's 20008 words equal the reference pattern (bit n = bit n-6 xor bit n-7, all ones after reset, bit 0 of a word first)
-PASS   P2 W=40 PRBS7 no error injected over 20008 words: the checker counts 0, and is synced by word 1 of at most 8 [prbs_sync_words 8 proposed]
-PASS   P3 W=40 PRBS7 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8 proposed]
+PASS   P2 W=40 PRBS7 no error injected over 20008 words: the checker counts 0, and is synced by word 1 of at most 8 [prbs_sync_words 8, spec/targets.json]
+PASS   P3 W=40 PRBS7 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8, spec/targets.json]
 PASS   P1 W=40 PRBS31 the generator's 20008 words equal the reference pattern (bit n = bit n-28 xor bit n-31, all ones after reset, bit 0 of a word first)
-PASS   P2 W=40 PRBS31 no error injected over 20008 words: the checker counts 0, and is synced by word 1 of at most 8 [prbs_sync_words 8 proposed]
-PASS   P3 W=40 PRBS31 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8 proposed]
+PASS   P2 W=40 PRBS31 no error injected over 20008 words: the checker counts 0, and is synced by word 1 of at most 8 [prbs_sync_words 8, spec/targets.json]
+PASS   P3 W=40 PRBS31 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8, spec/targets.json]
 PASS   R1        the ten vector files equal what the gate makes from the table (word widths 1g25:10, 1g5:10, 1g62:10, 2g5:10, 2g7:20, 3g0:20, 3g125:20, 5g0:20, 5g4:40, 6g0:40)
-PASS   R2 1g25   1.250 Gb/s, 10-bit words (125.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 3, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4 proposed]
-PASS   R2 1g5    1.500 Gb/s, 10-bit words (150.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 0, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4 proposed]
-PASS   R2 1g62   1.620 Gb/s, 10-bit words (162.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 7, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4 proposed]
-PASS   R2 2g5    2.500 Gb/s, 10-bit words (250.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 4, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4 proposed]
-PASS   R2 2g7    2.700 Gb/s, 20-bit words (135.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 11, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4 proposed]
-PASS   R2 3g0    3.000 Gb/s, 20-bit words (150.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 18, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4 proposed]
-PASS   R2 3g125  3.125 Gb/s, 20-bit words (156.250 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 5, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4 proposed]
-PASS   R2 5g0    5.000 Gb/s, 20-bit words (250.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 12, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4 proposed]
-PASS   R2 5g4    5.400 Gb/s, 40-bit words (135.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 19, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4 proposed]
-PASS   R2 6g0    6.000 Gb/s, 40-bit words (150.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 26, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4 proposed]
+PASS   R2 1g25   1.250 Gb/s, 10-bit words (125.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 3, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
+PASS   R2 1g5    1.500 Gb/s, 10-bit words (150.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 0, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
+PASS   R2 1g62   1.620 Gb/s, 10-bit words (162.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 7, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
+PASS   R2 2g5    2.500 Gb/s, 10-bit words (250.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 4, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
+PASS   R2 2g7    2.700 Gb/s, 20-bit words (135.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 11, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
+PASS   R2 3g0    3.000 Gb/s, 20-bit words (150.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 18, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
+PASS   R2 3g125  3.125 Gb/s, 20-bit words (156.250 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 5, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
+PASS   R2 5g0    5.000 Gb/s, 20-bit words (250.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 12, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
+PASS   R2 5g4    5.400 Gb/s, 40-bit words (135.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 19, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
+PASS   R2 6g0    6.000 Gb/s, 40-bit words (150.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 26, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
 PASS   G1        the testbenches, the table and the parcel's sources are what they were when the gate read them
-       65 passed, 1 failed, 4 reports in 131 s
+       65 passed, 1 failed, 4 reports in 94 s
 GATE D: NOT PASSED
