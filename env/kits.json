@@ -1,13 +1,60 @@
 {
-  "about": "The one list of kits. P0a writes the list; P0b fills in the image and each kit file's path and hash. A kit here with no profile is a failure of gates/run once parcel A's work is merged.",
+  "about": "The one list of kits, and the pinned tool image. The manifest of each kit is a list of files with their hashes, written by `python -I env/run --write-manifests` inside the image and checked by `python -I env/run --check`, which every gate that needs a tool or a kit runs first. A kit here with no profile is a failure of gates/run once parcel A's work is merged.",
   "image": {
-    "name": null,
-    "digest": null,
-    "filled_in": "P0b"
+    "name": "hpretl/iic-osic-tools",
+    "tag": "2026.11",
+    "digest": "sha256:bc8a36ad88a3c9a8edf24cb4fa97141aaa570e1243be50b28eb90f980498e380",
+    "digest_note": "As `docker pull` and `docker images --digests` reported it on the lead's machine (linux/amd64, image id sha256:f1b01a36803e...). The image is run with no network.",
+    "mount": "/foss/designs",
+    "pdk_root": "/foss/pdks",
+    "tools": ["ngspice", "magic", "klayout", "netgen", "iverilog", "verilator", "yosys", "FasterCap", "python3"]
   },
   "kits": [
-    {"id": "ihp-sg13g2", "role": "first kit for cells (PLAN O2, the lead's recommendation)", "profile": "profiles/ihp-sg13g2.json", "files": []},
-    {"id": "sky130A",    "role": "second kit, profiles and sized schematics",              "profile": "profiles/sky130A.json",    "files": []},
-    {"id": "gf180mcuD",  "role": "profile only; the ring of parcel X",                      "profile": "profiles/gf180mcuD.json",  "files": []}
+    {
+      "id": "ihp-sg13g2",
+      "role": "first kit for cells (PLAN O2, the lead's recommendation)",
+      "profile": "profiles/ihp-sg13g2.json",
+      "source_file": "COMMIT",
+      "patterns": [
+        "COMMIT",
+        "libs.ref/sg13g2_stdcell/lib/*.lib.gz", "libs.ref/sg13g2_stdcell/lef/*.lef", "libs.ref/sg13g2_stdcell/spice/*", "libs.ref/sg13g2_stdcell/cdl/*",
+        "libs.ref/sg13g2_io/lib/*.lib.gz", "libs.ref/sg13g2_io/lef/*.lef", "libs.ref/sg13g2_io/spice/*", "libs.ref/sg13g2_io/cdl/*",
+        "libs.tech/ngspice/models/*", "libs.tech/ngspice/osdi/*", "libs.tech/ngspice/.spiceinit",
+        "libs.tech/magic/*.tech", "libs.tech/magic/*.magicrc", "libs.tech/magic/*.tcl",
+        "libs.tech/parasitics/itf/*", "libs.tech/netgen/*"
+      ],
+      "manifest": "env/manifests/ihp-sg13g2.txt"
+    },
+    {
+      "id": "sky130A",
+      "role": "second kit, profiles and sized schematics",
+      "profile": "profiles/sky130A.json",
+      "source_file": "SOURCES",
+      "patterns": [
+        "SOURCES",
+        "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_100C_1v60.lib.gz", "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib.gz",
+        "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_n40C_1v95.lib.gz",
+        "libs.ref/sky130_fd_sc_hd/techlef/*.tlef", "libs.ref/sky130_fd_sc_hd/spice/*", "libs.ref/sky130_fd_sc_hd/cdl/*",
+        "libs.ref/sky130_fd_io/lib/*", "libs.ref/sky130_fd_pr/spice/*",
+        "libs.tech/ngspice/**",
+        "libs.tech/magic/*.tech", "libs.tech/magic/*.magicrc", "libs.tech/magic/*.tcl", "libs.tech/netgen/*"
+      ],
+      "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+      "id": "gf180mcuD",
+      "role": "profile only; the ring of parcel X",
+      "profile": "profiles/gf180mcuD.json",
+      "source_file": "SOURCES",
+      "patterns": [
+        "SOURCES",
+        "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/*.lib.gz", "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/*.tlef", "libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/*",
+        "libs.ref/gf180mcu_fd_sc_mcu9t5v0/lib/*.lib.gz", "libs.ref/gf180mcu_fd_sc_mcu9t5v0/techlef/*.tlef", "libs.ref/gf180mcu_fd_sc_mcu9t5v0/spice/*",
+        "libs.ref/gf180mcu_fd_io/lib/*",
+        "libs.tech/ngspice/*", "libs.tech/ngspice/.spiceinit",
+        "libs.tech/magic/*.tech", "libs.tech/magic/*.magicrc", "libs.tech/magic/*.tcl", "libs.tech/netgen/*"
+      ],
+      "manifest": "env/manifests/gf180mcuD.txt"
+    }
   ]
 }

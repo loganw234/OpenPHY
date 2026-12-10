@@ -1,0 +1,306 @@
+"""The lead's tests of the one command, gates/run.
+
+Each test copies the tree to a scratch place, breaks one thing, runs the command there and looks for the
+failure by its name. The copy is not a git checkout, so these runs also exercise the walk that stands in for
+git. The command is run with --no-tests, or these tests would run themselves.
+"""
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SKIP = shutil.ignore_patterns(".git", ".ledger", "build", "__pycache__", "*.pyc", "*.raw", "*.log")
+
+
+class Copy(object):
+    def __init__(self):
+        self.base = tempfile.mkdtemp(prefix="openphy-run-")
+        self.root = os.path.join(self.base, "tree")
+        shutil.copytree(ROOT, self.root, ignore=SKIP)
+
+    def path(self, rel):
+        return os.path.join(self.root, *rel.split("/"))
+
+    def read(self, rel):
+        with io.open(self.path(rel), encoding="utf-8", newline="") as f:
+            return f.read()
+
+    def write(self, rel, text):
+        os.makedirs(os.path.dirname(self.path(rel)), exist_ok=True)
+        with io.open(self.path(rel), "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+
+    def write_bytes(self, rel, data):
+        os.makedirs(os.path.dirname(self.path(rel)), exist_ok=True)
+        with open(self.path(rel), "wb") as f:
+            f.write(data)
+
+    def swap(self, rel, old, new):
+        text = self.read(rel)
+        assert text.count(old) == 1, "%s holds %r %d times" % (rel, old, text.count(old))
+        self.write(rel, text.replace(old, new))
+
+    def json(self, rel):
+        return json.loads(self.read(rel))
+
+    def put_json(self, rel, data):
+        self.write(rel, json.dumps(data, indent=2) + "\n")
+
+    def run(self, *args):
+        p = subprocess.run([sys.executable, "-I", self.path("gates/run"), "--no-tests"] + list(args),
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.root)
+        return p.returncode, p.stdout.decode("utf-8", "replace")
+
+    def close(self):
+        shutil.rmtree(self.base, ignore_errors=True)
+
+
+class TheOneCommand(unittest.TestCase):
+    def setUp(self):
+        self.c = Copy()
+        self.addCleanup(self.c.close)
+
+    def fails_with(self, words, *args):
+        code, out = self.c.run(*args)
+        self.assertEqual(code, 1, out)
+        self.assertIn(words, out)
+        self.assertNotIn("Traceback", out.replace(self.traceback_allowed, ""))
+        return out
+
+    traceback_allowed = "\x00"
+
+    def test_an_unchanged_copy_has_no_failure_and_gets_no_pass(self):
+        code, out = self.c.run()
+        self.assertNotIn("FAIL", out)
+        self.assertEqual(code, 3, out)
+        self.assertIn("no pass given", out)
+
+    # --- the registry, both directions
+
+    def test_a_changed_data_file_in_a_gate_changes_its_hash(self):
+        self.c.swap("model/gate/authority.json", '"word_ui": 8', '"word_ui": 9')
+        self.fails_with("parcel M's gate has changed")
+
+    def test_a_changed_reading_in_a_gate_changes_its_hash(self):
+        text = self.c.read("model/gate/fig17_reader2.json")
+        self.c.write("model/gate/fig17_reader2.json", text.replace("0.4508", "0.5408", 1))
+        self.assertNotEqual(text, self.c.read("model/gate/fig17_reader2.json"))
+        self.fails_with("parcel M's gate has changed")
+
+    def test_changed_code_a_new_file_and_a_missing_file_each_change_the_hash(self):
+        self.c.write("model/gate/check.py", self.c.read("model/gate/check.py") + "\n# changed\n")
+        self.fails_with("parcel M's gate has changed")
+
+    def test_a_new_data_file_in_a_gate_changes_its_hash(self):
+        self.c.write("model/gate/extra.json", "{}\n")
+        self.fails_with("parcel M's gate has changed")
+
+    def test_a_file_removed_from_a_gate_changes_its_hash(self):
+        os.remove(self.c.path("model/gate/stubs/pass_setting.json"))
+        self.fails_with("parcel M's gate has changed")
+
+    def test_a_parcel_with_no_gate(self):
+        shutil.rmtree(self.c.path("model/gate"))
+        self.fails_with("parcel M has no gate at model/gate")
+
+    def test_a_gate_with_no_parcel(self):
+        self.c.write("spec/gate/check.py", "pass\n")
+        self.fails_with("there is a gate at spec/gate and no registered parcel owns it")
+
+    def test_a_file_under_no_owner(self):
+        self.c.write("zzz/a.txt", "x\n")
+        self.fails_with("zzz/a.txt is under no parcel's directories and not the lead's")
+
+    def test_a_file_in_a_reserved_place(self):
+        self.c.write("cells/ring/a.txt", "x\n")
+        self.fails_with("but parcel F1 is not registered, so it has no gate")
+
+    def test_two_owners_of_one_place(self):
+        reg = self.c.json("gates/parcels.json")
+        reg["reserved"][0]["directories"].append("model/extra/")
+        self.c.put_json("gates/parcels.json", reg)
+        self.fails_with("overlap")
+
+    def test_a_directory_written_without_its_slash(self):
+        reg = self.c.json("gates/parcels.json")
+        reg["lead_directories"].append("notes")
+        self.c.put_json("gates/parcels.json", reg)
+        self.fails_with("must be written from the root with a slash at its end")
+
+    def test_a_rate_with_no_test_vector(self):
+        reg = self.c.json("gates/parcels.json")
+        del reg["rate_vectors"]["3g0"]
+        self.c.put_json("gates/parcels.json", reg)
+        self.fails_with("rate 3g0 has no test vector")
+
+    def test_a_test_vector_that_is_not_there(self):
+        reg = self.c.json("gates/parcels.json")
+        reg["rate_vectors"]["3g0"] = {"path": "tb/vectors/3g0.txt"}
+        self.c.put_json("gates/parcels.json", reg)
+        self.fails_with("rate 3g0's test vector tb/vectors/3g0.txt does not exist")
+
+    def test_a_parcel_marked_merged_with_no_work(self):
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][0]["merged"] = True
+        self.c.put_json("gates/parcels.json", reg)
+        self.fails_with("parcel M is marked merged and its work (model/loop.py) does not exist")
+
+    def test_a_kit_with_no_profile_once_its_parcel_is_merged(self):
+        reg = self.c.json("gates/parcels.json")
+        reg["kit_profiles"]["due_with"] = "M"
+        reg["registered"][0]["merged"] = True
+        self.c.put_json("gates/parcels.json", reg)
+        self.fails_with("kit sky130A has no profile, and parcel M is merged")
+
+    # --- line endings
+
+    def test_crlf_in_a_text_file(self):
+        self.c.write_bytes("docs/note.md", b"one\r\ntwo\r\n")
+        self.fails_with("docs/note.md has CRLF")
+
+    def test_a_bare_carriage_return(self):
+        self.c.write_bytes("docs/note.md", b"one\rtwo\n")
+        self.fails_with("docs/note.md has a bare carriage return")
+
+    def test_a_binary_file_is_left_alone_by_type_and_by_content(self):
+        self.c.write_bytes("docs/a.gz", b"\x1f\x8b\r\n text that only looks like CRLF")
+        self.c.write_bytes("docs/b.bin", b"\x00\x01\r\n\x00")
+        code, out = self.c.run()
+        self.assertNotIn("FAIL", out)
+
+    # --- files fetched from others
+
+    def test_a_fetched_file_that_has_changed(self):
+        self.c.write("third_party/8b10b/8b10b_a.mem", self.c.read("third_party/8b10b/8b10b_a.mem").replace("0", "1", 1))
+        self.fails_with("third_party/8b10b/8b10b_a.mem is not the file that was fetched")
+
+    def test_a_fetched_file_nobody_listed(self):
+        self.c.write("third_party/8b10b/extra.txt", "x\n")
+        self.fails_with("third_party/8b10b/extra.txt is not in third_party/MANIFEST.json")
+
+    def test_a_listed_fetched_file_that_is_gone(self):
+        os.remove(self.c.path("third_party/8b10b/LICENSE"))
+        self.fails_with("lists third_party/8b10b/LICENSE, which is not in the tree")
+
+    def test_fetched_files_keep_their_own_line_endings(self):
+        man = self.c.json("third_party/MANIFEST.json")
+        import hashlib
+        data = b"a\r\nb\r\n"
+        self.c.write_bytes("third_party/8b10b/crlf.txt", data)
+        man["sources"][0]["files"].append({"path": "third_party/8b10b/crlf.txt", "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+        self.c.put_json("third_party/MANIFEST.json", man)
+        code, out = self.c.run()
+        self.assertNotIn("FAIL", out)
+
+    # --- the owning files
+
+    def test_targets_edited_by_hand(self):
+        self.c.swap("spec/targets.json", '"bit_error_ratio": 1e-12', '"bit_error_ratio": 1e-11')
+        self.fails_with("spec/targets.json is not what spec/budget.py writes")
+
+    def test_a_rate_whose_arithmetic_is_wrong_is_named(self):
+        rates = self.c.json("spec/rates.json")
+        for r in rates["rates"]:
+            if r["id"] == "3g0":
+                r["divider"] = 4
+        self.c.put_json("spec/rates.json", rates)
+        self.fails_with("spec/rates.json 3g0: 3 Gb/s is not 4 x 1.5 / 4")
+
+    def test_an_oscillator_outside_the_band_is_named(self):
+        rates = self.c.json("spec/rates.json")
+        for r in rates["rates"]:
+            if r["id"] == "6g0":
+                r["f_osc_ghz"], r["line_rate_gbps"] = 1.7, 6.8
+        self.c.put_json("spec/rates.json", rates)
+        self.fails_with("spec/rates.json 6g0: oscillator 1.7 GHz is outside the band")
+
+    def test_the_alternative_must_lie_below_the_band(self):
+        rates = self.c.json("spec/rates.json")
+        rates["committed_alternative"]["f_osc_ghz"] = 1.25
+        rates["committed_alternative"]["line_rate_gbps"] = 5.0
+        self.c.put_json("spec/rates.json", rates)
+        self.fails_with("committed_alternative: 1.25 GHz is not below the band")
+
+    def test_a_width_that_differs_only_by_a_digit(self):
+        spec = self.c.json("spec/interface.json")
+        spec["word_widths_bits"] = [10, 20, 4]
+        self.c.put_json("spec/interface.json", spec)
+        self.fails_with("docs/interface.md gives the word widths as [10, 20, 40]; spec/interface.json has [4, 10, 20]")
+
+    def test_a_service_moved_out_of_the_table_into_prose(self):
+        doc = self.c.read("docs/interface.md")
+        rows = [l for l in doc.splitlines() if l.startswith("| `transmit_idle` |")]
+        self.assertEqual(len(rows), 1)
+        self.c.write("docs/interface.md", doc.replace(rows[0] + "\n", "") + "\nThere is also `transmit_idle`.\n")
+        self.fails_with("table has 0 rows for the service 'transmit_idle'")
+
+    def test_a_service_the_owning_file_does_not_have(self):
+        doc = self.c.read("docs/interface.md")
+        self.c.write("docs/interface.md", doc.replace("| `signal_detect` |", "| `signal_detect` | x |\n| `made_up` |", 1))
+        self.fails_with("names a service 'made_up' that spec/interface.json does not have")
+
+    def test_a_standing_outside_the_list(self):
+        spec = self.c.json("spec/interface.json")
+        spec["services"][0]["figures"][0]["standing"] = "fairly sure"
+        self.c.put_json("spec/interface.json", spec)
+        self.fails_with("which is not a word of spec/standings.json")
+
+    def test_the_schema_and_the_list_of_standings_must_be_one_list(self):
+        words = self.c.json("spec/standings.json")
+        words["words"]["rumoured"] = "somebody said so"
+        self.c.put_json("spec/standings.json", words)
+        self.fails_with("standings: spec/profile.schema.json lists")
+
+    def test_a_file_that_is_not_json_is_named_and_the_rest_still_runs(self):
+        self.c.write("spec/interface.json", self.c.read("spec/interface.json") + "}\n")
+        out = self.fails_with("spec/interface.json is not JSON")
+        self.assertIn("registry:", out)
+
+    def test_a_registry_with_an_entry_missing_is_named(self):
+        reg = self.c.json("gates/parcels.json")
+        del reg["registered"][0]["gate"]
+        self.c.put_json("gates/parcels.json", reg)
+        self.fails_with("registry could not be checked: an entry is missing")
+
+    # --- controls
+
+    def control_copy(self, command, must):
+        """Leave parcel M one quick control, so a run with --controls takes seconds."""
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][0]["controls"] = [
+            {"name": "the one under test", "command": command, "must": must, "kept": "model/gate/controls/pass_loop.txt"}]
+        self.c.put_json("gates/parcels.json", reg)
+
+    def test_a_control_that_crashes_shows_nothing(self):
+        self.control_copy(["model/gate/check.py", "--model", "model/gate/stubs/absent.py"], "fail")
+        self.traceback_allowed = self.c.run("--controls")[1]      # the stub's own traceback is printed, and is expected
+        code, out = self.c.run("--controls")
+        self.assertEqual(code, 1)
+        self.assertIn("control 'the one under test': the gate reached no verdict", out)
+        self.assertNotIn("failed, as it must", out)
+
+    def test_a_control_whose_command_is_not_there_shows_nothing(self):
+        self.control_copy(["model/gate/absent.py"], "fail")
+        code, out = self.c.run("--controls")
+        self.assertIn("the gate reached no verdict", out)
+        self.assertNotIn("as it must", out)
+
+    def test_a_part_run_is_not_a_verdict(self):
+        self.control_copy(["model/gate/check.py", "--model", "model/gate/stubs/pass_loop.py", "--setting",
+                           "model/gate/stubs/pass_setting.json", "--only", "3c"], "fail")
+        code, out = self.c.run("--controls")
+        self.assertIn("the gate reached no verdict", out)
+
+    def test_a_registered_gate_must_have_both_kinds_of_control(self):
+        self.control_copy(["model/gate/absent.py"], "fail")
+        code, out = self.c.run()
+        self.assertIn("needs a control that must fail and one that must pass", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

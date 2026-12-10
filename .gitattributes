@@ -3,3 +3,5 @@
 *.png binary
 *.pdf binary
 *.gds binary
+# Fetched from others and kept byte for byte: git must not touch their line endings.
+third_party/** -text

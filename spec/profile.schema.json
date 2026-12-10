@@ -1,30 +1,31 @@
 {
-  "about": "The shape of a process profile: what the generator knows about one kit. spec/profile.py is the one loader; nothing else reads a profile. The loader understands only the keywords used in this file (type, required, properties, additionalProperties, items, enum, minItems, minimum, exclusiveMinimum, $ref into definitions).",
+  "about": "The shape of a process profile: what the generator knows about one kit. spec/profile.py is the one loader; nothing else reads a profile. The loader understands only the keywords used in this file (type, required, properties, additionalProperties, items, enum, minItems, maxItems, minimum, maximum, exclusiveMinimum, minLength, pattern, $ref into definitions) and refuses a schema that holds any other, wherever it sits.",
   "schema_version": 1,
   "definitions": {
     "quantity": {
-      "about": "One number or one range, with its unit, how well it is known, and where it came from. Exactly one of value and range is present; the loader checks that, and that a range runs low to high. A range stays a range.",
+      "about": "One number or one range, with its unit, how well it is known, and where it came from. Exactly one of value and range is present; the loader checks that, and that a range runs low to high. A range stays a range. The standing is a word of spec/standings.json; gates/run checks that this list is that list.",
       "type": "object",
       "required": ["unit", "standing", "source"],
       "properties": {
         "value": {"type": "number"},
         "range": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
-        "unit": {"type": "string"},
-        "standing": {"type": "string", "enum": ["measured", "simulated", "computed", "read twice", "read once", "assumed"]},
-        "source": {"type": "string"},
-        "corner": {"type": "string"}
+        "unit": {"type": "string", "minLength": 1},
+        "standing": {"type": "string", "enum": ["measured", "simulated", "computed", "confirmed", "read once", "assumed", "allotted"]},
+        "source": {"type": "string", "minLength": 1},
+        "corner": {"type": "string", "minLength": 1},
+        "note": {"type": "string"}
       },
       "additionalProperties": false
     },
     "corner": {
-      "about": "A named operating corner. The process section is the kit's own name for it in its model library.",
+      "about": "A named operating corner. The process section is the kit's own name for it in its model library. The temperature's limits are only a guard against a slip (a kelvin figure, a missing sign); they are the lead's.",
       "type": "object",
       "required": ["process_section", "supply_v", "temperature_c", "source"],
       "properties": {
-        "process_section": {"type": "string"},
+        "process_section": {"type": "string", "minLength": 1},
         "supply_v": {"type": "number", "exclusiveMinimum": 0},
-        "temperature_c": {"type": "number"},
-        "source": {"type": "string"},
+        "temperature_c": {"type": "number", "minimum": -60, "maximum": 200},
+        "source": {"type": "string", "minLength": 1},
         "note": {"type": "string"}
       },
       "additionalProperties": false
@@ -33,8 +34,8 @@
       "type": "object",
       "required": ["path", "sha256"],
       "properties": {
-        "path": {"type": "string"},
-        "sha256": {"type": "string"},
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
         "role": {"type": "string"}
       },
       "additionalProperties": false
@@ -43,7 +44,7 @@
       "type": "object",
       "required": ["name"],
       "properties": {
-        "name": {"type": "string"},
+        "name": {"type": "string", "minLength": 1},
         "thickness_um": {"$ref": "quantity"},
         "sheet_resistance_ohm_sq": {"$ref": "quantity"},
         "min_width_um": {"$ref": "quantity"},
@@ -52,17 +53,27 @@
         "edge_cap_af_um": {"$ref": "quantity"}
       },
       "additionalProperties": false
+    },
+    "device": {
+      "about": "One kind of device: the name of its model in the kit, and figures about it. Every figure is a quantity, so it carries its standing.",
+      "type": "object",
+      "required": ["model"],
+      "properties": {
+        "model": {"type": "string", "minLength": 1},
+        "note": {"type": "string"}
+      },
+      "additionalProperties": {"$ref": "quantity"}
     }
   },
   "type": "object",
   "required": ["schema_version", "kit", "written_by", "files", "corners", "supplies", "gate_delay_ps"],
   "properties": {
     "schema_version": {"type": "integer", "enum": [1]},
-    "kit": {"type": "string"},
-    "written_by": {"type": "string"},
+    "kit": {"type": "string", "minLength": 1},
+    "written_by": {"type": "string", "minLength": 1},
     "files": {"type": "array", "items": {"$ref": "kit_file"}, "minItems": 1},
     "corners": {
-      "about": "Must name slow, typical and fast. 'The slow corner' anywhere in OpenPHY means corners.slow of the kit's profile.",
+      "about": "Must name slow, typical and fast. 'The slow corner' anywhere in OpenPHY means corners.slow of the kit's profile. The loader also holds that slow and fast do not share a process section and that the supplies run slow, typical, fast from low to high.",
       "type": "object",
       "required": ["slow", "typical", "fast"],
       "properties": {
@@ -73,6 +84,7 @@
       "additionalProperties": {"$ref": "corner"}
     },
     "supplies": {
+      "about": "In volts; the loader holds the unit to V.",
       "type": "object",
       "required": ["core_v"],
       "properties": {
@@ -82,7 +94,7 @@
       "additionalProperties": {"$ref": "quantity"}
     },
     "gate_delay_ps": {
-      "about": "The fan-out-of-four delay of the kit's reference inverter, by corner name. Each entry is a quantity whose corner names an entry of corners.",
+      "about": "The fan-out-of-four delay of the kit's reference inverter, by corner name. Each entry is a quantity in ps, above zero, whose corner names an entry of corners.",
       "type": "object",
       "required": ["slow", "typical"],
       "properties": {},
@@ -92,8 +104,8 @@
       "type": "object",
       "required": ["library", "cell"],
       "properties": {
-        "library": {"type": "string"},
-        "cell": {"type": "string"},
+        "library": {"type": "string", "minLength": 1},
+        "cell": {"type": "string", "minLength": 1},
         "input_cap_ff": {"$ref": "quantity"}
       },
       "additionalProperties": false
@@ -107,7 +119,7 @@
     "devices": {
       "type": "object",
       "properties": {},
-      "additionalProperties": {"type": "object"}
+      "additionalProperties": {"$ref": "device"}
     },
     "notes": {"type": "array", "items": {"type": "string"}}
   },

@@ -4,7 +4,7 @@
     "clock_random_ui_rms": 0.008,
     "loop_dither_ui_pp": 0.02,
     "note": "Every figure here is the lead's proposal. None is measured. Parcels M, F1, F2, F3 and F4 each report what they reach against their line, and a change here is a seam commit.",
-    "phase_spacing_ring_ui_pp": 0.03,
+    "phase_spacing_ring_turn_pp": 0.0075,
     "phase_spacing_rotator_ui_pp": 0.02,
     "rotator_nonlinearity_turn_pp": 0.0075,
     "sampler_metastability_share_of_ber": 0.1,
@@ -104,7 +104,8 @@
       }
     },
     "silicon_over_slow_extraction": 0.7726,
-    "standing": "computed from one reading of one chip (FINDINGS 38)"
+    "standing": "computed",
+    "standing_note": "from one reading of one chip (FINDINGS 38), which is read once"
   },
   "pad_model": {
     "about": "PLAN D16. F3 must pass at the top of the capacitance range and reports the bottom.",
@@ -143,11 +144,19 @@
   "pass_lines": {
     "A": {
       "lookup_within_percent": 0.1,
+      "rests_on": {
+        "lookup_within_percent": "the plan's row for this parcel",
+        "spice_within_percent": "the plan's row for this parcel"
+      },
       "spice_within_percent": 15.0
     },
     "D": {
       "codes": 268,
-      "disparities": 2
+      "disparities": 2,
+      "rests_on": {
+        "codes": "the plan's row for this parcel: 256 data and 12 control code words",
+        "disparities": "the plan's row for this parcel"
+      }
     },
     "F1": {
       "covers_band_at_fast_corner_ghz": [
@@ -155,11 +164,24 @@
         1.62
       ],
       "interpolators_per_phase": 4,
-      "phase_spacing_ps_pp": 6.0,
-      "phase_spacing_ui_pp_at_5g": 0.03,
+      "phase_spacing_note": "Three sigma under mismatch, as a share of the oscillator's period at the frequency simulated. A share of the period is the same share of a bit time at every rate that frequency serves at D=1.",
+      "phase_spacing_ps_pp_at_ghz": {
+        "1.25": 6.0,
+        "1.5": 5.0,
+        "1.62": 4.63
+      },
+      "phase_spacing_turn_pp": 0.0075,
       "reported_lines_ghz": {
         "0.625": 0.959,
         "1.62": 2.487
+      },
+      "rests_on": {
+        "covers_band_at_fast_corner_ghz": "the plan's row for this parcel",
+        "interpolators_per_phase": "the plan's row for this parcel",
+        "phase_spacing_ps_pp_at_ghz": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "phase_spacing_turn_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "reported_lines_ghz": "as schematic_line_ghz; reported, no pass",
+        "schematic_line_ghz": "computed from one chip's ratio of silicon to simulation, read once (FINDINGS 38; see 'margin_d13')"
       },
       "schematic_line_ghz": 1.919
     },
@@ -171,6 +193,13 @@
       "offset_three_sigma_inside_mv": 45.0,
       "resolve_note": "half a lane clock period at 1.5 GHz",
       "resolve_within_ps": 333.3,
+      "rests_on": {
+        "input_passes_ghz": "the plan's row for this parcel",
+        "metastability_error_ratio": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it: a tenth of the bit error ratio",
+        "offset_three_sigma_inside_mv": "one design's trim range, confirmed (FINDINGS 27); that three sigma must lie inside it is the lead's reading",
+        "resolve_within_ps": "the plan's row for this parcel: half a lane clock period at 1.5 GHz",
+        "smallest_input_mv_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it"
+      },
       "smallest_input_mv_pp": 50.0
     },
     "F3": {
@@ -192,6 +221,17 @@
         2.5,
         5.0
       ],
+      "rests_on": {
+        "applied_duty_cycle_ui_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "applied_phase_spacing_ui_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "deemphasis_db": "the plan's row for this parcel",
+        "eye_height_min_mv": "the smallest swing read (confirmed, FINDINGS table 2.3), de-emphasised, times an allotted share of 0.9",
+        "eye_width_at_ber_ui": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it; computed, not simulated",
+        "eye_width_min_ui_simulated": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "rates_gbps": "the plan's row for this parcel",
+        "swing_min_v_reported_against": "read, confirmed (FINDINGS table 2.3); reported, no pass",
+        "transmit_clock_random_ps_rms_at_5g": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it"
+      },
       "swing_min_v_reported_against": 0.8,
       "transmit_clock_note": "PCI Express at 5 GT/s limits low-frequency jitter to 3.0 ps RMS (read once, FINDINGS 2.4). The allotment is inside it.",
       "transmit_clock_random_ps_rms_at_5g": 2.0
@@ -207,7 +247,31 @@
         4
       ],
       "nonlinearity_turn_pp": 0.0075,
-      "phase_spacing_ui_pp": 0.02,
+      "phase_spacing_ps_pp_at_fastest_rate": {
+        "1": {
+          "line_rate_gbps": 6.0,
+          "ps": 3.33
+        },
+        "2": {
+          "line_rate_gbps": 3.125,
+          "ps": 6.4
+        },
+        "4": {
+          "line_rate_gbps": 1.62,
+          "ps": 12.35
+        }
+      },
+      "phase_spacing_ui_pp_at_each_divider": 0.02,
+      "rests_on": {
+        "band_ghz": "the plan's row for this parcel and D6",
+        "dividers": "the plan's row for this parcel and D6",
+        "nonlinearity_turn_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "phase_spacing_ps_pp_at_fastest_rate": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "phase_spacing_ui_pp_at_each_divider": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "rotator_bits": "the plan's row for this parcel and D6",
+        "runt_pulses": "the plan's row for this parcel",
+        "steps": "the plan's row for this parcel"
+      },
       "rotator_bits": 8,
       "runt_pulses": 0,
       "steps": "monotonic"
@@ -225,6 +289,19 @@
       "jitter_tolerance_within_factor": 2.0,
       "loop_dither_ui_pp": 0.02,
       "ramp_error_within_percent": 10.0,
+      "rests_on": {
+        "control_step_per_word": "the plan's row for this parcel; the limit is computed",
+        "integral_path_saturates_ppm": "computed from the paper's Table II: 3.98 steps of 1/512 UI per 8-UI word",
+        "integral_path_within_percent": "the lead's choice of tolerance; the plan gives the check and no number",
+        "jitter_tolerance_within_factor": "the plan's row for this parcel",
+        "loop_dither_ui_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "ramp_error_within_percent": "the lead's choice of tolerance; the plan gives the check and no number",
+        "steady_error_within_percent": "the lead's choice of tolerance; the plan gives the check and no number (added after P0a's review, which showed check 2 could be passed with no saturation)",
+        "tracking_error_ui_peak": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "transfer_bandwidth_within_percent": "the plan's row for this parcel",
+        "transfer_peaking_within_db": "the plan's row for this parcel"
+      },
+      "steady_error_within_percent": 15.0,
       "tracking_error_ui_peak": 0.04,
       "transfer_bandwidth_within_percent": 15.0,
       "transfer_peaking_within_db": 0.3
@@ -232,6 +309,12 @@
     "X": {
       "plate_within_percent": 10.0,
       "resistance_within_percent": 10.0,
+      "rests_on": {
+        "plate_within_percent": "the plan's row for this parcel",
+        "resistance_within_percent": "the plan's row for this parcel",
+        "sg13g2_metal2_over_metal1_af_um2": "the plan's row for this parcel; computed by the lead from the kit's stack, checked once (PLAN [C 16])",
+        "wire_against": "the plan's row for this parcel"
+      },
       "sg13g2_metal2_over_metal1_af_um2": 67.2,
       "wire_against": "the kit's technology LEF"
     }
@@ -241,7 +324,7 @@
       "divider": 4,
       "in_ps": {
         "clock_random_rms": 6.4,
-        "phase_spacing_ring_pp": 24.0,
+        "phase_spacing_ring_pp": 6.0,
         "phase_spacing_rotator_pp": 16.0,
         "sampler_random_rms": 4.8,
         "sampler_window_pp": 32.0,
@@ -253,16 +336,18 @@
         "source": "No receiver jitter figure was read for PCI Express, DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read.",
         "standing": "assumed"
       },
-      "left_ui": 0.1379,
+      "left_ui": 0.1604,
       "line_rate_gbps": 1.25,
       "protocols": [
         "1000BASE-X"
       ],
       "random_total_ui_at_ber": 0.1407,
       "receiver": {
-        "bounded_total_ui": 0.2014,
+        "bounded_total_ui": 0.1789,
         "loop_dither_ui_pp": 0.02,
-        "phase_spacing_ui_pp": 0.05,
+        "phase_spacing_ring_ui_pp": 0.0075,
+        "phase_spacing_rotator_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.0275,
         "random_ui_rms": 0.01,
         "rotator_nonlinearity_ui_pp": 0.0075,
         "rotator_step_ui": 0.00391,
@@ -270,13 +355,13 @@
         "tracking_ui_pp": 0.08
       },
       "ui_ps": 800.0,
-      "used_ui": 0.8621
+      "used_ui": 0.8396
     },
     "1g5": {
       "divider": 4,
       "in_ps": {
         "clock_random_rms": 5.33,
-        "phase_spacing_ring_pp": 20.0,
+        "phase_spacing_ring_pp": 5.0,
         "phase_spacing_rotator_pp": 13.33,
         "sampler_random_rms": 4.0,
         "sampler_window_pp": 26.67,
@@ -288,16 +373,18 @@
         "source": "SATA total jitter (FINDINGS 2.4), taken whole as bounded",
         "standing": "read once"
       },
-      "left_ui": 0.2879,
+      "left_ui": 0.3104,
       "line_rate_gbps": 1.5,
       "protocols": [
         "SATA"
       ],
       "random_total_ui_at_ber": 0.1407,
       "receiver": {
-        "bounded_total_ui": 0.2014,
+        "bounded_total_ui": 0.1789,
         "loop_dither_ui_pp": 0.02,
-        "phase_spacing_ui_pp": 0.05,
+        "phase_spacing_ring_ui_pp": 0.0075,
+        "phase_spacing_rotator_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.0275,
         "random_ui_rms": 0.01,
         "rotator_nonlinearity_ui_pp": 0.0075,
         "rotator_step_ui": 0.00391,
@@ -305,13 +392,13 @@
         "tracking_ui_pp": 0.08
       },
       "ui_ps": 666.667,
-      "used_ui": 0.7121
+      "used_ui": 0.6896
     },
     "1g62": {
       "divider": 4,
       "in_ps": {
         "clock_random_rms": 4.94,
-        "phase_spacing_ring_pp": 18.52,
+        "phase_spacing_ring_pp": 4.63,
         "phase_spacing_rotator_pp": 12.35,
         "sampler_random_rms": 3.7,
         "sampler_window_pp": 24.69,
@@ -323,16 +410,18 @@
         "source": "No receiver jitter figure was read for PCI Express, DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read.",
         "standing": "assumed"
       },
-      "left_ui": 0.1379,
+      "left_ui": 0.1604,
       "line_rate_gbps": 1.62,
       "protocols": [
         "DisplayPort"
       ],
       "random_total_ui_at_ber": 0.1407,
       "receiver": {
-        "bounded_total_ui": 0.2014,
+        "bounded_total_ui": 0.1789,
         "loop_dither_ui_pp": 0.02,
-        "phase_spacing_ui_pp": 0.05,
+        "phase_spacing_ring_ui_pp": 0.0075,
+        "phase_spacing_rotator_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.0275,
         "random_ui_rms": 0.01,
         "rotator_nonlinearity_ui_pp": 0.0075,
         "rotator_step_ui": 0.00391,
@@ -340,13 +429,13 @@
         "tracking_ui_pp": 0.08
       },
       "ui_ps": 617.284,
-      "used_ui": 0.8621
+      "used_ui": 0.8396
     },
     "2g5": {
       "divider": 2,
       "in_ps": {
         "clock_random_rms": 3.2,
-        "phase_spacing_ring_pp": 12.0,
+        "phase_spacing_ring_pp": 6.0,
         "phase_spacing_rotator_pp": 8.0,
         "sampler_random_rms": 2.4,
         "sampler_window_pp": 16.0,
@@ -358,16 +447,18 @@
         "source": "No receiver jitter figure was read for PCI Express, DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read.",
         "standing": "assumed"
       },
-      "left_ui": 0.1265,
+      "left_ui": 0.1415,
       "line_rate_gbps": 2.5,
       "protocols": [
         "PCI Express"
       ],
       "random_total_ui_at_ber": 0.1407,
       "receiver": {
-        "bounded_total_ui": 0.2128,
+        "bounded_total_ui": 0.1978,
         "loop_dither_ui_pp": 0.02,
-        "phase_spacing_ui_pp": 0.05,
+        "phase_spacing_ring_ui_pp": 0.015,
+        "phase_spacing_rotator_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.035,
         "random_ui_rms": 0.01,
         "rotator_nonlinearity_ui_pp": 0.015,
         "rotator_step_ui": 0.00781,
@@ -375,13 +466,13 @@
         "tracking_ui_pp": 0.08
       },
       "ui_ps": 400.0,
-      "used_ui": 0.8735
+      "used_ui": 0.8585
     },
     "2g7": {
       "divider": 2,
       "in_ps": {
         "clock_random_rms": 2.96,
-        "phase_spacing_ring_pp": 11.11,
+        "phase_spacing_ring_pp": 5.56,
         "phase_spacing_rotator_pp": 7.41,
         "sampler_random_rms": 2.22,
         "sampler_window_pp": 14.81,
@@ -393,16 +484,18 @@
         "source": "No receiver jitter figure was read for PCI Express, DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read.",
         "standing": "assumed"
       },
-      "left_ui": 0.1265,
+      "left_ui": 0.1415,
       "line_rate_gbps": 2.7,
       "protocols": [
         "DisplayPort"
       ],
       "random_total_ui_at_ber": 0.1407,
       "receiver": {
-        "bounded_total_ui": 0.2128,
+        "bounded_total_ui": 0.1978,
         "loop_dither_ui_pp": 0.02,
-        "phase_spacing_ui_pp": 0.05,
+        "phase_spacing_ring_ui_pp": 0.015,
+        "phase_spacing_rotator_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.035,
         "random_ui_rms": 0.01,
         "rotator_nonlinearity_ui_pp": 0.015,
         "rotator_step_ui": 0.00781,
@@ -410,13 +503,13 @@
         "tracking_ui_pp": 0.08
       },
       "ui_ps": 370.37,
-      "used_ui": 0.8735
+      "used_ui": 0.8585
     },
     "3g0": {
       "divider": 2,
       "in_ps": {
         "clock_random_rms": 2.67,
-        "phase_spacing_ring_pp": 10.0,
+        "phase_spacing_ring_pp": 5.0,
         "phase_spacing_rotator_pp": 6.67,
         "sampler_random_rms": 2.0,
         "sampler_window_pp": 13.33,
@@ -428,16 +521,18 @@
         "source": "SATA total jitter (FINDINGS 2.4), taken whole as bounded",
         "standing": "read once"
       },
-      "left_ui": 0.2765,
+      "left_ui": 0.2915,
       "line_rate_gbps": 3.0,
       "protocols": [
         "SATA"
       ],
       "random_total_ui_at_ber": 0.1407,
       "receiver": {
-        "bounded_total_ui": 0.2128,
+        "bounded_total_ui": 0.1978,
         "loop_dither_ui_pp": 0.02,
-        "phase_spacing_ui_pp": 0.05,
+        "phase_spacing_ring_ui_pp": 0.015,
+        "phase_spacing_rotator_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.035,
         "random_ui_rms": 0.01,
         "rotator_nonlinearity_ui_pp": 0.015,
         "rotator_step_ui": 0.00781,
@@ -445,13 +540,13 @@
         "tracking_ui_pp": 0.08
       },
       "ui_ps": 333.333,
-      "used_ui": 0.7235
+      "used_ui": 0.7085
     },
     "3g125": {
       "divider": 2,
       "in_ps": {
         "clock_random_rms": 2.56,
-        "phase_spacing_ring_pp": 9.6,
+        "phase_spacing_ring_pp": 4.8,
         "phase_spacing_rotator_pp": 6.4,
         "sampler_random_rms": 1.92,
         "sampler_window_pp": 12.8,
@@ -463,16 +558,18 @@
         "source": "XAUI (FINDINGS 2.4), taken whole as bounded",
         "standing": "read once"
       },
-      "left_ui": 0.2965,
+      "left_ui": 0.3115,
       "line_rate_gbps": 3.125,
       "protocols": [
         "XAUI"
       ],
       "random_total_ui_at_ber": 0.1407,
       "receiver": {
-        "bounded_total_ui": 0.2128,
+        "bounded_total_ui": 0.1978,
         "loop_dither_ui_pp": 0.02,
-        "phase_spacing_ui_pp": 0.05,
+        "phase_spacing_ring_ui_pp": 0.015,
+        "phase_spacing_rotator_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.035,
         "random_ui_rms": 0.01,
         "rotator_nonlinearity_ui_pp": 0.015,
         "rotator_step_ui": 0.00781,
@@ -480,7 +577,7 @@
         "tracking_ui_pp": 0.08
       },
       "ui_ps": 320.0,
-      "used_ui": 0.7035
+      "used_ui": 0.6885
     },
     "5g0": {
       "divider": 1,
@@ -509,6 +606,8 @@
       "receiver": {
         "bounded_total_ui": 0.2356,
         "loop_dither_ui_pp": 0.02,
+        "phase_spacing_ring_ui_pp": 0.03,
+        "phase_spacing_rotator_ui_pp": 0.02,
         "phase_spacing_ui_pp": 0.05,
         "random_ui_rms": 0.01,
         "rotator_nonlinearity_ui_pp": 0.03,
@@ -544,6 +643,8 @@
       "receiver": {
         "bounded_total_ui": 0.2356,
         "loop_dither_ui_pp": 0.02,
+        "phase_spacing_ring_ui_pp": 0.03,
+        "phase_spacing_rotator_ui_pp": 0.02,
         "phase_spacing_ui_pp": 0.05,
         "random_ui_rms": 0.01,
         "rotator_nonlinearity_ui_pp": 0.03,
@@ -579,6 +680,8 @@
       "receiver": {
         "bounded_total_ui": 0.2356,
         "loop_dither_ui_pp": 0.02,
+        "phase_spacing_ring_ui_pp": 0.03,
+        "phase_spacing_rotator_ui_pp": 0.02,
         "phase_spacing_ui_pp": 0.05,
         "random_ui_rms": 0.01,
         "rotator_nonlinearity_ui_pp": 0.03,
@@ -607,7 +710,8 @@
         6.0
       ],
       "source": "FINDINGS table 2.3 and 2.4",
-      "standing": "confirmed, except the 6 dB at 5 GT/s which was read once"
+      "standing": "confirmed",
+      "standing_note": "except the 6 dB at 5 GT/s, which was read once"
     },
     "displayport_levels_mv": {
       "source": "FINDINGS table 2.3",
@@ -697,7 +801,8 @@
       33.0
     ],
     "source": "PLAN section 2 item 8",
-    "standing": "read twice; second-hand to a specification nobody has read"
+    "standing": "confirmed",
+    "standing_note": "two readers of one compliance log, which is second-hand to a specification nobody has read"
   },
   "stand_ins": {
     "ideal_phase_source": {

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kit": "fixture-kit",
   "written_by": "tests/fixtures (hand-written; no real kit)",
-  "files": [{"path": "fixture/stdcell_slow.lib", "sha256": "0000", "role": "timing"}],
+  "files": [{"path": "fixture/stdcell_slow.lib", "sha256": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f", "role": "timing"}],
   "corners": {
     "slow":    {"process_section": "ss", "supply_v": 1.08, "temperature_c": 125, "source": "fixture"},
     "typical": {"process_section": "tt", "supply_v": 1.20, "temperature_c": 25,  "source": "fixture"},
@@ -16,5 +16,6 @@
   "metals": [
     {"name": "Metal1", "thickness_um": {"value": 0.42, "unit": "um", "standing": "read once", "source": "fixture"}}
   ],
-  "pads": {"input_pad_pf": {"value": 0.234, "unit": "pF", "standing": "read twice", "source": "fixture"}}
+  "pads": {"input_pad_pf": {"value": 0.234, "unit": "pF", "standing": "confirmed", "source": "fixture"}},
+  "devices": {"nmos": {"model": "fixture_nmos", "vth_v": {"value": 0.4, "unit": "V", "standing": "read once", "source": "fixture", "corner": "typical"}}}
 }

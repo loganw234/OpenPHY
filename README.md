@@ -13,10 +13,13 @@ files every parcel of round 1 shares.
 | `PLAN.md` | The plan of record, approved by the owner on 2026-12-09. |
 | `research/` | The surveys' verified findings, the reports behind them, the reviews of the plan, and the script that computes the plan's figures. |
 | `spec/` | The owning files. Each shared fact lives in one of them: the rates, the interface, the shape of a process profile and its one loader, the budget and the targets it writes, and the answer to whether a layout extractor may be used. |
-| `env/` | The list of kits; later, the pinned tool image and each kit file's hash. |
+| `env/` | The tool image, pinned by digest, the three kits with a hash of each kit file this project reads (`env/manifests/`), and `env/run`, which runs a command inside that image with the network off and never pulls. `python -I env/run --check` says whether the environment is as pinned. |
+| `sim/` | The one SPICE runner, what each kit's models need to be read, the ideal eight-phase clock source, and a smoke test: `python -I env/run -- python3 sim/smoke.py`. |
+| `model/gate/` | Parcel M's gate, its authority, its stubs and the kept runs of its controls. |
+| `third_party/` | Files fetched from others and kept byte for byte, each listed in `third_party/MANIFEST.json` with its source, licence and hash. |
 | `gates/` | The registry of parcels and the one command. |
 | `docs/` | The interface in words. |
-| `tests/` | The lead's tests of the files above. |
+| `tests/` | The lead's tests of the files above, and of the one command itself (each test breaks one thing in a copy of the tree and looks for the failure by name). |
 
 ## The one command
 
@@ -24,13 +27,17 @@ files every parcel of round 1 shares.
 python -I gates/run
 ```
 
-It fails by name if the tree and the registry disagree, if a gate has changed without the registry changing,
-if a file sits under no owner, if a text file has CRLF line endings, or if a registered parcel's gate does not
-pass. `python -I gates/run --controls` also runs each gate against a stub that must fail and a stub that must
-pass.
+It fails by name if the tree and the registry disagree, if any file of a gate (code or data) has changed
+without the registry changing, if a file sits under no owner, if a text file has a carriage return in it, if
+an owning file is not what its script writes or uses a standing word outside `spec/standings.json`, or if a
+registered parcel's gate does not pass. `python -I gates/run --controls` also runs each gate against its
+stubs: those that must fail and one that must pass. A control counts only if the gate reached its verdict,
+and its output must be the run kept beside the gate. `python -I gates/run --hash` prints each gate's hash,
+which the lead enters in the registry when a gate changes.
 
-It needs Python 3 with numpy and nothing else. Gates that need a simulator run inside the pinned tool image,
-which `env/` will name.
+It needs Python 3 (3.12 is what it has been run on) with numpy. It lists the tree with git when the tree is a
+git checkout, and by walking it with `.gitignore`'s rules when it is not. Gates that need a simulator run
+inside the pinned tool image, through `env/run`.
 
 ## Licence
 

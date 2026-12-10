@@ -10,7 +10,13 @@ Run it from the root of the repository:
 python -I model/gate/check.py
 ```
 
-It needs Python 3 and numpy. It takes about two minutes with the passing stub.
+It needs Python 3 and numpy. It takes about two minutes with the passing stub. Its last line is `GATE M: PASSED`
+or `GATE M: NOT PASSED`; anything else means it did not finish.
+
+The pass lines are in `spec/targets.json` under `pass_lines.M`, each with what it rests on. The paper's figures
+and the two readings of its Fig. 17 are in `authority.json` here. So are the gate's own choices of stimulus
+(which offsets, which ramp, what counts as holding lock, the control loop's gains), under `gate_choices`: they
+are the lead's and are marked as his.
 
 ## The one call the model must offer
 
@@ -27,7 +33,9 @@ simulate(config, phase_in_ui, seed) -> {"phase_out_ui": array, "freq_ppm": array
 - `phase_out_ui`: the phase of the recovered clock at each UI, in UI, with the same sign and zero as the
   input. A loop that follows perfectly returns its input.
 - `freq_ppm`: at each UI, what the integral path is adding to the recovered clock's rate, in parts per
-  million. Check 2 ties this trace to the recovered phase, so it cannot be a free report.
+  million. It is the model's own report. Check 2 holds it against the recovered phase in two ways (below); a
+  model that reports a trace its phase does not follow fails there. A model built to lie consistently in both
+  is not something this gate can find.
 
 The gate calls nothing else and reads no result the model computes about itself.
 
@@ -57,9 +65,9 @@ code is the phase register rounded down. `stubs/pass_loop.py` is a short file th
 | Check | What the gate does | Line |
 |---|---|---|
 | 1a | Runs the paper's loop (`authority.json`) with 7.5 ps of jitter and a tone of 0.01 UI, at 18 frequencies from 0.25 to 4.5 MHz, each once and once inverted, one million UI a run. From the ratio of recovered to incoming tone it takes the peaking and the first 3 dB crossing. | Within 0.3 dB and 15 percent of the paper's three pairs. |
-| 1b | Finds the largest sinusoidal jitter the paper's loop tolerates at a bit error ratio of 1e-10, at each frequency of the paper's Fig. 17. The error ratio is computed from the run's tracking error with the edges' Gaussian jitter put on top analytically. | Within a factor of two of both readings of the figure, at the points above the paper's bandwidth. Below it: reported. |
+| 1b | Finds the largest sinusoidal jitter the paper's loop tolerates at a bit error ratio of 1e-10, at each frequency of the paper's Fig. 17. The error ratio is computed from the run's tracking error with the edges' Gaussian jitter put on top analytically. | Within a factor of two of both readings of the figure, at the five points above the paper's bandwidth. Two of the five are markers hidden under other curves, which both readers inferred; the gate says so on those lines. Below the bandwidth: reported. |
 | 1c | Control. Repeats 1a for the middle setting with the latency doubled. | It must miss 1a's lines. |
-| 2 | A check of inputs, not of the model's worth. Offsets of 900, 1000, -1000 and 3000 ppm into the paper's loop. | The integral path stops at 971.7 ppm within 1 percent; below that the trace and the recovered slope both read the offset. |
+| 2 | A check of inputs, not of the model's worth. Offsets of 900, 1000, -1000 and 3000 ppm into the paper's loop. | The integral path stops at 971.7 ppm within 1 percent; below that the trace and the recovered slope both read the offset. At every offset, in every window of 4096 words, the recovered phase moves faster than the trace says by no more than the proportional path can add (61 ppm). At 1000 ppm, where the proportional path carries the last 28 ppm, the loop sits at the steady error that takes, found by exact count over a vote, within 15 percent. At 3000 ppm it loses lock and the recovered slope stays within the limit and the proportional path's reach. |
 | 3a | The paper's loop with the linear detector, a ramp of 100 ppm per microsecond. | Settled error within 10 percent of ramp over (loop gain times frug). |
 | 3b | The parcel's own setting, `model/setting.json`, at 5 Gb/s, with the spread of `spec/targets.json`: ramps at the slope limit at the top rate, and a triangle at the bottom rate; at the least jitter read (the USB receiver test's 2.42 ps) and at the paper's 7.5 ps. Then the same with the spread off. | Error repeating with the spread: 0.040 UI peak. Worst error: 0.0578 UI. Spread off: 0.0356 UI peak to peak. With the spread off the error must fall. |
 | 3c | Control. A rotator allowed one step of 1/64 UI per 20-UI word. | It must hold 500 ppm and lose 5000. |
@@ -77,11 +85,18 @@ change seen, and the latency in nanoseconds. Whether parcel F4 can make that is 
 - That the model is a model of OpenPHY's lane. It drives a loop through a small set of parameters. The
   rotator at the oscillator's frequency, the dividers, the transmitter, the channel and the pad are parcel M's
   to model and to test; this gate has no line for them.
+- Much, with check 1b. P0a's verifier built eight wrong loops (gains 30 percent off either way, a detector
+  with no jitter, the wrong decimator, the latency doubled) and every one passed 1b; only a model that returns
+  its input failed it. The factor of two is the plan's line. It bounds gross error. What separates loops is 1a.
 - Tolerance below the loop's bandwidth. From 110 to 560 kHz the passing stub gives 0.28 to 0.72 of the paper's
-  measured figure. The stub's loop cannot slew as fast as the measurement implies: at 110 kHz and the lowest frequency
-  gain, the measured tolerance needs about three times the frequency slew that two votes a word can give with
-  the paper's gains. The lead has not found the cause. It may be the stub's reading of the paper's decimator,
-  or something the paper does not state.
+  measured figure, and the cause is not found. One point has an explanation: at 110 kHz and the lowest
+  frequency gain, the measured tolerance needs three times the frequency slew that two votes a word can give
+  with the paper's gains. That does not explain the rest: at 110 kHz and the highest gain the slew is just
+  enough and the stub still reaches 0.68, and at 409 kHz it reaches 0.28 (the verifier's arithmetic, which the
+  lead has checked at the first point only). It may be the stub's reading of the paper's decimator, or
+  something the paper does not state. Parcel M is asked to look.
+- A model built to deceive. The gate measures what comes back from a phase it gives; a model that recognises
+  the gate's stimuli is outside what it can find.
 - Error ratio by counting errors. It is computed from the tracking error and a Gaussian. Jitter that is not
   Gaussian is not in it.
 - The setting at any rate but 5 Gb/s, or with a far end that does not spread while the near end does.
@@ -92,5 +107,9 @@ change seen, and the latency in nanoseconds. Whether parcel F4 can make that is 
 - `stubs/pass_loop.py` with `stubs/pass_setting.json` must pass. Its run is `controls/pass_loop.txt`.
 - `stubs/fail_latency.py` is the same loop with twice the latency it is asked for. It must fail, and its run is
   `controls/fail_latency.txt`: three failures in 1a and two in 3b.
+- `stubs/fail_no_saturation.py` is the same loop with its frequency register left free and its reported trace
+  clipped at the limit. It must fail, and its run is `controls/fail_no_saturation.txt`: three failures in
+  check 2. The first version of check 2 passed it; P0a's verifier found that.
 
-Both runs are repeated by `python -I gates/run --controls`.
+The runs are repeated by `python -I gates/run --controls`, which also fails if a kept run is no longer what
+the gate prints (the time taken and the Python version aside), or if a stub stops before the gate's verdict.

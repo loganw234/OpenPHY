@@ -3,19 +3,20 @@ gate M  model: model/gate/stubs/fail_latency.py
 FAIL    1a  frug=2^-12: peaking 1.32 dB (paper 1.1, off +0.22, line 0.3); bandwidth 2.224 MHz (paper 1.6, off +39.0 %, line 15 %)
 FAIL    1a  frug=2^-11: peaking 2.61 dB (paper 2.0, off +0.61, line 0.3); bandwidth 2.387 MHz (paper 1.8, off +32.6 %, line 15 %)
 FAIL    1a  frug=2^-10: peaking 5.40 dB (paper 3.6, off +1.80, line 0.3); bandwidth 2.619 MHz (paper 2.1, off +24.7 %, line 15 %)
-PASS    1b  frug=2^-12 at 1944 kHz: model 0.519 UI; paper 0.487 and 0.471 UI (two readings); model/paper 1.07 and 1.10; line: within a factor of 2
-PASS    1b  frug=2^-12 at 2594 kHz: model 0.519 UI; paper 0.478 and 0.465 UI (two readings); model/paper 1.09 and 1.12; line: within a factor of 2
-report  1b  frug=2^-12 below the bandwidth, model/paper by the first reading, no line: 109 kHz 0.39; 169 kHz 0.33; 251 kHz 0.32; 409 kHz 0.52; 556 kHz 0.69; 707 kHz 0.80; 863 kHz 0.92; 972 kHz 0.98; 1295 kHz 1.08
+PASS    1b  frug=2^-12 at 1944 kHz: model 0.519 UI; paper 0.487 and 0.471 UI (two readings; the marker is hidden under another curve in both, so each is an inference); model/paper 1.07 and 1.10; line: within a factor of 2
+PASS    1b  frug=2^-12 at 2594 kHz: model 0.519 UI; paper 0.478 and 0.465 UI (two readings; the marker is hidden under another curve in both, so each is an inference); model/paper 1.09 and 1.12; line: within a factor of 2
+report  1b  frug=2^-12: 2 points above the bandwidth carry the line, 2 of them on a marker neither reader could see. Below the bandwidth, model/paper by the first reading, no line: 109 kHz 0.39; 169 kHz 0.33; 251 kHz 0.32; 409 kHz 0.52; 556 kHz 0.69; 707 kHz 0.80; 863 kHz 0.92; 972 kHz 0.98; 1295 kHz 1.08
 PASS    1b  frug=2^-11 at 1944 kHz: model 0.512 UI; paper 0.489 and 0.491 UI (two readings); model/paper 1.05 and 1.04; line: within a factor of 2
 PASS    1b  frug=2^-11 at 2592 kHz: model 0.513 UI; paper 0.484 and 0.485 UI (two readings); model/paper 1.06 and 1.06; line: within a factor of 2
-report  1b  frug=2^-11 below the bandwidth, model/paper by the first reading, no line: 109 kHz 0.46; 169 kHz 0.38; 251 kHz 0.30; 409 kHz 0.35; 556 kHz 0.56; 707 kHz 0.78; 864 kHz 0.94; 972 kHz 1.01; 1295 kHz 1.05
+report  1b  frug=2^-11: 2 points above the bandwidth carry the line, 0 of them on a marker neither reader could see. Below the bandwidth, model/paper by the first reading, no line: 109 kHz 0.46; 169 kHz 0.38; 251 kHz 0.30; 409 kHz 0.35; 556 kHz 0.56; 707 kHz 0.78; 864 kHz 0.94; 972 kHz 1.01; 1295 kHz 1.05
 PASS    1b  frug=2^-10 at 2591 kHz: model 0.502 UI; paper 0.451 and 0.451 UI (two readings); model/paper 1.11 and 1.11; line: within a factor of 2
-report  1b  frug=2^-10 below the bandwidth, model/paper by the first reading, no line: 109 kHz 0.65; 169 kHz 0.46; 251 kHz 0.34; 409 kHz 0.26; 556 kHz 0.34; 707 kHz 0.65; 864 kHz 0.92; 972 kHz 1.09; 1296 kHz 1.28; 1945 kHz 1.17
+report  1b  frug=2^-10: 1 points above the bandwidth carry the line, 0 of them on a marker neither reader could see. Below the bandwidth, model/paper by the first reading, no line: 109 kHz 0.65; 169 kHz 0.46; 251 kHz 0.34; 409 kHz 0.26; 556 kHz 0.34; 707 kHz 0.65; 864 kHz 0.92; 972 kHz 1.09; 1296 kHz 1.28; 1945 kHz 1.17
 PASS    1c  control, frug=2^-11 with the latency doubled: peaking 7.37 dB (off +5.37), bandwidth 2.507 MHz (off +39.3 %); it must miss the lines of 1a, and it does
-PASS    2   input check, offset +900 ppm: recovered slope 900.0 ppm, frequency trace mean 900.0 ppm and largest 971.7, worst error 0.015 UI; must: holds lock, and both the recovered slope and the model's frequency trace read the offset
-PASS    2   input check, offset +1000 ppm: recovered slope 1000.0 ppm, frequency trace mean 971.7 ppm and largest 971.7, worst error 0.033 UI; must: holds lock on the proportional path, with the frequency trace stopped at 971.7 ppm
-PASS    2   input check, offset -1000 ppm: recovered slope -1000.0 ppm, frequency trace mean -971.7 ppm and largest 971.7, worst error 0.034 UI; must: holds lock on the proportional path, with the frequency trace stopped at 971.7 ppm
-PASS    2   input check, offset +3000 ppm: recovered slope 1028.9 ppm, frequency trace mean 971.7 ppm and largest 971.7, worst error 2973.737 UI; must: loses lock, and the frequency trace never passes 971.7 ppm
+report  2   the proportional path can add 61.0 ppm at most (2 votes a word); the integral path's limit is 971.7 ppm
+PASS    2   input check, offset +900 ppm: recovered slope 900.0 ppm, frequency trace mean 900.0 ppm and largest 971.7, worst error 0.015 UI; phase against trace, window by window: apart by 0.3 ppm at most (line 70.8); must: holds lock, and both the recovered slope and the model's frequency trace read the offset
+PASS    2   input check, offset +1000 ppm: recovered slope 1000.0 ppm, frequency trace mean 971.7 ppm and largest 971.7, worst error 0.033 UI; phase against trace, window by window: apart by 28.5 ppm at most (line 70.8); steady error +0.0219 UI, by exact count 0.0216, off +1.2 % (line 15 %); must: holds lock on the proportional path, with the frequency trace stopped at 971.7 ppm and the steady error that path needs
+PASS    2   input check, offset -1000 ppm: recovered slope -1000.0 ppm, frequency trace mean -971.7 ppm and largest 971.7, worst error 0.034 UI; phase against trace, window by window: apart by 28.3 ppm at most (line 70.8); steady error -0.0217 UI, by exact count 0.0216, off +0.4 % (line 15 %); must: holds lock on the proportional path, with the frequency trace stopped at 971.7 ppm and the steady error that path needs
+PASS    2   input check, offset +3000 ppm: recovered slope 1028.9 ppm, frequency trace mean 971.7 ppm and largest 971.7, worst error 2973.737 UI; phase against trace, window by window: apart by 57.3 ppm at most (line 70.8); must: loses lock, the frequency trace never passes 971.7 ppm, and the recovered phase moves no faster than the limit and the proportional path allow
 PASS    3a  linear detector, frug=2^-11, ramp of 100 ppm per microsecond: settled error 0.02931 UI; closed form 0.02931 UI; off -0.00 % (line 10 %)
 PASS    3a  linear detector, frug=2^-10, ramp of 100 ppm per microsecond: settled error 0.01465 UI; closed form 0.01466 UI; off -0.00 % (line 10 %)
         setting: model/gate/stubs/pass_setting.json
@@ -32,6 +33,5 @@ PASS    3b  control, more jitter, 0.0375 UI rms, triangle, 30 kHz: with the spre
 report  3b  what this setting asks of the rotator and the logic, for the seam with F4: a code change every 4 UI (1250 MHz), the largest change seen 2 steps of 1/64 UI, a latency of 3 words of 20 UI (12.0 ns)
 PASS    3c  control, one step of 1/64 UI per 20-UI word (limit 781.2 ppm), offset 500 ppm: worst error 0.034 UI; it must hold, and it holds
 PASS    3c  control, one step of 1/64 UI per 20-UI word (limit 781.2 ppm), offset 5000 ppm: worst error 2531.604 UI; it must lose lock, and it loses lock
-        22 passed, 5 failed, 0 with no pass; 310.2 million UI simulated in 67 s
+        22 passed, 5 failed, 0 with no pass; 310.2 million UI simulated in 84 s
 GATE M: NOT PASSED
-exit code 1

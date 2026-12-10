@@ -1,0 +1,12 @@
+{
+  "about": "The one list of words for how well a figure is known. spec/profile.schema.json, spec/targets.json and spec/interface.json use these and no others; gates/run checks all three. A qualifier goes in a separate note beside the figure, never into the word.",
+  "words": {
+    "measured": "Measured on silicon or on a bench, by a source that is named.",
+    "simulated": "The result of a simulator run in this tree, with the kit's models.",
+    "computed": "Arithmetic on figures that carry their own standing; no better than the weakest of them.",
+    "confirmed": "Read from the source's own text by two readers independently ([V] in research/FINDINGS.md), or read from a pinned kit file by a tool whose lookups the lead worked by hand.",
+    "read once": "One reading that nobody has re-read ([1] in research/FINDINGS.md).",
+    "assumed": "Nobody read or measured it. It stands in until somebody does.",
+    "allotted": "A share of a budget, proposed by the lead. A target, not a finding."
+  }
+}

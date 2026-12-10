@@ -87,9 +87,10 @@ project paragraph below.
 > Yes, queue it. We will avoid HDMI and only use DP, it can be easily converted anyway by the user. The memory
 > controller will be a second project once this is further along, though any parallel development is good
 
-**Approval**, in answer to four questions (whether to create a repository and whether it is private; the
-tool image download and three small fetches; whether the Overseer desk or TimeSheet covers that download and
-the disk; whether his long-run rule from another project holds here):
+**Approval**, in answer to four questions. (This bracket is the lead's description of what he asked, taken
+from section 10 and O9; none of it is the owner's wording: whether to create a repository and whether it is
+private; the tool image download and three small fetches; whether the Overseer desk or TimeSheet covers that
+download and the disk; whether his long-run rule from another project holds here.) The owner's message, whole:
 
 > 1. Create it private for now
 > 2. Fine to download
@@ -531,8 +532,10 @@ would be fetched: one published 8b/10b table (8 kB, MIT), and the gf180mcu ring'
 (Apache-2.0) and its measurements (CC BY 4.0).
 The SG13G2 ring's repository carries a GPL-3.0 text; the plan does not fetch it. The facts about this machine
 are the lead's own check. [L: section 2, item 9]
-*Answered 2026-12-09:* "Fine to download", and of the Overseer desk and TimeSheet, "No need to request for
-downloads". [O]
+*Answered 2026-12-09:* "Fine to download" and "No need to request for downloads". [O] The lead's reading: the
+first covers the tool image and the three small fetches named above; the second means a download needs no
+request on the Overseer desk and no TimeSheet booking. His answer does not mention disk space; the lead takes
+the approval of the download to cover the space it uses, and that is the lead's inference.
 
 **O5. Documents.** Those that would change the most: the USB 3.2 specification (free, 24 MB), which would
 settle D10 at first hand; and the Berkeley thesis on the Intel 16 transmitter (14.7 MB). The full list is in
@@ -772,8 +775,11 @@ records the answer in the ledger:
 4. simulation runs on this machine that may pass ten minutes, booked in TimeSheet;
 5. a licence file, when one is chosen.
 
-*The owner's answer, 2026-12-09,* is quoted whole in section 1. Items 1 to 3 are answered there. Item 4 is
-answered for runs over an hour. Item 5 waits on O1.
+*The owner's answer, 2026-12-09,* is quoted whole in section 1. How it maps onto this list is the lead's
+reading, not the owner's wording: his line 1 answers item 1; his lines 2 and 3 answer item 2, and the lead takes
+"Fine to download" to cover item 3's fetches as well; his line 4 answers O9 (runs over an hour go back to the
+lead), not item 4, so item 4 stands as proposed: a run of ten minutes or more on this machine is booked in
+TimeSheet. Item 5 waits on O1.
 
 ## 11. This plan's own record
 

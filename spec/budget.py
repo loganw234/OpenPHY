@@ -62,7 +62,8 @@ READ = {
         "pcie_2g5": [3.0, 3.5, 4.0],
         "pcie_5g0": [6.0],
         "displayport": [0.0, 3.5, 6.0, 9.5],
-        "standing": "confirmed, except the 6 dB at 5 GT/s which was read once",
+        "standing": "confirmed",
+        "standing_note": "except the 6 dB at 5 GT/s, which was read once",
         "source": "FINDINGS table 2.3 and 2.4",
     },
     "displayport_levels_mv": {"value": [400, 600, 800, 1200], "standing": "confirmed", "source": "FINDINGS table 2.3"},
@@ -80,7 +81,8 @@ SPREAD = {
     "depth_ppm": 5300.0,
     "rate_khz": [30.0, 33.0],
     "max_slope_ppm_per_us": 1250.0,
-    "standing": "read twice; second-hand to a specification nobody has read",
+    "standing": "confirmed",
+    "standing_note": "two readers of one compliance log, which is second-hand to a specification nobody has read",
     "source": "PLAN section 2 item 8",
     "note": "The log's run was at 10 Gb/s. Whether the slope limit is the same at 5 Gb/s is not known.",
 }
@@ -90,8 +92,10 @@ SPREAD = {
 # Bounded parts, peak to peak, in UI at the line rate, except where a turn is named.
 ALLOT = {
     "rotator_nonlinearity_turn_pp": 0.0075,   # of one oscillator period: 4 UI at D=1, so 0.030 UI there
-    "phase_spacing_ring_ui_pp": 0.030,        # eight phases, three sigma under mismatch: the ring's share (F1)
-    "phase_spacing_rotator_ui_pp": 0.020,     # the rotator's and dividers' share (F4)
+    "phase_spacing_ring_turn_pp": 0.0075,     # eight phases, three sigma under mismatch, of one oscillator period:
+                                              # the ring's share (F1). It is an error in time, so like the
+                                              # nonlinearity it is 0.030 UI at D=1, half that at D=2, a quarter at D=4
+    "phase_spacing_rotator_ui_pp": 0.020,     # the rotator's and dividers' share (F4), in the bit time of each rate
     "tracking_ui_peak": 0.040,                # error while following the spread stimulus (M)
     "loop_dither_ui_pp": 0.020,               # the bang-bang loop's own movement when locked (M)
     "sampler_window_ui_pp": 0.040,            # the sampler's aperture and uncertainty window (F2)
@@ -164,7 +168,8 @@ def build():
         "factor_on_extracted_layout": r(1.0 / silicon_over_slow),
         "factor_on_schematic": r(1.0 / (silicon_over_slow * extracted_over_schematic)),
         "lines_ghz": {},
-        "standing": "computed from one reading of one chip (FINDINGS 38)",
+        "standing": "computed",
+        "standing_note": "from one reading of one chip (FINDINGS 38), which is read once",
     }
     for f_need in (0.625, 1.25, 1.62):
         margin["lines_ghz"]["%g" % f_need] = {
@@ -179,7 +184,8 @@ def build():
         ui_ps = 1000.0 / gbps
         step_ui = (N_INTERLEAVE / float(div)) / (2 ** ROTATOR_BITS)   # one period is N/D UI
         inl_ui = ALLOT["rotator_nonlinearity_turn_pp"] * N_INTERLEAVE / float(div)
-        bounded = (step_ui + inl_ui + ALLOT["phase_spacing_ring_ui_pp"] + ALLOT["phase_spacing_rotator_ui_pp"]
+        ring_ui = ALLOT["phase_spacing_ring_turn_pp"] * N_INTERLEAVE / float(div)
+        bounded = (step_ui + inl_ui + ring_ui + ALLOT["phase_spacing_rotator_ui_pp"]
                    + 2.0 * ALLOT["tracking_ui_peak"] + ALLOT["loop_dither_ui_pp"] + ALLOT["sampler_window_ui_pp"])
 
         protos = rate["protocols"]
@@ -218,7 +224,9 @@ def build():
             "receiver": {
                 "rotator_step_ui": r(step_ui, 5),
                 "rotator_nonlinearity_ui_pp": r(inl_ui, 5),
-                "phase_spacing_ui_pp": r(ALLOT["phase_spacing_ring_ui_pp"] + ALLOT["phase_spacing_rotator_ui_pp"]),
+                "phase_spacing_ring_ui_pp": r(ring_ui, 5),
+                "phase_spacing_rotator_ui_pp": ALLOT["phase_spacing_rotator_ui_pp"],
+                "phase_spacing_ui_pp": r(ring_ui + ALLOT["phase_spacing_rotator_ui_pp"], 5),
                 "tracking_ui_pp": r(2.0 * ALLOT["tracking_ui_peak"]),
                 "loop_dither_ui_pp": ALLOT["loop_dither_ui_pp"],
                 "sampler_window_ui_pp": ALLOT["sampler_window_ui_pp"],
@@ -229,7 +237,7 @@ def build():
             "used_ui": r(used),
             "left_ui": r(left),
             "in_ps": {
-                "phase_spacing_ring_pp": r(ALLOT["phase_spacing_ring_ui_pp"] * ui_ps, 2),
+                "phase_spacing_ring_pp": r(ring_ui * ui_ps, 2),
                 "phase_spacing_rotator_pp": r(ALLOT["phase_spacing_rotator_ui_pp"] * ui_ps, 2),
                 "tracking_peak": r(ALLOT["tracking_ui_peak"] * ui_ps, 2),
                 "clock_random_rms": r(ALLOT["clock_random_ui_rms"] * ui_ps, 2),
@@ -241,7 +249,8 @@ def build():
 
     swing_min = READ["transmit_swing_v"]["range"][0]
     tx_width = 1.0 - (ALLOT["tx_bounded_ui_pp"] + 2.0 * q * ALLOT["tx_random_ui_rms"])
-    spacing = ALLOT["phase_spacing_ring_ui_pp"] + ALLOT["phase_spacing_rotator_ui_pp"]
+    # The D=1 figure. F3 applies it at both of its rates, which overstates it at 2.5 Gb/s (D=2).
+    spacing = ALLOT["phase_spacing_ring_turn_pp"] * N_INTERLEAVE + ALLOT["phase_spacing_rotator_ui_pp"]
     if spacing + ALLOT["tx_duty_cycle_ui_pp"] > ALLOT["tx_bounded_ui_pp"]:
         raise SystemExit("the errors F3 applies are larger than the transmit side's bounded allotment")
     output_stage = {
@@ -290,6 +299,7 @@ def build():
     }
 
     sat_ppm = 3.98 / (8 * 512) * 1e6     # research/plan_numbers.py block 4
+    fastest = {d: max(x["line_rate_gbps"] for x in rates if x["divider"] == d) for d in DIVIDERS}
     pass_lines = {
         "M": {
             "transfer_peaking_within_db": 0.3,
@@ -298,6 +308,7 @@ def build():
             "integral_path_saturates_ppm": r(sat_ppm, 1),
             "integral_path_within_percent": 1.0,
             "ramp_error_within_percent": 10.0,
+            "steady_error_within_percent": 15.0,
             "tracking_error_ui_peak": ALLOT["tracking_ui_peak"],
             "loop_dither_ui_pp": ALLOT["loop_dither_ui_pp"],
             "control_step_per_word": {"step_ui": 1.0 / 64, "word_ui": 20, "limit_ppm": r(1e6 / (64 * 20), 1),
@@ -310,8 +321,10 @@ def build():
         "F1": {
             "schematic_line_ghz": margin["lines_ghz"]["1.25"]["schematic"],
             "interpolators_per_phase": N_INTERLEAVE,
-            "phase_spacing_ui_pp_at_5g": ALLOT["phase_spacing_ring_ui_pp"],
-            "phase_spacing_ps_pp": r(ALLOT["phase_spacing_ring_ui_pp"] * 200.0, 2),
+            "phase_spacing_turn_pp": ALLOT["phase_spacing_ring_turn_pp"],
+            "phase_spacing_ps_pp_at_ghz": {"%g" % f: r(ALLOT["phase_spacing_ring_turn_pp"] * 1000.0 / f, 2) for f in (1.25, 1.5, 1.62)},
+            "phase_spacing_note": "Three sigma under mismatch, as a share of the oscillator's period at the frequency simulated. "
+                                  "A share of the period is the same share of a bit time at every rate that frequency serves at D=1.",
             "covers_band_at_fast_corner_ghz": BAND_GHZ,
             "reported_lines_ghz": {"1.62": margin["lines_ghz"]["1.62"]["schematic"],
                                    "0.625": margin["lines_ghz"]["0.625"]["schematic"]},
@@ -322,14 +335,62 @@ def build():
             "rotator_bits": ROTATOR_BITS,
             "band_ghz": BAND_GHZ,
             "dividers": DIVIDERS,
-            "phase_spacing_ui_pp": ALLOT["phase_spacing_rotator_ui_pp"],
+            "phase_spacing_ui_pp_at_each_divider": ALLOT["phase_spacing_rotator_ui_pp"],
+            "phase_spacing_ps_pp_at_fastest_rate": {
+                str(d): {"line_rate_gbps": fastest[d], "ps": r(ALLOT["phase_spacing_rotator_ui_pp"] * 1000.0 / fastest[d], 2)}
+                for d in DIVIDERS},
             "nonlinearity_turn_pp": ALLOT["rotator_nonlinearity_turn_pp"],
             "steps": "monotonic",
             "runt_pulses": 0,
         },
     }
 
-    return {
+    plan = "the plan's row for this parcel"
+    allot = "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it"
+    lead = "the lead's choice of tolerance; the plan gives the check and no number"
+    rests_on = {
+        "M": {
+            "transfer_peaking_within_db": plan, "transfer_bandwidth_within_percent": plan, "jitter_tolerance_within_factor": plan,
+            "integral_path_saturates_ppm": "computed from the paper's Table II: 3.98 steps of 1/512 UI per 8-UI word",
+            "integral_path_within_percent": lead, "ramp_error_within_percent": lead,
+            "steady_error_within_percent": lead + " (added after P0a's review, which showed check 2 could be passed with no saturation)",
+            "tracking_error_ui_peak": allot, "loop_dither_ui_pp": allot,
+            "control_step_per_word": plan + "; the limit is computed",
+        },
+        "A": {"lookup_within_percent": plan, "spice_within_percent": plan},
+        "D": {"codes": plan + ": 256 data and 12 control code words", "disparities": plan},
+        "X": {"plate_within_percent": plan, "sg13g2_metal2_over_metal1_af_um2": plan + "; computed by the lead from the kit's stack, checked once (PLAN [C 16])",
+              "resistance_within_percent": plan, "wire_against": plan},
+        "F1": {
+            "schematic_line_ghz": "computed from one chip's ratio of silicon to simulation, read once (FINDINGS 38; see 'margin_d13')",
+            "interpolators_per_phase": plan, "phase_spacing_turn_pp": allot, "phase_spacing_ps_pp_at_ghz": allot,
+            "covers_band_at_fast_corner_ghz": plan, "reported_lines_ghz": "as schematic_line_ghz; reported, no pass",
+        },
+        "F2": {
+            "smallest_input_mv_pp": allot, "resolve_within_ps": plan + ": half a lane clock period at 1.5 GHz",
+            "offset_three_sigma_inside_mv": "one design's trim range, confirmed (FINDINGS 27); that three sigma must lie inside it is the lead's reading",
+            "metastability_error_ratio": allot + ": a tenth of the bit error ratio", "input_passes_ghz": plan,
+        },
+        "F3": {
+            "eye_width_min_ui_simulated": allot, "eye_width_at_ber_ui": allot + "; computed, not simulated",
+            "applied_duty_cycle_ui_pp": allot, "transmit_clock_random_ps_rms_at_5g": allot,
+            "eye_height_min_mv": "the smallest swing read (confirmed, FINDINGS table 2.3), de-emphasised, times an allotted share of 0.9",
+            "rates_gbps": plan, "deemphasis_db": plan, "applied_phase_spacing_ui_pp": allot,
+            "swing_min_v_reported_against": "read, confirmed (FINDINGS table 2.3); reported, no pass",
+        },
+        "F4": {
+            "rotator_bits": plan + " and D6", "band_ghz": plan + " and D6", "dividers": plan + " and D6",
+            "phase_spacing_ui_pp_at_each_divider": allot, "phase_spacing_ps_pp_at_fastest_rate": allot,
+            "nonlinearity_turn_pp": allot, "steps": plan, "runt_pulses": plan,
+        },
+    }
+    for parcel, held in pass_lines.items():
+        named = set(k for k in held if k != "about" and not k.endswith("_note"))
+        if named != set(rests_on[parcel]):
+            raise SystemExit("pass lines of %s and what they rest on do not match: %s" % (parcel, sorted(named ^ set(rests_on[parcel]))))
+        held["rests_on"] = rests_on[parcel]
+
+    out = {
         "about": "Written by spec/budget.py. Do not edit: change the script and run it. Every pass line in round 1 is here.",
         "frame": {"n_interleave": N_INTERLEAVE, "dividers": DIVIDERS, "band_ghz": BAND_GHZ,
                   "rotator_bits": ROTATOR_BITS, "bit_error_ratio": BER, "q": r(q)},
@@ -347,6 +408,17 @@ def build():
         },
         "pass_lines": pass_lines,
     }
+    with io.open(os.path.join(HERE, "standings.json"), encoding="utf-8") as f:
+        words = json.load(f)["words"]
+
+    def walk(node, where):
+        if isinstance(node, dict):
+            if "standing" in node and node["standing"] not in words:
+                raise SystemExit("%s: the standing %r is not a word of spec/standings.json" % (where, node["standing"]))
+            for key, val in node.items():
+                walk(val, "%s.%s" % (where, key))
+    walk(out, "targets")
+    return out
 
 
 def text():

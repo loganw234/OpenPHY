@@ -7,8 +7,9 @@
 
 The gate drives the model itself. It never asks the model for a result: it gives it a phase to follow and
 measures what comes back. model/gate/README.md states the one call the model must offer and what each
-check does. The lines come from spec/targets.json and model/gate/authority.json; nothing is a constant here
-that could be a figure there.
+check does. The pass lines come from spec/targets.json; the paper's figures and the two readings of its
+Fig. 17 come from model/gate/authority.json, and so do the gate's own choices of stimulus (which offsets, which
+ramp, what counts as lock, the control loop's gains), under "gate_choices", marked there as the lead's.
 
 Exit code 0 only if every check ran and none failed.
 """
@@ -129,6 +130,9 @@ def ber_of(err_ui, sigma, dens, bins=4000):
     return dens * tot / err_ui.size
 
 
+SEARCH_EDGES = (0.02, 20.0)      # UI peak to peak; a result at either edge is not a measurement
+
+
 def tolerance(model, config, f_hz, ui_s, target, seed, settle=40000):
     """The largest peak-to-peak sinusoidal jitter at f that keeps the bit error ratio at or under the target."""
     per = 1.0 / (f_hz * ui_s)
@@ -140,7 +144,7 @@ def tolerance(model, config, f_hz, ui_s, target, seed, settle=40000):
         x = 0.5 * pp * s
         y, _ = model.run(config, x, seed)
         return ber_of((x - y)[settle:], sigma, dens) > target
-    lo, hi = 0.02, 20.0
+    lo, hi = SEARCH_EDGES
     if bad(lo):
         return lo
     if not bad(hi):
@@ -208,24 +212,34 @@ def check_1b(model, auth, lines):
             say("FAIL", "1b", "%s: the readings do not have the same number of points" % st["name"])
             continue
         below = []
+        gated = hidden = 0
         for j in range(n):
             f_khz = sum(p[j]["f_khz"] for p in pts) / len(pts)
             paper = [p[j]["jtol_ui_pp"] for p in pts]
+            unseen = all(p[j].get("unclear") for p in pts)
             mine = tolerance(model, cfg, f_khz * 1e3, ui_s, jt["bit_error_ratio"], 7)
             ratios = [mine / v for v in paper]
             if f_khz * 1e-3 <= st["bandwidth_mhz"]:
                 below.append("%.0f kHz %.2f" % (f_khz, ratios[0]))
                 continue
             spread_r = max(paper) / min(paper)
-            text = "%s at %.0f kHz: model %.3f UI; paper %s UI (two readings); model/paper %s; line: within a factor of %.0f" % (
-                st["name"], f_khz, mine, " and ".join("%.3f" % v for v in paper), " and ".join("%.2f" % r for r in ratios), factor)
+            text = "%s at %.0f kHz: model %.3f UI; paper %s UI (two readings%s); model/paper %s; line: within a factor of %.0f" % (
+                st["name"], f_khz, mine, " and ".join("%.3f" % v for v in paper),
+                "; the marker is hidden under another curve in both, so each is an inference" if unseen else "",
+                " and ".join("%.2f" % r for r in ratios), factor)
+            if mine in SEARCH_EDGES:
+                say("FAIL", "1b", text + ". The model's figure is the edge of the search (%.2f to %.0f UI), so it is not a measurement" % SEARCH_EDGES)
+                continue
+            hidden += 1 if unseen else 0
+            gated += 1
             if spread_r > factor:
                 say("NO PASS", "1b", text + ". The two readings differ by a factor of %.2f, so this point carries no pass" % spread_r)
             elif all(1.0 / factor <= r <= factor for r in ratios):
                 say("PASS", "1b", text)
             else:
                 say("FAIL", "1b", text)
-        say("report", "1b", "%s below the bandwidth, model/paper by the first reading, no line: %s" % (st["name"], "; ".join(below)))
+        say("report", "1b", "%s: %d points above the bandwidth carry the line, %d of them on a marker neither reader could see. "
+            "Below the bandwidth, model/paper by the first reading, no line: %s" % (st["name"], gated, hidden, "; ".join(below)))
 
 
 def check_1c(model, auth, lines):
@@ -241,33 +255,88 @@ def check_1c(model, auth, lines):
         % (st["name"], pk, d_db, bw / 1e6, d_bw, "does" if missed else "does not"))
 
 
+def mean_vote(err_ui, sigma, dens, group):
+    """The mean of one vote (the sign of the sum of a bang-bang detector's outputs over a group of UI) at a
+    steady error, by exact count over the group."""
+    p = 0.5 * math.erfc(-err_ui / sigma / math.sqrt(2.0))
+    dist = {0: 1.0}
+    for _ in range(group):
+        nxt = {}
+        for s, pr in dist.items():
+            for ds, q in ((1, dens * p), (-1, dens * (1.0 - p)), (0, 1.0 - dens)):
+                nxt[s + ds] = nxt.get(s + ds, 0.0) + pr * q
+        dist = nxt
+    return sum(pr * (1 if s > 0 else -1 if s < 0 else 0) for s, pr in dist.items())
+
+
+def steady_error(vote_needed, sigma, dens, group):
+    """The steady error at which the mean vote is the one needed."""
+    lo, hi = 0.0, 1.0
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if mean_vote(mid, sigma, dens, group) < vote_needed:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
 def check_2(model, auth, lines):
-    """A check of inputs: the integral path alone saturates at the paper's 972 ppm."""
+    """A check of inputs: the integral path alone saturates at the paper's 972 ppm.
+
+    The frequency trace is the model's own report, so each line also ties it to the recovered phase: in every
+    window the phase may move faster than the trace says only by what the proportional path can add, and past
+    the limit, where the proportional path carries the rest, the loop must sit at the steady error that takes."""
     loop = auth["paper_loop"]
+    ch = auth["gate_choices"]
     cfg = dict(loop["config"], freq_gain=loop["settings"][1]["freq_gain"])
     limit = lines["integral_path_saturates_ppm"]
     tol = lines["integral_path_within_percent"] / 100.0
+    W, S = cfg["word_ui"], cfg["dpc_steps_per_ui"]
+    group = cfg["decimation"]["group_ui"]
+    votes = W // group
+    reach = cfg["phase_gain"] * votes / (S * W) * 1e6          # the most the proportional path can add, in ppm
+    slack = tol * limit
+    held_under, lost_over = ch["held_if_worst_error_under_ui"], ch["lost_if_worst_error_over_ui"]
     n = 1500000
     k = np.arange(n)
     half = n // 2
-    for ppm in (900.0, 1000.0, -1000.0, 3000.0):
+    win = 4096 * W
+    nwin = (n - half) // win
+    say("report", "2", "the proportional path can add %.1f ppm at most (%d votes a word); the integral path's limit is %.1f ppm" % (reach, votes, limit))
+    for ppm in ch["offsets_ppm"]:
         x = ppm * 1e-6 * k
         y, fr = model.run(cfg, x, 5)
         slope = (y[-1] - y[half]) / (n - 1 - half) * 1e6
-        worst = float(np.abs((x - y)[half:]).max())
+        err = (x - y)[half:]
+        worst = float(np.abs(err).max())
         trace = float(fr[half:].mean())
         top = float(np.abs(fr).max())
+        ys = y[half:half + nwin * win].reshape(nwin, win)
+        fs = fr[half:half + nwin * win].reshape(nwin, win)
+        gap = (ys[:, -1] - ys[:, 0]) / (win - 1) * 1e6 - fs.mean(axis=1)
+        tied = float(np.abs(gap).max()) <= reach + slack
+        tie = "phase against trace, window by window: apart by %.1f ppm at most (line %.1f)" % (float(np.abs(gap).max()), reach + slack)
         if abs(ppm) < limit:
-            good = worst < 0.25 and abs(slope / ppm - 1) <= tol and abs(trace / ppm - 1) <= tol
+            good = worst < held_under and abs(slope / ppm - 1) <= tol and abs(trace / ppm - 1) <= tol and tied
             want = "holds lock, and both the recovered slope and the model's frequency trace read the offset"
-        elif abs(ppm) <= 1000.0:
-            good = worst < 0.25 and abs(slope / ppm - 1) <= tol and abs(abs(trace) / limit - 1) <= tol and trace * ppm > 0
-            want = "holds lock on the proportional path, with the frequency trace stopped at %.1f ppm" % limit
+            more = ""
+        elif abs(ppm) < limit + reach:
+            need = (abs(ppm) - limit) / reach          # the mean vote needed, where one is every vote the same way
+            want_err = steady_error(need, cfg["random_jitter_ui_rms"], cfg["transition_density"], group)
+            mean = float(err.mean())
+            off = 100.0 * (abs(mean) / want_err - 1.0)
+            good = (worst < held_under and abs(slope / ppm - 1) <= tol and abs(abs(trace) / limit - 1) <= tol and trace * ppm > 0 and tied
+                    and mean * ppm > 0 and abs(off) <= lines["steady_error_within_percent"])
+            want = "holds lock on the proportional path, with the frequency trace stopped at %.1f ppm and the steady error that path needs" % limit
+            more = "; steady error %+.4f UI, by exact count %.4f, off %+.1f %% (line %.0f %%)" % (mean, want_err, off, lines["steady_error_within_percent"])
         else:
-            good = worst > 0.5 and abs(top / limit - 1) <= tol
-            want = "loses lock, and the frequency trace never passes %.1f ppm" % limit
-        say("PASS" if good else "FAIL", "2", "input check, offset %+.0f ppm: recovered slope %.1f ppm, frequency trace mean %.1f ppm and largest %.1f, worst error %.3f UI; must: %s"
-            % (ppm, slope, trace, top, worst, want))
+            good = (worst > lost_over and abs(top / limit - 1) <= tol and tied
+                    and limit - reach - slack <= abs(slope) <= limit + reach + slack)
+            want = "loses lock, the frequency trace never passes %.1f ppm, and the recovered phase moves no faster than the limit and the proportional path allow" % limit
+            more = ""
+        say("PASS" if good else "FAIL", "2", "input check, offset %+.0f ppm: recovered slope %.1f ppm, frequency trace mean %.1f ppm and largest %.1f, worst error %.3f UI; %s%s; must: %s"
+            % (ppm, slope, trace, top, worst, tie, more, want))
 
 
 def check_3a(model, auth, lines):
@@ -278,7 +347,7 @@ def check_3a(model, auth, lines):
     W = loop["config"]["word_ui"]
     n = 400000
     k = np.arange(n, dtype=np.float64)
-    slope_ppm_us = 100.0
+    slope_ppm_us = auth["gate_choices"]["ramp_ppm_per_us"]
     a_ui = slope_ppm_us * 1e-6 * ui_s / 1e-6                     # change of offset per UI, in UI per UI
     x = 0.5 * a_ui * k * k
     for st in loop["settings"][1:]:
@@ -326,7 +395,7 @@ def check_3b(model, auth, lines, targets, setting, widths):
     if refusals:
         return
     sp = targets["spread"]
-    ui_ps = 200.0                                    # 5 Gb/s: USB, the protocol the stimulus comes from
+    ui_ps = 1000.0 / targets["rates"]["5g0"]["line_rate_gbps"]      # 5 Gb/s: USB, the protocol the stimulus comes from
     ui_s = ui_ps * 1e-12
     r5 = targets["rates"]["5g0"]["receiver"]
     step = r5["rotator_step_ui"]
@@ -372,8 +441,9 @@ def check_3b(model, auth, lines, targets, setting, widths):
 def check_3c(model, auth, lines, targets):
     """Control: a rotator that may move one step of 1/64 UI per 20-bit word holds 500 ppm and loses 5000."""
     c = lines["control_step_per_word"]
-    cfg = {"word_ui": c["word_ui"], "update_ui": c["word_ui"], "latency_words": 3, "dpc_steps_per_ui": 1.0 / c["step_ui"],
-           "phase_gain": 0.03, "freq_gain": 0.0015, "freq_limit_steps_per_word": None, "max_steps_per_update": 1,
+    own = auth["gate_choices"]["control_loop"]
+    cfg = {"word_ui": c["word_ui"], "update_ui": c["word_ui"], "latency_words": own["latency_words"], "dpc_steps_per_ui": 1.0 / c["step_ui"],
+           "phase_gain": own["phase_gain"], "freq_gain": own["freq_gain"], "freq_limit_steps_per_word": None, "max_steps_per_update": 1,
            "detector": {"kind": "bang-bang"}, "decimation": {"kind": "boxcar"},
            "random_jitter_ui_rms": auth["paper_loop"]["config"]["random_jitter_ui_rms"], "transition_density": 0.5}
     n = 600000
@@ -382,7 +452,7 @@ def check_3c(model, auth, lines, targets):
         x = ppm * 1e-6 * k
         y, _ = model.run(cfg, x, 9)
         worst = float(np.abs((x - y)[n // 2:]).max())
-        held = worst < 0.25
+        held = worst < auth["gate_choices"]["held_if_worst_error_under_ui"]
         good = held == must_hold
         say("PASS" if good else "FAIL", "3c", "control, one step of 1/%.0f UI per %d-UI word (limit %.1f ppm), offset %.0f ppm: worst error %.3f UI; it must %s, and it %s"
             % (1.0 / c["step_ui"], c["word_ui"], c["limit_ppm"], ppm, worst, "hold" if must_hold else "lose lock", "holds" if held else "loses lock"))

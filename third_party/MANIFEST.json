@@ -1,0 +1,125 @@
+{
+  "about": "Files fetched from others and kept byte for byte. gates/run checks every file under third_party/ against this list, both ways. Fetched by the lead on 2026-12-09 under the owner's 'Fine to download' (PLAN O4). Nothing here is run; each is read as data.",
+  "sources": [
+    {
+      "id": "8b10b",
+      "url": "https://github.com/Ericsson/8b10b",
+      "fetched_as": "three files from raw.githubusercontent.com/Ericsson/8b10b/main/",
+      "commit": null,
+      "licence": "MIT (LICENSE: Copyright (c) 2002 Chuck Benz; Copyright (c) 2026 Ericsson)",
+      "what": "Chuck Benz's exhaustive 8b/10b table, the authority of parcel D's gate (PLAN section 2 item 10). The encoder under test does not read it.",
+      "files": [
+        {
+          "path": "third_party/8b10b/8b10b_a.mem",
+          "bytes": 8307,
+          "sha256": "a65190ebdc3181d332d0465c5d261046592a259bb92283551c750875b9820c46"
+        },
+        {
+          "path": "third_party/8b10b/LICENSE",
+          "bytes": 1190,
+          "sha256": "51ac6f5b1ec065acf2770dd211a24c5655b6a8a600358f5398e09f01624987ac"
+        },
+        {
+          "path": "third_party/8b10b/README.md",
+          "bytes": 1080,
+          "sha256": "fc79dabd9dd8c6fbfb0d5a1640949edfee44bcf09d30843ba8887649d4815d77"
+        }
+      ]
+    },
+    {
+      "id": "ttgf0p2-vga-ring-osc",
+      "url": "https://github.com/algofoogle/ttgf0p2-vga-ring-osc",
+      "fetched_as": "git clone --depth 1",
+      "commit": "cdefb8e78972dd90efb2eb9991ffb5f23d531a1a",
+      "licence": "Apache-2.0 (LICENSE)",
+      "what": "The gf180mcu ring oscillator of parcel X: its source and the netlist its author extracted from the layout with Magic. The netlist is the whole tile, not the ring alone.",
+      "files": [
+        {
+          "path": "third_party/ttgf0p2-vga-ring-osc/LICENSE",
+          "bytes": 11357,
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "path": "third_party/ttgf0p2-vga-ring-osc/README.md",
+          "bytes": 2385,
+          "sha256": "d1a8071bb26fcbdd935c981e886f07058c994b6887e2eabd362ac275f8535b34"
+        },
+        {
+          "path": "third_party/ttgf0p2-vga-ring-osc/docs/info.md",
+          "bytes": 2772,
+          "sha256": "a35d473b70f7c9929236b452160b64189ff3c015cb568520eaeb8ecf5f6820b3"
+        },
+        {
+          "path": "third_party/ttgf0p2-vga-ring-osc/src/ring_osc.v",
+          "bytes": 5324,
+          "sha256": "c1d94e857182dd80fb21d246ee1e2fe12c8b67d5eaaf2004f31adbe3aed228f9"
+        },
+        {
+          "path": "third_party/ttgf0p2-vga-ring-osc/src/vgaringosc.v",
+          "bytes": 4336,
+          "sha256": "54f7ba6e63d6b147773e0a9f273c6ca25f4d0221a9664b5230c2df5de5b75d8c"
+        },
+        {
+          "path": "third_party/ttgf0p2-vga-ring-osc/sim/spice/Makefile",
+          "bytes": 859,
+          "sha256": "14b3aafd20c4209824869fac4a3090ee832deb1984cfb03ac8a87a19f07d271e"
+        },
+        {
+          "path": "third_party/ttgf0p2-vga-ring-osc/sim/spice/magicrc",
+          "bytes": 890,
+          "sha256": "5b2ebb4920aab845f44c451325c267157767d9eb140d8275400d1ca96c1027d8"
+        },
+        {
+          "path": "third_party/ttgf0p2-vga-ring-osc/sim/spice/full_spice_sim.cir",
+          "bytes": 5644,
+          "sha256": "5e1cd172ed00e7063a92ae38867cbd55423964d56776bc06a9983f95975172c9"
+        },
+        {
+          "path": "third_party/ttgf0p2-vga-ring-osc/sim/spice/tt_um_algofoogle_vgaringosc.from_gds.sim.spice",
+          "bytes": 4052351,
+          "sha256": "375a0075825b4bc3af53bae0c090d2af17eb632adb1fcb61fe938eab8e47a909"
+        }
+      ]
+    },
+    {
+      "id": "ttgf0p2-vgaringosc-measurements",
+      "url": "https://github.com/mattvenn/ttgf0p2-vgaringosc-measurements",
+      "fetched_as": "git clone --depth 1",
+      "commit": "620edf28c333389d288054512ceb9085c62cfd3c",
+      "licence": "CC BY 4.0 for the data and figures (README, 'Licence')",
+      "what": "Bench measurements of that ring on two chips: the README and the data tables. The scope pictures and the report PDF were not kept.",
+      "files": [
+        {
+          "path": "third_party/ttgf0p2-vgaringosc-measurements/README.md",
+          "bytes": 5016,
+          "sha256": "83bae749826276454f707bf895c15eaf3981a13b541bf58ca46cfabd07316b70"
+        },
+        {
+          "path": "third_party/ttgf0p2-vgaringosc-measurements/chip1/div8_uio7/final_checks.csv",
+          "bytes": 1063,
+          "sha256": "93aec885d0be1f76c137c43b869dbb7f2df8a7c3eb546f129a4c9a270d6f4b16"
+        },
+        {
+          "path": "third_party/ttgf0p2-vgaringosc-measurements/chip1/div8_uio7/sweep_div8.csv",
+          "bytes": 4522,
+          "sha256": "af44b1e1c39650821bc29b5474459efd8c6a8d9d0f9f00dabcd878ef04ce502c"
+        },
+        {
+          "path": "third_party/ttgf0p2-vgaringosc-measurements/chip1/raw_pin_uio4/sweep_uio4.csv",
+          "bytes": 1116,
+          "sha256": "c3fd420b0e2f73f8b6b93fec6175bebfc2e6aa884f0dc592facd48efa93d8f66"
+        },
+        {
+          "path": "third_party/ttgf0p2-vgaringosc-measurements/chip1/raw_pin_uio4/uio4_stats.csv",
+          "bytes": 435,
+          "sha256": "104ce7ed518a143f2216836b0678450445b0f209961ee9dc2d70abc0ac7e2df9"
+        },
+        {
+          "path": "third_party/ttgf0p2-vgaringosc-measurements/chip2/chip2.csv",
+          "bytes": 1043,
+          "sha256": "9115b21fa79245ed052b800587f1d84ece0f04082bda658693f84ea591effd3d"
+        }
+      ]
+    }
+  ]
+}

@@ -49,6 +49,17 @@ class ProfileLoader(unittest.TestCase):
     def test_backward_range_refused(self):
         self.refused(lambda d: d["gate_delay_ps"]["typical"].update(range=[62.0, 60.0]), "high to low")
 
+    def test_backward_range_refused_wherever_the_quantity_is(self):
+        self.refused(lambda d: d["devices"]["nmos"]["vth_v"].update(range=[0.5, 0.4]) or d["devices"]["nmos"]["vth_v"].pop("value"),
+                     "devices.nmos.vth_v: range runs high to low")
+
+    def test_value_and_range_together_refused_wherever_the_quantity_is(self):
+        self.refused(lambda d: d["metals"][0]["thickness_um"].update(range=[0.4, 0.5]), "exactly one of 'value' and 'range'")
+
+    def test_not_a_number_refused_outside_a_quantity_too(self):
+        # A profile built in Python never passes the JSON reader, so the schema pass must refuse this itself.
+        self.refused(lambda d: d["corners"]["slow"].update(temperature_c=float("nan")), "corners.slow.temperature_c: nan is not a finite number")
+
     def test_quantity_without_standing_refused(self):
         self.refused(lambda d: d["supplies"]["core_v"].pop("standing"), "missing 'standing'")
 
@@ -64,6 +75,105 @@ class ProfileLoader(unittest.TestCase):
 
     def test_slow_faster_than_typical_refused(self):
         self.refused(lambda d: d["gate_delay_ps"]["slow"].update(value=10.0), "below the typical")
+
+    # --- what P0a's verifier loaded that should not have loaded, and the checks whose removal no test noticed
+
+    def test_corner_without_temperature_refused(self):
+        self.refused(lambda d: d["corners"]["slow"].pop("temperature_c"), "missing 'temperature_c'")
+
+    def test_temperature_outside_any_use_refused(self):
+        self.refused(lambda d: d["corners"]["slow"].update(temperature_c=398.0), "is above 200")
+        self.refused(lambda d: d["corners"]["fast"].update(temperature_c=-1000), "is below -60")
+
+    def test_empty_process_section_refused(self):
+        self.refused(lambda d: d["corners"]["slow"].update(process_section=" "), "process_section: is empty")
+
+    def test_slow_and_fast_sharing_a_section_refused(self):
+        self.refused(lambda d: d["corners"]["fast"].update(process_section="ss"), "slow and fast name the same process section")
+
+    def test_supplies_out_of_order_refused(self):
+        self.refused(lambda d: d["corners"]["slow"].update(supply_v=9.0), "do not run low to high")
+
+    def test_supply_of_zero_refused(self):
+        self.refused(lambda d: d["corners"]["slow"].update(supply_v=0), "is not above 0")
+
+    def test_not_a_number_refused(self):
+        self.refused(lambda d: d["supplies"]["core_v"].update(value=float("nan")), "not a finite number")
+        self.refused(lambda d: d["supplies"]["core_v"].update(value=float("inf")), "not a finite number")
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, "nan.json")
+        with io.open(GOOD, encoding="utf-8") as f:
+            text = f.read().replace('"value": 1.2,', '"value": NaN,')
+        self.assertIn("NaN", text)
+        with io.open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        with self.assertRaisesRegex(profile.ProfileError, "'NaN' is not a number a profile may hold"):
+            profile.load(path)
+
+    def test_an_entry_written_twice_refused(self):
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, "twice.json")
+        with io.open(GOOD, encoding="utf-8") as f:
+            text = f.read().replace('"kit": "fixture-kit",', '"kit": "fixture-kit", "kit": "another",')
+        with io.open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        with self.assertRaisesRegex(profile.ProfileError, "'kit' appears twice"):
+            profile.load(path)
+
+    def test_true_is_not_a_number(self):
+        self.refused(lambda d: d["corners"]["slow"].update(supply_v=True), "expected number, found bool")
+
+    def test_a_range_of_three_refused(self):
+        self.refused(lambda d: d["gate_delay_ps"]["typical"].update(range=[60.0, 61.0, 62.0]), "allows at most 2")
+
+    def test_gate_delay_of_zero_refused(self):
+        def zero(d):
+            d["gate_delay_ps"]["slow"]["value"] = 0.0
+            d["gate_delay_ps"]["typical"] = {"value": 0.0, "unit": "ps", "standing": "computed", "source": "x"}
+        self.refused(zero, "a gate delay must be above zero")
+
+    def test_wrong_unit_refused(self):
+        self.refused(lambda d: d["gate_delay_ps"]["slow"].update(unit="V"), "a gate delay is in ps")
+        self.refused(lambda d: d["supplies"]["core_v"].update(unit="mV"), "a supply is in V")
+
+    def test_delay_whose_corner_entry_names_another_refused(self):
+        self.refused(lambda d: d["gate_delay_ps"]["slow"].update(corner="typical"), "its 'corner' entry says 'typical'")
+
+    def test_a_figure_at_a_corner_that_does_not_exist_refused(self):
+        self.refused(lambda d: d["pads"]["input_pad_pf"].update(corner="hot"), "there is no corner of that name")
+
+    def test_a_bare_number_under_devices_refused(self):
+        self.refused(lambda d: d["devices"]["nmos"].update(vth_v=0.4), "devices.nmos.vth_v: expected object")
+        self.refused(lambda d: d["devices"]["nmos"]["vth_v"].update(standing="bogus"), "is not one of")
+        self.refused(lambda d: d["devices"]["nmos"].pop("model"), "missing 'model'")
+
+    def test_a_hash_that_is_not_a_hash_refused(self):
+        for bad in ("", "zzz", "0000"):
+            self.refused(lambda d: d["files"][0].update(sha256=bad), "does not have the form")
+
+    def test_two_metals_of_one_name_refused(self):
+        self.refused(lambda d: d["metals"].append({"name": "Metal1"}), "two metals are named 'Metal1'")
+
+    def test_a_schema_keyword_the_loader_does_not_act_on_is_refused_wherever_it_sits(self):
+        for schema in ({"type": "object", "oneOf": []},
+                       {"type": "object", "properties": {"never_present": {"type": "string", "format": "uri"}}},
+                       {"type": "array", "items": {"uniqueItems": True}},
+                       {"type": "object", "additionalProperties": {"const": 1}},
+                       {"definitions": {"x": {"maxLength": 3}}}):
+            with self.assertRaisesRegex(profile.ProfileError, "schema keyword not understood"):
+                profile._check_schema(schema, {})
+        with self.assertRaisesRegex(profile.ProfileError, "unknown definition"):
+            profile._check_schema({"$ref": "nowhere"}, {})
+
+    def test_the_schema_file_itself_holds_only_what_the_loader_acts_on(self):
+        with io.open(profile.SCHEMA_PATH, encoding="utf-8") as f:
+            schema = json.load(f)
+        profile._check_schema(schema, schema["definitions"])
+
+    def test_a_device_can_be_asked_for(self):
+        dev = profile.load(GOOD).device("nmos")
+        self.assertEqual(dev["model"], "fixture_nmos")
+        self.assertAlmostEqual(dev["vth_v"].value(), 0.4)
 
     def test_asking_for_what_is_not_there_is_refused_by_name(self):
         p = profile.load(GOOD)
@@ -90,9 +200,42 @@ class Extractors(unittest.TestCase):
             extractors.require("magic", "ihp-sg13g2", "other", path=os.path.join(tempfile.mkdtemp(), "passed.json"))
 
     def test_the_real_tree_refuses_until_x_has_written(self):
-        if not os.path.isfile(extractors.PASSED):
-            with self.assertRaises(extractors.ExtractorRefused):
-                extractors.require("magic", "ihp-sg13g2", "ring")
+        if os.path.isfile(extractors.PASSED):
+            self.skipTest("parcel X has written calib/passed.json; this test is of the tree before that")
+        with self.assertRaisesRegex(extractors.ExtractorRefused, "does not exist"):
+            extractors.require("magic", "ihp-sg13g2", "ring")
+
+    def test_two_records_for_one_extractor_and_kit_refuse_in_either_order(self):
+        a, b = dict(self.REC, result="passed"), dict(self.REC, result="passed, coupling unchecked")
+        for records in ([a, b], [b, a], [a, a]):
+            with self.assertRaisesRegex(extractors.ExtractorRefused, "has two records"):
+                extractors.require("magic", "ihp-sg13g2", "ring", path=self.write(records))
+
+    def test_a_file_that_is_not_what_it_should_be_refuses_by_name(self):
+        d = tempfile.mkdtemp()
+        for text, words in (("{not json", "cannot be read as JSON"), ("", "cannot be read as JSON"),
+                            ("[]", "has no 'results' list"), ("null", "has no 'results' list"),
+                            ('{"results": [[1, 2]]}', "a record is not an object")):
+            path = os.path.join(d, "passed.json")
+            with io.open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            with self.assertRaisesRegex(extractors.ExtractorRefused, words):
+                extractors.require("magic", "ihp-sg13g2", "other", path=path)
+
+    def test_a_record_without_its_version_or_evidence_refuses(self):
+        for key in ("version", "evidence"):
+            rec = dict(self.REC, result="passed")
+            rec.pop(key)
+            with self.assertRaisesRegex(extractors.ExtractorRefused, "lacks '%s'" % key):
+                extractors.require("magic", "ihp-sg13g2", "other", path=self.write([rec]))
+            with self.assertRaisesRegex(extractors.ExtractorRefused, "'%s' is empty" % key):
+                extractors.require("magic", "ihp-sg13g2", "other", path=self.write([dict(self.REC, result="passed", **{key: " "})]))
+
+    def test_a_claim_that_is_not_text_refuses(self):
+        path = self.write([dict(self.REC, result="passed")])
+        for claim in (None, ["ring"], "Ring"):
+            with self.assertRaisesRegex(extractors.ExtractorRefused, "not a kind of claim"):
+                extractors.require("magic", "ihp-sg13g2", claim, path=path)
 
     def test_passed_allows_a_ring(self):
         path = self.write([dict(self.REC, result="passed")])
@@ -156,6 +299,41 @@ class Budget(unittest.TestCase):
                 budget.build()
         finally:
             budget.ALLOT["tracking_ui_peak"] = keep
+
+    def test_errors_in_time_shrink_with_the_divider(self):
+        for key, e in self.t["rates"].items():
+            rx, turn_ui = e["receiver"], 4.0 / e["divider"]
+            self.assertAlmostEqual(rx["rotator_nonlinearity_ui_pp"], 0.0075 * turn_ui, places=5, msg=key)
+            self.assertAlmostEqual(rx["phase_spacing_ring_ui_pp"], 0.0075 * turn_ui, places=5, msg=key)
+            self.assertAlmostEqual(rx["rotator_step_ui"], turn_ui / 256.0, places=5, msg=key)
+
+    def test_what_arrives_is_the_figure_read(self):
+        self.assertAlmostEqual(self.t["rates"]["3g125"]["incoming"]["bounded_ui"], 0.35)   # XAUI, FINDINGS 2.4
+        self.assertAlmostEqual(self.t["rates"]["1g5"]["incoming"]["bounded_ui"], 0.37)     # SATA
+        self.assertAlmostEqual(self.t["rates"]["6g0"]["incoming"]["bounded_ui"], 0.52)
+        self.assertAlmostEqual(self.t["rates"]["5g0"]["incoming"]["bounded_ui"], 0.2)      # USB: 40 ps in 200
+
+    def test_every_pass_line_says_what_it_rests_on(self):
+        for parcel, held in self.t["pass_lines"].items():
+            named = set(k for k in held if k not in ("about", "rests_on") and not k.endswith("_note"))
+            self.assertEqual(named, set(held["rests_on"]), parcel)
+            for key, why in held["rests_on"].items():
+                self.assertTrue(why.strip(), "%s.%s" % (parcel, key))
+
+    def test_f1_spacing_line_is_the_same_share_of_a_bit_at_every_frequency(self):
+        f1 = self.t["pass_lines"]["F1"]
+        for ghz, ps in f1["phase_spacing_ps_pp_at_ghz"].items():
+            ui_ps_at_d1 = 1000.0 / (4.0 * float(ghz))
+            self.assertAlmostEqual(ps / ui_ps_at_d1, 0.030, places=3, msg=ghz)
+
+    def test_a_standing_outside_the_list_stops_the_script(self):
+        keep = budget.SPREAD["standing"]
+        budget.SPREAD["standing"] = "fairly sure"
+        try:
+            with self.assertRaises(SystemExit):
+                budget.build()
+        finally:
+            budget.SPREAD["standing"] = keep
 
     def test_every_allotment_and_assumption_says_what_it_is(self):
         self.assertEqual(self.t["allotments"]["standing"], "allotted")
