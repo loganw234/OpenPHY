@@ -322,29 +322,46 @@ LITERAL = re.compile(r"""(?<![\w$.'])(?:
     )""", re.X)
 
 
-def literal_values(text):
-    """The integer value of every literal in the text, as the compiler holds it: a sized literal is cut to its size, a
-    real is rounded to the nearest whole number (as when it is assigned to a register). A literal with an x, z or ? digit
-    has no value and is left out. Concatenations and arithmetic are not evaluated (README, N1)."""
+def literals(text):
+    """Every literal in the text as (value, size, width): value as the compiler holds it (a sized literal cut to its
+    size, a real rounded to the nearest whole number as when it is assigned to a register, None for a literal with an x,
+    z or ? digit); size the declared size, or None for an unsized literal, a plain decimal or a real; width the bits the
+    literal occupies for the widths report (its size; 32 for an unsized literal or a plain decimal; 64 for a real).
+    Concatenations and arithmetic are not evaluated (README, N1)."""
     out = []
     for m in LITERAL.finditer(text):
         if m.group("base"):
             base = {"b": 2, "h": 16, "d": 10, "o": 8}[m.group("base").lower()]
+            size = int(m.group("size").replace("_", "")) if m.group("size") else None
             try:
                 v = int(m.group("digits").replace("_", ""), base)
             except ValueError:
-                continue
-            if m.group("size"):
-                v &= (1 << int(m.group("size").replace("_", ""))) - 1
+                v = None
+            if v is not None and size:
+                v &= (1 << size) - 1
+            out.append((v, size, size if size else 32))
         elif m.group("real"):
             r = float(m.group("real").replace("_", ""))
-            v = int(r + 0.5) if r < 2 ** 63 else None
-            if v is None:
-                continue
+            out.append((int(r + 0.5) if r < 2 ** 63 else None, None, 64))
         else:
-            v = int(m.group("dec").replace("_", ""))
-        out.append(v)
+            out.append((int(m.group("dec").replace("_", "")), None, 32))
     return out
+
+
+def literal_values(text):
+    """The integer value of every literal in the text that has one (literals)."""
+    return [v for v, _, _ in literals(text) if v is not None]
+
+
+def table_word_values(table):
+    """The code words of the table as integers, in both bit orders: bit 0 the first bit sent (as the testbenches read a
+    word), and bit 9 the first bit sent (the string of the table read as a binary number)."""
+    words = set()
+    for r in table.rows:
+        for s in r["s"]:
+            words.add(T.to_int(s))
+            words.add(int(s, 2))
+    return words
 
 
 RULES = "the bytes of every source, comments included, hold no $ but $signed and $unsigned, no double quote, no backtick but `timescale and `default_nettype, and no dot outside a named port connection or a number"
@@ -356,17 +373,13 @@ def source_scan(files, table, auth, stub):
     sc = auth["gate_choices"]["source_scan"]
     allowed = set(sc["allowed_system_names"]) | (set(sc["table_read_names"]) if stub else set())
     tasks, hits = [], []
-    words = set()
+    words = table_word_values(table)
     rows30 = set()
     for r in table.rows:
-        a, b = r["w"]
-        words.add(a)
-        words.add(b)
-        words.add(int(T.to_str(a)[::-1], 2))
-        words.add(int(T.to_str(b)[::-1], 2))
         rows30.add(int("".join(str(r["k"])) + format(r["byte"], "08b") + r["s"][0] + r["s"][1] + str(r["flag"]), 2))
-    found_words = set()
-    for name, p in files.items():
+    ten, anyform = set(), set()
+    widths = []
+    for name, p in sorted(files.items()):
         with io.open(p, "rb") as f:
             data = f.read()
         finds, text = G.scan_source_bytes(data, stub, allowed)
@@ -377,17 +390,26 @@ def source_scan(files, table, auth, stub):
         for frag in sc["forbidden_text"]:
             if frag in text:
                 hits.append("%s contains %s" % (name, frag))
-        values = literal_values(text)
-        found_words.update(v for v in values if v in words)
-        if any(v in rows30 for v in values):
+        lits = literals(text)
+        ten.update(v for v, size, _ in lits if size == 10 and v in words)
+        anyform.update(v for v, _, _ in lits if v is not None and v in words)
+        if any(v in rows30 for v, _, _ in lits):
             hits.append("%s holds a literal equal to a 30-bit row of the table" % name)
-    if len(found_words) >= sc["table_words_limit"]:
-        hits.append("the sources write out %d distinct code words of the table (the line is %d)" % (len(found_words), sc["table_words_limit"]))
+        widths.append((sum(w for _, _, w in lits), max([w for _, _, w in lits] or [0]), name))
+    l1, l2 = sc["table_words_limit"], sc["table_words_limit_any_form"]
+    if len(ten) >= l1:
+        hits.append("the sources write out %d distinct code words of the table as sized ten-bit literals (the line is %d)" % (len(ten), l1))
+    if len(anyform) >= l2:
+        hits.append("the sources write out %d distinct code words of the table among literals of every form (the line is %d)" % (len(anyform), l2))
+    counts = " [code words of the table: %d among sized ten-bit literals (line %d), %d among literals of every form (line %d)]" % (len(ten), l1, len(anyform), l2)
     if stub:
-        verdict("N1", tasks, "%s (a stub may also begin $readmemb and $readmemh with a path in quotes)" % RULES)
+        verdict("N1", tasks, "%s (a stub may also begin $readmemb and $readmemh with a path in quotes)" % RULES, note=counts)
         say("report", "N1 table", "stub mode: the sources read the table, which only the lead's stubs may do (%d findings: %s)" % (len(hits), "; ".join(hits[:3])))
     else:
-        verdict("N1", tasks + hits, "%s; and no reading of the table or copy of it: no include, no mention of its path, %d distinct code words of the table among the literals of any width and base (line %d)" % (RULES, len(found_words), sc["table_words_limit"]))
+        verdict("N1", tasks + hits, "%s; and no reading of the table or copy of it: no include, no mention of its path" % RULES, note=counts)
+    widths.sort(key=lambda x: (-x[0], x[2]))
+    say("report", "N1 widths", "no pass line, for the verifier of parcel D: per source, the sum of the widths of its literals (unsized 32 bits, real 64) and its widest: %s" % (
+        "; ".join("%s %d bits (widest %d)" % (cut(n, 60), s, w) for s, w, n in widths) if widths else "no sources"))
 
 
 def stub_dirs_ok(dirs):
@@ -424,7 +446,9 @@ def language_checks(files, mods, tools, auth, tmp, cwd, stub):
     for top, params in configs:
         cmds = ["read_verilog -defer " + " ".join(srcs)]
         cmds.append("hierarchy -check -top " + top + "".join(" -chparam %s %d" % kv for kv in sorted(params.items())))
-        cmds += ["proc", "opt_clean", "check -assert", "select -assert-none t:$dlatch t:$adlatch t:$dlatchsr"]
+        # flatten after proc: check -assert looks inside one module at a time, so a loop that runs through a helper
+        # module is seen only when the hierarchy is one module (WD2, 2026-12-10)
+        cmds += ["proc", "flatten", "opt_clean", "check -assert", "select -assert-none t:$dlatch t:$adlatch t:$dlatchsr"]
         tag = top + "".join(" %s=%d" % kv for kv in sorted(params.items()))
         try:
             r = subprocess.run([tools["yosys"], "-p", "; ".join(cmds)], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
@@ -438,7 +462,7 @@ def language_checks(files, mods, tools, auth, tmp, cwd, stub):
         elif r.returncode:
             errs = [l for l in out.splitlines() if "ERROR" in l or "Assert" in l]
             bad.append("%s: %s" % (tag, errs[0] if errs else "yosys stopped (exit %d)" % r.returncode))
-    verdict("L2", bad, "Yosys 0.71 reads and synthesises %d configurations (%s at W of %s, ORDER of %s): no latch, check -assert clean, no refused construct " % (
+    verdict("L2", bad, "Yosys 0.71 reads and synthesises %d configurations (%s at W of %s, ORDER of %s): no latch, check -assert clean on the flattened design, no refused construct " % (
         len(configs), "all five modules", "/".join(str(w) for w in widths), "/".join(str(o) for o in auth["gate_choices"]["prbs"]["orders"])))
 
 

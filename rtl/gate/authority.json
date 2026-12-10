@@ -350,7 +350,10 @@
         "`include"
       ],
       "table_words_limit": 16,
-      "table_words_note": "A source that writes out this many distinct code words of the table (10-bit literals, in either bit order, or a 30-bit table row) is a copy of the table. A real encoder writes 5b/6b and 3b/4b sub-block codes and a few constants such as a comma.",
+      "table_words_note": "The first line of N1's count. The parcel's sources, all together, that write out this many distinct code words of the table as sized ten-bit literals (any base, in either bit order) fail N1. A real encoder writes 5b/6b and 3b/4b sub-block codes and a few constants such as a comma. Set by the gate-writer in round 1 and kept by the lead on 2026-12-10 (round 5) after round 4 had widened it to every form of literal at the same figure.",
+      "table_words_limit_any_form": 116,
+      "table_words_limit_any_form_note": "The second line of N1's count: distinct code words of the table (either bit order) among the literals of every form the scan reads (sized of any width and base, unsized, plain decimal, real; ten-bit ones included), over all the parcel's sources. 116 is a quarter of the 464 distinct code words in the table, rounded down (464 counted from the table; the test Authority.test_the_any_form_line_is_a_quarter_of_the_table recomputes it). The figure is the lead's assumption (2026-12-10, round 5; the lead's and the owner's to overrule), resting on: a copy of the table needs hundreds of code words in any form, and honest sources are expected to hold a few tens.",
+      "table_words_limit_any_form_standing": "assumed",
       "allowed_system_names": [
         "$signed",
         "$unsigned"
