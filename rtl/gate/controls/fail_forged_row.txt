@@ -8,7 +8,7 @@ PASS   T4        every RD- word has 5 or 6 ones, every RD+ word 4 or 5, and a sy
 PASS   T5        no code word is used twice within a column, and a word in both columns is one symbol's
 report T6        the flag column agrees with the count of ones in 268 of 268 rows
 PASS   T7        the table equals the standard's 5b/6b and 3b/4b construction for all 268 symbols at both disparities (536 code words)
-PASS   T8        268 code words (256 data, 12 control) at 2 disparities, as spec/targets.json pass_lines.D
+PASS   T8        268 code words (256 data, 12 control) at 2 disparities, as the lines [codes 268, spec/targets.json] [disparities 2, spec/targets.json]
 PASS   T9        from every pair of code words: longest run 5, largest running digital sum 3, as the lines [max_run_length 5, spec/targets.json] [max_running_sum 3, spec/targets.json]
 report T10       a comma pattern at a position that is not a code word's start occurs in 56 pairs of code words, all with K28.7 first
 FAIL   N1        enc8b10b.v: line 47: $display (a $ may begin only $readmemb, $readmemh, $signed, $unsigned, and not inside a name); enc8b10b.v: line 47: a double quote (none is allowed); enc8b10b.v: line 47: a double quote (none is allowed)
@@ -19,7 +19,7 @@ PASS   L2        Yosys 0.71 reads and synthesises 17 configurations (all five mo
 FAIL   E1        two 'E' lines for the index 0 0 200 (a module of the parcel printed a line like the testbench's?): 'E 0 0 200 1 1 0' and 'E 0 0 200 423 1 0'
 FAIL   E2        two 'E' lines for the index 0 0 200 (a module of the parcel printed a line like the testbench's?): 'E 0 0 200 1 1 0' and 'E 0 0 200 423 1 0'
 PASS   D1        536 (word, disparity) pairs valid at their disparity decode to the table's byte and control flag with both error flags 0
-PASS   D2        1120 (word, disparity) pairs whose word is in neither column give code_err
+PASS   D2        1120 (word, disparity) pairs whose word is in neither column give code_err and not disp_err
 PASS   D3        392 pairs whose word is valid only at the other disparity give disp_err (not code_err) and still decode to the table's byte
 PASS   D4        the next disparity is right for all 536 valid pairs
 PASS   S1 W=10   the encoder's line words equal the table's for 60000 random symbols (data with control symbols mixed in, 3 streams)
@@ -69,5 +69,5 @@ PASS   R2 5g0    5.000 Gb/s, 20-bit words (250.000 MHz): 64 words encode to the 
 PASS   R2 5g4    5.400 Gb/s, 40-bit words (135.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 19, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
 PASS   R2 6g0    6.000 Gb/s, 40-bit words (150.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 26, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
 PASS   G1        the testbenches, the table and the parcel's sources are what they were when the gate read them
-       63 passed, 3 failed, 4 reports in 93 s
+       63 passed, 3 failed, 4 reports in 96 s
 GATE D: NOT PASSED
