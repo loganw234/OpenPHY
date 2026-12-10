@@ -217,8 +217,19 @@ inside the pinned tool image, through `env/run`.
 
 ## Licence
 
-OpenPHY's own files are licensed under the CERN-OHL-W v2, whose text is [LICENSE](LICENSE). The copyright
-notice, the licence notice and disclaimer, the source location, and the files of others with the licence their
-own files state, are in [docs/licence/NOTICE](docs/licence/NOTICE). CERN's guide to the licence is
+Copyright Logan W. 2026.
+
+This source describes Open Hardware and is licensed under the CERN-OHL-W v2.
+
+You may redistribute and modify this source and make products using it under the terms of the CERN-OHL-W v2
+(https://cern.ch/cern-ohl). This source is distributed WITHOUT ANY EXPRESS OR IMPLIED WARRANTY, INCLUDING OF
+MERCHANTABILITY, SATISFACTORY QUALITY AND FITNESS FOR A PARTICULAR PURPOSE. Please see the CERN-OHL-W v2 for
+applicable conditions.
+
+Source location: https://github.com/loganw234/OpenPHY
+
+That notice covers OpenPHY's own files: every file of this tree except the material of others, which
+[docs/licence/NOTICE](docs/licence/NOTICE) lists item by item with the licence its own files state. The same
+notice stands at the head of that file. The licence's text is [LICENSE](LICENSE). CERN's guide to the licence is
 [docs/licence/cern_ohl_w_v2_howto.pdf](docs/licence/cern_ohl_w_v2_howto.pdf), and changes are recorded in
 [docs/licence/CHANGES.txt](docs/licence/CHANGES.txt).

@@ -1363,6 +1363,9 @@ LICENSE at the top of the tree. CERN's guide to it is `docs/licence/cern_ohl_w_v
 `docs/licence/NOTICE`, and the record of changes the guide asks for is `docs/licence/CHANGES.txt`. The notice
 and the record stand under `docs/licence/` and not at the top because the one command owns a file at the top of
 the tree only if it is one of the files it names itself, and changing that list is a change to `gates/run`.
+So that the notice is also at the top, the lead added its first two parts (the copyright line, the licence
+and the disclaimer, the source location) word for word to the README's section "Licence" on 2026-12-10, after
+the writer had reported; that addition is the lead's.
 
 *O1 (section 5).* Answered on 2026-12-10, by the third line of the owner's second message above. O1's
 recommendation that a qualified person read the licences before anything is public is the lead's; no such
