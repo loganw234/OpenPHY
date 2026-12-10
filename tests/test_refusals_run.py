@@ -6,7 +6,11 @@ words, and for what must NOT be printed beside it (an ok for the check that fail
 as it must"). The command is run with --no-tests unless the test is about the tests themselves.
 
 The gates in these tests are made-up ones of a few lines (tests/fake_gate.py in the copy), so a run takes
-seconds and does not depend on parcel M's work. Test names say what is wrong in the tree.
+seconds and does not depend on parcel M's work; none of them needs the image unless the test says so (the registry
+says parcel M's does, and the copy drops that). Test names say what is wrong in the tree. A few tests are controls
+that hold that what is in order is not refused (the made-up gates alone, a test vector that is there, a kit with
+no profile before its parcel is merged, a file that is not text): a refusal that always fired would fail them.
+The tests marked TR3 were added after a verifier (WTR, 2026-12-10) found refusals that no test held.
 """
 import contextlib
 import importlib.machinery
@@ -52,8 +56,8 @@ class Tree(Copy):
     def __init__(self):
         Copy.__init__(self, skip=SKIP)
 
-    def run(self, *args):
-        return Copy.run(self, *args, with_tests=True)
+    def run(self, *args, **more):
+        return Copy.run(self, *args, with_tests=True, **more)
 
 
 class Refusals(unittest.TestCase):
@@ -87,6 +91,7 @@ class Refusals(unittest.TestCase):
             self.c.write("model/loop.py", "# stands for the parcel's work\n")
         reg = self.c.json("gates/parcels.json")
         m = reg["registered"][0]
+        m.pop("in_image", None)         # the registry now says M needs the image; a test that wants that says so
         m["command"] = ["tests/fake_gate.py", gate]
         m["controls"] = []
         for i, (mode, must) in enumerate(controls):
@@ -276,6 +281,118 @@ class Refusals(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertNotIn("all checks passed", out)
 
+    # (TR3) judge_tests: each of the three ways a run of tests is not a pass that no test held
+
+    def test_the_lead_s_tests_that_stop_before_their_count_are_not_counted(self):
+        # The process ends, with exit code 0, before unittest prints how many tests ran.
+        self.copy_with_one_test("import os; os._exit(0)")
+        self.refuses("FAIL  the lead's tests (tests/) did not get as far as their count", "--tests",
+                     absent=["the lead's tests (tests/) pass", "the lead's tests (tests/) do not pass", "all checks passed"])
+
+    def test_the_lead_s_tests_that_say_ok_and_exit_non_zero_do_not_pass(self):
+        # unittest prints its count and OK; something the tests left behind then ends the process with exit code 1.
+        self.copy_with_one_test("import atexit, os; atexit.register(os._exit, 1)")
+        self.refuses("FAIL  the lead's tests (tests/) do not pass", "--tests",
+                     absent=["the lead's tests (tests/) pass", "all checks passed"])
+
+    def test_the_lead_s_tests_whose_last_count_is_none_are_not_a_pass_though_ok_follows(self):
+        # What unittest before Python 3.12 printed for a directory in which no test ran (3.12 says NO TESTS RAN and
+        # exits 5): a count of none, OK after it, and exit code 0. Here it is printed after the real run's own lines.
+        self.copy_with_one_test("import atexit, sys; atexit.register(lambda: sys.stderr.write('\\nRan 0 tests in 0.000s\\n\\nOK\\n'))")
+        self.refuses("FAIL  the lead's tests (tests/): no test ran, which shows nothing", "--tests",
+                     absent=["the lead's tests (tests/) pass", "all checks passed"])
+
+    def test_the_lead_s_tests_that_exit_zero_with_a_count_but_no_ok_after_it_do_not_pass(self):
+        # (TR3) unittest prints its count and FAILED, and then the process is made to exit 0: an exit code of zero
+        # and a count are not enough, and the FAILED after the count is not unittest saying OK.
+        self.copy_with_one_test("import atexit, os; atexit.register(lambda: os._exit(0)); self.fail('it fails')")
+        self.refuses("FAIL  the lead's tests (tests/) do not pass", "--tests", traceback_ok=True,    # the test's own, behind the mark
+                     absent=["the lead's tests (tests/) pass", "all checks passed"])
+
+    # (TR3) which runs run the gates' own tests: a whole run does, --no-tests alone does not, with --gate-tests it does
+
+    def m_has_tests_of_its_own(self, in_image=False):
+        """After copy_with_one_test: parcel M's gate gets one passing test of its own, the registry's hash with it."""
+        self.c.write("model/gate/tests/__init__.py", "")
+        self.c.write("model/gate/tests/test_fake.py", "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n")
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][0]["in_image"] = in_image
+        self.c.put_json("gates/parcels.json", reg)
+        hashes = dict(l.split() for l in self.c.run("--hash")[1].splitlines() if len(l.split()) == 2)
+        for p in reg["registered"]:
+            p["gate_sha256"] = hashes[p["id"]]
+        self.c.put_json("gates/parcels.json", reg)
+
+    GATE_TESTS_PASS = "ok    gate M's own tests (model/gate/tests) pass: 1 tests"
+
+    def test_a_whole_run_runs_the_gates_own_tests(self):
+        self.copy_with_one_test("self.assertEqual(1, 1)")
+        self.m_has_tests_of_its_own()
+        code, out = self.c.run()
+        self.assertIn(self.GATE_TESTS_PASS, out)
+        self.assertIn("all checks passed", out)
+        self.assertEqual(code, 0, out)
+
+    def test_a_run_with_no_tests_alone_does_not_run_the_gates_own_tests(self):
+        self.copy_with_one_test("self.assertEqual(1, 1)")
+        self.m_has_tests_of_its_own()
+        code, out = self.c.run("--no-tests")
+        self.assertNotIn("own tests", out)
+        self.assertEqual(code, 3, out)
+
+    def test_a_run_with_no_tests_and_gate_tests_runs_the_gates_own_tests(self):
+        self.copy_with_one_test("self.assertEqual(1, 1)")
+        self.m_has_tests_of_its_own()
+        code, out = self.c.run("--no-tests", "--gate-tests")
+        self.assertIn(self.GATE_TESTS_PASS, out)
+        self.assertEqual(code, 3, out)
+
+    def test_inside_the_image_a_gate_s_own_tests_are_run_directly_and_not_through_env_run(self):
+        self.copy_with_one_test("self.assertEqual(1, 1)")
+        self.m_has_tests_of_its_own(in_image=True)
+        self.c.write("env/inside.py", "import sys\nprint('ENVIRONMENT: as pinned')\nsys.exit(0)\n")
+        self.c.write("env/run", "import sys\nprint('env/run was called inside the image')\nsys.exit(9)\n")
+        code, out = self.c.run("--no-tests", "--gate-tests", env={"OPENPHY_IN_IMAGE": "1"})
+        self.assertIn("environment: as pinned (env/inside.py check, run inside the image)", out)
+        self.assertIn(self.GATE_TESTS_PASS, out)
+        self.assertNotIn("env/run was called", out)
+
+    def test_a_gate_s_own_tests_that_need_the_image_are_named_as_not_run_when_the_environment_is_not_as_pinned(self):
+        # (TR3) The environment's own failure is printed either way; this line is the one that says which tests
+        # were left out, and a made-up env/run leaves a mark if anything is run through it.
+        self.copy_with_one_test("self.assertEqual(1, 1)")
+        self.m_has_tests_of_its_own(in_image=True)
+        self.c.write("env/run", "import sys\n"
+                                "if sys.argv[1:] == ['--check']:\n"
+                                "    print('ENVIRONMENT: NOT AS PINNED')\n"
+                                "    sys.exit(1)\n"
+                                "open('tests-were-run.txt', 'w').write('x')\n"
+                                "sys.exit(0)\n")
+        self.refuses("FAIL  gate M's own tests (model/gate/tests) were not run: they need the image", "--gate-tests",
+                     absent=self.GATE_TESTS_PASS)
+        self.assertFalse(os.path.exists(self.c.path("tests-were-run.txt")), "the gate's tests were run through env/run")
+
+    # (TR3) a registry that could not be read: neither the gates nor their own tests are run
+
+    def registry_that_cannot_be_checked(self):
+        """The registry loses rate_vectors: the registry check stops on it, though every gate could still be run."""
+        reg = self.c.json("gates/parcels.json")
+        del reg["rate_vectors"]
+        self.c.put_json("gates/parcels.json", reg)
+
+    def test_a_registry_that_cannot_be_checked_stops_the_gates_being_run(self):
+        self.gate_copy()
+        self.registry_that_cannot_be_checked()
+        self.refuses("FAIL  registry could not be checked: an entry is missing or has the wrong shape (KeyError: 'rate_vectors')",
+                     absent=["gate M passes", "gate M does not pass", "gate M reached no verdict"])
+
+    def test_a_registry_that_cannot_be_checked_stops_the_gates_own_tests_being_run(self):
+        self.copy_with_one_test("self.assertEqual(1, 1)")
+        self.m_has_tests_of_its_own()
+        self.registry_that_cannot_be_checked()
+        self.refuses("FAIL  registry could not be checked: an entry is missing or has the wrong shape (KeyError: 'rate_vectors')",
+                     "--gate-tests", absent="own tests")
+
     # --- the environment
 
     def in_image(self, env_run_source):
@@ -298,6 +415,21 @@ class Refusals(unittest.TestCase):
     def test_an_environment_check_that_says_as_pinned_and_exits_non_zero_is_not_as_pinned(self):
         self.in_image("import sys\nprint('ENVIRONMENT: as pinned')\nsys.exit(1)\n")
         self.refuses("FAIL  environment: not as pinned", absent=["gate M passes", "environment: as pinned"])
+
+    def test_a_gate_that_needs_the_image_is_not_run_when_the_environment_is_not_as_pinned(self):
+        # (TR3) The check comes before the gate is run: here a run of the gate (through env/run) would leave a mark
+        # in the tree, and no mark is there. A check made after the gate has run would print the same failure.
+        self.in_image("import subprocess, sys\n"
+                      "a = sys.argv[1:]\n"
+                      "if a == ['--check']:\n"
+                      "    print('ENVIRONMENT: NOT AS PINNED')\n"
+                      "    sys.exit(1)\n"
+                      "open('gate-was-run.txt', 'w').write('x')\n"
+                      "cmd = a[a.index('--') + 1:]\n"
+                      "sys.exit(subprocess.call([sys.executable, '-I'] + cmd[3:]))\n")
+        self.refuses("FAIL  environment: not as pinned, or it could not be reached (env/run --check); no gate that needs the image was run",
+                     absent=["gate M passes", "environment: as pinned"])
+        self.assertFalse(os.path.exists(self.c.path("gate-was-run.txt")), "the gate was run")
 
     def test_the_environment_is_asked_once_for_all_the_gates_and_controls(self):
         self.gate_copy()
@@ -607,6 +739,12 @@ class Refusals(unittest.TestCase):
         other = self.c.json("gates/parcels.json")["reserved"][0]["id"]       # whichever parcel is first among the reserved
         self.reg(lambda r: r["reserved"][0]["directories"].append("model/extra/"))
         self.refuses("FAIL  registry: model/ (parcel M) and model/extra/ (parcel %s) overlap" % other, absent="ok    registry")
+
+    def test_a_parent_listed_after_its_child_is_an_overlap_named_with_their_owners(self):
+        # (TR3) the other direction: the lead's directories come first, so a child of model/ there is listed
+        # before parcel M's model/.
+        self.reg(lambda r: r["lead_directories"].append("model/extra/"))
+        self.refuses("FAIL  registry: model/extra/ (the lead) and model/ (parcel M) overlap", absent="ok    registry")
 
     def test_a_directory_with_a_backslash_is_not_written_from_the_root(self):
         self.reg(lambda r: r["lead_directories"].append("notes\\x/"))
