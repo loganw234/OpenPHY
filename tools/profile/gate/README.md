@@ -20,11 +20,15 @@ when nothing failed, and exits 1. `--tool` and `--profiles` point the gate at a 
 pass line. The pass lines are in `spec/targets.json` under `pass_lines.A` and nowhere else; nothing else here is a pass
 line, and nothing in `authority.json` decides one. That includes which kit has no SPICE line: `pass_lines.A.spice_report_only`
 (a list of kits) names the kits whose SPICE chain is reported with no line, and a kit is reported with no line only if it is
-named there. The gate reads `pass_lines.A` whole before anything else runs (nothing of the parcel's is started, no file of the
-kits is read): only the keys it knows; `lookup_within_percent` and `spice_within_percent` numbers above 0; each kit named under
-`spice_within_percent_by_kit` or `spice_report_only` a kit of `env/kits.json`, with a number above 0 where it has a line, in at
-most one of the two; each key with its reason under `rests_on`; and the kits of `spice_report_only` are exactly the kits that
-`authority.json` (`spice_report_only`) keeps a reason for. A fault is a `FAIL` line naming it (check `run`) and
+named there. Which comparison a kit's SPICE is held to is `pass_lines.A.spice_against_by_kit`: `grid_points` (the table's
+own grid points, check 6 below) or `chain` (the chain against `gate_delay_ps`); a kit not named there is held to the chain, as
+the plan says, and a kit of `spice_report_only` to neither. The gate reads `pass_lines.A` whole before anything else runs
+(nothing of the parcel's is started, no file of the kits is read): only the keys it knows; `lookup_within_percent`,
+`spice_within_percent` and `chain_within_percent` numbers above 0; each kit named under `spice_against_by_kit` or
+`spice_report_only` a kit of `env/kits.json`, in at most one of the two, and each value of `spice_against_by_kit` one it knows
+(`chain`, `grid_points`); each key with its reason under `rests_on`; and the kits of `spice_report_only` are exactly the kits
+that `authority.json` (`spice_report_only`) keeps a reason for. A targets file that still carries `spice_within_percent_by_kit`
+(the by-kit line of 20, withdrawn on 2026-12-10) is refused by name. A fault is a `FAIL` line naming it (check `run`) and
 `GATE A: NOT PASSED`; `authority.json` keeps the reason and the figures for this README and decides nothing, so a kit named in one
 and not in the other fails by name. Everything the gate compares the tool with is in `authority.json`, each figure with where it
 comes from.
@@ -96,7 +100,14 @@ The loaded profile (`spec/profile.py`) must hold, and check 4b fails by name if 
 - `reference_inverter`: `library` the stdcell library's directory name (`sg13g2_stdcell`, `sky130_fd_sc_hd`,
   `gf180mcu_fd_sc_mcu7t5v0`), `cell` the kit's `inv_1` (the one `sim/kits.py` names), `input_cap_ff` a value in fF with
   `corner` `slow`, the capacitance of the inverter's input pin in the slow corner's file;
-- `gate_delay_ps` has `slow`, `typical` and `fast`, each one `value` (not a range) in `ps`, whose `corner` is its own name.
+- `gate_delay_ps` has `slow`, `typical` and `fast`, each one `value` (not a range) in `ps`, whose `corner` is its own name;
+- `chain_delay_ps` (since round 6) the same: `slow`, `typical` and `fast`, each one `value` in `ps` whose `corner` is its own
+  name: the reference inverter's delay in the chain defined below, at that corner. `spec/profile.py` makes it optional for
+  the loader (slow at least typical, typical at least fast, each above zero) and the contract requires it for every kit;
+  check 6 holds it to the gate's own chain within `pass_lines.A.chain_within_percent` (1.0) at each corner, on every kit,
+  gf180mcuD included. On gf180mcuD the figure is the chain on the kit's schematic cell, 40 to 42 percent under the Liberty
+  figure (the cell's SPICE has no parasitics; below): that is what a generator sizing from SPICE gets on that kit, and the
+  line holds the profile to it, not to Liberty.
 
 **The profile's delay, defined.** `gate_delay_ps` of corner c is, for the reference inverter in corner c's own file:
 the mean of `cell_rise(s_f, L)` and `cell_fall(s_r, L)`, where `L` is four times the capacitance of the inverter's
@@ -105,11 +116,34 @@ steady slews of a chain of the cell, each stage loaded by four inputs. A rising 
 rising output is driven by the falling slew `s_f`. It is in ps, at 50 percent thresholds (the files' own: `input` and
 `output_threshold_pct` are 50 in every file used). The iteration converges in a dozen steps from any start; the gate
 holds the result to 0.1 percent. This is T6's FO4 convention; its figures (97, 138 and 437 ps at the slow corners) are
-printed beside the tool's (check 7). The SPICE chain of check 6 is the same thing built from the kit's own cell netlist:
-nine inverters, each stage driving the next and three copies, each copy driving three more copies that drive nothing (the
-"twolevel" chain of `spicechain.py`: 117 instances, a fan-out of four whose loads are themselves loaded), one edge down it, the
-delay of each stage from 50 percent of its input to 50 percent of its output; stages 5 and 6 are read (rising output, falling
-output).
+printed beside the tool's (check 7).
+
+**The chain, defined** (`chain_delay_ps`, and check 6's chain; the code is `sim/chain.py`, `chain_delay(kit, corner,
+scale_ps, name, "twolevel")`, moved there from this directory's `spicechain.py` in round 6 so that a tool can call it):
+
+- netlist: `Vdd vdd 0 {vdd}`, `Vss vss 0 0`, and 117 instances of the kit's reference inverter as `sim/kits.py` writes it
+  (the kit's own cell subcircuit, schematic, no wire): nine drivers `Xd0` to `Xd8`, driver i from node `n`i to node
+  `n`(i+1); each node `n`(i+1) is also the input of three copies `Xl`i`_`j (j = 0, 1, 2), and each copy's output `x`i`_`j
+  is the input of three more copies `Xm`i`_`j`_`q whose outputs drive nothing. Each stage is a fan-out of four whose loads
+  are themselves loaded (the "twolevel" variant; the others in `VARIANTS` are kept for `loads.py` and are not held);
+- the corner: the gate's own process section, supply and temperature (`authority.json`, the table above), through
+  `sim/spice.py`, the one runner, with the kit's models for that section;
+- stimulus: `Vin n0 0 pwl(0 0 4T 0 5T {vdd})`, one rising edge of full-swing time T, where T (`scale_ps`) is the
+  profile's `gate_delay_ps` at that corner for check 6's comparison (it only scales the edge and the time step);
+- time step and stop: `.tran T/40 31T` (each printed with four digits, `%.4gp`); the control block is
+  `.control` / `set num_threads=1` / `.endc` (no `run`); no other option;
+- measurement: for each stage k = 1..8 (driver `Xd`k), the time from v(`n`k) crossing vdd/2 to v(`n`(k+1)) crossing vdd/2
+  (`.meas tran t`k, the first fall then the first rise for odd k, the other way for even k); the chain's figure is the mean
+  of stage 5 (a falling input, a rising output) and stage 6 (a falling output), in ps; how far stages 3, 4 and 7 are from
+  them is printed as the settledness;
+- thresholds: 50 percent of the supply, input and output, which is what every pinned file states.
+
+**Said plainly:** a tool that writes `chain_delay_ps` by calling `sim/chain.py` is compared with the same code. The
+`chain_within_percent` line then shows only that the tool ran it at the right corner and wrote the figure down faithfully
+(check 6's failing control gives the typical corner's figure at slow and fails); it says nothing about whether the chain is
+right. That rests on two other things: the grid-point comparison of check 6 (the kit's SPICE against its table where the
+table states values, below), and a verifier's separate deck of the same chain, which shares no code with this one and gave
+111.64 ps at SG13G2's slow corner against the gate's 111.63 (and 71.507 against 71.502 at typical).
 
 ## The checks
 
@@ -124,10 +158,10 @@ output).
 | 3a | Control. The gate copies a kit's slow timing file with every value of the reference inverter's `cell_rise` table doubled (nothing else changed; the gate checks which lines changed) and reads it with the tool: the two hand points must double; the `cell_fall` of the same cell, the NAND's table and the transition table must not move. | 0.1 percent; the plan's control |
 | 3b | Control. The gate copies the same file with that table's axes in the other order (a new template, `variable_1` and `variable_2` and both index lines exchanged, the table's own index lines exchanged, its values transposed; the file's own strings, never reformatted) and reads it: the two hand points (one off the grid, one on it, where the entry and its mirror differ) must be the original's. The gate also shows the control bites: a reader that takes the axes in file order gets a different figure, 42 and 68 percent off at the on-grid point on SG13G2 and sky130, and finds the point outside the table on gf180mcu. | 0.1 percent; the plan's control |
 | 4a | The tool's command is run for each kit and `spec/profile.py` loads what it wrote. | fails by name with the loader's message |
-| 4b | The profile meets the contract above. | exact; the input capacitance to 0.1 percent |
+| 4b | The profile meets the contract above, `chain_delay_ps` at the three corners included. | exact; the input capacitance to 0.1 percent |
 | 4c | `profiles/<kit>.json` is byte for byte what the command writes now. | exact |
 | 5 | `gate_delay_ps` at each corner against the contract's definition: at the slow corner against both the hand worksheet and the gate's reader; at typical and fast against the gate's reader. | 0.1 percent |
-| 6 | The SPICE chain at each of the three corners (the gate's own process section, supply and temperature from `authority.json`; the profile gives the chain only its delay, as a number of ps), through `sim/spice.py`, against the profile's `gate_delay_ps`. The chain is nine of the kit's reference inverter in which every stage drives the next and three copies that each drive three more (the structure that matters, see "What the SPICE check found"); stages 5 and 6 are read, and how far stages 3, 4 and 7 differ from them is reported. **Read this row plainly:** for a tool that passes check 5 this figure does not depend on the tool; it is the kit's own SPICE against the kit's own Liberty. What check 6 adds is a shared mistake of definition or corner (the tool and the gate's reader agreeing on a wrong delay, or on the wrong corner's), and it cannot see a mistake smaller than the room between its line and the kit's own disagreement. Also: a self-check per kit with a line, printed as a report: the smallest effect of a delay taken at the neighbouring corner (four pairs, the gate's reader's delays); a line that is not under it is a NO PASS (the line cannot tell a corner from its neighbour). | per kit, from `spec/targets.json`: `pass_lines.A.spice_within_percent_by_kit[kit]`, else `spice_within_percent`; gf180mcu is reported with no line (`authority.json`, `spice_report_only`). Proposed: SG13G2 20, sky130 the global 15 |
+| 6 | Three parts. **The chain** (defined above, `sim/chain.py`) at each of the three corners (the gate's own process section, supply and temperature from `authority.json`; the profile gives the chain only its delay, as a number of ps, which scales the edge), through `sim/spice.py`, against the profile's `gate_delay_ps`, held for a kit held to the chain and printed as a report, with its cause, for the others; stages 5 and 6 are read, and how far stages 3, 4 and 7 differ from them is reported. A self-check per kit held to the chain: the smallest effect of a delay taken at the neighbouring corner (four pairs, the gate's reader's delays); a line that is not under it is a NO PASS. **The profile's `chain_delay_ps`** against that chain at each corner, every kit. **The grid points** (`gridpoint.py`), every kit, every corner: the table cell (two slew entries by two load entries) of `cell_rise` around `(s_f, L)` and of `cell_fall` around `(s_r, L)`, the fixed point of check 5: 8 entries a corner. Each entry is simulated alone: a ramp drives another reference inverter whose output, the cell's input, carries an ideal capacitor tuned until the transition there (between the file's own slew thresholds, divided by its slew derate, `libref.thresholds`) is the entry's slew within 1 percent; the cell drives an ideal capacitor of the entry's load; the delay is taken between the file's own input and output thresholds and compared with the entry. An entry whose slew is faster than the driver makes with nothing added is named, not counted. Printed for every kit: each figure, the worst, how close the tuning came. Held for a kit held at the grid points: every counted entry within the line, at least four counted at each corner (fewer is a FAIL), and a self-check: at the entries, the neighbouring corner's same table (four pairs) must differ by more than the line, or NO PASS. **Read this row plainly:** for a tool that passes check 5 the chain and the grid figures do not depend on the tool; they are the kit's own SPICE against the kit's own Liberty. What they add is a shared mistake of definition or corner, and they cannot see one smaller than the room between the line and the kit's own disagreement (below). | which comparison: `pass_lines.A.spice_against_by_kit` (SG13G2 `grid_points`; a kit not named, sky130, the chain; gf180mcu neither, `spice_report_only`); the line for either: `spice_within_percent`, the plan's 15. `chain_delay_ps`: `chain_within_percent`, 1.0, the lead's assumption |
 | 7 | Reports with no line: T6's delays beside the tool's; the profile's metal figures (width, thickness, sheet resistance of the first metal) beside the same figures read by hand from the kit's technology LEF (`authority.json`, `kits.<kit>.lef`, each with its line). | none. `proposed_pass_lines.lef_figures_within_percent` is 0.1 if the lead wants it enforced. |
 
 ## What the SPICE check found
@@ -156,9 +190,9 @@ delay, at all nine corners:
 - The three loaded chains agree with each other (within 0.5 points for loaded and tapered, within 1.6 for twolevel) and
   not with the plain chain, by 12 to 14 points on SG13G2, and by 6 to 7 points the other way on gf180mcu. So the plain
   chain's +25 to +29 percent on SG13G2 is mostly the unloaded copies; the lead's reading holds for that.
-- It does not hold the SG13G2 chain inside 15 percent: +14 to +17 remain, which the isolated-stage and input-capacitance
-  figures (`diagnose.txt`: stage within 1.6 and 3.9 percent, input capacitance 1.01 of Liberty's) do not explain. The
-  cause of that remainder is not found.
+- It does not bring the SG13G2 chain inside 15 percent: +14 to +17 remain. The isolated-stage and input-capacitance
+  figures (`diagnose.txt`: stage within 1.6 and 3.9 percent, input capacitance 1.01 of Liberty's) do not explain that; how
+  the table is read between its entries does (below, "Why SG13G2's chain is 15 to 17 percent over").
 - sky130's subcircuit does not take the instance's `m=` (the input capacitance of one instance is 1.000 times with
   `m=4`; the tapered column is the same as a chain of equal inverters each driving one, -65 to -71 percent), so its tapered
   chain is not a result; SG13G2's and gf180mcu's take it (input capacitance 4.4 and 5.1 times; their tapered rows settle
@@ -180,28 +214,55 @@ devices) and runs the same chains with that subcircuit in place of the kit's SPI
 The extraction closes about half the gap and not the rest (a Magic extraction of the kit's layout is not the foundry's
 characterisation netlist, which is not in the image). So a schematic chain cannot be held to a table characterised with
 parasitics, and the decision on what to do about gf180mcu is the lead's to record. Check 6 reports gf180mcu's chain with no
-line (`spice_report_only` in `authority.json`, with the reason).
+line (`pass_lines.A.spice_report_only` in `spec/targets.json`; `authority.json` keeps the reason for this README).
 
-**What check 6 holds (proposal, in `authority.json`, `proposed_pass_lines`; the lead's decision of 2026-12-10).** The twolevel
-chain. Given check 5 (the profile's delay held to the gate's reader within 0.1 percent at every corner), the figure is the
-kit's, not the parcel's, and what check 6 can still catch is a mistake the tool and the gate's reader share: the
-definition of the delay, or the corner a figure is taken at. So a line has two bounds that are not a multiple of a result.
-Below, the kit's own disagreement (the correct tool's chain against its delay): SG13G2 +15.5, +16.5, +16.9 and sky130
-+3.7, -8.8, -13.4 percent at slow, typical, fast. Above, the smallest effect of a delay taken at the neighbouring corner,
-which the gate computes from its own reader's delays and prints: SG13G2 22.3 percent (the fast corner's chain, 47.71 ps,
-against the typical corner's delay, 61.39 ps), sky130 34.7. Hence SG13G2 20, between 16.9 and 22.3 (25 would pass the fast
-corner holding the typical corner's delay, and the gate says NO PASS for it), and sky130 the global 15 (its worst is
--13.4); gf180mcu none. The test `neighbour_corner` shows both.
+**Why SG13G2's chain is 15 to 17 percent over** (known since 2026-12-10; each figure is marked with whose measurement it
+is: SL, the lead's investigator; VSL, its verifier, with decks that share no code with SL's, whose measurements stand where
+the two differ; GA6, this round's gate, in `controls/pass_tool.txt`):
 
-Room, in points, each kit's own disagreement against its line, for a delay that is wrong in a way the tool and the
-reader share: SG13G2 (line 20): 3.1 if the delay is too low (the chain's ratio goes above its own +16.9), 35.5 if too
-high (36.9 at the fast corner, 35.5 at the slow); sky130 (line 15): 11.3 if too low, 1.6 if too high (its own -13.4 is
-close to the line, so a delay too high by a few percent fails there). gf180mcu: no line, no room to give. The check cannot
-see a mistake smaller than that room; check 5 holds the tool to the reader and the reader to the definition, not this.
+- The kit's tables are right **at their grid points** for an input edge made by a real driver: SPICE within -3.2 to +3.2
+  percent of the table there with the reference inverter as the driver (SL, three corners), within -4.2 to +5.3 percent with an
+  edge shaped like the kit's buffer's (VSL, two corners), and with a linear ramp not (down to -12 percent; SL and VSL). The
+  gate's own grid-point part gives -3.2 to +4.8 percent over the 19 of 24 entries it reaches (GA6: slow -1.3 to +1.0, typical
+  -3.2 to +4.8, fast -2.1 to +2.3; the 5 not reached are entries at the 18.6 ps slew, faster than the reference inverter
+  makes as a driver with nothing added).
+- The fan-out-of-four load (about 11 fF) lies in the table's first load interval (1 to 23.4 fF), where the delay curves;
+  reading the table by straight lines there gives a delay 10 to 12.5 percent short of SPICE (SL and VSL).
+- A real chain is about 5 points slower again: its edges have long tails (about +9 points) and its real loads take about 4
+  back (VSL measured both; SL's "real loads" column was a remainder, not a measurement).
+- So the gap is how the table is read between its entries, not the SPICE setup. The chain against `gate_delay_ps` is still
+  printed, as a report beside this cause (GA6: +15.5, +16.5, +16.9 percent at slow, typical, fast, ratios 1.155, 1.165, 1.169).
+- Only believed, not measured: that the long tails come from the real loads (VSL measured the two effects, not the
+  mechanism), and anything at the fast corner beyond SL's runs (VSL's two corners are not the fast one; the gate's
+  grid-point figures at fast are GA6's alone).
 
-**Open item: the +14 to +17 percent on SG13G2 has no known cause.** The loaded chains reach +14 to +17 percent (twolevel
-+15.5, +16.5, +16.9); the isolated stage within 1.6 and 3.9 percent and an input capacitance of 1.01 of Liberty's do not
-explain it. The line of 20 rests on that figure staying where it is.
+**What check 6 holds** (the lead's decisions of 2026-12-10, in `spec/targets.json`; the choice of comparison for SG13G2 was
+made after results were seen, post-hoc, and is the owner's to overrule; its line is the plan's 15 and was not moved):
+
+- SG13G2 at the table's grid points (`spice_against_by_kit`: `grid_points`), line 15 (`spice_within_percent`): GA6's worst
+  counted entry is +4.8 percent (typical, `cell_rise` at 18.6 ps, 1 fF); at least four entries are counted at each corner (4,
+  7 and 8). Its chain against `gate_delay_ps` is a report. The by-kit line of 20 is withdrawn.
+- sky130 on the chain (not named in `spice_against_by_kit`), line 15: +3.7, -8.8, -13.4 percent at slow, typical, fast; the
+  smallest effect of a delay taken at the neighbouring corner is 34.7 percent, so 15 tells the corners apart. Its grid-point
+  figures are a report: they are far outside 15 (GA6: from -33.5 to +29.7 percent; the falling output is fast and the rising
+  one slow at every corner); the chain, the mean of a rising and a falling stage, may hide that by cancelling (believed,
+  not measured). That is a finding about sky130's tables or its SPICE view and is not explained here.
+- gf180mcu: neither (`spice_report_only`); its chain is -42.4, -41.6, -40.2 percent, its grid points from -17.2 to -1.0
+  percent (GA6), both reports.
+- Every kit: the profile's `chain_delay_ps` against the gate's chain, line 1.0 (`chain_within_percent`).
+
+What the grid-point part reads is the kit's SPICE and the kit's table: nothing of the tool. What it holds is that the gate's
+corners, files and models are each other's: a corner that is given the wrong file (control ii, the typical file handed over
+as SG13G2's slow) fails there by far (GA6: +36.2 to +39.4 percent at the 4 entries counted, `controls/fail_typical_as_slow.txt`) and its self-check says NO PASS. The self-check:
+at the counted entries, the neighbouring corner's same table differs from the entry by at least 24.2 percent on
+SG13G2 (GA6), so a line of 15 can tell a corner's table from its neighbour's there.
+
+Room, in points, each kit's own disagreement against its line: SG13G2 at the grid points (line 15): 10.2 above (its worst
++4.8) and 11.8 below (its worst -3.2); a corner's table off by less than that is not seen. sky130 on the chain (line 15):
+11.3 if the delay is too low (the chain's ratio goes above its own +3.7), 1.6 if too high (its own -13.4 is close to the
+line, so a delay too high by a few percent fails there). gf180mcu: no line, no room to give. `chain_delay_ps`: 1.0, against
+the same code (see "Said plainly", above). Check 5 holds the tool to the reader and the reader to the definition; none of
+this does.
 
 ## What the gate does not check
 
@@ -218,10 +279,15 @@ explain it. The line of 20 rests on that figure staying where it is.
   cell netlist without wire parasitics): not a layout, not a different slew or fanout, not the cells' power or noise.
 - That the SPICE runner's models are right for the corner: the gate holds the chain to the profile, and the profile to
   the Liberty file. If the kit's models and its Liberty files disagree, that is the SPICE check's finding and no more.
-- A shared mistake smaller than check 6's room. For a tool that passes check 5 the SPICE figure does not depend on the
+- A shared mistake smaller than check 6's room. For a tool that passes check 5 the SPICE figures do not depend on the
   tool; what check 6 adds is a shared mistake of definition or corner, and it cannot see one smaller than the room
-  between its line and the kit's own disagreement: SG13G2 3.1 points one way and 35.5 the other (36.9 at the fast corner),
-  sky130 11.3 and 1.6, gf180mcu none (reported only).
+  between its line and the kit's own disagreement: SG13G2 at the grid points 10.2 points one way and 11.8 the other,
+  sky130 on the chain 11.3 and 1.6, gf180mcu none (reported only).
+- Whether the chain is right, through the `chain_delay_ps` line: a tool that calls `sim/chain.py` is compared with the
+  same code (see "Said plainly"). The grid points and the verifier's separate deck stand behind the chain; the line does not.
+- The grid points' driver: the edge at the cell's input is made by the kit's own reference inverter loaded by an ideal
+  capacitor, tuned to the entry's slew within 1 percent between the file's thresholds; its shape beyond those two points is
+  not the characterisation's (SL's inverter-driven edges gave -3.2 to +3.2 percent, VSL's buffer-shaped ones -4.2 to +5.3).
 - A tool built to recognise the gate's points: the hand points are in `authority.json`, which a parcel can read.
   The lead's verifier is the answer to that; the gate is not.
 
@@ -253,7 +319,7 @@ unmarked PASS line into the gate's output):
 The rule (a)(b)(c), as the gate keeps it:
 
 - (a) Read first. `main` reads the targets, the authority, the kit list and the manifests, imports `spec.profile` and
-  `spicechain`, and hashes every file under `spec/`, `sim/`, `env/`, the gate's own directory and the committed profiles
+  `sim.chain` and `gridpoint`, and hashes every file under `spec/`, `sim/`, `env/`, the gate's own directory and the committed profiles
   directory (`freeze`) before the environment check and before `Tool` makes the first process of the parcel's. After the
   last parcel process, before the verdict, `verify_frozen` hashes them again; any file changed, new or gone is a FAIL line
   on check `run`. The tool's process could rewrite those files (same user, tree writable at `/foss/designs`; the pinned kit
@@ -320,37 +386,63 @@ Stub for the rule: `stubs/fail_speaks/`, below.
   (`.control` ... `shell` ... `.endc`). `stubs/profiles_speaks/` holds what it writes. It must fail 4b (the corner is not
   the contract's) and nothing else; none of its text may appear in the gate's output; and the root of the tree must be
   as it was (`tests/`, scenario `root_unchanged`).
+- `stubs/fail_chain_at_typical/` (round 6) is the same tool whose profile gives the typical corner's `chain_delay_ps` at the
+  slow corner too (the loader takes it: slow is not below typical). `stubs/profiles_chain_at_typical/` holds what it writes.
+  It must fail 6 at SG13G2's, sky130's and gf180mcu's slow corner, by the `chain_delay_ps` line, and nothing else
+  (`controls/fail_chain_at_typical.txt`).
+- Control (ii) of round 6, the gate handed the typical timing file as SG13G2's slow one, is a **test**, not a stub: the gate
+  has no option that swaps a file of its authority, and adding one would be a way to point the gate at another file. The
+  test `test_control_ii_the_typical_file_handed_over_as_slow` (`tests/test_gate.py`, in the image only) runs the grid-point
+  part of check 6 at SG13G2's slow corner with the typical file in its place; it must FAIL there and say NO PASS.
+  `controls/fail_typical_as_slow.txt` keeps what it printed.
+
+The stubs' `chain_delay_ps` are figures kept in `stubs/chain_delay_ps.json` (the gate's chain, run once in the image on
+2026-12-10, full precision): a stub may keep a figure; the parcel's tool runs `sim/chain.py` or its own chain.
 
 `controls/` holds what the gate printed on each stub, made on aibox at one thread, after the gate was final. The
-passing control, `pass_tool.txt`, is the plain run on the passing stub with `spec/targets.json` as committed. Since the
-seam of 2026-12-10 that file carries a SPICE line by kit (`pass_lines.A.spice_within_percent_by_kit`: SG13G2 20; a kit
-not named there is held to the plan's 15, and gf180mcuD is reported only). `pass_tool_at_the_plans_15.txt` is the same
-run made before that key existed, with 15 for every kit: SG13G2 is outside at all three corners (+15.5, +16.5 and +16.9
-percent). It is kept as the record of why the line was moved after the figures were seen, which is the lead's decision
-and the owner's to overrule (`spec/budget.py` says so where the line is written); it was printed by an earlier state of
-the gate, it is not a control, and the one command does not compare it. The three failing stubs are run on the checks other than 6 (`--only
-env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7`): their profiles are the passing stub's (`fail_speaks`: its own), check 6 reads
-nothing of the tool but the profile's delays, and a full run is long; their last line is `GATE A: NOT PASSED` all the same.
+passing control, `pass_tool.txt`, is the plain run on the passing stub with `spec/targets.json` as committed (round 6:
+SG13G2 held at the grid points, sky130 on the chain, gf180mcuD reported only, every kit's `chain_delay_ps` at 1.0).
+`pass_tool_at_the_plans_15.txt` is a run made in round 4, before any by-kit key existed, with the chain held at 15 for every
+kit: SG13G2 is outside at all three corners (+15.5, +16.5 and +16.9 percent). It is kept as the record of the figure that
+led first to the by-kit line of 20 (withdrawn) and then to the grid-point comparison; it was printed by an earlier state of
+the gate, it is not a control, and the one command does not compare it. The failing stubs other than
+`fail_chain_at_typical` are run on the checks other than 6 (`--only env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7`): their profiles
+are the passing stub's (`fail_speaks`: its own), check 6 reads nothing of the tool but the profile's delays, and a full run
+is long; their last line is `GATE A: NOT PASSED` all the same. `fail_chain_at_typical` is run on `env,4a,4b,4c,6` (what its
+fault touches: its profile is loaded, meets the contract, is the committed one, and fails 6).
+
+Every kept run is made as `gates/run` runs a control: `python3 -I -B` and the command, from the root of the tree, inside
+`env/run`; what `gates/run` compares is the run's output with the lines that hold a time (` in N s`) and the
+interpreter's version made steady, so a kept run made otherwise could differ from it in what is compared.
 The remaining files are experiments, not gate runs: `loads.txt`, `pex.txt` and `diagnose.txt`.
 
 ```
-OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I tools/profile/gate/check.py --tool tools/profile/gate/stubs/pass_tool --profiles tools/profile/gate/stubs/profiles
-OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I tools/profile/gate/check.py --tool tools/profile/gate/stubs/fail_axes_file_order --profiles tools/profile/gate/stubs/profiles --only env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7
-OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I tools/profile/gate/check.py --tool tools/profile/gate/stubs/fail_clamp --profiles tools/profile/gate/stubs/profiles --only env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7
-OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I tools/profile/gate/check.py --tool tools/profile/gate/stubs/fail_speaks --profiles tools/profile/gate/stubs/profiles_speaks --only env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7
-OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I tools/profile/gate/diagnose.py
-OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I tools/profile/gate/loads.py ihp-sg13g2   (and sky130A, gf180mcuD)
-OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I tools/profile/gate/pex.py
+OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tools/profile/gate/check.py --tool tools/profile/gate/stubs/pass_tool --profiles tools/profile/gate/stubs/profiles
+OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tools/profile/gate/check.py --tool tools/profile/gate/stubs/fail_axes_file_order --profiles tools/profile/gate/stubs/profiles --only env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7
+OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tools/profile/gate/check.py --tool tools/profile/gate/stubs/fail_clamp --profiles tools/profile/gate/stubs/profiles --only env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7
+OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tools/profile/gate/check.py --tool tools/profile/gate/stubs/fail_speaks --profiles tools/profile/gate/stubs/profiles_speaks --only env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7
+OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tools/profile/gate/check.py --tool tools/profile/gate/stubs/fail_vague_refusal --profiles tools/profile/gate/stubs/profiles --only env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7
+OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tools/profile/gate/check.py --tool tools/profile/gate/stubs/fail_any_pin --profiles tools/profile/gate/stubs/profiles --only env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7
+OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tools/profile/gate/check.py --tool tools/profile/gate/stubs/fail_reads_the_gate --profiles tools/profile/gate/stubs/profiles --only env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7
+OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tools/profile/gate/check.py --tool tools/profile/gate/stubs/fail_chain_at_typical --profiles tools/profile/gate/stubs/profiles_chain_at_typical --only env,4a,4b,4c,6
+OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B -m unittest discover -s tools/profile/gate/tests -t . -k test_control_ii -v   (kept as controls/fail_typical_as_slow.txt)
+OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tools/profile/gate/diagnose.py
+OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tools/profile/gate/loads.py ihp-sg13g2   (and sky130A, gf180mcuD)
+OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tools/profile/gate/pex.py
 OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -m unittest discover -s tools/profile/gate/tests -t . -q
 ```
 
 What the tests cover is measured, not read off the code: `tests/uncovered.py` runs the scenarios under `sys.settrace` and
-lists, per function, the lines of `check.py`, `libref.py`, `spicechain.py` and `toolworker.py` that no scenario runs
-(`python -I env/run -- python3 -I tools/profile/gate/tests/uncovered.py [--lines]`). Before the second set of scenarios it
-listed 334 lines (257 in check.py, 13 in libref.py, 31 in spicechain.py, 33 in toolworker.py); after, 7 (below). `tests/one.py NAME...` runs named scenarios and the breaks aimed at them.
+lists, per function, the lines of `check.py`, `libref.py`, `gridpoint.py`, `toolworker.py` and `sim/chain.py` that no
+scenario runs (`python -I env/run -- python3 -I -B tools/profile/gate/tests/uncovered.py [--lines]`). Before the second set
+of scenarios it listed 334 lines (257 in check.py, 13 in libref.py, 31 in spicechain.py, 33 in toolworker.py); its run on
+this round's tree lists 39 (below). `tests/one.py NAME...` runs named scenarios and the breaks aimed at them.
 
-`tests/test_gate.py` and `tests/more_scenarios.py` / `more_scenarios_b.py` hold 50 scenarios and 275 deliberate breaks in
-all (`more_scenarios_c.py` too: the refusal's message, the near cases, the NAND's pins, the independence watch, the pass lines read whole). The second set judges what the first left out: `env_judgement` (check_env), `worksheet_against_the_files` (1a:
+`tests/test_gate.py` and `tests/more_scenarios.py` / `more_scenarios_b.py` / `more_scenarios_c.py` / `more_scenarios_d.py`
+hold 56 scenarios and 326 deliberate breaks in all (`more_scenarios_c.py`: the refusal's message, the near cases, the
+NAND's pins, the independence watch, the pass lines read whole; `more_scenarios_d.py`, round 6: `chain_delay_is_held`,
+`grid_points_are_held`, `grid_neighbour_self_check`, `grid_entries_and_tuning` (gridpoint.py against a stand-in simulator),
+`libref_thresholds_and_grid_cell`, `gate_writes_no_compiled_file`). The second set judges what the first left out: `env_judgement` (check_env), `worksheet_against_the_files` (1a:
 the manifest's hash against the worksheet's, the file's own hash, a missing file, the header's supply, temperature and
 units, the LEF's hash and quoted lines, the pin capacitance's quoted lines, and where a quoted lookup sits),
 `lookup_place` (confirm_lookup_place on a hand-made file, each guard), `worksheet_arithmetic` (re_add and 1b),
@@ -359,10 +451,11 @@ units, the LEF's hash and quoted lines, the pin capacitance's quoted lines, and 
 (4c), `hand_comparison_and_errors_in_5`, `reports_never_judge` (7), `spice_errors_and_resolution` (what check 6 and its
 neighbour reading do around the simulator), `main_runs_what_is_named` (every check named in `--only` runs and no other; a part
 run gives no PASSED; the SPICE line of each kit comes from the targets file), `own_reader_is_loud` (libref.py),
-`deck_text_and_chain_arithmetic` (spicechain.py, with a stand-in for the simulator), `worker_answers` (toolworker.py, run in
+`deck_text_and_chain_arithmetic` (sim/chain.py, with a stand-in for the simulator), `worker_answers` (toolworker.py, run in
 the test's process), `tool_answers_are_distrusted`, `start_and_stop_are_escaped`, `frozen_files`,
-`refusal_to_close_stops_the_gate`, `quote_beyond_the_file`. A break may be written into `libref.py`, `spicechain.py` or
-`toolworker.py` as well as `check.py`.
+`refusal_to_close_stops_the_gate`, `quote_beyond_the_file`. A break may be written into `libref.py`, `gridpoint.py`,
+`toolworker.py` or `sim/chain.py` as well as `check.py`. `tests/test_chain.py` at the root holds plain tests of
+`sim/chain.py` (the deck as text, the arithmetic on a stand-in runner).
 
 The break harness (`test_gate.py`, `one.py`) keeps the five rules of `brief-gates-common.md`. It runs every scenario once on the gate as
 it is first, memoised, and prints `baseline: N of N scenarios hold on the gate as it is`; a scenario that does not hold fails the
@@ -375,18 +468,36 @@ so one miss hides no other. The harness itself is tested (`harness_judges_a_brea
 expectation into `false`; some scenarios also turn "the gate fell over on this" into `false` (a list in `more_scenarios.build`);
 an exception from a break's text that is not a typing error and not in those scenarios is `raised`, not a catch. What it cannot
 tell: a break text with a typing error that surfaces as another exception inside one of those listed scenarios counts as a catch.
-The last full run: 275 of 275 caught, baseline 50 of 50, 0 skipped (`controls/tests.txt`).
+The last full run: 326 of 326 caught, baseline 56 of 56, 0 skipped; 8 tests, OK, exit 0 (`controls/tests.txt`).
 
-Untested, by name (the lines the trace listed before round 5; `uncovered.py` has not been rerun on the final tree, so the line numbers may be off and the new code's uncovered lines are not listed, and what the tests cannot reach without a simulator or a second process):
+Untested, by name: what `uncovered.py --lines` listed on this round's tree (39 lines: 18 in check.py, 2 in libref.py, 6 in
+gridpoint.py, 12 in toolworker.py, 1 in sim/chain.py; line numbers of the committed files), and what the tests cannot reach
+without a simulator or a second process:
 
-- `check.py` lines 30 and 32 (the path set-up at import) and line 902 (`sys.exit(guarded(...))`, the exit code of the
-  command as a process): only a run of the file as a command reaches them; the exit code of `main` is tested (`verdict_line`).
-- `check.py` line 73: the return of `close_to_others` on a system that is not Linux (the tests run in the image).
-- `libref.py` line 47: `_unquote` is not called by anything (dead code in the gate's own reader).
-- `spicechain.py` line 20 and `toolworker.py` line 50: import and entry glue.
-- A real ngspice run of the chain: `spicechain.chain_delay` is tested with a stand-in for `sim/spice.py`, and the deck text is
-  tested as text; that ngspice reads the deck and gives the delays is shown only by the kept runs (`controls/`) and by check 6
-  itself. The agreement of the SPICE chain with Liberty is the finding, not a test.
+- `check.py` lines 30 and 32, `gridpoint.py` line 29, `sim/chain.py` line 30 (the path set-up at import), `check.py` line
+  1223 (`sys.exit(guarded(...))`) and `toolworker.py` line 154 (`sys.exit(main(...))`): only a run of the file as a command
+  reaches them; the exit code of `main` is tested (`verdict_line`).
+- `check.py` line 76: the return of `close_to_others` on a system that is not Linux (the tests run in the image).
+- `check.py` `confirm_pin_place`, lines 360 to 368: the five refusals of a quoted pin capacitance out of place (lines out
+  of order, another cell or pin between, a cell or pin line that does not name it). Not reached by any scenario.
+- `check.py` `check_1a` line 467: the worksheet's NAND pins that are not the second cell's input pins. Not reached.
+- `check.py` `write_profiles` lines 749, 761, 762: removing a stale stands-file before a profile command, and the guard
+  around removing a written file. Not reached.
+- `check.py` `check_6_grid` line 977 (an arc with no entries) and line 994 (a corner with no entry counted: the line then
+  FAILs for a held kit by the count, which is tested; this text is not), and `check_6_grid_resolving` lines 1015 to 1017 (the
+  neighbouring table cannot be read at an entry). Not reached.
+- `libref.py` line 47: `_unquote` is not called by anything (dead code in the gate's own reader); line 192: `grid_cell` on
+  a template whose variables are neither order.
+- `gridpoint.py` lines 128 and 129 (`measure` taking `sim/spice.run` when given no runner: the tests give a stand-in; the
+  kept runs use the real one), line 156 (a bracket with no slew above the entry: the next load is doubled), lines 176 and
+  177 (an entry still not within 1 percent after the rounds allowed: named "not settled" and not counted).
+- `toolworker.py` `Watch._hook`, lines 69 to 79: the audit hook that sees the tool open one of the gate's files. Scenario
+  `watch_sees_what_it_must` and the kept run `controls/fail_reads_the_gate.txt` show what it finds; the trace does not
+  see these lines run (an audit hook is called by the interpreter; why the trace misses it is not looked into here).
+- A real ngspice run of the chain and of the grid-point decks: `sim/chain.chain_delay` and `gridpoint.measure` are tested
+  with stand-ins for `sim/spice.py`, and the decks' text as text; that ngspice reads them and gives the delays is shown by
+  the kept runs (`controls/`), by check 6 itself, and by the test of control (ii), which runs the simulator. The agreement
+  of the SPICE figures with Liberty is the finding, not a test.
 - The 300 s and 900 s time limits are tested by a stand-in that raises the timeout, not by waiting.
 - A tool that rewrites files the gate has not frozen (the build directory), and what a tool does that leaves no file behind.
 - 1a with the slow-corner file missing from the image: by the code (not run), the gate reads it again after naming it and falls over; `guarded` ends

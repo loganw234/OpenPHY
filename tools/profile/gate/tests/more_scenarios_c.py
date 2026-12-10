@@ -398,9 +398,9 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
     @scenario("pass_lines_are_read_whole")
     def s_lines(g):
         """pass_line_faults reads spec/targets.json pass_lines.A whole: the tree's own lines have no fault; an unknown key, a line that is 0,
-        a bool, a string, nan or missing, a kit that is no kit, a kit line that is no number, a list that is no list, a kit named twice or in
-        both SPICE entries, a key with no reason, and a kit named in spec/targets.json and not in authority.json or the other way round,
-        each is named; and the whole gate stops on them before it reads a tool or runs a check."""
+        a bool, a string, nan or missing, a kit that is no kit, a comparison the gate does not know, a list that is no list, a kit named twice
+        or in both SPICE entries, a key with no reason, the withdrawn by-kit line, and a kit named in spec/targets.json and not in
+        authority.json or the other way round, each is named; and the whole gate stops on them before it reads a tool or runs a check."""
         with io.open(os.path.join(h.ROOT, "spec", "targets.json"), encoding="utf-8") as f:
             real = json.load(f)["pass_lines"]["A"]
         kit_ids = list(h.AUTH["kits"])
@@ -418,7 +418,7 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
         def setkey(key, v):
             return lambda l: l.__setitem__(key, v)
         one = real["spice_report_only"][0]
-        other = next(k for k in kit_ids if k != one and k not in real.get("spice_within_percent_by_kit", {}))
+        other = next(k for k in kit_ids if k != one and k not in real.get("spice_against_by_kit", {}))
         checks = [
             ("foo is a line this gate does not know", setkey("foo", 1.0)),
             ("lookup_within_percent is not a number above 0", setkey("lookup_within_percent", 0)),
@@ -428,13 +428,17 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
             ("lookup_within_percent is not a number above 0", setkey("lookup_within_percent", float("inf"))),
             ("lookup_within_percent is not a number above 0", drop("lookup_within_percent")),
             ("spice_within_percent is not a number above 0", setkey("spice_within_percent", -15.0)),
-            ("spice_within_percent_by_kit names nonsuch", setkey("spice_within_percent_by_kit", {"nonsuch": 20.0})),
-            ("spice_within_percent_by_kit ihp-sg13g2 is not a number above 0", setkey("spice_within_percent_by_kit", {"ihp-sg13g2": "20"})),
-            ("spice_within_percent_by_kit is not a table", setkey("spice_within_percent_by_kit", [20.0])),
+            ("chain_within_percent is not a number above 0", setkey("chain_within_percent", 0.0)),
+            ("chain_within_percent is not a number above 0", drop("chain_within_percent")),
+            ("spice_against_by_kit names nonsuch", setkey("spice_against_by_kit", {"nonsuch": "grid_points"})),
+            ("spice_against_by_kit ihp-sg13g2 is 'twenty', a comparison this gate does not know", setkey("spice_against_by_kit", {"ihp-sg13g2": "twenty"})),
+            ("spice_against_by_kit ihp-sg13g2 is 20.0, a comparison this gate does not know", setkey("spice_against_by_kit", {"ihp-sg13g2": 20.0})),
+            ("spice_against_by_kit is not a table", setkey("spice_against_by_kit", ["grid_points"])),
+            ("spice_within_percent_by_kit is a line this gate no longer takes", setkey("spice_within_percent_by_kit", {"ihp-sg13g2": 20.0})),
             ("spice_report_only is not a list of kit names", setkey("spice_report_only", one)),
             ("spice_report_only names nonsuch", setkey("spice_report_only", [one, "nonsuch"])),
             ("spice_report_only names a kit twice", setkey("spice_report_only", [one, one])),
-            ("is named in spice_within_percent_by_kit and in spice_report_only", lambda l: l.__setitem__("spice_within_percent_by_kit", {one: 20.0})),
+            ("is named in spice_against_by_kit and in spice_report_only", lambda l: l.__setitem__("spice_against_by_kit", {one: "chain"})),
             ("spice_report_only has no reason under rests_on", lambda l: l["rests_on"].pop("spice_report_only")),
             ("%s is named in spec/targets.json spice_report_only and not in authority.json" % other, lambda l: l["spice_report_only"].append(other)),
             ("%s is named in authority.json spice_report_only and not in spec/targets.json" % one, setkey("spice_report_only", [])),
@@ -463,13 +467,16 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
 
     for old, new, label in (
             ('    for key in sorted(set(lines) - set(PASS_KEYS)):', '    for key in ():', "an unknown line is let through"),
-            ('    for key in ("lookup_within_percent", "spice_within_percent"):\n        if not number(lines.get(key)):', '    for key in ("spice_within_percent",):\n        if not number(lines.get(key)):', "the lookup line is not read"),
-            ('    for key in ("lookup_within_percent", "spice_within_percent"):\n        if not number(lines.get(key)):', '    for key in ("lookup_within_percent",):\n        if not number(lines.get(key)):', "the SPICE line is not read"),
+            ('    for key in ("lookup_within_percent", "spice_within_percent", "chain_within_percent"):\n        if not number(lines.get(key)):', '    for key in ("spice_within_percent", "chain_within_percent"):\n        if not number(lines.get(key)):', "the lookup line is not read"),
+            ('    for key in ("lookup_within_percent", "spice_within_percent", "chain_within_percent"):\n        if not number(lines.get(key)):', '    for key in ("lookup_within_percent", "chain_within_percent"):\n        if not number(lines.get(key)):', "the SPICE line is not read"),
+            ('    for key in ("lookup_within_percent", "spice_within_percent", "chain_within_percent"):\n        if not number(lines.get(key)):', '    for key in ("lookup_within_percent", "spice_within_percent"):\n        if not number(lines.get(key)):', "the chain_delay line is not read"),
+            ('        if key in WITHDRAWN_KEYS:\n', '        if False:\n', "the withdrawn by-kit line is not refused by its name"),
             ('isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0', 'isinstance(v, (int, float)) and math.isfinite(v) and v > 0', "a bool is a number"),
             ('isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0', 'isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0', "inf is a number"),
             ('isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0', 'isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)', "0 is a line"),
-            ('        if kit not in kit_ids:\n            bad.append("spice_within_percent_by_kit names', '        if False:\n            bad.append("spice_within_percent_by_kit names', "a kit that is no kit has a line"),
-            ('        if not number(by[kit]):', '        if False:', "a kit's own line need not be a number"),
+            ('        if kit not in kit_ids:\n            bad.append("spice_against_by_kit names', '        if False:\n            bad.append("spice_against_by_kit names', "a kit that is no kit has a comparison"),
+            ('        if by[kit] not in AGAINST:', '        if False:', "a comparison the gate does not know is let through"),
+            ('AGAINST = ("chain", "grid_points")', 'AGAINST = ("chain", "grid_points", "twenty")', "the gate knows a comparison it does not make"),
             ('    if not isinstance(by, dict):', '    if False:', "the kit lines need not be a table"),
             ('    if not isinstance(only, list) or not all(isinstance(x, str) for x in only):', '    if False:', "the report-only kits need not be a list"),
             ('        if kit not in kit_ids:\n            bad.append("spice_report_only names', '        if False:\n            bad.append("spice_report_only names', "a kit that is no kit is reported only"),

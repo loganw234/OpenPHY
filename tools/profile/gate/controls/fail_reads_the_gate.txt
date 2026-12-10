@@ -1,5 +1,5 @@
 gate A  tool: tools/profile/gate/stubs/fail_reads_the_gate  profiles: tools/profile/gate/stubs/profiles
-        python 3.12.3; lookup line 0.1 percent; SPICE lines (percent; none = reported only) gf180mcuD none, ihp-sg13g2 20, sky130A 15
+        python 3.12.3; lookup line 0.1 percent; SPICE line 15 percent, held to (none = reported only) gf180mcuD none, ihp-sg13g2 grid_points, sky130A chain; chain_delay_ps line 1 percent
 PASS    env the image and the kit files are as pinned (ngspice-47)
 PASS    1a  ihp-sg13g2: all 102 quoted lines are at their line numbers in the three pinned timing files and the LEF (hashes match the manifest; units ns and pF; the headers say 1.08 V 125 C, 1.2 V 25 C, 1.32 V -40 C)
 PASS    1a  sky130A: all 102 quoted lines are at their line numbers in the three pinned timing files and the LEF (hashes match the manifest; units ns and pF; the headers say 1.6 V 100 C, 1.8 V 25 C, 1.95 V -40 C)
@@ -76,9 +76,9 @@ PASS    3b  gf180mcuD: cell_rise of inv_1 with its axes in the other order (a re
 PASS    4a  ihp-sg13g2: written by write_profile.py and loaded by spec/profile.py (kit ihp-sg13g2; corners fast, slow, typical)
 PASS    4a  sky130A: written by write_profile.py and loaded by spec/profile.py (kit sky130A; corners fast, slow, typical)
 PASS    4a  gf180mcuD: written by write_profile.py and loaded by spec/profile.py (kit gf180mcuD; corners fast, slow, typical)
-PASS    4b  ihp-sg13g2: kit, the three corners, core supply, the three timing files with their hashes, the reference inverter and its input capacitance, and the three gate delays are as the contract says
-PASS    4b  sky130A: kit, the three corners, core supply, the three timing files with their hashes, the reference inverter and its input capacitance, and the three gate delays are as the contract says
-PASS    4b  gf180mcuD: kit, the three corners, core supply, the three timing files with their hashes, the reference inverter and its input capacitance, and the three gate delays are as the contract says
+PASS    4b  ihp-sg13g2: kit, the three corners, core supply, the three timing files with their hashes, the reference inverter and its input capacitance, the three gate delays and the three chain delays are as the contract says
+PASS    4b  sky130A: kit, the three corners, core supply, the three timing files with their hashes, the reference inverter and its input capacitance, the three gate delays and the three chain delays are as the contract says
+PASS    4b  gf180mcuD: kit, the three corners, core supply, the three timing files with their hashes, the reference inverter and its input capacitance, the three gate delays and the three chain delays are as the contract says
 PASS    4c  ihp-sg13g2: tools/profile/gate/stubs/profiles/ihp-sg13g2.json is what write_profile.py writes now
 PASS    4c  sky130A: tools/profile/gate/stubs/profiles/sky130A.json is what write_profile.py writes now
 PASS    4c  gf180mcuD: tools/profile/gate/stubs/profiles/gf180mcuD.json is what write_profile.py writes now
@@ -97,6 +97,6 @@ report  7   gf180mcuD T6 against the tool (T6 recorded no file hashes; no pass l
 report  7   ihp-sg13g2 metal Metal1 against the technology LEF's own text (no pass line): min_width_um 0.16 (LEF line 75: 0.16, +0.00%); thickness_um 0.4 (LEF line 90: 0.4, +0.00%); sheet_resistance_ohm_sq 0.135 (LEF line 93: 0.135, +0.00%)
 report  7   sky130A metal met1 against the technology LEF's own text (no pass line): min_width_um 0.14 (LEF line 107: 0.14, +0.00%); thickness_um 0.35 (LEF line 115: 0.35, +0.00%); sheet_resistance_ohm_sq 0.125 (LEF line 129: 0.125, +0.00%)
 report  7   gf180mcuD metal Metal1 against the technology LEF's own text (no pass line): min_width_um 0.23 (LEF line 89: 0.23, +0.00%); thickness_um 0.54 (LEF line 94: 0.54, +0.00%); sheet_resistance_ohm_sq 0.09 (LEF line 102: 0.09, +0.00%)
-FAIL    run the tool stands on the gate's own files, so the gate's reader and the tool's are not two readers: opened __pycache__/libref.cpython-312.pyc; module libref; the gate's directory is on sys.path
-        91 passed, 1 failed, 6 reports with no pass line, in 67 s
+FAIL    run the tool stands on the gate's own files, so the gate's reader and the tool's are not two readers: opened __pycache__/libref.cpython-312.pyc; opened libref.py; module libref; the gate's directory is on sys.path
+        91 passed, 1 failed, 6 reports with no pass line, in 65 s
 GATE A: NOT PASSED

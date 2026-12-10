@@ -44,6 +44,19 @@ def fixed_point_fo4_ps(lib, path, cell, in_pin, out_pin):
     return 0.5 * (lib.lookup(path, cell, out_pin, in_pin, "cell_rise", sf, load) + lib.lookup(path, cell, out_pin, in_pin, "cell_fall", sr, load))
 
 
+def chain_delays(kit, at_slow=None):
+    """The kit's chain delays per corner: gate A's chain (sim/chain.py, twolevel), run once and kept in stubs/chain_delay_ps.json.
+    A stub, unlike the parcel, may keep a figure instead of running the simulator."""
+    with open(os.path.join(os.path.dirname(HERE), "chain_delay_ps.json"), encoding="utf-8") as f:
+        kept = json.load(f)
+    src = kept["source"]
+    out = {}
+    for name in ("slow", "typical", "fast"):
+        value = kept["kits"][kit][at_slow if (name == "slow" and at_slow) else name]
+        out[name] = {"value": value, "unit": "ps", "standing": "simulated", "corner": name, "source": src}
+    return out
+
+
 def lef_figures(path, layer):
     """The first metal's width, thickness and sheet resistance, from the technology LEF's text."""
     with open(path, encoding="utf-8") as f:
@@ -94,6 +107,7 @@ def main(argv):
         "supplies": {"core_v": {"value": a["corners"]["typical"]["supply_v"], "unit": "V", "standing": "read once",
                                 "source": "the typical corner's file header"}},
         "gate_delay_ps": delays,
+        "chain_delay_ps": chain_delays(kit),
         "reference_inverter": {"library": a["library"], "cell": inv["cell"],
                                "input_cap_ff": {"value": cap, "unit": "fF", "standing": "computed", "corner": "slow",
                                                 "source": "the capacitance of pin %s in the slow corner's file" % inv["input_pin"]}},

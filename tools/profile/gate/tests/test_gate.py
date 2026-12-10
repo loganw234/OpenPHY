@@ -56,9 +56,18 @@ def load_check(mutation=None):
 OVERRIDE = {}
 
 
+def module_name(name):
+    """The name a file is imported by: libref for the gate's libref.py, sim.chain for sim/chain.py (a path from the root)."""
+    return os.path.splitext(name)[0].replace("/", ".")
+
+
 def load_file(name, mutation=None):
-    """Another file of the gate (libref.py, spicechain.py, toolworker.py) as a module; with `mutation`, one break written in."""
-    path = os.path.join(GATE, name if name.endswith(".py") else name + ".py")
+    """Another file of the gate (libref.py, gridpoint.py, toolworker.py) or one it imports from the tree (sim/chain.py, given
+    from the root) as a module; with `mutation`, one break written in."""
+    if "/" in name:
+        path = os.path.join(ROOT, *name.split("/"))
+    else:
+        path = os.path.join(GATE, name if name.endswith(".py") else name + ".py")
     with io.open(path, encoding="utf-8") as f:
         src = f.read()
     if mutation:
@@ -66,7 +75,7 @@ def load_file(name, mutation=None):
         if src.count(old) != 1:
             raise AssertionError("the break's anchor occurs %d times in %s: %r" % (src.count(old), name, old[:60]))
         src = src.replace(old, new)
-    mod = types.ModuleType(os.path.splitext(os.path.basename(path))[0])
+    mod = types.ModuleType(module_name(name))
     mod.__file__ = path
     exec(compile(src, path, "exec"), mod.__dict__)
     return mod
@@ -76,7 +85,7 @@ def broken_gate(mutation, target="check.py"):
     """(the gate with one break written into `target`, a function that puts everything back)."""
     if target == "check.py":
         return load_check(mutation), (lambda: None)
-    stem = os.path.splitext(target)[0]
+    stem = module_name(target)
     mod = load_file(target, mutation)
     saved = sys.modules.get(stem)
     sys.modules[stem] = mod
@@ -315,11 +324,11 @@ def s_profile_delay(g):
 
 def s_spice_both_sides(g):
     """A chain 30 percent faster than the profile, and one 30 percent slower, fail 6; one 5 percent off passes."""
-    fake = types.ModuleType("spicechain")
+    fake = types.ModuleType("sim.chain")
     state = {"f": 1.0}
     fake.chain_delay = lambda kit, corner, scale, name, *a: {"rise_ps": scale * state["f"], "fall_ps": scale * state["f"], "mean_ps": scale * state["f"], "settled_pct": 0.0}
-    old = sys.modules.get("spicechain")
-    sys.modules["spicechain"] = fake
+    old = sys.modules.get("sim.chain")
+    sys.modules["sim.chain"] = fake
     try:
         k = kits_of(g)[:1]
         res = []
@@ -331,9 +340,9 @@ def s_spice_both_sides(g):
         return all(res)
     finally:
         if old is None:
-            del sys.modules["spicechain"]
+            del sys.modules["sim.chain"]
         else:
-            sys.modules["spicechain"] = old
+            sys.modules["sim.chain"] = old
 
 
 def s_quote_text(g):
@@ -371,15 +380,15 @@ def s_tool_cannot_speak(g):
 
 def s_deck_corner_is_the_gates(g):
     """The corner a SPICE deck is built from is authority.json's, whatever the profile's corner says."""
-    fake = types.ModuleType("spicechain")
+    fake = types.ModuleType("sim.chain")
     seen = []
 
     def chain(kit, corner, scale, name, *a):
         seen.append(dict(corner))
         return {"rise_ps": scale, "fall_ps": scale, "mean_ps": scale, "settled_pct": 0.0}
     fake.chain_delay = chain
-    old = sys.modules.get("spicechain")
-    sys.modules["spicechain"] = fake
+    old = sys.modules.get("sim.chain")
+    sys.modules["sim.chain"] = fake
     try:
         k = kits_of(g)[:1]
         p = FakeProfile(1.0)
@@ -390,18 +399,18 @@ def s_deck_corner_is_the_gates(g):
         return seen == want
     finally:
         if old is None:
-            del sys.modules["spicechain"]
+            del sys.modules["sim.chain"]
         else:
-            sys.modules["spicechain"] = old
+            sys.modules["sim.chain"] = old
 
 
 def s_deck_refuses_odd_delay(g):
     """A profile delay that is not a finite number of ps (nan, 0, negative, huge) fails 6 by name and builds no deck."""
-    fake = types.ModuleType("spicechain")
+    fake = types.ModuleType("sim.chain")
     built = []
     fake.chain_delay = lambda kit, corner, scale, name, *a: built.append(scale) or {"rise_ps": scale, "fall_ps": scale, "mean_ps": scale, "settled_pct": 0.0}
-    old = sys.modules.get("spicechain")
-    sys.modules["spicechain"] = fake
+    old = sys.modules.get("sim.chain")
+    sys.modules["sim.chain"] = fake
     try:
         k = kits_of(g)[:1]
         ok = True
@@ -412,17 +421,17 @@ def s_deck_refuses_odd_delay(g):
         return ok and not built
     finally:
         if old is None:
-            del sys.modules["spicechain"]
+            del sys.modules["sim.chain"]
         else:
-            sys.modules["spicechain"] = old
+            sys.modules["sim.chain"] = old
 
 
 def s_report_only_is_not_held(g):
     """A kit without a line (reported only) is not failed however far its chain is; a kit with one is."""
-    fake = types.ModuleType("spicechain")
+    fake = types.ModuleType("sim.chain")
     fake.chain_delay = lambda kit, corner, scale, name, *a: {"rise_ps": 2 * scale, "fall_ps": 2 * scale, "mean_ps": 2 * scale, "settled_pct": 0.0}
-    old = sys.modules.get("spicechain")
-    sys.modules["spicechain"] = fake
+    old = sys.modules.get("sim.chain")
+    sys.modules["sim.chain"] = fake
     try:
         k = kits_of(g)[:1]
         p = FakeProfile(1.0)
@@ -432,9 +441,9 @@ def s_report_only_is_not_held(g):
         return set(none) == {"report"} and "FAIL" in held
     finally:
         if old is None:
-            del sys.modules["spicechain"]
+            del sys.modules["sim.chain"]
         else:
-            sys.modules["spicechain"] = old
+            sys.modules["sim.chain"] = old
 
 
 def s_root_unchanged(g):
@@ -467,10 +476,10 @@ def _chain_by_section(kit, corner, scale, name, *a):
 
 
 def _check6_ihp(g, fast_delay, line):
-    fake = types.ModuleType("spicechain")
+    fake = types.ModuleType("sim.chain")
     fake.chain_delay = _chain_by_section
-    old = sys.modules.get("spicechain")
-    sys.modules["spicechain"] = fake
+    old = sys.modules.get("sim.chain")
+    sys.modules["sim.chain"] = fake
     try:
         k = [x for x in kits_of(g) if x.id == "ihp-sg13g2"]
         p = FakeProfile(1.0)
@@ -478,9 +487,9 @@ def _check6_ihp(g, fast_delay, line):
         return run(g, g.check_6, k, {k[0].id: p}, {k[0].id: line}, "t", {})
     finally:
         if old is None:
-            del sys.modules["spicechain"]
+            del sys.modules["sim.chain"]
         else:
-            sys.modules["spicechain"] = old
+            sys.modules["sim.chain"] = old
 
 
 def s_neighbour_corner(g):
@@ -626,7 +635,8 @@ BREAKS = [
     ("the tool is imported into the gate's own process again", "tool_cannot_speak",
      ('def ask(self, op, args):\n', 'def ask(self, op, args):\n        _s = importlib.util.spec_from_file_location("lut", os.path.join(self.dir, "liberty.py"))\n        _s.loader.exec_module(importlib.util.module_from_spec(_s))\n')),
     ("the SPICE deck's corner is the profile's, not the gate's", "deck_corner_is_the_gates",
-     ('corner = {key: k.a["corners"][cname][key] for key in ("process_section", "supply_v", "temperature_c")}', 'corner = prof.corner(cname)')),
+     ('corner = {key: k.a["corners"][cname][key] for key in ("process_section", "supply_v", "temperature_c")}\n                r = chain.chain_delay(',
+      'corner = prof.corner(cname)\n                r = chain.chain_delay(')),
     ("a profile delay that is not a sane number reaches the deck", "deck_refuses_odd_delay",
      ('if not (math.isfinite(want) and 0.0 < want < 1.0e6):', 'if False:')),
     ("1d compares one side only (a tool that is low passes)", "lookup_both_sides",
@@ -816,6 +826,25 @@ class TestGate(unittest.TestCase):
         base, _ = take_baseline({"boom": (lambda g: 1 / 0, False), "fine": (lambda g: True, False)}, True, None)
         self.assertEqual(base["fine"], True)
         self.assertTrue(base["boom"].startswith("raised ZeroDivisionError"))
+
+    @unittest.skipUnless(HAVE_IMAGE, "needs the kit files and the simulator (the image)")
+    def test_control_ii_the_typical_file_handed_over_as_slow(self):
+        """Control (ii) of round 6, a test because the gate has no flag that swaps a file of its authority: the grid-point part
+        of check 6 on SG13G2's slow corner, with the gate handed the typical timing file as the slow one. The simulator runs at the
+        slow corner (the gate's own), so the entries are far off and the corner FAILs; and the neighbour self-check, reading the
+        typical file at the slow corner's entries, finds no difference: NO PASS. The lines are printed; controls/fail_typical_as_slow.txt
+        keeps them."""
+        g = load_check()
+        kit = [k for k in kits_of(g) if k.id == "ihp-sg13g2"][0]
+        real = kit.path
+        kit.path = lambda corner: real("typical" if corner == "slow" else corner)
+        lines = run(g, g.check_6_grid, [kit], {kit.id: "grid_points"}, 15.0, "control_ii", None, ("slow",))
+        for m, n, t in lines:
+            print("%-7s %-3s %s" % (m, n, t))
+        self.assertNotIn("FELL", [m for m, _, _ in lines])
+        grid = [m for m, n, t in lines if n == "6" and "at the table's grid points:" in t]
+        self.assertEqual(grid, ["FAIL"])
+        self.assertEqual(len([t for m, n, t in lines if m == "FAIL" and "NO PASS" in t]), 1)
 
     def test_the_two_failing_stubs_and_the_passing_stub_load(self):
         g = load_check()

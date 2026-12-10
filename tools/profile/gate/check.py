@@ -30,6 +30,9 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+# the gate writes no compiled file anywhere, whoever runs it and with whatever flags (gates/run runs it with -B; a run
+# without it once left __pycache__/ in the gate's own directory, which the independence watch then named)
+sys.dont_write_bytecode = True
 
 import libref   # noqa: E402  (the gate's own reader and its text edits)
 
@@ -86,12 +89,15 @@ def pct(got, want):
     return 100.0 * (got - want) / abs(want)
 
 
-PASS_KEYS = ("lookup_within_percent", "spice_within_percent", "spice_within_percent_by_kit", "spice_report_only", "rests_on")
+PASS_KEYS = ("lookup_within_percent", "spice_within_percent", "spice_against_by_kit", "chain_within_percent", "spice_report_only", "rests_on")
+WITHDRAWN_KEYS = {"spice_within_percent_by_kit": "it was withdrawn on 2026-12-10 with the by-kit line of 20 (SG13G2 is held at the table's grid points instead, spice_against_by_kit)"}
+AGAINST = ("chain", "grid_points")      # what a kit's SPICE is held to: the chain against gate_delay_ps, or the table at its grid points
 
 
 def pass_line_faults(lines, kit_ids, authority_report_only):
-    """spec/targets.json pass_lines.A read whole: only the keys this gate knows, each line a number above 0, a kit named
-    only if it is a kit of env/kits.json, a kit in at most one of the two SPICE entries, each key with its reason in
+    """spec/targets.json pass_lines.A read whole: only the keys this gate knows (a withdrawn key is refused by its name),
+    each line a number above 0, a kit named only if it is a kit of env/kits.json, each value of spice_against_by_kit one
+    this gate knows, a kit in at most one of spice_against_by_kit and spice_report_only, each key with its reason in
     rests_on; and the kits that spice_report_only names are the kits authority.json keeps a reason for (authority.json
     decides nothing: a kit named in one and not the other is a fault). Returns a list of texts."""
     if not isinstance(lines, dict):
@@ -101,19 +107,22 @@ def pass_line_faults(lines, kit_ids, authority_report_only):
     def number(v):
         return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0
     for key in sorted(set(lines) - set(PASS_KEYS)):
-        bad.append("%s is a line this gate does not know" % key)
-    for key in ("lookup_within_percent", "spice_within_percent"):
+        if key in WITHDRAWN_KEYS:
+            bad.append("%s is a line this gate no longer takes: %s" % (key, WITHDRAWN_KEYS[key]))
+        else:
+            bad.append("%s is a line this gate does not know" % key)
+    for key in ("lookup_within_percent", "spice_within_percent", "chain_within_percent"):
         if not number(lines.get(key)):
             bad.append("%s is not a number above 0" % key)
-    by = lines.get("spice_within_percent_by_kit", {})
+    by = lines.get("spice_against_by_kit", {})
     if not isinstance(by, dict):
-        bad.append("spice_within_percent_by_kit is not a table of kit and percent")
+        bad.append("spice_against_by_kit is not a table of kit and comparison")
         by = {}
     for kit in sorted(by):
         if kit not in kit_ids:
-            bad.append("spice_within_percent_by_kit names %s, which is not a kit of env/kits.json" % kit)
-        if not number(by[kit]):
-            bad.append("spice_within_percent_by_kit %s is not a number above 0" % kit)
+            bad.append("spice_against_by_kit names %s, which is not a kit of env/kits.json" % kit)
+        if by[kit] not in AGAINST:
+            bad.append("spice_against_by_kit %s is %r, a comparison this gate does not know (it knows: %s)" % (kit, by[kit], ", ".join(AGAINST)))
     only = lines.get("spice_report_only", [])
     if not isinstance(only, list) or not all(isinstance(x, str) for x in only):
         bad.append("spice_report_only is not a list of kit names")
@@ -124,7 +133,7 @@ def pass_line_faults(lines, kit_ids, authority_report_only):
     if len(set(only)) != len(only):
         bad.append("spice_report_only names a kit twice")
     for kit in sorted(set(only) & set(by)):
-        bad.append("%s is named in spice_within_percent_by_kit and in spice_report_only" % kit)
+        bad.append("%s is named in spice_against_by_kit and in spice_report_only" % kit)
     rests = lines.get("rests_on")
     for key in sorted(k for k in lines if k != "rests_on"):
         if not (isinstance(rests, dict) and rests.get(key)):
@@ -823,10 +832,17 @@ def check_4b(kits, loaded, line):
                 bad.append("no gate_delay_ps for '%s'" % cname)
             elif "value" not in q or q.get("unit") != "ps" or q.get("corner", cname) != cname:
                 bad.append("gate_delay_ps.%s is not one value in ps for its corner" % cname)
+        chain = d.get("chain_delay_ps")
+        for cname in ("slow", "typical", "fast"):
+            cq = chain.get(cname) if isinstance(chain, dict) else None
+            if cq is None:
+                bad.append("no chain_delay_ps for '%s'" % cname)
+            elif "value" not in cq or cq.get("unit") != "ps" or cq.get("corner", cname) != cname:
+                bad.append("chain_delay_ps.%s is not one value in ps for its corner" % cname)
         if bad:
             say("FAIL", "4b", "%s: the profile does not meet the contract: %s" % (k.id, "; ".join(bad[:4])))
         else:
-            say("PASS", "4b", "%s: kit, the three corners, core supply, the three timing files with their hashes, the reference inverter and its input capacitance, and the three gate delays are as the contract says" % k.id)
+            say("PASS", "4b", "%s: kit, the three corners, core supply, the three timing files with their hashes, the reference inverter and its input capacitance, the three gate delays and the three chain delays are as the contract says" % k.id)
 
 
 def check_4c(kits, written, profiles_dir):
@@ -873,16 +889,22 @@ def check_5(kits, loaded, line):
             say("PASS" if ok else "FAIL", "5", text + "; line %g percent" % line)
 
 
-def check_6(kits, loaded, lines, tag, report_only):
-    """One gate chain in SPICE per kit and corner, against the profile's delay. lines maps a kit to its line in
-    percent from spec/targets.json, or to None where the kit's SPICE cell cannot be held to its Liberty table
-    (authority.json, spice_report_only, with the reason): that kit's figures are reported with no line."""
-    import spicechain
+CORNERS = ("slow", "typical", "fast")
+GRID_WHY = ("held instead at the table's grid points (spec/targets.json spice_against_by_kit; below): the chain's gap is how the "
+            "table is read between its entries, not the SPICE setup (README, What the SPICE check found)")
+
+
+def check_6(kits, loaded, lines, tag, report_only, chain_line=None):
+    """One gate chain in SPICE per kit and corner (sim/chain.py), against the profile's gate_delay_ps and, with
+    chain_line, the profile's chain_delay_ps against the chain. lines maps a kit to its SPICE line in percent from
+    spec/targets.json, or to None where the kit's chain is not held to gate_delay_ps (spice_report_only, or a kit held
+    at the table's grid points instead): report_only[kit] then says why, and the chain is reported with no line."""
+    chain = importlib.import_module("sim.chain")
     for k in kits:
         prof = loaded.get(k.id)
         line = lines[k.id]
         chains = {}
-        for cname in ("slow", "typical", "fast"):
+        for cname in CORNERS:
             if prof is None:
                 say("FAIL", "6", "%s %s: there is no loaded profile" % (k.id, cname))
                 continue
@@ -892,7 +914,7 @@ def check_6(kits, loaded, lines, tag, report_only):
                     raise ValueError("the profile's delay %r is not a number of ps between 0 and a million" % (want,))
                 # the deck's corner is the gate's own (authority.json); nothing in the profile reaches a deck but this number
                 corner = {key: k.a["corners"][cname][key] for key in ("process_section", "supply_v", "temperature_c")}
-                r = spicechain.chain_delay(k.id, corner, want, "gateA_%s_%s_%s" % (tag, k.id, cname), "twolevel")
+                r = chain.chain_delay(k.id, corner, want, "gateA_%s_%s_%s" % (tag, k.id, cname), "twolevel")
             except Exception as exc:
                 say("FAIL", "6", "%s %s: %s" % (k.id, cname, str(exc).replace("\n", " ")[:200]))
                 continue
@@ -908,7 +930,103 @@ def check_6(kits, loaded, lines, tag, report_only):
                 say("PASS" if ok else "FAIL", "6", what + ", line %g)" % line)
             say("report", "6", "%s %s: the chain's rising stage %.5g ps, falling stage %.5g ps; the stages read are 5 and 6 of nine, each stage's three copies driving three more; stages 3, 4 and 7 differ from them by at most %.2f percent"
                 % (k.id, cname, r["rise_ps"], r["fall_ps"], r["settled_pct"]))
+            if chain_line is not None:
+                check_6_chain_delay(k, prof, cname, r["mean_ps"], chain_line)
         check_6_resolving(k, chains, line)
+
+
+def check_6_chain_delay(k, prof, cname, chain_ps, line):
+    """The profile's chain_delay_ps at a corner against the gate's own chain there (pass_lines.A.chain_within_percent),
+    for every kit. The chain is sim/chain.py: a tool that calls it is compared with the same code (README)."""
+    try:
+        got = float(prof.chain_delay_ps(cname).value())
+        if not (math.isfinite(got) and 0.0 < got < 1.0e6):
+            raise ValueError("the profile's chain delay %r is not a number of ps between 0 and a million" % (got,))
+    except Exception as exc:
+        say("FAIL", "6", "%s %s chain_delay_ps: %s" % (k.id, cname, parcel_text(str(exc).replace("\n", " "))))
+        return
+    off = pct(got, chain_ps)
+    say("PASS" if abs(off) <= line else "FAIL", "6", "%s %s: the profile's chain_delay_ps %.5g ps against the gate's chain %.5g ps (%+.3f percent, line %g)"
+        % (k.id, cname, got, chain_ps, off, line))
+
+
+def check_6_grid(kits, against, line, tag, measure=None, corners=CORNERS):
+    """The grid-point part of check 6 (gridpoint.py): at each corner, the eight table entries around the fixed point,
+    each simulated with a driver-made input edge and an ideal load, against the entry itself. against maps a kit to
+    'grid_points' (held: every counted entry within line, at least four counted at each corner, and the neighbour
+    self-check), 'chain' or None (printed as reports, no line)."""
+    import gridpoint
+    measure = measure or gridpoint.measure
+    for k in kits:
+        held = against[k.id] == "grid_points"
+        inv = k.inv
+        libs = {c: libref.Lib(k.path(c)) for c in CORNERS}
+        t0 = time.time()
+        got = {}
+        for cname in corners:
+            corner = {key: k.a["corners"][cname][key] for key in ("process_section", "supply_v", "temperature_c")}
+            try:
+                res = measure(k.id, corner, libs[cname], inv, "gateA_grid_%s_%s_%s" % (tag, k.id, cname))
+            except Exception as exc:
+                say("FAIL" if held else "report", "6", "%s %s at the table's grid points: %s" % (k.id, cname, str(exc).replace("\n", " ")[:200]))
+                continue
+            got[cname] = res
+            for arc in ("rise", "fall"):
+                es = [e for e in res if e["arc"] == arc]
+                if not es:
+                    continue
+                parts = []
+                for e in es:
+                    head = "slew %.4g ps, load %.4g fF: table %.5g ps" % (e["slew_ps"], e["load_ff"], e["table_ps"])
+                    if e["reached"]:
+                        parts.append("%s, SPICE %.5g ps (%+.1f%%; input %.4g ps, %+.2f%%, driver load %.3g fF)" % (head, e["spice_ps"], e["off_pct"], e["slew_in_ps"], e["tune_pct"], e["c_drv_ff"]))
+                    else:
+                        parts.append("%s, NOT COUNTED: %s (closest input %.4g ps, %+.1f%%)" % (head, "not settled in the rounds allowed" if e.get("unsettled") else "faster than the driver makes with no load added", e["slew_in_ps"], e["tune_pct"]))
+                say("report", "6", "%s %s grid %s (%s around slew %.4g ps, load %.4g fF): %s" % (k.id, cname, es[0]["table"], es[0]["table"], es[0]["fixed_slew_ps"], es[0]["fixed_load_ff"], "; ".join(parts)))
+            counted = [e for e in res if e["reached"]]
+            gone = ["%s at %.4g ps, %.4g fF" % (e["table"], e["slew_ps"], e["load_ff"]) for e in res if not e["reached"]]
+            if counted:
+                worst = max(counted, key=lambda e: abs(e["off_pct"]))
+                tune = max(abs(e["tune_pct"]) for e in counted)
+                text = "%s %s at the table's grid points: %d of %d entries counted%s; worst %+.1f percent (%s at %.4g ps, %.4g fF); inputs within %.2f percent of their entries" % (
+                    k.id, cname, len(counted), len(res), " (not counted: %s)" % ", ".join(gone) if gone else "", worst["off_pct"], worst["table"], worst["slew_ps"], worst["load_ff"], tune)
+            else:
+                text = "%s %s at the table's grid points: no entry counted (%s)" % (k.id, cname, ", ".join(gone))
+            if held:
+                ok = len(counted) >= 4 and all(abs(e["off_pct"]) <= line for e in counted)
+                say("PASS" if ok else "FAIL", "6", text + "; line %g, at least 4 counted%s" % (line, "" if len(counted) >= 4 else ": FEWER THAN 4 COUNTED"))
+            else:
+                say("report", "6", text + "; no line (%s)" % ("this kit's SPICE is held to the chain" if against[k.id] == "chain" else "this kit is reported only"))
+        say("report", "6", "%s: the grid-point part took %.0f s" % (k.id, time.time() - t0))
+        check_6_grid_resolving(k, libs, got, line, held)
+
+
+def check_6_grid_resolving(k, libs, got, line, held):
+    """At the entries of each corner, the same table of the neighbouring corner's file against this corner's: the smallest
+    difference over the four pairs of neighbouring corners must be more than the line, or the line cannot tell a corner
+    from its neighbour (NO PASS, for a kit held at the grid points; a report for the others)."""
+    import gridpoint
+    best = None
+    for here, there in (("slow", "typical"), ("typical", "slow"), ("typical", "fast"), ("fast", "typical")):
+        if here not in got:
+            continue
+        try:
+            diffs = gridpoint.neighbour_tables(libs[here], libs[there], k.inv, got[here])
+        except Exception as exc:
+            say("FAIL" if held else "report", "6", "%s: the neighbour self-check could not read the %s table at the %s entries: %s" % (k.id, there, here, str(exc)[:120]))
+            return
+        for e, dv in zip(got[here], diffs):
+            if best is None or abs(dv) < abs(best[0]):
+                best = (dv, here, there, e)
+    if best is None:
+        if held:
+            say("FAIL", "6", "%s: NO PASS: the neighbour self-check has no corner to read" % k.id)
+        return
+    dv, here, there, e = best
+    say("report", "6", "%s: at the grid points, the smallest difference of a neighbouring corner's table is %+.1f percent (the %s file's %s at %.4g ps, %.4g fF against the %s file's entry); the line is %g percent"
+        % (k.id, dv, there, e["table"], e["slew_ps"], e["load_ff"], here, line))
+    if held and not abs(dv) > line:
+        say("FAIL", "6", "%s: NO PASS: the line of %g percent cannot tell a corner's table from its neighbour's at the grid points (smallest difference %.1f percent)" % (k.id, line, abs(dv)))
 
 
 def neighbour_effect(k, chains):
@@ -1005,16 +1123,25 @@ def main(argv):
         emit("GATE A: NOT PASSED")
         return 1
     look_line = lines["lookup_within_percent"]
-    # the SPICE lines come from spec/targets.json only: spice_within_percent, or the kit's own under spice_within_percent_by_kit,
-    # or none for a kit that spice_report_only names there (authority.json keeps that kit's reason and decides nothing)
-    by_kit = lines.get("spice_within_percent_by_kit", {})
+    # what each kit's SPICE is held to comes from spec/targets.json only: the chain against gate_delay_ps (a kit not named
+    # in spice_against_by_kit), the table at its grid points (a kit named there as grid_points), or nothing for a kit that
+    # spice_report_only names (authority.json keeps that kit's reason and decides nothing); the line is spice_within_percent
+    by_kit = lines.get("spice_against_by_kit", {})
     report_only = lines.get("spice_report_only", [])
-    spice_lines = {k: (None if k in report_only else by_kit.get(k, lines["spice_within_percent"])) for k in kit_ids}
+    against = {k: (None if k in report_only else by_kit.get(k, "chain")) for k in kit_ids}
+    spice_line = lines["spice_within_percent"]
+    chain_line = lines["chain_within_percent"]
+    spice_lines = {k: (spice_line if against[k] == "chain" else None) for k in kit_ids}
+    why = dict(auth["spice_report_only"])
+    for k in kit_ids:
+        if against[k] == "grid_points":
+            why[k] = GRID_WHY
     pdk = os.environ.get("PDK_ROOT", "/foss/pdks")
     os.makedirs(args.work, exist_ok=True)
     kits = [Kit(i, auth, pdk, args.work) for i in kit_ids]
     # read first: everything the gate rests on is read, imported or hashed before the first process of the parcel's exists
-    import spicechain   # noqa: F401
+    importlib.import_module("sim.chain")
+    import gridpoint   # noqa: F401
     from spec import profile as profile_mod
     for k in kits:
         manifest_of(k.id)
@@ -1022,8 +1149,8 @@ def main(argv):
 
     shown = lambda p: os.path.relpath(p, ROOT).replace(os.sep, "/") if os.path.abspath(p).startswith(ROOT) else p
     emit("gate A  tool: %s  profiles: %s" % (shown(os.path.abspath(args.tool)), shown(os.path.abspath(args.profiles))))
-    emit("        python %s; lookup line %g percent; SPICE lines (percent; none = reported only) %s" % (
-        sys.version.split()[0], look_line, ", ".join("%s %s" % (k, "none" if v is None else "%g" % v) for k, v in sorted(spice_lines.items()))))
+    emit("        python %s; lookup line %g percent; SPICE line %g percent, held to (none = reported only) %s; chain_delay_ps line %g percent" % (
+        sys.version.split()[0], look_line, spice_line, ", ".join("%s %s" % (k, "none" if v is None else v) for k, v in sorted(against.items())), chain_line))
     t0 = time.time()
     cache = {}
     if "env" in only:
@@ -1059,7 +1186,8 @@ def main(argv):
     if "5" in only:
         check_5(kits, loaded, look_line)
     if "6" in only:
-        check_6(kits, loaded, spice_lines, os.path.basename(os.path.abspath(args.work)), auth["spice_report_only"])
+        check_6(kits, loaded, spice_lines, os.path.basename(os.path.abspath(args.work)), why, chain_line)
+        check_6_grid(kits, against, spice_line, os.path.basename(os.path.abspath(args.work)))
     if "7" in only:
         check_7(kits, loaded)
     check_independence(tool)
