@@ -18,6 +18,7 @@ report N1 widths no pass line, for the verifier of parcel D: per source, the sum
 PASS   L0        the five modules enc8b10b, dec8b10b, comma_align, prbs_gen, prbs_chk are each defined once, each in the file of its name, among 5 files
 PASS   L1        every module elaborates with iverilog -g2001 (Verilog-2001, no SystemVerilog)
 PASS   L2        Yosys 0.71 reads and synthesises 17 configurations (all five modules at W of 10/20/40, ORDER of 7/31): no latch, check -assert clean on the flattened design, no refused construct 
+not run L3        not judged: N1 refuses the sources, so the gate does not simulate their netlists (the verdict is already NOT PASSED, and a netlist of refused sources tells the parcel nothing it can act on before it mends N1; the lead's decision of 2026-12-10, README L3)
 PASS   E1        all 536 (symbol, disparity) pairs of the table give its code word and the right next disparity (268 data and control at RD-, same at RD+)
 PASS   E2        the 488 control inputs that are not one of the 12 control symbols are flagged by k_err, and none of the 536 valid ones is
 PASS   D1        536 (word, disparity) pairs valid at their disparity decode to the table's byte and control flag with both error flags 0
@@ -70,7 +71,6 @@ PASS   R2 3g125  3.125 Gb/s, 20-bit words (156.250 MHz): 64 words encode to the 
 PASS   R2 5g0    5.000 Gb/s, 20-bit words (250.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 12, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
 PASS   R2 5g4    5.400 Gb/s, 40-bit words (135.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 19, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
 PASS   R2 6g0    6.000 Gb/s, 40-bit words (150.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 26, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
-FAIL   L3        tb_prbs ORDER=7 W=10: the netlist did not compile with iverilog -g2001: > /tmp/gateD_4w_r5m2u/nl_prbs_gen_700.v:123: error: Unknown module type: loop_pass | > 3 error(s) during elaboration. | > *** These modules were missing: (and 2 more lines); tb_prbs ORDER=31 W=10: the netlist did not compile with iverilog -g2001: > /tmp/gateD_4w_r5m2u/nl_prbs_gen_800.v:266: error: Unknown module type: loop_pass | > 3 error(s) during elaboration. | > *** These modules were missing: (and 2 more lines); tb_prbs ORDER=7 W=20: the netlist did not compile with iverilog -g2001: > /tmp/gateD_4w_r5m2u/nl_prbs_gen_900.v:183: error: Unknown module type: loop_pass | > 3 error(s) during elaboration. ...
 PASS   G1        the testbenches, the table and the parcel's sources are what they were when the gate read them
-       65 passed, 2 failed, 6 reports in 220 s
+       65 passed, 1 failed, 6 reports, 1 not run in 98 s
 GATE D: NOT PASSED

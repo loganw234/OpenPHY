@@ -18,6 +18,7 @@ report N1 widths no pass line, for the verifier of parcel D: per source, the sum
 PASS   L0        the five modules enc8b10b, dec8b10b, comma_align, prbs_gen, prbs_chk are each defined once, each in the file of its name, among 5 files
 PASS   L1        every module elaborates with iverilog -g2001 (Verilog-2001, no SystemVerilog)
 PASS   L2        Yosys 0.71 reads and synthesises 17 configurations (all five modules at W of 10/20/40, ORDER of 7/31): no latch, check -assert clean on the flattened design, no refused construct 
+not run L3        not judged: N1 refuses the sources, so the gate does not simulate their netlists (the verdict is already NOT PASSED, and a netlist of refused sources tells the parcel nothing it can act on before it mends N1; the lead's decision of 2026-12-10, README L3)
 FAIL   E1        two 'E' lines for the index 0 0 200 (a module of the parcel printed a line like the testbench's?): 'E 0 0 200 1 1 0' and 'E 0 0 200 423 1 0'
 FAIL   E2        two 'E' lines for the index 0 0 200 (a module of the parcel printed a line like the testbench's?): 'E 0 0 200 1 1 0' and 'E 0 0 200 423 1 0'
 PASS   D1        536 (word, disparity) pairs valid at their disparity decode to the table's byte and control flag with both error flags 0
@@ -70,7 +71,6 @@ PASS   R2 3g125  3.125 Gb/s, 20-bit words (156.250 MHz): 64 words encode to the 
 PASS   R2 5g0    5.000 Gb/s, 20-bit words (250.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 12, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
 PASS   R2 5g4    5.400 Gb/s, 40-bit words (135.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 19, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
 PASS   R2 6g0    6.000 Gb/s, 40-bit words (150.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 26, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
-FAIL   L3        tb_comb: the netlist did not compile with iverilog -g2001: > /tmp/gateD_x23v8yqf/nl_enc8b10b_100.v:302: error: Unknown module type: $print | > /tmp/gateD_x23v8yqf/nl_dec8b10b_101.v:2829: error: Unknown module type: $print | > /tmp/gateD_x23v8yqf/nl_dec8b10b_101.v:2841: error: Unknown module type: $print (and 4 more lines); tb_chain W=10: the netlist did not compile with iverilog -g2001: > /tmp/gateD_x23v8yqf/nl_enc8b10b_200.v:302: error: Unknown module type: $print | > /tmp/gateD_x23v8yqf/nl_dec8b10b_201.v:2829: error: Unknown module type: $print | > /tmp/gateD_x23v8yqf/nl_dec8b10b_201.v:2841: error: Unknown module type: $print (and 6 more lines); tb_chain W=40: the netlist ...
 PASS   G1        the testbenches, the table and the parcel's sources are what they were when the gate read them
-       63 passed, 4 failed, 6 reports in 149 s
+       63 passed, 3 failed, 6 reports, 1 not run in 113 s
 GATE D: NOT PASSED

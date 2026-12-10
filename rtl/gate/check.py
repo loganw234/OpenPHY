@@ -33,7 +33,13 @@ import table8b10b as T  # noqa: E402
 GROUPS = ["T", "N", "L", "E", "D", "S", "A", "P", "R"]
 REQUIRED = ["enc8b10b", "dec8b10b", "comma_align", "prbs_gen", "prbs_chk"]
 LINES = []
-TIMEOUT_S = 900
+TIMEOUT_S = 900       # a limit of the gate (authority.json timeout_s, README L3): a simulation, of the source or of the
+                      # netlist, that does not finish in it is a FAIL, whatever the cause
+TIMEOUT_WHY = ("did not finish in %d s: an endless loop in the parcel's logic, or a netlist too slow to simulate "
+               "(README, L3)")
+L3_NOT_RUN_N1 = ("not judged: N1 refuses the sources, so the gate does not simulate their netlists (the verdict is already "
+                 "NOT PASSED, and a netlist of refused sources tells the parcel nothing it can act on before it mends N1; "
+                 "the lead's decision of 2026-12-10, README L3)")
 
 
 MAX_LINE = 700        # a line of the output is cut here, so a parcel's text cannot take up the report
@@ -214,7 +220,8 @@ class Sims:
         cmd += [os.path.join(HERE, "tb", tb + ".v")] + ([os.path.join(HERE, "tb", mon + ".v")] if mon else []) + files
         r = subprocess.run(cmd, cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if r.returncode:
-            lines = [l for l in r.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
+            # the gate's temporary directory is named at random: shown as <tmp>, so two runs print the same line
+            lines = [l.replace(self.tmp, "<tmp>") for l in r.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
             return "did not compile with iverilog " + " ".join(ICARUS_FLAGS) + ": " + shown("\n".join(lines))
         return None
 
@@ -269,7 +276,9 @@ class Sims:
         try:
             r = subprocess.run([self.vvp, "-n", exe] + list(plusargs), cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=TIMEOUT_S)
         except subprocess.TimeoutExpired:
-            raise SimFail("the testbench %s did not finish in %d s (an endless loop in the parcel's logic?)" % (os.path.basename(exe).rsplit("_", 1)[0], TIMEOUT_S))
+            name = os.path.basename(exe)[:-len(".vvp")]
+            name = name[:-len("_net")] if name.endswith("_net") else name
+            raise SimFail("the testbench %s %s" % (name.rsplit("_", 1)[0], TIMEOUT_WHY % TIMEOUT_S))
         changed = guard_changed()
         if changed:
             raise SimFail("a file the gate reads changed while the simulation ran: %s" % ", ".join(cut(c, 60) for c in changed[:4]))
@@ -1025,6 +1034,9 @@ def main(argv):
             if l3_on and cells is None:
                 say("FAIL", "L3", "no cell models: %s" % cells_why)
                 l3_on = False
+            if l3_on and "N" in only and ("FAIL", "N1") in LINES:
+                say("not run", "L3", L3_NOT_RUN_N1)       # not a pass: a line marked "not run" gives no pass (gate_verdict)
+                l3_on = False
             sims = Sims(list(files.values()), tmp, cwd, tools["iverilog"], tools["vvp"], netlists=netlists if l3_on else None, cells=cells)
             if "E" in only or "D" in only:
                 sweep_checks(sims, table, only)
@@ -1050,15 +1062,20 @@ def main(argv):
     fails = sum(1 for m, _ in LINES if m == "FAIL")
     passes = sum(1 for m, _ in LINES if m == "PASS")
     reports = sum(1 for m, _ in LINES if m == "report")
-    emit("       %d passed, %d failed, %d reports in %.0f s" % (passes, fails, reports, time.time() - t0))
-    if fails:
-        emit("GATE D: NOT PASSED")
-        return 1
+    not_run = sum(1 for m, _ in LINES if m == "not run")
+    emit("       %d passed, %d failed, %d reports%s in %.0f s" % (passes, fails, reports, ", %d not run" % not_run if not_run else "", time.time() - t0))
+    last = gate_verdict(LINES, only)
+    emit(last)
+    return 0 if last == "GATE D: PASSED" else 1
+
+
+def gate_verdict(lines, only):
+    """The last line. A FAIL, or a check not run (L3 on sources N1 refuses), gives no pass; nor does a part run."""
+    if any(m in ("FAIL", "not run") for m, _ in lines):
+        return "GATE D: NOT PASSED"
     if only != GROUPS:
-        emit("GATE D: part run (%s), no pass given" % ",".join(only))
-        return 1
-    emit("GATE D: PASSED")
-    return 0
+        return "GATE D: part run (%s), no pass given" % ",".join(only)
+    return "GATE D: PASSED"
 
 
 def run(argv):

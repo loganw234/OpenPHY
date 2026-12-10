@@ -158,6 +158,13 @@ MUTATIONS = [
     ("GD7 L3: the registers' initial values are kept in the netlist", "check.py", '"setattr -unset init", ', ""),
     ("GD7 L3: L3 passes when no run was made on a netlist", "check.py", "    if sims.l3_runs == 0 and not sims.l3:\n", "    if False:\n"),
     ("GD7 L3: the netlist is made in a second run of Yosys, not after L2's checks", "check.py", '    cmds += L3_SCRIPT + ["hierarchy -top " + top, "write_verilog -noexpr -noattr " + nl_path]\n', '    cmds = cmds[:2] + L3_SCRIPT + ["hierarchy -top " + top, "write_verilog -noexpr -noattr " + nl_path]\n'),
+    ("GD7 lead 10:15: netlists are not simulated even when N1 passes", "check.py", 'if l3_on and "N" in only and ("FAIL", "N1") in LINES:', 'if l3_on and "N" in only:'),
+    ("GD7 lead 10:15: netlists are still simulated when N1 refuses", "check.py", 'if l3_on and "N" in only and ("FAIL", "N1") in LINES:', 'if False:'),
+    ("GD7 lead 10:15: a check not run gives a pass", "check.py", 'if any(m in ("FAIL", "not run") for m, _ in lines):', 'if any(m in ("FAIL",) for m, _ in lines):'),
+    ("GD7 lead 10:15: the line for L3 not run is marked report", "check.py", 'say("not run", "L3", L3_NOT_RUN_N1)', 'say("report", "L3", L3_NOT_RUN_N1)'),
+    ("GD7 lead 10:15: the time-out message names only an endless loop", "check.py", "did not finish in %d s: an endless loop in the parcel's logic, or a netlist too slow to simulate ", "did not finish in %d s: an endless loop in the parcel's logic? "),
+    ("GD7 lead 10:15: a netlist's time-out is not counted against L3", "check.py", 'self.l3.append("%s: the netlist\'s run: %s" % (tag, e))', "pass"),
+    ("GD7: a compile error names the gate's temporary directory (kept runs differ between runs)", "check.py", 'l.replace(self.tmp, "<tmp>") for l in', "l for l in"),
     ("GD7 L3: a latch L2 fails is still given a netlist", "check.py", '            netlists[tag] = ("l2", "latch")\n', '            netlists[tag] = ("ok", nl_path)\n'),
 ]
 

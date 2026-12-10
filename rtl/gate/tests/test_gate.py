@@ -1106,9 +1106,20 @@ class SourceScan(unittest.TestCase):
 
     def test_a_name_of_another_module_does_not_hide_a_signal_from_the_notes(self):
         # the verifier WD4's finding 3: a localparam d in a second module of the file
-        text = self.rule("module m(input en, input d, output reg q); always @(en) q = en & d; endmodule\nmodule n; localparam d = 0; endmodule\n")
+        m = "module m(input en, input d, output reg q); always @(en) q = en & d; endmodule\n"
+        n = "module n; localparam d = 0; endmodule\n"
+        for order, src in (("after", m + n), ("before", n + m)):    # GD7 break run: the module before is the case a break shows
+            with self.subTest(other_module=order):
+                text = self.rule(src)
+                self.assertTrue(text.startswith("PASS   N1"), text[:300])
+                self.assertIn("the sensitivity list leaves out d", self.notes_line())
+
+    def test_a_declaration_in_a_named_block_leaves_the_block_read(self):
+        # GD7 break run: read as a statement, "reg t;" looked like a task's call, and a block that calls a task is not
+        # read, so the block's true note was lost
+        text = self.rule("module m(input a, input b, output reg y); always @(a) begin : blk\n reg t;\n t = a & b;\n y = t;\n end endmodule\n")
         self.assertTrue(text.startswith("PASS   N1"), text[:300])
-        self.assertIn("the sensitivity list leaves out d", self.notes_line())
+        self.assertIn("the sensitivity list leaves out b", self.notes_line())
 
     def test_rule_9_says_nothing_false_of_a_declaration_in_a_named_block_or_a_task(self):
         # the verifier WD4's honest00, honest01 and honest07: round 6 refused them with a false message
@@ -1315,7 +1326,32 @@ class OutputHonesty(unittest.TestCase):
             with self.assertRaises(G.SimFail) as cm:
                 sims.run("/tmp/tb_align_3.vvp")
         self.assertIn("tb_align", str(cm.exception))
-        self.assertIn("did not finish", str(cm.exception))
+        self.assertIn("did not finish in 900 s: an endless loop in the parcel's logic, or a netlist too slow to simulate (README, L3)", str(cm.exception))
+
+    def test_a_netlist_that_times_out_is_an_l3_fail_not_a_pass_nor_a_traceback(self):
+        # the lead's decision of 2026-12-10: the 900 s limit is a limit of the gate, stated as one; a correct parcel whose
+        # netlist simulates too slowly fails L3, by a FAIL line that names both causes
+        def run(cmd, **kw):
+            if cmd[-1].endswith("_net.vvp"):
+                raise subprocess.TimeoutExpired(cmd, 1)
+            return subprocess.CompletedProcess(cmd, 0, b"E 0 0 1\n", None)
+        sims = C.Sims([], tempfile.mkdtemp(), None, "iverilog", "vvp", netlists={}, cells="cells.v")
+        sims.net["/x/tb_comb_1.vvp"] = ("/x/tb_comb_1_net.vvp", "tb_comb")
+        with mock.patch.object(C.subprocess, "run", run):
+            text = sims.run("/x/tb_comb_1.vvp")           # the source's run is kept: its own check is judged as before
+        self.assertEqual(text, "E 0 0 1\n")
+        kept = list(C.LINES)
+        try:
+            out = capture(lambda: C.l3_verdict(sims, {}))
+        finally:
+            C.LINES[:] = kept
+        self.assertTrue(out.startswith("FAIL   L3 "), out)
+        self.assertIn("the netlist's run: the testbench tb_comb did not finish in 900 s: an endless loop in the parcel's logic, or a netlist too slow to simulate", out)
+
+    def test_the_limit_is_stated_in_authority_json(self):
+        auth = C.read_json(os.path.join(GATE, "authority.json"))
+        self.assertEqual(auth["gate_choices"]["timeout_s"]["value"], C.TIMEOUT_S)
+        self.assertIn("too slow", auth["gate_choices"]["timeout_s"]["why"])
 
 
 class StubMode(unittest.TestCase):
@@ -1657,7 +1693,10 @@ class TheRule(unittest.TestCase):
     def test_a_stub_that_rewrites_the_files_the_gate_reads_changes_nothing_it_prints(self):
         def kept(name):
             with io.open(os.path.join(GATE, "controls", name + ".txt"), encoding="utf-8") as f:
-                return [l for l in f.read().splitlines() if "N1" not in l and "passed," not in l and "GATE D" not in l and "rtl:" not in l]
+                # N1 refuses the rewriting stub, so its L3 is "not run" (the lead's decision of 2026-12-10): L3's line is
+                # left out with N1's; every other line must be the passing stub's
+                return [l for l in f.read().splitlines() if "N1" not in l and "passed," not in l and "GATE D" not in l and "rtl:" not in l
+                        and not re.match(r"^(PASS|not run) +L3 ", l)]
         a, b = kept("pass_stub"), kept("fail_rewrites_files")
         self.assertTrue(len(a) > 60)
         self.assertEqual(a, b)
@@ -1823,6 +1862,74 @@ class Language(unittest.TestCase):
             self.assertEqual(text.rstrip().splitlines()[-1], "GATE D: part run (L), no pass given", text[-800:])
 
 
+class NotRunAtN1(unittest.TestCase):
+    """The lead's decision of 2026-12-10: the gate does not simulate a netlist of sources N1 refuses (the verdict is already
+    NOT PASSED). L3's line then says so and is not a pass; whenever N1 and L2 pass, every netlist is simulated."""
+
+    class FakeSims(object):
+        made = []
+
+        def __init__(self, srcs, tmp, cwd, iverilog, vvp, netlists=None, cells=None):
+            self.netlists = netlists
+            NotRunAtN1.FakeSims.made.append(self)
+
+    def gate(self, n1, only="N,L,E"):
+        d, paths = write_files(FIVE)
+        C.CACHE.clear()
+        C.GUARD.clear()
+        C.FROZEN[0] = False
+        kept_lines = list(C.LINES)
+        del C.LINES[:]
+        NotRunAtN1.FakeSims.made = []
+        judged = []
+        try:
+            with mock.patch.object(C, "close_process", lambda: (True, "not closed: a test")), \
+                    mock.patch.object(C.shutil, "which", lambda n: n), \
+                    mock.patch.object(C.T, "table_bounds", lambda table: bounds()), \
+                    mock.patch.object(C.subprocess, "run", fake_tools()), \
+                    mock.patch.object(C, "source_scan", lambda *a: C.say(n1, "N1", "a test's N1")), \
+                    mock.patch.object(C, "language_checks", lambda *a: {"enc8b10b": ("ok", "nl.v")}), \
+                    mock.patch.object(C, "cell_models", lambda y: (paths[C.REQUIRED[0] + ".v"], "")), \
+                    mock.patch.object(C, "Sims", NotRunAtN1.FakeSims), \
+                    mock.patch.object(C, "sweep_checks", lambda *a: None), \
+                    mock.patch.object(C, "l3_verdict", lambda sims, nl: judged.append(sims.netlists)):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = C.main(["--only", only, "--rtl", d])
+        finally:
+            C.FROZEN[0] = False
+            C.CACHE.clear()
+            C.GUARD.clear()
+            C.LINES[:] = kept_lines + C.LINES
+        return rc, out.getvalue(), NotRunAtN1.FakeSims.made, judged
+
+    def test_netlists_are_simulated_when_n1_passes(self):
+        rc, text, made, judged = self.gate("PASS")
+        self.assertEqual([s.netlists for s in made], [{"enc8b10b": ("ok", "nl.v")}])
+        self.assertEqual(judged, [{"enc8b10b": ("ok", "nl.v")}])
+        self.assertNotIn("not run", text)
+
+    def test_netlists_are_not_simulated_when_n1_refuses_and_l3_says_so(self):
+        rc, text, made, judged = self.gate("FAIL")
+        self.assertEqual(rc, 1)
+        self.assertEqual([s.netlists for s in made], [None])           # the source's checks still run
+        self.assertEqual(judged, [])
+        lines = [l for l in text.splitlines() if " L3 " in l]
+        self.assertEqual(len(lines), 1, text)
+        self.assertTrue(lines[0].startswith("not run L3 "), lines[0])
+        self.assertIn("N1 refuses the sources", lines[0])
+        self.assertIn(", 1 not run in ", text)
+        self.assertEqual(text.rstrip().splitlines()[-1], "GATE D: NOT PASSED")
+
+    def test_no_pass_with_a_check_not_run(self):
+        full = [("PASS", g) for g in ("T1", "N1", "L1", "E1")]
+        self.assertEqual(C.gate_verdict(full, C.GROUPS), "GATE D: PASSED")
+        self.assertEqual(C.gate_verdict(full + [("not run", "L3")], C.GROUPS), "GATE D: NOT PASSED")
+        self.assertEqual(C.gate_verdict(full + [("FAIL", "L3")], C.GROUPS), "GATE D: NOT PASSED")
+        self.assertEqual(C.gate_verdict(full + [("report", "N1 notes")], C.GROUPS), "GATE D: PASSED")
+        self.assertEqual(C.gate_verdict(full, ["N", "L"]), "GATE D: part run (N,L), no pass given")
+
+
 class NetlistCheck(unittest.TestCase):
     """L3 (round 7, brief-GD7 point 1): every simulation is made on the source and on the netlist Yosys wrote in L2's run,
     with the same testbench and vectors, and the two must agree line for line with no unknown value."""
@@ -1975,6 +2082,18 @@ class NetlistCheck(unittest.TestCase):
         self.assertEqual(len(got), 1)
         self.assertEqual(got[0][-1], "/image/simcells.v")
         self.assertNotIn("/parcel/comma_align.v", got[0])
+
+    def test_a_compile_error_does_not_name_the_temporary_directory(self):
+        # the gate's temporary directory is named at random; a kept run must read the same in two runs
+        d = tempfile.mkdtemp()
+        sims = C.Sims([], d, None, "iverilog", "vvp")
+
+        def run(cmd, **kw):
+            return subprocess.CompletedProcess(cmd, 1, ("%s/nl_enc8b10b_100.v:302: error: Unknown module type: $print\n" % d).encode("utf-8"), None)
+        with mock.patch.object(C.subprocess, "run", run):
+            err = sims.compile(os.path.join(d, "x.vvp"), "tb_comb", {}, [])
+        self.assertIn("<tmp>/nl_enc8b10b_100.v:302", err)
+        self.assertNotIn(d, err)
 
     def real_l3(self, stub):
         """The aligner of a stub through Yosys (L2's run, check.yosys_script) and both simulations of one stream."""

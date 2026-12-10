@@ -275,6 +275,17 @@
     "about": "The gate's own choices of stimulus, and of how many words alignment and the checker's sync may take (the plan gives no figure; 4 and 8 are the lead's decision, the owner's to overrule). They are the lead's. The ones that read as pass lines are now in spec/targets.json pass_lines.D, which is their one source.",
     "standing": "assumed",
     "seed": 20261209,
+    "timeout_s": {
+      "value": 900,
+      "standing": "assumed",
+      "decided": "the lead, 2026-12-10 (GD7, 10:15), the owner's to overrule",
+      "why": "A limit of the gate, stated as one (check.py TIMEOUT_S). Every simulation, of the source or of the netlist L3 simulates, that does not finish in 900 s is a FAIL line: 'did not finish in 900 s: an endless loop in the parcel's logic, or a netlist too slow to simulate (README, L3)'. A correct parcel whose netlist simulates too slowly therefore fails L3. Measured on aibox in the image, 2026-12-10: the longest netlist simulation of the passing stub is 47.0 s (tb_chain at W=40) and of the honest k24 parcel 46.6 s, so the passing designs have about 19 times room; all 42 netlist simulations of a whole run take 252 s for each. The whole table as one 5360-bit literal read by a part-select (stubs/fail_unsized_packed) did not finish S1 W=10's netlist simulations in 19 minutes, twice, its E sweep's netlist simulation took 23.7 s where the passing stub's takes 0.3 s (about 80 times), and L2's Yosys run about 200 s where the passing stub's takes about 15 s."
+    },
+    "l3_not_run_at_n1": {
+      "standing": "assumed",
+      "decided": "the lead, 2026-12-10 (GD7, 10:15), the owner's to overrule",
+      "why": "The gate does not simulate a netlist of sources it has already refused at N1, as it does not for a configuration L2 fails. L3's line is then marked 'not run', names what was not simulated and why, and is not a pass (a line not run gives GATE D: NOT PASSED). The verdict is already NOT PASSED; the netlist of refused sources tells the parcel nothing it can act on before it mends N1, and it costs minutes, or hours for a wide table. The checks on the sources themselves run as before. Whenever N1 and L2 pass, every netlist simulation is run."
+    },
     "stream_symbols": 20000,
     "stream_control_one_in": 6,
     "stream_widths_bits": [
