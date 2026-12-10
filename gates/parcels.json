@@ -159,8 +159,8 @@
         "calib/"
       ],
       "gate": "calib/gate",
-      "gate_sha256": "a18aa72da0162b4c8e116f4147bef3e6a10f2f255c0b8ee6b1c42914a85df184",
-      "pass_lines_sha256": "bf45066872bb8506248e6514a1c9abfbdd48b7f1062499819f39021695948b00",
+      "gate_sha256": "bfea4f12e58552957b2ecf2b959e29552e49e58f23e7795139a25951ca613d26",
+      "pass_lines_sha256": "c2b9c19adbd38b37e37dc8435efe9958388ae20a7465042f895129e597d92fad",
       "work": "calib/flow.py",
       "in_image": true,
       "command": [
@@ -176,7 +176,9 @@
             "--passed",
             "calib/gate/stubs/fail_gap_passed.json",
             "--ring",
-            "calib/gate/stubs/pass_ring.py"
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
           ],
           "must": "fail",
           "kept": "calib/gate/controls/fail_gap.txt"
@@ -190,7 +192,9 @@
             "--passed",
             "calib/gate/stubs/fail_overclaim_passed.json",
             "--ring",
-            "calib/gate/stubs/pass_ring.py"
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
           ],
           "must": "fail",
           "kept": "calib/gate/controls/fail_overclaim.txt"
@@ -204,10 +208,44 @@
             "--passed",
             "calib/gate/stubs/pass_passed.json",
             "--ring",
-            "calib/gate/stubs/pass_ring.py"
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
           ],
           "must": "fail",
           "kept": "calib/gate/controls/fail_voice.txt"
+        },
+        {
+          "name": "failing stub: the real extractor, with replace.json ignored",
+          "command": [
+            "calib/gate/check.py",
+            "--flow",
+            "calib/gate/stubs/fail_ignores_copy_flow.py",
+            "--passed",
+            "calib/gate/stubs/pass_passed.json",
+            "--ring",
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
+          ],
+          "must": "fail",
+          "kept": "calib/gate/controls/fail_ignores_copy.txt"
+        },
+        {
+          "name": "failing stub: WX's table, keyed by the cell's name",
+          "command": [
+            "calib/gate/check.py",
+            "--flow",
+            "calib/gate/stubs/fail_table_flow.py",
+            "--passed",
+            "calib/gate/stubs/fail_table_passed.json",
+            "--ring",
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
+          ],
+          "must": "fail",
+          "kept": "calib/gate/controls/fail_table.txt"
         },
         {
           "name": "passing stub",
@@ -218,7 +256,9 @@
             "--passed",
             "calib/gate/stubs/pass_passed.json",
             "--ring",
-            "calib/gate/stubs/pass_ring.py"
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
           ],
           "must": "pass",
           "kept": "calib/gate/controls/pass.txt"

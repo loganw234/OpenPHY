@@ -398,7 +398,12 @@ def build():
               "field_solve_selfcheck_within_percent": "gate X's: a plate the stack gives by hand and a round wire with an exact "
                                                       "answer, solved before the figure is used (0.66 and 0.03 percent in the gate's kept runs)",
               "doubled_ratio_within_percent": "the plan's control (a copy of the extraction file with its capacitances doubled must "
-                                              "fail); the plate must also move by 2 within this, which shows the flow used the copy"},
+                                              "fail), with the factor drawn for each run (1.5 to 3.0) in place of 2 [the lead's "
+                                              "decision of 2026-12-10 after verifier WX; the owner's to overrule]: every structure "
+                                              "is extracted again with the changed copies; the plate per area, the wire, the pair's "
+                                              "coupling and the long wire's capacitance must each move by the factor within this, "
+                                              "the long wire's resistance must stay within this of unchanged, and on SG13G2 the "
+                                              "plate must then miss (a)"},
         "F1": {
             "schematic_line_ghz": "computed from one chip's ratio of silicon to simulation, read once (FINDINGS 38; see 'margin_d13')",
             "interpolators_per_phase": plan, "phase_spacing_turn_pp": allot, "phase_spacing_ps_pp_at_ghz": allot,
