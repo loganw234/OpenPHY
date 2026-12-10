@@ -112,7 +112,7 @@
         "profiles/"
       ],
       "gate": "tools/profile/gate",
-      "gate_sha256": "96d60a573138092e459dcc66f9930c60b0d0d0ccf9de80f2af5aec5bb67d557e",
+      "gate_sha256": "d2edeeef2b189ee3617084e8cf3f08b530f78134b2fb94de04c0fe3910fa9e6b",
       "pass_lines_sha256": "399cdafe12aef4089ffedfdedfe40dddf60e976f8574cf44b9ce69b8d3db9fe6",
       "work": "tools/profile/liberty.py",
       "in_image": true,
