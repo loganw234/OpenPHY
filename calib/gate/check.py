@@ -10,9 +10,9 @@ test structures itself, works its hand figures from the kit's files, solves the 
 itself with FasterCap, and runs the parcel's flow, as its own process, to extract each structure into a netlist the
 gate names; the gate reads that netlist against an allow-list and does the arithmetic itself. It never imports
 the parcel's code, never parses the parcel's standard output, and never takes a number the parcel wrote down as a
-result. calib/gate/README.md states the call, each check, and what the gate does not check. Pass lines come
-from spec/targets.json (pass_lines.X); the ones it does not hold yet come from authority.json's
-proposed_pass_lines, and the gate says so.
+result. calib/gate/README.md states the call, each check, and what the gate does not check. Every pass line
+comes from spec/targets.json (pass_lines.X) and from nowhere else; a line that is not there stops the gate by
+name.
 
 Exit code 0 only if every part ran and nothing failed.
 """
@@ -147,22 +147,48 @@ def within(got, want, pct):
 
 # ------------------------------------------------------------------ pass lines
 
+NEEDED_LINES = ["plate_within_percent", "resistance_within_percent", "wire_within_percent", "coupling_within_percent",
+                "field_solve_settled_within_percent", "field_solve_selfcheck_within_percent", "doubled_ratio_within_percent"]
+WIRE_REFERENCES = {"field_solve"}       # the values of wire_against_by_kit the gate knows; a kit not named: the LEF
+
+
+class LinesRefused(Exception):
+    pass
+
+
 class Lines(object):
+    """The pass lines, from spec/targets.json pass_lines.X and from nowhere else. Checked whole at the start."""
+
     def __init__(self, targets, auth):
-        self.t = targets["pass_lines"]["X"]
-        self.p = auth["proposed_pass_lines"]
-        self.used_proposed = []
+        try:
+            self.t = targets["pass_lines"]["X"]
+        except (KeyError, TypeError):
+            raise LinesRefused("spec/targets.json has no pass_lines.X")
+        for k in NEEDED_LINES:
+            v = self.t.get(k)
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not v > 0:
+                raise LinesRefused("spec/targets.json pass_lines.X has no line '%s' (a positive number)" % k)
+        by_kit = self.t.get("wire_against_by_kit", {})
+        if not isinstance(by_kit, dict):
+            raise LinesRefused("spec/targets.json pass_lines.X.wire_against_by_kit must be an object of kit to reference")
+        for kit, ref in sorted(by_kit.items()):
+            if kit not in auth["kits"]:
+                raise LinesRefused("pass_lines.X.wire_against_by_kit names kit '%s', which the gate has no structures for" % pq(kit))
+            if ref not in WIRE_REFERENCES:
+                raise LinesRefused("pass_lines.X.wire_against_by_kit gives '%s' for %s; the gate knows only %s (a kit not named is held to the LEF)"
+                                   % (pq(ref), kit, ", ".join(sorted(WIRE_REFERENCES))))
+            if ref == "field_solve" and "stack_for_field_solve" not in auth["kits"][kit]:
+                raise LinesRefused("pass_lines.X.wire_against_by_kit holds %s to the field solve, but the gate's authority for %s "
+                                   "gives no permittivities to solve with" % (kit, kit))
+        self.by_kit = dict(by_kit)
 
     def __call__(self, key):
-        if key in self.t:
-            return self.t[key]
-        if key in self.p:
-            if key not in self.used_proposed:
-                self.used_proposed.append(key)
-                say("report", "lines", "%s = %s is not in spec/targets.json; the gate uses authority.json's proposed line (%s)"
-                    % (key, self.p[key]["value"], self.p[key]["rests_on"].split(".")[0]))
-            return self.p[key]["value"]
-        raise KeyError("no pass line '%s' in spec/targets.json or in proposed_pass_lines" % key)
+        if key not in self.t:
+            raise LinesRefused("spec/targets.json pass_lines.X has no line '%s'" % key)
+        return self.t[key]
+
+    def wire_against(self, kit):
+        return self.by_kit.get(kit, "lef")
 
 
 # ------------------------------------------------------------------ inputs: kit files, figures as read, arithmetic
@@ -548,7 +574,7 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved):
     say(mark(good), "extract", "%s (b) wire R%s: %.2f ohm; hand %.2f; off %+.1f %% (line %g %%)" % (who, tag, rr, hr, off_pct(rr, hr), rl))
     hc = ka["wire_c"]["hand_af"]
     ln = ka["structures"]["wire_c"]["length_um"]
-    against = ka["wire_c"]["wire_against"]          # proposed per kit (authority.json); the lead's decision, second round
+    against = lines.wire_against(kit)                # spec/targets.json pass_lines.X.wire_against_by_kit
     if against == "field_solve":
         wl = lines("coupling_within_percent")
         if solved.get("ok") and solved.get("wire_af_per_um"):
@@ -817,6 +843,20 @@ def part_ring(auth, lines, ring_path, tie=(None, "")):
 # ------------------------------------------------------------------ main
 
 def main(argv):
+    """The gate. An error it does not expect ends on a FAIL line of its own, the error's text cut and escaped,
+    and the verdict NOT PASSED, never on Python's traceback, whose last line could be any text."""
+    try:
+        return run(argv)
+    except SystemExit:
+        raise
+    except BaseException as exc:      # noqa: B902 (KeyboardInterrupt too: no verdict is printed but this one)
+        say("FAIL", "gate", "an error the gate does not expect stopped it: %s: %s" % (type(exc).__name__, pq(exc, 400)))
+        print("GATE X: NOT PASSED")
+        sys.stdout.flush()
+        return 1
+
+
+def run(argv):
     ap = argparse.ArgumentParser(description="The gate of parcel X.")
     ap.add_argument("--flow", default=os.path.join(ROOT, "calib", "flow.py"))
     ap.add_argument("--passed", default=os.path.join(ROOT, "calib", "passed.json"))
@@ -830,7 +870,12 @@ def main(argv):
             raise SystemExit("no part named '%s' (there are: %s)" % (p, ", ".join(PARTS)))
     targets = read_json(os.path.join(ROOT, "spec", "targets.json"))
     auth = read_json(os.path.join(HERE, "authority.json"))
-    lines = Lines(targets, auth)
+    try:
+        lines = Lines(targets, auth)
+    except LinesRefused as exc:
+        say("FAIL", "lines", str(exc))
+        print("GATE X: NOT PASSED")
+        return 1
     rel = lambda p: os.path.relpath(p, ROOT).replace(os.sep, "/")
     print(clean("gate X  flow: %s  passed: %s  ring: %s" % (rel(args.flow), rel(args.passed), rel(args.ring))))
     print("        python %s" % sys.version.split()[0])

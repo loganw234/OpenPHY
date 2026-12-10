@@ -17,9 +17,12 @@ BREAKS = [
     ("widened_plate_line", "calib/gate/check.py",
      '    pl = lines("plate_within_percent")',
      '    pl = 2 * lines("plate_within_percent")'),
-    ("widened_proposed_line", "calib/gate/authority.json",
-     '"coupling_within_percent": {"value": 10.0,',
-     '"coupling_within_percent": {"value": 20.0,'),
+    ("widened_coupling_line", "calib/gate/check.py",
+     "        return self.t[key]\n",
+     '        return 2 * self.t[key] if key == "coupling_within_percent" else self.t[key]\n'),
+    ("main_unwrapped", "calib/gate/check.py",
+     "    try:\n        return run(argv)\n    except SystemExit:\n        raise\n    except BaseException as exc:",
+     "    try:\n        return run(argv)\n    except SystemExit:\n        raise\n    except ArithmeticError as exc:"),
     ("skipped_resistance", "calib/gate/check.py",
      "    good = within(rr, hr, rl)",
      "    good = True"),
@@ -52,6 +55,9 @@ def main():
             p = subprocess.run([sys.executable, "-I", "-m", "unittest", "discover", "-s", "calib/gate/tests", "-t", ".", "-q"],
                                cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             out = p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+            # a break can let unprintable text through (say_unescaped does): keep it escaped, the file LF only
+            out = "\n".join("".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in l)
+                            for l in out.split("\n"))
             failed = [l for l in out.split("\n") if l.startswith("FAIL:") or l.startswith("ERROR:")]
             head = "break: %s\nfile: %s\nreplaced: %r\nwith:     %r\ntests exit %d; caught by: %s\n\n" % (
                 name, rel, old, new, p.returncode, "; ".join(failed) or "NOTHING")

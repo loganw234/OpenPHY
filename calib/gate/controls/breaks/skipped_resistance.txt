@@ -8,7 +8,7 @@ tests exit 1; caught by: FAIL: test_resistance (calib.gate.tests.test_gate.PairC
 FAIL: test_resistance (calib.gate.tests.test_gate.PairChecks.test_resistance)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/foss/designs/calib/gate/tests/test_gate.py", line 161, in test_resistance
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 189, in test_resistance
     self.assertEqual(missed, ["(b) resistance"])
 AssertionError: Lists differ: [] != ['(b) resistance']
 
@@ -20,6 +20,6 @@ First extra element 0:
 + ['(b) resistance']
 
 ----------------------------------------------------------------------
-Ran 35 tests in 15.970s
+Ran 38 tests in 16.027s
 
 FAILED (failures=1)

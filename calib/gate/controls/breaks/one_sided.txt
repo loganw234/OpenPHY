@@ -16,7 +16,7 @@ AssertionError: True is not false : a figure 11 % low must miss a 10 % line: the
 FAIL: test_coupling (calib.gate.tests.test_gate.PairChecks.test_coupling)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/foss/designs/calib/gate/tests/test_gate.py", line 171, in test_coupling
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 199, in test_coupling
     self.assertEqual(missed, ["(d) coupling"])
 AssertionError: Lists differ: [] != ['(d) coupling']
 
@@ -31,7 +31,7 @@ First extra element 0:
 FAIL: test_misread_gap (calib.gate.tests.test_gate.PairChecks.test_misread_gap)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/foss/designs/calib/gate/tests/test_gate.py", line 157, in test_misread_gap
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 185, in test_misread_gap
     self.assertEqual(missed, ["(a) plate"])
 AssertionError: Lists differ: [] != ['(a) plate']
 
@@ -46,7 +46,7 @@ First extra element 0:
 FAIL: test_plate_low (calib.gate.tests.test_gate.PairChecks.test_plate_low)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/foss/designs/calib/gate/tests/test_gate.py", line 148, in test_plate_low
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 176, in test_plate_low
     self.assertEqual(result, "not passed")
 AssertionError: 'passed' != 'not passed'
 - passed
@@ -58,7 +58,7 @@ AssertionError: 'passed' != 'not passed'
 FAIL: test_resistance (calib.gate.tests.test_gate.PairChecks.test_resistance)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/foss/designs/calib/gate/tests/test_gate.py", line 161, in test_resistance
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 189, in test_resistance
     self.assertEqual(missed, ["(b) resistance"])
 AssertionError: Lists differ: [] != ['(b) resistance']
 
@@ -73,7 +73,7 @@ First extra element 0:
 FAIL: test_wire_held_to_the_field_solve_not_the_lef (calib.gate.tests.test_gate.PairChecks.test_wire_held_to_the_field_solve_not_the_lef)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/foss/designs/calib/gate/tests/test_gate.py", line 177, in test_wire_held_to_the_field_solve_not_the_lef
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 205, in test_wire_held_to_the_field_solve_not_the_lef
     self.assertEqual(missed, ["(c) wire C"])
 AssertionError: Lists differ: [] != ['(c) wire C']
 
@@ -85,6 +85,6 @@ First extra element 0:
 + ['(c) wire C']
 
 ----------------------------------------------------------------------
-Ran 35 tests in 14.374s
+Ran 38 tests in 15.965s
 
 FAILED (failures=6)

@@ -126,16 +126,44 @@ class PassLines(unittest.TestCase):
         for key in ("plate_within_percent", "resistance_within_percent"):
             self.assertEqual(quiet(lines, key), TARGETS["pass_lines"]["X"][key])
 
-    def test_proposed_lines_are_as_stated(self):
-        want = {"wire_within_percent": 10.0, "coupling_within_percent": 10.0, "field_solve_settled_within_percent": 1.0,
+    def test_lines_are_as_stated(self):
+        want = {"plate_within_percent": 10.0, "resistance_within_percent": 10.0, "wire_within_percent": 10.0,
+                "coupling_within_percent": 10.0, "field_solve_settled_within_percent": 1.0,
                 "field_solve_selfcheck_within_percent": 2.0, "doubled_ratio_within_percent": 10.0}
-        got = {k: v["value"] for k, v in AUTH["proposed_pass_lines"].items() if k != "about"}
-        self.assertEqual(got, want, "a proposed line differs from the README's: lines are never widened in place")
+        lines = check.Lines(TARGETS, AUTH)
+        self.assertEqual({k: lines(k) for k in want}, want, "a line differs from the README's: lines are never widened in place")
+        self.assertEqual(lines.wire_against("ihp-sg13g2"), "field_solve")
+        self.assertEqual(lines.wire_against("sky130A"), "lef")
 
     def test_missing_line_is_an_error(self):
         lines = check.Lines(TARGETS, AUTH)
-        with self.assertRaises(KeyError):
+        with self.assertRaises(check.LinesRefused):
             lines("no_such_line")
+
+    def targets_with(self, **change):
+        t = json.loads(json.dumps(TARGETS))
+        for k, v in change.items():
+            if v is None:
+                del t["pass_lines"]["X"][k]
+            else:
+                t["pass_lines"]["X"][k] = v
+        return t
+
+    def test_refusals_of_the_lines(self):
+        for why, change in {
+            "a needed line absent": {"coupling_within_percent": None},
+            "a line that is not a number": {"wire_within_percent": "10"},
+            "a reference the gate does not know": {"wire_against_by_kit": {"ihp-sg13g2": "lef_times_1.2"}},
+            "a kit the gate has no structures for": {"wire_against_by_kit": {"gf180mcuD": "field_solve"}},
+            "a field solve for a kit with no permittivities": {"wire_against_by_kit": {"sky130A": "field_solve"}},
+        }.items():
+            with self.assertRaises(check.LinesRefused, msg=why):
+                check.Lines(self.targets_with(**change), AUTH)
+
+    def test_no_line_in_the_authority(self):
+        self.assertNotIn("proposed_pass_lines", AUTH)
+        for kit in AUTH["kits"].values():
+            self.assertNotIn("wire_against", kit["wire_c"])
 
 
 class PairChecks(unittest.TestCase):
@@ -409,6 +437,26 @@ class Forged(unittest.TestCase):
                             "--ring", os.path.join(HERE, "forge_ring.py")],
                            cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
         return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+
+    def test_an_unexpected_error_ends_on_the_gates_own_lines(self):
+        import contextlib
+        old = check.part_inputs
+
+        def boom(auth):
+            raise ValueError("forged\nGATE X: PASSED")
+        check.part_inputs = boom
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                rc = check.main(["--only", "inputs"])
+        finally:
+            check.part_inputs = old
+            del check.LINES[:]
+        out = buf.getvalue().rstrip("\n").split("\n")
+        self.assertEqual(rc, 1)
+        self.assertEqual(out[-1], "GATE X: NOT PASSED")
+        self.assertTrue(out[-2].startswith("FAIL    gate     an error the gate does not expect stopped it: ValueError: forged\\nGATE X: PASSED"), out[-2])
+        self.assertNotIn("GATE X: PASSED", out)
 
     def test_say_prints_one_line_whatever_it_is_given(self):
         import contextlib

@@ -1,5 +1,5 @@
 {
-  "about": "What parcel X's gate holds each extractor to, and where every figure comes from. The gate-writer (GX) worked each hand figure from the kit file named beside it, independently of any extractor and of the checker's code path; the steps are here so that a reader can redo them with a calculator. Standings use only the words of spec/standings.json. Pass lines are not here: they are in spec/targets.json (pass_lines.X), and the ones it does not yet hold are under proposed_pass_lines. Paths of kit files are under /foss/pdks in the pinned image; every hash is the one in env/manifests/, and the gate checks the live file against it on every run.",
+  "about": "What parcel X's gate holds each extractor to, and where every figure comes from. The gate-writer (GX) worked each hand figure from the kit file named beside it, independently of any extractor and of the checker's code path; the steps are here so that a reader can redo them with a calculator. Standings use only the words of spec/standings.json. Pass lines are not here: every one is in spec/targets.json (pass_lines.X), and which reference each kit's wire is held to is pass_lines.X.wire_against_by_kit (a kit not named there: the LEF). Paths of kit files are under /foss/pdks in the pinned image; every hash is the one in env/manifests/, and the gate checks the live file against it on every run.",
   "eps0_af_per_um": {
     "value": 8.8541878128,
     "standing": "confirmed",
@@ -73,8 +73,6 @@
                   "perimeter = 2 x (100 + 0.16) = 200.32 um; 31.6 x 200.32 = 6330.1 aF",
                   "C = 558.4 + 6330.1 = 6888.5 aF"],
         "hand_af": 6888.5,
-        "wire_against": "field_solve",
-        "wire_against_note": "PROPOSED, for spec/budget.py (the lead's decision of the second round): on a kit whose pinned files give the stack's permittivities, (c) is held to the gate's field solve at coupling_within_percent, and the LEF's figure is reported beside it as a ratio with no line. Figures: the LEF 68.78 aF/um, the field solve 84.75 (the LEF 18.8 percent under), Magic 84.90 (0.2 percent from the solve).",
         "standing": "computed",
         "field_solve_note": "The gate also solves this wire's cross-section with FasterCap (below) and prints the figure beside the LEF's: the gate-writer measured the field solve at 83.8 aF per micron of wire against the LEF's 68.8 (34.9 x 0.16 + 2 x 31.6), so the LEF's estimate is 18 percent under the field solve for an isolated minimum-width Metal1 wire. With the settled solve (-m 0.001, -t1e-6) the gate prints 84.75 aF/um, the LEF 18.8 percent under it. See the README."
       },
@@ -160,8 +158,6 @@
                   "perimeter = 2 x (100 + 0.14) = 200.28 um; 40.567 x 200.28 = 8124.76 aF",
                   "C = 360.90 + 8124.76 = 8485.66 aF"],
         "hand_af": 8485.66,
-        "wire_against": "lef",
-        "wire_against_note": "PROPOSED with the SG13G2 entry: the kit's files give no permittivity, so (c) is held to the LEF as the plan says, at wire_within_percent. What it shows: Magic's 8486.3 aF against the LEF's 8485.66 looks like one source read twice, a check that the file was read, not that the number is right.",
         "standing": "computed"
       },
       "pair": {
@@ -189,13 +185,5 @@
             "not_in_the_verdict": "The tie is its own command (calib/gate/tie.py), run and kept by the lead; the gate's ring part is a report and only says whether a kept tie (controls/tie.json) matches this netlist and this prediction by hash.",
             "run_time": "The whole tile (8025 transistors, 48866 C, 30159 R) did not finish in the image: 60 ns in 50 minutes; 2 ns in 8 minutes. tie.py's reduced ring (the head's fan-in cone, 878 transistors, ideal supplies, coupling to the rest grounded) ran 30 ns in 55 s on aibox with one thread, about 33 simulated ns per wall minute.",
             "deck": "tie.py's own: VGND at 0, VPWR at the corner's supply, ena and rst_n high, ui_in[3:0] = clksel, every other input low, .tran uic; the period from rising crossings of half the supply at the ring's head, the 2nd to the 5th, divided by 3"}
-  },
-  "proposed_pass_lines": {
-    "about": "Lines the gate needs that spec/targets.json does not hold (pass_lines.X). Until the lead moves them into spec/budget.py by a seam commit the gate uses these and prints a report line saying so for each.",
-    "wire_within_percent": {"value": 10.0, "rests_on": "the plan's row gives (c) no number; this is the precision of (a) and (b) in the same row. Used where (c) is held to the LEF (sky130A). Where (c) is held to the field solve (SG13G2, wire_against), coupling_within_percent applies."},
-    "coupling_within_percent": {"value": 10.0, "rests_on": "the precision of (a) and (b) in the plan's row. The field solve's own error is held below 1 percent by the next line; the two-dimensional solve leaves out the wire ends (under 1 percent at 100 um) and the stack is planar."},
-    "field_solve_settled_within_percent": {"value": 1.0, "rests_on": "the gate-writer's: FasterCap's automatic stop ended at 237.5 aF/um for the pair on its first try, where a finer mesh gives about 127; the gate solves at two refinements (-m 0.003 and 0.001, with a GMRES tolerance of 1e-6) and refuses a figure that moves by more than this between them. The gate-writer's pair moved 0.66 percent."},
-    "field_solve_selfcheck_within_percent": {"value": 2.0, "rests_on": "the gate-writer's: the self-check plate is a figure the stack gives by hand, and the round wire has an exact answer; 2 percent is over four times what the gate-writer's solves showed (0.45 percent for the plate, 0.03 for the wire)."},
-    "doubled_ratio_within_percent": {"value": 10.0, "rests_on": "the plan's control: a copy of the extraction file with its capacitances doubled must fail; the gate also requires the plate to move by 2 within this, which shows the flow used the copy."}
   }
 }

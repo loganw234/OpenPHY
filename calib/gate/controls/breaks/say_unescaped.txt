@@ -2,13 +2,21 @@ break: say_unescaped
 file: calib/gate/check.py
 replaced: '    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in str(text))'
 with:     '    return str(text)'
-tests exit 1; caught by: FAIL: test_parcel_text_cannot_start_a_line (calib.gate.tests.test_gate.Forged.test_parcel_text_cannot_start_a_line); FAIL: test_say_prints_one_line_whatever_it_is_given (calib.gate.tests.test_gate.Forged.test_say_prints_one_line_whatever_it_is_given)
+tests exit 1; caught by: FAIL: test_an_unexpected_error_ends_on_the_gates_own_lines (calib.gate.tests.test_gate.Forged.test_an_unexpected_error_ends_on_the_gates_own_lines); FAIL: test_parcel_text_cannot_start_a_line (calib.gate.tests.test_gate.Forged.test_parcel_text_cannot_start_a_line); FAIL: test_say_prints_one_line_whatever_it_is_given (calib.gate.tests.test_gate.Forged.test_say_prints_one_line_whatever_it_is_given)
+
+======================================================================
+FAIL: test_an_unexpected_error_ends_on_the_gates_own_lines (calib.gate.tests.test_gate.Forged.test_an_unexpected_error_ends_on_the_gates_own_lines)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 458, in test_an_unexpected_error_ends_on_the_gates_own_lines
+    self.assertTrue(out[-2].startswith("FAIL    gate     an error the gate does not expect stopped it: ValueError: forged\\nGATE X: PASSED"), out[-2])
+AssertionError: False is not true : GATE X: PASSED
 
 ======================================================================
 FAIL: test_parcel_text_cannot_start_a_line (calib.gate.tests.test_gate.Forged.test_parcel_text_cannot_start_a_line)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/foss/designs/calib/gate/tests/test_gate.py", line 428, in test_parcel_text_cannot_start_a_line
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 476, in test_parcel_text_cannot_start_a_line
     self.assertEqual([l for l in lines if l.startswith("GATE X:")], ["GATE X: part run (ring), no verdict"], out)
 AssertionError: Lists differ: ['GATE X: PASSED', 'GATE X: part run (ring), no verdict'] != ['GATE X: part run (ring), no verdict']
 
@@ -38,7 +46,7 @@ report  ring     limit of the measurement: The raw pin is valid only to about 50
 report  ring     the ring prediction calib/gate/tests/forge_ring.py refused, so there is nothing to set beside the measurement: periods_s must give exactly the 14 measured tap lengths 3,5,7,9,13,17,21,25,33,41,49,65,97,161; it gives 3
 PASS    extract  magic on ihp-sg13g2 (a) plate: written by the parcel
 GATE X: PASSED
-PASS    guard    the 57 files under calib/gate, spec, sim, env, gates are as they were before the parcel's processes ran
+PASS    guard    the 56 files under calib/gate, spec, sim, env, gates are as they were before the parcel's processes ran
         1 passed, 0 failed, 7 reported; in 0 s
 GATE X: part run (ring), no verdict
 
@@ -47,12 +55,12 @@ GATE X: part run (ring), no verdict
 FAIL: test_say_prints_one_line_whatever_it_is_given (calib.gate.tests.test_gate.Forged.test_say_prints_one_line_whatever_it_is_given)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/foss/designs/calib/gate/tests/test_gate.py", line 420, in test_say_prints_one_line_whatever_it_is_given
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 468, in test_say_prints_one_line_whatever_it_is_given
     self.assertEqual(out.count("\n"), 1, out[:200])
 AssertionError: 2 != 1 : report  ring     a
-GATE X: PASSED[2Kxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+GATE X: PASSED\r\x1b[2Kxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 ----------------------------------------------------------------------
-Ran 35 tests in 16.685s
+Ran 38 tests in 17.802s
 
-FAILED (failures=2)
+FAILED (failures=3)

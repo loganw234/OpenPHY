@@ -21,9 +21,19 @@ The gate takes a few minutes (see the kept runs' times). The ring's tie is not p
 `tie.py`, below. FasterCap is run with one thread (`OMP_NUM_THREADS=1`; it otherwise starts 12) and ngspice with
 `set num_threads=1` in the gate's own `.control`; Magic is single-threaded.
 
-Pass lines come from `spec/targets.json` (`pass_lines.X`). The lines the gate needs that are not there yet are in
-`authority.json` under `proposed_pass_lines`, each with what it rests on; the gate prints a `report` line for each
-one it uses. The kit files, their hashes and every hand figure with its arithmetic are in `authority.json`.
+Every pass line comes from `spec/targets.json` (`pass_lines.X`), each with what it rests on there, and from
+nowhere else. The gate checks them whole before it does anything: a needed line that is absent or not a positive
+number stops it by name (`FAIL lines ...`, `GATE X: NOT PASSED`). Which reference a kit's wire is held to comes
+from `pass_lines.X.wire_against_by_kit`; a kit not named there is held to the LEF, as the plan says. The gate
+refuses by name a value there it does not know (it knows `field_solve`), a kit it has no structures for, and a
+kit named for the field solve whose authority gives no permittivities (`stack_for_field_solve`; only SG13G2 has
+one). The kit files, their hashes and every hand figure with its arithmetic are in `authority.json`.
+
+An error the gate does not expect does not end in Python's traceback, whose last line could be any text: `main`
+catches it and ends on a line of the gate's own, `FAIL gate an error the gate does not expect stopped it:
+<type>: <text>`, the text cut to 400 characters and escaped, then `GATE X: NOT PASSED`, exit 1. The test
+`test_an_unexpected_error_ends_on_the_gates_own_lines` gives it an error whose text carries `GATE X: PASSED`;
+the break `main_unwrapped` shows the test fails without it.
 
 ## What the parcel provides
 
@@ -91,14 +101,14 @@ but not claimed gets the same checks as `report` lines (so Magic on SG13G2 is al
 | Check | What the gate does | Line | Where the line lives |
 |---|---|---|---|
 | inputs | The hash of every kit file the authority cites, in the image and in `env/manifests`; every figure the authority says it read, read again; the hand arithmetic redone. | Exact. | The gate's own. |
-| solve | FasterCap 6.4.0 on the gate's own two-dimensional cross-section of SG13G2's stack. Self-checks: a round wire over a plane against its exact answer; the Metal2-over-Metal1 plate against the hand figure. Then the minimum Metal1 wire alone, and the pair, each at two refinements. | Self-checks within 2 %; the two refinements within 1 %. | `proposed_pass_lines` |
+| solve | FasterCap 6.4.0 on the gate's own two-dimensional cross-section of SG13G2's stack. Self-checks: a round wire over a plane against its exact answer; the Metal2-over-Metal1 plate against the hand figure. Then the minimum Metal1 wire alone, and the pair, each at two refinements. | Self-checks within 2 %; the two refinements within 1 %. | `field_solve_selfcheck_within_percent`, `field_solve_settled_within_percent` |
 | (a) plate | Per area, from the 100 and 50 um plates, Metal2 over Metal1. SG13G2: against 8.8541878 x 4.1 / (0.96 - 0.42) = 67.226 aF/um^2 from `itf_typ`. sky130A: reported against the Magic file's 133.86 and against er 3.9, no line (the kit's files hold no permittivity). | 10 % | `spec/targets.json` `plate_within_percent` |
 | (a) control, misread gap | When a plate meets its line, the same comparison against 37.81 (the gap read as 0.96) must miss. | the same | the same |
 | (a) Magic on SG13G2 | Its plate as a ratio to the hand figure, whatever it is. | none, a report | the plan |
 | (b) resistance | `a` to `b` of the 200 um wire, against RPSQ x squares (SG13G2 0.110 from `itf_typ`; sky130A 0.125 from `res_typical__cap_typical.spice`). | 10 % | `resistance_within_percent` |
-| (c) wire | The 100 um wire's capacitance. SG13G2 (the kit's files give permittivities): against the gate's field solve x 100 um, with the LEF's figure beside it as a ratio, no line. sky130A: against the technology LEF's CPERSQDIST x area + EDGECAPACITANCE x perimeter. | SG13G2 10 % (`coupling_within_percent`); sky130A 10 % (`wire_within_percent`) | `wire_against` per kit in `authority.json`, proposed for `spec/budget.py`. Holding SG13G2 to the field solve is a departure from the plan's row, made after the result was seen, and the owner's to overrule. |
-| (d) coupling | SG13G2: `p`-`n` against the gate's field solve x 100 um. sky130A: unchecked (no permittivity), so the best result there is `passed, coupling unchecked`. | 10 % | proposed |
-| doubled control | The gate copies each extraction file with its capacitances doubled, hands the copies in through `replace.json`, and re-extracts the two plates. | The plate must move by 2 within 10 %, and on SG13G2 miss (a). | proposed |
+| (c) wire | The 100 um wire's capacitance. SG13G2 (the kit's files give permittivities): against the gate's field solve x 100 um, with the LEF's figure beside it as a ratio, no line. sky130A: against the technology LEF's CPERSQDIST x area + EDGECAPACITANCE x perimeter. | SG13G2 10 % (`coupling_within_percent`); sky130A 10 % (`wire_within_percent`) | `pass_lines.X.wire_against_by_kit` (`ihp-sg13g2`: `field_solve`; a kit not named: the LEF). Holding SG13G2 to the field solve is a departure from the plan's row, made after the result was seen, and the owner's to overrule. |
+| (d) coupling | SG13G2: `p`-`n` against the gate's field solve x 100 um. sky130A: unchecked (no permittivity), so the best result there is `passed, coupling unchecked`. | 10 % | `coupling_within_percent` |
+| doubled control | The gate copies each extraction file with its capacitances doubled, hands the copies in through `replace.json`, and re-extracts the two plates. | The plate must move by 2 within 10 %, and on SG13G2 miss (a). | `doubled_ratio_within_percent` |
 | expected pairs | Magic and KLayout-PEX on both kits: each offered or declared not offered with a reason. Magic on SG13G2 must be offered. | | `authority.json` |
 | passed | `passed.json` read strictly and by `spec/extractors.py`, then held to the gate's findings in both directions: a claim the gate did not find, a result stronger or weaker than found, another version, or a finding with no record, each fail by name. At least one pair must pass. | Exact. | |
 | ring | Below. | | |

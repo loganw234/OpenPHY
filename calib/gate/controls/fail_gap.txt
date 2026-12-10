@@ -14,8 +14,6 @@ report  inputs   sky130A wire R, rm1 x L / W = 178.5714 ohm (authority.json: 178
 report  inputs   sky130A wire C from the LEF = 8485.6564 aF (authority.json: 8485.6600)
 report  inputs   sky130A plate at er 3.9 over the file's own gap 0.2700 = 127.8938 aF/um^2 (authority.json: 127.8900)
 PASS    inputs   the hand arithmetic, redone from the figures as read, gives each figure authority.json states
-report  lines    field_solve_settled_within_percent = 1.0 is not in spec/targets.json; the gate uses authority.json's proposed line (the gate-writer's: FasterCap's automatic stop ended at 237)
-report  lines    field_solve_selfcheck_within_percent = 2.0 is not in spec/targets.json; the gate uses authority.json's proposed line (the gate-writer's: the self-check plate is a figure the stack gives by hand, and the round wire has an exact answer; 2 percent is over four times what the gate-writer's solves showed (0)
 PASS    solve    self-check: a round wire (r 0.2 um, centre 0.6 um over the plane, er 4.1): FasterCap 129.43 aF/um, exact 2 pi eps / arccosh(h/r) 129.40, off +0.03 % (line 2 %)
 PASS    solve    self-check: FasterCap's Metal2 plate over Metal1 in the kit's stack, by widths 10 and 5 um: 67.67 aF/um^2; hand 67.23; off +0.66 % (line 2 %)
 PASS    solve    minimum Metal1 wire alone: 84.75 aF/um to ground (-m 0.003: 84.59; apart 0.18 %, line 1 %)
@@ -29,18 +27,15 @@ report  extract  stub-gap on ihp-sg13g2: version as the flow gives it: stub-gap 
 FAIL    extract  stub-gap on ihp-sg13g2 (a) plate: 37.81 aF/um^2 from the 100 and 50 um squares (the 100 um square alone, fringe in: 38.21); hand 67.23; ratio 0.563, off -43.7 % (line 10 %)
 report  extract  stub-gap on ihp-sg13g2 control: against the misread gap's 37.81 the plate is off +0.0 % (within the line)
 PASS    extract  stub-gap on ihp-sg13g2 (b) wire R: 137.50 ohm; hand 137.50; off +0.0 % (line 10 %)
-report  lines    coupling_within_percent = 10.0 is not in spec/targets.json; the gate uses authority.json's proposed line (the precision of (a) and (b) in the plan's row)
 PASS    extract  stub-gap on ihp-sg13g2 (c) minimum wire C: 8475.0 aF; the gate's field solve: 8475.0 (ends left out); off -0.0 % (line 10 %)
 report  extract  stub-gap on ihp-sg13g2 (c) the technology LEF's figure for the same wire: 6888.5 aF; extractor / LEF = 1.230; no line
 PASS    extract  stub-gap on ihp-sg13g2 (d) pair coupling: 12758.0 aF; field solve 12758.5; off -0.0 % (line 10 %)
 report  extract  stub-gap on ihp-sg13g2: extraction file /foss/designs/calib/gate/stubs/fail_gap_extract.tech, sha256 712c59bd85faea17
-report  lines    doubled_ratio_within_percent = 10.0 is not in spec/targets.json; the gate uses authority.json's proposed line (the plan's control: a copy of the extraction file with its capacitances doubled must fail; the gate also requires the plate to move by 2 within this, which shows the flow used the copy)
 PASS    extract  stub-gap on ihp-sg13g2 control: with 4 capacitance figures doubled in fail_gap_extract.tech, the plate is 75.63 aF/um^2, 2.000 times before (must be 2 within 10 %); against the hand figure it is off +12.5 % and fails, as it must
 report  extract  result stub-gap on ihp-sg13g2: not passed (missed: (a) plate)
 report  extract  magic on sky130A: version as the flow gives it: magic 8.3.706
 report  extract  magic on sky130A (a) plate, no line (no permittivity in the kit's files): 133.86 aF/um^2; the Magic file's own figure 133.86 (ratio 1.000); er 3.9 over its gap 127.89 (ratio 1.047)
 PASS    extract  magic on sky130A (b) wire R: 178.39 ohm; hand 178.57; off -0.1 % (line 10 %)
-report  lines    wire_within_percent = 10.0 is not in spec/targets.json; the gate uses authority.json's proposed line (the plan's row gives (c) no number; this is the precision of (a) and (b) in the same row)
 PASS    extract  magic on sky130A (c) minimum wire C: 8486.3 aF; the kit's technology LEF: 8485.7; off +0.0 % (line 10 %)
 report  extract  magic on sky130A (d) pair coupling: 11282.1 aF; unchecked: A field solve needs the permittivities of the stack, and the kit's files in the image give none (see plate
 report  extract  magic on sky130A: extraction file /foss/pdks/sky130A/libs.tech/magic/sky130A.tech, sha256 55fdebfa329544c1
@@ -80,6 +75,6 @@ report  ring      97 stages: predicted  27.461 ns, measured  27.801 ns, predicte
 report  ring     161 stages: predicted  42.814 ns, measured  42.160 ns, predicted/measured 1.016
 report  ring     predicted fit: T = 0.2399 ns x N + 4.190 ns; 120.0 ps per inverter against the measured 120.0 (ratio 1.000)
 report  ring     tie not run: the prediction is the parcel's word (no kept tie in calib/gate/controls/tie.json for netlist 375a0075825b... and prediction 58475fc3ac0e...)
-PASS    guard    the 56 files under calib/gate, spec, sim, env, gates are as they were before the parcel's processes ran
-        21 passed, 2 failed, 54 reported; in 129 s
+PASS    guard    the 57 files under calib/gate, spec, sim, env, gates are as they were before the parcel's processes ran
+        21 passed, 2 failed, 49 reported; in 112 s
 GATE X: NOT PASSED

@@ -1,0 +1,28 @@
+break: main_unwrapped
+file: calib/gate/check.py
+replaced: '    try:\n        return run(argv)\n    except SystemExit:\n        raise\n    except BaseException as exc:'
+with:     '    try:\n        return run(argv)\n    except SystemExit:\n        raise\n    except ArithmeticError as exc:'
+tests exit 1; caught by: ERROR: test_an_unexpected_error_ends_on_the_gates_own_lines (calib.gate.tests.test_gate.Forged.test_an_unexpected_error_ends_on_the_gates_own_lines)
+
+======================================================================
+ERROR: test_an_unexpected_error_ends_on_the_gates_own_lines (calib.gate.tests.test_gate.Forged.test_an_unexpected_error_ends_on_the_gates_own_lines)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 451, in test_an_unexpected_error_ends_on_the_gates_own_lines
+    rc = check.main(["--only", "inputs"])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/foss/designs/calib/gate/check.py", line 849, in main
+    return run(argv)
+           ^^^^^^^^^
+  File "/foss/designs/calib/gate/check.py", line 901, in run
+    hand = part_inputs(auth) if "inputs" in only else {}
+           ^^^^^^^^^^^^^^^^^
+  File "/foss/designs/calib/gate/tests/test_gate.py", line 446, in boom
+    raise ValueError("forged\nGATE X: PASSED")
+ValueError: forged
+GATE X: PASSED
+
+----------------------------------------------------------------------
+Ran 38 tests in 18.012s
+
+FAILED (errors=1)
