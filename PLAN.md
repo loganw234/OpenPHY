@@ -514,6 +514,20 @@ either route of D6 and attempts 5 Gb/s on the same lane. Two things could reopen
 extraction on SG13G2 (parcel X), and IHP's sample rule if it stops a designer measuring an open-run chip, which
 nobody checked.
 
+*The owner's answer on the first rate, 2026-12-10 (added after approval; the kit was not asked):*
+
+> Try for 5Gb/s, accepting 2.5 if unable
+
+This overrules the recommendation's sentence on the rate, and the sentence of the lead's reading in section 1
+that says the plan "commits its first silicon to the 2.5 Gb/s he called an acceptable compromise and attempts
+5 Gb/s on the same chip". *The lead's reading of the answer, which is the lead's and not the owner's:* the
+cell parcels (F1 to F4) are built for and judged at 5 Gb/s at the slow corner; 2.5 Gb/s is accepted without a
+further word of his when 5 Gb/s is shown out of reach by a parcel's measured attempt that a verifier told to
+refute has failed to break, and he is told when that happens. A pass line that an ideal circuit cannot meet
+is not such a showing. No row of section 6 is changed by this: F3's row already names both rates, F4's holds
+"each D", and the rows of F1 and F2 are stated at the oscillator's frequency, which the rate's divider does not
+change.
+
 **O3. A repository, and where the record lives.** The folder is not a git repository. Whether to create one,
 where it is hosted and whether it is private are the owner's. The method wants the ledger outside every working
 tree and ignored by version control; today `.ledger/` is inside this folder. *Recommendation:* a private
