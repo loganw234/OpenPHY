@@ -1,0 +1,65 @@
+{
+  "about": "The lane's digital face and the analog services it gives an adapter (PLAN D1 to D3). This file owns the word widths and the list of services; docs/interface.md describes them in words and must agree with it. A timing of null means the figure has not been set yet; whoever sets it changes this file by a seam commit.",
+  "word_widths_bits": [10, 20, 40],
+  "directions": ["transmit", "receive"],
+  "adapter_owns": ["encoding", "elastic buffer", "loopback", "scrambling", "link training"],
+  "services": [
+    {
+      "id": "receiver_detect",
+      "what": "Tell the adapter whether a far-end receiver is attached, by stepping the transmit common mode and timing the response.",
+      "plan": "D2",
+      "pipe_signal": "TxDetectRx",
+      "figures": [
+        {"name": "common-mode step", "value": "at most 600 mV", "standing": "confirmed", "source": "FINDINGS table 2.3"},
+        {"name": "high-impedance termination and timer", "value": "5 kilohm and up to 120 ns in one FPGA family", "standing": "confirmed", "source": "FINDINGS 29"}
+      ],
+      "timing": null
+    },
+    {
+      "id": "signal_detect",
+      "what": "Report whether the receive pair carries a signal, against a window the adapter sets.",
+      "plan": "D2",
+      "pipe_signal": null,
+      "figures": [
+        {"name": "PCI Express idle-detect threshold", "value": "65 to 175 mV", "standing": "confirmed", "source": "FINDINGS table 2.3"},
+        {"name": "SATA out-of-band threshold", "value": "50 to 200 mV at 1.5 Gb/s; 75 to 200 mV above", "standing": "confirmed, one source", "source": "FINDINGS table 2.3"},
+        {"name": "USB low-frequency signalling detect", "value": "100 to 300 mV", "standing": "confirmed", "source": "FINDINGS table 2.3"},
+        {"name": "a loss-of-signal detector's answer time", "value": "8 to 10 ns", "standing": "confirmed", "source": "FINDINGS 29"}
+      ],
+      "timing": null
+    },
+    {
+      "id": "transmit_idle",
+      "what": "Put the transmit pair into electrical idle and bring it back, fast enough for out-of-band bursts.",
+      "plan": "D2",
+      "pipe_signal": null,
+      "figures": [
+        {"name": "SATA out-of-band burst", "value": "106.7 ns", "standing": "confirmed", "source": "FINDINGS table 2.3"}
+      ],
+      "timing": null
+    },
+    {
+      "id": "transmit_level",
+      "what": "Set transmit swing and de-emphasis at run time.",
+      "plan": "D2",
+      "pipe_signal": "the 18-bit transmit coefficient word (FINDINGS 10)",
+      "figures": [
+        {"name": "PCI Express and USB swing", "value": "0.8 to 1.2 V differential peak to peak", "standing": "confirmed", "source": "FINDINGS table 2.3"},
+        {"name": "PCI Express 2.5 GT/s de-emphasis", "value": "3.0 / 3.5 / 4.0 dB", "standing": "confirmed", "source": "FINDINGS table 2.3"},
+        {"name": "DisplayPort drive levels", "value": "400 / 600 / 800 / 1200 mV by 0 / 3.5 / 6 / 9.5 dB", "standing": "confirmed", "source": "FINDINGS table 2.3"},
+        {"name": "PHY answer time to a coefficient change, in PIPE", "value": "at most 128 ns", "standing": "confirmed", "source": "FINDINGS 10"}
+      ],
+      "timing": null
+    },
+    {
+      "id": "termination_calibration",
+      "what": "Set the output and input impedance by calibration against a reference.",
+      "plan": "D2",
+      "pipe_signal": null,
+      "figures": [
+        {"name": "how drivers read set their impedance", "value": "by trimming or calibration, usually against an off-chip precision resistor", "standing": "confirmed", "source": "FINDINGS 26"}
+      ],
+      "timing": null
+    }
+  ]
+}

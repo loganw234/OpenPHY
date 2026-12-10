@@ -1,0 +1,45 @@
+{
+  "about": "What parcel M's gate holds the model to. The paper is J. L. Sonntag and J. Stonick, 'A Digital Clock and Data Recovery Architecture for Multi-Gigabit/s Binary Links', IEEE JSSC vol. 41 no. 8, August 2006. Nothing here is a figure of OpenPHY's own design.",
+  "paper_loop": {
+    "source": "the paper's Table II and its section III-D; read by the lead and checked in the plan's review (PLAN [C 12])",
+    "ui_ps": 200.0,
+    "config": {
+      "word_ui": 8,
+      "latency_words": 18,
+      "dpc_steps_per_ui": 512,
+      "phase_gain": 0.125,
+      "freq_limit_steps_per_word": 3.98,
+      "max_steps_per_update": null,
+      "detector": {"kind": "bang-bang"},
+      "decimation": {"kind": "vote", "group_ui": 4},
+      "random_jitter_ui_rms": 0.0375,
+      "transition_density": 0.5
+    },
+    "notes": [
+      "The jitter is the paper's 7.5 ps in a 200 ps bit time, taken as Gaussian, as the paper takes it.",
+      "The decimation is the paper's: two votes across four phase errors each, added. The paper gives the voting gain as 54 percent of a boxcar's; two votes of four give 54.7 percent by exact count (the lead's arithmetic).",
+      "A transition density of one half is the lead's reading of the paper's phase detector gain of 10.6 per UI, which is what 7.5 ps gives at that density.",
+      "The frequency register's limit of 3.98 steps a word is the paper's own figure, and gives its 972 ppm."
+    ],
+    "linear": {
+      "detector": {"kind": "linear", "gain_per_ui": 10.6},
+      "decimation": {"kind": "gain", "gain": 4.32},
+      "loop_gain_per_word": 0.0894375,
+      "note": "10.6 x 4.32 / 512, the paper's linear model."
+    },
+    "settings": [
+      {"name": "frug=2^-12", "freq_gain": 0.000244140625, "peaking_db": 1.1, "bandwidth_mhz": 1.6},
+      {"name": "frug=2^-11", "freq_gain": 0.00048828125,  "peaking_db": 2.0, "bandwidth_mhz": 1.8},
+      {"name": "frug=2^-10", "freq_gain": 0.0009765625,   "peaking_db": 3.6, "bandwidth_mhz": 2.1}
+    ],
+    "pairs_standing": "The paper's calculated figures (its Fig. 12 and the text under it). The lead's closed form gives 1.08 / 1.97 / 3.56 dB and 1.65 / 1.85 / 2.21 MHz (PLAN [C 12])."
+  },
+  "jitter_tolerance": {
+    "figure": "the paper's Fig. 17, measured, at a bit error ratio the paper gives as about 1e-10",
+    "bit_error_ratio": 1e-10,
+    "readings": ["fig17_lead.json", "fig17_reader2.json"],
+    "readings_standing": "Read from the page image twice, independently: by the lead and by a second reader (a Sonnet agent given the page and nothing of the lead's). The largest ratio between the two is 1.033, on a marker neither could see; on every visible marker they agree within 1 percent.",
+    "gated": "only points above the paper's calculated bandwidth for that setting",
+    "below_bandwidth": "reported, with no pass line. The paper says its linear model disagrees with the measurement there."
+  }
+}

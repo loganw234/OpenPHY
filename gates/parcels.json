@@ -1,0 +1,45 @@
+{
+  "about": "The registry of parcels (PLAN section 6). gates/run walks this file and the tree and fails by name in both directions. A parcel is 'registered' once its gate exists; before that its directories are only reserved, so that no two parcels can claim the same place. The gate under each parcel's first directory is the lead's file: its hash is held here, and a change to a gate without a change here is a failure. A registered parcel gains \"merged\": true when the lead merges its work; from then on a rate with no test vector or a kit with no profile that was due with it is a failure.",
+  "lead_directories": ["spec/", "env/", "sim/", "gates/", "docs/", "tests/", "research/"],
+  "registered": [
+    {
+      "id": "M",
+      "name": "Loop and link model",
+      "directories": ["model/"],
+      "gate": "model/gate",
+      "gate_sha256": "d22ea2fa04a640c96eedd702b4a85d09b956210dadd10294f5a8db2a1a2cfe44",
+      "work": "model/loop.py",
+      "command": ["model/gate/check.py"],
+      "controls": [
+        {"name": "failing stub: doubled latency", "command": ["model/gate/check.py", "--model", "model/gate/stubs/fail_latency.py", "--setting", "model/gate/stubs/pass_setting.json"], "must": "fail"},
+        {"name": "passing stub", "command": ["model/gate/check.py", "--model", "model/gate/stubs/pass_loop.py", "--setting", "model/gate/stubs/pass_setting.json"], "must": "pass"}
+      ],
+      "entered": "P0a"
+    }
+  ],
+  "reserved": [
+    {"id": "A",  "name": "Process profile",        "directories": ["tools/profile/", "profiles/"], "enters": "P0b"},
+    {"id": "D",  "name": "Adapter skeleton",       "directories": ["rtl/", "tb/"],                 "enters": "P0b"},
+    {"id": "X",  "name": "Extraction and one ring", "directories": ["calib/"],                      "enters": "P0b"},
+    {"id": "F1", "name": "Ring",                   "directories": ["cells/ring/"],                 "enters": "P0b"},
+    {"id": "F2", "name": "Sampler",                "directories": ["cells/sampler/"],              "enters": "P0b"},
+    {"id": "F3", "name": "Output stage",           "directories": ["cells/txstage/"],              "enters": "P0b"},
+    {"id": "F4", "name": "Rotator and dividers",   "directories": ["cells/rotator/"],              "enters": "P0b"},
+    {"id": "L",  "name": "Layout route",           "directories": ["layout/"],                     "enters": "second wave"},
+    {"id": "C",  "name": "Planner",                "directories": ["tools/planner/"],              "enters": "second wave"}
+  ],
+  "rate_vectors": {
+    "about": "Each rate in spec/rates.json must have a test vector. An entry is a path, or the parcel whose brief says where it lives. A rate with neither is a failure; a path that does not exist is a failure.",
+    "1g25":  {"due_with": "D"},
+    "1g5":   {"due_with": "D"},
+    "1g62":  {"due_with": "D"},
+    "2g5":   {"due_with": "D"},
+    "2g7":   {"due_with": "D"},
+    "3g0":   {"due_with": "D"},
+    "3g125": {"due_with": "D"},
+    "5g0":   {"due_with": "D"},
+    "5g4":   {"due_with": "D"},
+    "6g0":   {"due_with": "D"}
+  },
+  "kit_profiles": {"due_with": "A"}
+}

@@ -1,0 +1,374 @@
+{
+ "calibration": {
+  "x_px_at_100kHz": 290.5,
+  "x_px_at_1000kHz": 1396.5,
+  "y_px_at_1UI": 822.5,
+  "y_px_per_decade": 727.5,
+  "image": "page 7 at 600 dpi, crop origin (2540, 2260)",
+  "how_confirmed": "minor grid lines at 2..9 x 100 kHz and at 2000 and 3000 kHz fall within 1 px of the log scale; horizontal grid lines 0.2..0.9 and 2..8 give 726 to 729 px per decade"
+ },
+ "curves": {
+  "frug=2^-10": {
+   "marker": "open square",
+   "points": [
+    {
+     "f_khz": 109.6,
+     "jtol_ui_pp": 6.2499,
+     "x_px": 334.5,
+     "y_px": 243.5,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 169.1,
+     "jtol_ui_pp": 4.0832,
+     "x_px": 542.8,
+     "y_px": 378.0,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 251.0,
+     "jtol_ui_pp": 2.7343,
+     "x_px": 732.5,
+     "y_px": 504.7,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 409.4,
+     "jtol_ui_pp": 1.4223,
+     "x_px": 967.5,
+     "y_px": 711.2,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 556.2,
+     "jtol_ui_pp": 0.8205,
+     "x_px": 1114.7,
+     "y_px": 885.0,
+     "plus_minus_px": 3,
+     "plus_minus_percent": 1.0,
+     "unclear": false,
+     "note": "partly under the other two markers"
+    },
+    {
+     "f_khz": 708.2,
+     "jtol_ui_pp": 0.5507,
+     "x_px": 1230.8,
+     "y_px": 1011.0,
+     "plus_minus_px": 3,
+     "plus_minus_percent": 1.0,
+     "unclear": false,
+     "note": "partly under the other two markers"
+    },
+    {
+     "f_khz": 864.9,
+     "jtol_ui_pp": 0.4504,
+     "x_px": 1326.8,
+     "y_px": 1074.5,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 972.3,
+     "jtol_ui_pp": 0.3999,
+     "x_px": 1383.0,
+     "y_px": 1112.1,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 1297.2,
+     "jtol_ui_pp": 0.3649,
+     "x_px": 1521.5,
+     "y_px": 1141.0,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 1945.6,
+     "jtol_ui_pp": 0.4245,
+     "x_px": 1716.2,
+     "y_px": 1093.2,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 2592.1,
+     "jtol_ui_pp": 0.4506,
+     "x_px": 1854.0,
+     "y_px": 1074.4,
+     "plus_minus_px": 4,
+     "plus_minus_percent": 1.3,
+     "unclear": false,
+     "note": "top half under the circle"
+    }
+   ]
+  },
+  "frug=2^-11": {
+   "marker": "open circle",
+   "points": [
+    {
+     "f_khz": 109.4,
+     "jtol_ui_pp": 5.6123,
+     "x_px": 333.5,
+     "y_px": 277.5,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 169.2,
+     "jtol_ui_pp": 3.3791,
+     "x_px": 543.0,
+     "y_px": 437.8,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 251.1,
+     "jtol_ui_pp": 2.149,
+     "x_px": 732.8,
+     "y_px": 580.8,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 409.6,
+     "jtol_ui_pp": 1.0463,
+     "x_px": 967.8,
+     "y_px": 808.2,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 555.9,
+     "jtol_ui_pp": 0.7533,
+     "x_px": 1114.5,
+     "y_px": 912.0,
+     "plus_minus_px": 10,
+     "plus_minus_percent": 3.2,
+     "unclear": true,
+     "note": "UNCLEAR: hidden between the square and the cross"
+    },
+    {
+     "f_khz": 707.1,
+     "jtol_ui_pp": 0.583,
+     "x_px": 1230.0,
+     "y_px": 993.0,
+     "plus_minus_px": 4,
+     "plus_minus_percent": 1.3,
+     "unclear": false,
+     "note": "mostly hidden; placed from two slivers of its interior"
+    },
+    {
+     "f_khz": 864.4,
+     "jtol_ui_pp": 0.5051,
+     "x_px": 1326.5,
+     "y_px": 1038.3,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 972.1,
+     "jtol_ui_pp": 0.48,
+     "x_px": 1382.9,
+     "y_px": 1054.4,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 1295.9,
+     "jtol_ui_pp": 0.4749,
+     "x_px": 1521.0,
+     "y_px": 1057.8,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 1944.8,
+     "jtol_ui_pp": 0.4895,
+     "x_px": 1716.0,
+     "y_px": 1048.2,
+     "plus_minus_px": 3,
+     "plus_minus_percent": 1.0,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 2593.7,
+     "jtol_ui_pp": 0.4844,
+     "x_px": 1854.3,
+     "y_px": 1051.5,
+     "plus_minus_px": 3,
+     "plus_minus_percent": 1.0,
+     "unclear": false,
+     "note": ""
+    }
+   ]
+  },
+  "frug=2^-12": {
+   "marker": "cross",
+   "points": [
+    {
+     "f_khz": 109.5,
+     "jtol_ui_pp": 4.7381,
+     "x_px": 334.3,
+     "y_px": 331.0,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 169.3,
+     "jtol_ui_pp": 2.5698,
+     "x_px": 543.3,
+     "y_px": 524.3,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 251.1,
+     "jtol_ui_pp": 1.5864,
+     "x_px": 732.7,
+     "y_px": 676.7,
+     "plus_minus_px": 2,
+     "plus_minus_percent": 0.6,
+     "unclear": false,
+     "note": ""
+    },
+    {
+     "f_khz": 409.2,
+     "jtol_ui_pp": 0.9313,
+     "x_px": 967.3,
+     "y_px": 845.0,
+     "plus_minus_px": 4,
+     "plus_minus_percent": 1.3,
+     "unclear": false,
+     "note": "upper arms under the circle"
+    },
+    {
+     "f_khz": 555.7,
+     "jtol_ui_pp": 0.7132,
+     "x_px": 1114.3,
+     "y_px": 929.3,
+     "plus_minus_px": 4,
+     "plus_minus_percent": 1.3,
+     "unclear": false,
+     "note": "only the lower arms show"
+    },
+    {
+     "f_khz": 708.5,
+     "jtol_ui_pp": 0.6256,
+     "x_px": 1231.0,
+     "y_px": 970.7,
+     "plus_minus_px": 4,
+     "plus_minus_percent": 1.3,
+     "unclear": false,
+     "note": "only the upper arms show"
+    },
+    {
+     "f_khz": 863.5,
+     "jtol_ui_pp": 0.5512,
+     "x_px": 1326.0,
+     "y_px": 1010.7,
+     "plus_minus_px": 4,
+     "plus_minus_percent": 1.3,
+     "unclear": false,
+     "note": "only the upper arms show"
+    },
+    {
+     "f_khz": 971.7,
+     "jtol_ui_pp": 0.5213,
+     "x_px": 1382.7,
+     "y_px": 1028.3,
+     "plus_minus_px": 4,
+     "plus_minus_percent": 1.3,
+     "unclear": false,
+     "note": "only the upper arms show"
+    },
+    {
+     "f_khz": 1295.9,
+     "jtol_ui_pp": 0.4753,
+     "x_px": 1521.0,
+     "y_px": 1057.5,
+     "plus_minus_px": 5,
+     "plus_minus_percent": 1.6,
+     "unclear": true,
+     "note": "UNCLEAR: inside the circle, which it fills"
+    },
+    {
+     "f_khz": 1944.8,
+     "jtol_ui_pp": 0.4867,
+     "x_px": 1716.0,
+     "y_px": 1050.0,
+     "plus_minus_px": 10,
+     "plus_minus_percent": 3.2,
+     "unclear": true,
+     "note": "UNCLEAR: not visible; inside the merged band of the two curves"
+    },
+    {
+     "f_khz": 2597.5,
+     "jtol_ui_pp": 0.4776,
+     "x_px": 1855.0,
+     "y_px": 1056.0,
+     "plus_minus_px": 8,
+     "plus_minus_percent": 2.6,
+     "unclear": true,
+     "note": "UNCLEAR: not visible; under the circle and the square"
+    }
+   ]
+  }
+ },
+ "thick_line": {
+  "points": [
+   {
+    "f_khz": 139.4,
+    "jtol_ui_pp": 2.1476
+   },
+   {
+    "f_khz": 2316.5,
+    "jtol_ui_pp": 0.1294
+   }
+  ],
+  "product_khz_ui": [
+   299.2,
+   300.0
+  ],
+  "note": "a straight line of slope -1 on the log-log axes, read as the vertical centre of the line at each column; it runs into the bottom of the frame near 3 MHz"
+ }
+}

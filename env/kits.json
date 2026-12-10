@@ -1,0 +1,13 @@
+{
+  "about": "The one list of kits. P0a writes the list; P0b fills in the image and each kit file's path and hash. A kit here with no profile is a failure of gates/run once parcel A's work is merged.",
+  "image": {
+    "name": null,
+    "digest": null,
+    "filled_in": "P0b"
+  },
+  "kits": [
+    {"id": "ihp-sg13g2", "role": "first kit for cells (PLAN O2, the lead's recommendation)", "profile": "profiles/ihp-sg13g2.json", "files": []},
+    {"id": "sky130A",    "role": "second kit, profiles and sized schematics",              "profile": "profiles/sky130A.json",    "files": []},
+    {"id": "gf180mcuD",  "role": "profile only; the ring of parcel X",                      "profile": "profiles/gf180mcuD.json",  "files": []}
+  ]
+}

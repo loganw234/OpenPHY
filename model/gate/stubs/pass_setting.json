@@ -1,0 +1,13 @@
+{
+  "about": "The setting the passing stub is run with in check (3): a loop for 5 Gb/s with the rotator of spec/targets.json. It is the lead's, found by a short search, and it is not a design. Parcel M writes its own at model/setting.json.",
+  "word_ui": 20,
+  "update_ui": 4,
+  "latency_words": 3,
+  "dpc_steps_per_ui": 64,
+  "phase_gain": 0.03,
+  "freq_gain": 0.0015,
+  "freq_limit_steps_per_word": null,
+  "max_steps_per_update": null,
+  "detector": {"kind": "bang-bang"},
+  "decimation": {"kind": "boxcar"}
+}

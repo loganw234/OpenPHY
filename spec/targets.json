@@ -1,0 +1,724 @@
+{
+  "about": "Written by spec/budget.py. Do not edit: change the script and run it. Every pass line in round 1 is here.",
+  "allotments": {
+    "clock_random_ui_rms": 0.008,
+    "loop_dither_ui_pp": 0.02,
+    "note": "Every figure here is the lead's proposal. None is measured. Parcels M, F1, F2, F3 and F4 each report what they reach against their line, and a change here is a seam commit.",
+    "phase_spacing_ring_ui_pp": 0.03,
+    "phase_spacing_rotator_ui_pp": 0.02,
+    "rotator_nonlinearity_turn_pp": 0.0075,
+    "sampler_metastability_share_of_ber": 0.1,
+    "sampler_random_ui_rms": 0.006,
+    "sampler_smallest_input_mv_pp": 50.0,
+    "sampler_window_ui_pp": 0.04,
+    "standing": "allotted",
+    "tracking_ui_peak": 0.04,
+    "tx_bounded_ui_pp": 0.1,
+    "tx_duty_cycle_ui_pp": 0.02,
+    "tx_eye_height_keep": 0.9,
+    "tx_random_ui_rms": 0.01
+  },
+  "assumed": {
+    "bond_inductance_nh": {
+      "value": 1.0,
+      "why": "PLAN D16."
+    },
+    "channel_loss_db_at_half_rate": {
+      "range": [
+        0.0,
+        6.0
+      ],
+      "why": "Round 1 builds no equaliser. 6 dB is the low end of the equaliser range read once (FINDINGS 28). Round 3 sets the figure the lane is built for (PLAN section 4)."
+    },
+    "ideal_phase_source": {
+      "edge_time_of_period": 0.1,
+      "frequencies_ghz": [
+        0.625,
+        1.25,
+        1.62
+      ],
+      "phases": 8,
+      "spacing_deg": 45.0,
+      "why": "F4's input until F1's ring exists: exact spacing, edges of a tenth of the period."
+    },
+    "incoming_where_unread_ui": {
+      "value": 0.52,
+      "why": "No receiver jitter figure was read for PCI Express, DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read."
+    },
+    "interpolator_load_in_ring_stage_inputs": {
+      "range": [
+        0.5,
+        1.0
+      ],
+      "why": "One interpolator's input on one ring phase, in units of one ring stage's own input capacitance. F1 must pass with four interpolators at the top of the range and reports the bottom. F4's real cell replaces this at the seam test (PLAN section 6, Order 4)."
+    },
+    "protection_capacitance_pf": {
+      "value": 0.25,
+      "why": "PLAN D16. IHP's bond-pad model is empty (FINDINGS 35). About twice the 0.13 pF of the one design read that reached 6.25 Gb/s without an inductor."
+    },
+    "termination_ohm": {
+      "value": 50.0,
+      "why": "Each side; 100 ohm differential."
+    }
+  },
+  "channel": {
+    "range": [
+      0.0,
+      6.0
+    ],
+    "standing": "assumed",
+    "why": "Round 1 builds no equaliser. 6 dB is the low end of the equaliser range read once (FINDINGS 28). Round 3 sets the figure the lane is built for (PLAN section 4)."
+  },
+  "frame": {
+    "band_ghz": [
+      1.25,
+      1.62
+    ],
+    "bit_error_ratio": 1e-12,
+    "dividers": [
+      1,
+      2,
+      4
+    ],
+    "n_interleave": 4,
+    "q": 7.0345,
+    "rotator_bits": 8
+  },
+  "margin_d13": {
+    "about": "PLAN D13. One SG13G2 chip. A frequency a design needs must be shown this much higher in simulation at the slow corner.",
+    "extraction_over_schematic": 0.8432,
+    "factor_on_extracted_layout": 1.2943,
+    "factor_on_schematic": 1.535,
+    "lines_ghz": {
+      "0.625": {
+        "extracted": 0.809,
+        "schematic": 0.959
+      },
+      "1.25": {
+        "extracted": 1.618,
+        "schematic": 1.919
+      },
+      "1.62": {
+        "extracted": 2.097,
+        "schematic": 2.487
+      }
+    },
+    "silicon_over_slow_extraction": 0.7726,
+    "standing": "computed from one reading of one chip (FINDINGS 38)"
+  },
+  "pad_model": {
+    "about": "PLAN D16. F3 must pass at the top of the capacitance range and reports the bottom.",
+    "bond_inductance_nh": {
+      "standing": "assumed",
+      "value": 1.0,
+      "why": "PLAN D16."
+    },
+    "pad_capacitance_pf": {
+      "range": [
+        0.234,
+        0.766
+      ],
+      "source": "FINDINGS 4.2: IHP input pad and IHP analog pad",
+      "standing": "confirmed"
+    },
+    "pole_with_25_ohm_ghz": [
+      6.27,
+      13.15
+    ],
+    "protection_capacitance_pf": {
+      "standing": "assumed",
+      "value": 0.25,
+      "why": "PLAN D16. IHP's bond-pad model is empty (FINDINGS 35). About twice the 0.13 pF of the one design read that reached 6.25 Gb/s without an inductor."
+    },
+    "termination_ohm": {
+      "standing": "assumed",
+      "value": 50.0,
+      "why": "Each side; 100 ohm differential."
+    },
+    "total_capacitance_pf": [
+      0.484,
+      1.016
+    ]
+  },
+  "pass_lines": {
+    "A": {
+      "lookup_within_percent": 0.1,
+      "spice_within_percent": 15.0
+    },
+    "D": {
+      "codes": 268,
+      "disparities": 2
+    },
+    "F1": {
+      "covers_band_at_fast_corner_ghz": [
+        1.25,
+        1.62
+      ],
+      "interpolators_per_phase": 4,
+      "phase_spacing_ps_pp": 6.0,
+      "phase_spacing_ui_pp_at_5g": 0.03,
+      "reported_lines_ghz": {
+        "0.625": 0.959,
+        "1.62": 2.487
+      },
+      "schematic_line_ghz": 1.919
+    },
+    "F2": {
+      "about": "F2's lines.",
+      "input_passes_ghz": 3.0,
+      "metastability_error_ratio": 1e-13,
+      "offset_note": "The trim range is the one read (FINDINGS 27). That three sigma of the spread must lie inside it is the lead's reading of 'inside the trim range'.",
+      "offset_three_sigma_inside_mv": 45.0,
+      "resolve_note": "half a lane clock period at 1.5 GHz",
+      "resolve_within_ps": 333.3,
+      "smallest_input_mv_pp": 50.0
+    },
+    "F3": {
+      "about": "F3's lines. Height is the de-emphasised level at the smallest swing read, times what the pad network may keep.",
+      "applied_duty_cycle_ui_pp": 0.02,
+      "applied_phase_spacing_ui_pp": 0.05,
+      "deemphasis_db": [
+        3.5,
+        6.0
+      ],
+      "eye_height_min_mv": {
+        "3.5 dB": 481.2,
+        "6.0 dB": 360.9
+      },
+      "eye_width_at_ber_ui": 0.7593,
+      "eye_width_min_ui_simulated": 0.9,
+      "eye_width_note": "A simulation shows only the bounded part, so the line a simulated eye is held to is 1 UI less the bounded allotment, with the phase-spacing and duty-cycle errors below applied. The width at the claim's bit error ratio takes the random allotment off as well; it is computed, not simulated.",
+      "rates_gbps": [
+        2.5,
+        5.0
+      ],
+      "swing_min_v_reported_against": 0.8,
+      "transmit_clock_note": "PCI Express at 5 GT/s limits low-frequency jitter to 3.0 ps RMS (read once, FINDINGS 2.4). The allotment is inside it.",
+      "transmit_clock_random_ps_rms_at_5g": 2.0
+    },
+    "F4": {
+      "band_ghz": [
+        1.25,
+        1.62
+      ],
+      "dividers": [
+        1,
+        2,
+        4
+      ],
+      "nonlinearity_turn_pp": 0.0075,
+      "phase_spacing_ui_pp": 0.02,
+      "rotator_bits": 8,
+      "runt_pulses": 0,
+      "steps": "monotonic"
+    },
+    "M": {
+      "control_step_per_word": {
+        "limit_ppm": 781.2,
+        "must_hold_ppm": 500.0,
+        "must_lose_ppm": 5000.0,
+        "step_ui": 0.015625,
+        "word_ui": 20
+      },
+      "integral_path_saturates_ppm": 971.7,
+      "integral_path_within_percent": 1.0,
+      "jitter_tolerance_within_factor": 2.0,
+      "loop_dither_ui_pp": 0.02,
+      "ramp_error_within_percent": 10.0,
+      "tracking_error_ui_peak": 0.04,
+      "transfer_bandwidth_within_percent": 15.0,
+      "transfer_peaking_within_db": 0.3
+    },
+    "X": {
+      "plate_within_percent": 10.0,
+      "resistance_within_percent": 10.0,
+      "sg13g2_metal2_over_metal1_af_um2": 67.2,
+      "wire_against": "the kit's technology LEF"
+    }
+  },
+  "rates": {
+    "1g25": {
+      "divider": 4,
+      "in_ps": {
+        "clock_random_rms": 6.4,
+        "phase_spacing_ring_pp": 24.0,
+        "phase_spacing_rotator_pp": 16.0,
+        "sampler_random_rms": 4.8,
+        "sampler_window_pp": 32.0,
+        "tracking_peak": 32.0
+      },
+      "incoming": {
+        "bounded_ui": 0.52,
+        "random_ui_rms": 0.0,
+        "source": "No receiver jitter figure was read for PCI Express, DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read.",
+        "standing": "assumed"
+      },
+      "left_ui": 0.1379,
+      "line_rate_gbps": 1.25,
+      "protocols": [
+        "1000BASE-X"
+      ],
+      "random_total_ui_at_ber": 0.1407,
+      "receiver": {
+        "bounded_total_ui": 0.2014,
+        "loop_dither_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.05,
+        "random_ui_rms": 0.01,
+        "rotator_nonlinearity_ui_pp": 0.0075,
+        "rotator_step_ui": 0.00391,
+        "sampler_window_ui_pp": 0.04,
+        "tracking_ui_pp": 0.08
+      },
+      "ui_ps": 800.0,
+      "used_ui": 0.8621
+    },
+    "1g5": {
+      "divider": 4,
+      "in_ps": {
+        "clock_random_rms": 5.33,
+        "phase_spacing_ring_pp": 20.0,
+        "phase_spacing_rotator_pp": 13.33,
+        "sampler_random_rms": 4.0,
+        "sampler_window_pp": 26.67,
+        "tracking_peak": 26.67
+      },
+      "incoming": {
+        "bounded_ui": 0.37,
+        "random_ui_rms": 0.0,
+        "source": "SATA total jitter (FINDINGS 2.4), taken whole as bounded",
+        "standing": "read once"
+      },
+      "left_ui": 0.2879,
+      "line_rate_gbps": 1.5,
+      "protocols": [
+        "SATA"
+      ],
+      "random_total_ui_at_ber": 0.1407,
+      "receiver": {
+        "bounded_total_ui": 0.2014,
+        "loop_dither_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.05,
+        "random_ui_rms": 0.01,
+        "rotator_nonlinearity_ui_pp": 0.0075,
+        "rotator_step_ui": 0.00391,
+        "sampler_window_ui_pp": 0.04,
+        "tracking_ui_pp": 0.08
+      },
+      "ui_ps": 666.667,
+      "used_ui": 0.7121
+    },
+    "1g62": {
+      "divider": 4,
+      "in_ps": {
+        "clock_random_rms": 4.94,
+        "phase_spacing_ring_pp": 18.52,
+        "phase_spacing_rotator_pp": 12.35,
+        "sampler_random_rms": 3.7,
+        "sampler_window_pp": 24.69,
+        "tracking_peak": 24.69
+      },
+      "incoming": {
+        "bounded_ui": 0.52,
+        "random_ui_rms": 0.0,
+        "source": "No receiver jitter figure was read for PCI Express, DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read.",
+        "standing": "assumed"
+      },
+      "left_ui": 0.1379,
+      "line_rate_gbps": 1.62,
+      "protocols": [
+        "DisplayPort"
+      ],
+      "random_total_ui_at_ber": 0.1407,
+      "receiver": {
+        "bounded_total_ui": 0.2014,
+        "loop_dither_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.05,
+        "random_ui_rms": 0.01,
+        "rotator_nonlinearity_ui_pp": 0.0075,
+        "rotator_step_ui": 0.00391,
+        "sampler_window_ui_pp": 0.04,
+        "tracking_ui_pp": 0.08
+      },
+      "ui_ps": 617.284,
+      "used_ui": 0.8621
+    },
+    "2g5": {
+      "divider": 2,
+      "in_ps": {
+        "clock_random_rms": 3.2,
+        "phase_spacing_ring_pp": 12.0,
+        "phase_spacing_rotator_pp": 8.0,
+        "sampler_random_rms": 2.4,
+        "sampler_window_pp": 16.0,
+        "tracking_peak": 16.0
+      },
+      "incoming": {
+        "bounded_ui": 0.52,
+        "random_ui_rms": 0.0,
+        "source": "No receiver jitter figure was read for PCI Express, DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read.",
+        "standing": "assumed"
+      },
+      "left_ui": 0.1265,
+      "line_rate_gbps": 2.5,
+      "protocols": [
+        "PCI Express"
+      ],
+      "random_total_ui_at_ber": 0.1407,
+      "receiver": {
+        "bounded_total_ui": 0.2128,
+        "loop_dither_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.05,
+        "random_ui_rms": 0.01,
+        "rotator_nonlinearity_ui_pp": 0.015,
+        "rotator_step_ui": 0.00781,
+        "sampler_window_ui_pp": 0.04,
+        "tracking_ui_pp": 0.08
+      },
+      "ui_ps": 400.0,
+      "used_ui": 0.8735
+    },
+    "2g7": {
+      "divider": 2,
+      "in_ps": {
+        "clock_random_rms": 2.96,
+        "phase_spacing_ring_pp": 11.11,
+        "phase_spacing_rotator_pp": 7.41,
+        "sampler_random_rms": 2.22,
+        "sampler_window_pp": 14.81,
+        "tracking_peak": 14.81
+      },
+      "incoming": {
+        "bounded_ui": 0.52,
+        "random_ui_rms": 0.0,
+        "source": "No receiver jitter figure was read for PCI Express, DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read.",
+        "standing": "assumed"
+      },
+      "left_ui": 0.1265,
+      "line_rate_gbps": 2.7,
+      "protocols": [
+        "DisplayPort"
+      ],
+      "random_total_ui_at_ber": 0.1407,
+      "receiver": {
+        "bounded_total_ui": 0.2128,
+        "loop_dither_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.05,
+        "random_ui_rms": 0.01,
+        "rotator_nonlinearity_ui_pp": 0.015,
+        "rotator_step_ui": 0.00781,
+        "sampler_window_ui_pp": 0.04,
+        "tracking_ui_pp": 0.08
+      },
+      "ui_ps": 370.37,
+      "used_ui": 0.8735
+    },
+    "3g0": {
+      "divider": 2,
+      "in_ps": {
+        "clock_random_rms": 2.67,
+        "phase_spacing_ring_pp": 10.0,
+        "phase_spacing_rotator_pp": 6.67,
+        "sampler_random_rms": 2.0,
+        "sampler_window_pp": 13.33,
+        "tracking_peak": 13.33
+      },
+      "incoming": {
+        "bounded_ui": 0.37,
+        "random_ui_rms": 0.0,
+        "source": "SATA total jitter (FINDINGS 2.4), taken whole as bounded",
+        "standing": "read once"
+      },
+      "left_ui": 0.2765,
+      "line_rate_gbps": 3.0,
+      "protocols": [
+        "SATA"
+      ],
+      "random_total_ui_at_ber": 0.1407,
+      "receiver": {
+        "bounded_total_ui": 0.2128,
+        "loop_dither_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.05,
+        "random_ui_rms": 0.01,
+        "rotator_nonlinearity_ui_pp": 0.015,
+        "rotator_step_ui": 0.00781,
+        "sampler_window_ui_pp": 0.04,
+        "tracking_ui_pp": 0.08
+      },
+      "ui_ps": 333.333,
+      "used_ui": 0.7235
+    },
+    "3g125": {
+      "divider": 2,
+      "in_ps": {
+        "clock_random_rms": 2.56,
+        "phase_spacing_ring_pp": 9.6,
+        "phase_spacing_rotator_pp": 6.4,
+        "sampler_random_rms": 1.92,
+        "sampler_window_pp": 12.8,
+        "tracking_peak": 12.8
+      },
+      "incoming": {
+        "bounded_ui": 0.35,
+        "random_ui_rms": 0.0,
+        "source": "XAUI (FINDINGS 2.4), taken whole as bounded",
+        "standing": "read once"
+      },
+      "left_ui": 0.2965,
+      "line_rate_gbps": 3.125,
+      "protocols": [
+        "XAUI"
+      ],
+      "random_total_ui_at_ber": 0.1407,
+      "receiver": {
+        "bounded_total_ui": 0.2128,
+        "loop_dither_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.05,
+        "random_ui_rms": 0.01,
+        "rotator_nonlinearity_ui_pp": 0.015,
+        "rotator_step_ui": 0.00781,
+        "sampler_window_ui_pp": 0.04,
+        "tracking_ui_pp": 0.08
+      },
+      "ui_ps": 320.0,
+      "used_ui": 0.7035
+    },
+    "5g0": {
+      "divider": 1,
+      "in_ps": {
+        "clock_random_rms": 1.6,
+        "phase_spacing_ring_pp": 6.0,
+        "phase_spacing_rotator_pp": 4.0,
+        "sampler_random_rms": 1.2,
+        "sampler_window_pp": 8.0,
+        "tracking_peak": 8.0
+      },
+      "incoming": {
+        "bounded_ui": 0.2,
+        "note": "Intersymbol interference from the test channel was not read; it must fit in left_ui. No receiver figure was read for PCI Express at this rate; USB's stands for both.",
+        "random_ui_rms": 0.0121,
+        "source": "USB receiver test (FINDINGS table 2.3); its random part is applied here at 1e-12, not the 1e-10 it was stated at",
+        "standing": "confirmed"
+      },
+      "left_ui": 0.3435,
+      "line_rate_gbps": 5.0,
+      "protocols": [
+        "PCI Express",
+        "USB"
+      ],
+      "random_total_ui_at_ber": 0.2208,
+      "receiver": {
+        "bounded_total_ui": 0.2356,
+        "loop_dither_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.05,
+        "random_ui_rms": 0.01,
+        "rotator_nonlinearity_ui_pp": 0.03,
+        "rotator_step_ui": 0.01562,
+        "sampler_window_ui_pp": 0.04,
+        "tracking_ui_pp": 0.08
+      },
+      "ui_ps": 200.0,
+      "used_ui": 0.6565
+    },
+    "5g4": {
+      "divider": 1,
+      "in_ps": {
+        "clock_random_rms": 1.48,
+        "phase_spacing_ring_pp": 5.56,
+        "phase_spacing_rotator_pp": 3.7,
+        "sampler_random_rms": 1.11,
+        "sampler_window_pp": 7.41,
+        "tracking_peak": 7.41
+      },
+      "incoming": {
+        "bounded_ui": 0.52,
+        "random_ui_rms": 0.0,
+        "source": "No receiver jitter figure was read for PCI Express, DisplayPort or 1000BASE-X. The largest figure read for any protocol (SATA at 6 Gb/s) stands in until a standard is read.",
+        "standing": "assumed"
+      },
+      "left_ui": 0.1037,
+      "line_rate_gbps": 5.4,
+      "protocols": [
+        "DisplayPort"
+      ],
+      "random_total_ui_at_ber": 0.1407,
+      "receiver": {
+        "bounded_total_ui": 0.2356,
+        "loop_dither_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.05,
+        "random_ui_rms": 0.01,
+        "rotator_nonlinearity_ui_pp": 0.03,
+        "rotator_step_ui": 0.01562,
+        "sampler_window_ui_pp": 0.04,
+        "tracking_ui_pp": 0.08
+      },
+      "ui_ps": 185.185,
+      "used_ui": 0.8963
+    },
+    "6g0": {
+      "divider": 1,
+      "in_ps": {
+        "clock_random_rms": 1.33,
+        "phase_spacing_ring_pp": 5.0,
+        "phase_spacing_rotator_pp": 3.33,
+        "sampler_random_rms": 1.0,
+        "sampler_window_pp": 6.67,
+        "tracking_peak": 6.67
+      },
+      "incoming": {
+        "bounded_ui": 0.52,
+        "random_ui_rms": 0.0,
+        "source": "SATA total jitter (FINDINGS 2.4), taken whole as bounded",
+        "standing": "read once"
+      },
+      "left_ui": 0.1037,
+      "line_rate_gbps": 6.0,
+      "protocols": [
+        "SATA"
+      ],
+      "random_total_ui_at_ber": 0.1407,
+      "receiver": {
+        "bounded_total_ui": 0.2356,
+        "loop_dither_ui_pp": 0.02,
+        "phase_spacing_ui_pp": 0.05,
+        "random_ui_rms": 0.01,
+        "rotator_nonlinearity_ui_pp": 0.03,
+        "rotator_step_ui": 0.01562,
+        "sampler_window_ui_pp": 0.04,
+        "tracking_ui_pp": 0.08
+      },
+      "ui_ps": 166.667,
+      "used_ui": 0.8963
+    }
+  },
+  "read": {
+    "deemphasis_db": {
+      "displayport": [
+        0.0,
+        3.5,
+        6.0,
+        9.5
+      ],
+      "pcie_2g5": [
+        3.0,
+        3.5,
+        4.0
+      ],
+      "pcie_5g0": [
+        6.0
+      ],
+      "source": "FINDINGS table 2.3 and 2.4",
+      "standing": "confirmed, except the 6 dB at 5 GT/s which was read once"
+    },
+    "displayport_levels_mv": {
+      "source": "FINDINGS table 2.3",
+      "standing": "confirmed",
+      "value": [
+        400,
+        600,
+        800,
+        1200
+      ]
+    },
+    "equaliser_peaking_db": {
+      "range": [
+        6.0,
+        12.0
+      ],
+      "source": "FINDINGS 28",
+      "standing": "read once"
+    },
+    "pad_capacitance_pf": {
+      "range": [
+        0.234,
+        0.766
+      ],
+      "source": "FINDINGS 4.2: IHP input pad and IHP analog pad",
+      "standing": "confirmed"
+    },
+    "pcie_5g_low_frequency_jitter_ps_rms": {
+      "source": "FINDINGS 2.4",
+      "standing": "read once",
+      "value": 3.0
+    },
+    "protection_that_reached_6g25_pf": {
+      "source": "FINDINGS 30: under 130 fF of protection diodes, no inductor",
+      "standing": "confirmed",
+      "value": 0.13
+    },
+    "sampler_offset_trim_mv": {
+      "source": "FINDINGS 27: one design trims 45 mV",
+      "standing": "confirmed",
+      "value": 45.0
+    },
+    "sata_total_jitter_ui": {
+      "1.5": 0.37,
+      "3.0": 0.37,
+      "6.0": 0.52,
+      "source": "FINDINGS 2.4",
+      "standing": "read once"
+    },
+    "transmit_swing_v": {
+      "range": [
+        0.8,
+        1.2
+      ],
+      "source": "FINDINGS table 2.3; PCI Express and USB, differential peak to peak",
+      "standing": "confirmed"
+    },
+    "usb_rx_eye_height_mv": {
+      "at_ber": 1e-06,
+      "device": 145.0,
+      "host": 180.0,
+      "source": "FINDINGS table 2.3",
+      "standing": "confirmed"
+    },
+    "usb_rx_random_jitter_ps_rms": {
+      "source": "FINDINGS table 2.3; stated at a bit error ratio of 1e-10",
+      "standing": "confirmed",
+      "value": 2.42
+    },
+    "usb_rx_sinusoidal_jitter_ps": {
+      "source": "FINDINGS table 2.3; at 50 MHz",
+      "standing": "confirmed",
+      "value": 40.0
+    },
+    "xaui_total_jitter_ui": {
+      "source": "FINDINGS 2.4",
+      "standing": "read once",
+      "value": 0.35
+    }
+  },
+  "spread": {
+    "depth_ppm": 5300.0,
+    "max_slope_ppm_per_us": 1250.0,
+    "note": "The log's run was at 10 Gb/s. Whether the slope limit is the same at 5 Gb/s is not known.",
+    "rate_khz": [
+      30.0,
+      33.0
+    ],
+    "source": "PLAN section 2 item 8",
+    "standing": "read twice; second-hand to a specification nobody has read"
+  },
+  "stand_ins": {
+    "ideal_phase_source": {
+      "edge_time_of_period": 0.1,
+      "frequencies_ghz": [
+        0.625,
+        1.25,
+        1.62
+      ],
+      "phases": 8,
+      "spacing_deg": 45.0,
+      "standing": "assumed",
+      "why": "F4's input until F1's ring exists: exact spacing, edges of a tenth of the period."
+    },
+    "interpolator_load": {
+      "range": [
+        0.5,
+        1.0
+      ],
+      "standing": "assumed",
+      "why": "One interpolator's input on one ring phase, in units of one ring stage's own input capacitance. F1 must pass with four interpolators at the top of the range and reports the bottom. F4's real cell replaces this at the seam test (PLAN section 6, Order 4)."
+    }
+  }
+}

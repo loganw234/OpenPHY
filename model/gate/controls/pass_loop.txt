@@ -1,0 +1,37 @@
+gate M  model: model/gate/stubs/pass_loop.py
+        python 3.12.15, numpy 2.2.6
+PASS    1a  frug=2^-12: peaking 1.06 dB (paper 1.1, off -0.04, line 0.3); bandwidth 1.649 MHz (paper 1.6, off +3.1 %, line 15 %)
+PASS    1a  frug=2^-11: peaking 2.00 dB (paper 2.0, off +0.00, line 0.3); bandwidth 1.842 MHz (paper 1.8, off +2.4 %, line 15 %)
+PASS    1a  frug=2^-10: peaking 3.61 dB (paper 3.6, off +0.01, line 0.3); bandwidth 2.175 MHz (paper 2.1, off +3.6 %, line 15 %)
+PASS    1b  frug=2^-12 at 1944 kHz: model 0.533 UI; paper 0.487 and 0.471 UI (two readings); model/paper 1.10 and 1.13; line: within a factor of 2
+PASS    1b  frug=2^-12 at 2594 kHz: model 0.535 UI; paper 0.478 and 0.465 UI (two readings); model/paper 1.12 and 1.15; line: within a factor of 2
+report  1b  frug=2^-12 below the bandwidth, model/paper by the first reading, no line: 109 kHz 0.39; 169 kHz 0.33; 251 kHz 0.34; 409 kHz 0.54; 556 kHz 0.72; 707 kHz 0.83; 863 kHz 0.95; 972 kHz 1.01; 1295 kHz 1.12
+PASS    1b  frug=2^-11 at 1944 kHz: model 0.527 UI; paper 0.489 and 0.491 UI (two readings); model/paper 1.08 and 1.07; line: within a factor of 2
+PASS    1b  frug=2^-11 at 2592 kHz: model 0.530 UI; paper 0.484 and 0.485 UI (two readings); model/paper 1.09 and 1.09; line: within a factor of 2
+report  1b  frug=2^-11 below the bandwidth, model/paper by the first reading, no line: 109 kHz 0.48; 169 kHz 0.39; 251 kHz 0.30; 409 kHz 0.38; 556 kHz 0.59; 707 kHz 0.82; 864 kHz 0.98; 972 kHz 1.05; 1295 kHz 1.09
+PASS    1b  frug=2^-10 at 2591 kHz: model 0.524 UI; paper 0.451 and 0.451 UI (two readings); model/paper 1.16 and 1.16; line: within a factor of 2
+report  1b  frug=2^-10 below the bandwidth, model/paper by the first reading, no line: 109 kHz 0.68; 169 kHz 0.49; 251 kHz 0.37; 409 kHz 0.28; 556 kHz 0.38; 707 kHz 0.70; 864 kHz 0.97; 972 kHz 1.14; 1296 kHz 1.34; 1945 kHz 1.20
+PASS    1c  control, frug=2^-11 with the latency doubled: peaking 2.58 dB (off +0.58), bandwidth 2.372 MHz (off +31.8 %); it must miss the lines of 1a, and it does
+PASS    2   input check, offset +900 ppm: recovered slope 900.0 ppm, frequency trace mean 900.0 ppm and largest 971.7, worst error 0.014 UI; must: holds lock, and both the recovered slope and the model's frequency trace read the offset
+PASS    2   input check, offset +1000 ppm: recovered slope 1000.0 ppm, frequency trace mean 971.7 ppm and largest 971.7, worst error 0.034 UI; must: holds lock on the proportional path, with the frequency trace stopped at 971.7 ppm
+PASS    2   input check, offset -1000 ppm: recovered slope -1000.0 ppm, frequency trace mean -971.7 ppm and largest 971.7, worst error 0.034 UI; must: holds lock on the proportional path, with the frequency trace stopped at 971.7 ppm
+PASS    2   input check, offset +3000 ppm: recovered slope 1028.9 ppm, frequency trace mean 971.7 ppm and largest 971.7, worst error 2973.591 UI; must: loses lock, and the frequency trace never passes 971.7 ppm
+PASS    3a  linear detector, frug=2^-11, ramp of 100 ppm per microsecond: settled error 0.02931 UI; closed form 0.02931 UI; off +0.00 % (line 10 %)
+PASS    3a  linear detector, frug=2^-10, ramp of 100 ppm per microsecond: settled error 0.01466 UI; closed form 0.01466 UI; off -0.00 % (line 10 %)
+        setting: model/gate/stubs/pass_setting.json
+PASS    3b  least jitter, 0.0121 UI rms, spread off: error 0.0312 UI peak to peak (line 0.0356: one rotator step and the dither allotment)
+PASS    3b  least jitter, 0.0121 UI rms, ramps at the slope limit of 1250 ppm per microsecond, 33 kHz: repeating error 0.0101 UI peak (line 0.040); worst error 0.0318 UI (line 0.0578)
+PASS    3b  control, least jitter, 0.0121 UI rms, ramps at the slope limit of 1250 ppm per microsecond, 33 kHz: with the spread off the error must fall, and it does (0.0318 to 0.0203 UI worst)
+PASS    3b  least jitter, 0.0121 UI rms, triangle, 30 kHz: repeating error 0.0047 UI peak (line 0.040); worst error 0.0285 UI (line 0.0578)
+PASS    3b  control, least jitter, 0.0121 UI rms, triangle, 30 kHz: with the spread off the error must fall, and it does (0.0285 to 0.0203 UI worst)
+PASS    3b  more jitter, 0.0375 UI rms, spread off: error 0.0312 UI peak to peak (line 0.0356: one rotator step and the dither allotment)
+PASS    3b  more jitter, 0.0375 UI rms, ramps at the slope limit of 1250 ppm per microsecond, 33 kHz: repeating error 0.0282 UI peak (line 0.040); worst error 0.0507 UI (line 0.0578)
+PASS    3b  control, more jitter, 0.0375 UI rms, ramps at the slope limit of 1250 ppm per microsecond, 33 kHz: with the spread off the error must fall, and it does (0.0507 to 0.0203 UI worst)
+PASS    3b  more jitter, 0.0375 UI rms, triangle, 30 kHz: repeating error 0.0114 UI peak (line 0.040); worst error 0.0350 UI (line 0.0578)
+PASS    3b  control, more jitter, 0.0375 UI rms, triangle, 30 kHz: with the spread off the error must fall, and it does (0.0350 to 0.0203 UI worst)
+report  3b  what this setting asks of the rotator and the logic, for the seam with F4: a code change every 4 UI (1250 MHz), the largest change seen 2 steps of 1/64 UI, a latency of 3 words of 20 UI (12.0 ns)
+PASS    3c  control, one step of 1/64 UI per 20-UI word (limit 781.2 ppm), offset 500 ppm: worst error 0.029 UI; it must hold, and it holds
+PASS    3c  control, one step of 1/64 UI per 20-UI word (limit 781.2 ppm), offset 5000 ppm: worst error 2531.557 UI; it must lose lock, and it loses lock
+        27 passed, 0 failed, 0 with no pass; 310.2 million UI simulated in 102 s
+GATE M: PASSED
+exit code 0

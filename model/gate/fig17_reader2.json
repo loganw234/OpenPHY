@@ -1,0 +1,283 @@
+{
+ "calibration": {
+  "x_px_at_100kHz": 2830.61,
+  "x_px_at_1000kHz": 3936.4,
+  "y_px_at_1UI": 3082.95,
+  "y_px_at_0.1UI": 3809.98,
+  "image": "page7 rendered by Ghostscript at 600 dpi (4950x6600 px, binary/no antialiasing); pixel INDEX coordinates (pixel i = integer i)",
+  "how_confirmed": "Dotted grid lines (vertical at 100..900 kHz, horizontal at 0.2..0.9 and 2..8 UI, plus the 1000 kHz and 1 UI lines) located by intensity-weighted centroid; least-squares fit of pixel vs log10(value) over 10 vertical and 16 horizontal lines; max residual 0.8 px (x) and 0.7 px (y). Fitted scale: 1105.78 px/decade (x), 727.03 px/decade (y). 10^2 gridline at 2830.5 coincides with the tick label centre; minor lines fall at log positions (e.g. 200 kHz at 100+0.301 decade)."
+ },
+ "curves": {
+  "frug=2^-12": {
+   "marker": "cross (x)",
+   "points": [
+    {
+     "f_khz": 109.34,
+     "jtol_ui_pp": 4.7421,
+     "x_px": 2873.5,
+     "y_px": 2591.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 168.96,
+     "jtol_ui_pp": 2.5816,
+     "x_px": 3082.5,
+     "y_px": 2783.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 250.97,
+     "jtol_ui_pp": 1.5927,
+     "x_px": 3272.5,
+     "y_px": 2936.0,
+     "unclear": false
+    },
+    {
+     "f_khz": 409.39,
+     "jtol_ui_pp": 0.94,
+     "x_px": 3507.5,
+     "y_px": 3102.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 556.0,
+     "jtol_ui_pp": 0.7158,
+     "x_px": 3654.5,
+     "y_px": 3188.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 706.43,
+     "jtol_ui_pp": 0.6247,
+     "x_px": 3769.5,
+     "y_px": 3231.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 862.75,
+     "jtol_ui_pp": 0.5504,
+     "x_px": 3865.5,
+     "y_px": 3271.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 971.48,
+     "jtol_ui_pp": 0.5199,
+     "x_px": 3922.5,
+     "y_px": 3289.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 1294.89,
+     "jtol_ui_pp": 0.4743,
+     "x_px": 4060.5,
+     "y_px": 3318.5,
+     "unclear": true,
+     "note": "cross hidden inside circle; y from two merged lines (3317.5-3319.3)"
+    },
+    {
+     "f_khz": 1943.47,
+     "jtol_ui_pp": 0.4713,
+     "x_px": 4255.5,
+     "y_px": 3320.5,
+     "unclear": true,
+     "note": "cross hidden; y from lower of two merged lines, +-3px"
+    },
+    {
+     "f_khz": 2590.46,
+     "jtol_ui_pp": 0.4653,
+     "x_px": 4393.5,
+     "y_px": 3324.5,
+     "unclear": true,
+     "note": "cross hidden; y from lower of two merged lines, +-3px"
+    }
+   ]
+  },
+  "frug=2^-11": {
+   "marker": "open circle",
+   "points": [
+    {
+     "f_khz": 109.34,
+     "jtol_ui_pp": 5.6445,
+     "x_px": 2873.5,
+     "y_px": 2536.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 168.96,
+     "jtol_ui_pp": 3.4006,
+     "x_px": 3082.5,
+     "y_px": 2696.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 250.97,
+     "jtol_ui_pp": 2.1552,
+     "x_px": 3272.5,
+     "y_px": 2840.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 409.39,
+     "jtol_ui_pp": 1.0468,
+     "x_px": 3507.5,
+     "y_px": 3068.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 556.0,
+     "jtol_ui_pp": 0.7578,
+     "x_px": 3654.5,
+     "y_px": 3170.5,
+     "unclear": true,
+     "note": "ring fully inside black bundle; y chosen from extrapolating the circle-curve line from the previous marker (3170.2) and template (3170.5); alternative 3147.5 rejected"
+    },
+    {
+     "f_khz": 706.43,
+     "jtol_ui_pp": 0.5827,
+     "x_px": 3769.5,
+     "y_px": 3253.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 862.75,
+     "jtol_ui_pp": 0.5053,
+     "x_px": 3865.5,
+     "y_px": 3298.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 971.48,
+     "jtol_ui_pp": 0.4803,
+     "x_px": 3922.5,
+     "y_px": 3314.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 1294.89,
+     "jtol_ui_pp": 0.4758,
+     "x_px": 4060.5,
+     "y_px": 3317.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 1943.47,
+     "jtol_ui_pp": 0.4911,
+     "x_px": 4255.5,
+     "y_px": 3307.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 2590.46,
+     "jtol_ui_pp": 0.4849,
+     "x_px": 4393.5,
+     "y_px": 3311.5,
+     "unclear": false
+    }
+   ]
+  },
+  "frug=2^-10": {
+   "marker": "open square",
+   "points": [
+    {
+     "f_khz": 109.34,
+     "jtol_ui_pp": 6.2862,
+     "x_px": 2873.5,
+     "y_px": 2502.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 168.96,
+     "jtol_ui_pp": 4.0992,
+     "x_px": 3082.5,
+     "y_px": 2637.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 250.97,
+     "jtol_ui_pp": 2.7417,
+     "x_px": 3272.5,
+     "y_px": 2764.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 409.39,
+     "jtol_ui_pp": 1.4278,
+     "x_px": 3507.5,
+     "y_px": 2970.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 556.0,
+     "jtol_ui_pp": 0.8229,
+     "x_px": 3654.5,
+     "y_px": 3144.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 706.43,
+     "jtol_ui_pp": 0.5504,
+     "x_px": 3769.5,
+     "y_px": 3271.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 862.75,
+     "jtol_ui_pp": 0.4508,
+     "x_px": 3865.5,
+     "y_px": 3334.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 971.48,
+     "jtol_ui_pp": 0.3997,
+     "x_px": 3922.5,
+     "y_px": 3372.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 1294.89,
+     "jtol_ui_pp": 0.3658,
+     "x_px": 4060.5,
+     "y_px": 3400.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 1943.47,
+     "jtol_ui_pp": 0.4245,
+     "x_px": 4255.5,
+     "y_px": 3353.5,
+     "unclear": false
+    },
+    {
+     "f_khz": 2590.46,
+     "jtol_ui_pp": 0.4508,
+     "x_px": 4393.5,
+     "y_px": 3334.5,
+     "unclear": false
+    }
+   ]
+  }
+ },
+ "thick_line": {
+  "points": [
+   {
+    "f_khz": 120.16,
+    "jtol_ui_pp": 2.4959,
+    "x_px": 2918.8,
+    "y_px": 2794.2,
+    "note": "centre of the butt-cap at the upper-left end"
+   },
+   {
+    "f_khz": 2997.6,
+    "jtol_ui_pp": 0.1,
+    "x_px": 4463.6,
+    "y_px": 3809.8,
+    "note": "knee where the sloped centre line meets the 0.1 UI level; from there a horizontal thick bar at 0.1 UI continues to the right plot edge (f ~ 3687 kHz at x=4563, clipped by the axes box)"
+   }
+  ],
+  "slope_loglog": -1.0,
+  "form": "approx 300/f(kHz) UI pp, i.e. slope -1 in log-log, floored at 0.1 UI"
+ },
+ "uncertainty": "Calibration: +-0.5 px (fit residuals <0.8 px). Markers whose outline is visible (all squares, all circles except 556 kHz, crosses at 109-971 kHz): +-1 px in x and y (template match at integer pixels on a binary 600 dpi render, checked by eye on overlays); 1 px = 0.21% in frequency, 0.32% in tolerance. Circle at 556 kHz: its ring is buried in a black bundle; y taken from the circle-curve line extrapolated from the 409 kHz circle (3170.2 px) and a template match (3170.5 px): +-2 px. Crosses at 1295, 1943, 2590 kHz are hidden inside the circles/lines: y inferred from the two merged lines of the cross and circle curves (lower line = cross); +-3 px (+-1% in tolerance), and the assignment of the lower line to the cross is an inference, not a visible marker. All three curves share the same 11 x positions (agree within 1 px where all three are visible), so x was taken from the squares/circles. Thick line: start cap centre +-2 px along the line; knee +-3 px; its right part is a flat bar at 0.1 UI that runs to the plot edge (about 3.7 MHz) where the axes clip it."
+}

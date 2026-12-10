@@ -1,0 +1,115 @@
+{
+  "about": "The shape of a process profile: what the generator knows about one kit. spec/profile.py is the one loader; nothing else reads a profile. The loader understands only the keywords used in this file (type, required, properties, additionalProperties, items, enum, minItems, minimum, exclusiveMinimum, $ref into definitions).",
+  "schema_version": 1,
+  "definitions": {
+    "quantity": {
+      "about": "One number or one range, with its unit, how well it is known, and where it came from. Exactly one of value and range is present; the loader checks that, and that a range runs low to high. A range stays a range.",
+      "type": "object",
+      "required": ["unit", "standing", "source"],
+      "properties": {
+        "value": {"type": "number"},
+        "range": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+        "unit": {"type": "string"},
+        "standing": {"type": "string", "enum": ["measured", "simulated", "computed", "read twice", "read once", "assumed"]},
+        "source": {"type": "string"},
+        "corner": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "corner": {
+      "about": "A named operating corner. The process section is the kit's own name for it in its model library.",
+      "type": "object",
+      "required": ["process_section", "supply_v", "temperature_c", "source"],
+      "properties": {
+        "process_section": {"type": "string"},
+        "supply_v": {"type": "number", "exclusiveMinimum": 0},
+        "temperature_c": {"type": "number"},
+        "source": {"type": "string"},
+        "note": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "kit_file": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"type": "string"},
+        "sha256": {"type": "string"},
+        "role": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "metal": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string"},
+        "thickness_um": {"$ref": "quantity"},
+        "sheet_resistance_ohm_sq": {"$ref": "quantity"},
+        "min_width_um": {"$ref": "quantity"},
+        "min_space_um": {"$ref": "quantity"},
+        "area_cap_af_um2": {"$ref": "quantity"},
+        "edge_cap_af_um": {"$ref": "quantity"}
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": ["schema_version", "kit", "written_by", "files", "corners", "supplies", "gate_delay_ps"],
+  "properties": {
+    "schema_version": {"type": "integer", "enum": [1]},
+    "kit": {"type": "string"},
+    "written_by": {"type": "string"},
+    "files": {"type": "array", "items": {"$ref": "kit_file"}, "minItems": 1},
+    "corners": {
+      "about": "Must name slow, typical and fast. 'The slow corner' anywhere in OpenPHY means corners.slow of the kit's profile.",
+      "type": "object",
+      "required": ["slow", "typical", "fast"],
+      "properties": {
+        "slow": {"$ref": "corner"},
+        "typical": {"$ref": "corner"},
+        "fast": {"$ref": "corner"}
+      },
+      "additionalProperties": {"$ref": "corner"}
+    },
+    "supplies": {
+      "type": "object",
+      "required": ["core_v"],
+      "properties": {
+        "core_v": {"$ref": "quantity"},
+        "io_v": {"$ref": "quantity"}
+      },
+      "additionalProperties": {"$ref": "quantity"}
+    },
+    "gate_delay_ps": {
+      "about": "The fan-out-of-four delay of the kit's reference inverter, by corner name. Each entry is a quantity whose corner names an entry of corners.",
+      "type": "object",
+      "required": ["slow", "typical"],
+      "properties": {},
+      "additionalProperties": {"$ref": "quantity"}
+    },
+    "reference_inverter": {
+      "type": "object",
+      "required": ["library", "cell"],
+      "properties": {
+        "library": {"type": "string"},
+        "cell": {"type": "string"},
+        "input_cap_ff": {"$ref": "quantity"}
+      },
+      "additionalProperties": false
+    },
+    "metals": {"type": "array", "items": {"$ref": "metal"}},
+    "pads": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {"$ref": "quantity"}
+    },
+    "devices": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {"type": "object"}
+    },
+    "notes": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": false
+}

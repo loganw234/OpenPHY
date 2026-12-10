@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""The one command.  python -I gates/run [--controls] [--hash]
+
+It checks the tree against the registry and the owning files, runs the lead's
+own tests, and runs the gate of every registered parcel whose work exists.
+Every failure is printed by name; the exit code is the number of failures
+(capped at 1 for shells).
+
+  --controls   also run each gate's controls: the stub that must fail and the
+               stub that must pass
+  --hash       print each registered gate's current hash and stop
+"""
+import hashlib
+import io
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+PY = [sys.executable, "-I"]
+FAILS = []
+NOTES = []
+BINARY = (".png", ".pdf", ".gds", ".jpg")
+
+
+def fail(msg):
+    FAILS.append(msg)
+    print("FAIL  " + msg)
+    sys.stdout.flush()
+
+
+def ok(msg):
+    print("ok    " + msg)
+    sys.stdout.flush()
+
+
+def note(msg):
+    NOTES.append(msg)
+    print("note  " + msg)
+    sys.stdout.flush()
+
+
+def read_json(rel):
+    with io.open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def tree_files():
+    """Files git tracks or would track. Falls back to a walk outside a repository."""
+    try:
+        out = subprocess.check_output(["git", "-C", ROOT, "ls-files", "-co", "--exclude-standard"],
+                                      stderr=subprocess.DEVNULL)
+        return [p for p in out.decode("utf-8").splitlines() if p and os.path.isfile(os.path.join(ROOT, p))]
+    except (OSError, subprocess.CalledProcessError):
+        found = []
+        for base, dirs, files in os.walk(ROOT):
+            dirs[:] = [d for d in dirs if d not in (".git", ".ledger", "__pycache__")]
+            for name in files:
+                found.append(os.path.relpath(os.path.join(base, name), ROOT).replace(os.sep, "/"))
+        return found
+
+
+def gate_hash(rel_dir):
+    """One hash over a gate directory: every file's path and bytes, in path order."""
+    h = hashlib.sha256()
+    base = os.path.join(ROOT, rel_dir)
+    paths = []
+    for d, dirs, files in os.walk(base):
+        dirs[:] = sorted(x for x in dirs if x != "__pycache__")
+        for name in sorted(files):
+            if not name.endswith(".pyc"):
+                paths.append(os.path.join(d, name))
+    for p in sorted(paths):
+        h.update(os.path.relpath(p, base).replace(os.sep, "/").encode("utf-8") + b"\0")
+        with open(p, "rb") as f:
+            h.update(f.read() + b"\0")
+    return h.hexdigest()
+
+
+def check_line_endings(files):
+    bad = []
+    for rel in files:
+        if rel.lower().endswith(BINARY):
+            continue
+        with open(os.path.join(ROOT, rel), "rb") as f:
+            if b"\r\n" in f.read():
+                bad.append(rel)
+    for rel in bad:
+        fail("line endings: %s has CRLF; every text file here is LF" % rel)
+    if not bad:
+        ok("line endings: %d files, all LF" % len(files))
+
+
+def check_spec():
+    rates = read_json("spec/rates.json")["rates"]
+    code = subprocess.call(PY + [os.path.join(ROOT, "spec", "budget.py"), "--check"], stdout=subprocess.DEVNULL)
+    if code:
+        fail("spec/targets.json is not what spec/budget.py writes")
+        return rates
+    ok("spec/targets.json is what spec/budget.py writes")
+    frame = read_json("spec/targets.json")["frame"]
+    n, lo, hi = frame["n_interleave"], frame["band_ghz"][0], frame["band_ghz"][1]
+    ids = [r["id"] for r in rates]
+    if len(ids) != len(set(ids)):
+        fail("spec/rates.json: two rates share an id")
+    if len(rates) != 10:
+        fail("spec/rates.json: %d rates, the plan has ten" % len(rates))
+    bad = 0
+    for r in rates:
+        if abs(n * r["f_osc_ghz"] / r["divider"] - r["line_rate_gbps"]) > 1e-9:
+            fail("spec/rates.json %s: %g Gb/s is not %d x %g / %d" % (r["id"], r["line_rate_gbps"], n, r["f_osc_ghz"], r["divider"]))
+            bad += 1
+        if not lo - 1e-9 <= r["f_osc_ghz"] <= hi + 1e-9:
+            fail("spec/rates.json %s: oscillator %g GHz is outside the band %g to %g" % (r["id"], r["f_osc_ghz"], lo, hi))
+            bad += 1
+        if r["divider"] not in frame["dividers"]:
+            fail("spec/rates.json %s: divider %d is not one of %s" % (r["id"], r["divider"], frame["dividers"]))
+            bad += 1
+    if not bad:
+        ok("spec/rates.json: %d rates, each N x f / D, each oscillator in the band" % len(rates))
+    return rates
+
+
+def check_interface():
+    spec = read_json("spec/interface.json")
+    with io.open(os.path.join(ROOT, "docs", "interface.md"), encoding="utf-8") as f:
+        doc = f.read()
+    bad = 0
+    for width in spec["word_widths_bits"]:
+        if str(width) not in doc:
+            fail("docs/interface.md does not mention the %d-bit word of spec/interface.json" % width)
+            bad += 1
+    for svc in spec["services"]:
+        if "`%s`" % svc["id"] not in doc:
+            fail("docs/interface.md does not name the service '%s' of spec/interface.json" % svc["id"])
+            bad += 1
+    import re
+    for name in set(re.findall(r"\| `([a-z_]+)` \|", doc)):
+        if name not in [s["id"] for s in spec["services"]]:
+            fail("docs/interface.md names a service '%s' that spec/interface.json does not have" % name)
+            bad += 1
+    if not bad:
+        ok("docs/interface.md and spec/interface.json agree on widths and services")
+
+
+def check_registry(files, rates):
+    reg = read_json("gates/parcels.json")
+    registered, reserved = reg["registered"], reg["reserved"]
+    bad = 0
+
+    # no two owners for one place
+    claims = [(d, "the lead") for d in reg["lead_directories"]]
+    for p in registered + reserved:
+        claims += [(d, "parcel " + p["id"]) for d in p["directories"]]
+    for i, (d1, o1) in enumerate(claims):
+        for d2, o2 in claims[i + 1:]:
+            if d1.startswith(d2) or d2.startswith(d1):
+                fail("registry: %s (%s) and %s (%s) overlap" % (d1, o1, d2, o2))
+                bad += 1
+    ids = [p["id"] for p in registered + reserved]
+    if len(ids) != len(set(ids)):
+        fail("registry: a parcel id appears twice")
+        bad += 1
+
+    # a parcel with no gate; a gate whose hash has changed
+    gate_dirs = set()
+    for p in registered:
+        g = p["gate"].rstrip("/")
+        gate_dirs.add(g)
+        if not g.startswith(p["directories"][0]):
+            fail("registry: parcel %s's gate %s is not under its first directory %s" % (p["id"], g, p["directories"][0]))
+            bad += 1
+        if not os.path.isdir(os.path.join(ROOT, g)):
+            fail("registry: parcel %s has no gate at %s" % (p["id"], g))
+            bad += 1
+            continue
+        now = gate_hash(g)
+        if now != p["gate_sha256"]:
+            fail("registry: parcel %s's gate has changed (now %s); a gate changes only by a seam commit "
+                 "that also changes gates/parcels.json" % (p["id"], now))
+            bad += 1
+
+    # a gate with no parcel; a file under no owner
+    seen_gate_dirs = set()
+    for rel in files:
+        parts = rel.split("/")
+        if "gate" in parts[:-1] and parts[0] != "gates":
+            seen_gate_dirs.add("/".join(parts[:parts.index("gate") + 1]))
+    for g in sorted(seen_gate_dirs - gate_dirs):
+        fail("registry: there is a gate at %s and no registered parcel owns it" % g)
+        bad += 1
+    owned = [d for d, _ in claims]
+    top_files = (".gitignore", ".gitattributes", "README.md", "PLAN.md", "LICENSE", "LICENCE")
+    for rel in files:
+        if rel in top_files:
+            continue
+        if not any(rel.startswith(d) for d in owned):
+            fail("registry: %s is under no parcel's directories and not the lead's" % rel)
+            bad += 1
+    for p in reserved:
+        for d in p["directories"]:
+            present = [rel for rel in files if rel.startswith(d)]
+            if present:
+                fail("registry: %s holds files (%s ...) but parcel %s is not registered, so it has no gate"
+                     % (d, present[0], p["id"]))
+                bad += 1
+
+    # a rate with no test vector
+    vectors = reg["rate_vectors"]
+    known = set(ids)
+    for r in rates:
+        entry = vectors.get(r["id"])
+        if entry is None:
+            fail("registry: rate %s has no test vector and no parcel it is due with" % r["id"])
+            bad += 1
+        elif "path" in entry:
+            if not os.path.isfile(os.path.join(ROOT, entry["path"])):
+                fail("registry: rate %s's test vector %s does not exist" % (r["id"], entry["path"]))
+                bad += 1
+        elif entry.get("due_with") not in known:
+            fail("registry: rate %s's test vector is due with '%s', which is no parcel" % (r["id"], entry.get("due_with")))
+            bad += 1
+        elif entry["due_with"] in [p["id"] for p in registered if p.get("merged")]:
+            fail("registry: rate %s's test vector was due with parcel %s, which is merged, and there is no path"
+                 % (r["id"], entry["due_with"]))
+            bad += 1
+    for key in vectors:
+        if key != "about" and key not in [r["id"] for r in rates]:
+            fail("registry: a test vector is listed for '%s', which is no rate" % key)
+            bad += 1
+
+    # a kit with no profile
+    kits = read_json("env/kits.json")["kits"]
+    a_merged = any(p["id"] == reg["kit_profiles"]["due_with"] and p.get("merged") for p in registered)
+    missing = [k["id"] for k in kits if not os.path.isfile(os.path.join(ROOT, k["profile"]))]
+    if a_merged:
+        for k in missing:
+            fail("registry: kit %s has no profile, and parcel %s is merged" % (k, reg["kit_profiles"]["due_with"]))
+            bad += 1
+    elif missing:
+        note("kits without a profile yet (due with parcel %s): %s" % (reg["kit_profiles"]["due_with"], ", ".join(missing)))
+    due = sorted(set(v["due_with"] for k, v in vectors.items() if k != "about" and "due_with" in v))
+    if due:
+        note("rate test vectors not yet due (with parcel %s)" % ", ".join(due))
+    if not bad:
+        ok("registry: %d registered, %d reserved; gates, hashes, owners, rates and kits agree with the tree"
+           % (len(registered), len(reserved)))
+    return registered
+
+
+def run_tests():
+    code = subprocess.call(PY + ["-m", "unittest", "discover", "-s", os.path.join(ROOT, "tests"), "-t", ROOT, "-q"],
+                           cwd=ROOT)
+    if code:
+        fail("the lead's tests (tests/) do not pass")
+    else:
+        ok("the lead's tests (tests/) pass")
+
+
+def run_gates(registered, controls):
+    for p in registered:
+        if not os.path.isdir(os.path.join(ROOT, p["gate"])):
+            continue
+        if controls:
+            for c in p.get("controls", []):
+                code = subprocess.call(PY + [os.path.join(ROOT, c["command"][0])] + c["command"][1:], cwd=ROOT)
+                passed = code == 0
+                if (c["must"] == "pass") != passed:
+                    fail("gate %s, control '%s': it must %s and it did not" % (p["id"], c["name"], c["must"]))
+                else:
+                    ok("gate %s, control '%s': %s, as it must" % (p["id"], c["name"], "passed" if passed else "failed"))
+        if not os.path.isfile(os.path.join(ROOT, p["work"])):
+            note("gate %s not run: the parcel's work (%s) does not exist yet" % (p["id"], p["work"]))
+            continue
+        code = subprocess.call(PY + [os.path.join(ROOT, p["command"][0])] + p["command"][1:], cwd=ROOT)
+        if code:
+            fail("gate %s does not pass" % p["id"])
+        else:
+            ok("gate %s passes" % p["id"])
+
+
+def main(argv):
+    if "--hash" in argv:
+        for p in read_json("gates/parcels.json")["registered"]:
+            print(p["id"], gate_hash(p["gate"].rstrip("/")))
+        return 0
+    print("python %s" % sys.version.split()[0])
+    sys.stdout.flush()
+    files = tree_files()
+    check_line_endings(files)
+    rates = check_spec()
+    check_interface()
+    registered = check_registry(files, rates)
+    run_tests()
+    run_gates(registered, "--controls" in argv)
+    env = read_json("env/kits.json")["image"]
+    if env["digest"] is None:
+        note("the tool image is not pinned yet (P0b); no gate that needs a simulator has been run")
+    print("")
+    if FAILS:
+        print("%d FAILED" % len(FAILS))
+        return 1
+    print("all checks passed (%d notes)" % len(NOTES))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

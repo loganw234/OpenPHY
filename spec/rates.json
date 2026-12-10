@@ -1,0 +1,19 @@
+{
+  "about": "The ten line rates of the first range (PLAN D6). This file owns them; the plan's tables are prints. Line rate = N x f_osc / divider, with N and the band in spec/targets.json.",
+  "rates": [
+    {"id": "1g25",  "line_rate_gbps": 1.25,  "protocols": ["1000BASE-X"],         "f_osc_ghz": 1.25,   "divider": 4},
+    {"id": "1g5",   "line_rate_gbps": 1.5,   "protocols": ["SATA"],               "f_osc_ghz": 1.5,    "divider": 4},
+    {"id": "1g62",  "line_rate_gbps": 1.62,  "protocols": ["DisplayPort"],        "f_osc_ghz": 1.62,   "divider": 4},
+    {"id": "2g5",   "line_rate_gbps": 2.5,   "protocols": ["PCI Express"],        "f_osc_ghz": 1.25,   "divider": 2},
+    {"id": "2g7",   "line_rate_gbps": 2.7,   "protocols": ["DisplayPort"],        "f_osc_ghz": 1.35,   "divider": 2},
+    {"id": "3g0",   "line_rate_gbps": 3.0,   "protocols": ["SATA"],               "f_osc_ghz": 1.5,    "divider": 2},
+    {"id": "3g125", "line_rate_gbps": 3.125, "protocols": ["XAUI"],               "f_osc_ghz": 1.5625, "divider": 2},
+    {"id": "5g0",   "line_rate_gbps": 5.0,   "protocols": ["PCI Express", "USB"], "f_osc_ghz": 1.25,   "divider": 1},
+    {"id": "5g4",   "line_rate_gbps": 5.4,   "protocols": ["DisplayPort"],        "f_osc_ghz": 1.35,   "divider": 1},
+    {"id": "6g0",   "line_rate_gbps": 6.0,   "protocols": ["SATA"],               "f_osc_ghz": 1.5,    "divider": 1}
+  ],
+  "committed_alternative": {
+    "about": "PLAN D6: the committed 2.5 Gb/s has a second route that needs neither the top of the band nor the dividers. It is outside the band below and is reported, not adopted.",
+    "line_rate_gbps": 2.5, "f_osc_ghz": 0.625, "divider": 1
+  }
+}
