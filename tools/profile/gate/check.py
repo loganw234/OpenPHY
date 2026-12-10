@@ -12,6 +12,7 @@ the corners and the points where a lookup is refused are in authority.json next 
 Exit code 0 only if every check ran and none failed.
 """
 import argparse
+import ctypes
 import importlib.util
 import io
 import json
@@ -37,10 +38,27 @@ CALLS_AT = ("H1", "H7")           # the points the two controls read: off the gr
 LINES = []
 
 
+def printable(text):
+    """Text from the parcel's tool shown with every character that is not printable written as an escape, so that
+    nothing after a carriage return or a line separator can stand at the start of a line of the gate's output."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in text)
+
+
 def say(mark, name, text):
     LINES.append((mark, name))
-    print("%-7s %-3s %s" % (mark, name, text))
+    print("%-7s %-3s %s" % (mark, name, printable(text)))
     sys.stdout.flush()
+
+
+def close_to_others():
+    """Before anything of the parcel's is started: on Linux the gate's process is made not dumpable (PR_SET_DUMPABLE 0),
+    so that a process of the same user cannot open /proc/<gate>/fd/1 and write into the gate's output. It must
+    return 0, or the gate stops."""
+    if not sys.platform.startswith("linux"):
+        return
+    got = ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0)
+    if got != 0:
+        raise SystemExit("the gate could not close its process to others (prctl PR_SET_DUMPABLE returned %d)" % got)
 
 
 def read_json(path):
@@ -65,6 +83,7 @@ class Tool(object):
         self.dir = os.path.abspath(tool_dir)
         if not os.path.isfile(os.path.join(self.dir, "liberty.py")):
             raise SystemExit("there is no liberty.py in %s" % tool_dir)
+        close_to_others()
         # the working directory of every process of the tool's, under build/: what a tool writes unasked lands there
         if scratch is None:
             os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
@@ -632,6 +651,7 @@ def check_6(kits, loaded, lines, tag, report_only):
     for k in kits:
         prof = loaded.get(k.id)
         line = lines[k.id]
+        chains = {}
         for cname in ("slow", "typical", "fast"):
             if prof is None:
                 say("FAIL", "6", "%s %s: there is no loaded profile" % (k.id, cname))
@@ -646,6 +666,7 @@ def check_6(kits, loaded, lines, tag, report_only):
             except Exception as exc:
                 say("FAIL", "6", "%s %s: %s" % (k.id, cname, str(exc).replace("\n", " ")[:200]))
                 continue
+            chains[cname] = r["mean_ps"]
             ratio = r["mean_ps"] / want
             off = 100.0 * (ratio - 1.0)
             what = "%s %s (%s, %g V, %g C): SPICE chain %.5g ps against the profile's %.5g ps, ratio %.3f (%+.1f percent" % (
@@ -657,6 +678,35 @@ def check_6(kits, loaded, lines, tag, report_only):
                 say("PASS" if ok else "FAIL", "6", what + ", line %g)" % line)
             say("report", "6", "%s %s: the chain's rising stage %.5g ps, falling stage %.5g ps; the stages read are 5 and 6 of nine, each stage's three copies driving three more; stages 3, 4 and 7 differ from them by at most %.2f percent"
                 % (k.id, cname, r["rise_ps"], r["fall_ps"], r["settled_pct"]))
+        check_6_resolving(k, chains, line)
+
+
+def neighbour_effect(k, chains):
+    """The smallest |SPICE(corner) / delay(neighbouring corner) - 1| over the four pairs of neighbouring corners, in
+    percent, with the pair. The delays are the gate's own reader's (the contract's definition, libref.py), not the
+    profile's: this is about what the line can tell apart, not about the tool."""
+    inv = k.inv
+    ref = {c: libref.Lib(k.path(c)).fixed_point_fo4(inv["cell"], inv["input_pin"], inv["output_pin"])[0] for c in ("slow", "typical", "fast")}
+    best = None
+    for spice_corner, delay_corner in (("slow", "typical"), ("typical", "slow"), ("typical", "fast"), ("fast", "typical")):
+        if spice_corner not in chains:
+            continue
+        eff = 100.0 * (chains[spice_corner] / ref[delay_corner] - 1.0)
+        if best is None or abs(eff) < abs(best[0]):
+            best = (eff, spice_corner, delay_corner)
+    return best
+
+
+def check_6_resolving(k, chains, line):
+    """A kit's line must be under the smallest effect of a delay taken at the neighbouring corner, or it cannot tell a
+    corner from its neighbour. Printed as a report; a line that is not under it is a NO PASS."""
+    if line is None or len(chains) < 3:
+        return
+    eff, spice_corner, delay_corner = neighbour_effect(k, chains)
+    say("report", "6", "%s: the smallest effect of a delay taken at the neighbouring corner is %+.1f percent (the %s chain against the %s corner's delay, the gate's reader's delays); the line is %g percent"
+        % (k.id, eff, spice_corner, delay_corner, line))
+    if not abs(eff) > line:
+        say("FAIL", "6", "%s: NO PASS: the line of %g percent cannot tell a corner from its neighbour (the smallest effect of a neighbouring corner's delay is %.1f percent)" % (k.id, line, abs(eff)))
 
 
 def check_7(kits, loaded):
@@ -691,6 +741,7 @@ def check_7(kits, loaded):
 # ------------------------------------------------------------------ main
 
 def main(argv):
+    close_to_others()
     ap = argparse.ArgumentParser(description="The gate of parcel A.")
     ap.add_argument("--tool", default=os.path.join(ROOT, "tools", "profile"), help="the directory with liberty.py and write_profile.py")
     ap.add_argument("--profiles", default=os.path.join(ROOT, "profiles"), help="the directory of committed profiles, <kit>.json")

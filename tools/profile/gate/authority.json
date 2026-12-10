@@ -2471,10 +2471,9 @@
   },
   "spice_within_percent_by_kit": {
    "value": {
-    "ihp-sg13g2": 25.0,
-    "sky130A": 20.0
+    "ihp-sg13g2": 20.0
    },
-   "reason": "Check 6 holds the chain in which every load copy drives three more copies (a fan-out of four whose loads are themselves loaded). Figures of the correct tool against that chain, percent: SG13G2 +15.5 +16.5 +16.9 (slow, typical, fast), sky130 +3.7 -8.8 -13.4. A line of 1.5 times the worst gives 25 (leaves 8.1 points) and 20 (leaves 6.6): the gap is the kit's own SPICE against its own Liberty, fixed for the kit, and 1.5 times leaves room for what a changed corner or model file moves; a profile whose delay is wrong by more than that, or by a unit or a corner (slow to fast is a factor of 2 to 3), fails. gf180mcuD has no line (spice_report_only). Check 5, not this, is the precision check. Not enforced until spec/targets.json holds it as pass_lines.A.spice_within_percent_by_kit.",
+   "reason": "Given check 5 (the profile's delay held to the gate's own reader within 0.1 percent at every corner), check 6's figure is the kit's own (its SPICE against its Liberty), not the parcel's; what check 6 can still catch is a mistake the tool and the gate's reader share: the definition of the delay, or the corner a figure is taken at. So a line has two bounds that are not a multiple of a result. Below: the kit's own disagreement (the correct tool's chain against its own delay, twolevel chain: SG13G2 +15.5, +16.5, +16.9; sky130A +3.7, -8.8, -13.4 percent at slow, typical, fast). Above: the smallest effect of a delay taken at the neighbouring corner, computed by the gate from its own reader's delays and printed in check 6 (SG13G2 22.3 percent: the fast corner's chain, 47.71 ps, against the typical corner's delay, 61.39 ps; sky130A 34.7 percent). SG13G2: 20 lies between 16.9 and 22.3; 25 would pass the fast corner holding the typical corner's delay (the gate says NO PASS for it). sky130A stays on the global 15 (worst -13.4; no entry). gf180mcuD has no line (spice_report_only). Not enforced until spec/targets.json holds it as pass_lines.A.spice_within_percent_by_kit.",
    "standing": "allotted"
   }
  },

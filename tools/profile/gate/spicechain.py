@@ -1,7 +1,9 @@
-"""The gate chain of parcel A's gate, in SPICE: what check 5 simulates.
+"""The gate chain of parcel A's gate, in SPICE: what check 6 simulates.
 
 A chain of nine of the kit's reference inverter, each stage loaded by four inverter inputs (the next stage of
-the chain and three copies that drive nothing). One edge goes down the chain; each stage's delay is taken from
+the chain and three copies), and what check 6 holds is the chain in which each copy itself drives three more
+copies that drive nothing ("twolevel"): a fan-out of four whose loads are loaded. The other variants are the
+experiments of loads.py. One edge goes down the chain; each stage's delay is taken from
 the 50 percent point of its input to the 50 percent point of its output, which is Liberty's own delay
 threshold in all three kits (input_threshold_pct and output_threshold_pct are 50 in every file used).
 Stages 5 and 6 are read. The last stage of the chain has no next stage to load it and is not read; stages 3, 4
@@ -32,10 +34,11 @@ VARIANTS = ("plain", "loaded", "tapered", "twolevel")
 def body(kit, scale_ps, variant="plain", cload_ff=None, prelude=()):
     """The deck body. scale_ps is a rough gate delay; it sets the input edge and the step.
 
-    plain: each stage drives the next and three copies that drive nothing (what check 6 holds).
-    loaded: as plain, and each copy's output carries a lumped capacitor of cload_ff (the check's experiment).
-    tapered: stage k is 4**k of the inverter (the instance's m=), each stage driving only the next.
-    twolevel: as plain, and each copy drives three more copies that drive nothing.
+    plain: each stage drives the next and three copies that drive nothing (check 6's first chain, kept as an experiment).
+    loaded: as plain, and each copy's output carries a lumped capacitor of cload_ff (experiment).
+    tapered: stage k is 4**k of the inverter (the instance's m=), each stage driving only the next (experiment; sky130's
+        subcircuit ignores m=).
+    twolevel: as plain, and each copy drives three more copies that drive nothing (what check 6 holds).
     """
     scale = float(scale_ps)
     lines = list(prelude) + ["Vdd vdd 0 {vdd}", "Vss vss 0 0",

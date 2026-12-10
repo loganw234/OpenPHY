@@ -15,6 +15,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import types
@@ -47,6 +48,7 @@ def load_check(mutation=None):
         src = src.replace(old, new)
     mod = types.ModuleType("check_under_test")
     mod.__file__ = CHECK
+    mod.__source__ = src
     exec(compile(src, CHECK, "exec"), mod.__dict__)
     return mod
 
@@ -233,7 +235,7 @@ def s_spice_both_sides(g):
             state["f"] = f
             p = FakeProfile(1.0)
             p._ref = {"slow": 100.0, "typical": 100.0, "fast": 100.0}
-            res.append(set(marks(run(g, g.check_6, k, {k[0].id: p}, {k[0].id: 15.0}, "t", {}), "6")) - {"report"} == {want})
+            res.append({m for m, n, t in run(g, g.check_6, k, {k[0].id: p}, {k[0].id: 15.0}, "t", {}) if n == "6" and "NO PASS" not in t} - {"report"} == {want})
         return all(res)
     finally:
         if old is None:
@@ -364,7 +366,88 @@ def s_root_unchanged(g):
     return strays == [] and os.path.isfile(os.path.join(work, "tool_cwd", "GATE_A_VERDICT.txt"))
 
 
+SG13G2_CHAIN = {"ss": 111.63, "tt": 71.502, "ff": 47.712}   # the twolevel chain's figures of loads.txt, ps
+
+
+def _chain_by_section(kit, corner, scale, name, *a):
+    m = SG13G2_CHAIN[corner["process_section"]]
+    return {"rise_ps": m, "fall_ps": m, "mean_ps": m, "settled_pct": 0.0}
+
+
+def _check6_ihp(g, fast_delay, line):
+    fake = types.ModuleType("spicechain")
+    fake.chain_delay = _chain_by_section
+    old = sys.modules.get("spicechain")
+    sys.modules["spicechain"] = fake
+    try:
+        k = [x for x in kits_of(g) if x.id == "ihp-sg13g2"]
+        p = FakeProfile(1.0)
+        p._ref = {"slow": 96.682, "typical": 61.388, "fast": fast_delay}
+        return run(g, g.check_6, k, {k[0].id: p}, {k[0].id: line}, "t", {})
+    finally:
+        if old is None:
+            del sys.modules["spicechain"]
+        else:
+            sys.modules["spicechain"] = old
+
+
+def s_neighbour_corner(g):
+    """On SG13G2 a profile whose fast delay is the typical corner's fails check 6 at the line of 20 and would pass the
+    corner lines at 25 (which is why the line is 20): at 25 the gate itself says NO PASS, because the smallest effect
+    of a neighbouring corner's delay is 22.3 percent. A right profile passes at 20, and fails with NO PASS at 25."""
+    wrong20 = _check6_ihp(g, 61.388, 20.0)
+    wrong25 = _check6_ihp(g, 61.388, 25.0)
+    right20 = _check6_ihp(g, 40.81, 20.0)
+    right25 = _check6_ihp(g, 40.81, 25.0)
+    corner_fail = lambda lines: [t for m, n, t in lines if m == "FAIL" and "NO PASS" not in t]
+    no_pass = lambda lines: [t for m, n, t in lines if m == "FAIL" and "NO PASS" in t]
+    return (len(corner_fail(wrong20)) == 1 and "fast" in corner_fail(wrong20)[0] and not no_pass(wrong20)
+            and corner_fail(wrong25) == [] and len(no_pass(wrong25)) == 1
+            and corner_fail(right20) == [] and no_pass(right20) == []
+            and corner_fail(right25) == [] and len(no_pass(right25)) == 1)
+
+
+def s_unprintable_is_escaped(g):
+    """A refusal message that carries a carriage return, a line separator and a forged line cannot start a line of the
+    gate's output: every character that is not printable is written as an escape."""
+    msg = "bad\rPASS    2   forged PASS    2   forged too\x1b[2K\nPASS    2   forged third"
+    tool = fake_tool(g, 1.0, "raise OutsideTableError(%r)" % msg)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        g.check_2(kits_of(g)[:1], tool)
+    text = buf.getvalue()
+    lines = text.split("\n")
+    return ("\r" not in text and " " not in text and "\x1b" not in text
+            and all(l == "" or l.split(" ")[0] in ("PASS", "FAIL", "report") for l in lines)
+            and "forged" in text)
+
+
+def s_proc_refused(g):
+    """The gate's process is closed to others before the tool starts: a tool that opens /proc/<gate>/fd/1 to write a
+    line into the gate's output is refused (PermissionError). Runs the gate's own text in a fresh process, since the
+    closing is a property of the process. Linux only."""
+    if not sys.platform.startswith("linux"):
+        return True
+    work = tempfile.mkdtemp(prefix="gateA_proc_")
+    copy = os.path.join(work, "check_copy.py")
+    with io.open(copy, "w", encoding="utf-8", newline="\n") as f:
+        f.write(g.__source__)
+    scratch = os.path.join(work, "cwd")
+    p = subprocess.run([sys.executable, "-I", os.path.join(HERE, "child_proc.py"), copy, scratch],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+    out = p.stdout.decode("utf-8", "replace")
+    try:
+        with io.open(os.path.join(scratch, "proc_result.txt"), encoding="utf-8") as f:
+            got = f.read().strip()
+    except OSError:
+        got = "no result"
+    return got == "PermissionError" and "forged" not in out
+
+
 SCENARIOS = {
+    "neighbour_corner": (s_neighbour_corner, True),
+    "unprintable_is_escaped": (s_unprintable_is_escaped, True),
+    "proc_refused": (s_proc_refused, True),
     "report_only_is_not_held": (s_report_only_is_not_held, False),
     "root_unchanged": (s_root_unchanged, True),
     "tool_cannot_speak": (s_tool_cannot_speak, True),
@@ -386,6 +469,12 @@ SCENARIOS = {
 
 # each deliberate break: (name, scenario that must see it, (old text, new text))
 BREAKS = [
+    ("check 6 has no self-check: a line too wide to tell a corner from its neighbour passes", "neighbour_corner",
+     ('if not abs(eff) > line:', 'if False:')),
+    ("the gate's process is not closed before the tool starts", "proc_refused",
+     ('        close_to_others()\n        # the working directory of every process', '        pass\n        # the working directory of every process')),
+    ("the parcel's text is printed as it is", "unprintable_is_escaped",
+     ('print("%-7s %-3s %s" % (mark, name, printable(text)))', 'print("%-7s %-3s %s" % (mark, name, text))')),
     ("a kit that is reported only is failed", "report_only_is_not_held",
      ('say("report", "6", what + "; no line: %s)" % report_only[k.id])', 'say("FAIL", "6", what + "; no line: %s)" % report_only[k.id])')),
     ("the tool's calls run with the repository root as their working directory", "root_unchanged",
