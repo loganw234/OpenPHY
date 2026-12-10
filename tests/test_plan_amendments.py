@@ -37,6 +37,18 @@ What this holds, and nothing else:
    first 12 characters and a hash of the whole (SHA-256, cut short), made by a script from the approved plan.
    It does not hold the lines' order or place, that a line is not duplicated, or that nothing was added
    between or around them; a line moved elsewhere passes. A line is looked for only where a word begins.
+8. The owner's three messages of 2026-12-10 that A10 quotes (MESSAGES, taken character for character from the
+   lead's brief to A10's writer) are held by check 1's rule: A10 (the text of section 12 from the line that begins
+   "**A10. " to the next amendment heading or "**The budget's other limits.") quotes each, and every occurrence in
+   the plan of the opening words of any line of a message goes on exactly as his words do, to the end of that
+   message, and ends where it ends. Between two lines of one message may stand only a line break, or a line break
+   with the lead's empty quotation line (">") and a quotation mark "> ".
+9. The README's section "Licence" begins with the notice's lines that it carries, word for word once every run of
+   white space is made one space: the four paragraphs of docs/licence/NOTICE from "1. Copyright" to the paragraph
+   that begins "The licence's text is", headings ("1. ", "2. ") left out, in the notice's order.
+10. Neither docs/licence/NOTICE, nor README.md, nor A10 names a licence with "or later", "or any later", "-or-later"
+   or a "+" after "v2" or "2.0", except inside the lead's words in A10 that it is "v2", not "v2 or later", which A10
+   must say exactly once.
 
 What it cannot see: it holds names, exact quotations and the approved lines, not whether any sentence is
 true. A key named in the wrong place, a figure copied wrongly, a figure changed in spec/targets.json while its
@@ -54,6 +66,16 @@ date to be a real calendar date and no more: any real date passes, whenever the 
 amendment headings with the same number are not seen (the verifier WL6's findings, 2026-12-10).
 It does not hold spec/targets.json to spec/budget.py: tests/test_budget.py
 does, and this test reads the file as it stands.
+Checks 8 to 10 (PP2, 2026-12-10, after the verifier WPP1's point 4) hold only what they name. Check 8 holds the
+messages to the words in MESSAGES; that those are his words rests on the lead's brief, and nothing here compares
+them with the session's transcript. A10 must quote each message whole at least once; beyond that, a quotation
+whose opening words are changed, put in lower case or split across a line with no "> " is not found, and so not
+held, anywhere in the plan, A10 included. Check 8 does not hold the lead's words around the quotations (the dates, the ledger
+entries, the questions), nor anything the README says of the owner. Check 9 holds the README's section only for
+the notice's four paragraphs, not the section's last paragraph (where the licence's text, the guide and the
+changes file are), which is in other words; it does not hold the notice against the licence or the guide, nor
+any other part of the notice. Check 10 reads only those three texts, and only the forms named; "any later
+version" without "or", or a later version named by its number, is not seen.
 """
 import datetime
 import hashlib
@@ -70,6 +92,28 @@ ANSWERS = (
 )
 OPENINGS = ("Try for 5", "Hold to 6")
 SPACE = r"(?: |\n[ ]*(?:> )?)"
+# The owner's three messages of 2026-12-10 that A10 quotes, character for character from the lead's brief to A10's
+# writer (.ledger/round-1/brief-PP1.md, "The owner's words"); a message is a tuple of its lines. Each line has the
+# opening words by which it is found: (offset of the opening in the line, the opening).
+MESSAGES = (
+    ("*Go ahead and make a public github remote to push to as well once you reach a decent point for it. The Readme "
+     "may need updating for it as well with whats been done so far",),
+    ("Address public is fine",
+     "Keep the research folder out of the repo except for needed or safe items",
+     "CERN-OHL-W-2.0, if needed multiple licenses can be utilized (incase the code would be better under another "
+     "license)"),
+    ("Leave as is, Logan W. for the name",),
+)
+MESSAGE_OPENINGS = (
+    ((1, "Go ahead and make"),),
+    ((0, "Address public is"), (0, "Keep the research folder"), (0, "CERN-OHL-W-2.0, if needed")),
+    ((0, "Leave as is,"),),
+)
+# Between two lines of one message: his line break, alone, or with the lead's empty quotation line (">") and the
+# quotation mark of the next line.
+LINE_BREAK = r"\n[ ]*(?:>[ ]*\n[ ]*)?(?:> )?"
+OR_LATER = r"or[\s-]+(?:any[\s-]+)?later|(?:v2|2\.0)\+"
+NOT_OR_LATER = r'"v2",\s+not\s+"v2\s+or\s+later"'
 APPROVED_LINES = (
     '100:0fb351982b:562ad09811edc6aa0177 100:3ecb17b3c9:cd0a500fdbd07182e017 100:7ab4fb8f79:16f63fb58a0ae966bbe5 '
     '100:7f9f13518e:80819fc94410400c0b9e 100:e0ec8ddd80:a4fcd98ca45f58ea2abb 101:07b2827340:f790ee0b4e3bdfbe775a '
@@ -328,6 +372,19 @@ def section_12(plan):
     return rest if end < 0 else rest[:end]
 
 
+def amendment_10(sec12):
+    """A10: from the line that begins "**A10. " to the next line that begins "**An. " or "**The budget's other
+    limits.", or to the end of section 12."""
+    start = sec12.index("\n**A10. ")
+    m = re.compile(r"\n\*\*(?:A\d+\. |The budget's other limits\.)").search(sec12, start + 1)
+    return sec12[start:m.start() if m else len(sec12)]
+
+
+def paragraphs(text):
+    """Blocks between blank lines, every run of white space made one space."""
+    return [re.sub(r"\s+", " ", p).strip() for p in re.split(r"\n[ \t]*\n", text) if p.strip()]
+
+
 def units(text):
     """Table rows, and sentences of the other text (paragraphs and list items)."""
     out = []
@@ -521,6 +578,63 @@ class PlanAmendments(unittest.TestCase):
         missing = sum(1 for head, entries in wanted.items() for length, full in entries
                       if (head, length, full) not in found)
         self.assertEqual(missing, 0, "approved lines no longer in the plan word for word (notes taken out)")
+
+    def test_8_the_owner_s_messages_in_a10_are_quoted_exactly_and_whole(self):
+        a10 = amendment_10(self.sec12)
+        self.assertEqual(len(MESSAGES), len(MESSAGE_OPENINGS), "a message without its openings, or openings without a message")
+        bad = []
+        for lines, openings in zip(MESSAGES, MESSAGE_OPENINGS):
+            self.assertEqual(len(lines), len(openings), "a line of %r without its opening" % (lines[0],))
+            for i, (offset, opening) in enumerate(openings):
+                self.assertTrue(lines[i][offset:].startswith(opening), "the opening %r is not in its line" % opening)
+                rest = LINE_BREAK.join(words_pattern(l) for l in lines[i:])
+                whole = re.compile(rest + r"(?=$|\n|[\"”)\]])")
+                places = [m.start() - offset for m in re.finditer(words_pattern(opening), self.plan)]
+                if i == 0 and not re.search(words_pattern(opening), a10):
+                    bad.append("A10 does not quote the owner's message that begins %r" % lines[0][:40])
+                for at in places:
+                    line = self.plan.count("\n", 0, at) + 1
+                    m = whole.match(self.plan, at) if at >= 0 else None
+                    if not m:
+                        bad.append("PLAN.md:%d begins the owner's words %r and does not go on and end as he wrote them: %r"
+                                   % (line, lines[i][:40], self.plan[max(at, 0):max(at, 0) + len(lines[i]) + 10]))
+                        continue
+                    if self.plan.startswith("\n", m.end()):
+                        after = self.plan[m.end() + 1:].split("\n", 1)[0]
+                        if re.match(r"\s*>", after):
+                            bad.append("PLAN.md:%d: the quotation of %r goes on in the next line: %r"
+                                       % (self.plan.count("\n", 0, m.end()) + 2, lines[-1][:40], after))
+        self.assertEqual(bad, [])
+
+    def test_9_the_notice_s_lines_in_the_readme_are_the_notice_s_own(self):
+        notice = read("docs", "licence", "NOTICE")
+        readme = read("README.md")
+        start = notice.index("\n1. Copyright\n")
+        end = notice.index("\nThe licence's text is ", start)
+        carried = [p for p in paragraphs(notice[start:end]) if not re.match(r"\d+\. ", p)]
+        self.assertTrue(any(p.startswith("Copyright ") for p in carried), "the notice's copyright line was not found")
+        self.assertTrue(any(p.startswith("Source location: ") for p in carried), "the notice's source location was not found")
+        self.assertEqual(len(carried), 4, "the notice's parts 1 and 2 are not the four paragraphs the README carries: %r"
+                         % carried)
+        at = readme.index("\n## Licence\n")
+        nxt = readme.find("\n## ", at + 1)
+        section = paragraphs(readme[at + len("\n## Licence\n"):nxt if nxt >= 0 else len(readme)])
+        self.assertEqual(section[:len(carried)], carried,
+                         "the README's section \"Licence\" does not begin with the notice's lines word for word")
+
+    def test_10_no_licence_is_named_or_later(self):
+        a10 = amendment_10(self.sec12)
+        allowed = [(m.start(), m.end()) for m in re.finditer(NOT_OR_LATER, a10)]
+        self.assertEqual(len(allowed), 1, "A10 does not say once, in the lead's words, that the licence is \"v2\", "
+                                          "not \"v2 or later\"")
+        bad = []
+        for name, text, spans in (("docs/licence/NOTICE", read("docs", "licence", "NOTICE"), []),
+                                  ("README.md", read("README.md"), []),
+                                  ("PLAN.md A10", a10, allowed)):
+            for m in re.finditer(OR_LATER, text, re.I):
+                if not any(s <= m.start() < e for s, e in spans):
+                    bad.append("%s: %r" % (name, text[max(0, m.start() - 40):m.end() + 10]))
+        self.assertEqual(bad, [])
 
 
 if __name__ == "__main__":

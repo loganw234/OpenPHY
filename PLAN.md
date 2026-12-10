@@ -1359,13 +1359,17 @@ as is"; and what name the copyright notice carries:
   changes the notice.
 
 *Where the licence stands in the tree.* The licence's text, byte for byte as CERN publishes it, is the file
-LICENSE at the top of the tree. CERN's guide to it is `docs/licence/cern_ohl_w_v2_howto.pdf`, the notice is
+LICENSE at the top of the tree (14540 bytes, SHA-256
+9682f98d4fe43f33e618a14da9b324f7b4c170fdc811ea261041898e4e0744ce). CERN's guide to it is
+`docs/licence/cern_ohl_w_v2_howto.pdf` (73577 bytes, SHA-256
+d4bb9f31df7c0033597dbc76ebd2df8f9d440d3f2982870792b18233eb71d993), the notice is
 `docs/licence/NOTICE`, and the record of changes the guide asks for is `docs/licence/CHANGES.txt`. The notice
 and the record stand under `docs/licence/` and not at the top because the one command owns a file at the top of
 the tree only if it is one of the files it names itself, and changing that list is a change to `gates/run`.
-So that the notice is also at the top, the lead added its first two parts (the copyright line, the licence
-and the disclaimer, the source location) word for word to the README's section "Licence" on 2026-12-10, after
-the writer had reported; that addition is the lead's.
+So that the notice is also at the top, the lead added to the README's section "Licence" on 2026-12-10, after
+the writer had reported, the notice's copyright line, its two paragraphs of licence and disclaimer, and its
+source location, each word for word; the last paragraph of the notice's part 2 (where the licence's text, the
+guide and the record of changes are) is in that section in other words. That addition is the lead's.
 
 *O1 (section 5).* Answered on 2026-12-10, by the third line of the owner's second message above. O1's
 recommendation that a qualified person read the licences before anything is public is the lead's; no such

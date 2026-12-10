@@ -229,7 +229,8 @@ applicable conditions.
 Source location: https://github.com/loganw234/OpenPHY
 
 That notice covers OpenPHY's own files: every file of this tree except the material of others, which
-[docs/licence/NOTICE](docs/licence/NOTICE) lists item by item with the licence its own files state. The same
+[docs/licence/NOTICE](docs/licence/NOTICE) lists item by item with the licence its own files state, or that
+they state none. The same
 notice stands at the head of that file. The licence's text is [LICENSE](LICENSE). CERN's guide to the licence is
 [docs/licence/cern_ohl_w_v2_howto.pdf](docs/licence/cern_ohl_w_v2_howto.pdf), and changes are recorded in
 [docs/licence/CHANGES.txt](docs/licence/CHANGES.txt).
