@@ -83,6 +83,19 @@ def heard_in(name, fn, *args):
             say("report", name, "a %s was raised in this check, '%s' (%d time%s)" % (cat, text, times, "" if times == 1 else "s"))
 
 
+def unread(name, what, figures):
+    """The figures a line is about to judge, by name: (name, value) pairs. If any is not a finite number (a
+    not-a-number or an infinity, which numpy can make without a warning, as in an overflow inside a complex dot
+    product), the line is a FAIL saying which figure could not be read, and True is returned: the caller then
+    gives no verdict of its own on those figures. Added 2026-12-10 (GM5) after the verifier WM4 had check 1c print
+    PASS on a peaking of inf dB and a bandwidth of nan."""
+    bad = [n for n, v in figures if not np.all(np.isfinite(v))]
+    if bad:
+        say("FAIL", name, "%s: the gate could not read %s (not a finite number), so this line is failed and never passed"
+            % (what, ", ".join(bad)))
+    return bool(bad)
+
+
 def read_json(path):
     with io.open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -250,7 +263,7 @@ def peak_and_bandwidth(freqs, mag):
         peak = b - 0.25 * (a - c) * off
     else:
         peak = db[i]
-    bw = float("nan")
+    bw = float("nan")          # no crossing found: unread() fails it by name in 1a and 1c (never a miss in 1c)
     for j in range(i, len(db) - 1):
         if db[j] >= -3.0103 > db[j + 1]:
             t = (db[j] + 3.0103) / (db[j] - db[j + 1])
@@ -340,6 +353,11 @@ def counted_from(n, auth):
     return int(n * auth["gate_choices"]["counted_from_share_of_run"])
 
 
+def readable(figures):
+    """True if every figure follow() gave is a finite number. A line of 3b is failed on any that is not."""
+    return all(math.isfinite(v) for v in figures.values())
+
+
 def setting_named(auth, name):
     """One of the paper's settings, by the name gate_choices gives. A name that is not exactly one setting stops the gate."""
     found = [s for s in auth["paper_loop"]["settings"] if s["name"] == name]
@@ -368,7 +386,7 @@ def steps_moved(y, upd, steps_per_ui):
 def step_line(moved, limit, upd, steps_per_ui, runs, auth, where):
     """The step limit's verdict and its words. moved is steps_moved's largest over the runs."""
     slack = auth["gate_choices"]["step_limit_slack_steps"]
-    good = moved <= limit + slack
+    good = moved <= limit + slack          # (a sum that is not a number is never at most the limit)
     return good, ("the code's step limit: over any %d UI (one update) the recovered phase's moves, each counted whatever its sign, came to at most %.6f steps of 1/%g UI in the %d runs of this check%s; "
                   "the setting allows %g (max_steps_per_update), and %g of a step for the arithmetic"
                   % (upd, moved, steps_per_ui, runs, where, limit, slack))
@@ -384,6 +402,8 @@ def check_1a(model, auth, lines):
     for i, st in enumerate(loop["settings"]):
         cfg = dict(loop["config"], freq_gain=st["freq_gain"])
         pk, bw = transfer(model, cfg, ui_s, ch["seed_1a"]["first"] + ch["seed_1a"]["per_setting"] * i, ch)
+        if unread("1a", st["name"], [("the peaking", pk), ("the bandwidth", bw)]):
+            continue
         d_db = pk - st["peaking_db"]
         d_bw = 100.0 * (bw / 1e6 / st["bandwidth_mhz"] - 1.0)
         good = abs(d_db) <= lines["transfer_peaking_within_db"] and abs(d_bw) <= lines["transfer_bandwidth_within_percent"]
@@ -422,6 +442,8 @@ def check_1b(model, auth, lines, readings=None):
             unseen = all(p[j].get("unclear") for p in pts)
             mine = tolerance(model, cfg, f_khz * 1e3, ui_s, jt["bit_error_ratio"], ch)
             ratios = [mine / v for v in paper]
+            if unread("1b", "%s at %.0f kHz" % (st["name"], f_khz), [("the tolerance", mine)]):
+                continue
             if f_khz * 1e-3 <= st["bandwidth_mhz"]:
                 below.append("%.0f kHz %.2f" % (f_khz, ratios[0]))
                 continue
@@ -453,9 +475,11 @@ def check_1c(model, auth, lines):
     cfg = dict(loop["config"], freq_gain=st["freq_gain"], latency_words=own["latency_times"] * loop["config"]["latency_words"])
     ch = auth["gate_choices"]["transfer"]
     pk, bw = transfer(model, cfg, loop["ui_ps"] * 1e-12, ch["seed_1c"], ch)
+    if unread("1c", "control, %s" % st["name"], [("the peaking", pk), ("the bandwidth", bw)]):
+        return
     d_db = pk - st["peaking_db"]
     d_bw = 100.0 * (bw / 1e6 / st["bandwidth_mhz"] - 1.0)
-    missed = abs(d_db) > lines["transfer_peaking_within_db"] or abs(d_bw) > lines["transfer_bandwidth_within_percent"] or math.isnan(bw)
+    missed = abs(d_db) > lines["transfer_peaking_within_db"] or abs(d_bw) > lines["transfer_bandwidth_within_percent"]
     times = "doubled" if own["latency_times"] == 2 else "times %g" % own["latency_times"]
     say("PASS" if missed else "FAIL", "1c", "control, %s with the latency %s: peaking %.2f dB (off %+.2f), bandwidth %.3f MHz (off %+.1f %%); it must miss the lines of 1a, and it %s"
         % (st["name"], times, pk, d_db, bw / 1e6, d_bw, "does" if missed else "does not"))
@@ -524,6 +548,9 @@ def check_2(model, auth, lines):
         tied = float(np.abs(gap).max()) <= reach + slack
         capped = top <= limit * (1.0 + tol)        # a saturating register never reads past its limit, locked or not
         tie = "phase against trace, window by window: apart by %.1f ppm at most (line %.1f)" % (float(np.abs(gap).max()), reach + slack)
+        if unread("2", "input check, offset %+.0f ppm" % ppm, [("the recovered slope", slope), ("the worst error", worst), ("the frequency trace's mean", trace),
+                                                               ("its largest", top), ("the phase against the trace", gap), ("the mean error", err.mean())]):
+            continue
         if abs(ppm) < limit:
             good = worst < held_under and abs(slope / ppm - 1) <= tol and abs(trace / ppm - 1) <= tol and tied and capped
             want = "holds lock, both the recovered slope and the model's frequency trace read the offset, and the trace never passes %.1f ppm" % limit
@@ -565,6 +592,8 @@ def check_3a(model, auth, lines):
                    detector=loop["linear"]["detector"], decimation=loop["linear"]["decimation"])
         y, _ = model.run(cfg, x, ch["seed"])
         got = float((x - y)[counted_from(n, auth):].mean())
+        if unread("3a", "linear detector, %s" % st["name"], [("the settled error", got)]):
+            continue
         want = a_ui * W * W / (K * st["freq_gain"])
         off = 100.0 * (got / want - 1.0)
         good = abs(off) <= lines["ramp_error_within_percent"]
@@ -572,14 +601,57 @@ def check_3a(model, auth, lines):
             % (st["name"], slope_ppm_us, got, want, off, lines["ramp_error_within_percent"]))
 
 
+def whole(v, least=1):
+    return isinstance(v, int) and not isinstance(v, bool) and v >= least
+
+
+def number(v, least=0.0, above=True):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and (v > least if above else v >= least)
+
+
+def decimator(v):
+    if not isinstance(v, dict):
+        return False
+    if v.get("kind") == "boxcar":
+        return True
+    if v.get("kind") == "vote":
+        return whole(v.get("group_ui"))
+    if v.get("kind") == "gain":
+        return number(v.get("gain"))
+    return False
+
+
+# Every key of a setting that the gate or the one call reads, with what it must be (the lead's decision of
+# 2026-12-10, after the verifier WM4 found that a setting without max_steps_per_update was read as one with no
+# limit). update_ui may be null (then word_ui); freq_limit_steps_per_word may be null (no limit). Every key must
+# be there: a key left out stops check 3b with a FAIL line, as a wrong one does.
+SETTING_KEYS = {
+    "word_ui": ("a whole number of bit times, at least 1", lambda v: whole(v)),
+    "update_ui": ("null or a whole number of bit times, at least 1", lambda v: v is None or whole(v)),
+    "latency_words": ("a whole number of words", lambda v: whole(v, 0)),
+    "dpc_steps_per_ui": ("a number above 0", lambda v: number(v)),
+    "phase_gain": ("a number above 0", lambda v: number(v)),
+    "freq_gain": ("a number above 0", lambda v: number(v)),
+    "freq_limit_steps_per_word": ("null or a number above 0", lambda v: v is None or number(v)),
+    "max_steps_per_update": ("a whole number of steps, at least 1", lambda v: whole(v)),
+    "detector": ("an object with a 'kind'", lambda v: isinstance(v, dict) and "kind" in v),
+    "decimation": ("a boxcar, a vote with a whole group_ui, or a gain with a number", decimator),
+}
+
+
 def check_setting(setting, targets, widths):
     """What a setting may not be. Returns a list of refusals."""
     frame = targets["frame"]
     finest = 2 ** frame["rotator_bits"] / float(frame["n_interleave"])     # code steps per UI with a divider of 1
     bad = []
-    for key in ("word_ui", "latency_words", "dpc_steps_per_ui", "phase_gain", "freq_gain", "detector", "decimation"):
+    for key in SETTING_KEYS:
         if key not in setting:
             bad.append("the setting has no '%s'" % key)
+    if bad:
+        return bad
+    for key, (kind, test) in SETTING_KEYS.items():
+        if not test(setting[key]):
+            bad.append("the setting's '%s' is %s; it must be %s" % (key, shown(json.dumps(setting[key]))[:80], kind))
     if bad:
         return bad
     if setting["detector"].get("kind") != "bang-bang":
@@ -646,6 +718,7 @@ def check_3b(model, auth, lines, targets, setting, widths):
     steps = setting["dpc_steps_per_ui"]
     biggest = 0.0
     moved, runs = 0.0, 0
+    unreadable = []          # runs whose figures could not be read, at any level: a FAIL below, at the paper's jitter too
 
     def outside(flags):
         out = [str(s) for s, good in zip(seeds, flags) if not good]
@@ -662,8 +735,10 @@ def check_3b(model, auth, lines, targets, setting, widths):
         for seed in seeds:
             y0, _ = model.run(cfg, still, seed)
             offs.append(follow(still, y0, ui_s, hi_rate, ch["skip_periods"], ch["bins"]))
-            moved, runs = max(moved, steps_moved(y0, upd, steps)), runs + 1
-        flags = [o["pp"] <= line_off for o in offs]
+            if not readable(offs[-1]):
+                unreadable.append("%s, spread off, seed %d" % (label, seed))
+            moved, runs = float(np.maximum(moved, steps_moved(y0, upd, steps))), runs + 1
+        flags = [o["pp"] <= line_off and readable(o) for o in offs]
         say(mark(all(flags)), "3b", "%s, spread off, %s: error %.4f to %.4f UI peak to peak (line %.4f: one rotator step and the dither allotment); inside the line on %d of %d%s%s"
             % (label, named, min(o["pp"] for o in offs), max(o["pp"] for o in offs), line_off, sum(flags), len(seeds), outside(flags), tail))
         for name, x, rate in stimuli:
@@ -671,17 +746,19 @@ def check_3b(model, auth, lines, targets, setting, widths):
             for seed in seeds:
                 y, _ = model.run(cfg, x, seed)
                 ons.append(follow(x, y, ui_s, rate, ch["skip_periods"], ch["bins"]))
-                moved, runs = max(moved, steps_moved(y, upd, steps)), runs + 1
+                if not readable(ons[-1]):
+                    unreadable.append("%s, %s, seed %d" % (label, name, seed))
+                moved, runs = float(np.maximum(moved, steps_moved(y, upd, steps))), runs + 1
                 codes = np.round(y * setting["dpc_steps_per_ui"])
                 biggest = max(biggest, float(np.abs(np.diff(codes[::upd])).max()))
-            flags = [o["systematic"] <= line_sys and o["worst"] <= line_worst for o in ons]
+            flags = [o["systematic"] <= line_sys and o["worst"] <= line_worst and readable(o) for o in ons]
             say(mark(all(flags)), "3b", "%s, %s, %s: repeating error at most %.4f UI peak (line %.3f); worst error at most %.4f UI (line %.4f); inside both on %d of %d%s%s"
                 % (label, name, named, max(o["systematic"] for o in ons), line_sys, max(o["worst"] for o in ons), line_worst,
                    sum(flags), len(seeds), outside(flags), tail))
             # The control is on the worst error. The repeating part is printed and not held: with the spread off
             # it reads only the floor of its own measurement (the loop's dither folded into the bins), and a loop
             # that follows a stimulus well has a repeating error no larger than that floor.
-            flags = [f["worst"] < o["worst"] for o, f in zip(ons, offs)]
+            flags = [f["worst"] < o["worst"] and readable(o) and readable(f) for o, f in zip(ons, offs)]
             j = min(range(len(seeds)), key=lambda i: ons[i]["worst"] - offs[i]["worst"])
             say(mark(all(flags)), "3b", "control, %s, %s: with the spread off the worst error must fall on every seed, and it does on %d of %d (where it fell least, seed %d: %.4f to %.4f UI)%s; "
                 "the repeating part reads %.4f to %.4f UI with the spread off, the floor of that reading%s"
@@ -689,12 +766,12 @@ def check_3b(model, auth, lines, targets, setting, widths):
                    min(f["systematic"] for f in offs), max(f["systematic"] for f in offs), tail))
     # Not a line of the budget but the setting's own word: the code may move this much at one update and no more.
     # It is held at every level of jitter, the paper's too. (Added 2026-12-10, after results were seen: README.)
-    limit = setting.get("max_steps_per_update")
-    if limit is None:
-        say("report", "3b", "the setting gives the code no limit at one update (max_steps_per_update is null), so none is held")
-    else:
-        good, words = step_line(moved, limit, upd, steps, runs, auth, ", at all %d levels of jitter" % len(levels))
-        say("PASS" if good else "FAIL", "3b", words)
+    if unreadable:
+        say("FAIL", "3b", "the gate could not read the error (not a finite number) in %d run%s: %s" % (len(unreadable), "" if len(unreadable) == 1 else "s",
+                                                                                                    "; ".join(unreadable[:4]) + ("; ..." if len(unreadable) > 4 else "")))
+    # (check_setting has refused a setting whose max_steps_per_update is not a whole number of at least 1, null too)
+    good, words = step_line(moved, setting["max_steps_per_update"], upd, steps, runs, auth, ", at all %d levels of jitter" % len(levels))
+    say("PASS" if good else "FAIL", "3b", words)
     say("report", "3b", "what this setting asks of the rotator and the logic, for the seam with F4: a code change every %d UI (%.0f MHz), "
         "the largest change seen %.0f steps of 1/%g UI, a latency of %d words of %d UI (%.1f ns)"
         % (upd, 1e6 / (upd * ui_ps), biggest, setting["dpc_steps_per_ui"], setting["latency_words"], setting["word_ui"],
@@ -717,8 +794,10 @@ def check_3c(model, auth, lines, targets):
     for ppm, must_hold in ((c["must_hold_ppm"], True), (c["must_lose_ppm"], False)):
         x = ppm * 1e-6 * k
         y, _ = model.run(cfg, x, auth["gate_choices"]["check_3c"]["seed"])
-        moved = max(moved, steps_moved(y, cfg["update_ui"], cfg["dpc_steps_per_ui"]))
+        moved = float(np.maximum(moved, steps_moved(y, cfg["update_ui"], cfg["dpc_steps_per_ui"])))
         worst = float(np.abs((x - y)[counted_from(n, auth):]).max())
+        if unread("3c", "control, offset %.0f ppm" % ppm, [("the worst error", worst)]):
+            continue
         held = worst < auth["gate_choices"]["held_if_worst_error_under_ui"]
         lost = worst > auth["gate_choices"]["lost_if_worst_error_over_ui"]
         good = held if must_hold else lost
