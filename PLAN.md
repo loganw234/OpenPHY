@@ -1191,6 +1191,18 @@ computes both from the published table (its check T9) and holds the table and th
 file's 268 code words (256 data and 12 control) and 2 disparities are the row's own. The verifier WL3
 recomputed the 268 rows, the run of 5 and the sum of 3 from the published table (WL3-report, line 219).
 
+Since the gate's seventh round (2026-12-10) gate D also holds a line that neither the row nor the targets file
+gives; it is the gate's own, its check L3. Every simulation the gate makes on the parcel's source it makes
+again, with the same vectors, on the netlist Yosys 0.71 writes for the same modules, and the two must print
+the same lines with no unknown value in either. Two limits come with it, both the lead's decisions of
+2026-12-10 on the gate writer's measurements, the owner's to overrule (`rtl/gate/authority.json`, under
+gate_choices: timeout_s and l3_not_run_at_n1). A simulation that does not finish in 900 s fails, so a correct
+design whose netlist simulates too slowly fails; the gate's writer measured 47 s for the passing stub's
+longest netlist simulation. And where the gate's rule N1 refuses the sources, their netlists are not
+simulated: L3's line is then marked not run, and a line not run gives no pass. L3 does not show that another
+synthesis tool's netlist would agree with Yosys's, nor timing. This is the gate writer's report (GD7-report);
+no verifier has read L3 or measured the 47 s yet.
+
 **A7. Pass lines of the targets file that do not rest on the approved row alone.** *Adds to the rows of M, A,
 X, D, F1, F2 and F3, and names F4's allotments.* Each line below is listed by its key under `pass_lines`. Its reason stands in the
 file, in that key's `rests_on` words; the words here only say what kind of line it is, whose it is, and
