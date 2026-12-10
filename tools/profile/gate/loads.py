@@ -21,7 +21,7 @@ for p in (ROOT, HERE):
         sys.path.insert(0, p)
 
 import libref   # noqa: E402
-import spicechain   # noqa: E402
+from sim import chain as spicechain   # noqa: E402  (the chain builder, moved to sim/chain.py in round 6)
 
 
 def main(argv):

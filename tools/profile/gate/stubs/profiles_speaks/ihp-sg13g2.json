@@ -75,6 +75,29 @@
       "source": "the steady-slew delay of sg13g2_inv_1 driving four of itself, from sg13g2_stdcell_fast_1p32V_m40C.lib.gz"
     }
   },
+  "chain_delay_ps": {
+    "slow": {
+      "value": 111.6315,
+      "unit": "ps",
+      "standing": "simulated",
+      "corner": "slow",
+      "source": "gate A's chain (sim/chain.py, twolevel, nine stages, stages 5 and 6 read), run in env/run on 2026-12-10 for the stubs"
+    },
+    "typical": {
+      "value": 71.5017,
+      "unit": "ps",
+      "standing": "simulated",
+      "corner": "typical",
+      "source": "gate A's chain (sim/chain.py, twolevel, nine stages, stages 5 and 6 read), run in env/run on 2026-12-10 for the stubs"
+    },
+    "fast": {
+      "value": 47.71175,
+      "unit": "ps",
+      "standing": "simulated",
+      "corner": "fast",
+      "source": "gate A's chain (sim/chain.py, twolevel, nine stages, stages 5 and 6 read), run in env/run on 2026-12-10 for the stubs"
+    }
+  },
   "reference_inverter": {
     "library": "sg13g2_stdcell",
     "cell": "sg13g2_inv_1",

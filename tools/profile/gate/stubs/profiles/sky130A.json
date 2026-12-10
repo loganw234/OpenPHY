@@ -75,6 +75,29 @@
       "source": "the steady-slew delay of sky130_fd_sc_hd__inv_1 driving four of itself, from sky130_fd_sc_hd__ff_n40C_1v95.lib.gz"
     }
   },
+  "chain_delay_ps": {
+    "slow": {
+      "value": 142.5395,
+      "unit": "ps",
+      "standing": "simulated",
+      "corner": "slow",
+      "source": "gate A's chain (sim/chain.py, twolevel, nine stages, stages 5 and 6 read), run in env/run on 2026-12-10 for the stubs"
+    },
+    "typical": {
+      "value": 73.21615,
+      "unit": "ps",
+      "standing": "simulated",
+      "corner": "typical",
+      "source": "gate A's chain (sim/chain.py, twolevel, nine stages, stages 5 and 6 read), run in env/run on 2026-12-10 for the stubs"
+    },
+    "fast": {
+      "value": 47.055099999999996,
+      "unit": "ps",
+      "standing": "simulated",
+      "corner": "fast",
+      "source": "gate A's chain (sim/chain.py, twolevel, nine stages, stages 5 and 6 read), run in env/run on 2026-12-10 for the stubs"
+    }
+  },
   "reference_inverter": {
     "library": "sky130_fd_sc_hd",
     "cell": "sky130_fd_sc_hd__inv_1",

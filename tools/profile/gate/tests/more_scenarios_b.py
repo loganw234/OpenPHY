@@ -1,5 +1,5 @@
 """The second half of the further scenarios: check 1a, 1b, 1c, the controls' own guards (3a, 3b), the gate's own reader
-(libref.py), the deck text and the chain's arithmetic (spicechain.py), the worker (toolworker.py), the tool's answers
+(libref.py), the deck text and the chain's arithmetic (sim/chain.py, moved there from the gate in round 6), the worker (toolworker.py), the tool's answers
 (Tool), the escape and the bounds, the frozen files, the closing of the process. See more_scenarios.py."""
 import contextlib
 import copy
@@ -312,7 +312,7 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
     def doubling_tool(g, inside):
         d = tempfile.mkdtemp(prefix="gateA_fake_")
         with io.open(os.path.join(d, "liberty.py"), "w", encoding="utf-8", newline="\n") as f:
-            f.write(h.FAKE % {"auth": os.path.join(h.GATE, "authority.json"), "inside": inside, "outside": "_outside(cell, table, s, l)", "scale": 1.0})
+            f.write(h.fake_source(inside))
         return g.Tool(d)
 
     @scenario("controls_judge_their_own_copies", True)
@@ -380,8 +380,8 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
     brk("a quoted line number below 1 is read", "quote_beyond_the_file", 'if n < 1 or n > len(lines):', 'if n > len(lines):')
 
     # the pin capacitance line of 1d and a tool that stops, through the scenarios the first set has
-    brk("1d compares the pin capacitance on one side only", "lookup_both_sides",
-        'say("PASS" if abs(d) <= line else "FAIL", "1d", "%s pin capacitance of', 'say("PASS" if d <= line else "FAIL", "1d", "%s pin capacitance of')
+    brk("1d compares the inverter's pin capacitance on one side only", "lookup_both_sides",
+        '\n        say("PASS" if abs(d) <= line else "FAIL", "1d", "%s pin capacitance of', '\n        say("PASS" if d <= line else "FAIL", "1d", "%s pin capacitance of')
     brk("1d lets a tool that stops on a lookup fall over the gate", "tool_cannot_speak",
         'except Exception as exc:     # a tool that stops is a failure of this lookup, named', 'except ZeroDivisionError as exc:')
     brk("1d lets a tool that stops on the pin capacitance fall over the gate", "tool_cannot_speak",
@@ -462,8 +462,9 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             ("a table that is absent or twice there is not refused", 'if len(found) != 1:', 'if False:'),
             ("a template that is absent is not refused", 'if len(tl) != 1:\n        raise LookupError("template %s: %d matches" % (tname, len(tl)))',
              'if False:\n        raise LookupError("template %s: %d matches" % (tname, len(tl)))'),
-            ("variables the reader does not know are read as if they were known", 'raise LookupError("template %s has variables %s and %s" % (tname, v1, v2))',
-             'return bilinear(i1, i2, rows, slew_ns, load_pf)'),
+            ("variables the reader does not know are read as if they were known",
+             'return bilinear(i1, i2, rows, load_pf, slew_ns)\n        raise LookupError("template %s has variables %s and %s" % (tname, v1, v2))',
+             'return bilinear(i1, i2, rows, load_pf, slew_ns)\n        return bilinear(i1, i2, rows, slew_ns, load_pf)'),
             ("a point outside the table is read", 'if not (i1[0] <= x <= i1[-1] and i2[0] <= y <= i2[-1]):', 'if False:'),
             ("a pin that is absent is not refused in pin_capacitance_pf", 'if len(p) != 1:', 'if False:'),
             ("a pin without capacitance is not refused", 'raise LookupError("%s pin %s has no capacitance" % (cell, pin))', 'return 0.0'),
@@ -477,13 +478,14 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
     ):
         brk(label, "own_reader_is_loud", old, new, "libref.py")
 
-    # ------------------------------------------------------------------ spicechain
+    # ------------------------------------------------------------------ sim/chain.py (the gate's chain, moved from spicechain.py)
     @scenario("deck_text_and_chain_arithmetic", True)
     def s_deck(g):
         """The deck text: the supplies, the input edge, the stage counts of each variant, the capacitors of 'loaded', the m= of 'tapered', the time
         step, one measurement per stage with the edges in turn, the control block exactly, the prelude first; and the chain's arithmetic with a
         stand-in for the simulator: stages 5 and 6 are read, the mean, 3, 4 and 7 give the settledness, picoseconds from seconds."""
-        import spicechain as sc
+        import importlib
+        sc = importlib.import_module("sim.chain")
         ok = sc.CONTROL == [".control", "set num_threads=1", ".endc"]
         for kit in ("sky130A", "ihp-sg13g2", "gf180mcuD"):
             counts = {}
@@ -535,7 +537,7 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             ("the seconds are not turned into picoseconds", '* 1e12 for k in range(1, STAGES)}', '* 1e9 for k in range(1, STAGES)}'),
             ("the settledness is a fraction, not a percent", ') * 100.0\n    return', ') * 1.0\n    return'),
     ):
-        brk(label, "deck_text_and_chain_arithmetic", old, new, "spicechain.py")
+        brk(label, "deck_text_and_chain_arithmetic", old, new, "sim/chain.py")
 
     # ------------------------------------------------------------------ toolworker
     def worker_of():
@@ -571,7 +573,9 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
                 os.remove(rs)
             code = tw.main(["toolworker.py", tool_dir, rq, rs])
             with io.open(rs, encoding="utf-8") as f:
-                return code, json.load(f)
+                got = json.load(f)
+            got.pop("stands_on", None)      # what the watch found is judged by watch_sees_what_it_must
+            return code, got
         try:
             def lk(s):
                 return call(d, "lookup", ["p", "c", "o", "r", "t", s, 1.0])

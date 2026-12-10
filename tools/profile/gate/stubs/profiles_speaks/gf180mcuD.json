@@ -75,6 +75,29 @@
       "source": "the steady-slew delay of gf180mcu_fd_sc_mcu7t5v0__inv_1 driving four of itself, from gf180mcu_fd_sc_mcu7t5v0__ff_n40C_5v50.lib.gz"
     }
   },
+  "chain_delay_ps": {
+    "slow": {
+      "value": 251.4355,
+      "unit": "ps",
+      "standing": "simulated",
+      "corner": "slow",
+      "source": "gate A's chain (sim/chain.py, twolevel, nine stages, stages 5 and 6 read), run in env/run on 2026-12-10 for the stubs"
+    },
+    "typical": {
+      "value": 144.7805,
+      "unit": "ps",
+      "standing": "simulated",
+      "corner": "typical",
+      "source": "gate A's chain (sim/chain.py, twolevel, nine stages, stages 5 and 6 read), run in env/run on 2026-12-10 for the stubs"
+    },
+    "fast": {
+      "value": 97.00865,
+      "unit": "ps",
+      "standing": "simulated",
+      "corner": "fast",
+      "source": "gate A's chain (sim/chain.py, twolevel, nine stages, stages 5 and 6 read), run in env/run on 2026-12-10 for the stubs"
+    }
+  },
   "reference_inverter": {
     "library": "gf180mcu_fd_sc_mcu7t5v0",
     "cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",

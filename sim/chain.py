@@ -1,21 +1,31 @@
-"""The gate chain of parcel A's gate, in SPICE: what check 6 simulates.
+"""The SPICE chain of the kit's reference inverter: gate A's chain, and the one a tool calls to write the
+profile's chain_delay_ps.
 
-A chain of nine of the kit's reference inverter, each stage loaded by four inverter inputs (the next stage of
-the chain and three copies), and what check 6 holds is the chain in which each copy itself drives three more
-copies that drive nothing ("twolevel"): a fan-out of four whose loads are loaded. The other variants are the
-experiments of loads.py. One edge goes down the chain; each stage's delay is taken from
-the 50 percent point of its input to the 50 percent point of its output, which is Liberty's own delay
-threshold in all three kits (input_threshold_pct and output_threshold_pct are 50 in every file used).
+    from sim import chain
+    r = chain.chain_delay(kit, corner, gate_delay_ps, "name", "twolevel")
+    r["mean_ps"]          # the chain delay of the corner: the mean of stage 5 (output rises) and stage 6 (output falls)
+
+A chain of nine of the kit's reference inverter (sim/kits.py names the cell and its pins), each stage loaded by
+four inverter inputs (the next stage of the chain and three copies). What gate A holds is the chain in which each
+copy itself drives three more copies that drive nothing ("twolevel"): a fan-out of four whose loads are loaded.
+The other variants are experiments (tools/profile/gate/loads.py). One edge goes down the chain; each stage's
+delay is taken from the 50 percent point of its input to the 50 percent point of its output, which is Liberty's
+own delay threshold in all three kits (input_threshold_pct and output_threshold_pct are 50 in every file used).
 Stages 5 and 6 are read. The last stage of the chain has no next stage to load it and is not read; stages 3, 4
 and 7 are measured too, and the gate reports how far they differ from 5 and 6.
 
-It goes through sim/spice.py, the one runner, with the kit's own cell netlist (sim/kits.py names the cell and
-its pins). It runs only inside the tool image.
+The stimulus and the time step are set by scale_ps, the corner's gate delay (the profile's gate_delay_ps, which
+gate A holds to the Liberty tables within 0.1 percent): the input n0 is held at 0 until 4 x scale and rises
+linearly to the supply by 5 x scale; the transient runs to 4 x scale + 27 x scale with a step of scale / 40.
+
+Moved here from tools/profile/gate/spicechain.py on 2026-12-10 (gate A, round 6), unchanged in what it builds, so
+that a tool may call the same code the gate does. It goes through sim/spice.py, the one runner, and runs only
+inside the tool image.
 """
 import os
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
@@ -38,7 +48,7 @@ def body(kit, scale_ps, variant="plain", cload_ff=None, prelude=()):
     loaded: as plain, and each copy's output carries a lumped capacitor of cload_ff (experiment).
     tapered: stage k is 4**k of the inverter (the instance's m=), each stage driving only the next (experiment; sky130's
         subcircuit ignores m=).
-    twolevel: as plain, and each copy drives three more copies that drive nothing (what check 6 holds).
+    twolevel: as plain, and each copy drives three more copies that drive nothing (what gate A holds).
     """
     scale = float(scale_ps)
     lines = list(prelude) + ["Vdd vdd 0 {vdd}", "Vss vss 0 0",

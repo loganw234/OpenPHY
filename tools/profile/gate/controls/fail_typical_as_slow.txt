@@ -1,0 +1,13 @@
+test_control_ii_the_typical_file_handed_over_as_slow (tools.profile.gate.tests.test_gate.TestGate.test_control_ii_the_typical_file_handed_over_as_slow)
+Control (ii) of round 6, a test because the gate has no flag that swaps a file of its authority: the grid-point part ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 87.328s
+
+OK
+report  6   ihp-sg13g2 slow grid cell_rise (cell_rise around slew 48.01 ps, load 11.47 fF): slew 18.6 ps, load 1 fF: table 20.565 ps, NOT COUNTED: faster than the driver makes with no load added (closest input 20.87 ps, +12.2%); slew 18.6 ps, load 23.4 fF: table 84.897 ps, NOT COUNTED: faster than the driver makes with no load added (closest input 20.72 ps, +11.4%); slew 96.6 ps, load 1 fF: table 39.833 ps, SPICE 55.512 ps (+39.4%; input 96.37 ps, -0.23%, driver load 14.4 fF); slew 96.6 ps, load 23.4 fF: table 127.38 ps, SPICE 173.8 ps (+36.4%; input 96.36 ps, -0.25%, driver load 15.3 fF)
+report  6   ihp-sg13g2 slow grid cell_fall (cell_fall around slew 58.88 ps, load 11.47 fF): slew 18.6 ps, load 1 fF: table 19.884 ps, NOT COUNTED: faster than the driver makes with no load added (closest input 28.01 ps, +50.6%); slew 18.6 ps, load 23.4 fF: table 72.148 ps, NOT COUNTED: faster than the driver makes with no load added (closest input 26.51 ps, +42.5%); slew 96.6 ps, load 1 fF: table 39.684 ps, SPICE 54.031 ps (+36.2%; input 96.47 ps, -0.14%, driver load 9.97 fF); slew 96.6 ps, load 23.4 fF: table 117.85 ps, SPICE 163.86 ps (+39.0%; input 96.44 ps, -0.17%, driver load 11.1 fF)
+FAIL    6   ihp-sg13g2 slow at the table's grid points: 4 of 8 entries counted (not counted: cell_rise at 18.6 ps, 1 fF, cell_rise at 18.6 ps, 23.4 fF, cell_fall at 18.6 ps, 1 fF, cell_fall at 18.6 ps, 23.4 fF); worst +39.4 percent (cell_rise at 96.6 ps, 1 fF); inputs within 0.25 percent of their entries; line 15, at least 4 counted
+report  6   ihp-sg13g2: the grid-point part took 87 s
+report  6   ihp-sg13g2: at the grid points, the smallest difference of a neighbouring corner's table is +0.0 percent (the typical file's cell_rise at 18.6 ps, 1 fF against the slow file's entry); the line is 15 percent
+FAIL    6   ihp-sg13g2: NO PASS: the line of 15 percent cannot tell a corner's table from its neighbour's at the grid points (smallest difference 0.0 percent)

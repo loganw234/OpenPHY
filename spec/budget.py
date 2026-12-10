@@ -792,7 +792,9 @@ def build():
                                       "must_hold_ppm": 500.0, "must_lose_ppm": 5000.0},
         },
         "A": {"lookup_within_percent": 0.1, "spice_within_percent": 15.0,
-              "spice_within_percent_by_kit": {"ihp-sg13g2": 20.0}},
+              "spice_against_by_kit": {"ihp-sg13g2": "grid_points"},
+              "chain_within_percent": 1.0,
+              "spice_report_only": ["gf180mcuD"]},
         "D": {"codes": 268, "disparities": 2, "comma_lock_words": 4, "prbs_sync_words": 8,
               "max_run_length": 5, "max_running_sum": 3},
         "X": {"plate_within_percent": 10.0, "sg13g2_metal2_over_metal1_af_um2": 67.2,
@@ -844,12 +846,31 @@ def build():
             "control_step_per_word": plan + "; the limit is computed",
         },
         "A": {"lookup_within_percent": plan, "spice_within_percent": plan,
-              "spice_within_percent_by_kit": "decided by the lead on 2026-12-10 after gate A's figures were seen (post-hoc; the owner's "
-                                             "to overrule): on SG13G2 the kit's own SPICE chain is 15.5 to 16.9 percent slower than "
-                                             "its own Liberty delay at the three corners, by a cause not found, so the plan's 15 would "
-                                             "fail every correct tool; 20 is above that and under the smallest effect of a delay taken "
-                                             "at the neighbouring corner (22.3 percent), which the gate checks on each run. A kit not "
-                                             "named here is held to spice_within_percent"},
+              "spice_against_by_kit": "decided by the lead on 2026-12-10 after the cause of SG13G2's chain reading 15.5 to 16.9 "
+                                      "percent over its Liberty figure was shown by an investigator and a verifier with separate "
+                                      "decks (the tables are right at their grid points for a driver-made edge; straight-line reading "
+                                      "in the first load interval is 10 to 12.5 percent short; the chain's own edges and loads add "
+                                      "about 5 points). The comparison was chosen after results were seen (post-hoc as a choice of "
+                                      "comparison; the owner's to overrule); the line it is held to is the plan's and was not moved. "
+                                      "A kit named here as grid_points has its SPICE held to its Liberty table at the table's own grid "
+                                      "points (gate A's README); a kit not named here is held to its chain, as the plan says. "
+                                      "Measured by gate A on 2026-12-10 (GA6, in env/run): SG13G2 at its grid points is within 4.8 "
+                                      "percent of its table at every corner (19 of 24 entries counted; the 5 not counted are at the "
+                                      "18.6 ps slew entry, faster than the driver makes with nothing added).",
+              "chain_within_percent": "the lead's assumption of 2026-12-10 (the owner's to overrule): the room between two honest "
+                                      "decks of the same chain in the same simulator, set before any parcel's figure was seen. "
+                                      "Two such decks: the verifier's separate deck of SG13G2's chain gave 111.64 ps at slow and "
+                                      "71.507 ps at typical where the gate's gives 111.63 and 71.502 (under 0.01 percent apart).",
+              "spice_report_only": "decided by the lead on 2026-12-10 after gate A's figures were seen (post-hoc; the owner's to "
+                                   "overrule), and recorded here on the gate's verifier's finding that it lived only in the gate's "
+                                   "authority file: a kit named here has its SPICE chain reported with no line. gf180mcuD: the kit's "
+                                   "SPICE view of the cell has no parasitics and its Liberty table was characterised with them; the "
+                                   "chain is 40 to 42 percent fast on the schematic and 21 to 24 percent fast with the layout "
+                                   "extracted by Magic, so the plan's 15 would fail every correct tool there. The plan's row says "
+                                   "the gate fails and the lead decides, in the ledger; this is that decision. By PLAN section 9 a "
+                                   "kit whose SPICE check does not pass for a reason the lead cannot name is not yet shown to be "
+                                   "described well enough to choose from: that holds for this kit. It no longer holds for "
+                                   "ihp-sg13g2, whose 15.5 to 16.9 percent has a shown cause (spice_against_by_kit)"},
         "D": {"codes": plan + ": 256 data and 12 control code words", "disparities": plan,
               "comma_lock_words": "assumed by the lead on gate D's proposal: the plan says only 'within a stated number of words'; "
                                   "four is room for a registered aligner with a stage or two of pipeline",

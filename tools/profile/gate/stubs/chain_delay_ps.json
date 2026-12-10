@@ -1,0 +1,8 @@
+{
+ "source": "gate A's chain (sim/chain.py, twolevel, nine stages, stages 5 and 6 read), run in env/run on 2026-12-10 for the stubs",
+ "kits": {
+  "gf180mcuD": {"slow": 251.4355, "typical": 144.7805, "fast": 97.00865},
+  "ihp-sg13g2": {"slow": 111.6315, "typical": 71.5017, "fast": 47.71175},
+  "sky130A": {"slow": 142.5395, "typical": 73.21615, "fast": 47.055099999999996}
+ }
+}

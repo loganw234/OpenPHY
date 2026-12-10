@@ -185,6 +185,15 @@ class Profile(object):
             raise ProfileError("%s: no gate delay at corner '%s' (has %s)" % (self.path, corner, sorted(table)))
         return Quantity(table[corner], "%s gate_delay_ps.%s" % (self.path, corner))
 
+    def chain_delay_ps(self, corner):
+        """The reference inverter's delay in gate A's SPICE chain at the corner (optional in a profile)."""
+        table = self.data.get("chain_delay_ps")
+        if table is None:
+            raise ProfileError("%s: the profile holds no chain_delay_ps" % self.path)
+        if corner not in table:
+            raise ProfileError("%s: no chain delay at corner '%s' (has %s)" % (self.path, corner, sorted(table)))
+        return Quantity(table[corner], "%s chain_delay_ps.%s" % (self.path, corner))
+
     def supply(self, name="core_v"):
         table = self.data["supplies"]
         if name not in table:
@@ -274,6 +283,30 @@ def validate(data, path="<profile>"):
     if slow.lo() < typ.lo():
         raise ProfileError("%s: the slow corner's gate delay (%g ps) is below the typical one (%g ps)"
                            % (path, slow.lo(), typ.lo()))
+
+    # chain_delay_ps (optional, added 2026-12-10): the same shape and checks as gate_delay_ps, and the fast corner's,
+    # where there is one, not above the typical one's
+    chain = data.get("chain_delay_ps")
+    if chain is not None:
+        for name, q in chain.items():
+            if name not in corners:
+                raise ProfileError("%s chain_delay_ps.%s: there is no corner of that name" % (path, name))
+            if q.get("corner", name) != name:
+                raise ProfileError("%s chain_delay_ps.%s: its 'corner' entry says '%s'" % (path, name, q["corner"]))
+            if q["unit"] != "ps":
+                raise ProfileError("%s chain_delay_ps.%s: the unit is '%s', and a chain delay is in ps" % (path, name, q["unit"]))
+            if not Quantity(q, "chain_delay_ps.%s" % name).lo() > 0:
+                raise ProfileError("%s chain_delay_ps.%s: a chain delay must be above zero" % (path, name))
+        cs = Quantity(chain["slow"], "chain_delay_ps.slow")
+        ct = Quantity(chain["typical"], "chain_delay_ps.typical")
+        if cs.lo() < ct.lo():
+            raise ProfileError("%s: the slow corner's chain delay (%g ps) is below the typical one (%g ps)"
+                               % (path, cs.lo(), ct.lo()))
+        if "fast" in chain:
+            cf = Quantity(chain["fast"], "chain_delay_ps.fast")
+            if ct.lo() < cf.lo():
+                raise ProfileError("%s: the typical corner's chain delay (%g ps) is below the fast one (%g ps)"
+                                   % (path, ct.lo(), cf.lo()))
 
     names = [m["name"] for m in data.get("metals", [])]
     for name in names:

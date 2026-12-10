@@ -121,6 +121,24 @@ def bilinear(i1, i2, rows, x, y):
             + t * (1 - u) * rows[a + 1][b] + t * u * rows[a + 1][b + 1])
 
 
+THRESHOLDS = ("input_threshold_pct_rise", "input_threshold_pct_fall", "output_threshold_pct_rise", "output_threshold_pct_fall",
+              "slew_lower_threshold_pct_rise", "slew_lower_threshold_pct_fall", "slew_upper_threshold_pct_rise",
+              "slew_upper_threshold_pct_fall", "slew_derate_from_library")
+
+
+def thresholds_of(lines):
+    """{attribute: number} for each of THRESHOLDS, read from the library's header (the lines before the first cell)."""
+    first = next((i for i, l in enumerate(lines) if re.match(r"^\s*cell\s*\(", l)), len(lines))
+    out = {}
+    for name in THRESHOLDS:
+        pat = re.compile(r"^\s*%s\s*:\s*\"?([-+0-9.eE]+)\"?\s*;" % name)
+        hits = [float(m.group(1)) for m in (pat.match(l) for l in lines[:first]) if m]
+        if len(hits) != 1:
+            raise LookupError("the library header holds %s %d times" % (name, len(hits)))
+        out[name] = hits[0]
+    return out
+
+
 class Lib(object):
     """A timing file held as lines, with lookups in ns and pF."""
 
@@ -152,6 +170,31 @@ class Lib(object):
             if m:
                 return float(m.group(1))
         raise LookupError("%s pin %s has no capacitance" % (cell, pin))
+
+    def thresholds(self):
+        """The file's own measurement thresholds, from the library's header (before the first cell): each attribute of
+        THRESHOLDS once, as a number; percent of the supply for the thresholds. Refused by name if one is absent or twice."""
+        return thresholds_of(self.lines)
+
+    def grid_cell(self, cell, out_pin, in_pin, table, slew_ns, load_pf):
+        """The table cell (two slew entries by two load entries) that bilinear reading uses at (slew, load): a list of
+        four (slew_ns, load_pf, value_ns), slew-major, read from the table's own index lines whichever way round its
+        template has them."""
+        key = (cell, out_pin, in_pin, table)
+        if key not in self._tables:
+            self._tables[key] = table_at(self.lines, find_table(self.lines, cell, out_pin, in_pin, table))
+        tname, v1, v2, i1, i2, rows = self._tables[key]
+        if (v1, v2) == ("input_net_transition", "total_output_net_capacitance"):
+            sl, ld, at = i1, i2, (lambda a, b: rows[a][b])
+        elif (v1, v2) == ("total_output_net_capacitance", "input_net_transition"):
+            sl, ld, at = i2, i1, (lambda a, b: rows[b][a])
+        else:
+            raise LookupError("template %s has variables %s and %s" % (tname, v1, v2))
+        if not (sl[0] <= slew_ns <= sl[-1] and ld[0] <= load_pf <= ld[-1]):
+            raise ValueError("outside the table")
+        a = min(len(sl) - 2, bisect.bisect_right(sl, slew_ns) - 1)
+        b = min(len(ld) - 2, bisect.bisect_right(ld, load_pf) - 1)
+        return [(sl[a + i], ld[b + j], at(a + i, b + j)) for i in (0, 1) for j in (0, 1)]
 
     def fixed_point_fo4(self, cell, in_pin, out_pin, fanout=4):
         """The contract's gate delay in ps, with the slews: (delay_ps, rise_slew_ps, fall_slew_ps, load_ff)."""

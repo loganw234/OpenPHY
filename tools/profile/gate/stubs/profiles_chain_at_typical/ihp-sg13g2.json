@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "kit": "ihp-sg13g2",
+  "written_by": "tools/profile/gate/stubs/pass_tool (the lead's passing stub)",
+  "files": [
+    {
+      "path": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_slow_1p08V_125C.lib.gz",
+      "sha256": "643a610e8fbac45d1cfe89a48d8ba313dd08843ee4c6ff9a2fcb0217fe597fb1",
+      "role": "timing"
+    },
+    {
+      "path": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib.gz",
+      "sha256": "bdb71ee9baa4b5290c9a45214154546793755147708795aecff7c0a5d151e24b",
+      "role": "timing"
+    },
+    {
+      "path": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_fast_1p32V_m40C.lib.gz",
+      "sha256": "da0e859e11d8664115ea1cb9432b48b4ed9368b9cc49244ee0b4b8ecc87b4439",
+      "role": "timing"
+    },
+    {
+      "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+      "sha256": "fb6f0aa5647efc822ad6551a11b57002a278d7d3f98ac20a12cb9f7a65e81d2d",
+      "role": "layers"
+    }
+  ],
+  "corners": {
+    "slow": {
+      "process_section": "ss",
+      "supply_v": 1.08,
+      "temperature_c": 125.0,
+      "source": "the kit's own timing file sg13g2_stdcell_slow_1p08V_125C.lib.gz, whose header says 1.08 V and 125 C"
+    },
+    "typical": {
+      "process_section": "tt",
+      "supply_v": 1.2,
+      "temperature_c": 25.0,
+      "source": "the kit's own timing file sg13g2_stdcell_typ_1p20V_25C.lib.gz, whose header says 1.2 V and 25 C"
+    },
+    "fast": {
+      "process_section": "ff",
+      "supply_v": 1.32,
+      "temperature_c": -40.0,
+      "source": "the kit's own timing file sg13g2_stdcell_fast_1p32V_m40C.lib.gz, whose header says 1.32 V and -40 C"
+    }
+  },
+  "supplies": {
+    "core_v": {
+      "value": 1.2,
+      "unit": "V",
+      "standing": "read once",
+      "source": "the typical corner's file header"
+    }
+  },
+  "gate_delay_ps": {
+    "slow": {
+      "value": 96.68170150652517,
+      "unit": "ps",
+      "standing": "computed",
+      "corner": "slow",
+      "source": "the steady-slew delay of sg13g2_inv_1 driving four of itself, from sg13g2_stdcell_slow_1p08V_125C.lib.gz"
+    },
+    "typical": {
+      "value": 61.38849144496959,
+      "unit": "ps",
+      "standing": "computed",
+      "corner": "typical",
+      "source": "the steady-slew delay of sg13g2_inv_1 driving four of itself, from sg13g2_stdcell_typ_1p20V_25C.lib.gz"
+    },
+    "fast": {
+      "value": 40.8103489424404,
+      "unit": "ps",
+      "standing": "computed",
+      "corner": "fast",
+      "source": "the steady-slew delay of sg13g2_inv_1 driving four of itself, from sg13g2_stdcell_fast_1p32V_m40C.lib.gz"
+    }
+  },
+  "chain_delay_ps": {
+    "slow": {
+      "value": 71.5017,
+      "unit": "ps",
+      "standing": "simulated",
+      "corner": "slow",
+      "source": "gate A's chain (sim/chain.py, twolevel, nine stages, stages 5 and 6 read), run in env/run on 2026-12-10 for the stubs"
+    },
+    "typical": {
+      "value": 71.5017,
+      "unit": "ps",
+      "standing": "simulated",
+      "corner": "typical",
+      "source": "gate A's chain (sim/chain.py, twolevel, nine stages, stages 5 and 6 read), run in env/run on 2026-12-10 for the stubs"
+    },
+    "fast": {
+      "value": 47.71175,
+      "unit": "ps",
+      "standing": "simulated",
+      "corner": "fast",
+      "source": "gate A's chain (sim/chain.py, twolevel, nine stages, stages 5 and 6 read), run in env/run on 2026-12-10 for the stubs"
+    }
+  },
+  "reference_inverter": {
+    "library": "sg13g2_stdcell",
+    "cell": "sg13g2_inv_1",
+    "input_cap_ff": {
+      "value": 2.7026,
+      "unit": "fF",
+      "standing": "computed",
+      "corner": "slow",
+      "source": "the capacitance of pin A in the slow corner's file"
+    }
+  },
+  "metals": [
+    {
+      "name": "Metal1",
+      "min_width_um": {
+        "value": 0.16,
+        "unit": "um",
+        "standing": "read once",
+        "source": "the technology LEF sg13g2_tech.lef, layer Metal1"
+      },
+      "thickness_um": {
+        "value": 0.4,
+        "unit": "um",
+        "standing": "read once",
+        "source": "the technology LEF sg13g2_tech.lef, layer Metal1"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.135,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "the technology LEF sg13g2_tech.lef, layer Metal1"
+      }
+    }
+  ]
+}
