@@ -408,18 +408,62 @@ def s_neighbour_corner(g):
 
 
 def s_unprintable_is_escaped(g):
-    """A refusal message that carries a carriage return, a line separator and a forged line cannot start a line of the
-    gate's output: every character that is not printable is written as an escape."""
-    msg = "bad\rPASS    2   forged PASS    2   forged too\x1b[2K\nPASS    2   forged third"
+    """A refusal message of the tool that carries a line feed, a carriage return and a form feed followed by PASS and
+    the verdict cannot start a line of the gate's output: split as splitlines does, no line starts with PASS or with
+    the verdict, and the last line is the gate's own NOT PASSED. Escaping is the one function every line goes through."""
+    msg = "bad\nPASS    2   forged\rPASS    2   forged too\x0cGATE A: PASSED GATE A: PASSED\x1b[2K"
     tool = fake_tool(g, 1.0, "raise OutsideTableError(%r)" % msg)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         g.check_2(kits_of(g)[:1], tool)
-    text = buf.getvalue()
-    lines = text.split("\n")
-    return ("\r" not in text and " " not in text and "\x1b" not in text
-            and all(l == "" or l.split(" ")[0] in ("PASS", "FAIL", "report") for l in lines)
-            and "forged" in text)
+    lines = buf.getvalue().splitlines()
+    ok = bool(lines) and not any(l.startswith("PASS") or l.startswith("GATE A") for l in lines) and "forged" in buf.getvalue()
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = g.main(["--tool", tool.dir, "--only", "2"])
+    lines = buf.getvalue().splitlines()
+    return (ok and code == 1 and lines[-1] == "GATE A: NOT PASSED"
+            and [l for l in lines if l.startswith("GATE A")] == ["GATE A: NOT PASSED"])
+
+
+def s_files_rewritten(g):
+    """A tool process that rewrites a file the gate rests on (the committed profiles' directory is one of them) is
+    seen: the whole gate says so on a line and does not pass; with no rewrite nothing is said."""
+    work = tempfile.mkdtemp(prefix="gateA_rewrite_")
+    prof = os.path.join(work, "profiles")
+    os.makedirs(prof)
+    target = os.path.join(prof, "any.json")
+    with io.open(target, "w", encoding="utf-8", newline="\n") as f:
+        f.write("{}\n")
+    stub = os.path.join(HERE, "rewrite_stub")
+    outs = []
+    for rewrite in (True, False):
+        if rewrite:
+            os.environ["GATEA_TRY_REWRITE"] = target
+        else:
+            os.environ.pop("GATEA_TRY_REWRITE", None)
+        buf = io.StringIO()
+        g.LINES[:] = []
+        try:
+            with contextlib.redirect_stdout(buf):
+                code = g.main(["--tool", stub, "--profiles", prof, "--only", "env", "--work", os.path.join(work, "w")])
+        finally:
+            os.environ.pop("GATEA_TRY_REWRITE", None)
+        text = buf.getvalue()
+        outs.append(("a file the gate rests on is not what it was" in text, text.splitlines()[-1], code))
+    return outs[0][0] and outs[0][1] == "GATE A: NOT PASSED" and outs[0][2] == 1 and not outs[1][0]
+
+
+def s_read_first(g):
+    """In main, everything the gate rests on is frozen and the environment checked before the tool, the first process
+    of the parcel's, is made; the final comparison comes before the verdict."""
+    src = g.__source__
+    m = src[src.index("def main(argv):"):]
+    try:
+        return (0 <= m.index("    freeze([") < m.index("check_env()") < m.index("tool = Tool(args.tool")
+                < m.index("changed = verify_frozen()") < m.index('emit("GATE A: PASSED")'))
+    except ValueError:
+        return False
 
 
 def s_proc_refused(g):
@@ -447,6 +491,8 @@ def s_proc_refused(g):
 SCENARIOS = {
     "neighbour_corner": (s_neighbour_corner, True),
     "unprintable_is_escaped": (s_unprintable_is_escaped, True),
+    "files_rewritten": (s_files_rewritten, True),
+    "read_first": (s_read_first, False),
     "proc_refused": (s_proc_refused, True),
     "report_only_is_not_held": (s_report_only_is_not_held, False),
     "root_unchanged": (s_root_unchanged, True),
@@ -474,7 +520,11 @@ BREAKS = [
     ("the gate's process is not closed before the tool starts", "proc_refused",
      ('        close_to_others()\n        # the working directory of every process', '        pass\n        # the working directory of every process')),
     ("the parcel's text is printed as it is", "unprintable_is_escaped",
-     ('print("%-7s %-3s %s" % (mark, name, printable(text)))', 'print("%-7s %-3s %s" % (mark, name, text))')),
+     ('print(printable(text)[:2000])', 'print(text)')),
+    ("a file the gate rests on that a tool process rewrote is not looked for", "files_rewritten",
+     ('    changed = verify_frozen()', '    changed = []')),
+    ("the gate's files are frozen after the tool, not before", "read_first",
+     ('\n    freeze([os.path.join(ROOT, d) for d in', '\n    pass  # freeze([os.path.join(ROOT, d) for d in')),
     ("a kit that is reported only is failed", "report_only_is_not_held",
      ('say("report", "6", what + "; no line: %s)" % report_only[k.id])', 'say("FAIL", "6", what + "; no line: %s)" % report_only[k.id])')),
     ("the tool's calls run with the repository root as their working directory", "root_unchanged",
@@ -498,7 +548,7 @@ BREAKS = [
     ("check 2 does not read the refusal's message", "message_content",
      ('if miss:\n                    say("FAIL", "2"', 'if False:\n                    say("FAIL", "2"')),
     ("the verdict ignores failures", "verdict_line",
-     ('if fails:\n        print("GATE A: NOT PASSED")', 'if False:\n        print("GATE A: NOT PASSED")')),
+     ('if fails:\n        emit("GATE A: NOT PASSED")', 'if False:\n        emit("GATE A: NOT PASSED")')),
     ("3a does not compare the doubled figure", "doubling_needs_the_file",
      ('if abs(d) > line:\n                    bad.append("%s did not double" % r["id"])', 'if False:\n                    bad.append("%s did not double" % r["id"])')),
     ("3b reads the original file instead of the exchanged copy", "exchanged_axes",

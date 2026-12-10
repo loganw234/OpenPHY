@@ -227,6 +227,26 @@ unmarked PASS line into the gate's output):
   carriage return or a line separator can stand at the start of a line. The tool's own standard output is not kept out
   of the gate's output by the escape but by the worker's discarded streams, as before. Test `unprintable_is_escaped`.
 
+The rule (a)(b)(c), as the gate keeps it:
+
+- (a) Read first. `main` reads the targets, the authority, the kit list and the manifests, imports `spec.profile` and
+  `spicechain`, and hashes every file under `spec/`, `sim/`, `env/`, the gate's own directory and the committed profiles
+  directory (`freeze`) before the environment check and before `Tool` makes the first process of the parcel's. After the
+  last parcel process, before the verdict, `verify_frozen` hashes them again; any file changed, new or gone is a FAIL line
+  on check `run`. The tool's process could rewrite those files (same user, tree writable at `/foss/designs`; the pinned kit
+  files under `/foss/pdks` are root's and it cannot); the gate does not prevent it, it sees it. Tests `files_rewritten` (a
+  stub appends a byte to a file in the profiles directory: a FAIL line and NOT PASSED; no rewrite: none) and `read_first`
+  (order in `main`). Not covered: the build directory, where the gate's own work files live, and what a tool does that
+  leaves no file behind.
+- (b) One place that prints: `emit` (every line, the verdict included) and `stop` (every message that ends the gate) go
+  through `printable`, and parcel text is cut by `parcel_text` (200 characters; the tool's refusal message 300). The
+  tool's exception messages, the profile's strings and the loader's errors reach lines only through `say`. A non-SystemExit
+  error ends the gate on a FAIL line and `GATE A: NOT PASSED`. Test `unprintable_is_escaped` uses a refusal message with a
+  line feed, a carriage return, a form feed and U+2028 followed by `PASS` and `GATE A: PASSED`; split as `splitlines` does,
+  no line starts with PASS or the verdict except the gate's own last line; with `printable` taken out of `emit` it fails.
+- (c) `prctl(4, 0, 0, 0, 0)` runs in `main` before the first parcel process and returns 0 or the gate stops (`stop`); test
+  `proc_refused` as above.
+
 What it cannot stop:
 
 - The tool is run with the gate's own rights, in the same container. A tool that writes into the tree by a path it

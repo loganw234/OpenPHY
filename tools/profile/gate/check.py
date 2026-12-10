@@ -44,10 +44,25 @@ def printable(text):
     return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in text)
 
 
+def parcel_text(text, n=200):
+    """Text of the parcel's, cut to n characters and escaped."""
+    return printable(str(text)[:n])
+
+
+def emit(text):
+    """The one place the gate prints: every line, the verdict included, goes through the escape and a bound."""
+    print(printable(text)[:2000])
+    sys.stdout.flush()
+
+
+def stop(message):
+    """The gate stops with a message that went through the same escape."""
+    raise SystemExit(printable(message)[:600])
+
+
 def say(mark, name, text):
     LINES.append((mark, name))
-    print("%-7s %-3s %s" % (mark, name, printable(text)))
-    sys.stdout.flush()
+    emit("%-7s %-3s %s" % (mark, name, text))
 
 
 def close_to_others():
@@ -58,7 +73,7 @@ def close_to_others():
         return
     got = ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0)
     if got != 0:
-        raise SystemExit("the gate could not close its process to others (prctl PR_SET_DUMPABLE returned %d)" % got)
+        stop("the gate could not close its process to others (prctl PR_SET_DUMPABLE returned %d)" % got)
 
 
 def read_json(path):
@@ -82,7 +97,7 @@ class Tool(object):
     def __init__(self, tool_dir, scratch=None):
         self.dir = os.path.abspath(tool_dir)
         if not os.path.isfile(os.path.join(self.dir, "liberty.py")):
-            raise SystemExit("there is no liberty.py in %s" % tool_dir)
+            stop("there is no liberty.py in %s" % tool_dir)
         close_to_others()
         # the working directory of every process of the tool's, under build/: what a tool writes unasked lands there
         if scratch is None:
@@ -92,7 +107,7 @@ class Tool(object):
         os.makedirs(self.scratch, exist_ok=True)
         r = self.ask("probe", [])
         if not r["ok"]:
-            raise SystemExit("%s/liberty.py: %s" % (tool_dir, r["message"]))
+            stop("%s/liberty.py: %s" % (tool_dir, parcel_text(r["message"])))
 
     def ask(self, op, args):
         args = list(args)
@@ -114,6 +129,10 @@ class Tool(object):
                 got = json.load(f)
             if got["ok"]:
                 got["value"] = float(got["value"])
+            else:
+                got["type"] = str(got.get("type", ""))[:60]
+                got["message"] = str(got.get("message", ""))[:300]
+                got["outside"] = got.get("outside") is True
             return got
         except Exception:
             return {"ok": False, "outside": False, "type": "NoAnswer", "message": "the call left no readable result"}
@@ -153,6 +172,38 @@ class Kit(object):
                            r["input_transition_ps"], r["load_ff"])
 
 
+SNAP = {}
+SNAP_ROOTS = []
+
+
+def tree_hashes(roots):
+    """sha256 of every file under the roots (a root may be a file), without compiled files and build output."""
+    out = {}
+    for root in roots:
+        if os.path.isfile(root):
+            out[os.path.abspath(root)] = sha256_of(root)
+            continue
+        for d, dirs, names in os.walk(root):
+            dirs[:] = sorted(x for x in dirs if x not in ("__pycache__", "build", ".git"))
+            for n in sorted(names):
+                p = os.path.join(d, n)
+                out[os.path.abspath(p)] = sha256_of(p)
+    return out
+
+
+def freeze(roots):
+    """Everything the gate rests on and reads from disk later is hashed before the first process of the parcel's exists."""
+    SNAP_ROOTS[:] = list(roots)
+    SNAP.clear()
+    SNAP.update(tree_hashes(SNAP_ROOTS))
+
+
+def verify_frozen():
+    """The paths that are not what freeze saw (changed, new, gone), sorted."""
+    now = tree_hashes(SNAP_ROOTS)
+    return sorted(p for p in set(SNAP) | set(now) if SNAP.get(p) != now.get(p))
+
+
 def file_lines(cache, path):
     if path not in cache:
         cache[path] = libref.read_lines(path)
@@ -168,12 +219,18 @@ def sha256_of(path):
     return h.hexdigest()
 
 
+MANIFESTS = {}
+
+
 def manifest_of(kit_id):
+    if kit_id in MANIFESTS:
+        return MANIFESTS[kit_id]
     out = {}
     with io.open(os.path.join(ROOT, "env", "manifests", "%s.txt" % kit_id), encoding="utf-8") as f:
         for line in f:
             h, _n, p = line.rstrip("\n").split("  ", 2)
             out[p] = h
+    MANIFESTS[kit_id] = out
     return out
 
 
@@ -751,7 +808,7 @@ def main(argv):
     only = ORDER if args.only is None else [c.strip() for c in args.only.split(",")]
     for c in only:
         if c not in ORDER:
-            raise SystemExit("no check named '%s' (there are: %s)" % (c, ", ".join(ORDER)))
+            stop("no check named '%s' (there are: %s)" % (c, ", ".join(ORDER)))
 
     targets = read_json(os.path.join(ROOT, "spec", "targets.json"))
     lines = targets["pass_lines"]["A"]
@@ -764,16 +821,22 @@ def main(argv):
     os.makedirs(args.work, exist_ok=True)
     kit_ids = [k["id"] for k in read_json(os.path.join(ROOT, "env", "kits.json"))["kits"]]
     kits = [Kit(i, auth, pdk, args.work) for i in kit_ids]
-    tool = Tool(args.tool, os.path.join(args.work, "tool_cwd"))
+    # read first: everything the gate rests on is read, imported or hashed before the first process of the parcel's exists
+    import spicechain   # noqa: F401
+    from spec import profile as profile_mod
+    for k in kits:
+        manifest_of(k.id)
+    freeze([os.path.join(ROOT, d) for d in ("spec", "sim", "env")] + [HERE, os.path.abspath(args.profiles)])
 
     shown = lambda p: os.path.relpath(p, ROOT).replace(os.sep, "/") if os.path.abspath(p).startswith(ROOT) else p
-    print("gate A  tool: %s  profiles: %s" % (shown(tool.dir), shown(os.path.abspath(args.profiles))))
-    print("        python %s; lookup line %g percent; SPICE lines (percent; none = reported only) %s" % (
+    emit("gate A  tool: %s  profiles: %s" % (shown(os.path.abspath(args.tool)), shown(os.path.abspath(args.profiles))))
+    emit("        python %s; lookup line %g percent; SPICE lines (percent; none = reported only) %s" % (
         sys.version.split()[0], look_line, ", ".join("%s %s" % (k, "none" if v is None else "%g" % v) for k, v in sorted(spice_lines.items()))))
     t0 = time.time()
     cache = {}
     if "env" in only:
         check_env()
+    tool = Tool(args.tool, os.path.join(args.work, "tool_cwd"))   # the first process of the parcel's starts here
     if "1a" in only:
         check_1a(kits, auth, cache)
     if "1b" in only:
@@ -791,7 +854,6 @@ def main(argv):
     need_profiles = any(c in only for c in ("4a", "4b", "4c", "5", "6", "7"))
     loaded, written = {}, {}
     if need_profiles:
-        from spec import profile as profile_mod
         written = write_profiles(kits, tool, args.work)
         loaded = check_4a(kits, written, profile_mod) if "4a" in only else {}
         if "4a" not in only:
@@ -808,19 +870,33 @@ def main(argv):
         check_6(kits, loaded, spice_lines, os.path.basename(os.path.abspath(args.work)), auth["spice_report_only"])
     if "7" in only:
         check_7(kits, loaded)
+    changed = verify_frozen()
+    if changed:
+        say("FAIL", "run", "a file the gate rests on is not what it was before the parcel's processes started (%d): %s" % (
+            len(changed), ", ".join(os.path.relpath(p, ROOT).replace(os.sep, "/") for p in changed[:5])))
     fails = sum(1 for m, _ in LINES if m == "FAIL")
     passes = sum(1 for m, _ in LINES if m == "PASS")
     reports = sum(1 for m, _ in LINES if m == "report")
-    print("        %d passed, %d failed, %d reports with no pass line, in %.0f s" % (passes, fails, reports, time.time() - t0))
+    emit("        %d passed, %d failed, %d reports with no pass line, in %.0f s" % (passes, fails, reports, time.time() - t0))
     if fails:
-        print("GATE A: NOT PASSED")
+        emit("GATE A: NOT PASSED")
         return 1
     if only != ORDER:
-        print("GATE A: part run (%s), no verdict given" % ",".join(only))
+        emit("GATE A: part run (%s), no verdict given" % ",".join(only))
         return 1
-    print("GATE A: PASSED")
+    emit("GATE A: PASSED")
     return 0
 
 
+def guarded(argv):
+    """main, with an error that is not a SystemExit shown through the same escape and ending the gate on NOT PASSED."""
+    try:
+        return main(argv)
+    except Exception as exc:
+        say("FAIL", "run", "the gate stopped on %s: %s" % (type(exc).__name__, parcel_text(exc, 300)))
+        emit("GATE A: NOT PASSED")
+        return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(guarded(sys.argv[1:]))
