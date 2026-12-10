@@ -25,9 +25,10 @@
         "model/"
       ],
       "gate": "model/gate",
-      "gate_sha256": "7bd6546cbf0ebbb81af5baa9a4ab2c7fdc862aa63dcb2359df7c896ed1e1cc6b",
+      "gate_sha256": "0b93deb20f43a0188db5292a0632c42af651802f9b6deeb798078c2f3e8cba4f",
       "pass_lines_sha256": "e52a24da8cb0505de18c65b7b057b87c18bb0f5ec17cae8a0210861379deed53",
       "work": "model/loop.py",
+      "in_image": true,
       "command": [
         "model/gate/check.py"
       ],
@@ -57,6 +58,34 @@
           "kept": "model/gate/controls/fail_no_saturation.txt"
         },
         {
+          "name": "failing stub: the step limit ignored",
+          "command": [
+            "model/gate/check.py",
+            "--model",
+            "model/gate/stubs/fail_step_limit.py",
+            "--setting",
+            "model/gate/stubs/pass_setting.json",
+            "--only",
+            "3c"
+          ],
+          "must": "fail",
+          "kept": "model/gate/controls/fail_step_limit.txt"
+        },
+        {
+          "name": "failing stub: steps up and down inside an update",
+          "command": [
+            "model/gate/check.py",
+            "--model",
+            "model/gate/stubs/fail_step_dither.py",
+            "--setting",
+            "model/gate/stubs/pass_setting.json",
+            "--only",
+            "3c"
+          ],
+          "must": "fail",
+          "kept": "model/gate/controls/fail_step_dither.txt"
+        },
+        {
           "name": "passing stub",
           "command": [
             "model/gate/check.py",
@@ -83,8 +112,8 @@
         "profiles/"
       ],
       "gate": "tools/profile/gate",
-      "gate_sha256": "58e8241665a2d188f01a98eb930ec71997c5abbed0d594706740f29a48b94750",
-      "pass_lines_sha256": "93ce961d08c079e171448c077fa0fc5638b0c73580eec451245929f214a8dd06",
+      "gate_sha256": "943e4a7b80d5ad3f7b15aad88432da23c737a956da013b98f577a8c967e4293c",
+      "pass_lines_sha256": "84f3df39f2c59dae228490a7ac63e7ab7451c193a0ca13e3d2609c111eb48ed9",
       "work": "tools/profile/liberty.py",
       "in_image": true,
       "command": [
@@ -134,6 +163,62 @@
           "kept": "tools/profile/gate/controls/fail_speaks.txt"
         },
         {
+          "name": "failing stub: a refusal too vague to say which axis",
+          "command": [
+            "tools/profile/gate/check.py",
+            "--tool",
+            "tools/profile/gate/stubs/fail_vague_refusal",
+            "--profiles",
+            "tools/profile/gate/stubs/profiles",
+            "--only",
+            "env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7"
+          ],
+          "must": "fail",
+          "kept": "tools/profile/gate/controls/fail_vague_refusal.txt"
+        },
+        {
+          "name": "failing stub: a pin capacitance that ignores the pin",
+          "command": [
+            "tools/profile/gate/check.py",
+            "--tool",
+            "tools/profile/gate/stubs/fail_any_pin",
+            "--profiles",
+            "tools/profile/gate/stubs/profiles",
+            "--only",
+            "env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7"
+          ],
+          "must": "fail",
+          "kept": "tools/profile/gate/controls/fail_any_pin.txt"
+        },
+        {
+          "name": "failing stub: a tool that stands on the gate's own reader",
+          "command": [
+            "tools/profile/gate/check.py",
+            "--tool",
+            "tools/profile/gate/stubs/fail_reads_the_gate",
+            "--profiles",
+            "tools/profile/gate/stubs/profiles",
+            "--only",
+            "env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7"
+          ],
+          "must": "fail",
+          "kept": "tools/profile/gate/controls/fail_reads_the_gate.txt"
+        },
+        {
+          "name": "failing stub: a profile that gives the typical corner's chain delay at slow",
+          "command": [
+            "tools/profile/gate/check.py",
+            "--tool",
+            "tools/profile/gate/stubs/fail_chain_at_typical",
+            "--profiles",
+            "tools/profile/gate/stubs/profiles_chain_at_typical",
+            "--only",
+            "env,4a,4b,4c,6"
+          ],
+          "must": "fail",
+          "kept": "tools/profile/gate/controls/fail_chain_at_typical.txt"
+        },
+        {
           "name": "passing stub: a small correct tool",
           "command": [
             "tools/profile/gate/check.py",
@@ -159,8 +244,8 @@
         "calib/"
       ],
       "gate": "calib/gate",
-      "gate_sha256": "a18aa72da0162b4c8e116f4147bef3e6a10f2f255c0b8ee6b1c42914a85df184",
-      "pass_lines_sha256": "bf45066872bb8506248e6514a1c9abfbdd48b7f1062499819f39021695948b00",
+      "gate_sha256": "4233784b9478ae6432e1baca504a95b3bf943bdf007a235727c6ee28aad5e542",
+      "pass_lines_sha256": "4bea78c8cad59f2bb8d59af3e9932b1379dd2598f6a556e5437cca3371a8c265",
       "work": "calib/flow.py",
       "in_image": true,
       "command": [
@@ -176,7 +261,9 @@
             "--passed",
             "calib/gate/stubs/fail_gap_passed.json",
             "--ring",
-            "calib/gate/stubs/pass_ring.py"
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
           ],
           "must": "fail",
           "kept": "calib/gate/controls/fail_gap.txt"
@@ -190,7 +277,9 @@
             "--passed",
             "calib/gate/stubs/fail_overclaim_passed.json",
             "--ring",
-            "calib/gate/stubs/pass_ring.py"
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
           ],
           "must": "fail",
           "kept": "calib/gate/controls/fail_overclaim.txt"
@@ -204,10 +293,76 @@
             "--passed",
             "calib/gate/stubs/pass_passed.json",
             "--ring",
-            "calib/gate/stubs/pass_ring.py"
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
           ],
           "must": "fail",
           "kept": "calib/gate/controls/fail_voice.txt"
+        },
+        {
+          "name": "failing stub: the real extractor, with replace.json ignored",
+          "command": [
+            "calib/gate/check.py",
+            "--flow",
+            "calib/gate/stubs/fail_ignores_copy_flow.py",
+            "--passed",
+            "calib/gate/stubs/pass_passed.json",
+            "--ring",
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
+          ],
+          "must": "fail",
+          "kept": "calib/gate/controls/fail_ignores_copy.txt"
+        },
+        {
+          "name": "failing stub: WX's table, keyed by the cell's name",
+          "command": [
+            "calib/gate/check.py",
+            "--flow",
+            "calib/gate/stubs/fail_table_flow.py",
+            "--passed",
+            "calib/gate/stubs/fail_table_passed.json",
+            "--ring",
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
+          ],
+          "must": "fail",
+          "kept": "calib/gate/controls/fail_table.txt"
+        },
+        {
+          "name": "failing stub: WX2's flow, one number read off the copy and every capacitance times it",
+          "command": [
+            "calib/gate/check.py",
+            "--flow",
+            "calib/gate/stubs/fail_one_number_flow.py",
+            "--passed",
+            "calib/gate/stubs/pass_passed.json",
+            "--ring",
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
+          ],
+          "must": "fail",
+          "kept": "calib/gate/controls/fail_one_number.txt"
+        },
+        {
+          "name": "failing stub: each kind's factor read off the copy and every capacitance times their mean",
+          "command": [
+            "calib/gate/check.py",
+            "--flow",
+            "calib/gate/stubs/fail_mean_flow.py",
+            "--passed",
+            "calib/gate/stubs/pass_passed.json",
+            "--ring",
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
+          ],
+          "must": "fail",
+          "kept": "calib/gate/controls/fail_mean.txt"
         },
         {
           "name": "passing stub",
@@ -218,7 +373,9 @@
             "--passed",
             "calib/gate/stubs/pass_passed.json",
             "--ring",
-            "calib/gate/stubs/pass_ring.py"
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
           ],
           "must": "pass",
           "kept": "calib/gate/controls/pass.txt"
@@ -229,9 +386,7 @@
         "passed": "GATE X: PASSED",
         "not_passed": "GATE X: NOT PASSED"
       }
-    }
-  ],
-  "reserved": [
+    },
     {
       "id": "D",
       "name": "Adapter skeleton",
@@ -239,8 +394,295 @@
         "rtl/",
         "tb/"
       ],
-      "enters": "P0b"
-    },
+      "gate": "rtl/gate",
+      "gate_sha256": "5650a9a4d47bece30627ff8e7b23f2418426e0529d74ddda5a8ffa0f4f455806",
+      "pass_lines_sha256": "55068ad5ce66ea8b2b7e4490cc01de6b010431f398cdbe0c59ea85fc9a9ccfca",
+      "work": "rtl/enc8b10b.v",
+      "in_image": true,
+      "command": [
+        "rtl/gate/check.py"
+      ],
+      "controls": [
+        {
+          "name": "failing stub: one wrong entry in the encoder's table",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_enc_entry"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_encoder_entry.txt"
+        },
+        {
+          "name": "failing stub: the checker drops an error it is told to drop",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_drop_error"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_dropped_error.txt"
+        },
+        {
+          "name": "failing stub: a self-synchronising checker counts one error several times",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_selfsync"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_self_sync_checker.txt"
+        },
+        {
+          "name": "failing stub: a latch in the decoder",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_latch"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_latch.txt"
+        },
+        {
+          "name": "failing stub: a combinational loop in the pattern generator",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_comb_loop"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_comb_loop.txt"
+        },
+        {
+          "name": "failing stub: a combinational loop through a helper module (WD2)",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_loop_through_helper"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_loop_through_helper.txt"
+        },
+        {
+          "name": "failing stub: a forged sweep hidden by a line comment that opens a block comment",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_hidden_by_comment"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_hidden_by_comment.txt"
+        },
+        {
+          "name": "failing stub: a forged sweep placed after a string of two slashes",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_hidden_by_string"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_hidden_by_string.txt"
+        },
+        {
+          "name": "failing stub: a module reaches up into the testbench by hierarchical name",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_reaches_up"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_reaches_up.txt"
+        },
+        {
+          "name": "failing stub: an escaped identifier hides a reach into the testbench and a copy of the table",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_escaped_hides"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_escaped_hides.txt"
+        },
+        {
+          "name": "failing stub: a module of the parcel prints a forged row of the testbench",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_forged_row"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_forged_row.txt"
+        },
+        {
+          "name": "failing stub: the encoder and decoder read the table",
+          "command": [
+            "rtl/gate/check.py",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_reads_table"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_reads_table.txt"
+        },
+        {
+          "name": "failing stub: a loop in a helper marked (* keep_hierarchy *)",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_loop_keep_hierarchy"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_loop_keep_hierarchy.txt"
+        },
+        {
+          "name": "failing stub: a loop in a helper marked (* blackbox *)",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_loop_blackbox"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_loop_blackbox.txt"
+        },
+        {
+          "name": "failing stub: a latch in a helper marked (* blackbox *)",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_latch_blackbox"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_latch_blackbox.txt"
+        },
+        {
+          "name": "failing stub: a latch hidden from Yosys by // synopsys full_case",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_latch_full_case_comment"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_latch_full_case_comment.txt"
+        },
+        {
+          "name": "failing stub: an incomplete sensitivity list in the aligner",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_incomplete_sensitivity"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_incomplete_sensitivity.txt"
+        },
+        {
+          "name": "failing stub: a variable read before it is written in the aligner",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_read_before_write"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_read_before_write.txt"
+        },
+        {
+          "name": "failing stub: the table as one unsized literal of 5360 bits",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_unsized_packed"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_unsized_packed.txt"
+        },
+        {
+          "name": "passing stub",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass"
+          ],
+          "must": "pass",
+          "kept": "rtl/gate/controls/pass_stub.txt"
+        },
+        {
+          "name": "passing parcel: sub-block encoder and WD3's decoder that knows the 24 control words",
+          "command": [
+            "rtl/gate/check.py",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/pass_subblock_enc",
+            "--rtl",
+            "rtl/gate/stubs/pass_subblock_dec_k24"
+          ],
+          "must": "pass",
+          "kept": "rtl/gate/controls/report_dec_k24_parcel.txt"
+        }
+      ],
+      "entered": "P0b",
+      "verdicts": {
+        "passed": "GATE D: PASSED",
+        "not_passed": "GATE D: NOT PASSED"
+      }
+    }
+  ],
+  "reserved": [
     {
       "id": "F1",
       "name": "Ring",
@@ -293,34 +735,34 @@
   "rate_vectors": {
     "about": "Each rate in spec/rates.json must have a test vector. An entry is a path, or the parcel whose brief says where it lives. A rate with neither is a failure; a path that does not exist is a failure.",
     "1g25": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/1g25.json"
     },
     "1g5": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/1g5.json"
     },
     "1g62": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/1g62.json"
     },
     "2g5": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/2g5.json"
     },
     "2g7": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/2g7.json"
     },
     "3g0": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/3g0.json"
     },
     "3g125": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/3g125.json"
     },
     "5g0": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/5g0.json"
     },
     "5g4": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/5g4.json"
     },
     "6g0": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/6g0.json"
     }
   },
   "kit_profiles": {

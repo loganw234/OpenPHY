@@ -1,0 +1,425 @@
+{
+  "about": "What parcel D's gate holds the parcel to. The table is the authority for every code word; this file holds what is not in the table: the sub-block construction used to cross-check the table, the gate's own choices of stimulus, and the limits that are stated here and not in spec/targets.json. Standings use only the words of spec/standings.json. Nothing here is a figure of OpenPHY's own design.",
+  "table": {
+    "path": "third_party/8b10b/8b10b_a.mem",
+    "source": "Chuck Benz's exhaustive table, from Ericsson's MIT-licensed copy; hash, size and licence in third_party/MANIFEST.json (the gate checks the file against that hash first)",
+    "standing": "read once",
+    "standing_note": "the plan calls it the published table; no second reading of the source's own text was made in this tree. What the gate does instead is check it against an independent construction (sub_blocks below) and against the disparity rule: all 268 rows, both columns, agree.",
+    "format": {
+      "rows": 268,
+      "characters_per_row": 30,
+      "newlines": 267,
+      "fields": "K (1 char); byte HGFEDCBA (8 chars, most significant first); code word at running disparity RD- (10 chars, a b c d e i f g h j); code word at RD+ (10 chars, same order); flag (1 char)",
+      "order": "256 data rows in byte order 0 to 255, then the twelve control symbols in the order K28.0 to K28.7, K23.7, K27.7, K29.7, K30.7",
+      "derived_from": "the repository's README (which says only 'raw 1's and 0's taken from a standard'), and the rows: the gate checks each statement on all 268 rows (checks T2 to T5)",
+      "flag": "equals 1 exactly when the symbol changes the running disparity, that is when its RD- word has 6 ones; the gate derives this from the counts of ones and reports where the file differs (T6)",
+      "known_oddity": "The plan notes a second published table that differs from this one in the flag of D24.6; by the count of ones this table is the right one (D24.6 has 6 ones at RD-, so the flag is 1). Check T6 reports whether this file's flag differs anywhere from the count."
+    },
+    "control_symbols": [
+      "K28.0",
+      "K28.1",
+      "K28.2",
+      "K28.3",
+      "K28.4",
+      "K28.5",
+      "K28.6",
+      "K28.7",
+      "K23.7",
+      "K27.7",
+      "K29.7",
+      "K30.7"
+    ],
+    "control_bytes": [
+      28,
+      60,
+      92,
+      124,
+      156,
+      188,
+      220,
+      252,
+      247,
+      251,
+      253,
+      254
+    ]
+  },
+  "sub_blocks": {
+    "about": "The standard's 5b/6b and 3b/4b tables, written out by the gate-writer from the standard as he knows it, and used by check T7 to build all 268 symbols at both disparities and compare them with the table. Each string is a b c d e i (six) or f g h j (four), first bit first. A pair is (code used at current RD-, code used at current RD+). The 4-bit block is chosen by the running disparity after the 6-bit block. D.x.7 takes the alternate code when that disparity is - for x in 17, 18, 20 and + for x in 11, 13, 14; K.x.7 always takes it.",
+    "standing": "assumed",
+    "standing_note": "written from memory of the standard, not read from a document in this tree; the check is that it agrees with the table in all 536 code words, which is a measurement, not an assumption",
+    "six": {
+      "0": [
+        "100111",
+        "011000"
+      ],
+      "1": [
+        "011101",
+        "100010"
+      ],
+      "2": [
+        "101101",
+        "010010"
+      ],
+      "3": [
+        "110001",
+        "110001"
+      ],
+      "4": [
+        "110101",
+        "001010"
+      ],
+      "5": [
+        "101001",
+        "101001"
+      ],
+      "6": [
+        "011001",
+        "011001"
+      ],
+      "7": [
+        "111000",
+        "000111"
+      ],
+      "8": [
+        "111001",
+        "000110"
+      ],
+      "9": [
+        "100101",
+        "100101"
+      ],
+      "10": [
+        "010101",
+        "010101"
+      ],
+      "11": [
+        "110100",
+        "110100"
+      ],
+      "12": [
+        "001101",
+        "001101"
+      ],
+      "13": [
+        "101100",
+        "101100"
+      ],
+      "14": [
+        "011100",
+        "011100"
+      ],
+      "15": [
+        "010111",
+        "101000"
+      ],
+      "16": [
+        "011011",
+        "100100"
+      ],
+      "17": [
+        "100011",
+        "100011"
+      ],
+      "18": [
+        "010011",
+        "010011"
+      ],
+      "19": [
+        "110010",
+        "110010"
+      ],
+      "20": [
+        "001011",
+        "001011"
+      ],
+      "21": [
+        "101010",
+        "101010"
+      ],
+      "22": [
+        "011010",
+        "011010"
+      ],
+      "23": [
+        "111010",
+        "000101"
+      ],
+      "24": [
+        "110011",
+        "001100"
+      ],
+      "25": [
+        "100110",
+        "100110"
+      ],
+      "26": [
+        "010110",
+        "010110"
+      ],
+      "27": [
+        "110110",
+        "001001"
+      ],
+      "28": [
+        "001110",
+        "001110"
+      ],
+      "29": [
+        "101110",
+        "010001"
+      ],
+      "30": [
+        "011110",
+        "100001"
+      ],
+      "31": [
+        "101011",
+        "010100"
+      ]
+    },
+    "six_k28": [
+      "001111",
+      "110000"
+    ],
+    "four": {
+      "0": [
+        "1011",
+        "0100"
+      ],
+      "1": [
+        "1001",
+        "1001"
+      ],
+      "2": [
+        "0101",
+        "0101"
+      ],
+      "3": [
+        "1100",
+        "0011"
+      ],
+      "4": [
+        "1101",
+        "0010"
+      ],
+      "5": [
+        "1010",
+        "1010"
+      ],
+      "6": [
+        "0110",
+        "0110"
+      ],
+      "7": [
+        "1110",
+        "0001"
+      ]
+    },
+    "four_alternate_7": [
+      "0111",
+      "1000"
+    ],
+    "four_k28": {
+      "0": [
+        "1011",
+        "0100"
+      ],
+      "1": [
+        "0110",
+        "1001"
+      ],
+      "2": [
+        "1010",
+        "0101"
+      ],
+      "3": [
+        "1100",
+        "0011"
+      ],
+      "4": [
+        "1101",
+        "0010"
+      ],
+      "5": [
+        "0101",
+        "1010"
+      ],
+      "6": [
+        "1001",
+        "0110"
+      ],
+      "7": [
+        "0111",
+        "1000"
+      ]
+    },
+    "alternate_7_when_rd_minus": [
+      17,
+      18,
+      20
+    ],
+    "alternate_7_when_rd_plus": [
+      11,
+      13,
+      14
+    ]
+  },
+  "interface_fixed_by_this_gate": {
+    "about": "docs/interface.md and spec/interface.json fix the word widths. The bit order was fixed by the lead on 2026-12-09 in spec/interface.json, bit_order (first_on_the_line 0); this entry records how the gate reads it. The gate does not read that key.",
+    "bit_order": "Bit 0 of a word is sent first; within a word of 20 or 40 bits the first code word is in bits 9:0, the next in 19:10, and so on. Within a code word, bit 0 is 'a' of the table's string (the first character), bit 9 is 'j'.",
+    "disparity_encoding": "rd 0 is running disparity negative (RD-), 1 is positive (RD+). After reset a lane starts at RD-.",
+    "reset": "Synchronous, active high. A block that has state sets it on the first clock edge with rst high; the gate holds rst for two edges."
+  },
+  "gate_choices": {
+    "about": "The gate's own choices of stimulus and of what 'within a stated number of words' means. They are the lead's. The ones that read as pass lines are now in spec/targets.json pass_lines.D, which is their one source.",
+    "standing": "assumed",
+    "seed": 20261209,
+    "stream_symbols": 20000,
+    "stream_control_one_in": 6,
+    "stream_widths_bits": [
+      10,
+      40
+    ],
+    "stream_seeds": 3,
+    "alignment": {
+      "comma_seven_bits": {
+        "positive": "0011111",
+        "negative": "1100000",
+        "first_bit_first": true
+      },
+      "streams_use": [
+        "K28.5",
+        "K28.1"
+      ],
+      "streams_never_use": [
+        "K28.7"
+      ],
+      "words_per_run_bits": 6000,
+      "preamble_symbols_min": 2,
+      "gap_symbols_min": 15,
+      "gap_symbols_max": 40
+    },
+    "prbs": {
+      "orders": [
+        7,
+        31
+      ],
+      "recurrence": {
+        "7": [
+          6,
+          7
+        ],
+        "31": [
+          28,
+          31
+        ]
+      },
+      "recurrence_note": "bit n of the pattern is bit n-a XOR bit n-ORDER, for (a, ORDER) = (6, 7) and (28, 31): the polynomials x^7+x^6+1 and x^31+x^28+1 of ITU-T O.150. The register is all ones after reset and the first bit sent is the first one computed.",
+      "long_run_words": 20000,
+      "inject_after_words": 16,
+      "flush_words": 8,
+      "scenarios": [
+        "none, long run",
+        "one error",
+        "two adjacent bits across a word boundary",
+        "burst of 8 adjacent bits across a word boundary",
+        "five isolated errors, three words apart",
+        "errors 6 and 7 bits after a first one, and two in one word",
+        "100 random errors in 2000 words",
+        "first and last bit positions, and an error in the last word before the flush"
+      ],
+      "random_errors": 100,
+      "random_errors_words": 2000
+    },
+    "rate_vectors": {
+      "words_per_vector": 64,
+      "prbs_words_per_vector": 8,
+      "control_one_in": 5,
+      "comma_every_symbols": 16,
+      "rx_offset_rule": "(7 x index of the rate in spec/rates.json + 3) mod word width",
+      "word_width_rule": "the smallest width in spec/interface.json for which line rate / width <= the word clock of M's gate at the top rate: 5 Gb/s with word_ui words (pass_lines.M.control_step_per_word.word_ui, 20), that is 250 MHz",
+      "word_width_standing": "assumed"
+    },
+    "source_scan": {
+      "forbidden_text": [
+        "8b10b_a",
+        "third_party",
+        "benz",
+        ".mem\"",
+        "`include"
+      ],
+      "table_words_limit": 16,
+      "table_words_note": "N1's one line on code words. The parcel's sources, all together, that write out this many distinct code words of data symbols (the 256 rows with k 0, either column, either bit order) as sized ten-bit literals (any base) fail N1. The control symbols' 24 words are counted and printed with no line: a right encoder, decoder or aligner may know them all. 20 values are a data word in one bit order and a control word in the other: a value that is a control word with bit 0 the first bit sent (the testbenches' order) counts as control, any other that is a data word in either order as data. Set by the gate-writer in round 1; the control words taken out by the lead's decision of 2026-12-10 (round 6, brief-GD6 B; the lead's and the owner's to overrule). The count of code words among literals of every form is printed with no line: round 5's second line on it was the lead's assumption and is withdrawn (brief-GD6 A), because it measured small integers, not copies.",
+      "allowed_system_names": [
+        "$signed",
+        "$unsigned"
+      ],
+      "table_read_names": [
+        "$readmemb",
+        "$readmemh"
+      ],
+      "allowed_note": "Plain synthesisable Verilog needs no system task or function, so any other $name fails N1 (that covers $display, $write, $finish, $stop, $fopen, $value$plusargs and the rest). The parcel's modules run in the gate's simulations, and one that printed would forge a line of the testbench's. table_read_names are allowed only in stub mode."
+    },
+    "tools": {
+      "iverilog": "Icarus Verilog version 14.0",
+      "yosys": "Yosys 0.71",
+      "language": "Verilog-2001 (IEEE 1364-2001): iverilog -g2001 and Yosys read_verilog without -sv"
+    },
+    "yosys_widths": [
+      10,
+      20,
+      40
+    ]
+  },
+  "worked_by_hand": {
+    "about": "The figures the gate prints that come from the table, worked a second way: with shell tools on the file (no Python), or by the arithmetic below, none of it through the checker's own code. A reader can redo each with a calculator. Run from the root of the repository, in Git Bash; f is third_party/8b10b/8b10b_a.mem.",
+    "input": {
+      "path": "third_party/8b10b/8b10b_a.mem",
+      "bytes": 8307,
+      "sha256": "a65190ebdc3181d332d0465c5d261046592a259bb92283551c750875b9820c46",
+      "hash_from": "third_party/MANIFEST.json, source 8b10b"
+    },
+    "standing": "computed",
+    "steps": [
+      {
+        "figure": "rows",
+        "command": "(cat $f; echo) | wc -l",
+        "result": 268,
+        "used_by": "T2, T8"
+      },
+      {
+        "figure": "control rows",
+        "command": "cut -c1 $f | grep -c 1",
+        "result": 12,
+        "used_by": "T3, T8, E2 (256 data rows are the other rows)"
+      },
+      {
+        "figure": "distinct code words in the two columns",
+        "command": "(cut -c10-19 $f; echo; cut -c20-29 $f; echo) | grep -v '^$' | sort -u | wc -l",
+        "result": 464,
+        "used_by": "D2, D3"
+      },
+      {
+        "figure": "rows whose two columns hold the same word",
+        "command": "paste -d' ' <(cut -c10-19 $f) <(cut -c20-29 $f) | awk '$1==$2' | wc -l",
+        "result": 72,
+        "used_by": "D1, D3"
+      },
+      {
+        "figure": "rows whose RD- word has five ones",
+        "command": "cut -c10-19 $f | awk '{n=gsub(/1/,\"1\"); if(n==5) c++} END{print c}'",
+        "result": 141,
+        "used_by": "T4 (the other 127 rows have six)"
+      }
+    ],
+    "arithmetic": {
+      "E1, D1, D4: valid (symbol or word, disparity) pairs": "268 symbols x 2 disparities = 536",
+      "E2: invalid control inputs": "(256 - 12) bytes with k=1 that are not control symbols x 2 disparities = 488",
+      "D2: words in neither column": "(1024 - 464) x 2 disparities = 1120",
+      "D3: words valid only at the other disparity": "(464 x 2) - 536 = 392; equivalently the 268 - 72 = 196 rows with two words give each word one disparity at which it is wrong: 196 x 2 = 392",
+      "T9, S4: longest run of equal bits": "5. K28.5 at RD- is 0011111010: bits 2 to 6 are five ones. That no pair of consecutive code words has a run of six is found by trying all 536 x 268 pairs in tests/test_gate.py, Bounds.test_run_and_sum_by_regex_and_accumulate, which uses regular expressions on the strings and shares no code with table8b10b.py.",
+      "T9, S4: largest running digital sum": "3. D3.0 at RD+ is 1100010100; from a start of +1 the running sum is 1, 2, 3, 2, 1, 0, 1, 0, 1, 0, -1 (ones add 1, zeros take 1). The same test tries every word and disparity, with itertools.accumulate."
+    }
+  }
+}

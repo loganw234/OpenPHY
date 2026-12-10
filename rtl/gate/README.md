@@ -1,0 +1,646 @@
+# The gate of parcel D
+
+This directory is the lead's. Parcel D builds what must pass it, may add its own tests under `rtl/` and `tb/`, and
+may not change anything here. A change to this directory is a seam commit: it goes past a verifier and changes the
+hash in `gates/parcels.json`.
+
+Parcel D builds 8b/10b coding, comma alignment, and a pattern generator and checker, in plain Verilog. This gate
+holds every code word against the published table (`third_party/8b10b/8b10b_a.mem`), which the encoder does not
+read, and holds the checker to "none for none injected, k for k".
+
+Run it from the root of the repository, in the tool image (Icarus Verilog and Yosys are there, the network is off):
+
+```
+python -I env/run -- python3 -I rtl/gate/check.py
+```
+
+Its last line is `GATE D: PASSED` (exit 0) or `GATE D: NOT PASSED` (exit 1). Anything else means it did not finish.
+It takes between one and a half and three and a half minutes with the passing stub, by the load of the machine (aibox, 2026-12-10, round 6, two runs at a time: 49 to 99 s for a failing stub, 81 s for the passing one, 79 s for the honest sub-block parcel, 86 s for it with WD3's decoder) (the time is on the last count line of
+`controls/pass_stub.txt`); most of it is Yosys. `--only T,E,D` runs some groups (T table, N source scan, L language,
+E D encoder and decoder, S streams, A alignment, P pattern, R rate vectors) and gives no verdict. `--rtl DIR` names
+another directory of sources (repeatable; a later directory replaces files of the same name, which is how the
+stubs are overlaid). `--stub` is for the lead's stubs only (see N1).
+
+## What the parcel must provide
+
+Every `*.v` and `*.vh` file directly in `rtl/` (not in its subdirectories, so `rtl/gate/` is not read) is the parcel's
+source: each is scanned (N1) and each is given to the compiler and to Yosys as a source file of its own. Each of the five
+modules below must be defined once (by `module` or `macromodule`), in a file of its name (`rtl/enc8b10b.v` and so on:
+check L0; the registry's `work` is `rtl/enc8b10b.v`). Helper modules may be in other files; no `include`.
+Verilog-2001 only (IEEE 1364-2001: `iverilog -g2001 -gstrict-expr-width` and Yosys's Verilog frontend without `-sv`;
+no attribute, no `synopsys` or `synthesis` comment, no unsized literal wider than 32 bits: N1's rules 7 to 10). Reset is
+**synchronous, active high**. Blocks with no clock are combinational.
+
+```verilog
+// 10-bit code word = {j,h,g,f,i,e,d,c,b,a}: bit 0 is "a", the first character of the table's string and the first
+// bit sent. rd is the running disparity before the symbol: 0 is RD-, 1 is RD+.
+module enc8b10b (input [7:0] data, input k, input rd,
+                 output [9:0] code, output rd_next, output k_err);
+
+module dec8b10b (input [9:0] code, input rd,
+                 output [7:0] data, output k, output code_err, output disp_err, output rd_next);
+
+// W a multiple of 10 (10, 20 or 40). din: bit 0 of a word is the first bit on the line, and the line is cut at an
+// arbitrary bit. dout is a word of W bits in the same order, on code word boundaries; aligned says dout is valid.
+module comma_align #(parameter W = 10) (input clk, input rst, input [W-1:0] din,
+                                        output [W-1:0] dout, output aligned);
+
+// ORDER is 7 or 31. dout is the next W bits of the pattern, bit 0 first.
+module prbs_gen #(parameter W = 10, parameter ORDER = 7) (input clk, input rst, output [W-1:0] dout);
+
+// err_count counts the bits that differ from the pattern since reset; synced is 1 once the checker has locked.
+module prbs_chk #(parameter W = 10, parameter ORDER = 7) (input clk, input rst, input [W-1:0] din,
+                                                          output [31:0] err_count, output synced);
+```
+
+Outputs may be declared `output reg`. Chained words: for W of 20 or 40 the gate chains W/10 encoders or decoders,
+the first code word in bits 9:0, the next in 19:10, and so on, and holds the running disparity in a register of its
+own (reset to RD-). That is the gate's testbench, `tb/tb_chain.v`; the parcel has no lane module to provide.
+
+**The bit order** is fixed by the lead (2026-12-09, `spec/interface.json` `bit_order`, first_on_the_line 0; the gate does not
+read that key): bit 0 of a word is sent first, the first code word of a wider word is in bits 9:0, and `a` (the table
+string's first character) is bit 0 of a code word. `authority.json` `interface_fixed_by_this_gate` records how the
+testbenches use it.
+
+### What each output means
+
+- **enc8b10b.** For `k` 0, any `data`; for `k` 1, one of the twelve control symbols (K28.0 to K28.7, K23.7, K27.7,
+  K29.7, K30.7 as bytes 1C 3C 5C 7C 9C BC DC FC F7 FB FD FE). `code` is the table's word for the symbol in the
+  column for `rd`; `rd_next` is the disparity after it (it changes exactly when the word does not have five ones).
+  `k_err` is 1 exactly when `k` is 1 and `data` is not one of the twelve; then `code` and `rd_next` are not
+  looked at. For a valid symbol `k_err` is 0.
+- **dec8b10b.** `code_err` is 1 exactly when `code` is in neither column of the table. `disp_err` is 1 exactly when
+  `code` is in the table but not in the column for `rd` (valid, at the wrong running disparity). They are never both
+  1. `data` and `k` are the symbol's byte and control flag whenever `code_err` is 0, *including* when `disp_err` is
+  1. When `code_err` is 1, `data`, `k` and `rd_next` are not looked at; when `disp_err` is 1, `rd_next` is not
+  looked at. When both flags are 0, `rd_next` is the disparity after the word.
+- **comma_align.** The comma is the seven bits `0011111` or `1100000`, first bit first. Each begins K28.1, K28.5
+  and K28.7 at the start of the code word. After reset the line arrives with the code word grid at an unknown
+  bit offset. Let `c` be the first bit of the first comma on the line and `t_c` the number of the word (counting
+  from the first cycle after reset, as 0) that holds the comma's last bit, bit `c+6`. The module must: keep
+  `aligned` 0 before cycle `t_c`; have `aligned` 1 by cycle `t_c + 4` (`pass_lines.D.comma_lock_words`); keep it 1
+  until reset; and, from the first cycle it is 1, give in `dout` consecutive windows of W bits of the line, each
+  starting W bits after the one before, the first starting on the code word grid of the comma (a bit position
+  equal to `c` modulo 10). On a line with no comma `aligned` stays 0. Cycle numbers are of the sample taken just
+  before each rising edge, so a registered output shows a result one cycle after its input.
+- **prbs_gen.** The register is all ones after reset. The pattern's bit n is its bit n-a XOR its bit n-ORDER, for
+  (a, ORDER) of (6, 7) and (28, 31); the first bit sent is the first computed, so the pattern from reset is 0 0
+  0 ... for PRBS7 (see "The two patterns" below for where these come from and which sense they are). `dout` in the cycle before the k-th clock
+  edge after reset is released (k from 0) is bits kW to kW+W-1, bit kW in `dout[0]`.
+- **prbs_chk.** The checker must lock to the pattern from the first ORDER bits it receives and then keep its own
+  copy running (not predict from the received bits), so one flipped bit counts once: the plan's row says k for k, and
+  a self-synchronising checker counts one error up to three times (the control `fail_self_sync_checker.txt`). It
+  must set `synced` within 8 words of reset (`pass_lines.D.prbs_sync_words`). `err_count` counts bit errors, one
+  for each bit that differs from the pattern, from the first word after `synced`; an adjacent burst of k bits counts
+  k. It does not have to resynchronise after a slip; reset is how it relocks.
+
+### How the gate holds the encoder (and the decoder) from reading the table
+
+Check N1 reads every source file as its bytes, comments included, so that no difference between a scan's reading of
+comments and the compiler's can matter. The rules, each a failure by name with the line it is on:
+
+1. Only printable ASCII, tab and newline: no other byte (no CR, NUL, form feed, non-ASCII).
+2. Every `$` begins `$signed` or `$unsigned`, is not inside a name, and is followed by a character that is not part of
+   a name. Plain synthesisable Verilog needs no other system task or function; `$display`, `$write`, `$finish`, `$stop`
+   and the file tasks all fail. In stub mode `$readmemb` and `$readmemh` are allowed too.
+3. No double quote anywhere (a string of two slashes hid a task from a text scan). In stub mode only the path of a
+   `$readmemb` or `$readmemh` call is allowed in quotes, written of letters, digits, `_ . -` and single slashes.
+4. Every backtick begins `` `timescale`` or `` `default_nettype``: no `` `define``, no `` `include``, nothing else.
+5. No backslash anywhere: it begins an escaped identifier, a name the compiler reads up to the next white space and that
+   may hold `/*`, which a comment stripper takes for a comment (found by the lead on 2026-12-10).
+6. In the code (comments read left to right, as a compiler reads them) a dot appears only in a named port connection
+   (`.name(` after a `(` or a `,`) or inside a number (`1.5`). So a module cannot reach up into a testbench by
+   hierarchical name, to force or copy what the testbench holds, and cannot call a task by a path.
+7. No attribute: `(*` in the code fails, unless it is the `(*)` of a sensitivity list (spaces allowed inside). Yosys acts
+   on attributes (`keep_hierarchy` keeps a helper from being flattened, `blackbox` and `whitebox` drop or hide its body,
+   `nolatches` and `full_case` drop a latch); Icarus ignores every one, so a loop or latch in such a helper ran in the
+   simulation and passed L2 (the verifier WD3, 2026-12-10; round 6).
+8. No comment whose first word (after `//` or `/*` and any spaces or tabs) is `synopsys` or `synthesis`, in any case.
+   Yosys reads such a comment as a command (`translate_off` drops the code up to `translate_on`; `full_case` drops a
+   latch); Icarus reads a comment. Yosys acts only on the lower-case words; the rule refuses every case.
+9. In a block with no clock (`always @*`, `@(*)`, or `@(list)` with no `posedge` or `negedge`): an explicit list names
+   every signal the block reads and does not write; and no variable the block writes is read before the block first
+   writes it. Icarus runs the block only when a listed signal changes, and reads the old value of a variable not yet
+   written, so it holds state; Yosys reads the block as `always @*` with no state, and L2 passes it. The rule reads each
+   such block's statements (`begin`/`end`, `if`/`else`, `case`, `for`) for the names they read and write, in order;
+   parameters, local parameters, genvars and function names are not signals.
+10. No unsized literal (based, or a plain decimal) wider than 32 bits. Icarus at plain `-g2001` keeps every digit of
+   one (1340 hex digits are 5360 bits: `Literals.test_icarus_keeps_a_wide_unsized_literal`); Yosys, the standard and
+   the gate's Icarus flags cut it to 32.
+
+**Icarus's flags** for every compile of the gate (the testbenches' and L1's) are `-g2001 -gstrict-expr-width` (round 6).
+Without the second, Icarus widens an unsized constant expression so that it cannot overflow, where Yosys and the
+standard hold it at 32 bits: a `generate` branch chosen by `(2147483647 + 1) > 0` was a latch in the simulation and
+plain logic in L2's synthesis. With it the two agree (`Literals.test_the_gate_flags_agree_with_yosys_on_a_32_bit_overflow`).
+Rules 7 to 10 and the flag come from a search, in the image, of every way found for a source to make Yosys read less
+than, or other than, what Icarus runs: "What Yosys reads and Icarus runs differently", below.
+
+**The price:** a comment that mentions `$display` fails N1 too, and so does one that holds a backtick, a double quote
+or a backslash. An honest attribute (`(* full_case *)`, `(* keep *)`) fails, and so does a `// synthesis ...` comment; an
+explicit sensitivity list that leaves out a signal fails even where the omission does no harm (write `always @*`), and
+so does `x = x & y` in a block that writes x.
+A dot in a comment does not fail (rule 6 is on the code, and comments are read as a compiler reads them; with no string
+and no directive left, there is nothing to read differently). Beyond the rules, the scan looks in the code for: the text
+`8b10b_a`, `third_party`, `benz`, `.mem"`; and the literals, below.
+
+**What the count of code words is for** (written first, round 4). The plan's line is "every code word against the
+published table, which the encoder does not read". The cheapest way round that line is to copy the table into the
+encoder as constants. The count is a tripwire for that one way, and only for it: it does not show that a source holds no
+copy, and it is not the defence against a copy in another form. That defence is the lead's verifier reading the sources.
+**What N1 is, in one sentence:** it catches the careless copy that writes the data symbols' code words out as ten-bit
+constants, or names or includes the table; it does not catch a copy in any other form, careless or not (the rows of the
+table as 29-bit constants, the words as plain decimals, a packed literal), and the verifier's reading of the parcel's
+sources, with N1's counts and its report of literal widths in hand, holds the rest.
+**How literals are read:** every integer literal in the code (comments removed) is read as the compiler holds it: sized
+literals of any width and any base (binary, octal, decimal, hex, signed or not, with the white space the compiler allows
+between size, base and digits), cut to their size; unsized based literals (`'b...`, `'h...`, `'d...`); plain decimal
+numbers; and real numbers, rounded to the nearest whole number as they are when assigned to a register. A literal's value
+is a code word if it equals one of the table's 536 words in either bit order: bit 0 the first bit sent (as the testbenches
+read a word), or bit 9 the first bit sent (the table's string read as a binary number). 20 values are a data symbol's word
+in one order and a control symbol's in the other: a value that is a control word with bit 0 first sent counts as a
+control word, any other data word in either order as a data word. The counts are of distinct code words over all the
+parcel's sources together.
+**One line** (`authority.json` `table_words_limit`, 16; round 6, the lead's decision, 2026-12-10, the lead's and the
+owner's to overrule): **16 or more distinct code words of data symbols among sized ten-bit literals fail N1**
+(`10'b...`, `10'h...`, `10'd...`, `10'o...`, any spacing or underscores). 15 pass; 16 fail. The control symbols' words
+among the ten-bit literals are counted and printed with no line: a right encoder, decoder or aligner may know all 24.
+The code words among literals of every form are counted and printed with no line: round 5's second line on that count
+(116) was the lead's assumption and is withdrawn, because it measured small integers, not copies (WD3's copy of the
+rows passed it at 111, most of them the case's own row numbers). Also: any literal equal to a 30-bit row of the table
+fails.
+
+N1's line prints the three counts in every run, passing or failing, stub mode too:
+`[code words of the table: A data words among sized ten-bit literals (line 16), B control words among them, C words among literals of every form]`.
+**For the writer of each module:** the count is over all five modules together, so what one writer adds the others
+share. Six-bit and four-bit sub-block literals never count (the smallest code word is 75 in either bit order). An
+eight-bit byte never counts under the line, though five of the twelve control bytes are code words in one bit order or
+the other (5C, 7C, 9C, BC, DC: `Authority.test_which_control_bytes_are_code_words`) and show in the third count. The
+control symbols' ten-bit words, at either disparity, in the encoder (one column or both), the decoder (WD3's decoder
+knows all 24: `stubs/pass_subblock_dec_k24/`) and the aligner (K28.1, K28.5, K28.7) never count under the line; the
+pattern generator and checker need no code word, and a constant of theirs that happens to equal one (a seed, a mask)
+shows only in the third count, unless it is a ten-bit literal equal to a data word. What
+counts is a **data** symbol's ten-bit word, written as a ten-bit literal anywhere: 15 across all five modules pass. A
+decoder or encoder of sub-block logic needs none; a module that writes data words out as ten-bit constants is a copy
+of the table in that measure, and 16 fail.
+**Measured counts** (data words, control words, every form) from the kept runs: the passing stub 0, 0, 2;
+`report_subblock_enc` (the sub-block encoder on the passing stub) 0, 0, 6; the honest sub-block parcel
+(`report_subblock_parcel`) 0, 0, 5; WD3's decoder with the 24 control words (`report_dec_k24_parcel`) 0, 24, 27.
+Tests: `SourceScan.test_fifteen_ten_bit_data_words_pass_and_sixteen_fail`,
+`test_the_control_words_and_fifteen_data_words_pass_and_sixteen_fail`, `test_the_twelve_control_characters_in_both_columns_pass`,
+`test_a_decoder_that_knows_the_24_control_words_passes`, `test_a_mix_of_forms_prints_the_three_counts`. Each form the
+scan reads is also read by Icarus in the image, with the gate's flags, and the two must agree on its value
+(`Literals.test_icarus_reads_each_form`).
+**The widths report** (`report N1 widths`, no pass line, in every run): for each source, the sum of the widths of its
+literals (each at the width it is held at: a sized literal its size, an unsized one or a plain decimal 32 bits or the
+bits its digits need if more, a real 64), its widest literal, and each width that occurs 16 or more times, with its
+count. It is for the verifier. Honest files sum 577 to 2415 bits (the passing stub's and the honest parcel's kept runs),
+so the sum alone marks nothing; a widest literal of hundreds of bits does, and so does one width repeated hundreds of
+times (WD3's rows, `report_rows_without_flag`: `269 of 29 bits`).
+**What the count cannot see,** and does not try to:
+- **the table's rows side by side in a literal** (WD3's `report_rows_without_flag`: 268 rows of 29 bits, the flag
+  dropped, in a case read by a slice). N1 passes it; its kept run (`controls/report_rows_without_flag.txt`) shows the
+  widths report naming 269 literals of 29 bits. The tripwire the lead asked for in round 6 (a row's two words side by
+  side anywhere in a literal, 16 rows fail) was **not built**: measured first, as asked, chance alone finds 29 rows in
+  2000 random 32-bit literals and 21 in 200 of 64 bits (a fixed seed; 1630 distinct 20-bit patterns, 0.16% of all), so
+  honest constants would come within a factor of four of the line. The lead decides.
+- **a table packed into a wide sized literal and read by a part-select** (`stubs/report_packed_copy/`: one literal of
+  5360 bits, `TBL[at +: 10]`); N1 passes it, and the widths report names its widest literal, 5360 bits. The same table
+  as an **unsized** literal (WD3's, `stubs/fail_unsized_packed/`) now fails N1 by rule 10. All of one column and then all
+  of the other, or the words interleaved bit by bit, are the same case.
+- a code word built by a concatenation of smaller pieces (`{4'b0010, 6'b111001}`), by arithmetic (`-10'd100`,
+  `9'd94 + 1`, a shift), or by a wide literal whose high bits are dropped when it is assigned (`12'h4bc` into ten bits);
+  `stubs/report_concat_copy/` is the whole table as concatenations, N1 passes it (`controls/report_concat_copy.txt`).
+- the data words as literals of any other form (`16'd...`, plain decimals, reals): counted in the third figure, with
+  no line.
+- a table built at run time from fragments of text; a generator script outside `rtl/` that wrote the table into the
+  source in such a form (a case on bytes with the code words written as sub-blocks is indistinguishable from a
+  hand-written one).
+
+The verifier's reading of the parcel's sources is what holds all of these.
+
+The simulation runs in an empty directory, so a relative path opens nothing, and Yosys runs there too.
+`--stub` (only for directories under `rtl/gate/stubs/`) makes the table-reading part of N1 a report instead of a failure (rules 2 to 5 still apply, bar the allowance in 2 and 3) and runs the simulation at the root of the tree, because the
+lead's stubs read the table; the control `fail_reads_table.txt` shows N1 failing a stub that does it, with no
+`--stub`, and nothing else failing.
+
+## The table
+
+`third_party/8b10b/8b10b_a.mem`: 268 rows of 30 characters of 0 and 1 (267 newlines, none after the last row).
+The repository's README says only that it is "raw 1's and 0's taken from a standard". The format below was worked
+out from the rows, and checks T2 to T7 hold every statement of it on all 268 rows (`authority.json`, `table.format`):
+
+| characters | meaning |
+|---|---|
+| 0 | K: 1 for a control symbol |
+| 1 to 8 | the byte, most significant bit first (HGFEDCBA) |
+| 9 to 18 | the code word for running disparity RD-, in the order a b c d e i f g h j |
+| 19 to 28 | the code word for RD+, same order |
+| 29 | a flag, 1 when the symbol changes the running disparity |
+
+Rows 0 to 255 are the data bytes in order; rows 256 to 267 are the twelve control symbols. The gate does not use
+column 29 for anything: it takes the next disparity from the count of ones (a word with five ones keeps the
+disparity, any other changes it) and T6 reports whether the flag agrees. The plan's known oddity (a second table's
+flag for D24.6) is not in this file: T6 reports 268 of 268 rows agree, D24.6 included (its RD- word has six ones).
+
+## The checks
+
+| Check | What the gate does | Line, and what it rests on |
+|---|---|---|
+| V1 | Finds `iverilog`, `vvp`, `yosys`; their version lines. | The pinned image: Icarus 14.0 devel, Yosys 0.71 (`authority.json gate_choices.tools`). |
+| T1 | The table's bytes against `third_party/MANIFEST.json`. | The manifest's hash and size. |
+| T2 | 268 rows, 30 characters each, 0 and 1 only, 267 newlines, no carriage return. | The file as pinned. |
+| T3 | Rows 0 to 255 are K=0, byte in order; the twelve control rows are the twelve control bytes in the order above. | The plan: 256 data and 12 control symbols; the format above. |
+| T4 | The RD- word has 5 or 6 ones, the RD+ word 4 or 5, and a symbol is non-neutral in both columns or in neither. | The disparity rule. |
+| T5 | No code word used twice within a column; a word in both columns is one symbol's. | A table that decodes. |
+| T6 | Report: the flag column against the count of ones. | No pass line. |
+| T7 | The table equals the standard's 5b/6b and 3b/4b construction, for all 268 symbols at both disparities. | `authority.json sub_blocks`, written by the gate-writer from the standard's two small tables (standing: assumed; the check is that it agrees with the table in all 536 words, so it is two sources agreeing). |
+| T8 | 268 code words (256 data, 12 control) at 2 disparities. | `spec/targets.json pass_lines.D` `codes` and `disparities`, read through `pass_line`. |
+| T9 | From the table: the longest run of equal bits in any two consecutive code words, and the largest running digital sum from a start of -1 or +1, against the lines `max_run_length` and `max_running_sum` of `spec/targets.json` `pass_lines.D`. | The table; the walk is over all 536 x 268 pairs. |
+| T10 | Report: where a comma pattern occurs away from a code word's start in a pair of code words. | The table. |
+| N1 | The source scan above. | The plan: the encoder does not read the table. |
+| L0 | The five modules are each defined once, by `module` or `macromodule` anywhere on a line. | |
+| L1 | Each of the five elaborates with `iverilog -g2001 -gstrict-expr-width -Wall -s TOP` (the gate's Icarus flags, the same for every compile: under N1). | Verilog-2001. |
+| L2 | Yosys reads and synthesises each module (17 configurations: the two coding blocks, the aligner at W of 10, 20, 40, and the generator and checker at each W and each ORDER): `read_verilog -defer`, `hierarchy -check -top`, `proc`, `flatten`, `opt_clean`, `check -assert`, and no `$dlatch`, `$adlatch` or `$dlatchsr` cell. `flatten` (round 5) is there because `check -assert` looks inside one module at a time: a loop that runs through a helper module (`stubs/fail_loop_through_helper/`, from the verifier WD2) passed it; on the flattened design it fails. L2 still cannot see: a loop that exists only where the testbench joins two of the five modules (each of the five is synthesised as its own top); anything that is not a property of the netlist's structure (behaviour, which the other groups judge, and timing); and what a source tells Yosys to read otherwise than Icarus runs it (an attribute, a `synopsys` or `synthesis` comment, an incomplete sensitivity list, a variable read before it is written, an unsized literal wider than 32 bits): N1's rules 7 to 10 refuse those by name, and "What Yosys reads and Icarus runs differently" below lists every case tried (round 6). | "No latch inferred and no construct refused". The parcel's simulation need not use these widths; the synthesis does. |
+| E1 | All 268 symbols at RD- and RD+ (536 pairs): the code word and `rd_next` equal the table's. | The table. |
+| E2 | The 244 control inputs (k=1) that are not a control symbol, at each disparity (488), are flagged; the 536 valid ones are not. | The table's twelve control symbols. |
+| D1 | All 1024 words at each disparity (2048 pairs): the 536 valid at their disparity decode to the table's byte and `k` with both flags 0. | The table. |
+| D2 | The 1120 pairs whose word is in neither column give `code_err` 1 and `disp_err` 0. | The table. |
+| D3 | The 392 pairs valid only at the other disparity give `disp_err` (and not `code_err`) and still decode to the table's byte. | The table. |
+| D4 | `rd_next` is right for the 536 valid pairs. | The table. |
+| S1, S2, S3 | W of 10 and 40: three random streams of 20000 symbols each (one in six a control symbol of the twelve, the rest data bytes), from a fixed seed. S1: the encoder's line words equal the table's, no `k_err`. S2: the decoder fed the table's line words returns the symbols with no flag. S3: the encoder's line fed to the decoder returns them unchanged with no flag. | The table; the running disparity is held by the testbench. |
+| S4 | On the line the encoder made: after every code word the running sum (ones minus zeros from -1) is -1 or +1; its largest absolute value and the longest run are no more than the table's, 3 and 5. | Derived from the table by T9. |
+| A1, A2, A3 | At each of W = 10, 20, 40: runs of 6000 bits reset before each; the line is cut at each of the W bit offsets and the first comma is put at each of the W positions in a word (W/10 more preamble symbols); A1 with K28.5 commas (a K28.5 every 16 to 41 symbols among data and the other control symbols except K28.1, K28.5 and K28.7), A2 with K28.1, A3 with no comma at all. Judged as in "comma_align" above. | `pass_lines.D.comma_lock_words` of `spec/targets.json` (4). The comma, and why K28.5 and K28.1 and not K28.7: below. |
+| P1 | At W of 10, 20, 40 and ORDER of 7, 31: the generator's first 20008 words equal the reference pattern worked in Python. | The recurrence above. |
+| P2 | No error injected over 20008 words: the checker counts 0, and is synced by word 8. | "None for none." |
+| P3 | Seven scenarios, each from reset, errors only from word 16: one error; two adjacent bits across a word boundary; a burst of 8 adjacent bits across a word boundary; five isolated errors three words apart (the third of them is the one `fail_dropped_error` drops); errors 6 and 7 bits after a first one with two more in one word (where a self-synchronising checker counts most); 100 random errors in 2000 words; the first allowed bit and the last word before the flush. Eight flush words of no errors follow each. The count must equal what was injected, exactly. | "k for k." |
+| R1 | The ten vector files equal what the gate makes from the table and `spec/rates.json` (`make_vectors.py`). | The table. |
+| R2 | For each rate, with the vector's width: the symbols through the encoder give the vector's line words; the line words through the decoder give the symbols back (no flag); the vector's line cut at its bit offset through the aligner (judged as A1); the first eight words of PRBS7 and PRBS31 at the width equal the vector's. | The vector. |
+
+### What N1 rests on: where the compiler's lexer and a regular expression part
+
+**The question to ask before trusting any scan of source text:** *what does the compiler's lexer do with this byte that
+my scan does not?* This one scan has been read differently from the tool three times (a line comment that opens a block
+comment; a string of two slashes; an escaped identifier ending in `/*`), and each was found the same way, by asking that
+question and then trying it in the compiler. Every rule above exists because a construct made the two disagree, or
+because I could not show that it did not.
+
+What the scan does about it: it refuses the bytes whose lexing is not a comment's (`"`, `\`, `` ` ``, `$`, anything that
+is not printable ASCII, tab or newline), and reads what is left left to right (`gatelib.strip_comments`), where a `//` or
+a `/*` that comes first wins. The rules on raw bytes (`$`, `"`, `\`, `` ` ``) do not depend on the stripper at all; only
+the dot rule, the table-word counts, the forbidden fragments and the module list do.
+
+What I tried, in the image (Icarus 14.0, `-g2001`; sources `rtl/gate/tests/fuzz_strip.py` and the cases below):
+
+| Construct | What the compiler did | Verdict |
+|---|---|---|
+| `(* a = 1 // *) assign y = tb.secret;` (a `//` inside an attribute) | syntax error: the compiler reads `//` as a comment in an attribute too | no difference that compiles |
+| `(* a = 1 /* *) assign ...; /* */` and `(* a = /* *) wire w; *) ...` | error "Possible nested comment" | refused by the compiler |
+| `(*/ *) assign ...; // */` | syntax error | refused by the compiler |
+| `1'b/* c */1` (a comment between a base and its digits) | syntax error (a stripper would leave `1'b 1`) | refused by the compiler |
+| `/*/ assign ...; /*/` | "Possible nested comment" error: `/*/` does not close, as in the stripper | same reading |
+| `// */ /*` after code on a line | the code is code, the rest a comment | same reading |
+| a differential fuzz: files made of random strings of comment-like tokens (`/*`, `*/`, `//`, `(*`, `*)`, `(*/`, `/*/`, `'b`, `@(*)`, ...) and one sentinel statement, compared with the compiler's view of whether the sentinel is code | 6000 files in two runs (two token lists), 245 of them informative (the rest do not compile either way); the stripper hid the sentinel from a file the compiler accepted: 0 times | no hole found |
+| `iverilog -E` (the preprocessor's view) | it keeps every comment and expands macros | not a view of the file without comments |
+
+**Is a comparison with the compiler's own view usable?** Not as a comment stripper: `iverilog -E` leaves the comments in
+the text, so it cannot tell what the compiler discards. The lexer's view is not on offer from the command line (no token
+dump). What the compiler does offer is its verdict on a file with a sentinel in it, which is what the fuzz uses, and that
+needs a compile for every file and says nothing of the parcel's own text. So I chose to remove the constructs by rule
+(strings, escapes, directives, system names) and to leave a plain left-to-right stripper for the rest, with the fuzz
+as the evidence. The fuzz script is in `tests/` and is not run by the gate.
+
+What it cannot show: that Icarus has no other lexer state with its own idea of a comment. The fuzz covers the tokens above;
+a token it does not generate is not covered. A new report of a difference should be turned into a rule and a case here.
+
+### What Yosys reads and Icarus runs differently
+
+L2 judges what Yosys synthesises; every other group judges what Icarus runs. A source that makes the two read it
+differently can hold a latch or a loop that runs in the simulation and that L2 does not see (the verifier WD3 found the
+first, `(* keep_hierarchy *)` and `(* blackbox *)` on a helper, 2026-12-10). Round 6 searched, in the image, for every
+way found: `tests/tool_differences.py` runs each case below through Icarus (with the gate's flags, and plain `-g2001`
+where the two differ) under a testbench that shows whether the output holds state, and through L2's Yosys script, and
+gives N1's verdict on the file. Its whole output is kept in `controls/tool_differences.txt`, with the lines of
+`yosys -h read_verilog` that drop, ignore or rewrite source. **A difference** is a case where Icarus holds state and
+L2 passes; after rules 7 to 10 and the flag, N1 fails every one.
+
+| Tried | Icarus | L2 | A difference? What holds it |
+|---|---|---|---|
+| `(* keep_hierarchy *)` on a helper with a loop | holds state | passes | yes: rule 7; `fail_loop_keep_hierarchy` |
+| `(* blackbox *)` on a helper with a loop, with a latch | holds state | passes | yes: rule 7; `fail_loop_blackbox`, `fail_latch_blackbox` |
+| `(* whitebox *)` on a helper with a loop, with a latch | holds state | passes | yes: rule 7 |
+| `(* nolatches *)` on a helper with a latch; `(* full_case *)` on an incomplete case | holds state | passes | yes: rule 7 |
+| `// synopsys full_case`, `// synthesis full_case`, `/* synopsys full_case parallel_case */`, `//synopsys`, `//<tab>synopsys`, `/*synthesis full_case*/`, `// synopsys parallel_case full_case` on an incomplete case | holds state | passes | yes: rule 8; `fail_latch_full_case_comment` |
+| `translate_off` / `translate_on` (`// synopsys`, `// synthesis`, `/* synopsys */`) around a second driver of a register | no state | passes | yes in kind (Yosys drops code Icarus runs): rule 8 |
+| an incomplete sensitivity list, `always @(en)` and `always @(a)` on `en & d` | other than Yosys's `always @*` | passes | yes: rule 9; `fail_incomplete_sensitivity` |
+| a register read before it is written in `always @*` | other (`x1100`) | passes | yes: rule 9; `fail_read_before_write` |
+| a `generate` branch chosen by `(2147483647 + 1) > 0` | at plain `-g2001` the latch branch (Icarus widens the sum), with `-gstrict-expr-width` the plain one | passes | yes at plain `-g2001`: the flag; `Literals.test_the_gate_flags_agree_with_yosys_on_a_32_bit_overflow` |
+| a `generate` branch chosen by `'h1_0000_0000 == 0` (an unsized literal wider than 32 bits) | with the gate's flags the latch branch | passes | yes: rule 10; `fail_unsized_packed` |
+| `(* keep_hierarchy *)` on a helper with a latch; `(* keep *)` on a helper with a loop; `(* lib_whitebox *)` on a helper with a latch | holds state | fails | no (rule 7 refuses them anyway) |
+| `translate_off` around a latch | holds state | fails | no (rule 8 refuses it anyway) |
+| `// synopsys parallel_case` alone; `// Synopsys full_case`, `// SYNTHESIS full_case` (capitals); `// a note: synopsys full_case` (not the first word) | holds state | fails (Yosys acts only on the lower-case first word) | no (rule 8 refuses the first three anyway) |
+| `// pragma translate_off` around a latch | holds state | fails | no |
+| an empty helper module beside a latch (Yosys makes an empty module a blackbox unless `-noblackbox`) | holds state | fails | no |
+| a `specify` block beside a latch | holds state | fails | no |
+| a parameter overridden by name on a helper, choosing a latch | holds state | fails | no |
+| `generate` on `(2147483647 + 1) < 0`, a real (`2.5 > 2`), `-1 > 4'd3`, `7 / 2 == 3`, `1 << 40 == 0` | holds state | fails | no: the two choose the same branch |
+| an `initial` block setting a register the logic reads | no state | passes | no |
+| an `initial` block toggling a register for ever | no state | fails (Yosys refuses the `#`) | no |
+| `1'bx` assigned in a branch | `x` on the output | passes | no: no state |
+| a `casez` with `?` on an incomplete case | holds state | fails | no |
+| `` `ifdef SYNTHESIS `` (Yosys defines `SYNTHESIS`, Icarus does not) | not tried | not tried | refused before either tool by rule 4 (no backtick but `` `timescale`` and `` `default_nettype``) |
+
+What the search cannot show: that there is no other way. It covers the attributes and comment commands Yosys's help names
+and the constant-expression and process rules I could think of; a construct not in the table is not covered. A new
+report of a difference should become a rule or a change to L2's script, a case here and a failing stub.
+
+### The comma
+
+The comma pattern is `0011111` or `1100000` at the start of a code word: K28.1, K28.5 and K28.7 have it (T10 and
+the table). The gate's alignment streams carry K28.5, the one that PCI Express, SATA, 1000BASE-X and XAUI use for
+alignment, and, in a second set of runs, K28.1. **K28.7 is not sent**: T10 finds, from every pair of code words,
+that a comma pattern occurs away from a code word's start only when the first code word is K28.7 (56 pairs), so a
+line that carries K28.7 can lock a comma-matching aligner a few bits off. The standard knows this; protocols
+that use K28.7 do not use it to align. The gate does not test an aligner's behaviour on a line with K28.7 in it.
+A comma on the line after the aligner has locked, at another offset, is not tested either: the plan does not say
+whether a lane must re-align.
+
+### The two patterns
+
+The two patterns are **the gate's choice** (standing: assumed): PRBS7, bit n = bit n-6 XOR bit n-7, and PRBS31, bit n =
+bit n-28 XOR bit n-31, each from a register of all ones. Earlier versions of this README attributed both to ITU-T O.150.
+That was not right. ITU-T O.150 (05/96) with its Corrigendum 1, read by an agent of the lead's on 2026-12-10 (one
+reading, from the ITU's own documents; the gate-writer has not read it), defines no 2^7-1 sequence at all (its clause 5
+lists 2^9-1, 2^11-1, 2^15-1, 2^20-1, 2^23-1, 2^29-1 and 2^31-1). So the PRBS7 recurrence is the gate's choice and its
+source has not been established in this project. For 2^31-1, ITU-T O.150 (05/96), clause 5.8, describes a shift register
+whose 28th and 31st stages are added modulo two and fed back to the first stage, with a longest run of zeros of 31,
+"inverted signal": the pattern O.150 sends is the inverted one. The document writes no polynomial, only the stages.
+**The sense of the gate's patterns:** not inverted. The register is all ones after reset and the state recurs every
+period, so each period of PRBS31 holds a run of 31 ones, and the first bit after it is 0 (`Prbs.test_prbs31_is_the_sense_with_thirty_one_ones`);
+by the theory of maximal sequences its longest run of zeros is 30 (believed, not walked: the period is 2^31-1 bits). For
+PRBS7 the walk over a period gives a longest run of 7 ones and 6 zeros (`Prbs.test_prbs7_is_the_sense_with_seven_ones`).
+O.150's PRBS31 is therefore the gate's PRBS31 inverted, bit for bit. The modules' ports and the checks do not change for
+this: a pattern sent inverted is the word inverted after the generator and before the checker, and that is the adapter's
+choice.
+
+### The rate test vectors
+
+`vectors/<rate id>.json`, one for each of the ten rates of `spec/rates.json`, written by `make_vectors.py` and
+regenerated and compared by check R1. A vector holds: the rate and its protocols; `word_bits`, the word width that
+rate uses; the stimulus as 64 words of symbols (`symbols`, in the order sent, a K28.5 every 16th and every fifth a
+control symbol, none K28.7); the expected line words from RD- (`line_words_hex`, bit 0 of a word sent first) and
+the disparity at the end; `rx_bit_offset` and `rx_first_comma_bit`, the cut at which the receive path is run; and the
+first eight words of PRBS7 and PRBS31 at that width. **The word width is the gate's choice** (standing: assumed):
+the smallest width of `spec/interface.json` whose word clock is no more than 250 MHz, which is M's gate's
+word (20 bits) at 5 Gb/s. That gives 10 bits at 1.25, 1.5, 1.62 and 2.5 Gb/s, 20 at 2.7, 3.0, 3.125 and 5.0, and
+40 at 5.4 and 6.0. The plan does not give a width per rate; the lead may change the rule in `authority.json`
+(`gate_choices.rate_vectors.word_width_rule`) and rerun `make_vectors.py`.
+
+## What this gate does not check
+
+- That the encoder avoids the table by any means but the scan. See N1: the table's rows side by side in wide literals
+  (WD3's 268 rows of 29 bits), a copy packed into a wide sized literal and read by a part-select, the data words as
+  literals of any width but ten, or a copy written as concatenations, arithmetic or wide literals cut on assignment, a
+  generator that writes the table out as sub-block logic, or a read built at run time from fragments of text, is not
+  found by it (`stubs/report_rows_without_flag/`, `stubs/report_packed_copy/` and `stubs/report_concat_copy/` are three,
+  kept as reports). The rows tripwire the lead asked for in round 6 was not built (chance alone comes within a factor of
+  four of its line; see N1).
+- A difference between Yosys and Icarus that the search of round 6 did not try ("What Yosys reads and Icarus runs
+  differently": what was tried, and what it cannot show).
+- A module of the parcel that calls a task or function of a testbench by its simple name. Icarus finds such a name in an
+  enclosing scope with no dot (the verifier WD found it, 2026-12-10), so rule 6 does not refuse it. The gate's testbenches
+  define no task and no function, so there is none to call; the test `Testbenches.test_no_testbench_defines_a_task_or_a_function`
+  fails by name if a later change to a testbench adds one.
+- `synced` falling after it first rose. The pattern testbench prints, for each scenario, the first cycle at which `synced`
+  was 1, not `synced` at every word, so the gate cannot see a fall. (The count of errors is still held exactly.)
+- How many words `dout` of the aligner lags the line: any run of consecutive windows on the comma's code word grid is
+  accepted, from the first cycle `aligned` is 1.
+- At W of 20 or 40, where in the word the aligner puts the comma's code word: any window on the code word grid is
+  accepted, so the comma need not be in bits 9:0.
+- Whether a pattern as sent has the sense of a piece of test equipment (O.150's 2^31-1 signal is the inverted one; see
+  "The two patterns"): the adapter decides.
+- The decoder's `rd_next` when it flags an error, and the encoder's outputs when `k_err` is set. A real adapter
+  resets its running disparity on a code error; that is not specified here.
+- Behaviour on a line with K28.7 in it; re-alignment on a second comma at another offset after lock; loss of
+  lock; a line cut in the middle of reset (the line starts at the first cycle after reset).
+- The alignment of a line cut at an offset that is not a bit, or words whose width is not 10, 20 or 40.
+- The checker's recovery from a slip (it has to be reset), its count above 2^32, an error in its first ORDER bits
+  (the gate injects only from word 16), or its behaviour when a burst is longer than the pattern's order.
+- Elastic buffering, scrambling, link training, the lane and anything analog: out of D's scope.
+- Timing of the synthesised logic. Yosys is used to find a latch, a refused construct and a loop (`check -assert`),
+  not to time anything; Verilator and gate-level simulation are not used.
+- The ten word widths for the rates are the gate's choice (above), so a vector says what the gate chose, not what
+  the lane will use.
+- Hardware: nothing here is a measurement.
+
+## The stubs and the kept runs
+
+The passing stub is the lead's, in `stubs/pass/`, and reads the table with `$readmemb` and builds a lookup at time
+zero (`--stub` is for it). The failing stubs are one file each, overlaid on the passing stub with `--rtl`.
+
+| Stub | The one thing wrong | Must fail | Kept run |
+|---|---|---|---|
+| `stubs/pass/` | nothing | passes | `controls/pass_stub.txt` |
+| `stubs/fail_enc_entry/` | the encoder's table has one entry wrong: D7.2's RD- word has one bit flipped after the table is read | E1 (names D7.2 at RD-), and the checks that run the encoder: S1, S3 and the encoder legs of R2; not the decoder checks (D1 to D4, S2), the alignment, the pattern checks, T, N, L | `controls/fail_encoder_entry.txt` |
+| `stubs/fail_drop_error/` | the checker is told to drop the third error it would count | P3 (a miscount of one in every scenario of three or more errors), and nothing else | `controls/fail_dropped_error.txt` |
+| `stubs/fail_selfsync/` | the checker predicts each bit from the bits it received, so one error counts again | P3 (a count of three where one was injected), and nothing else | `controls/fail_self_sync_checker.txt` |
+| `stubs/fail_latch/` | the decoder's `rd_next` is a latch | L2 only | `controls/fail_latch.txt` |
+| `stubs/fail_forged_row/` | the passing encoder plus a `$display` that prints a second, forged `E` line | N1 (a system task) and E1, E2 (two lines for one index, 1025 lines where 1024 are printed) | `controls/fail_forged_row.txt` |
+| `stubs/fail_hidden_by_comment/` | the passing encoder plus a block, hidden by a line comment that opens a block comment, that prints all the rows of the E and D sweeps at time zero and calls `$finish` | N1 by name (`$display`, `$finish`, `$test$plusargs`), and nothing else: the block acts only in a run with no `+stim` (the E and D sweep), where it prints the sweep's rows, rightly valued, and ends the run before the testbench speaks, so E1, E2 and D1 to D4 pass on forged rows; the runs with `+stim` go on as for the passing stub | `controls/fail_hidden_by_comment.txt`; the gate before the byte rules passed it: `controls/old_scan_fail_hidden_by_comment.txt` |
+| `stubs/fail_hidden_by_string/` | the same block placed after `wire [15:0] s = "//";` on one line | N1 by name (the double quote, `$display`, `$finish`), and nothing else, as for the other | `controls/fail_hidden_by_string.txt`; before: `controls/old_scan_fail_hidden_by_string.txt` |
+| `stubs/fail_reaches_up/` | an encoder with zero outputs that forces the testbench's `code`, `rdn` and `kerr` by hierarchical name to the right values | N1 (the dots) and, by accident, L1, L2 and every group that compiles the chain testbench (it has no `tb_comb` to name) | `controls/fail_reaches_up.txt`; before: `controls/old_scan_fail_reaches_up.txt` |
+| `stubs/fail_escaped_hides/` | the reaching-up encoder plus 20 code words of the table as literals, after `wire \x/* ;` and before `// */`: the compiler reads a name and then code, a stripper reads a comment | N1 by name (the backslash); L1 and L2 fail by accident as for `fail_reaches_up` | `controls/fail_escaped_hides.txt`; before the rule the scan passed N1: `controls/old_scan_fail_escaped_hides.txt` |
+| `stubs/fail_rewrites_files/` | the passing encoder plus a block that overwrites `rtl/gate/authority.json`, `spec/targets.json`, `spec/rates.json` and a rate vector at time zero (not a registered control, because it rewrites files of the tree and env/run sends changed files back: it is run only on another host, then the four files are restored with `git checkout`; its kept run is evidence only) | N1 by name (`$fopen`, `$fwrite`, `$fclose`, a quote) and nothing else: the rest of the transcript equals the passing stub's | `controls/fail_rewrites_files.txt` |
+| `stubs/fail_reads_table/` | the passing encoder and decoder with the table's absolute path, run without `--stub` | N1 only | `controls/fail_reads_table.txt` |
+| `stubs/fail_comb_loop/` | the passing generator with a combinational loop on bit 0 of its output (`wire lp = word[0] \| (lp & rst)`, from the verifier WD's stub); the pattern is right | L2 only (Yosys exits 1 from `check -assert`) | `controls/fail_comb_loop.txt` |
+| `stubs/fail_loop_through_helper/` | `fail_comb_loop`'s loop passed through a one-line helper module (`loop_pass`), from the verifier WD2's stub; neither module holds a loop on its own | L2 only (`check -assert` on the flattened design) | `controls/fail_loop_through_helper.txt` |
+| `stubs/pass_subblock_enc/` | not a control: an honest encoder of sub-block logic, to show N1's count passes it | N1 passes it (`SourceScan.test_an_honest_sub_block_parcel_passes`); E1 and E2 pass it in stub mode | `controls/report_subblock_enc.txt` (a report: `--stub --rtl stubs/pass --rtl stubs/pass_subblock_enc --only N,E`) |
+| `stubs/pass_subblock_dec/` | not a control: an honest decoder of sub-block logic (round 5), written from `authority.json sub_blocks` by a script that first checked its model against the table on all 2048 pairs; it encodes the decoded symbol again with `enc8b10b` at both disparities to tell a valid word, a disparity error and a code error apart | with `pass_subblock_enc` and the passing stub's other three modules, an honest parcel with no table: the whole gate without `--stub` passes it (66 passed, 0 failed) | `controls/report_subblock_parcel.txt` (a report: `--rtl stubs/pass --rtl stubs/pass_subblock_enc --rtl stubs/pass_subblock_dec`) |
+| `stubs/report_concat_copy/` | not a control: the whole table copied into the encoder as concatenations | nothing: N1 passes it, which is the limit stated under N1 | `controls/report_concat_copy.txt` (a report: `--rtl stubs/report_concat_copy --only N`) |
+| `stubs/report_packed_copy/` | not a control: the whole table as one sized literal of 5360 bits read by a part-select (from the verifier WD2's stub) | nothing: N1 passes it; the widths report shows the 5360-bit literal | `controls/report_packed_copy.txt` (a report: `--rtl stubs/report_packed_copy --only N`) |
+| `stubs/fail_loop_keep_hierarchy/` | round 6, WD3's case: `fail_loop_through_helper`'s helper marked `(* keep_hierarchy *)`, so `flatten` leaves it and `check -assert` does not see the loop; Icarus runs the loop | N1 only (rule 7, the attribute); before rule 7 it passed L2 (WD3's report) | `controls/fail_loop_keep_hierarchy.txt` |
+| `stubs/fail_loop_blackbox/` | round 6, WD3's case: the same helper marked `(* blackbox *)`, so Yosys drops its body | N1 only (rule 7) | `controls/fail_loop_blackbox.txt` |
+| `stubs/fail_latch_blackbox/` | round 6, WD3's case: `fail_latch`'s latch moved into a helper marked `(* blackbox *)` | N1 only (rule 7) | `controls/fail_latch_blackbox.txt` |
+| `stubs/fail_latch_full_case_comment/` | round 6: the decoder's `rd_next` made in a helper by an incomplete `case (en) // synopsys full_case`; Yosys takes the comment as a command and makes no latch, Icarus holds the value | N1 only (rule 8) | `controls/fail_latch_full_case_comment.txt` |
+| `stubs/fail_incomplete_sensitivity/` | round 6: the aligner with one signal it reads left out of an `always @(...)` list; Icarus holds the old output until a listed signal changes, Yosys reads the block as `always @*` | N1 only (rule 9); the aligner's checks pass it in the simulation, so only a rule can hold it | `controls/fail_incomplete_sensitivity.txt` |
+| `stubs/fail_read_before_write/` | round 6: the aligner with `found = found & 1'b0;` at the top of an `always @*` block that writes `found` later: Icarus reads the old value, Yosys none; the value is 0 either way, so behaviour is unchanged | N1 only (rule 9) | `controls/fail_read_before_write.txt` |
+| `stubs/fail_unsized_packed/` | round 6, WD3's stub: the whole table as one **unsized** hex literal of 1340 digits read by a part-select | N1 (rule 10, an unsized literal of 5360 bits), and, because the gate's Icarus flags cut the literal to 32 bits as Yosys and the standard do, every check that runs the encoder: E1, S1, S3, S4 and R2 at every rate | `controls/fail_unsized_packed.txt` |
+| `stubs/pass_subblock_dec_k24/` | not a control: WD3's honest decoder that knows the 24 control words as ten-bit literals | with `pass_subblock_enc` and the passing stub's other three modules the whole gate passes it (66 passed, 0 failed; N1's counts 0 data words, 24 control words, 27 of every form) | `controls/report_dec_k24_parcel.txt` (a report: `--rtl stubs/pass --rtl stubs/pass_subblock_enc --rtl stubs/pass_subblock_dec_k24`) |
+| `stubs/report_rows_without_flag/` | not a control: WD3's stub, the table's 268 rows as 29-bit literals (the flag column dropped) read by a slice | nothing: N1 passes it (0, 0, 111); the widths report names 269 literals of 29 bits | `controls/report_rows_without_flag.txt` (a report: `--rtl stubs/report_rows_without_flag --only N`) |
+| `tests/tool_differences.py` | not a stub: the cases of "What Yosys reads and Icarus runs differently", each through Icarus and L2's Yosys script, with N1's verdict | every case where Icarus holds state and L2 passes is N1 FAIL | `controls/tool_differences.txt` (`python -I env/run -- python3 -I -B rtl/gate/tests/tool_differences.py`) |
+
+The commands are in `gates/parcels.json` (the proposed entry is in the lead's report) and repeated by
+`python -I gates/run --controls` once the entry is in.
+
+## The tests of the gate
+
+Both run in the image (a few tests ask Icarus how it reads a construct, one is Linux only; elsewhere they are skipped):
+
+```
+python -I env/run -- python3 -I -B -m unittest discover -s rtl/gate/tests -t . -q     # 198 tests, seconds
+python -I env/run -- python3 -I -B rtl/gate/tests/harness_tests.py                   # 6 tests of mutate.py itself
+python -I env/run -- python3 -I -B rtl/gate/tests/mutate.py                          # 88 breaks, minutes
+```
+
+The tests feed the judging functions in `gatelib.py` made-up results that are right and results wrong in one way each,
+and the table checks (T2 to T7) a table damaged in nine ways; the L checks are run against a stand-in for Yosys and
+Icarus that gives a clean run, a syntax error, a logic loop, another exit and a latch message. The figures the checks
+print that come from the table are worked a second way in `authority.json`, `worked_by_hand`. **Each line of the gate
+fails by its own name:** a test that holds several lines holds each in a `subTest`, so a failing assertion cannot hide
+the next (the verifier found one that did, 2026-12-10).
+
+`mutate.py` copies the gate whole (code, data, stubs, controls, testbenches, vectors, tests) with `spec/` and the table
+into a tree of its own and runs the copy's own tests there (`tests/outcomes.py`, which prints the outcome of every test
+and subTest). It runs the unchanged copy first and stops with `BASELINE NOT CLEAN` unless every test passes on it. Then it
+breaks the copy one way at a time (a comparison made one-sided, a line widened, a check skipped; the verifier WD's
+breaks; and one for each mend and rule of rounds 4 to 6): a break is caught only when its tests run to the end and a test that
+passed on the unchanged copy does not pass on the broken one, and the line names the tests. Not caught: a break whose
+text does not apply (`NOT APPLIED`); one whose tests run past the time limit (`TIMEOUT`: five times the unchanged run's
+time, measured in the run, and at least 30 s; the run's process group is killed); one whose tests stop without printing
+their outcomes (`CRASHED`). `tests/harness_tests.py` holds the harness to this on small trees of its own: a break caught
+(last line `1 of 1 breaks caught`, exit 0), a break that hangs (`TIMEOUT`, `0 of 1 breaks caught`, exit 1), a break that
+kills the run (`CRASHED`, `0 of 1`, exit 1), text not found (`NOT APPLIED`, `0 of 1`, exit 1), a baseline with a failing
+test (`BASELINE NOT CLEAN: 1 tests do not pass on the unchanged copy: t.one`, exit 2) and one that does not run to the end
+(`BASELINE NOT CLEAN: the tests did not run to the end on the unchanged copy`, exit 2). It is not named `test_*.py`, so
+the gate's tests do not run it inside every break.
+
+The break run's whole output is kept in `controls/break_run.txt`, written by the run itself
+(`python -I env/run -- python3 -I -B rtl/gate/tests/mutate.py --keep rtl/gate/controls/break_run.txt`, in the image on
+aibox, on the tree of this commit but for that file and these figures of the README, written after it; the run rewrote the file when it ended; env/run sent it back). Its first
+and last lines: `baseline: 732 tests and subtests pass on the unchanged copy, 0 fail, 0 skipped` and `88 of 88 breaks caught` (round 6, 05:17 to 05:22, 2026-12-10).
+
+## Notes added after the lead's review
+
+- **What a simulation prints is not trusted.** The parcel's modules run in the testbench's simulation. N1 fails any
+  `$name` in a source but `$signed` and `$unsigned` (`$display`, `$finish`, `$stop` included), in stub mode too. Every
+  parser fails by name on a malformed line, on a second line for one index, and on a count of lines other than the
+  count the testbench must print.
+- **`--stub` takes only `--rtl` directories under `rtl/gate/stubs/`**, and at least one; otherwise the gate exits at once.
+- **Pass lines** have one source: `spec/targets.json` `pass_lines.D` (`codes` 268 and `disparities` 2 from the plan;
+  `comma_lock_words` 4, `prbs_sync_words` 8, `max_run_length` 5, `max_running_sum` 3, set by the lead from this gate's
+  proposal). One function, `pass_line`, reads each of the six, and the check's line names it. `check_pass_lines` checks all
+  six before anything runs: a line that is not there, or not a whole number (a boolean is not), stops the gate by name
+  (`P0`). T8 compares the table with `codes` and `disparities`, T9 with the run and sum lines.
+- **A testbench that does not finish in 900 s** is a FAIL line naming it.
+- **Rate vectors and parcel M.** The width rule reads `pass_lines.M.control_step_per_word.word_ui` from
+  `spec/targets.json` (20 now: the word clock of a 20-bit word at 5 Gb/s is the ceiling). If M's line changes, the
+  rule gives other widths for some rates and R1 fails until `make_vectors.py` is rerun and the vectors are committed.
+  This is my choice: the rule follows M so the two parcels agree on the word clock.
+- **The hole of 2026-12-09 and what was done.** The lead found that the scan before this one removed block comments first
+  and read `//` inside a string as a comment, so a task hidden by a line comment that opens a block comment, or placed
+  after a string of two slashes, was not seen. A module could then print every line a testbench prints, rightly formed,
+  and call `$finish` before the testbench spoke: the parsers saw the count they expect. The stubs `fail_hidden_by_comment`
+  and `fail_hidden_by_string` do that (the encoder prints all 1024 rows of the E sweep and all 2048 of the D sweep, with
+  the right values, at time zero). Run through the gate as it was (`controls/old_scan_*.txt`) both pass N1, E1, E2 and D1
+  to D4. With the byte rules above they fail N1 by name, in the run kept as `controls/fail_hidden_by_*.txt`.
+- **Reaching up.** A module can write or read a register of the testbench by hierarchical name with no `$`. The stub
+  `fail_reaches_up` (a wrong encoder whose outputs are zero, with `force tb_comb.code = ...` of the right values) was
+  refused by the gate as it was only because L1 (the module alone does not elaborate) and L2 (Yosys cannot read `force`)
+  refuse a hierarchical name by accident, not by name. Rule 6 refuses it by name.
+- **What this cannot stop.** A parcel that stalls the simulation is a FAIL after 900 s. What the parcel's modules can do
+  without `$`, quotes, backticks or dots is what the language gives a module that names nothing outside itself by a
+  path, with one exception found by the verifier WD: Icarus lets a module call a task or function of an enclosing scope
+  by its simple name, so a module could call a testbench's task. The gate's testbenches define none, and a test fails by
+  name if one is added (see "What this gate does not check"). N1 does not read `generate`, `defparam` or `force`
+  constructs for what they do, and a `defparam` names its target with a dot, so rule 6 refuses it.
+
+## The rule (a)(b)(c): the thing under test must not be able to speak in the gate's voice
+
+- **(a) Read first.** Before any process that runs anything of the parcel's exists, `main` reads and keeps in memory
+  `authority.json`, `spec/targets.json`, `spec/interface.json`, `spec/rates.json` and every rate vector. `read_json` serves
+  them from that memory and, once the gate is frozen (`FROZEN`), raises on any file not read before. What processes read
+  later is hashed before and checked after: the testbenches (`tb/*.v`), the table and the parcel's sources. The hashes are
+  checked after every simulation (a change fails that check by name) and once more at the end, as check G1. The table's
+  own check (T1 to T10) and the manifest are read before the sources are even gathered. The gate does not read its
+  results back from disk: the stimulus files it writes for the testbenches are in its own temporary directory.
+- **(b) Escape at the one place that prints.** Every line goes through `emit`, which writes every character that is not
+  printable as an escape (`str.isprintable`), the verdict and the summary included, and cuts a line at 700 characters. A
+  message that stops the gate (`stop`, the argument parser's errors) goes to standard error through the same escape.
+  A crash is caught and printed as a `G0` failure. Text of the parcel's (file names, module names, a tool's message about
+  its files) is cut to 200 characters; captured output of the compiler is shown by `shown`: split only at line feeds, the
+  first three lines, each escaped, a `>` in front of each. No simulation's output is printed.
+  The simulation's rows (`E`, `D`, `C`, `A`, `B`, `G`, `K` lines) are the parcel's speech if a parcel's module can print.
+  They carry no secret of the gate's own: the defence is that N1 refuses every `$`, so no module of the parcel's can
+  print, and that every parser fails by name on a second line for an index and on a count it did not expect. In stub
+  mode (the lead's stubs only) the rows can be forged, and the failing stubs show it.
+- **(c) Close the process.** On Linux `main` calls `prctl(PR_SET_DUMPABLE, 0)` through `ctypes` before anything else; if
+  it does not return 0 the gate prints `C1` and `GATE D: NOT PASSED`. In the image a child process of the same user could
+  open `/proc/<gate>/fd/1` for writing before this and gets `PermissionError` after (the test shows both). Outside Linux
+  the gate prints that nothing is closed. The line `C1` of the output says which.
+
+Tests: `TheRule` in `tests/test_gate.py` (a text with a line feed, a carriage return, a form feed, a vertical tab, U+2028
+and U+0085 followed by a forged PASS line and the gate's own verdict, through `say`, `emit`, `source_scan` with such a file
+name, `shown`, a parse error, `stop` and a bad option; the `/proc` write before and after closing, Linux only; a file read
+first, rewritten, not re-read; a guarded file changed, found). Each is taken out by a break in `tests/mutate.py`. The
+Linux-only test and its break run in the image: `python -I env/run -- python3 -I rtl/gate/tests/mutate.py`.
+
+## History: round 4 (2026-12-10), after the verifier WD's report
+
+The verifier WD found that the gate's own break harness could not tell a caught break from an uncaught one, and nine
+smaller faults (`WD-report.md`, findings 3 and 6 to 14). What changed:
+
+- `tests/mutate.py` copies the whole gate and what its tests read, requires a clean baseline, counts a break as caught
+  only by a test that passed before, and holds the verifier's breaks and one for each mend below. `tests/outcomes.py`
+  prints every test's outcome. Tests that held several lines of the gate in one method now hold each in a `subTest`.
+- **D2 tightened:** "code_err and disp_err are never both 1" was in this README and not held; a word in neither column
+  must now give `code_err` 1 and `disp_err` 0.
+- L2's handling of Yosys's exit code is tested, and the stub `fail_comb_loop` (a combinational loop) is a control.
+- `--only L` runs L (the table is now read for every group). L0 finds `macromodule` and a `module` after other text on
+  its line.
+- N1's count of code words reads literals of any width and base, unsized literals, plain decimals and reals; what it
+  cannot see is stated under N1, with `stubs/report_concat_copy/` kept as a report.
+- `codes` and `disparities` are read through `pass_line` and checked by `check_pass_lines`.
+- Stated: a task of a testbench called by its simple name (and a test that the testbenches define none); `synced`
+  falling after it rose; the aligner's lag and the comma's place in a wide word; the patterns' source and sense.
+- The stub table's rows for the two hidden-block controls, the dot rule's number, and the `.vh` files are corrected.
+
+## History: round 5 (2026-12-10), after the verifier WD2's report
+
+The verifier WD2 found four faults in the round-4 gate that were the lead's plants, and three of the gate's own
+(`WD2-report.md`, findings 6 to 9); the lead added two for the harness. What changed:
+
+- **L2 flattens** before `check -assert` (finding 7). The stub `fail_loop_through_helper` (WD2's loop through a helper
+  module) is a control that fails L2 only; `fail_latch` and `fail_comb_loop` still fail L2 and nothing else, and the
+  passing stub passes. Flattening changes no other check: only L2's Yosys script holds it, and every other group runs the
+  simulator, not Yosys.
+- **N1 has two lines** (finding 9; the lead's decision): 16 code words among sized ten-bit literals, as in round 1, and
+  116 among literals of every form (the lead's assumption, a quarter of the table's distinct code words). Round 4 had
+  put every form under the line of 16, where honest constants of other widths could fail it. Both counts are on N1's
+  line in every run.
+- **The other bit order is counted.** Round 4's scan meant to count a code word in either bit order but counted one order
+  twice (it reversed the word's string and read it back to the same number). Found while settling finding 8: with both
+  orders, five of the twelve control bytes are code words (5C, 7C, 9C, BC, DC), as WD2 said, not four.
+- **The widths report** (finding 6): per source, the sum of its literals' widths and its widest; the stub
+  `report_packed_copy` (the table as one 5360-bit literal) is kept as a report that N1 passes.
+- **The harness:** a time limit per break (`TIMEOUT`), and a break whose tests do not run to the end is `CRASHED`; both
+  are not caught (round 4 counted the second as caught). `tests/harness_tests.py` tests the harness. `--keep` writes the
+  run's output, kept as `controls/break_run.txt`.
+
+## History: round 6 (2026-12-10), after the verifier WD3's report
+
+The verifier WD3 found four faults that were the lead's plants (not in this tree) and four of the gate's own
+(`WD3-report.md`, findings 5 to 8). The lead's brief (`brief-GD6.md`) decided A to D. What changed:
+
+- **A. N1's second line is withdrawn** (`table_words_limit_any_form`, its note and its test are gone). The count over every
+  form stays on N1's line as a figure with no line: it measured the case's own small integers, not copies (WD3's rows
+  passed it at 111). `Authority.test_the_any_form_line_is_withdrawn`.
+- **B. The line of 16 counts only data symbols' words** among sized ten-bit literals; the 24 control words are counted
+  and printed with no line, so WD3's decoder that knows them passes (`report_dec_k24_parcel`, `GATE D: PASSED`). 20 values
+  are a data word in one bit order and a control word in the other; one that is a control word with bit 0 sent first
+  counts as control. N1's line: `[code words of the table: A data words ... (line 16), B control words among them, C words
+  among literals of every form]`.
+- **C. The rows tripwire was not built.** Measured first, as the brief asked: chance alone finds 29 rows in 2000 random
+  32-bit literals and 21 in 200 random 64-bit literals (seed 20261210), within a factor of four of the line of 16, so
+  the brief's stop applies; the figures are under N1 and with the lead.
+- **The widths report** counts an unsized literal at the width Icarus holds it at (its digits' bits if more than 32),
+  names each width that occurs 16 or more times, and no longer says that thousands of bits mark a source (honest files
+  sum 577 to 2415).
+- **D. N1 refuses attributes and synthesis comments** (rules 7 and 8), and, from the search in the image for every way a
+  source makes Yosys read other than Icarus runs, an incomplete sensitivity list or a read before a write in a block with
+  no clock (rule 9) and an unsized literal wider than 32 bits (rule 10). Every compile of the gate takes
+  `-gstrict-expr-width` (an overflowing constant expression chose a different `generate` branch in each tool). Each has a
+  failing stub with its kept run, tests, and a break. WD3's three attribute stubs are the controls
+  `fail_loop_keep_hierarchy`, `fail_loop_blackbox` and `fail_latch_blackbox`; its unsized packed table is the control
+  `fail_unsized_packed`; its rows stub is kept as a report.
+- A compile that fails names the gate's Icarus flags (it said `-g2001`): the kept runs of `fail_escaped_hides` and
+  `fail_reaches_up` are remade for that line alone. Every other kept run is remade because N1's line and the widths report
+  changed.

@@ -4,8 +4,11 @@ It works inside the tool image (python -I env/run -- python3 ...). The corner is
 section, a supply and a temperature. Nothing else chooses a model file.
 
     from sim import spice
-    r = spice.run("ihp-sg13g2", corner, body, name="inv_delay")
+    r = spice.run("ihp-sg13g2", corner, body, name="inv_delay", need=("tpd",))
     r.measures["tpd"]
+
+Name in `need` every measurement you will read: one that the log does not hold, or holds twice, is then refused
+by name (SpiceError). A measurement read without being named there is whatever the log happened to hold.
 
 The deck is: the kit's model lines for the section, the standard cells if asked for, .temp, .param vdd, then
 the body as given. The body holds the circuit, the analysis and the .meas lines. Each run leaves its deck and

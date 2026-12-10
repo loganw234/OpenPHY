@@ -18,7 +18,22 @@ and the two readings of its Fig. 17 are in `authority.json` here. So are the gat
 `gate_choices`: which offsets, ramps and tones it drives, for how long, from which seeds, what counts as
 holding lock, the control loop's gains. They are the lead's and are marked as his. None is a pass line, but
 some decide a pass (what counts as holding lock, which seeds a line must hold on), and `check.py` holds no
-such figure of its own: a reader who wants to know what a model was driven with reads `gate_choices`.
+such figure of its own: every number it drives a model with or reads a run by comes from `gate_choices`,
+`paper_loop` or `spec/targets.json`, and a reader who wants to know what a model was driven with reads them.
+What `check.py` does hold is the form of each check as the table below gives it (which stimuli, which
+levels, in what order), definitions (a bandwidth's 3 dB, a sampler half a UI from the edge, a vote as the
+sign of a group's sum, a step as 1/`dpc_steps_per_ui` UI) and the arithmetic of its own measurements (the
+iterations of a bisection). Until 2026-12-10 four figures were written in `check.py` instead: the transition
+density of checks 3b and 3c, the rule that checks 2, 3a and 3c count the second half of a run, the paper's
+setting that checks 2 and 1c run, and 1c's factor of two. The seam's verifier VD found the first two (its F6);
+all four are now in `gate_choices` with their reasons, and nothing the gate printed changed with the move.
+The gate's verifier WM3 then found more (its finding 6), and in its fourth round the gate moved them too: check
+3c's loop (its frequency register without a limit, its bang-bang detector, its boxcar decimator) is in
+`gate_choices.control_loop`, and the rate check 3b runs at ("5g0") is `gate_choices.check_3b.rate`. The half of a
+run counted, and the step limit's slack, were already read from `gate_choices`, but no test would have seen a
+half or a millionth written into `check.py` again, since the authority's own values are those; tests now change
+them and see the check follow. What is still composed in `check.py` from the files' figures is under "What the
+gate rests on" below.
 
 ## How the model is run
 
@@ -28,10 +43,20 @@ their own. Whatever the model's process prints, on either stream, is shown with 
 never read as a result, and the model's process is ended before the gate prints its counts and its verdict.
 A character in such a line that is not printable, or that some reader takes for the end of a line (a carriage
 return, a form feed, a line separator, an escape), is written out as an escape, so that nothing after it can
-stand at the start of a line. The same is done to every line the gate itself prints, and to the text of an
+stand at the start of a line. The same is done to every line the gate itself prints (each goes through one
+printer, `say()`, which escapes the whole line; since 2026-12-10 that includes the head, the setting's name,
+the counts and the verdict, which were printed past it, as VD noted), and to the text of an
 error a model raises: on 2026-12-10 a model whose error text held line breaks ended the gate's output with a
 line reading `GATE M: PASSED` (the exit code was 1, so `gates/run` was not taken in; a reader of the
-transcript would have been). A model that raises, exits or ends its process stops the gate with no verdict.
+transcript would have been). A warning goes through the same printer. One raised by the gate's arithmetic in
+a check (numpy's, of a floating-point operation: a division by zero, an overflow, a result that is not a
+number) comes of what the model returned, since the gate's own stimuli and figures raise none, and it is a
+`FAIL` line of that check naming the warning and how often it came: a measurement was taken on numbers it
+cannot read, such as the logarithm of a gain of zero. Any other warning in a check is a `report` line, and a
+warning outside a check is an unmarked line, `warning:`. Until 2026-12-10 numpy printed such a warning itself,
+past `say()`, with a line of the gate's source under it (the verifier WM3, with a model of zeros, its finding
+7). A model that returns infinities or not-a-numbers stops the gate before any arithmetic is done on them.
+A model that raises, exits or ends its process stops the gate with no verdict.
 An error the gate itself did not expect stops it the same way and in its own words, the error's text escaped
 and cut: Python's own report of an error would print that text as it is.
 Every file the checker reads (the pass lines, the authority, the two readings, the setting) is read before the
@@ -89,7 +114,7 @@ The gate calls nothing else and reads no result the model computes about itself.
 | `phase_gain` | Code steps per unit of the decimator's output, each word (the paper's phug). |
 | `freq_gain` | Code steps per word, added to the frequency register per unit of the decimator's output (the paper's frug). |
 | `freq_limit_steps_per_word` | Where the frequency register saturates, in code steps per word. Null means no limit. |
-| `max_steps_per_update` | The most the code may move at one update. Null means no limit. |
+| `max_steps_per_update` | The most the code may move at one update. Null means no limit. Where it is not null, checks 3b and 3c hold the recovered phase to it (see the table of checks). |
 | `detector` | `{"kind": "bang-bang"}`: plus or minus one at each data transition, by the sign of the error with the edge's jitter on it; nothing where there is no transition. `{"kind": "linear", "gain_per_ui": g}`: g times the error, every UI, with no jitter and no data. |
 | `decimation` | `{"kind": "boxcar"}`: the sum over the word. `{"kind": "vote", "group_ui": n}`: the sign of the sum over each group of n, then the sum of the signs. `{"kind": "gain", "gain": k}`: k times the mean over the word (for the linear detector). |
 | `random_jitter_ui_rms` | See above. |
@@ -108,8 +133,8 @@ code is the phase register rounded down. `stubs/pass_loop.py` is a short file th
 | 1c | Control. Repeats 1a for the middle setting with the latency doubled. | It must miss 1a's lines. |
 | 2 | A check of inputs, not of the model's worth. Offsets of 900, 1000, -1000 and 3000 ppm into the paper's loop. | The integral path stops at 971.7 ppm within 1 percent; below that the trace and the recovered slope both read the offset. At no offset does the trace read past the limit, at any bit time of the run. At every offset, in every window of 4096 words, the recovered phase moves faster than the trace says by no more than 70.8 ppm: the 61 ppm the proportional path can add, and 1 percent of the limit. At 1000 ppm, where the proportional path carries the last 28 ppm, the loop sits at the steady error that takes, found by exact count over a vote, within 15 percent. At 3000 ppm it loses lock and the recovered slope stays within the limit and the proportional path's reach. |
 | 3a | The paper's loop with the linear detector, a ramp of 100 ppm per microsecond, at each of the paper's three settings. | Settled error within 10 percent of ramp over (loop gain times frug). |
-| 3b | The parcel's own setting, `model/setting.json`, at 5 Gb/s, with the spread of `spec/targets.json`: ramps at the slope limit at the top rate, and a triangle at the bottom rate; then the same with the spread off. Each is run from seeds 101 to 108, a million UI a run, at three levels of random jitter: the incoming signal's alone (the USB receiver test's 2.42 ps, 0.0121 UI), that with the receiver's own allotment added (0.0157 UI, the jitter the budget assumes at the detector), and the paper's 7.5 ps (0.0375 UI). | At the first two levels, on every seed: error repeating with the spread 0.040 UI peak; worst error 0.0578 UI; spread off 0.0356 UI peak to peak; and with the spread off the worst error must fall. At the paper's jitter the same figures are reported and no line is held. |
-| 3c | Control. A rotator allowed one step of 1/64 UI per 20-UI word. | It must hold 500 ppm (worst error under 0.25 UI) and lose 5000 (over 0.5 UI). Between the two it has done neither, and fails. |
+| 3b | The parcel's own setting, `model/setting.json`, at 5 Gb/s, with the spread of `spec/targets.json`: ramps at the slope limit at the top rate, and a triangle at the bottom rate; then the same with the spread off. Each is run from seeds 101 to 108, a million UI a run, at three levels of random jitter: the incoming signal's alone (the USB receiver test's 2.42 ps, 0.0121 UI), that with the receiver's own allotment added (0.0157 UI, the jitter the budget assumes at the detector), and the paper's 7.5 ps (0.0375 UI). | At the first two levels, on every seed: error repeating with the spread 0.040 UI peak; worst error 0.0578 UI; spread off 0.0356 UI peak to peak; and with the spread off the worst error must fall. At the paper's jitter the same figures are reported and no line is held. The step limit, at all three levels and in every run: where the setting's `max_steps_per_update` is not null, over every span of u bit times the sum of the recovered phase's moves from one bit time to the next, each counted whatever its sign (the sum over j from i to i + u - 1 of \|phase_out[j + 1] - phase_out[j]\|, for every i), times `dpc_steps_per_ui`, is at most `max_steps_per_update` plus a millionth of a step, u being `update_ui` (or `word_ui` where that is null). |
+| 3c | Control. A rotator allowed one step of 1/64 UI per 20-UI word. | It must hold 500 ppm (worst error under 0.25 UI) and lose 5000 (over 0.5 UI). Between the two it has done neither, and fails. And it must keep to its one step: the step limit as in 3b, with u = 20 UI and a limit of 1, in both runs. |
 
 The setting may not: use a detector other than bang-bang; have more code steps per UI than the rotator in
 `spec/targets.json` (64 at 5 Gb/s); use a word that is not a width in `spec/interface.json`; change the code
@@ -133,6 +158,61 @@ repeat with, and that figure reads only the floor of its own measurement: the lo
 bins, 0.002 to 0.005 UI with the stubs. A loop that follows the triangle well has a repeating error no larger
 than that, so the better the loop, the likelier it was to fail its control; the stub with doubled latency
 failed it that way on one seed of eight. The control is now on the worst error, and the floor is printed.
+
+A fourth change, of 2026-12-10, is a line added to the gate after results were seen. It is the lead's
+decision of 2026-12-10, following a finding of the seam's verifier VD, and it is the owner's to overrule. The
+gate handed a model the setting's `max_steps_per_update` and `update_ui` in checks 3b and 3c and never held
+the phase that came back to them: "the largest change seen" was only reported, so a model that ignored the
+limit passed, and parcel F4 will build what the setting says. Now, wherever the setting given has a limit
+(not null), the recovered phase may move by no more than that many rotator steps between updates. "Between
+updates" is read against the one call, which returns a phase at every bit time and says nothing of where
+on the grid the updates fall: over every span of u bit times, u being `update_ui` (or `word_ui` where it is
+null), the moves of the phase from one bit time to the next, each counted whatever its sign, may come to no
+more than `max_steps_per_update` steps of 1/`dpc_steps_per_ui` UI. A code that changes at most once in any u
+bit times makes one move in each such span, wherever its updates fall, and is held to that move; a code that
+changes more often is held to the sum of all its moves inside one span, so one that steps up and back down is
+not taken for one that stood still. Until the gate's fourth round (2026-12-10) the line read the net move over
+the span instead, |phase_out[i + u] - phase_out[i]|, in which a move up and one down cancelled: the verifier
+WM3 gave it codes that stepped one or two steps up and down at every bit time in 3b, and one up and ten bit
+times later down in every word of 3c, and each passed every line (its finding 4). Each now fails the step
+limit and nothing else (the tests hold this), and the fifth control, `stubs/fail_step_dither.py`, is such a
+code. The float needs a little room and is given a millionth of a step
+(`gate_choices.step_limit_slack_steps`): a phase that is a code divided by the steps per UI is rounded to
+about 2^-52 of its size, so each move is off by about 1e-9 of a step for a phase of 1e5 UI at 64 steps a UI,
+and the sum of the u moves of a span by u times that (2e-8 of a step for 3c's 20). It is held at every
+level of jitter, the paper's too, and in every run of the check (72 in 3b, 2 in 3c): it is the setting's
+own word, not a line of the budget. Before it was added, the lead's gate-writer measured that the passing stub and parcel
+M's model (at f6b8156, with its own setting) both keep to the limit on 3b's and 3c's stimuli: the largest move
+over any update was 2 steps in 3b (limit 2) and 1 step in 3c (limit 1), for both. (That was the net move;
+the passing stub's phase is its code over the steps per UI and changes only at its updates, so its sum is the
+same, 2 and 1, as its kept run shows. Parcel M's model has not been measured by the sum.) The control
+`stubs/fail_step_limit.py` is the passing stub told to ignore the limit. In 3b, with the passing setting, it
+never wanted more than 2 steps at an update either, so this control shows the line only in 3c, where the loop
+moves 13 steps in a word it was given one for (and fails 3c's lock line too). The line in 3b is shown by the
+tests, with phases written down. What the line does not see: it reads the phase, not the code. A model of a
+rotator whose steps are not all 1/`dpc_steps_per_ui` UI (parcel M's model has such an entry, at zero in its
+setting; the budget allots 0.03 UI peak to peak to the rotator's nonlinearity) moves its phase by a little
+more or less than its code at each change, and is held to the sum of those moves: a code that keeps the limit
+fails the line by the excess of its rotator's steps, and a code that steps past the limit by less than the
+rotator's shortfall passes. That is for the owner to settle. Nor does it see how often the code changes: a
+code that makes two moves of one step inside one update, where the limit is two, passes, though the setting
+says the code changes once an update (see "does not check").
+
+## What the gate rests on in `check.py`
+
+What `check.py` composes from the files' figures, and does not read whole from them, is the lead's reading of
+the plan and the budget, and is put here so that it can be argued with:
+
+- Check 3b's worst-error line is half the sum of the peak-to-peak allotments a tracking loop's error is made
+  of: one rotator step (`rates.<rate>.receiver.rotator_step_ui`), the tracking error both ways (twice
+  `tracking_error_ui_peak`) and the dither (`loop_dither_ui_pp`): 0.5 × (0.01562 + 2 × 0.04 + 0.02) = 0.0578 UI
+  at 5 Gb/s.
+- Check 3b's line with the spread off is one rotator step and the dither: 0.01562 + 0.02 = 0.0356 UI peak to
+  peak.
+- Check 3c's loop changes its code once a word, by one step at most (`update_ui` is the line's `word_ui`,
+  `max_steps_per_update` is 1, `dpc_steps_per_ui` is 1/`step_ui`): that is the line itself,
+  `control_step_per_word` of `spec/targets.json`, a rotator allowed one step of `step_ui` per word, and is
+  not a choice of the gate's.
 
 ## What this gate does not check
 
@@ -158,6 +238,15 @@ failed it that way on one seed of eight. The control is now on the worst error, 
 - A rate of failure, with check 3b. Each of its lines is an extreme of a run of a million UI, held on eight
   seeds. A setting that misses a line once in fifty runs passes here more often than not.
 - The setting at the paper's jitter. It is run and reported there; no line is held.
+- The receiver under the incoming signal's whole jitter, with check 3b. The two levels at which 3b holds its
+  lines are random jitter alone (0.0121 and 0.0157 UI rms). The budget's incoming signal also carries
+  bounded jitter, 0.2 UI (`rates.5g0.incoming.bounded_ui` of `spec/targets.json`), and a bang-bang detector
+  sees that too, as a spread of its edges; the stimulus has none of it. So "2.4 times what the budget assumes"
+  compares random jitter with random jitter only, and says less than it seems to about how far the paper's
+  7.5 ps is from what the receiver will meet. What the change to reporting at the paper's jitter admits shows
+  in the kept run of the doubled-latency stub: with the spread off, its error is outside the line on 7 of 8
+  seeds at the paper's jitter and on none at the two levels held. (VD, the seam's verifier, 2026-12-10. The
+  stimulus and the lines are the owner's row and are not changed here.)
 - A wobble of the frequency trace that stays inside the limit and is shorter than a window of 4096 words, in
   check 2. The window test reads means.
 - A model built to deceive. The gate measures what comes back from a phase it gives; a model that recognises
@@ -172,6 +261,14 @@ failed it that way on one seed of eight. The control is now on the worst error, 
   Gaussian is not in it.
 - The setting at any rate but 5 Gb/s, or with a far end that does not spread while the near end does.
 - Whether a latency or an update rate can be built.
+- How often the code changes, with checks 3b and 3c. The step limit holds the sum of the phase's moves in any
+  span of one update; a code that changes more often than once an update and keeps that sum (two moves of
+  one step where the limit is two) passes. Nothing holds the code to changing only at its updates.
+- The code itself, with the step limit: the line reads the phase. A rotator with uneven steps moves its phase
+  by more or less than its code (see the fourth change above).
+- A warning's cause. A floating-point warning in a check is a failure of that check, on the reading that only
+  a model's numbers can raise one there; a warning raised by the gate's own arithmetic on its own figures
+  would fail a model that did nothing wrong (none is known: the passing stub's run raises none).
 
 ## The stubs and the kept runs
 
@@ -182,6 +279,27 @@ failed it that way on one seed of eight. The control is now on the worst error, 
 - `stubs/fail_no_saturation.py` is the same loop with its frequency register left free and its reported trace
   clipped at the limit. It must fail, and its run is `controls/fail_no_saturation.txt`: three failures in
   check 2. The first version of check 2 passed it; P0a's verifier found that.
+- `stubs/fail_step_limit.py` is the same loop, ignoring the most its code may move at one update. It must
+  fail, and its run, `controls/fail_step_limit.txt`, is of check 3c alone (`--only 3c`, a few seconds): the
+  lock line at 5000 ppm and the step limit fail there. With the passing setting it moves no more than 2 steps
+  at an update in check 3b anyway, so a run of 3b would show nothing of it (see the fourth change above).
+- `stubs/fail_step_dither.py` is the same loop, whose code also steps one up a quarter of the way into every
+  update and back down three quarters of the way, so that its net move over any update is the passing stub's
+  and the sum of its moves is two steps more. It passed round 3's gate, which held the net move. It must fail,
+  and its run, `controls/fail_step_dither.txt`, is of check 3c alone (`--only 3c`): there both lock lines pass
+  and the step limit fails, with 3 steps in a word given 1. In check 3b its step of dither lies outside the
+  line with the spread off, so a run of 3b would not show the step limit alone.
+
+The kept runs were made in the image on aibox on 2026-12-10 (the machine and the time are in the ledger of
+the round that made them, since the kept file is compared line for line with what the gate prints).
+
+`tests/breaks_gate_m.py` makes deliberate breaks of `check.py` (and of itself), one at a time on a copy, and
+says for each which of the tests in `tests/test_gate_m.py` catch it. A break is caught only when a test that
+passed on the unbroken copy fails or errs, by name, on the broken one, and the line says which did which. If
+the unbroken copy does not pass, the harness names the tests that did not, with the first line of each, and
+stops; a run in which no break was chosen, or one was not applied, is no success. It runs in the image on
+aibox, two breaks at a time, for over an hour, and is run by hand when the checker or its tests change; every
+break in it must be caught. The tests hold the harness too, on a small made-up checker.
 
 The runs are repeated by `python -I gates/run --controls`, which also fails if a kept run is no longer what
 the gate prints (the time taken and the Python version aside), or if a stub stops before the gate's verdict.

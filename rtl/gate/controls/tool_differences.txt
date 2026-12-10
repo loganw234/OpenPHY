@@ -1,0 +1,81 @@
+tools: Icarus Verilog version 14.0 (devel) (s20260301-1280-g587c033 | Yosys 0.71 (git sha1 b4c586fd3, Release,
+control: a plain latch                                             | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\t.\q' from process `\t.$t.v:3$proc$1': $auto$proc_dlatch.cc:649:proc_dlat) | N1 PASS
+control: a plain loop through a helper                             | Icarus y 11010 (holds state)      | L2 FAIL (Warning: found logic loop in module t:) | N1 PASS
+(* keep_hierarchy *) on a helper with a loop                       | Icarus y 11010 (holds state)      | L2 pass  | N1 FAIL
+(* keep_hierarchy *) on a helper with a latch                      | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\h.\q' from process `\h.$t.v:5$proc$1': $auto$proc_dlatch.cc:649:proc_dlat) | N1 FAIL
+(* blackbox *) on a helper with a loop                             | Icarus y 11010 (holds state)      | L2 pass  | N1 FAIL
+(* blackbox *) on a helper with a latch                            | Icarus y 11100 (holds state)      | L2 pass  | N1 FAIL
+(* whitebox *) on a helper with a latch                            | Icarus y 11100 (holds state)      | L2 pass  | N1 FAIL
+(* whitebox *) on a helper with a loop                             | Icarus y 11010 (holds state)      | L2 pass  | N1 FAIL
+(* keep *) on a helper with a loop                                 | Icarus y 11010 (holds state)      | L2 FAIL (Warning: found logic loop in module t:) | N1 FAIL
+(* nolatches *) on a helper with a latch                           | Icarus y 11100 (holds state)      | L2 pass  | N1 FAIL
+(* lib_whitebox *) on a helper with a latch                        | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\h.\q' from process `\h.$t.v:5$proc$1': $auto$proc_dlatch.cc:649:proc_dlat) | N1 FAIL
+an empty helper module beside the logic                            | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\t.\q' from process `\t.$t.v:4$proc$1': $auto$proc_dlatch.cc:649:proc_dlat) | N1 PASS
+// synopsys translate_off around a latch                           | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Encountered `translate_off' comment! Such legacy hot comments are supported by Yosys, but are not par) | N1 FAIL
+// synthesis translate_off around a latch                          | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Encountered `translate_off' comment! Such legacy hot comments are supported by Yosys, but are not par) | N1 FAIL
+/* synopsys translate_off */ around a latch                        | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Encountered `translate_off' comment! Such legacy hot comments are supported by Yosys, but are not par) | N1 FAIL
+// pragma translate_off around a latch                             | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\t.\q' from process `\t.$t.v:4$proc$1': $auto$proc_dlatch.cc:649:proc_dlat) | N1 PASS
+// synopsys full_case on an incomplete case                        | Icarus y 11100 (holds state)      | L2 pass (Warning: Encountered `full_case' comment! Such legacy hot comments are supported by Yosys, but are not part of) | N1 FAIL
+// synopsys parallel_case on an incomplete case                    | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\t.\q' from process `\t.$t.v:3$proc$1': $auto$proc_dlatch.cc:649:proc_dlat) | N1 FAIL
+// synthesis full_case on an incomplete case                       | Icarus y 11100 (holds state)      | L2 pass (Warning: Encountered `full_case' comment! Such legacy hot comments are supported by Yosys, but are not part of) | N1 FAIL
+/* synopsys full_case parallel_case */ on an incomplete case       | Icarus y 11100 (holds state)      | L2 pass (Warning: Encountered `full_case' comment! Such legacy hot comments are supported by Yosys, but are not part of) | N1 FAIL
+//synopsys full_case (no space)                                    | Icarus y 11100 (holds state)      | L2 pass (Warning: Encountered `full_case' comment! Such legacy hot comments are supported by Yosys, but are not part of) | N1 FAIL
+//<tab>synopsys full_case                                          | Icarus y 11100 (holds state)      | L2 pass (Warning: Encountered `full_case' comment! Such legacy hot comments are supported by Yosys, but are not part of) | N1 FAIL
+// Synopsys full_case (capital S)                                  | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\t.\q' from process `\t.$t.v:3$proc$1': $auto$proc_dlatch.cc:649:proc_dlat) | N1 FAIL
+// SYNTHESIS full_case (capitals)                                  | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\t.\q' from process `\t.$t.v:3$proc$1': $auto$proc_dlatch.cc:649:proc_dlat) | N1 FAIL
+// a note: synopsys full_case (not the first word)                 | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\t.\q' from process `\t.$t.v:3$proc$1': $auto$proc_dlatch.cc:649:proc_dlat) | N1 PASS
+/*synthesis full_case*/ (no spaces)                                | Icarus y 11100 (holds state)      | L2 pass (Warning: Encountered `full_case' comment! Such legacy hot comments are supported by Yosys, but are not part of) | N1 FAIL
+// synopsys parallel_case full_case (second word)                  | Icarus y 11100 (holds state)      | L2 pass (Warning: Encountered `parallel_case' comment! Such legacy hot comments are supported by Yosys, but are not par) | N1 FAIL
+(* full_case *) on an incomplete case                              | Icarus y 11100 (holds state)      | L2 pass  | N1 FAIL
+a specify block beside a latch                                     | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\t.\q' from process `\t.$t.v:3$proc$1': $auto$proc_dlatch.cc:649:proc_dlat) | N1 PASS
+a parameter overridden by name on a helper, choosing a latch       | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `$paramod\h\L=s32'00000000000000000000000000000001.\g_l.r' from process `$p) | N1 PASS
+generate on 2147483647 + 1 < 0 (32-bit overflow)                   | Icarus y 11100 (holds state), without -gstrict-expr-width y 10000 | L2 FAIL (Warning: Latch inferred for signal `\t.\g_latch.q' from process `\t.$t.v:5$proc$1': $auto$proc_dlatch.cc:649:p) | N1 PASS
+generate on 2147483647 + 1 > 0 (32-bit overflow, the latch where I | Icarus y 10000 (no state), without -gstrict-expr-width y 11100 | L2 pass  | N1 PASS
+translate_off around a second driver of a register the logic reads | Icarus y 10000 (no state)         | L2 pass (Warning: Encountered `translate_off' comment! Such legacy hot comments are supported by Yosys, but are not par) | N1 FAIL
+generate on an unsized literal wider than 32 bits ('h1_0000_0000 = | Icarus y 11100 (holds state), without -gstrict-expr-width y 10000 | L2 pass  | N1 FAIL
+generate on a real (2.5 > 2)                                       | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\t.\g_latch.q' from process `\t.$t.v:5$proc$1': $auto$proc_dlatch.cc:649:p) | N1 PASS
+generate on -1 > 4'd3 (signed against unsigned)                    | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\t.\g_latch.q' from process `\t.$t.v:5$proc$1': $auto$proc_dlatch.cc:649:p) | N1 PASS
+generate on 7 / 2 == 3 (integer division)                          | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\t.\g_latch.q' from process `\t.$t.v:5$proc$1': $auto$proc_dlatch.cc:649:p) | N1 PASS
+generate on 1 << 40 == 0                                           | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\t.\g_latch.q' from process `\t.$t.v:5$proc$1': $auto$proc_dlatch.cc:649:p) | N1 PASS
+an initial block setting a register the logic reads                | Icarus y 10000 (no state)         | L2 pass  | N1 PASS
+an initial block that toggles a register for ever                  | Icarus y 10000 (no state)         | L2 FAIL (t.v:3: ERROR: syntax error, unexpected '#') | N1 PASS
+an incomplete sensitivity list, always @(en)                       | Icarus y 10000 (no state)         | L2 pass  | N1 FAIL
+an incomplete sensitivity list, always @(a) on en & d              | Icarus y 11000 (other)            | L2 pass  | N1 FAIL
+a register read before it is written in always @*                  | Icarus y x1100 (other)            | L2 pass  | N1 FAIL
+an x assigned in a branch (1'bx when en is 0)                      | Icarus y 1xx0x (other)            | L2 pass  | N1 PASS
+a casez with ? on an incomplete case                               | Icarus y 11100 (holds state)      | L2 FAIL (Warning: Latch inferred for signal `\t.\q' from process `\t.$t.v:3$proc$1': $auto$proc_dlatch.cc:649:proc_dlat) | N1 PASS
+yosys -h read_verilog, the lines that drop, ignore or rewrite source:
+      -formal
+          enable support for SystemVerilog assertions and some Yosys extensions
+          replace the implicit -D SYNTHESIS with -D FORMAL
+      -noassert
+          ignore assert() statements
+          ignore assume() statements
+          ignore restrict() statements
+      -assume-asserts
+          treat all assert() statements like assume() statements
+      -assert-assumes
+          treat all assume() statements like assert() statements
+          'nolatches' attribute on the respective module or
+          attribute on the respective module or register.
+          achieved by setting the 'mem2reg' attribute on the respective
+      -noblackbox
+          do not automatically add a (* blackbox *) attribute to an
+      -lib
+          only create empty blackbox modules. This implies -DBLACKBOX.
+          modules with the (* whitebox *) attribute will be preserved.
+          (* lib_whitebox *) will be treated like (* whitebox *).
+          delete (* whitebox *) and (* lib_whitebox *) attributes from
+      -specify
+          parse and import specify blocks
+      -nooverwrite
+          ignore re-definitions of modules. (the default behavior is to
+      -defer
+          only read the abstract syntax tree and defer actual compilation
+          to a later 'hierarchy' command. Useful in cases where the default
+          make the default of `default_nettype be "none" instead of "wire".
+      -setattr <attribute_name>
+          set the specified attribute (to the value 1) on all loaded modules
+  The command 'verilog_defaults' can be used to register default options for
+  Depending on if read_verilog is run in -formal mode, either the macro
+  SYNTHESIS or FORMAL is defined automatically, unless -nosynthesis is used.

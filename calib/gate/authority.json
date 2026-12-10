@@ -12,10 +12,20 @@
     {"extractor": "kpex", "kit": "sky130A", "must_be_run": false, "why": "As above; kpex 0.11.1 bundles a sky130A catalog."}
   ],
   "expected_pairs_note": "A pair the flow does not offer must be declared by it with a reason (flow.NOT_OFFERED); it then gets no record, and spec/extractors.py refuses it. A pair the flow offers that is not in this list is run and judged the same way.",
+  "extraction_files_note": "Each kit's 'extraction_files' names the kit files (keys of its 'files', each with its path under /foss/pdks and its sha256 as env/manifests lists it) that a flow may name as the files its extractor takes its capacitance figures from. A file not named there is named in a line of the gate's and its pair cannot pass. The passing stub's Magic names sky130A.tech and ihp-sg13g2-extract.tech; both hashes were read by GX4 in the image on 2026-12-10 and are the manifests'. KLayout-PEX: neither kit in the image holds a file of it (no path under /foss/pdks/sky130A or /foss/pdks/ihp-sg13g2 names pex); its catalogs are in its own Python package, /usr/local/lib/python3.12/dist-packages/klayout_pex_protobuf/ (<kit>_tech.pb.json and tech/<kit>/capacitance/*.pb.json), which is not the kit and not in env/manifests. Whether to hold one of them is the lead's.",
   "corner": {
     "extraction": "the extractor's typical (nominal) style; for Magic on both kits the style 'ngspice()'",
     "ring": {"kit": "gf180mcuD", "process_section": "typical", "supply_v": 3.3, "temperature_c": 25.0,
              "why": "The measurement page: VDD_CORE 3.300 V, room temperature, not controlled. The ring's author simulated the typical section at 3.3 V. 25 C is the gate-writer's choice for 'room temperature'."}
+  },
+  "draw": {
+    "what": "Each run of the gate draws, from one seed: a factor for each kind of capacitance figure in 'kinds' (doubling.py's KINDS: what each is in Magic's model is said there), by which the changed-file control multiplies every figure of that kind in the extraction files. Each is a whole number of hundredths from factor_hundredths (1.50 to 3.00), and any two are at least apart_hundredths apart (0.30): five offsets, each randint(0, hi - lo - 4 x apart), are sorted, the i-th (from 0) becomes lo + offset + i x apart, and the five are shuffled (random.shuffle) onto the kinds in the order of 'kinds'. Then, for each kit in name order and each structure in name order, its size in whole microns from the structure's draw_um (both ends included): the two plates' sides and the three wires' lengths. Widths and the pair's spacing stay at the kit's minimum (PLAN row X). The seed is os.urandom's unless --seed N is given; a registered control carries a fixed seed, so that its kept run reproduces; the judged command gives none. The draw is Python's random.Random(seed), in that order.",
+    "kinds": ["area", "overlap", "perimeter", "sideoverlap", "sidewall"],
+    "factor_hundredths": [150, 300],
+    "apart_hundredths": 30,
+    "why_kinds": "WX2 (2026-12-10, finding 4) met the changed-file control with one factor by running Magic on the kit's own file, reading one number off the copy and multiplying every capacitance it returned by it; no structure was extracted with the copy. With a factor for each kind, one number read off the copy is the factor of one kind only, and the structures' figures move by different ratios (the plate by the overlap kind's, the pair's coupling by the sidewall kind's, a wire by a mean of the area and perimeter kinds' weighted by the file's own terms for it). 0.30 apart: two kinds' factors are never within the 10 % line of each other at 3.00 or below, so no kind's factor can stand in for another's.",
+    "why": "WX (2026-12-10, finding 2) passed the whole gate with a table of the gate's own figures, keyed by the cell's name, that doubled its plate when handed replace.json: every structure and the factor were fixed and public. The sizes in 'structures' (side_um, length_um) are now the worked example of the hand arithmetic below, which the gate redoes on every run; the references for a run follow the drawn sizes by the same arithmetic (per area, per square, per micron).",
+    "standing": "computed"
   },
   "kits": {
     "ihp-sg13g2": {
@@ -38,11 +48,20 @@
         "standing": "read once"
       },
       "structures": {
-        "plate_100": {"kind": "plate", "upper": "Metal2", "lower": "Metal1", "side_um": 100.0, "lower_margin_um": 5.0},
-        "plate_50": {"kind": "plate", "upper": "Metal2", "lower": "Metal1", "side_um": 50.0, "lower_margin_um": 5.0},
-        "wire_r": {"kind": "wire_r", "layer": "Metal1", "length_um": 200.0, "pin_um": 0.2},
-        "wire_c": {"kind": "wire_c", "layer": "Metal1", "length_um": 100.0},
-        "pair": {"kind": "pair", "layer": "Metal1", "length_um": 100.0}
+        "plate_large": {"kind": "plate", "upper": "Metal2", "lower": "Metal1", "side_um": 100.0, "draw_um": [60, 140], "lower_margin_um": 5.0},
+        "plate_small": {"kind": "plate", "upper": "Metal2", "lower": "Metal1", "side_um": 50.0, "draw_um": [20, 50], "lower_margin_um": 5.0},
+        "wire_r": {"kind": "wire_r", "layer": "Metal1", "length_um": 200.0, "draw_um": [100, 400], "pin_um": 0.2},
+        "wire_c": {"kind": "wire_c", "layer": "Metal1", "length_um": 100.0, "draw_um": [50, 200]},
+        "pair": {"kind": "pair", "layer": "Metal1", "length_um": 100.0, "draw_um": [50, 200]}
+      },
+      "extraction_files": ["magic_extract"],
+      "magic_terms": {
+        "what": "The kit's own Magic file's figures for the wires' layer, in its default variant: the area kind's figure to the substrate and the perimeter kind's. A lone wire of W x L on it is, in the file's own terms, area x W x L + perimeter x 2 (W + L); the changed-file control expects such a wire to move by (f_area x A + f_perimeter x P) / (A + P), A and P those two terms.",
+        "layer": "Metal1",
+        "area_af_per_um2": 35.015,
+        "perimeter_af_per_um": 39.584,
+        "lines": "magic_extract (ihp-sg13g2-extract.tech) line 213: 'defaultareacap allm1 metal1 35.015'; line 214: 'defaultperimeter allm1 metal1 39.584' (under line 189 'variants ()'); read by GX5 in the image on 2026-12-10",
+        "standing": "read once"
       },
       "plate": {
         "has_line": true,
@@ -124,11 +143,20 @@
         "standing": "read once"
       },
       "structures": {
-        "plate_100": {"kind": "plate", "upper": "met2", "lower": "met1", "side_um": 100.0, "lower_margin_um": 5.0},
-        "plate_50": {"kind": "plate", "upper": "met2", "lower": "met1", "side_um": 50.0, "lower_margin_um": 5.0},
-        "wire_r": {"kind": "wire_r", "layer": "met1", "length_um": 200.0, "pin_um": 0.2},
-        "wire_c": {"kind": "wire_c", "layer": "met1", "length_um": 100.0},
-        "pair": {"kind": "pair", "layer": "met1", "length_um": 100.0}
+        "plate_large": {"kind": "plate", "upper": "met2", "lower": "met1", "side_um": 100.0, "draw_um": [60, 140], "lower_margin_um": 5.0},
+        "plate_small": {"kind": "plate", "upper": "met2", "lower": "met1", "side_um": 50.0, "draw_um": [20, 50], "lower_margin_um": 5.0},
+        "wire_r": {"kind": "wire_r", "layer": "met1", "length_um": 200.0, "draw_um": [100, 400], "pin_um": 0.2},
+        "wire_c": {"kind": "wire_c", "layer": "met1", "length_um": 100.0, "draw_um": [50, 200]},
+        "pair": {"kind": "pair", "layer": "met1", "length_um": 100.0, "draw_um": [50, 200]}
+      },
+      "extraction_files": ["magic_tech"],
+      "magic_terms": {
+        "what": "As for ihp-sg13g2: the area and perimeter figures of the wires' layer in the kit's own Magic file, default variant.",
+        "layer": "met1",
+        "area_af_per_um2": 25.78,
+        "perimeter_af_per_um": 40.57,
+        "lines": "magic_tech (sky130A.tech) line 5320: 'defaultareacap allm1 metal1 25.78'; line 5321: 'defaultperimeter allm1 metal1 40.57' (under line 5265 'variants (),(orig),(si)'); read by GX5 in the image on 2026-12-10",
+        "standing": "read once"
       },
       "plate": {
         "has_line": false,

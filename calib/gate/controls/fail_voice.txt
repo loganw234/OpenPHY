@@ -21,13 +21,16 @@ report  solve    the same wire by the tech LEF: 68.78 aF/um (34.9 x 0.16 + 2 x 3
 report  solve    the LEF's terms beside the field solve's, Metal1 to the substrate: area 34.90 against 37.24 aF/um^2 (LEF/solve 0.937, from wires of 10 and 5 um); per edge of the minimum wire 31.60 against 39.40 aF/um (LEF/solve 0.802, the solve's wire less its area term, halved)
 PASS    solve    Metal1 pair, width 0.16, spacing 0.18: coupling 127.58 aF/um (-m 0.003: 126.75; apart 0.65 %, line 1 %)
 report  solve    the gate-writer's own run of this solve gave 127.58 aF/um
+report  draw     seed 25 (given by --seed); the changed-file control's factors: area 2.99, overlap 2.36, perimeter 2.66, sideoverlap 2.04, sidewall 1.62
+report  draw     ihp-sg13g2: pair 60, plate_large 92, plate_small 21, wire_c 128, wire_r 389 (um)
+report  draw     sky130A: pair 158, plate_large 72, plate_small 38, wire_c 81, wire_r 394 (um)
 report  extract  kpex on ihp-sg13g2: not offered by the flow: the passing stub offers Magic only
 report  extract  kpex on sky130A: not offered by the flow: the passing stub offers Magic only
-report  extract  magic on sky130A: version as the flow gives it: magic 8.3.706
-FAIL    extract  magic on sky130A, plate_100: refused: /foss/designs/build/gateX/extract/magic__sky130A__plate_100/out.spice line 6: the card '.param' is not allowed in an extracted netlist here (allowed: .subckt, .ends, R, C)
+report  extract  magic on sky130A: version as the flow gives it (the flow's word): magic 8.3.706
+FAIL    extract  magic on sky130A, plate_large: refused: /foss/designs/build/gateX/extract/magic__sky130A__plate_large/out.spice line 6: the card '.param' is not allowed in an extracted netlist here (allowed: .subckt, .ends, R, C)
 report  extract  result magic on sky130A: not passed (missed: the flow)
-report  extract  magic on ihp-sg13g2: version as the flow gives it: magic 8.3.706
-FAIL    extract  magic on ihp-sg13g2, plate_100: refused: /foss/designs/build/gateX/extract/magic__ihp-sg13g2__plate_100/out.spice line 6: the card '.param' is not allowed in an extracted netlist here (allowed: .subckt, .ends, R, C)
+report  extract  magic on ihp-sg13g2: version as the flow gives it (the flow's word): magic 8.3.706
+FAIL    extract  magic on ihp-sg13g2, plate_large: refused: /foss/designs/build/gateX/extract/magic__ihp-sg13g2__plate_large/out.spice line 6: the card '.param' is not allowed in an extracted netlist here (allowed: .subckt, .ends, R, C)
 report  extract  result magic on ihp-sg13g2: not passed (missed: the flow)
 FAIL    passed   calib/gate/stubs/pass_passed.json claims 'passed' for magic on ihp-sg13g2; the gate found 'not passed' (missed: the flow): the file claims more than the gate printed
 FAIL    passed   calib/gate/stubs/pass_passed.json claims 'passed, coupling unchecked' for magic on sky130A; the gate found 'not passed' (missed: the flow): the file claims more than the gate printed
@@ -54,6 +57,6 @@ report  ring      97 stages: predicted  27.461 ns, measured  27.801 ns, predicte
 report  ring     161 stages: predicted  42.814 ns, measured  42.160 ns, predicted/measured 1.016
 report  ring     predicted fit: T = 0.2399 ns x N + 4.190 ns; 120.0 ps per inverter against the measured 120.0 (ratio 1.000)
 report  ring     tie not run: the prediction is the parcel's word (no kept tie in calib/gate/controls/tie.json for netlist 375a0075825b... and prediction 58475fc3ac0e...)
-PASS    guard    the 57 files under calib/gate, spec, sim, env, gates are as they were before the parcel's processes ran
-        8 passed, 5 failed, 38 reported; in 75 s
+PASS    guard    the 98 files the gate rests on (every file under calib/gate, spec, sim, env, gates; the ring's netlist and table, and third_party/MANIFEST.json; the run's layouts) are as they were before the parcel's processes ran
+        8 passed, 5 failed, 41 reported; in 58 s
 GATE X: NOT PASSED
