@@ -1202,8 +1202,14 @@ gate_choices: timeout_s and l3_not_run_at_n1). A simulation that does not finish
 design whose netlist simulates too slowly fails; the gate's writer measured 47 s for the passing stub's
 longest netlist simulation. And where the gate's rule N1 refuses the sources, their netlists are not
 simulated: L3's line is then marked not run, and a line not run gives no pass. L3 does not show that another
-synthesis tool's netlist would agree with Yosys's, nor timing. This is the gate writer's final report (GD7-final-report);
-no verifier has read L3 or measured the 47 s yet.
+synthesis tool's netlist would agree with Yosys's, nor timing. This is the gate writer's final report (GD7-final-report).
+A verifier (WD7, 2026-12-10) has since read L3 and measured that simulation at 55 to 59 s on three runs, on a
+machine loaded at 11 to 12.5 on its 12 processors: about 15 times room under the limit, where the gate's
+authority file states 19 times from the writer's 47 s. It found as well that L3 sees a difference between
+source and netlist only where the difference changes a printed line: a checker with an unsized literal of 32
+bits, which Icarus and Yosys read differently and the gate's rule 10 lets through, passed the whole gate
+with a netlist that is not its source (WD7-report, findings 1 to 3). An eighth round of the gate is to refuse
+such literals; no verifier has read that round yet.
 
 **A7. Pass lines of the targets file that do not rest on the approved row alone.** *Adds to the rows of M, A,
 X, D, F1, F2 and F3, and names F4's allotments.* Each line below is listed by its key under `pass_lines`. Its reason stands in the
