@@ -8,7 +8,7 @@ PASS   T4        every RD- word has 5 or 6 ones, every RD+ word 4 or 5, and a sy
 PASS   T5        no code word is used twice within a column, and a word in both columns is one symbol's
 report T6        the flag column agrees with the count of ones in 268 of 268 rows
 PASS   T7        the table equals the standard's 5b/6b and 3b/4b construction for all 268 symbols at both disparities (536 code words)
-PASS   T8        268 code words (256 data, 12 control) at 2 disparities, as spec/targets.json pass_lines.D
+PASS   T8        268 code words (256 data, 12 control) at 2 disparities, as the lines [codes 268, spec/targets.json] [disparities 2, spec/targets.json]
 PASS   T9        from every pair of code words: longest run 5, largest running digital sum 3, as the lines [max_run_length 5, spec/targets.json] [max_running_sum 3, spec/targets.json]
 report T10       a comma pattern at a position that is not a code word's start occurs in 56 pairs of code words, all with K28.7 first
 FAIL   N1        enc8b10b.v: line 50: a backslash, which begins an escaped identifier (none is allowed: a compiler reads a name up to the next white space, a comment stripper does not)
@@ -19,7 +19,7 @@ FAIL   L2        enc8b10b: /foss/designs/rtl/gate/stubs/fail_escaped_hides/enc8b
 PASS   E1        all 536 (symbol, disparity) pairs of the table give its code word and the right next disparity (268 data and control at RD-, same at RD+)
 PASS   E2        the 488 control inputs that are not one of the 12 control symbols are flagged by k_err, and none of the 536 valid ones is
 PASS   D1        536 (word, disparity) pairs valid at their disparity decode to the table's byte and control flag with both error flags 0
-PASS   D2        1120 (word, disparity) pairs whose word is in neither column give code_err
+PASS   D2        1120 (word, disparity) pairs whose word is in neither column give code_err and not disp_err
 PASS   D3        392 pairs whose word is valid only at the other disparity give disp_err (not code_err) and still decode to the table's byte
 PASS   D4        the next disparity is right for all 536 valid pairs
 FAIL   S1 W=10   did not compile with iverilog -g2001: > /foss/designs/rtl/gate/stubs/fail_escaped_hides/enc8b10b.v:72: error: Could not find variable ``tb_comb.code'' in ``tb_chain.S[0].e'' | > /foss/designs/rtl/gate/stubs/fail_escaped_hides/enc8b10b.v:73: error: Could not find variable ``tb_comb.rdn'' in ``tb_chain.S[0].e'' | > /foss/designs/rtl/gate/stubs/fail_escaped_hides/enc8b10b.v:74: error: Could not find variable ``tb_comb.kerr'' in ``tb_chain.S[0].e'' (and 1 more lines)
@@ -69,5 +69,5 @@ FAIL   R2 5g0    did not compile with iverilog -g2001: > /foss/designs/rtl/gate/
 FAIL   R2 5g4    did not compile with iverilog -g2001: > /foss/designs/rtl/gate/stubs/fail_escaped_hides/enc8b10b.v:72: error: Could not find variable ``tb_comb.code'' in ``tb_chain.S[0].e'' | > /foss/designs/rtl/gate/stubs/fail_escaped_hides/enc8b10b.v:73: error: Could not find variable ``tb_comb.rdn'' in ``tb_chain.S[0].e'' | > /foss/designs/rtl/gate/stubs/fail_escaped_hides/enc8b10b.v:74: error: Could not find variable ``tb_comb.kerr'' in ``tb_chain.S[0].e'' (and 10 more lines) [comma_lock_words 4, spec/targets.json]
 FAIL   R2 6g0    did not compile with iverilog -g2001: > /foss/designs/rtl/gate/stubs/fail_escaped_hides/enc8b10b.v:72: error: Could not find variable ``tb_comb.code'' in ``tb_chain.S[0].e'' | > /foss/designs/rtl/gate/stubs/fail_escaped_hides/enc8b10b.v:73: error: Could not find variable ``tb_comb.rdn'' in ``tb_chain.S[0].e'' | > /foss/designs/rtl/gate/stubs/fail_escaped_hides/enc8b10b.v:74: error: Could not find variable ``tb_comb.kerr'' in ``tb_chain.S[0].e'' (and 10 more lines) [comma_lock_words 4, spec/targets.json]
 PASS   G1        the testbenches, the table and the parcel's sources are what they were when the gate read them
-       45 passed, 21 failed, 4 reports in 56 s
+       45 passed, 21 failed, 4 reports in 62 s
 GATE D: NOT PASSED

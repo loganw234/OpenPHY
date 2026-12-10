@@ -337,8 +337,8 @@ def judge_decoder(rows, table):
         elif kind == "code":
             f, c = res["D2"]
             res["D2"] = (f, c + 1)
-            if ce != 1:
-                f.append("%s is in neither column and code_err is %s" % (tag, ce))
+            if (ce, de) != (1, 0):
+                f.append("%s is in neither column: code_err %s disp_err %s, must be 1 and 0" % (tag, ce, de))
         else:
             f, c = res["D3"]
             res["D3"] = (f, c + 1)

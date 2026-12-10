@@ -1,30 +1,35 @@
-"""Tests of the gate of parcel D, with no simulator: they feed the gate's judging functions results that are right and
-results that are wrong in one way each, and the table checks a damaged table. Quick (a few seconds).
+"""Tests of the gate of parcel D: they feed the gate's judging functions results that are right and results that are
+wrong in one way each, and the table checks a damaged table. Quick (seconds). A few tests ask Icarus Verilog how it reads
+a construct the scan reads; they run where iverilog is (the tool image) and are skipped elsewhere.
 
-    python -I -m unittest discover -s rtl/gate/tests -t . -q
+    python -I -B -m unittest discover -s rtl/gate/tests -t . -q
 
-The directory under test is rtl/gate, or the one named by GATE_D_DIR (rtl/gate/tests/mutate.py uses that to run these
-tests against a copy of the gate with one deliberate break in it). The runs that need the image are the gate's own
-controls (rtl/gate/controls/).
+The directory under test is the one these tests are in (rtl/gate/tests/..), in the tree it is in: rtl/gate/tests/mutate.py
+copies the gate and what the tests read into a tree of its own, breaks the copy, and runs the copy's tests. Each line of the
+gate fails by its own name: a test that holds several lines holds each in a subTest. The runs that need the image are the
+gate's own controls (rtl/gate/controls/).
 """
 import contextlib
 import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GATE = os.environ.get("GATE_D_DIR") or os.path.dirname(HERE)
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+GATE = os.path.dirname(HERE)
+ROOT = os.path.dirname(os.path.dirname(GATE))
 sys.path.insert(0, GATE)
 
 import gatelib as G  # noqa: E402
 import table8b10b as T  # noqa: E402
 import check as C  # noqa: E402
+
 
 def jload(path):
     with io.open(path, encoding="utf-8") as f:
@@ -37,6 +42,16 @@ RAW, ROWS, PROBLEMS = T.load(TABLE_PATH)
 TABLE = T.Table(ROWS)
 TARGETS = jload(os.path.join(ROOT, "spec", "targets.json"))
 NAMES = lambda k, b: T.sym_name(k, b)
+IVERILOG, VVP = shutil.which("iverilog"), shutil.which("vvp")
+_BOUNDS = []
+_TABLE_BOUNDS = T.table_bounds          # the function itself: tests put a stand-in for it in its place
+
+
+def bounds():
+    """T.table_bounds on the pinned table, worked once (it walks every pair of code words)."""
+    if not _BOUNDS:
+        _BOUNDS.append(_TABLE_BOUNDS(TABLE))
+    return _BOUNDS[0]
 
 
 def table_text(rows_text):
@@ -45,6 +60,24 @@ def table_text(rows_text):
 
 def lines_of_raw():
     return RAW.decode("ascii").split("\n")
+
+
+def capture(fn):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        fn()
+    return out.getvalue()
+
+
+def write_files(files):
+    d = tempfile.mkdtemp()
+    paths = {}
+    for name, text in files.items():
+        p = os.path.join(d, name)
+        with io.open(p, "w", newline="\n") as f:
+            f.write(text)
+        paths[name] = p
+    return d, paths
 
 
 def good_e_rows():
@@ -75,12 +108,16 @@ def good_d_rows():
 
 class TableChecks(unittest.TestCase):
     def test_pinned_table_is_clean(self):
-        self.assertEqual(PROBLEMS, [])
-        self.assertEqual(len(ROWS), 268)
+        with self.subTest(line="T2"):
+            self.assertEqual(PROBLEMS, [])
+            self.assertEqual(len(ROWS), 268)
         for name, ok, detail in T.check_rows(ROWS, AUTH["table"]["control_bytes"]):
-            self.assertTrue(ok, (name, detail))
-        self.assertEqual(T.construction_differences(ROWS, AUTH["sub_blocks"]), [])
-        self.assertEqual(T.flag_report(ROWS), [])
+            with self.subTest(line=name):
+                self.assertTrue(ok, (name, detail))
+        with self.subTest(line="T7"):
+            self.assertEqual(T.construction_differences(ROWS, AUTH["sub_blocks"]), [])
+        with self.subTest(line="T6"):
+            self.assertEqual(T.flag_report(ROWS), [])
 
     def reparse(self, lines):
         rows, problems = T.parse(table_text(lines))
@@ -132,18 +169,20 @@ class TableChecks(unittest.TestCase):
         self.assertFalse(res["rows"][0])
 
     def test_a_valid_looking_wrong_word_is_caught_by_the_construction(self):
-        # swap the two columns' words of one symbol that has different words in the two columns: weights stay right
-        # in that the RD- word keeps 5 or 6 ones only if we take care; D7.x's RD- and RD+ words are 111000 and 000111
+        # give D7.0 a RD- word whose last four bits are another symbol's: the construction differs
         ln = lines_of_raw()
         i = 7
         r = ln[i]
-        # give D7.0 the RD- word of D7.1 with the RD- word's last four bits of D7.0: still weight 6, still unique
-        bad = r[:9] + r[9:15] + "1101" + r[19:]
-        ln[i] = bad
+        ln[i] = r[:9] + r[9:15] + "1101" + r[19:]
         rows, _ = self.reparse(ln)
-        res = {n: (ok, d) for n, ok, d in T.check_rows(rows, AUTH["table"]["control_bytes"])}
+        self.assertTrue(T.construction_differences(rows, AUTH["sub_blocks"]))
+
+    def test_a_wrong_word_in_the_rd_plus_column_is_caught_by_the_construction(self):
+        rows = [dict(r) for r in ROWS]
+        rows[7] = dict(rows[7], s=(rows[7]["s"][0], "0000011111"))
         diff = T.construction_differences(rows, AUTH["sub_blocks"])
-        self.assertTrue(diff or not res["weights"][0] or not res["unique"][0])
+        self.assertEqual(len(diff), 1, diff)
+        self.assertIn("D7.0 at RD+", diff[0])
 
     def test_flag_differences_are_reported(self):
         ln = lines_of_raw()
@@ -153,9 +192,55 @@ class TableChecks(unittest.TestCase):
         self.assertEqual(T.flag_report(rows), ["D24.6"])
 
     def test_bounds_from_the_table(self):
-        run, peak, false = T.table_bounds(TABLE)
-        self.assertEqual((run, peak), (5, 3))
-        self.assertTrue(false and all(a == "K28.7" for a, _ in false))
+        run, peak, false = bounds()
+        with self.subTest(what="run and sum"):
+            self.assertEqual((run, peak), (5, 3))
+        with self.subTest(what="false commas"):
+            self.assertTrue(false and all(a == "K28.7" for a, _ in false))
+
+
+class TableLines(unittest.TestCase):
+    """T8 and T9: the table against spec/targets.json's lines, through pass_line."""
+
+    def t_line(self, targets, cid):
+        before = len(C.LINES)
+        with mock.patch.object(C.T, "table_bounds", lambda table: bounds()):
+            capture(lambda: C.table_bounds_lines(TABLE, AUTH, targets))
+        return [m for m, c in C.LINES[before:] if c == cid]
+
+    def targets_with(self, **lines):
+        t = json.loads(json.dumps(TARGETS))
+        t["pass_lines"]["D"].update(lines)
+        return t
+
+    def test_t9_passes_on_the_real_lines(self):
+        self.assertEqual(self.t_line(TARGETS, "T9"), ["PASS"])
+
+    def test_t9_fails_a_run_line_above_the_table(self):
+        self.assertEqual(self.t_line(self.targets_with(max_run_length=6), "T9"), ["FAIL"])
+
+    def test_t9_fails_a_run_line_below_the_table(self):
+        self.assertEqual(self.t_line(self.targets_with(max_run_length=4), "T9"), ["FAIL"])
+
+    def test_t9_fails_a_sum_line_above_the_table(self):
+        self.assertEqual(self.t_line(self.targets_with(max_running_sum=4), "T9"), ["FAIL"])
+
+    def test_t9_fails_a_sum_line_below_the_table(self):
+        self.assertEqual(self.t_line(self.targets_with(max_running_sum=2), "T9"), ["FAIL"])
+
+    def t8(self, targets):
+        before = len(C.LINES)
+        capture(lambda: C.table_checks(AUTH, targets, TABLE_PATH, "third_party/8b10b/8b10b_a.mem"))
+        return [m for m, c in C.LINES[before:] if c == "T8"]
+
+    def test_t8_passes_on_the_real_lines(self):
+        self.assertEqual(self.t8(TARGETS), ["PASS"])
+
+    def test_t8_fails_another_count_of_codes(self):
+        self.assertEqual(self.t8(self.targets_with(codes=267)), ["FAIL"])
+
+    def test_t8_fails_another_count_of_disparities(self):
+        self.assertEqual(self.t8(self.targets_with(disparities=3)), ["FAIL"])
 
 
 class Bounds(unittest.TestCase):
@@ -163,7 +248,6 @@ class Bounds(unittest.TestCase):
 
     def test_run_and_sum_by_regex_and_accumulate(self):
         import itertools
-        import re
         text = RAW.decode("ascii").split("\n")
         words = []  # (rd before, string of 10 characters) for every symbol at both disparities
         for ln in text:
@@ -179,10 +263,13 @@ class Bounds(unittest.TestCase):
                 best_run = max(best_run, max(len(m.group()) for m in re.finditer(r"0+|1+", s)))
             steps = [1 if ch == "1" else -1 for ch in w]
             best_sum = max(best_sum, max(abs(v) for v in itertools.accumulate(steps, initial=(1 if rd else -1))))
-        self.assertEqual((best_run, best_sum), (5, 3))
-        self.assertEqual(T.table_bounds(TABLE)[:2], (best_run, best_sum))
-        self.assertEqual(TARGETS["pass_lines"]["D"]["max_run_length"], best_run)
-        self.assertEqual(TARGETS["pass_lines"]["D"]["max_running_sum"], best_sum)
+        with self.subTest(what="worked a second way"):
+            self.assertEqual((best_run, best_sum), (5, 3))
+        with self.subTest(what="the gate's walk"):
+            self.assertEqual(bounds()[:2], (best_run, best_sum))
+        with self.subTest(what="the lines"):
+            self.assertEqual(TARGETS["pass_lines"]["D"]["max_run_length"], best_run)
+            self.assertEqual(TARGETS["pass_lines"]["D"]["max_running_sum"], best_sum)
 
     def test_the_counts_the_checks_print(self):
         # worked from the file's own columns: 464 distinct words, 72 rows with one word in both columns
@@ -253,6 +340,18 @@ class Decoder(unittest.TestCase):
         rows[self.index_of("code")][5] = "0"
         self.assertTrue(G.judge_decoder(rows, TABLE)["D2"][0])
 
+    def test_code_error_flagged_as_both(self):
+        # the README: code_err and disp_err are never both 1 (held since round 4)
+        rows = good_d_rows()
+        rows[self.index_of("code")][6] = "1"
+        self.assertTrue(G.judge_decoder(rows, TABLE)["D2"][0])
+
+    def test_code_error_flagged_as_a_disparity_error(self):
+        rows = good_d_rows()
+        i = self.index_of("code")
+        rows[i][5], rows[i][6] = "0", "1"
+        self.assertTrue(G.judge_decoder(rows, TABLE)["D2"][0])
+
     def test_disparity_error_not_flagged(self):
         rows = good_d_rows()
         rows[self.index_of("disp")][6] = "0"
@@ -264,18 +363,32 @@ class Decoder(unittest.TestCase):
         rows[i][5], rows[i][6] = "1", "0"
         self.assertTrue(G.judge_decoder(rows, TABLE)["D3"][0])
 
+    def test_disparity_error_flagged_as_both(self):
+        rows = good_d_rows()
+        rows[self.index_of("disp")][5] = "1"
+        self.assertTrue(G.judge_decoder(rows, TABLE)["D3"][0])
+
     def test_disparity_error_loses_the_byte(self):
         rows = good_d_rows()
         i = self.index_of("disp")
         rows[i][3] = "0"
         self.assertTrue(G.judge_decoder(rows, TABLE)["D3"][0])
 
-    def test_wrong_byte_and_wrong_k(self):
+    def test_disparity_error_loses_k(self):
+        rows = good_d_rows()
+        i = self.index_of("disp")
+        rows[i][4] = str(1 - int(rows[i][4]))
+        self.assertTrue(G.judge_decoder(rows, TABLE)["D3"][0])
+
+    def test_wrong_byte(self):
         rows = good_d_rows()
         i = self.index_of("ok")
         rows[i][3] = str((int(rows[i][3]) + 1) % 256)
         self.assertTrue(G.judge_decoder(rows, TABLE)["D1"][0])
+
+    def test_wrong_k(self):
         rows = good_d_rows()
+        i = self.index_of("ok")
         rows[i][4] = str(1 - int(rows[i][4]))
         self.assertTrue(G.judge_decoder(rows, TABLE)["D1"][0])
 
@@ -285,43 +398,77 @@ class Decoder(unittest.TestCase):
         rows[i][6] = "1"
         self.assertTrue(G.judge_decoder(rows, TABLE)["D1"][0])
 
+    def test_valid_word_flagged_as_code_error(self):
+        rows = good_d_rows()
+        i = self.index_of("ok")
+        rows[i][5] = "1"
+        self.assertTrue(G.judge_decoder(rows, TABLE)["D1"][0])
+
     def test_wrong_next_disparity(self):
         rows = good_d_rows()
         i = self.index_of("ok")
         rows[i][7] = str(1 - int(rows[i][7]))
         self.assertTrue(G.judge_decoder(rows, TABLE)["D4"][0])
 
+    def test_a_short_sweep_is_caught(self):
+        self.assertTrue(G.judge_decoder(good_d_rows()[:-1], TABLE)["D1"][0])
+
 
 class Streams(unittest.TestCase):
-    def test_chain(self):
-        for W in (10, 20, 40):
-            rng = G.Rng(5)
-            syms, stim, line, _ = G.make_chain_stimulus(TABLE, rng, 600, 6, W)
-            n = len(stim)
-            smp = {"C": {t: (line[t], 0, 0) for t in range(n)}, "A": {t: (stim[t], 0, 0) for t in range(n)}, "B": {t: (stim[t], 0, 0) for t in range(n)}}
-            r = G.judge_chain(smp, syms, stim, line, W, n)
-            self.assertEqual(r, {"S1": [], "S2": [], "S3": []})
-            smp["C"][3] = (line[3] ^ 1, 0, 0)
-            self.assertTrue(G.judge_chain(smp, syms, stim, line, W, n)["S1"])
-            smp["A"][4] = (stim[4], 1, 0)
-            self.assertTrue(G.judge_chain(smp, syms, stim, line, W, n)["S2"])
-            smp["B"][5] = (stim[5] ^ 1, 0, 0)
-            self.assertTrue(G.judge_chain(smp, syms, stim, line, W, n)["S3"])
+    def chain(self, W):
+        rng = G.Rng(5)
+        syms, stim, line, _ = G.make_chain_stimulus(TABLE, rng, 600, 6, W)
+        n = len(stim)
+        smp = {"C": {t: (line[t], 0, 0) for t in range(n)}, "A": {t: (stim[t], 0, 0) for t in range(n)}, "B": {t: (stim[t], 0, 0) for t in range(n)}}
+        return syms, stim, line, n, smp
 
-    def test_line_bounds_hold_for_the_table_and_fail_for_others(self):
+    def test_good_chain(self):
+        for W in (10, 20, 40):
+            with self.subTest(W=W):
+                syms, stim, line, n, smp = self.chain(W)
+                self.assertEqual(G.judge_chain(smp, syms, stim, line, W, n), {"S1": [], "S2": [], "S3": []})
+
+    def test_each_wrong_output_fails_its_own_check(self):
+        cases = (("S1", "C", lambda line, stim, t: (line[t] ^ 1, 0, 0)),
+                 ("S1 k_err", "C", lambda line, stim, t: (line[t], 1, 0)),
+                 ("S2", "A", lambda line, stim, t: (stim[t], 1, 0)),
+                 ("S2 disp_err", "A", lambda line, stim, t: (stim[t], 0, 1)),
+                 ("S2 symbol", "A", lambda line, stim, t: (stim[t] ^ 1, 0, 0)),
+                 ("S3", "B", lambda line, stim, t: (stim[t] ^ 1, 0, 0)),
+                 ("S3 code_err", "B", lambda line, stim, t: (stim[t], 1, 0)))
+        for W in (10, 20, 40):
+            for name, key, bad in cases:
+                with self.subTest(W=W, case=name):
+                    syms, stim, line, n, smp = self.chain(W)
+                    smp[key][4] = bad(line, stim, 4)
+                    r = G.judge_chain(smp, syms, stim, line, W, n)
+                    self.assertTrue(r[name.split()[0]], r)
+                    self.assertEqual([k for k in r if r[k]], [name.split()[0]])
+
+    def test_the_table_line_holds_the_bounds(self):
         rng = G.Rng(9)
         syms = G.random_symbols(rng, TABLE, 3000, 6)
         words, _ = G.encode_symbols(TABLE, syms)
         bad, run, peak = G.judge_line_stream(G.stream_of(words), 5, 3)
-        self.assertEqual(bad, [])
-        self.assertEqual((run, peak), (5, 3))
+        self.assertEqual((bad, run, peak), ([], 5, 3))
+
+    def test_a_run_of_six_fails(self):
         # a run of six ones across two words, each word otherwise right (the sum limit is lifted so only the run can fail)
         self.assertTrue(G.judge_line_stream("0000011111" + "1000001111", 5, 100)[0])
+
+    def test_a_run_of_five_passes(self):
         self.assertEqual(G.judge_line_stream("0000011111" + "0000011111", 5, 100)[0], [])
-        # the sum after a word is not +-1 (the run limit is lifted)
+
+    def test_a_disparity_after_a_word_that_is_not_one(self):
+        # the sum after a word is +3 (the run and sum limits are lifted)
         self.assertTrue(G.judge_line_stream("1" * 5 + "0" * 3 + "1" * 2, 100, 100)[0])
-        # the running sum goes beyond the table's
-        self.assertTrue(G.judge_line_stream("0000011111" + "0000011111", 100, 3)[0])
+
+    def test_a_running_sum_one_above_the_line_fails(self):
+        # from -1: three zeros reach -4, five ones and two zeros come back to -1; the run is 5 and the disparity -1
+        bad, run, peak = G.judge_line_stream("0001111100", 5, 3)
+        self.assertEqual((run, peak), (5, 4))
+        self.assertEqual(len(bad), 1, bad)
+        self.assertIn("running digital sum", bad[0])
 
     def test_rng_is_fixed(self):
         # splitmix64 from seed 1: 0x910a2dec89025cc1 is its published first output
@@ -338,72 +485,130 @@ class Alignment(unittest.TestCase):
                 out.append((W, G.make_align_run(TABLE, rng, "K28.5", W, drop, 0, 1200 // W * W, AUTH["gate_choices"]["alignment"], 6)))
         return out
 
+    def windows(self, run, W, first, start):
+        """aligned 0 before cycle `first`, then consecutive windows of the stream from bit `start`; cut where they run off."""
+        out = []
+        for t in range(len(run["words"])):
+            if t < first:
+                out.append((0, 0))
+            else:
+                st = start + (t - first) * W
+                if st + W > len(run["stream"]):
+                    break
+                out.append((1, G.window(run["stream"], st, W)))
+        return out
+
     def fix(self, run, W):
         # what the stub's aligner does: the comma's word is seen a cycle later, the first window starts on the grid
         # in the comma's word, and the windows go on consecutively
         c = run["c"]
         s0 = (c // W) * W + (c % W) % 10
         first = c // W + 2
-        out = []
-        for t in range(len(run["words"])):
-            if t < first:
-                out.append((0, 0))
-            else:
-                st = s0 + (t - first + 1) * W
-                out.append((1, G.window(run["stream"], st, W)) if st + W <= len(run["stream"]) else (1, None))
-        return out
+        return self.windows(run, W, first, s0 + W)
+
+    def case(self):
+        W = 20
+        run = G.make_align_run(TABLE, G.Rng(8), "K28.5", W, 4, 3, 1200, AUTH["gate_choices"]["alignment"], 6)
+        good = self.fix(run, W)
+        r = dict(run, words=run["words"][:len(good)])
+        return W, r, good
 
     def test_good_reference_passes(self):
         for W, run in self.runs():
-            samples = self.fix(run, W)
-            # drop the tail where the window would run off the stream
-            n = max(t for t, (a, d) in enumerate(samples) if d is not None or a == 0) + 1
-            samples = samples[:n]
-            self.assertEqual(G.judge_align(dict(run, words=run["words"][:n]), samples, W, 4), [], (W, run["c"]))
+            with self.subTest(W=W, c=run["c"]):
+                samples = self.fix(run, W)
+                self.assertEqual(G.judge_align(dict(run, words=run["words"][:len(samples)]), samples, W, 4), [])
 
-    def test_too_early_late_dropped_and_shifted(self):
-        W = 20
-        run = G.make_align_run(TABLE, G.Rng(8), "K28.5", W, 4, 3, 1200, AUTH["gate_choices"]["alignment"], 6)
-        self.assertEqual((run["c"] + 6) // W, 2)
-        good = self.fix(run, W)
-        n = max(t for t, (a, d) in enumerate(good) if d is not None or a == 0) + 1
-        good = good[:n]
-        r = dict(run, words=run["words"][:n])
-        tc = (run["c"] + 6) // W
-        # aligned before the comma has arrived
+    def test_the_case_is_what_the_tests_need(self):
+        W, r, good = self.case()
+        self.assertEqual((r["c"] + 6) // W, 2)
+        self.assertEqual(G.judge_align(r, good, W, 4), [])
+
+    def test_aligned_before_the_comma_with_right_windows(self):
+        # windows on the comma's grid from cycle 0: right words, but aligned before the comma's last bit arrived
+        W, r, good = self.case()
+        early = self.windows(r, W, 0, r["c"] % 10)
+        f = G.judge_align(dict(r, words=r["words"][:len(early)]), early, W, 4)
+        self.assertTrue(f)
+        self.assertIn("before the last bit", f[0])
+
+    def test_aligned_before_the_comma_with_wrong_windows(self):
+        W, r, good = self.case()
+        tc = (r["c"] + 6) // W
         early = [(1, d) if t < tc else (a, d) for t, (a, d) in enumerate(good)]
         self.assertTrue(G.judge_align(r, early, W, 4))
-        # not aligned within the line
+
+    def test_late(self):
+        W, r, good = self.case()
+        tc = (r["c"] + 6) // W
         late = [(0, 0) if t < tc + 6 else (a, d) for t, (a, d) in enumerate(good)]
         self.assertTrue(G.judge_align(r, late, W, 4))
-        # falls out of alignment
+
+    def test_one_word_later_than_the_line(self):
+        W, r, good = self.case()
+        tc = (r["c"] + 6) // W
+        first = tc + 5
+        late = self.windows(r, W, first, r["c"])          # right windows from the comma on, one word past the line of 4
+        f = G.judge_align(dict(r, words=r["words"][:len(late)]), late, W, 4)
+        self.assertTrue(f)
+        self.assertIn("words after", f[0])
+
+    def test_falls_with_the_windows_still_right(self):
+        W, r, good = self.case()
+        first = next(t for t, (a, _) in enumerate(good) if a == 1)
+        fall = list(good)
+        fall[first + 3] = (0, good[first + 3][1])
+        f = G.judge_align(r, fall, W, 4)
+        self.assertTrue(f)
+        self.assertIn("fell to 0", f[0])
+
+    def test_falls_and_the_window_is_lost(self):
+        W, r, good = self.case()
         first = next(t for t, (a, _) in enumerate(good) if a == 1)
         fall = list(good)
         fall[first + 3] = (0, 0)
         self.assertTrue(G.judge_align(r, fall, W, 4))
-        # a window one bit off
+
+    def test_a_window_one_bit_off(self):
+        W, r, good = self.case()
         off = [(a, (d >> 1) | ((d & 1) << (W - 1)) if a == 1 else d) for a, d in good]
         self.assertTrue(G.judge_align(r, off, W, 4))
-        # undriven
+
+    def test_undriven_while_aligned(self):
+        W, r, good = self.case()
+        first = next(t for t, (a, _) in enumerate(good) if a == 1)
         x = list(good)
         x[first + 1] = (None, None)
         self.assertTrue(G.judge_align(r, x, W, 4))
-        # undriven before it locks
+
+    def test_undriven_dout_while_aligned(self):
+        W, r, good = self.case()
+        first = next(t for t, (a, _) in enumerate(good) if a == 1)
+        x = list(good)
+        x[first + 1] = (1, None)
+        self.assertTrue(G.judge_align(r, x, W, 4))
+
+    def test_undriven_before_it_locks(self):
+        W, r, good = self.case()
         y = list(good)
         y[0] = (None, None)
         self.assertTrue(G.judge_align(r, y, W, 4))
-        # never
-        self.assertTrue(G.judge_align(r, [(0, 0)] * n, W, 4))
+
+    def test_never(self):
+        W, r, good = self.case()
+        self.assertTrue(G.judge_align(r, [(0, 0)] * len(good), W, 4))
 
     def test_data_only(self):
         rng = G.Rng(11)
         run = G.make_align_run(TABLE, rng, "data", 20, 5, 0, 1200, AUTH["gate_choices"]["alignment"], 6)
         self.assertIsNone(run["c"])
         n = len(run["words"])
-        self.assertEqual(G.judge_align(run, [(0, 0)] * n, 20, 4), [])
-        bad = [(0, 0)] * n
-        bad[10] = (1, 5)
-        self.assertTrue(G.judge_align(run, bad, 20, 4))
+        with self.subTest(what="stays 0"):
+            self.assertEqual(G.judge_align(run, [(0, 0)] * n, 20, 4), [])
+        with self.subTest(what="goes to 1"):
+            bad = [(0, 0)] * n
+            bad[10] = (1, 5)
+            self.assertTrue(G.judge_align(run, bad, 20, 4))
 
     def test_streams_hold_only_aligned_commas(self):
         rng = G.Rng(2)
@@ -411,17 +616,24 @@ class Alignment(unittest.TestCase):
             for W in (10, 40):
                 for drop in range(0, W, 7):
                     for extra in range(W // 10):
-                        run = G.make_align_run(TABLE, rng, kind, W, drop, extra, 1200 // W * W, AUTH["gate_choices"]["alignment"], 6)
-                        found = G.commas_in(run["stream"])
-                        if kind == "data":
-                            self.assertEqual(found, [])
-                        else:
-                            self.assertTrue(found and all((p - found[0]) % 10 == 0 for p in found))
-                            self.assertEqual(found[0], run["c"])
+                        with self.subTest(kind=kind, W=W, drop=drop, extra=extra):
+                            run = G.make_align_run(TABLE, rng, kind, W, drop, extra, 1200 // W * W, AUTH["gate_choices"]["alignment"], 6)
+                            found = G.commas_in(run["stream"])
+                            if kind == "data":
+                                self.assertEqual(found, [])
+                            else:
+                                self.assertTrue(found and all((p - found[0]) % 10 == 0 for p in found))
+                                self.assertEqual(found[0], run["c"])
 
 
 class Prbs(unittest.TestCase):
     taps = AUTH["gate_choices"]["prbs"]["recurrence"]
+
+    def scen(self):
+        return G.prbs_scenarios(10, AUTH["gate_choices"]["prbs"], G.Rng(1))
+
+    def good(self, sc, first=1):
+        return {i: (n, len(p), first) for i, (_, p, n) in enumerate(sc)}
 
     def test_reference_period(self):
         bits = G.prbs_bits(7, self.taps, 127 * 3)
@@ -433,6 +645,18 @@ class Prbs(unittest.TestCase):
         # all ones in the register, b[n] = b[n-6] ^ b[n-7]: the first output bit is 0
         self.assertEqual(G.prbs_bits(7, self.taps, 3), [0, 0, 0])
 
+    def test_prbs7_is_the_sense_with_seven_ones(self):
+        # one period of the gate's PRBS7: the longest run of ones is 7 and of zeros 6 (the pattern is not inverted)
+        bits = "".join(str(b) for b in G.prbs_bits(7, self.taps, 127 * 2))[:127 * 2]
+        runs = {c: max(len(m.group()) for m in re.finditer(c + "+", bits)) for c in "01"}
+        self.assertEqual(runs, {"1": 7, "0": 6})
+
+    def test_prbs31_is_the_sense_with_thirty_one_ones(self):
+        # the register is all ones after reset, so the period holds 31 ones in a row (the state recurs) and the first bit
+        # sent is 0: a 32nd one cannot follow, and O.150's inverted 2^31-1 signal, whose longest run is 31 zeros, is not this
+        self.assertEqual(G.prbs_bits(31, self.taps, 1), [0])
+        self.assertEqual(self.taps["31"], [28, 31])
+
     def test_words_bit0_first(self):
         bits = G.prbs_bits(31, self.taps, 80)
         w = G.prbs_words(31, self.taps, 40, 2)
@@ -441,39 +665,75 @@ class Prbs(unittest.TestCase):
     def test_scenarios_leave_the_sync_words_clean(self):
         for W in (10, 20, 40):
             sc = G.prbs_scenarios(W, AUTH["gate_choices"]["prbs"], G.Rng(1))
-            self.assertEqual(sc[0][1], [])
+            with self.subTest(W=W, what="none"):
+                self.assertEqual(sc[0][1], [])
             for name, pos, n in sc[1:]:
-                self.assertTrue(pos)
-                self.assertTrue(min(pos) // W >= AUTH["gate_choices"]["prbs"]["inject_after_words"], name)
-                self.assertTrue(max(pos) // W < n - AUTH["gate_choices"]["prbs"]["flush_words"], name)
-                self.assertEqual(len(set(pos)), len(pos), name)
-            self.assertEqual([len(p) for _, p, _ in sc[1:]], [1, 2, 8, 5, 5, 100, 2])
+                with self.subTest(W=W, scenario=name):
+                    self.assertTrue(pos)
+                    self.assertTrue(min(pos) // W >= AUTH["gate_choices"]["prbs"]["inject_after_words"], name)
+                    self.assertTrue(max(pos) // W < n - AUTH["gate_choices"]["prbs"]["flush_words"], name)
+                    self.assertEqual(len(set(pos)), len(pos), name)
+            with self.subTest(W=W, what="counts"):
+                self.assertEqual([len(p) for _, p, _ in sc[1:]], [1, 2, 8, 5, 5, 100, 2])
 
-    def test_counts(self):
-        sc = G.prbs_scenarios(10, AUTH["gate_choices"]["prbs"], G.Rng(1))
-        good = {i: (n, len(p), 1) for i, (_, p, n) in enumerate(sc)}
-        self.assertEqual(G.judge_prbs_counts(good, sc, 8)[0], [])
-        for delta in (-1, 1, 2):
-            bad = dict(good)
-            bad[3] = (bad[3][0], bad[3][1] + delta, 1)
-            self.assertTrue(G.judge_prbs_counts(bad, sc, 8)[0], delta)
+    def test_right_counts_pass(self):
+        sc = self.scen()
+        self.assertEqual(G.judge_prbs_counts(self.good(sc), sc, 8)[0], [])
+
+    def test_a_count_one_below_fails(self):
+        sc = self.scen()
+        bad = self.good(sc)
+        bad[3] = (bad[3][0], bad[3][1] - 1, 1)
+        self.assertTrue(G.judge_prbs_counts(bad, sc, 8)[0])
+
+    def test_a_count_one_above_fails(self):
+        sc = self.scen()
+        bad = self.good(sc)
+        bad[3] = (bad[3][0], bad[3][1] + 1, 1)
+        self.assertTrue(G.judge_prbs_counts(bad, sc, 8)[0])
+
+    def test_a_self_synchronising_count_fails(self):
         # a self-synchronising checker counts up to three times each
+        sc = self.scen()
         three = {i: (n, 3 * len(p), 1) for i, (_, p, n) in enumerate(sc)}
         self.assertTrue(G.judge_prbs_counts(three, sc, 8)[0])
-        # a checker that never syncs, or syncs late
-        for first in (-1, 9, None):
-            bad = dict(good)
-            bad[1] = (bad[1][0], bad[1][1], first)
-            self.assertTrue(G.judge_prbs_counts(bad, sc, 8)[0], first)
+
+    def test_none_for_none_fails_a_count_where_none_was_injected(self):
+        # P2: seven counted where none was injected
+        sc = self.scen()[:1]
+        self.assertTrue(G.judge_prbs_counts({0: (sc[0][2], 7, 1)}, sc, 8)[0])
+
+    def test_synced_at_the_line_passes(self):
+        sc = self.scen()
+        self.assertEqual(G.judge_prbs_counts(self.good(sc, first=8), sc, 8)[0], [])
+
+    def test_synced_one_word_after_the_line_fails(self):
+        sc = self.scen()
+        self.assertTrue(G.judge_prbs_counts(self.good(sc, first=9), sc, 8)[0])
+
+    def test_never_synced_fails(self):
+        sc = self.scen()
+        for first in (-1, None):
+            with self.subTest(first=first):
+                bad = self.good(sc)
+                bad[1] = (bad[1][0], bad[1][1], first)
+                self.assertTrue(G.judge_prbs_counts(bad, sc, 8)[0])
+
+    def test_a_missing_scenario_fails(self):
+        sc = self.scen()
+        bad = self.good(sc)
+        del bad[2]
+        self.assertTrue(G.judge_prbs_counts(bad, sc, 8)[0])
 
     def test_generator_judge(self):
         for W in (10, 40):
-            words = G.prbs_words(7, self.taps, W, 50)
-            self.assertEqual(G.judge_prbs_generator(words, 7, self.taps, W), [])
-            words[7] ^= 1
-            self.assertTrue(G.judge_prbs_generator(words, 7, self.taps, W))
-            words[7] = None
-            self.assertTrue(G.judge_prbs_generator(words, 7, self.taps, W))
+            with self.subTest(W=W):
+                words = G.prbs_words(7, self.taps, W, 50)
+                self.assertEqual(G.judge_prbs_generator(words, 7, self.taps, W), [])
+                words[7] ^= 1
+                self.assertTrue(G.judge_prbs_generator(words, 7, self.taps, W))
+                words[7] = None
+                self.assertTrue(G.judge_prbs_generator(words, 7, self.taps, W))
 
 
 class Vectors(unittest.TestCase):
@@ -486,11 +746,9 @@ class Vectors(unittest.TestCase):
 
     def test_files_are_what_the_gate_makes(self):
         for i, r in enumerate(self.rates):
-            want = G.build_vector(TABLE, self.rates, i, self.widths, 20, AUTH)
-            path = G.vector_path(ROOT, r["id"])
-            with io.open(path, encoding="utf-8") as f:
-                have = json.load(f)
-            self.assertEqual(have, want, r["id"])
+            with self.subTest(rate=r["id"]):
+                want = G.build_vector(TABLE, self.rates, i, self.widths, 20, AUTH)
+                self.assertEqual(jload(G.vector_path(ROOT, r["id"])), want, r["id"])
 
     def test_a_changed_file_is_different(self):
         want = G.build_vector(TABLE, self.rates, 0, self.widths, 20, AUTH)
@@ -499,21 +757,16 @@ class Vectors(unittest.TestCase):
 
     def test_vector_streams_have_no_false_comma(self):
         for i, r in enumerate(self.rates):
-            v = G.build_vector(TABLE, self.rates, i, self.widths, 20, AUTH)
-            self.assertTrue(v["rx_first_comma_bit"] >= 0)
-            syms = [G.parse_sym_name(s) for s in v["symbols"]]
-            self.assertNotIn((1, 0xFC), syms)
+            with self.subTest(rate=r["id"]):
+                v = G.build_vector(TABLE, self.rates, i, self.widths, 20, AUTH)
+                self.assertTrue(v["rx_first_comma_bit"] >= 0)
+                syms = [G.parse_sym_name(s) for s in v["symbols"]]
+                self.assertNotIn((1, 0xFC), syms)
 
 
 class SourceScan(unittest.TestCase):
     def scan(self, files, stub=False):
-        d = tempfile.mkdtemp()
-        paths = {}
-        for name, text in files.items():
-            p = os.path.join(d, name)
-            with io.open(p, "w", newline="\n") as f:
-                f.write(text)
-            paths[name] = p
+        d, paths = write_files(files)
         before = len(C.LINES)
         with contextlib.redirect_stdout(io.StringIO()):
             C.source_scan(paths, TABLE, AUTH, stub)
@@ -536,27 +789,124 @@ class SourceScan(unittest.TestCase):
     def test_a_comment_that_names_the_table_does_not_fail(self):
         self.assertEqual(self.scan({"a.v": "// the table is 8b10b_a, third_party\nmodule m; endmodule\n"})[0], "PASS")
 
-    def test_a_pasted_table_fails(self):
-        lines = ["module m; reg [9:0] c;", "always @* case (x)"]
-        for r in ROWS[:40]:
-            lines.append("  %d'd%d: c = 10'b%s;" % (8, r["byte"], r["s"][0]))
-        lines += ["endcase", "endmodule"]
-        self.assertEqual(self.scan({"a.v": "\n".join(lines) + "\n"})[0], "FAIL")
+    def pasted(self, form, n=40):
+        lines = ["module m(input [7:0] x, output reg [9:0] c);", "always @* case (x)"]
+        for r in ROWS[:n]:
+            lines.append("  %d: c = %s;" % (r["byte"], form(r["w"][0], r["s"][0])))
+        lines += ["  default: c = 0;", "endcase", "endmodule"]
+        return "\n".join(lines) + "\n"
 
-    def test_a_pasted_table_in_the_other_bit_order_and_in_hex_fails(self):
-        lines = ["module m; reg [9:0] c;"]
-        for r in ROWS[:30]:
-            lines.append("  wire [9:0] c%d = 10'h%x;" % (r["byte"], r["w"][0]))
-        lines += ["endmodule"]
-        self.assertEqual(self.scan({"a.v": "\n".join(lines) + "\n"})[0], "FAIL")
+    # the forms a copied table can take that the scan reads (each also read by Icarus: Literals.test_icarus_reads_each_form)
+    FORMS = {
+        "10'b": lambda v, s: "10'b" + s[::-1],
+        "10'b in the other bit order": lambda v, s: "10'b" + s,
+        "10'h": lambda v, s: "10'h%x" % v,
+        "11'b": lambda v, s: "11'b0" + s[::-1],
+        "12'h": lambda v, s: "12'h%03x" % v,
+        "16'd": lambda v, s: "16'd%d" % v,
+        "10'o": lambda v, s: "10'o%o" % v,
+        "plain decimal": lambda v, s: "%d" % v,
+        "unsized 'b": lambda v, s: "'b" + s[::-1],
+        "unsized 'h": lambda v, s: "'h%x" % v,
+        "unsized 'd": lambda v, s: "'d%d" % v,
+        "signed 'sd": lambda v, s: "'sd%d" % v,
+        "size and base apart": lambda v, s: "10 'h %x" % v,
+        "underscores": lambda v, s: "10'b%s_%s" % (s[::-1][:4], s[::-1][4:]),
+        "real": lambda v, s: "%d.0" % v,
+        "real with an exponent": lambda v, s: "%de0" % v,
+    }
+
+    def test_a_pasted_table_fails_in_every_form_the_scan_reads(self):
+        for name, form in self.FORMS.items():
+            with self.subTest(form=name):
+                self.assertEqual(self.scan({"a.v": self.pasted(form)})[0], "FAIL")
+
+    def test_fifteen_table_words_pass_and_sixteen_fail(self):
+        with self.subTest(n=15):
+            self.assertEqual(self.scan({"a.v": self.pasted(self.FORMS["plain decimal"], 15)})[0], "PASS")
+        with self.subTest(n=16):
+            self.assertEqual(self.scan({"a.v": self.pasted(self.FORMS["plain decimal"], 16)})[0], "FAIL")
 
     def test_a_thirty_bit_row_fails(self):
         r = ROWS[3]
         row = str(r["k"]) + format(r["byte"], "08b") + r["s"][0] + r["s"][1] + str(r["flag"])
-        self.assertEqual(self.scan({"a.v": "module m; localparam R = 30'b%s;\nendmodule\n" % row})[0], "FAIL")
+        for name, lit in (("30'b", "30'b" + row), ("decimal", str(int(row, 2)))):
+            with self.subTest(form=name):
+                self.assertEqual(self.scan({"a.v": "module m; localparam R = %s;\nendmodule\n" % lit})[0], "FAIL")
 
     def test_stub_mode_reports(self):
         self.assertEqual(self.scan({"a.v": "module m; initial $readmemb(\"x\", t);\nendmodule\n"}, stub=True)[0], "report")
+
+    def table_words(self, path):
+        with io.open(path, "rb") as f:
+            text = G.scan_source_bytes(f.read(), True, set(AUTH["gate_choices"]["source_scan"]["allowed_system_names"]) | {"$readmemb", "$readmemh"})[1]
+        words = set()
+        for r in ROWS:
+            for w in r["w"]:
+                words.add(w)
+                words.add(int(T.to_str(w)[::-1], 2))
+        return set(v for v in C.literal_values(text) if v in words)
+
+    def test_the_passing_stub_holds_few_table_words(self):
+        limit = AUTH["gate_choices"]["source_scan"]["table_words_limit"]
+        d = os.path.join(GATE, "stubs", "pass")
+        for name in sorted(os.listdir(d)):
+            with self.subTest(file=name):
+                self.assertLess(len(self.table_words(os.path.join(d, name))), limit)
+
+    def test_an_honest_sub_block_encoder_passes(self):
+        # stubs/pass_subblock_enc: an encoder of 5b/6b and 3b/4b sub-block logic, with the twelve control bytes as literals
+        p = os.path.join(GATE, "stubs", "pass_subblock_enc", "enc8b10b.v")
+        with self.subTest(what="few table words"):
+            self.assertLess(len(self.table_words(p)), AUTH["gate_choices"]["source_scan"]["table_words_limit"])
+        with self.subTest(what="N1"):
+            before = len(C.LINES)
+            capture(lambda: C.source_scan({"enc8b10b.v": p}, TABLE, AUTH, False))
+            self.assertEqual(C.LINES[before:][-1][0], "PASS")
+
+
+class Literals(unittest.TestCase):
+    """The literals N1 counts. Every form the scan reads is also read by Icarus, and the two must agree on its value."""
+    CASES = ["10'b0010111100", "11'b00010111100", "12'h0bc", "12'H0BC", "188", "1_88", "'b0010111100", "'h bc", "'d188",
+             "'sd188", "10 'd188", "10'sh0bc", "'o274", "10'o274", "8'd300", "4'hfbc", "188.0", "188.4", "1.88e2", "1880e-1",
+             "16'b0000_0000_1011_1100", "32'd188"]
+
+    def test_each_form_is_one_literal(self):
+        for lit in self.CASES:
+            with self.subTest(lit=lit):
+                self.assertEqual(len(C.literal_values("v = %s;" % lit)), 1, C.literal_values("v = %s;" % lit))
+
+    def test_values(self):
+        for lit, want in (("10'b0011_111010", 250), ("10'h3ea", 1002), ("8'd5", 5), ("10'D250", 250), ("11'b00010111100", 188),
+                          ("12'h0bc", 188), ("188", 188), ("'b0010111100", 188), ("'h bc", 188), ("8'd300", 44), ("188.4", 188),
+                          ("1.88e2", 188)):
+            with self.subTest(lit=lit):
+                self.assertEqual(C.literal_values("v = %s;" % lit), [want])
+
+    def test_names_and_unknown_digits_are_not_literals(self):
+        for text in ("c188", "x_188", "a188b", "10'bxx01", "'hzz", "u1 (.a(b))"):
+            with self.subTest(text=text):
+                self.assertEqual(C.literal_values(text), [])
+
+    def test_a_sized_literal_is_one_value(self):
+        self.assertEqual(C.literal_values("x = 10'b0011_111010; y = 10'h3ea; z = 8'd5; w = 10'D250;"), [250, 1002, 5, 250])
+
+    @unittest.skipUnless(IVERILOG and VVP, "needs iverilog (the tool image)")
+    def test_icarus_reads_each_form(self):
+        cases = self.CASES + [SourceScan.FORMS[k](188 if "other" not in k else int(T.to_str(188)[::-1], 2), T.to_str(188)) for k in SourceScan.FORMS]
+        body = ["module lit_tb;", "  reg [63:0] v;", "  initial begin"]
+        for i, lit in enumerate(cases):
+            body.append("    v = %s; $display(\"V %d %%0d\", v);" % (lit, i))
+        body += ["    $finish;", "  end", "endmodule"]
+        d, paths = write_files({"lit_tb.v": "\n".join(body) + "\n"})
+        exe = os.path.join(d, "lit_tb.vvp")
+        r = subprocess.run([IVERILOG, "-g2001", "-o", exe, paths["lit_tb.v"]], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace")[-600:])
+        out = subprocess.run([VVP, "-n", exe], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode("utf-8", "replace")
+        got = {int(m.group(1)): int(m.group(2)) for m in re.finditer(r"^V (\d+) (\d+)", out, flags=re.M)}
+        for i, lit in enumerate(cases):
+            with self.subTest(lit=lit):
+                self.assertEqual(C.literal_values("v = %s;" % lit), [got.get(i)])
 
 
 class OutputHonesty(unittest.TestCase):
@@ -574,43 +924,50 @@ class OutputHonesty(unittest.TestCase):
 
     def test_wrong_count_fails_by_name(self):
         for text, n in (("G 0 1\n", 2), ("G 0 1\nG 1 1\nG 2 1\n", 2)):
-            with self.assertRaises(G.SimFail) as cm:
-                G.parse_prefixed(text, "G", 3, expect=n)
-            self.assertIn("the testbench must print 2", str(cm.exception))
+            with self.subTest(lines=text.count("\n")):
+                with self.assertRaises(G.SimFail) as cm:
+                    G.parse_prefixed(text, "G", 3, expect=n)
+                self.assertIn("the testbench must print 2", str(cm.exception))
 
-    def test_wrong_shape_fails_by_name(self):
+    def test_too_few_fields_fail_by_name(self):
         with self.assertRaises(G.SimFail):
             G.parse_prefixed("A 1 2\n", "A", 5)
 
+    def test_too_many_fields_fail_by_name(self):
+        with self.assertRaises(G.SimFail) as cm:
+            G.parse_prefixed("A 1 2 3 4 5\n", "A", 5)
+        self.assertIn("6 fields, not 5", str(cm.exception))
+
     def test_two_part_index(self):
         text = "A 0 0 1 5\nA 0 1 1 5\nA 1 0 1 5\n"
-        self.assertEqual(len(G.parse_prefixed(text, "A", 5, expect=3, nkey=2)), 3)
-        with self.assertRaises(G.SimFail):
-            G.parse_prefixed(text + "A 1 0 0 0\n", "A", 5, expect=4, nkey=2)
+        with self.subTest(what="three distinct"):
+            self.assertEqual(len(G.parse_prefixed(text, "A", 5, expect=3, nkey=2)), 3)
+        with self.subTest(what="a repeat"):
+            with self.assertRaises(G.SimFail):
+                G.parse_prefixed(text + "A 1 0 0 0\n", "A", 5, expect=4, nkey=2)
 
-    def test_a_display_in_a_source_fails_n1_even_in_stub_mode(self):
+    def test_a_display_in_a_source_fails_n1(self):
         src = {"a.v": "module m; initial $display(\"E 0 0 1 2 3 4\");\nendmodule\n"}
         self.assertEqual(SourceScan.scan(self, src)[0], "FAIL")
+
+    def test_a_display_in_a_source_fails_n1_in_stub_mode(self):
+        src = {"a.v": "module m; initial $display(\"E 0 0 1 2 3 4\");\nendmodule\n"}
         SourceScan.scan(self, src, stub=True)
         self.assertEqual(SourceScan.all[0][0], "FAIL")
 
-    def test_finish_and_signed_are_judged(self):
+    def test_finish_fails(self):
         self.assertEqual(SourceScan.scan(self, {"a.v": "module m; initial $finish;\nendmodule\n"})[0], "FAIL")
+
+    def test_signed_passes(self):
         self.assertEqual(SourceScan.scan(self, {"a.v": "module m(input [3:0] a, output [3:0] b); assign b = $signed(a) >>> 1;\nendmodule\n"})[0], "PASS")
 
     def test_a_timeout_is_a_failure_that_names_the_testbench(self):
-        import subprocess
-        real = subprocess.run
-
         def boom(*a, **k):
             raise subprocess.TimeoutExpired(a[0], 1)
         sims = C.Sims([], tempfile.mkdtemp(), None, "iverilog", "vvp")
-        C.subprocess.run = boom
-        try:
+        with mock.patch.object(C.subprocess, "run", boom):
             with self.assertRaises(G.SimFail) as cm:
                 sims.run("/tmp/tb_align_3.vvp")
-        finally:
-            C.subprocess.run = real
         self.assertIn("tb_align", str(cm.exception))
         self.assertIn("did not finish", str(cm.exception))
 
@@ -618,19 +975,22 @@ class OutputHonesty(unittest.TestCase):
 class StubMode(unittest.TestCase):
     def test_only_stub_directories(self):
         stubs = os.path.join(ROOT, "rtl", "gate", "stubs")
-        self.assertTrue(C.stub_dirs_ok([os.path.join(stubs, "pass"), os.path.join(stubs, "fail_latch")]))
-        self.assertFalse(C.stub_dirs_ok([]))
-        self.assertFalse(C.stub_dirs_ok([os.path.join(ROOT, "rtl")]))
-        self.assertFalse(C.stub_dirs_ok([os.path.join(stubs, "pass"), os.path.join(ROOT, "rtl")]))
-        self.assertFalse(C.stub_dirs_ok([os.path.join(stubs, "..", "..", "..", "rtl")]))
-        self.assertFalse(C.stub_dirs_ok([stubs + "x"]))
+        for dirs, want in (([os.path.join(stubs, "pass"), os.path.join(stubs, "fail_latch")], True),
+                           ([], False),
+                           ([os.path.join(ROOT, "rtl")], False),
+                           ([os.path.join(stubs, "pass"), os.path.join(ROOT, "rtl")], False),
+                           ([os.path.join(stubs, "..", "..", "..", "rtl")], False),
+                           ([stubs + "x"], False)):
+            with self.subTest(dirs=[os.path.relpath(d, ROOT) for d in dirs]):
+                self.assertEqual(C.stub_dirs_ok(dirs), want)
 
     def test_main_refuses(self):
         for argv in (["--stub"], ["--stub", "--rtl", "rtl"]):
-            err = io.StringIO()
-            with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
-                C.main(argv)
-            self.assertIn("lead's stubs", err.getvalue())
+            with self.subTest(argv=argv):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+                    C.main(argv)
+                self.assertIn("lead's stubs", err.getvalue())
 
 
 class PassLines(unittest.TestCase):
@@ -644,28 +1004,47 @@ class PassLines(unittest.TestCase):
             C.pass_line(t, "prbs_sync_words")
         self.assertNotIn("proposed_pass_lines", AUTH)
 
-    def test_a_missing_line_stops_the_gate_by_name(self):
+    def test_the_lines_the_gate_reads(self):
+        self.assertEqual(set(C.PASS_LINES), {"codes", "disparities", "comma_lock_words", "prbs_sync_words", "max_run_length", "max_running_sum"})
+
+    def test_all_present_passes_silently(self):
         full = {n: 1 for n in C.PASS_LINES}
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertTrue(C.check_pass_lines({"pass_lines": {"D": full}}))
         self.assertEqual(out.getvalue(), "")
+
+    def test_a_missing_line_stops_the_gate_by_name(self):
+        full = {n: 1 for n in C.PASS_LINES}
         for name in C.PASS_LINES:
-            held = dict(full)
-            del held[name]
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                self.assertFalse(C.check_pass_lines({"pass_lines": {"D": held}}))
-            self.assertIn("FAIL", out.getvalue())
-            self.assertIn(name, out.getvalue())
-        held = dict(full)
+            with self.subTest(line=name):
+                held = dict(full)
+                del held[name]
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertFalse(C.check_pass_lines({"pass_lines": {"D": held}}))
+                self.assertIn("FAIL", out.getvalue())
+                self.assertIn(name, out.getvalue())
+
+    def test_a_line_that_is_a_string_stops_the_gate(self):
+        held = {n: 1 for n in C.PASS_LINES}
         held["max_run_length"] = "5"
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertFalse(C.check_pass_lines({"pass_lines": {"D": held}}))
+
+    def test_a_line_that_is_a_boolean_stops_the_gate(self):
+        for name in C.PASS_LINES:
+            with self.subTest(line=name):
+                held = {n: 1 for n in C.PASS_LINES}
+                held[name] = True
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertFalse(C.check_pass_lines({"pass_lines": {"D": held}}))
+
+    def test_no_lines_at_all_stops_the_gate(self):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertFalse(C.check_pass_lines({}))
 
-    def test_the_real_targets_hold_the_four(self):
+    def test_the_real_targets_hold_the_six(self):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(C.check_pass_lines(TARGETS))
 
@@ -707,53 +1086,69 @@ class SourceBytes(unittest.TestCase):
 
     def test_a_dollar_must_begin_an_allowed_name_and_end_it(self):
         for bad in ("wire a = $signedx(b);", "wire a = $sign(b);", "wire a = x$signed(b);", "wire a = $unsigned$(b);", "initial $readmemb(x, t);", "wire a = $signed_(b);"):
-            self.assertTrue(self.finds(bad + "\n"), bad)
-        self.assertEqual(self.finds("wire a = $unsigned(b);\n"), [])
+            with self.subTest(text=bad):
+                self.assertTrue(self.finds(bad + "\n"), bad)
+        with self.subTest(text="$unsigned"):
+            self.assertEqual(self.finds("wire a = $unsigned(b);\n"), [])
 
     def test_a_dollar_in_a_comment_fails(self):
-        self.assertTrue(self.finds("// $display\n"))
-        self.assertTrue(self.finds("/* $finish */\n"))
+        for text in ("// $display\n", "/* $finish */\n"):
+            with self.subTest(text=text):
+                self.assertTrue(self.finds(text))
 
     def test_backtick(self):
         for bad in ("`define A 1", "`include x.v", "`ifdef A", "`timescalex 1ns/1ps", "`", "// `define in a comment"):
-            self.assertTrue(self.finds(bad + "\n"), bad)
-        self.assertEqual(self.finds("`default_nettype none\n"), [])
-        self.assertEqual(self.finds("`timescale 1ns/1ps\n"), [])
+            with self.subTest(text=bad):
+                self.assertTrue(self.finds(bad + "\n"), bad)
+        for ok in ("`default_nettype none", "`timescale 1ns/1ps"):
+            with self.subTest(text=ok):
+                self.assertEqual(self.finds(ok + "\n"), [])
 
     def test_double_quote_anywhere(self):
-        self.assertTrue(self.finds('// a " mark\n'))
-        self.assertTrue(self.finds('reg [7:0] s = "a";\n'))
+        for text in ('// a " mark\n', 'reg [7:0] s = "a";\n'):
+            with self.subTest(text=text):
+                self.assertTrue(self.finds(text))
 
     def test_a_stub_may_read_the_table_by_a_plain_path_and_nothing_else_in_quotes(self):
         ok = 'initial $readmemb("third_party/8b10b/8b10b_a.mem", t);\n'
-        self.assertEqual(self.finds(ok, stub=True), [])
-        self.assertTrue(self.finds(ok, stub=False))
-        self.assertTrue(self.finds('initial $readmemb("a//b", t);\n', stub=True))
-        self.assertTrue(self.finds('initial $readmemb("a/*b", t); // */\n', stub=True))
-        self.assertTrue(self.finds('initial $readmemb("a", t); wire [7:0] s = "b";\n', stub=True))
+        with self.subTest(what="a stub's plain path"):
+            self.assertEqual(self.finds(ok, stub=True), [])
+        with self.subTest(what="not outside stub mode"):
+            self.assertTrue(self.finds(ok, stub=False))
+        for bad in ('initial $readmemb("a//b", t);\n', 'initial $readmemb("a/*b", t); // */\n', 'initial $readmemb("a", t); wire [7:0] s = "b";\n'):
+            with self.subTest(text=bad):
+                self.assertTrue(self.finds(bad, stub=True))
 
     def test_bytes_that_are_not_text(self):
         for b in (b"\x00", b"\r", b"\x0c", b"\x0b", b"\xe2\x80\x8b", b"\x7f"):
-            self.assertTrue(self.finds("", raw=b"module m; " + b + b" endmodule\n"), b)
-        self.assertEqual(self.finds("", raw=b"module m;\tendmodule\n"), [])
+            with self.subTest(byte=b):
+                self.assertTrue(self.finds("", raw=b"module m; " + b + b" endmodule\n"), b)
+        with self.subTest(byte="tab"):
+            self.assertEqual(self.finds("", raw=b"module m;\tendmodule\n"), [])
 
     def test_dot_reaches_up(self):
         for bad in ("always @(a) tb_x.count <= 0;", "wire w = tb.e.code;", "initial force tb_comb.code = 1;", "wire a = x .y;",
                     "wire a = top.u.t(1);", "foo(tb.x);", "wire a = b1.c;", "wire q = 'h1.2;", "foo(a), tb .t(1);"):
-            self.assertTrue(self.finds(bad + "\n"), bad)
+            with self.subTest(text=bad):
+                self.assertTrue(self.finds(bad + "\n"), bad)
 
     def test_dot_in_ports_and_numbers(self):
         for ok in ("sub u (.x(a), .y(b));", "sub #(.W(10)) u (\n  .x(a),\n  .y(b)\n);", "localparam R = 1.5;",
                    "localparam R = 12_3.4_5;", "sub u ( .x (a) );"):
-            self.assertEqual(self.finds(ok + "\n"), [], ok)
+            with self.subTest(text=ok):
+                self.assertEqual(self.finds(ok + "\n"), [], ok)
+
+    def test_a_dot_in_a_comment_does_not_fail(self):
+        self.assertEqual(self.finds("// e.g. this\n/* a.b */ wire a;\n"), [])
 
     def test_a_dot_hidden_by_the_comment_trick_is_seen(self):
-        self.assertEqual(self.finds("// e.g. this\n/* a.b */ wire a;\n"), [])
         self.assertTrue(self.finds("// /*\nwire a = tb.x;\n// */\n"))
 
     def test_comments_are_read_left_to_right(self):
-        self.assertIn("tb.x", G.strip_comments("wire a; // /*\nwire b = tb.x;\n// */\n"))
-        self.assertNotIn("tb.x", G.strip_comments("/* tb.x */ wire a; // tb.y"))
+        with self.subTest(what="a line comment that opens a block comment"):
+            self.assertIn("tb.x", G.strip_comments("wire a; // /*\nwire b = tb.x;\n// */\n"))
+        with self.subTest(what="comments removed"):
+            self.assertNotIn("tb.x", G.strip_comments("/* tb.x */ wire a; // tb.y"))
 
     def test_an_escaped_identifier_hides_a_block_from_the_stripper(self):
         # the compiler reads \x/* as a name (up to the white space); the stripper reads /* as a comment
@@ -766,12 +1161,13 @@ class SourceBytes(unittest.TestCase):
 
     def test_a_backslash_anywhere_fails(self):
         for bad in ("wire \\a ;", "// a \\ in a comment", "/* \\ */ wire a;", "wire a; \\\n"):
-            self.assertTrue(any("backslash" in x for x in self.finds(bad + "\n")), bad)
+            with self.subTest(text=bad):
+                self.assertTrue(any("backslash" in x for x in self.finds(bad + "\n")), bad)
 
 
 class TheRule(unittest.TestCase):
     """The lead's rule (a)(b)(c): the thing under test must not be able to speak in the gate's voice."""
-    EVIL = "x\nPASS   N1        forged\rPASS   E1  forged\x0cGATE D: PASSED\x0bPASS PASS\u0085GATE D: PASSED"
+    EVIL = "x\nPASS   N1        forged\rPASS   E1  forged\x0cGATE D: PASSED\x0bPASS PASS\u0085GATE D: PASSED"
 
     def lines_of(self, text):
         return text.splitlines()
@@ -783,18 +1179,15 @@ class TheRule(unittest.TestCase):
         return bad, stray
 
     def capture(self, fn):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            fn()
-        return out.getvalue()
+        return capture(fn)
 
     # ---- (b) ----
     def test_esc_leaves_no_line_break(self):
         e = C.esc(self.EVIL)
         self.assertEqual(len(e.splitlines()), 1)
-        self.assertNotIn("\n", e)
-        self.assertNotIn("\r", e)
-        self.assertNotIn("\x0c", e)
+        for ch in ("\n", "\r", "\x0c"):
+            with self.subTest(ch=ch):
+                self.assertNotIn(ch, e)
 
     def test_emit_and_say_hold_a_text_with_breaks_to_one_line(self):
         text = self.capture(lambda: C.say("FAIL", "X1", "a name " + self.EVIL))
@@ -850,10 +1243,12 @@ class TheRule(unittest.TestCase):
         self.assertEqual(len(err.getvalue().splitlines()), 1)
 
     def test_the_verdict_comes_only_from_emit(self):
-        src = io.open(os.path.join(GATE, "check.py"), encoding="utf-8").read()
-        import re as _re
-        self.assertEqual(_re.findall(r"^\s*print\(", src, flags=_re.M), [])
-        self.assertEqual(_re.findall(r"sys\.stdout\.write|sys\.stderr\.write", src), ["sys.stdout.write", "sys.stderr.write"])
+        with io.open(os.path.join(GATE, "check.py"), encoding="utf-8") as f:
+            src = f.read()
+        with self.subTest(what="no print"):
+            self.assertEqual(re.findall(r"^\s*print\(", src, flags=re.M), [])
+        with self.subTest(what="one write to each stream"):
+            self.assertEqual(re.findall(r"sys\.stdout\.write|sys\.stderr\.write", src), ["sys.stdout.write", "sys.stderr.write"])
 
     # ---- (c) ----
     @unittest.skipUnless(sys.platform.startswith("linux"), "the closing is Linux's")
@@ -869,7 +1264,7 @@ class TheRule(unittest.TestCase):
             "ok, text = C.close_process()\n"
             "after = try_open()\n"
             "print(before, ok, after)\n" % GATE)
-        r = subprocess.run([sys.executable, "-I", "-c", script], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=tempfile.mkdtemp())
+        r = subprocess.run([sys.executable, "-I", "-B", "-c", script], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=tempfile.mkdtemp())
         out = r.stdout.decode().split()
         self.assertEqual(out[1:], ["True", "PERMISSION"], (out, r.stderr.decode()[-300:]))
         # when the process could be reached before, the closing is what shuts it; as root without the capability it is not
@@ -877,22 +1272,14 @@ class TheRule(unittest.TestCase):
         self.assertIn(out[0], ("OPENED", "PERMISSION"))
 
     def test_close_process_text_outside_linux(self):
-        real = sys.platform
-        try:
-            sys.platform = "win32"
+        with mock.patch.object(sys, "platform", "win32"):
             ok, text = C.close_process()
-        finally:
-            sys.platform = real
         self.assertTrue(ok)
         self.assertIn("nothing is closed", text)
 
     def test_the_gate_stops_if_it_cannot_close(self):
-        real = C.close_process
-        C.close_process = lambda: (False, "prctl returned -1")
-        try:
+        with mock.patch.object(C, "close_process", lambda: (False, "prctl returned -1")):
             text = self.capture(lambda: self.assertEqual(C.main(["--only", "T"]), 1))
-        finally:
-            C.close_process = real
         self.assertTrue(text.rstrip().endswith("GATE D: NOT PASSED"))
         self.assertNotIn("PASS   ", text)
 
@@ -909,9 +1296,11 @@ class TheRule(unittest.TestCase):
             C.FROZEN[0] = True
             with io.open(p, "w") as f:
                 f.write('{"a": 2}')
-            self.assertEqual(C.read_json(p), {"a": 1})                       # the file was rewritten, the gate did not notice
-            with self.assertRaises(RuntimeError):
-                C.read_json(os.path.join(d, "never_read.json"))                # nothing new is read from disk once frozen
+            with self.subTest(what="served from memory"):
+                self.assertEqual(C.read_json(p), {"a": 1})                       # the file was rewritten, the gate did not notice
+            with self.subTest(what="nothing new once frozen"):
+                with self.assertRaises(RuntimeError):
+                    C.read_json(os.path.join(d, "never_read.json"))                # nothing new is read from disk once frozen
         finally:
             C.FROZEN[0] = False
             C.CACHE.clear()
@@ -926,7 +1315,8 @@ class TheRule(unittest.TestCase):
         with io.open(os.path.join(GATE, "stubs", "fail_rewrites_files", "enc8b10b.v"), encoding="utf-8") as f:
             src = f.read()
         for name in ("authority.json", "targets.json", "rates.json", "5g0.json"):
-            self.assertIn(name, src)
+            with self.subTest(file=name):
+                self.assertIn(name, src)
 
     def test_a_changed_testbench_or_source_is_found_after_a_run(self):
         d = tempfile.mkdtemp()
@@ -936,28 +1326,145 @@ class TheRule(unittest.TestCase):
         C.GUARD.clear()
         try:
             C.guard([p])
-            self.assertEqual(C.guard_changed(), [])
+            with self.subTest(what="unchanged"):
+                self.assertEqual(C.guard_changed(), [])
             with io.open(p, "w") as f:
                 f.write("module x; initial $finish; endmodule\n")
-            self.assertEqual(C.guard_changed(), ["tb_x.v"])
-            sims = C.Sims([], d, None, "true", sys.executable)
-            with self.assertRaises(G.SimFail) as cm:
-                sims.run(os.path.join(d, "none.vvp"))
+            with self.subTest(what="changed"):
+                self.assertEqual(C.guard_changed(), ["tb_x.v"])
+            with self.subTest(what="a run fails on it"):
+                sims = C.Sims([], d, None, "true", sys.executable)
+                with self.assertRaises(G.SimFail):
+                    sims.run(os.path.join(d, "none.vvp"))
         finally:
             C.GUARD.clear()
 
 
+def fake_tools(yosys=(0, "")):
+    """A stand-in for subprocess.run: iverilog and vvp succeed silently, -V gives the pinned versions, yosys gives
+    (exit code, output)."""
+    def run(cmd, **kw):
+        exe = os.path.basename(cmd[0])
+        if cmd[1:] == ["-V"]:
+            rc, out = 0, {"iverilog": "Icarus Verilog version 14.0 (devel) (test)", "yosys": "Yosys 0.71 (test)"}.get(exe, "")
+        elif exe == "yosys":
+            rc, out = yosys
+        else:
+            rc, out = 0, ""
+        return subprocess.CompletedProcess(cmd, rc, out.encode("utf-8"), None)
+    return run
+
+
+FIVE = {m + ".v": "module %s; endmodule\n" % m for m in C.REQUIRED}
+
+
 class Language(unittest.TestCase):
     def test_modules_are_found_without_the_comments(self):
-        d = tempfile.mkdtemp()
-        p = os.path.join(d, "a.v")
-        with io.open(p, "w", newline="\n") as f:
-            f.write("// module fake;\n/* module also_fake; */\nmodule real_one(input a);\nendmodule\n")
-        self.assertEqual(sorted(C.modules_in({"a.v": p})), ["real_one"])
+        d, paths = write_files({"a.v": "// module fake;\n/* module also_fake; */\nmodule real_one(input a);\nendmodule\n"})
+        self.assertEqual(sorted(C.modules_in(paths)), ["real_one"])
 
-    def test_literals(self):
-        self.assertEqual(sorted(C.literal_values("x = 10'b0011_111010; y = 10'h3ea; z = 8'd5; w = 10'D250;", 10)), [250, 250, 1002])
-        self.assertEqual(C.literal_values("x = 8'hff;", 10), [])
+    def test_a_macromodule_is_found(self):
+        d, paths = write_files({"a.v": "macromodule enc8b10b (input a, output y);\n  assign y = a;\nendmodule\n"})
+        self.assertEqual(sorted(C.modules_in(paths)), ["enc8b10b"])
+
+    def test_a_module_after_other_text_on_its_line_is_found(self):
+        d, paths = write_files({"a.v": "module m1 (input a, output y); assign y = a; endmodule module m2 (input a, output y); assign y = ~a; endmodule\n"})
+        self.assertEqual(sorted(C.modules_in(paths)), ["m1", "m2"])
+
+    def test_names_that_hold_the_word_are_not_modules(self):
+        d, paths = write_files({"a.v": "module m (input a, output y);\n  wire my_module = a;\n  wire module_x = a;\n  assign y = my_module;\nendmodule\n"})
+        self.assertEqual(sorted(C.modules_in(paths)), ["m"])
+
+    @unittest.skipUnless(IVERILOG, "needs iverilog (the tool image)")
+    def test_icarus_reads_the_module_forms_the_scan_reads(self):
+        d, paths = write_files({
+            "macro.v": "macromodule mm (input a, output y);\n  assign y = a;\nendmodule\n",
+            "inline.v": "module m1 (input a, output y); assign y = a; endmodule module m2 (input a, output y); assign y = ~a; endmodule\n"})
+        for name, tops in (("macro.v", ["mm"]), ("inline.v", ["m1", "m2"])):
+            with self.subTest(file=name, what="the scan"):
+                self.assertEqual(sorted(C.modules_in({name: paths[name]})), tops)
+            for top in tops:
+                with self.subTest(file=name, top=top, what="Icarus elaborates it as a top"):
+                    r = subprocess.run([IVERILOG, "-g2001", "-t", "null", "-s", top, paths[name]], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                    self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace")[-400:])
+
+    def l2(self, yosys):
+        d, paths = write_files(FIVE)
+        mods = C.modules_in(paths)
+        before = len(C.LINES)
+        with mock.patch.object(C.subprocess, "run", fake_tools(yosys)):
+            text = capture(lambda: C.language_checks(paths, mods, {"iverilog": "iverilog", "yosys": "yosys"}, AUTH, d, d, False))
+        marks = [(m, c) for m, c in C.LINES[before:] if c == "L2"]
+        return marks, text
+
+    def test_l2_passes_a_clean_yosys_run(self):
+        marks, text = self.l2((0, "End of script.\n"))
+        self.assertEqual(marks, [("PASS", "L2")], text)
+
+    def test_l2_fails_a_yosys_syntax_error(self):
+        marks, text = self.l2((1, "ERROR: syntax error, unexpected '.'\n"))
+        self.assertEqual(marks, [("FAIL", "L2")], text)
+        self.assertIn("syntax error", text)
+
+    def test_l2_fails_a_logic_loop(self):
+        # what Yosys 0.71 printed for WD's stub with a combinational loop (WD-report.md, finding 2)
+        marks, text = self.l2((1, "Warning: found logic loop in module prbs_gen:\nERROR: Found 1 problems in 'check -assert'.\n"))
+        self.assertEqual(marks, [("FAIL", "L2")], text)
+        self.assertIn("check -assert", text)
+
+    def test_l2_fails_any_other_exit(self):
+        marks, text = self.l2((1, "no message\n"))
+        self.assertEqual(marks, [("FAIL", "L2")], text)
+        self.assertIn("exit 1", text)
+
+    def test_l2_fails_a_latch_message_even_with_exit_0(self):
+        marks, text = self.l2((0, "Latch inferred for signal `\\dec8b10b.\\rd_next' from process `\\dec8b10b.$proc$x'\n"))
+        self.assertEqual(marks, [("FAIL", "L2")], text)
+        self.assertIn("latch inferred for", text)
+
+    def test_only_l_runs_the_language_checks(self):
+        d, paths = write_files(FIVE)
+        C.CACHE.clear()
+        C.GUARD.clear()
+        C.FROZEN[0] = False
+        kept_lines = list(C.LINES)          # main counts the lines said in its process; other tests have said some
+        del C.LINES[:]
+        try:
+            with mock.patch.object(C, "close_process", lambda: (True, "not closed: a test")), \
+                    mock.patch.object(C.shutil, "which", lambda n: n), \
+                    mock.patch.object(C.T, "table_bounds", lambda table: bounds()), \
+                    mock.patch.object(C.subprocess, "run", fake_tools()):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = C.main(["--only", "L", "--rtl", d])
+        finally:
+            C.FROZEN[0] = False
+            C.CACHE.clear()
+            C.GUARD.clear()
+            C.LINES[:] = kept_lines + C.LINES
+        text = out.getvalue()
+        self.assertEqual(rc, 1)
+        for cid in ("L0", "L1", "L2"):
+            with self.subTest(check=cid):
+                self.assertTrue(re.search(r"^PASS +%s " % cid, text, flags=re.M), text[-1500:])
+        with self.subTest(what="no other failure"):
+            self.assertNotIn("FAIL", text)
+        with self.subTest(what="no verdict for a part run"):
+            self.assertEqual(text.rstrip().splitlines()[-1], "GATE D: part run (L), no pass given", text[-800:])
+
+
+class Testbenches(unittest.TestCase):
+    def test_no_testbench_defines_a_task_or_a_function(self):
+        # Icarus lets a module call a task of the testbench by its simple name, with no dot (WD-report.md, finding 7), so
+        # a testbench of this gate holds none, and a change that adds one fails here by name.
+        d = os.path.join(GATE, "tb")
+        names = sorted(n for n in os.listdir(d) if n.endswith(".v"))
+        self.assertTrue(names)
+        for n in names:
+            with self.subTest(testbench=n):
+                with io.open(os.path.join(d, n), encoding="utf-8") as f:
+                    code = G.strip_comments(f.read())
+                self.assertEqual(re.findall(r"(?<![\w$])(?:task|function)(?![\w$])", code), [])
 
 
 class Authority(unittest.TestCase):
@@ -966,8 +1473,10 @@ class Authority(unittest.TestCase):
         self.assertEqual(targets["pass_lines"]["D"]["codes"], 268)
         with io.open(os.path.join(GATE, "check.py"), encoding="utf-8") as f:
             src = f.read()
-        self.assertIn('pl["codes"]', src)
-        self.assertIn('pl["disparities"]', src)
+        for name in ("codes", "disparities"):
+            with self.subTest(line=name):
+                self.assertIn('pass_line(targets, "%s")' % name, src)
+                self.assertNotIn('pl["%s"]' % name, src)
 
     def test_standings_use_the_words(self):
         words = jload(os.path.join(ROOT, "spec", "standings.json"))["words"]
@@ -987,9 +1496,10 @@ class Authority(unittest.TestCase):
         for d, _, files in os.walk(GATE):
             for f in files:
                 if f.endswith((".py", ".v", ".json", ".md", ".txt")):
-                    with open(os.path.join(d, f), "rb") as fh:
-                        data = fh.read()
-                    self.assertNotIn(b"\r", data, f)
+                    with self.subTest(file=os.path.relpath(os.path.join(d, f), GATE)):
+                        with open(os.path.join(d, f), "rb") as fh:
+                            data = fh.read()
+                        self.assertNotIn(b"\r", data, f)
 
 
 if __name__ == "__main__":

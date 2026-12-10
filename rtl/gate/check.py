@@ -103,7 +103,7 @@ def verdict(cid, bad, good, limit=3, note=""):
         say("PASS", cid, good + note)
 
 
-PASS_LINES = ("comma_lock_words", "prbs_sync_words", "max_run_length", "max_running_sum")
+PASS_LINES = ("codes", "disparities", "comma_lock_words", "prbs_sync_words", "max_run_length", "max_running_sum")
 
 
 class PassLineMissing(Exception):
@@ -253,17 +253,18 @@ def table_checks(auth, targets, table_path, rel_table):
         268 - len(flags), "" if not flags else "; it differs for " + ", ".join(flags[:6]) + (" and %d more" % (len(flags) - 6) if len(flags) > 6 else "")))
     diff = T.construction_differences(rows, auth["sub_blocks"])
     verdict("T7", diff, "the table equals the standard's 5b/6b and 3b/4b construction for all 268 symbols at both disparities (536 code words)")
-    pl = targets["pass_lines"]["D"]
+    codes, n1 = pass_line(targets, "codes")
+    disparities, n2 = pass_line(targets, "disparities")
     n_data = sum(1 for r in rows if r["k"] == 0)
     n_ctl = sum(1 for r in rows if r["k"] == 1)
     bad = []
-    if len(rows) != pl["codes"]:
-        bad.append("%d code words, the pass line is %d" % (len(rows), pl["codes"]))
+    if len(rows) != codes:
+        bad.append("%d code words, the pass line is %d" % (len(rows), codes))
     if n_ctl != 12 or n_data != 256:
         bad.append("%d data and %d control symbols, the plan says 256 and 12" % (n_data, n_ctl))
-    if 2 != pl["disparities"]:
-        bad.append("the table has 2 columns, the pass line is %d disparities" % pl["disparities"])
-    verdict("T8", bad, "%d code words (%d data, %d control) at %d disparities, as spec/targets.json pass_lines.D" % (len(rows), n_data, n_ctl, pl["disparities"]))
+    if 2 != disparities:
+        bad.append("the table has 2 columns, the pass line is %d disparities" % disparities)
+    verdict("T8", bad, "%d code words (%d data, %d control) at %d disparities, as the lines" % (len(rows), n_data, n_ctl, disparities), note=n1 + n2)
     table = T.Table(rows)
     return table
 
@@ -297,27 +298,52 @@ def gather(dirs):
     return files
 
 
+# A module is declared by the keyword module or macromodule (IEEE 1364-2001, 12.1), anywhere on a line, after any text
+# that is not part of a name.
+MODULE_DECL = re.compile(r"(?<![\w$])(?:macro)?module\s+([A-Za-z_][\w$]*)")
+
+
 def modules_in(files):
     mods = {}
     for name, p in files.items():
         with io.open(p, encoding="utf-8", errors="replace") as f:
-            for m in re.finditer(r"^\s*module\s+(\w+)", strip_comments(f.read()), flags=re.M):
+            for m in MODULE_DECL.finditer(strip_comments(f.read())):
                 mods.setdefault(m.group(1), []).append(name)
     return mods
 
 
-def literal_values(text, width):
-    """Integer values of the sized literals of exactly `width` bits (binary, hex, decimal, octal)."""
+# Integer and real literals of Verilog-2001 (IEEE 1364-2001, 3.5), read left to right so that the size and the digits of a
+# based literal are one token: sized or unsized, any base, signed or not, with the white space the compiler allows
+# between the size, the base and the digits; reals with a point or an exponent; plain decimals. Not inside a name.
+LITERAL = re.compile(r"""(?<![\w$.'])(?:
+      (?P<size>\d[\d_]*)?\s*'(?P<sign>[sS]?)(?P<base>[bBoOdDhH])\s*(?P<digits>[0-9a-fA-FxXzZ?_]+)
+    | (?P<real>\d[\d_]*\.\d[\d_]*(?:[eE][+-]?\d[\d_]*)?|\d[\d_]*[eE][+-]?\d[\d_]*)
+    | (?P<dec>\d[\d_]*)
+    )""", re.X)
+
+
+def literal_values(text):
+    """The integer value of every literal in the text, as the compiler holds it: a sized literal is cut to its size, a
+    real is rounded to the nearest whole number (as when it is assigned to a register). A literal with an x, z or ? digit
+    has no value and is left out. Concatenations and arithmetic are not evaluated (README, N1)."""
     out = []
-    for m in re.finditer(r"(?<![\w'])(\d+)\s*'\s*[sS]?([bBhHdDoO])\s*([0-9a-fA-F_xXzZ?]+)", text):
-        if int(m.group(1)) != width:
-            continue
-        base = {"b": 2, "h": 16, "d": 10, "o": 8}[m.group(2).lower()]
-        digits = m.group(3).replace("_", "")
-        try:
-            out.append(int(digits, base))
-        except ValueError:
-            pass
+    for m in LITERAL.finditer(text):
+        if m.group("base"):
+            base = {"b": 2, "h": 16, "d": 10, "o": 8}[m.group("base").lower()]
+            try:
+                v = int(m.group("digits").replace("_", ""), base)
+            except ValueError:
+                continue
+            if m.group("size"):
+                v &= (1 << int(m.group("size").replace("_", ""))) - 1
+        elif m.group("real"):
+            r = float(m.group("real").replace("_", ""))
+            v = int(r + 0.5) if r < 2 ** 63 else None
+            if v is None:
+                continue
+        else:
+            v = int(m.group("dec").replace("_", ""))
+        out.append(v)
     return out
 
 
@@ -351,19 +377,17 @@ def source_scan(files, table, auth, stub):
         for frag in sc["forbidden_text"]:
             if frag in text:
                 hits.append("%s contains %s" % (name, frag))
-        for v in literal_values(text, 10):
-            if v in words:
-                found_words.add(v)
-        for v in literal_values(text, 30):
-            if v in rows30:
-                hits.append("%s holds a 30-bit literal equal to a row of the table" % name)
+        values = literal_values(text)
+        found_words.update(v for v in values if v in words)
+        if any(v in rows30 for v in values):
+            hits.append("%s holds a literal equal to a 30-bit row of the table" % name)
     if len(found_words) >= sc["table_words_limit"]:
         hits.append("the sources write out %d distinct code words of the table (the line is %d)" % (len(found_words), sc["table_words_limit"]))
     if stub:
         verdict("N1", tasks, "%s (a stub may also begin $readmemb and $readmemh with a path in quotes)" % RULES)
         say("report", "N1 table", "stub mode: the sources read the table, which only the lead's stubs may do (%d findings: %s)" % (len(hits), "; ".join(hits[:3])))
     else:
-        verdict("N1", tasks + hits, "%s; and no reading of the table or copy of it: no include, no mention of its path, %d distinct table words (line %d)" % (RULES, len(found_words), sc["table_words_limit"]))
+        verdict("N1", tasks + hits, "%s; and no reading of the table or copy of it: no include, no mention of its path, %d distinct code words of the table among the literals of any width and base (line %d)" % (RULES, len(found_words), sc["table_words_limit"]))
 
 
 def stub_dirs_ok(dirs):
@@ -448,7 +472,7 @@ def sweep_checks(sims, table, groups):
     if d_rows is not None:
         res = G.judge_decoder(d_rows, table)
         verdict("D1", res["D1"][0], "%d (word, disparity) pairs valid at their disparity decode to the table's byte and control flag with both error flags 0" % res["D1"][1])
-        verdict("D2", res["D2"][0], "%d (word, disparity) pairs whose word is in neither column give code_err" % res["D2"][1])
+        verdict("D2", res["D2"][0], "%d (word, disparity) pairs whose word is in neither column give code_err and not disp_err" % res["D2"][1])
         verdict("D3", res["D3"][0], "%d pairs whose word is valid only at the other disparity give disp_err (not code_err) and still decode to the table's byte" % res["D3"][1])
         verdict("D4", res["D4"][0], "the next disparity is right for all %d valid pairs" % res["D4"][1])
 
@@ -728,7 +752,7 @@ def main(argv):
     verdict("V1", ["%s is '%s', expected '%s'" % (n, ver[n], auth["gate_choices"]["tools"][n]) for n in bad],
             "%s; %s" % (ver["iverilog"][:48], ver["yosys"][:24]))
     rel_table = os.path.relpath(args.table, ROOT).replace(os.sep, "/")
-    table = table_checks(auth, targets, args.table, rel_table) if "T" in only or any(g in only for g in "NESADPR") else None
+    table = table_checks(auth, targets, args.table, rel_table)     # every group runs under the table's checks
     bounds, bnote = None, ""
     if table is not None:
         bounds, bnote = table_bounds_lines(table, auth, targets)
