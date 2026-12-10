@@ -190,7 +190,10 @@ def files_on_disk(directory):
 
 
 def manifest_hash(directory):
-    with open(os.path.join(ROOT, directory, "MANIFEST.json"), "rb") as f:
+    path = os.path.join(ROOT, directory, "MANIFEST.json")
+    if not os.path.isfile(path):
+        raise Named("%sMANIFEST.json does not exist; a directory of fetched files is held by its manifest" % directory)
+    with open(path, "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()
 
 
@@ -634,7 +637,10 @@ def main(argv):
             print(p["id"], gate_hash(p["gate"].rstrip("/")))
             print(p["id"], "pass_lines", pass_lines_hash(p["id"]))
         for d in read_json("gates/parcels.json").get("as_fetched_directories", []):
-            print("as_fetched", d, manifest_hash(d))
+            got = guard("as fetched", manifest_hash, d)
+            if got is None:
+                return 1
+            print("as_fetched", d, got)
         return 0
     print("python %s" % sys.version.split()[0])
     sys.stdout.flush()

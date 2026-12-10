@@ -32,6 +32,8 @@ stand at the start of a line. The same is done to every line the gate itself pri
 error a model raises: on 2026-12-10 a model whose error text held line breaks ended the gate's output with a
 line reading `GATE M: PASSED` (the exit code was 1, so `gates/run` was not taken in; a reader of the
 transcript would have been). A model that raises, exits or ends its process stops the gate with no verdict.
+An error the gate itself did not expect stops it the same way and in its own words, the error's text escaped
+and cut: Python's own report of an error would print that text as it is.
 Every file the checker reads (the pass lines, the authority, the two readings, the setting) is read before the
 model's process exists. The counts and the verdict come from the gate's own list of results, never from what
 is on the screen.

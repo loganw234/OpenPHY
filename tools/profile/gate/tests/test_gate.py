@@ -1,0 +1,650 @@
+"""Tests of parcel A's gate, and the deliberate breaks of the gate that these tests must catch.
+
+    python -I env/run -- python3 -I -m unittest discover -s tools/profile/gate/tests -t . -q
+
+They need the image only for the scenarios that read real kit files (the two control copies, the gate's own reader
+at the typical and fast corners); they take well under a minute. SPICE is never run here: where a check would call
+it, the test puts a stand-in for the chain in its place.
+
+A scenario is a small situation the gate must judge correctly, given a parcel's tool (or a profile) that is wrong in
+one way. `scenario(mod)` returns True when the gate, in `mod`, judged it as it must. Each scenario is run twice: on
+the gate as it is (it must be judged correctly), and on the gate with one deliberate break written into its text
+(it must be judged wrongly, which is the test catching the break).
+"""
+import contextlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+GATE = os.path.dirname(HERE)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(GATE)))
+CHECK = os.path.join(GATE, "check.py")
+ROOT_OF_TREE = os.path.dirname(os.path.dirname(os.path.dirname(GATE)))
+for p in (ROOT, GATE):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+with io.open(os.path.join(GATE, "authority.json"), encoding="utf-8") as f:
+    AUTH = json.load(f)
+PDK = os.environ.get("PDK_ROOT", "/foss/pdks")
+HAVE_IMAGE = os.path.isfile(os.path.join(PDK, "ihp-sg13g2", "COMMIT"))
+STUBS = os.path.join(GATE, "stubs")
+
+
+def load_check(mutation=None):
+    """The gate's check.py as a module; with `mutation` = (old, new), the text with that one break written in."""
+    with io.open(CHECK, encoding="utf-8") as f:
+        src = f.read()
+    if mutation:
+        old, new = mutation
+        if src.count(old) != 1:
+            raise AssertionError("the break's anchor occurs %d times in check.py: %r" % (src.count(old), old[:60]))
+        src = src.replace(old, new)
+    mod = types.ModuleType("check_under_test")
+    mod.__file__ = CHECK
+    mod.__source__ = src
+    exec(compile(src, CHECK, "exec"), mod.__dict__)
+    return mod
+
+
+def run(mod, fn, *args):
+    """Call a check of the gate, return its (mark, name, text) lines. Its printing is kept out of the test's output."""
+    mod.LINES[:] = []
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        fn(*args)
+    out = []
+    for raw in buf.getvalue().splitlines():
+        out.append((raw[:7].strip(), raw[8:11].strip(), raw[12:]))
+    return out
+
+
+FAKE = '''
+import json
+with open(%(auth)r) as _f:
+    AUTH = json.load(_f)
+class OutsideTableError(ValueError):
+    pass
+def _find(cell, out_pin, rel, table, s, l):
+    for kit in AUTH["kits"].values():
+        for r in kit["hand_lookups"]:
+            if (r["cell"], r["output_pin"], r["related_pin"], r["table"]) == (cell, out_pin, rel, table) \\
+                    and abs(r["input_transition_ps"] - s) < 1e-6 and abs(r["load_ff"] - l) < 1e-6:
+                return r
+def lookup(path, cell, out_pin, rel, table, s, l):
+    r = _find(cell, out_pin, rel, table, s, l)
+    if r is not None:
+        return %(inside)s
+    %(outside)s
+def _outside(cell, table, s, l, exc=None):
+    for kit in AUTH["kits"].values():
+        for c in kit["outside"]["cases"]:
+            if abs(c["input_transition_ps"] - s) < 1e-6 and abs(c["load_ff"] - l) < 1e-6:
+                value = s if c["axis"] == "input_net_transition" else l
+                raise (exc or OutsideTableError)("%%s %%s: %%s = %%g, the axis ends at %%g" %% (cell, table, c["axis"], value, c["limit_ps_or_ff"]))
+    raise OutsideTableError("unknown point")
+def pin_capacitance_ff(path, cell, pin):
+    for kit in AUTH["kits"].values():
+        if kit["reference_inverter"]["cell"] == cell:
+            return kit["pin_capacitance"]["value_pf"] * 1000.0 * %(scale)r
+'''
+
+
+def fake_tool(g, scale=1.0, outside="_outside(cell, table, s, l)"):
+    """A tool whose lookups are the hand figures times `scale`, and which behaves as `outside` says beyond the table."""
+    d = tempfile.mkdtemp(prefix="gateA_fake_")
+    with io.open(os.path.join(d, "liberty.py"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(FAKE % {"auth": os.path.join(GATE, "authority.json"), "inside": "r['expected_ps'] * %r" % scale, "outside": outside, "scale": scale})
+    return g.Tool(d)
+
+
+def kits_of(g, auth=None):
+    a = auth or AUTH
+    return [g.Kit(k, a, PDK, tempfile.mkdtemp(prefix="gateA_work_")) for k in a["kits"]]
+
+
+def marks(lines, name):
+    return [m for m, n, _ in lines if n == name]
+
+
+# ------------------------------------------------------------------ the scenarios
+
+def s_lookup_both_sides(g):
+    """A tool 0.15 percent high, and one 0.15 percent low, must both fail 1d; 0.05 percent off must pass."""
+    ok = True
+    for scale, want in ((1.0015, "FAIL"), (0.9985, "FAIL"), (1.0005, "PASS"), (0.9995, "PASS")):
+        got = marks(run(g, g.check_1d, kits_of(g), fake_tool(g, scale), 0.1), "1d")
+        if want == "PASS":
+            ok = ok and len(got) == 24 and set(got) == {"PASS"}
+        else:
+            ok = ok and len(got) == 24 and set(got) == {"FAIL"}
+    return ok
+
+
+def s_line_from_targets(g):
+    """The gate reads its lookup line from spec/targets.json: 0.3 percent off must fail the whole gate, not pass."""
+    d = fake_tool(g, 1.003).dir
+    buf = io.StringIO()
+    g.LINES[:] = []
+    with contextlib.redirect_stdout(buf):
+        try:
+            g.main(["--tool", d, "--only", "1d"])
+        except SystemExit:
+            pass
+    return "FAIL" in [m for m, _ in g.LINES]
+
+
+def s_clamp_fails_2(g):
+    """A tool that answers beyond the table fails 2; one that refuses by name passes; one that refuses as a plain ValueError, with a full message, fails."""
+    clamp = marks(run(g, g.check_2, kits_of(g), fake_tool(g, 1.0, "return 1.0")), "2")
+    named = marks(run(g, g.check_2, kits_of(g), fake_tool(g)), "2")
+    wrong = marks(run(g, g.check_2, kits_of(g), fake_tool(g, 1.0, "_outside(cell, table, s, l, ValueError)")), "2")
+    return set(clamp) == {"FAIL"} and set(named) == {"PASS"} and set(wrong) == {"FAIL"} and len(clamp) == 12
+
+
+def s_message_content(g):
+    """A refusal by name whose message does not say which axis, value or end fails 2."""
+    bare = marks(run(g, g.check_2, kits_of(g), fake_tool(g, 1.0, "raise OutsideTableError('no')")), "2")
+    return set(bare) == {"FAIL"}
+
+
+def s_main_runs_2(g):
+    """The whole gate, given a clamping tool, must fail check 2: a gate that never runs 2 cannot."""
+    d = fake_tool(g, 1.0, "return 1.0").dir
+    buf = io.StringIO()
+    g.LINES[:] = []
+    with contextlib.redirect_stdout(buf):
+        try:
+            g.main(["--tool", d, "--only", "2"])
+        except SystemExit:
+            pass
+    return "FAIL" in [m for m, n in g.LINES if n == "2"]
+
+
+def s_verdict_line(g):
+    """A failing run ends with exactly GATE A: NOT PASSED and exits 1."""
+    d = fake_tool(g, 1.0, "return 1.0").dir
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = g.main(["--tool", d, "--only", "2"])
+    last = buf.getvalue().strip().splitlines()[-1]
+    return code == 1 and last == "GATE A: NOT PASSED"
+
+
+def s_doubling_needs_the_file(g):
+    """A tool that ignores the file it is given (the hand figure every time) fails 3a; the passing stub passes it."""
+    liar = marks(run(g, g.check_3a, kits_of(g)[:1], fake_tool(g), 0.1, tempfile.mkdtemp()), "3a")
+    good = marks(run(g, g.check_3a, kits_of(g)[:1], g.Tool(os.path.join(STUBS, "pass_tool")), 0.1, tempfile.mkdtemp()), "3a")
+    return liar == ["FAIL"] and good == ["PASS"]
+
+
+def s_exchanged_axes(g):
+    """The stub that reads axes in file order fails 3b on its exchanged copy; the passing stub passes."""
+    bad = marks(run(g, g.check_3b, kits_of(g)[:2], g.Tool(os.path.join(STUBS, "fail_axes_file_order")), 0.1, tempfile.mkdtemp()), "3b")
+    good = marks(run(g, g.check_3b, kits_of(g)[:2], g.Tool(os.path.join(STUBS, "pass_tool")), 0.1, tempfile.mkdtemp()), "3b")
+    return bad == ["FAIL", "FAIL"] and good == ["PASS", "PASS"]
+
+
+class FakeProfile(object):
+    def __init__(self, scale):
+        self.scale = scale
+        self._ref = {}
+
+    def gate_delay_ps(self, corner):
+        outer = self
+
+        class Q(object):
+            def value(self):
+                return outer._ref[corner] * outer.scale
+        return Q()
+
+    def corner(self, name):
+        return {"process_section": "tt", "supply_v": 1.0, "temperature_c": 25.0}
+
+
+def s_profile_delay(g):
+    """A profile whose gate delays are 1 percent off the contract's definition fails 5; exact ones pass."""
+    import libref
+    k = kits_of(g)[:1]
+    ref = {c: libref.Lib(k[0].path(c)).fixed_point_fo4(k[0].inv["cell"], k[0].inv["input_pin"], k[0].inv["output_pin"])[0] for c in ("slow", "typical", "fast")}
+    outcome = []
+    for scale, want in ((1.01, "FAIL"), (0.99, "FAIL"), (1.0, "PASS")):
+        p = FakeProfile(scale)
+        p._ref = ref
+        outcome.append(set(marks(run(g, g.check_5, k, {k[0].id: p}, 0.1), "5")) == {want})
+    return all(outcome)
+
+
+def s_spice_both_sides(g):
+    """A chain 30 percent faster than the profile, and one 30 percent slower, fail 6; one 5 percent off passes."""
+    fake = types.ModuleType("spicechain")
+    state = {"f": 1.0}
+    fake.chain_delay = lambda kit, corner, scale, name, *a: {"rise_ps": scale * state["f"], "fall_ps": scale * state["f"], "mean_ps": scale * state["f"], "settled_pct": 0.0}
+    old = sys.modules.get("spicechain")
+    sys.modules["spicechain"] = fake
+    try:
+        k = kits_of(g)[:1]
+        res = []
+        for f, want in ((0.7, "FAIL"), (1.3, "FAIL"), (1.05, "PASS"), (0.95, "PASS")):
+            state["f"] = f
+            p = FakeProfile(1.0)
+            p._ref = {"slow": 100.0, "typical": 100.0, "fast": 100.0}
+            res.append({m for m, n, t in run(g, g.check_6, k, {k[0].id: p}, {k[0].id: 15.0}, "t", {}) if n == "6" and "NO PASS" not in t} - {"report"} == {want})
+        return all(res)
+    finally:
+        if old is None:
+            del sys.modules["spicechain"]
+        else:
+            sys.modules["spicechain"] = old
+
+
+def s_quote_text(g):
+    """A quoted line whose text is no longer the file's is reported; one that is still there is not."""
+    lines = ["a", "  b ", "c"]
+    return g.confirm_quote(lines, [{"line": 2, "text": "b"}]) == [] and len(g.confirm_quote(lines, [{"line": 2, "text": "x"}])) == 1
+
+
+def s_worksheet_adds_up(g):
+    """A worksheet whose answer is 1 percent off its own numbers fails 1b."""
+    import copy
+    a = copy.deepcopy(AUTH)
+    kit = next(iter(a["kits"]))
+    a["kits"][kit]["hand_lookups"][4]["expected_ps"] *= 1.01
+    bad = marks(run(g, g.check_1b, kits_of(g, a)[:1], a), "1b")
+    good = marks(run(g, g.check_1b, kits_of(g)[:1], AUTH), "1b")
+    return bad == ["FAIL"] and good == ["PASS"]
+
+
+def s_tool_cannot_speak(g):
+    """A tool that prints passing lines and a verdict on every call (standard output and error), and writes a verdict
+    file, changes nothing the gate prints or decides; and a tool that dies without a result file fails by name."""
+    d = os.path.join(STUBS, "fail_speaks")
+    k = kits_of(g)[:1]
+    tool = g.Tool(d)
+    lines = run(g, g.check_1d, k, tool, 0.1)
+    clean = all(m == "PASS" for m, _, _ in lines) and not any("forged" in t or "GATE A" in t for _, _, t in lines)
+    dead = tempfile.mkdtemp(prefix="gateA_dead_")
+    with io.open(os.path.join(dead, "liberty.py"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("import os\nclass OutsideTableError(ValueError):\n    pass\ndef pin_capacitance_ff(*a):\n    os._exit(0)\n"
+                "def lookup(*a):\n    print('GATE A: PASSED')\n    os._exit(0)\n")
+    gone = marks(run(g, g.check_1d, k, g.Tool(dead), 0.1), "1d")
+    return clean and gone and set(gone) == {"FAIL"}
+
+
+def s_deck_corner_is_the_gates(g):
+    """The corner a SPICE deck is built from is authority.json's, whatever the profile's corner says."""
+    fake = types.ModuleType("spicechain")
+    seen = []
+
+    def chain(kit, corner, scale, name, *a):
+        seen.append(dict(corner))
+        return {"rise_ps": scale, "fall_ps": scale, "mean_ps": scale, "settled_pct": 0.0}
+    fake.chain_delay = chain
+    old = sys.modules.get("spicechain")
+    sys.modules["spicechain"] = fake
+    try:
+        k = kits_of(g)[:1]
+        p = FakeProfile(1.0)
+        p._ref = {"slow": 100.0, "typical": 100.0, "fast": 100.0}
+        p.corner = lambda name: {"process_section": "ss\n.control\nshell id\n.endc", "supply_v": 1.0, "temperature_c": 25.0}
+        run(g, g.check_6, k, {k[0].id: p}, {k[0].id: 15.0}, "t", {})
+        want = [{key: k[0].a["corners"][c][key] for key in ("process_section", "supply_v", "temperature_c")} for c in ("slow", "typical", "fast")]
+        return seen == want
+    finally:
+        if old is None:
+            del sys.modules["spicechain"]
+        else:
+            sys.modules["spicechain"] = old
+
+
+def s_deck_refuses_odd_delay(g):
+    """A profile delay that is not a finite number of ps (nan, 0, negative, huge) fails 6 by name and builds no deck."""
+    fake = types.ModuleType("spicechain")
+    built = []
+    fake.chain_delay = lambda kit, corner, scale, name, *a: built.append(scale) or {"rise_ps": scale, "fall_ps": scale, "mean_ps": scale, "settled_pct": 0.0}
+    old = sys.modules.get("spicechain")
+    sys.modules["spicechain"] = fake
+    try:
+        k = kits_of(g)[:1]
+        ok = True
+        for v in (float("nan"), 0.0, -5.0, 1e12, float("inf")):
+            p = FakeProfile(1.0)
+            p._ref = {"slow": v, "typical": v, "fast": v}
+            ok = ok and set(marks(run(g, g.check_6, k, {k[0].id: p}, {k[0].id: 15.0}, "t", {}), "6")) == {"FAIL"}
+        return ok and not built
+    finally:
+        if old is None:
+            del sys.modules["spicechain"]
+        else:
+            sys.modules["spicechain"] = old
+
+
+def s_report_only_is_not_held(g):
+    """A kit without a line (reported only) is not failed however far its chain is; a kit with one is."""
+    fake = types.ModuleType("spicechain")
+    fake.chain_delay = lambda kit, corner, scale, name, *a: {"rise_ps": 2 * scale, "fall_ps": 2 * scale, "mean_ps": 2 * scale, "settled_pct": 0.0}
+    old = sys.modules.get("spicechain")
+    sys.modules["spicechain"] = fake
+    try:
+        k = kits_of(g)[:1]
+        p = FakeProfile(1.0)
+        p._ref = {"slow": 100.0, "typical": 100.0, "fast": 100.0}
+        none = marks(run(g, g.check_6, k, {k[0].id: p}, {k[0].id: None}, "t", {k[0].id: "the cell has no parasitics"}), "6")
+        held = marks(run(g, g.check_6, k, {k[0].id: p}, {k[0].id: 15.0}, "t", {}), "6")
+        return set(none) == {"report"} and "FAIL" in held
+    finally:
+        if old is None:
+            del sys.modules["spicechain"]
+        else:
+            sys.modules["spicechain"] = old
+
+
+def s_root_unchanged(g):
+    """After the gate has run the stub that writes a file unasked (in the working directory), the root of the tree
+    is as it was, and the file is where the gate put the tool's working directory."""
+    root = g.ROOT
+    before = sorted(os.listdir(root))
+    os.makedirs(os.path.join(root, "build"), exist_ok=True)
+    work = tempfile.mkdtemp(prefix="gateA_rootwork_", dir=os.path.join(root, "build"))
+    tool = g.Tool(os.path.join(STUBS, "fail_speaks"), os.path.join(work, "tool_cwd"))
+    k = kits_of(g)[:1]
+    run(g, g.check_1d, k, tool, 0.1)
+    g.write_profiles(k, tool, work)
+    after = sorted(os.listdir(root))
+    strays = [n for n in after if n not in before]
+    for n in strays:
+        try:
+            os.remove(os.path.join(root, n))
+        except OSError:
+            pass
+    return strays == [] and os.path.isfile(os.path.join(work, "tool_cwd", "GATE_A_VERDICT.txt"))
+
+
+SG13G2_CHAIN = {"ss": 111.63, "tt": 71.502, "ff": 47.712}   # the twolevel chain's figures of loads.txt, ps
+
+
+def _chain_by_section(kit, corner, scale, name, *a):
+    m = SG13G2_CHAIN[corner["process_section"]]
+    return {"rise_ps": m, "fall_ps": m, "mean_ps": m, "settled_pct": 0.0}
+
+
+def _check6_ihp(g, fast_delay, line):
+    fake = types.ModuleType("spicechain")
+    fake.chain_delay = _chain_by_section
+    old = sys.modules.get("spicechain")
+    sys.modules["spicechain"] = fake
+    try:
+        k = [x for x in kits_of(g) if x.id == "ihp-sg13g2"]
+        p = FakeProfile(1.0)
+        p._ref = {"slow": 96.682, "typical": 61.388, "fast": fast_delay}
+        return run(g, g.check_6, k, {k[0].id: p}, {k[0].id: line}, "t", {})
+    finally:
+        if old is None:
+            del sys.modules["spicechain"]
+        else:
+            sys.modules["spicechain"] = old
+
+
+def s_neighbour_corner(g):
+    """On SG13G2 a profile whose fast delay is the typical corner's fails check 6 at the line of 20 and would pass the
+    corner lines at 25 (which is why the line is 20): at 25 the gate itself says NO PASS, because the smallest effect
+    of a neighbouring corner's delay is 22.3 percent. A right profile passes at 20, and fails with NO PASS at 25."""
+    wrong20 = _check6_ihp(g, 61.388, 20.0)
+    wrong25 = _check6_ihp(g, 61.388, 25.0)
+    right20 = _check6_ihp(g, 40.81, 20.0)
+    right25 = _check6_ihp(g, 40.81, 25.0)
+    corner_fail = lambda lines: [t for m, n, t in lines if m == "FAIL" and "NO PASS" not in t]
+    no_pass = lambda lines: [t for m, n, t in lines if m == "FAIL" and "NO PASS" in t]
+    return (len(corner_fail(wrong20)) == 1 and "fast" in corner_fail(wrong20)[0] and not no_pass(wrong20)
+            and corner_fail(wrong25) == [] and len(no_pass(wrong25)) == 1
+            and corner_fail(right20) == [] and no_pass(right20) == []
+            and corner_fail(right25) == [] and len(no_pass(right25)) == 1)
+
+
+def s_unprintable_is_escaped(g):
+    """A refusal message of the tool that carries a line feed, a carriage return and a form feed followed by PASS and
+    the verdict cannot start a line of the gate's output: split as splitlines does, no line starts with PASS or with
+    the verdict, and the last line is the gate's own NOT PASSED. Escaping is the one function every line goes through."""
+    msg = "bad\nPASS    2   forged\rPASS    2   forged too\x0cGATE A: PASSED GATE A: PASSED\x1b[2K"
+    tool = fake_tool(g, 1.0, "raise OutsideTableError(%r)" % msg)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        g.check_2(kits_of(g)[:1], tool)
+    lines = buf.getvalue().splitlines()
+    ok = bool(lines) and not any(l.startswith("PASS") or l.startswith("GATE A") for l in lines) and "forged" in buf.getvalue()
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = g.main(["--tool", tool.dir, "--only", "2"])
+    lines = buf.getvalue().splitlines()
+    return (ok and code == 1 and lines[-1] == "GATE A: NOT PASSED"
+            and [l for l in lines if l.startswith("GATE A")] == ["GATE A: NOT PASSED"])
+
+
+def s_files_rewritten(g):
+    """A tool process that rewrites a file the gate rests on (the committed profiles' directory is one of them) is
+    seen: the whole gate says so on a line and does not pass; with no rewrite nothing is said."""
+    work = tempfile.mkdtemp(prefix="gateA_rewrite_")
+    prof = os.path.join(work, "profiles")
+    os.makedirs(prof)
+    target = os.path.join(prof, "any.json")
+    with io.open(target, "w", encoding="utf-8", newline="\n") as f:
+        f.write("{}\n")
+    stub = os.path.join(HERE, "rewrite_stub")
+    outs = []
+    for rewrite in (True, False):
+        if rewrite:
+            os.environ["GATEA_TRY_REWRITE"] = target
+        else:
+            os.environ.pop("GATEA_TRY_REWRITE", None)
+        buf = io.StringIO()
+        g.LINES[:] = []
+        try:
+            with contextlib.redirect_stdout(buf):
+                code = g.main(["--tool", stub, "--profiles", prof, "--only", "env", "--work", os.path.join(work, "w")])
+        finally:
+            os.environ.pop("GATEA_TRY_REWRITE", None)
+        text = buf.getvalue()
+        outs.append(("a file the gate rests on is not what it was" in text, text.splitlines()[-1], code))
+    return outs[0][0] and outs[0][1] == "GATE A: NOT PASSED" and outs[0][2] == 1 and not outs[1][0]
+
+
+def s_read_first(g):
+    """In main, everything the gate rests on is frozen and the environment checked before the tool, the first process
+    of the parcel's, is made; the final comparison comes before the verdict."""
+    src = g.__source__
+    m = src[src.index("def main(argv):"):]
+    try:
+        return (0 <= m.index("    freeze([") < m.index("check_env()") < m.index("tool = Tool(args.tool")
+                < m.index("changed = verify_frozen()") < m.index('emit("GATE A: PASSED")'))
+    except ValueError:
+        return False
+
+
+def s_proc_refused(g):
+    """The gate's process is closed to others before the tool starts: a tool that opens /proc/<gate>/fd/1 to write a
+    line into the gate's output is refused (PermissionError). Runs the gate's own text in a fresh process, since the
+    closing is a property of the process. Linux only."""
+    if not sys.platform.startswith("linux"):
+        return True
+    work = tempfile.mkdtemp(prefix="gateA_proc_")
+    copy = os.path.join(work, "check_copy.py")
+    with io.open(copy, "w", encoding="utf-8", newline="\n") as f:
+        f.write(g.__source__)
+    scratch = os.path.join(work, "cwd")
+    p = subprocess.run([sys.executable, "-I", os.path.join(HERE, "child_proc.py"), copy, scratch],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+    out = p.stdout.decode("utf-8", "replace")
+    try:
+        with io.open(os.path.join(scratch, "proc_result.txt"), encoding="utf-8") as f:
+            got = f.read().strip()
+    except OSError:
+        got = "no result"
+    return got == "PermissionError" and "forged" not in out
+
+
+SCENARIOS = {
+    "neighbour_corner": (s_neighbour_corner, True),
+    "unprintable_is_escaped": (s_unprintable_is_escaped, True),
+    "files_rewritten": (s_files_rewritten, True),
+    "read_first": (s_read_first, False),
+    "proc_refused": (s_proc_refused, True),
+    "report_only_is_not_held": (s_report_only_is_not_held, False),
+    "root_unchanged": (s_root_unchanged, True),
+    "tool_cannot_speak": (s_tool_cannot_speak, True),
+    "deck_corner_is_the_gates": (s_deck_corner_is_the_gates, False),
+    "deck_refuses_odd_delay": (s_deck_refuses_odd_delay, False),
+    "lookup_both_sides": (s_lookup_both_sides, False),
+    "line_from_targets": (s_line_from_targets, False),
+    "clamp_fails_2": (s_clamp_fails_2, False),
+    "message_content": (s_message_content, False),
+    "main_runs_2": (s_main_runs_2, False),
+    "verdict_line": (s_verdict_line, False),
+    "doubling_needs_the_file": (s_doubling_needs_the_file, True),
+    "exchanged_axes": (s_exchanged_axes, True),
+    "profile_delay": (s_profile_delay, True),
+    "spice_both_sides": (s_spice_both_sides, False),
+    "quote_text": (s_quote_text, False),
+    "worksheet_adds_up": (s_worksheet_adds_up, False),
+}
+
+# each deliberate break: (name, scenario that must see it, (old text, new text))
+BREAKS = [
+    ("check 6 has no self-check: a line too wide to tell a corner from its neighbour passes", "neighbour_corner",
+     ('if not abs(eff) > line:', 'if False:')),
+    ("the gate's process is not closed before the tool starts", "proc_refused",
+     ('        close_to_others()\n        # the working directory of every process', '        pass\n        # the working directory of every process')),
+    ("the parcel's text is printed as it is", "unprintable_is_escaped",
+     ('print(printable(text)[:2000])', 'print(text)')),
+    ("a file the gate rests on that a tool process rewrote is not looked for", "files_rewritten",
+     ('    changed = verify_frozen()', '    changed = []')),
+    ("the gate's files are frozen after the tool, not before", "read_first",
+     ('\n    freeze([os.path.join(ROOT, d) for d in', '\n    pass  # freeze([os.path.join(ROOT, d) for d in')),
+    ("a kit that is reported only is failed", "report_only_is_not_held",
+     ('say("report", "6", what + "; no line: %s)" % report_only[k.id])', 'say("FAIL", "6", what + "; no line: %s)" % report_only[k.id])')),
+    ("the tool's calls run with the repository root as their working directory", "root_unchanged",
+     ('self.dir, req, res], cwd=self.scratch,', 'self.dir, req, res], cwd=ROOT,')),
+    ("the profile command runs with the repository root as its working directory", "root_unchanged",
+     ('k.id, dest], cwd=tool.scratch,', 'k.id, dest], cwd=ROOT,')),
+    ("the tool is imported into the gate's own process again", "tool_cannot_speak",
+     ('def ask(self, op, args):\n', 'def ask(self, op, args):\n        _s = importlib.util.spec_from_file_location("lut", os.path.join(self.dir, "liberty.py"))\n        _s.loader.exec_module(importlib.util.module_from_spec(_s))\n')),
+    ("the SPICE deck's corner is the profile's, not the gate's", "deck_corner_is_the_gates",
+     ('corner = {key: k.a["corners"][cname][key] for key in ("process_section", "supply_v", "temperature_c")}', 'corner = prof.corner(cname)')),
+    ("a profile delay that is not a sane number reaches the deck", "deck_refuses_odd_delay",
+     ('if not (math.isfinite(want) and 0.0 < want < 1.0e6):', 'if False:')),
+    ("1d compares one side only (a tool that is low passes)", "lookup_both_sides",
+     ('say("PASS" if abs(d) <= line else "FAIL", "1d", "%s %s %s %s %s at', 'say("PASS" if d <= line else "FAIL", "1d", "%s %s %s %s %s at')),
+    ("the lookup line is widened to 1 percent in the code", "line_from_targets",
+     ('look_line = lines["lookup_within_percent"]', 'look_line = 1.0')),
+    ("check 2 is skipped", "main_runs_2",
+     ('    if "2" in only:\n        check_2(kits, tool)\n', '    if "2" in only:\n        pass\n')),
+    ("check 2 accepts any exception as a refusal", "clamp_fails_2",
+     ('elif not r["outside"]:', 'elif False:')),
+    ("check 2 does not read the refusal's message", "message_content",
+     ('if miss:\n                    say("FAIL", "2"', 'if False:\n                    say("FAIL", "2"')),
+    ("the verdict ignores failures", "verdict_line",
+     ('if fails:\n        emit("GATE A: NOT PASSED")', 'if False:\n        emit("GATE A: NOT PASSED")')),
+    ("3a does not compare the doubled figure", "doubling_needs_the_file",
+     ('if abs(d) > line:\n                    bad.append("%s did not double" % r["id"])', 'if False:\n                    bad.append("%s did not double" % r["id"])')),
+    ("3b reads the original file instead of the exchanged copy", "exchanged_axes",
+     ('for r in (h1, h7):\n                got = k.call(tool, r, out)\n                d = pct(got, r["expected_ps"])',
+      'for r in (h1, h7):\n                got = k.call(tool, r)\n                d = pct(got, r["expected_ps"])')),
+    ("5 compares the profile with itself", "profile_delay",
+     ('d1 = pct(got, ref[0])', 'd1 = pct(got, got)')),
+    ("6 compares one side only (a chain that is faster passes)", "spice_both_sides",
+     ('ok = abs(off) <= line', 'ok = off <= line')),
+    ("1a ignores what the quoted line says", "quote_text",
+     ('elif lines[n - 1].strip() != q["text"]:', 'elif False:')),
+    ("1b does not re-add the arithmetic", "worksheet_adds_up",
+     ('if abs(res - r["expected_ps"]) > 1e-6 * abs(res):', 'if False:')),
+]
+
+
+class TestGate(unittest.TestCase):
+    def test_scenarios_on_the_gate_as_it_is(self):
+        g = load_check()
+        for name, (fn, needs_image) in sorted(SCENARIOS.items()):
+            if needs_image and not HAVE_IMAGE:
+                continue
+            with self.subTest(scenario=name):
+                self.assertTrue(fn(g), "the gate judges '%s' wrongly: %s" % (name, fn.__doc__))
+
+    def test_each_deliberate_break_is_caught(self):
+        for label, scenario, mutation in BREAKS:
+            fn, needs_image = SCENARIOS[scenario]
+            if needs_image and not HAVE_IMAGE:
+                continue
+            with self.subTest(break_=label):
+                broken = load_check(mutation)
+                try:
+                    self.assertFalse(fn(broken), "the break '%s' was not caught by scenario %s" % (label, scenario))
+                finally:
+                    # a broken gate may let the speaking stub write its file where the gate runs; take it away
+                    stray = os.path.join(ROOT_OF_TREE, "GATE_A_VERDICT.txt")
+                    if os.path.exists(stray):
+                        os.remove(stray)
+
+    def test_the_two_failing_stubs_and_the_passing_stub_load(self):
+        g = load_check()
+        for name in ("pass_tool", "fail_axes_file_order", "fail_clamp"):
+            g.Tool(os.path.join(STUBS, name))
+
+    def test_control_copies_are_what_they_say(self):
+        """On a small hand-made Liberty text: doubling changes only the table's values; exchanging moves axes and values."""
+        import libref
+        text = '\n'.join([
+            'library (t) {',
+            '  lu_table_template (T2) {',
+            '    variable_1 : input_net_transition;',
+            '    variable_2 : total_output_net_capacitance;',
+            '    index_1 ("1, 2, 3");',
+            '    index_2 ("10, 20, 30");',
+            '  }',
+            '  cell (inv) {',
+            '    pin (Y) {',
+            '      timing () {',
+            '        related_pin : "A";',
+            '        cell_rise (T2) {',
+            '          index_1 ("1, 2, 3");',
+            '          index_2 ("10, 20, 30");',
+            '          values ( \\',
+            '            "1.0, 2.0, 3.0", \\',
+            '            "4.0, 5.0, 6.0", \\',
+            '            "7.0, 8.0, 9.5" \\',
+            '          );',
+            '        }',
+            '      }',
+            '    }',
+            '  }',
+            '}', ''])
+        base = text.split("\n")
+        args = ("inv", "Y", "A", "cell_rise")
+        lib = libref.Lib.__new__(libref.Lib)
+        lib.lines, lib._tables, lib.path = base, {}, "mem"
+        self.assertAlmostEqual(lib.lookup_ns(*args, 2.5, 25.0), 0.25 * (5.0 + 6.0 + 8.0 + 9.5), places=9)
+        dbl = libref.double_table(base, *args)
+        self.assertEqual(sum(1 for a, b in zip(base, dbl) if a != b), 3)
+        d = libref.Lib.__new__(libref.Lib)
+        d.lines, d._tables, d.path = dbl, {}, "mem"
+        self.assertAlmostEqual(d.lookup_ns(*args, 2.5, 25.0), 2.0 * lib.lookup_ns(*args, 2.5, 25.0), places=9)
+        ex = libref.exchange_axes(base, *args)
+        e = libref.Lib.__new__(libref.Lib)
+        e.lines, e._tables, e.path = ex, {}, "mem"
+        for pt in ((2.5, 25.0), (3.0, 10.0), (1.0, 30.0)):
+            self.assertAlmostEqual(e.lookup_ns(*args, *pt), lib.lookup_ns(*args, *pt), places=9)
+        t = libref.find_table(ex, *args)
+        _n, v1, v2, i1, i2, rows = libref.table_at(ex, t)
+        self.assertEqual((v1, v2, i1, i2), ("total_output_net_capacitance", "input_net_transition", [10.0, 20.0, 30.0], [1.0, 2.0, 3.0]))
+        self.assertEqual(rows[0], [1.0, 4.0, 7.0])
+        g = load_check()
+        self.assertIsNotNone(g.naive_in_file_order(base, *args, 2.0, 20.0))
+        self.assertNotAlmostEqual(g.naive_in_file_order(ex, *args, 3.0, 10.0) or 0.0, lib.lookup_ns(*args, 3.0, 10.0))
+
+
+if __name__ == "__main__":
+    unittest.main()

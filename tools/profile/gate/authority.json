@@ -1,0 +1,2483 @@
+{
+ "about": "What parcel A's gate holds the tool to: the lead's hand worksheet, the corners, the contract's stimulus choices. Every figure of the worksheet is worked from the raw text of the pinned timing file with a line scan and a calculator, independently of any Liberty parser and of check.py; each row says where in the file (a line number of the file as gunzipped, and the line's text) so that anyone can redo it with `zcat FILE | sed -n LINEp`. check.py confirms that every quoted line is still at its line number, re-adds the arithmetic from the quoted numbers, and then compares the parcel's tool with the result. Nothing here is a design figure of OpenPHY's.",
+ "standings": {
+  "hand_lookups": "computed (the lead's arithmetic on figures read from a pinned kit file; check.py confirms the quoted lines and re-adds the sums)",
+  "corners": "assumed (which of a kit's files is its slow, typical and fast corner is the lead's choice; the supply and temperature of each are read from the file's own header, which check.py confirms)",
+  "t6": "computed (T6's arithmetic on the Liberty tables, no file hashes recorded; V6 recomputed the typical ones: research/FINDINGS.md 4.1). Printed beside the tool's, never a pass line",
+  "stimulus": "assumed (the lead's choices of the points at which a lookup is refused)"
+ },
+ "units": {
+  "time": "the files use time_unit 1ns and capacitive_load_unit 1 pf in every file the gate reads (header lines quoted per corner); the tool's call is in ps and fF",
+  "slew_thresholds": "the slews in a table are in that file's own convention (Liberty slew thresholds 20/80 in IHP and sky130; 30/70 with slew_derate_from_library 0.5 in gf180mcu); the profile delay uses a table's slews only to look up the same file's other tables, so no conversion is needed"
+ },
+ "contract_delay": "gate_delay_ps of corner c = the mean of cell_rise(s_f, L) and cell_fall(s_r, L) of the reference inverter in the corner's own file, where L = 4 x the capacitance of the inverter's input pin in that file, and (s_r, s_f) solve s_r = rise_transition(s_f, L), s_f = fall_transition(s_r, L) (the steady slews of a chain of the cell, each stage loaded by four inputs). Times in ps.",
+ "kits": {
+  "ihp-sg13g2": {
+   "library": "sg13g2_stdcell",
+   "reference_inverter": {
+    "cell": "sg13g2_inv_1",
+    "input_pin": "A",
+    "output_pin": "Y"
+   },
+   "second_cell": {
+    "cell": "sg13g2_nand2_1",
+    "input_pins": [
+     "A",
+     "B"
+    ],
+    "output_pin": "Y"
+   },
+   "why_these_corners": "IHP's own slow file is 1.08 V at 125 C (FINDINGS 4.1); its fast file 1.32 V at -40 C; the kit's section names are in sim/kits.py",
+   "corners": {
+    "slow": {
+     "file": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_slow_1p08V_125C.lib.gz",
+     "sha256": "643a610e8fbac45d1cfe89a48d8ba313dd08843ee4c6ff9a2fcb0217fe597fb1",
+     "process_section": "ss",
+     "supply_v": 1.08,
+     "temperature_c": 125.0,
+     "header_quote": [
+      {
+       "line": 28,
+       "text": "time_unit : \"1ns\";"
+      },
+      {
+       "line": 24,
+       "text": "capacitive_load_unit (1,pf);"
+      },
+      {
+       "line": 47,
+       "text": "nom_temperature : 125;"
+      },
+      {
+       "line": 48,
+       "text": "nom_voltage : 1.08;"
+      }
+     ]
+    },
+    "typical": {
+     "file": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib.gz",
+     "sha256": "bdb71ee9baa4b5290c9a45214154546793755147708795aecff7c0a5d151e24b",
+     "process_section": "tt",
+     "supply_v": 1.2,
+     "temperature_c": 25.0,
+     "header_quote": [
+      {
+       "line": 28,
+       "text": "time_unit : \"1ns\";"
+      },
+      {
+       "line": 24,
+       "text": "capacitive_load_unit (1,pf);"
+      },
+      {
+       "line": 47,
+       "text": "nom_temperature : 25;"
+      },
+      {
+       "line": 48,
+       "text": "nom_voltage : 1.2;"
+      }
+     ]
+    },
+    "fast": {
+     "file": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_fast_1p32V_m40C.lib.gz",
+     "sha256": "da0e859e11d8664115ea1cb9432b48b4ed9368b9cc49244ee0b4b8ecc87b4439",
+     "process_section": "ff",
+     "supply_v": 1.32,
+     "temperature_c": -40.0,
+     "header_quote": [
+      {
+       "line": 28,
+       "text": "time_unit : \"1ns\";"
+      },
+      {
+       "line": 24,
+       "text": "capacitive_load_unit (1,pf);"
+      },
+      {
+       "line": 47,
+       "text": "nom_temperature : -40;"
+      },
+      {
+       "line": 48,
+       "text": "nom_voltage : 1.32;"
+      }
+     ]
+    }
+   },
+   "hand_lookups": [
+    {
+     "id": "H1",
+     "corner": "slow",
+     "what": "the reference inverter's rising output, driven by the falling slew of the chain's fixed point, at 4 input capacitances",
+     "cell": "sg13g2_inv_1",
+     "output_pin": "Y",
+     "related_pin": "A",
+     "table": "cell_rise",
+     "input_transition_ps": 73.6925,
+     "load_ff": 10.8104,
+     "expected_ps": 96.446362722,
+     "hand": {
+      "x_ns": 0.0736925,
+      "y_pf": 0.0108104,
+      "row_a": 0,
+      "row_a1": 1,
+      "col_b": 0,
+      "col_b1": 1,
+      "x0": 0.0186,
+      "x1": 0.0966,
+      "y0": 0.001,
+      "y1": 0.0234,
+      "f00": 0.028213,
+      "f01": 0.128115,
+      "f10": 0.05553,
+      "f11": 0.172195,
+      "t": 0.7063141025641024,
+      "u": 0.43796428571428575,
+      "result_ns": 0.09644636272201579,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.0186 ns [entry 0] and 0.0966 ns [entry 1]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.001 pF [entry 0] and 0.0234 pF [entry 1]",
+       "t = (0.0736925 - 0.0186) / (0.0966 - 0.0186) = 0.7063141025641024",
+       "u = (0.0108104 - 0.001) / (0.0234 - 0.001) = 0.43796428571428575",
+       "along the load axis at slew 0.0186: 0.028213 + u (0.128115 - 0.028213) = 0.07196650807142857",
+       "along the load axis at slew 0.0966: 0.05553 + u (0.172195 - 0.05553) = 0.10662510339285715",
+       "between them: 0.07196650807142857 + t (0.10662510339285715 - 0.07196650807142857) = 0.09644636272201579 ns",
+       "in ps: 0.09644636272201579 ns x 1000 = 96.446362722 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 16393,
+       "text": "cell (sg13g2_inv_1) {"
+      },
+      {
+       "line": 16405,
+       "text": "pin (Y) {"
+      },
+      {
+       "line": 16411,
+       "text": "related_pin : \"A\";"
+      },
+      {
+       "line": 16414,
+       "text": "cell_rise (TIMING_DELAY_7x7ds1) {"
+      },
+      {
+       "line": 197,
+       "text": "lu_table_template (TIMING_DELAY_7x7ds1) {"
+      },
+      {
+       "line": 198,
+       "text": "variable_1 : input_net_transition;"
+      },
+      {
+       "line": 199,
+       "text": "variable_2 : total_output_net_capacitance;"
+      },
+      {
+       "line": 16415,
+       "text": "index_1 (\"0.0186, 0.0966, 0.174, 0.3294, 0.6408, 1.263, 2.5074\");"
+      },
+      {
+       "line": 16416,
+       "text": "index_2 (\"0.001, 0.0234, 0.039, 0.0648, 0.108, 0.18, 0.3\");"
+      },
+      {
+       "line": 16418,
+       "text": "\"0.028213, 0.128115, 0.195683, 0.307302, 0.494095, 0.805709, 1.32469\", \\",
+       "row": 0
+      },
+      {
+       "line": 16419,
+       "text": "\"0.05553, 0.172195, 0.239914, 0.351659, 0.538727, 0.850339, 1.36958\", \\",
+       "row": 1
+      }
+     ]
+    },
+    {
+     "id": "H2",
+     "corner": "slow",
+     "what": "the reference inverter's falling output, driven by the rising slew of the fixed point, at 4 input capacitances",
+     "cell": "sg13g2_inv_1",
+     "output_pin": "Y",
+     "related_pin": "A",
+     "table": "cell_fall",
+     "input_transition_ps": 86.2516,
+     "load_ff": 10.8104,
+     "expected_ps": 96.917044,
+     "hand": {
+      "x_ns": 0.0862516,
+      "y_pf": 0.0108104,
+      "row_a": 0,
+      "row_a1": 1,
+      "col_b": 0,
+      "col_b1": 1,
+      "x0": 0.0186,
+      "x1": 0.0966,
+      "y0": 0.001,
+      "y1": 0.0234,
+      "f00": 0.0276288,
+      "f01": 0.112744,
+      "f10": 0.0547406,
+      "f11": 0.162222,
+      "t": 0.8673282051282051,
+      "u": 0.43796428571428575,
+      "result_ns": 0.09691704400012224,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.0186 ns [entry 0] and 0.0966 ns [entry 1]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.001 pF [entry 0] and 0.0234 pF [entry 1]",
+       "t = (0.0862516 - 0.0186) / (0.0966 - 0.0186) = 0.8673282051282051",
+       "u = (0.0108104 - 0.001) / (0.0234 - 0.001) = 0.43796428571428575",
+       "along the load axis at slew 0.0186: 0.0276288 + u (0.112744 - 0.0276288) = 0.06490621777142858",
+       "along the load axis at slew 0.0966: 0.0547406 + u (0.162222 - 0.0547406) = 0.10181361457857144",
+       "between them: 0.06490621777142858 + t (0.10181361457857144 - 0.06490621777142858) = 0.09691704400012224 ns",
+       "in ps: 0.09691704400012224 ns x 1000 = 96.917044 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 16393,
+       "text": "cell (sg13g2_inv_1) {"
+      },
+      {
+       "line": 16405,
+       "text": "pin (Y) {"
+      },
+      {
+       "line": 16411,
+       "text": "related_pin : \"A\";"
+      },
+      {
+       "line": 16440,
+       "text": "cell_fall (TIMING_DELAY_7x7ds1) {"
+      },
+      {
+       "line": 197,
+       "text": "lu_table_template (TIMING_DELAY_7x7ds1) {"
+      },
+      {
+       "line": 198,
+       "text": "variable_1 : input_net_transition;"
+      },
+      {
+       "line": 199,
+       "text": "variable_2 : total_output_net_capacitance;"
+      },
+      {
+       "line": 16441,
+       "text": "index_1 (\"0.0186, 0.0966, 0.174, 0.3294, 0.6408, 1.263, 2.5074\");"
+      },
+      {
+       "line": 16442,
+       "text": "index_2 (\"0.001, 0.0234, 0.039, 0.0648, 0.108, 0.18, 0.3\");"
+      },
+      {
+       "line": 16444,
+       "text": "\"0.0276288, 0.112744, 0.170151, 0.265105, 0.424101, 0.689114, 1.13104\", \\",
+       "row": 0
+      },
+      {
+       "line": 16445,
+       "text": "\"0.0547406, 0.162222, 0.220427, 0.315368, 0.474401, 0.740087, 1.18117\", \\",
+       "row": 1
+      }
+     ]
+    },
+    {
+     "id": "H3",
+     "corner": "slow",
+     "what": "the output slew the rising output has: must come back as the rising slew of the fixed point",
+     "cell": "sg13g2_inv_1",
+     "output_pin": "Y",
+     "related_pin": "A",
+     "table": "rise_transition",
+     "input_transition_ps": 73.6925,
+     "load_ff": 10.8104,
+     "expected_ps": 86.251616087,
+     "hand": {
+      "x_ns": 0.0736925,
+      "y_pf": 0.0108104,
+      "row_a": 0,
+      "row_a1": 1,
+      "col_b": 0,
+      "col_b1": 1,
+      "x0": 0.0186,
+      "x1": 0.0966,
+      "y0": 0.001,
+      "y1": 0.0234,
+      "f00": 0.0179093,
+      "f01": 0.15624,
+      "f10": 0.0350609,
+      "f11": 0.15931,
+      "t": 0.7063141025641024,
+      "u": 0.43796428571428575,
+      "result_ns": 0.08625161608684799,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.0186 ns [entry 0] and 0.0966 ns [entry 1]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.001 pF [entry 0] and 0.0234 pF [entry 1]",
+       "t = (0.0736925 - 0.0186) / (0.0966 - 0.0186) = 0.7063141025641024",
+       "u = (0.0108104 - 0.001) / (0.0234 - 0.001) = 0.43796428571428575",
+       "along the load axis at slew 0.0186: 0.0179093 + u (0.15624 - 0.0179093) = 0.07849320621785714",
+       "along the load axis at slew 0.0966: 0.0350609 + u (0.15931 - 0.0350609) = 0.08947756833214286",
+       "between them: 0.07849320621785714 + t (0.08947756833214286 - 0.07849320621785714) = 0.08625161608684799 ns",
+       "in ps: 0.08625161608684799 ns x 1000 = 86.251616087 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 16393,
+       "text": "cell (sg13g2_inv_1) {"
+      },
+      {
+       "line": 16405,
+       "text": "pin (Y) {"
+      },
+      {
+       "line": 16411,
+       "text": "related_pin : \"A\";"
+      },
+      {
+       "line": 16427,
+       "text": "rise_transition (TIMING_DELAY_7x7ds1) {"
+      },
+      {
+       "line": 197,
+       "text": "lu_table_template (TIMING_DELAY_7x7ds1) {"
+      },
+      {
+       "line": 198,
+       "text": "variable_1 : input_net_transition;"
+      },
+      {
+       "line": 199,
+       "text": "variable_2 : total_output_net_capacitance;"
+      },
+      {
+       "line": 16428,
+       "text": "index_1 (\"0.0186, 0.0966, 0.174, 0.3294, 0.6408, 1.263, 2.5074\");"
+      },
+      {
+       "line": 16429,
+       "text": "index_2 (\"0.001, 0.0234, 0.039, 0.0648, 0.108, 0.18, 0.3\");"
+      },
+      {
+       "line": 16431,
+       "text": "\"0.0179093, 0.15624, 0.252626, 0.412563, 0.680223, 1.12642, 1.87086\", \\",
+       "row": 0
+      },
+      {
+       "line": 16432,
+       "text": "\"0.0350609, 0.15931, 0.253108, 0.412564, 0.680473, 1.12643, 1.87087\", \\",
+       "row": 1
+      }
+     ]
+    },
+    {
+     "id": "H4",
+     "corner": "slow",
+     "what": "the output slew the falling output has: must come back as the falling slew of the fixed point",
+     "cell": "sg13g2_inv_1",
+     "output_pin": "Y",
+     "related_pin": "A",
+     "table": "fall_transition",
+     "input_transition_ps": 86.2516,
+     "load_ff": 10.8104,
+     "expected_ps": 73.692475755,
+     "hand": {
+      "x_ns": 0.0862516,
+      "y_pf": 0.0108104,
+      "row_a": 0,
+      "row_a1": 1,
+      "col_b": 0,
+      "col_b1": 1,
+      "x0": 0.0186,
+      "x1": 0.0966,
+      "y0": 0.001,
+      "y1": 0.0234,
+      "f00": 0.0148732,
+      "f01": 0.124282,
+      "f10": 0.0315549,
+      "f11": 0.131575,
+      "t": 0.8673282051282051,
+      "u": 0.43796428571428575,
+      "result_ns": 0.07369247575484893,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.0186 ns [entry 0] and 0.0966 ns [entry 1]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.001 pF [entry 0] and 0.0234 pF [entry 1]",
+       "t = (0.0862516 - 0.0186) / (0.0966 - 0.0186) = 0.8673282051282051",
+       "u = (0.0108104 - 0.001) / (0.0234 - 0.001) = 0.43796428571428575",
+       "along the load axis at slew 0.0186: 0.0148732 + u (0.124282 - 0.0148732) = 0.06279034694285715",
+       "along the load axis at slew 0.0966: 0.0315549 + u (0.131575 - 0.0315549) = 0.07536013165357143",
+       "between them: 0.06279034694285715 + t (0.07536013165357143 - 0.06279034694285715) = 0.07369247575484893 ns",
+       "in ps: 0.07369247575484893 ns x 1000 = 73.692475755 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 16393,
+       "text": "cell (sg13g2_inv_1) {"
+      },
+      {
+       "line": 16405,
+       "text": "pin (Y) {"
+      },
+      {
+       "line": 16411,
+       "text": "related_pin : \"A\";"
+      },
+      {
+       "line": 16453,
+       "text": "fall_transition (TIMING_DELAY_7x7ds1) {"
+      },
+      {
+       "line": 197,
+       "text": "lu_table_template (TIMING_DELAY_7x7ds1) {"
+      },
+      {
+       "line": 198,
+       "text": "variable_1 : input_net_transition;"
+      },
+      {
+       "line": 199,
+       "text": "variable_2 : total_output_net_capacitance;"
+      },
+      {
+       "line": 16454,
+       "text": "index_1 (\"0.0186, 0.0966, 0.174, 0.3294, 0.6408, 1.263, 2.5074\");"
+      },
+      {
+       "line": 16455,
+       "text": "index_2 (\"0.001, 0.0234, 0.039, 0.0648, 0.108, 0.18, 0.3\");"
+      },
+      {
+       "line": 16457,
+       "text": "\"0.0148732, 0.124282, 0.201627, 0.329185, 0.543054, 0.899549, 1.49336\", \\",
+       "row": 0
+      },
+      {
+       "line": 16458,
+       "text": "\"0.0315549, 0.131575, 0.204327, 0.329471, 0.544023, 0.900395, 1.49337\", \\",
+       "row": 1
+      }
+     ]
+    },
+    {
+     "id": "H5",
+     "corner": "slow",
+     "what": "another cell (two-input NAND), a point on the grid, a falling output",
+     "cell": "sg13g2_nand2_1",
+     "output_pin": "Y",
+     "related_pin": "A",
+     "table": "cell_fall",
+     "input_transition_ps": 174.0,
+     "load_ff": 64.8,
+     "expected_ps": 564.044,
+     "hand": {
+      "x_ns": 0.174,
+      "y_pf": 0.0648,
+      "row_a": 2,
+      "row_a1": 3,
+      "col_b": 3,
+      "col_b1": 4,
+      "x0": 0.174,
+      "x1": 0.3294,
+      "y0": 0.0648,
+      "y1": 0.108,
+      "f00": 0.564044,
+      "f01": 0.85646,
+      "f10": 0.650102,
+      "f11": 0.942495,
+      "t": 0.0,
+      "u": 0.0,
+      "result_ns": 0.564044,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.174 ns [entry 2] and 0.3294 ns [entry 3]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.0648 pF [entry 3] and 0.108 pF [entry 4]",
+       "the point is on the grid: t = 0, u = 0, and the answer is the table entry",
+       "row 2, column 3 of values",
+       "along the load axis at slew 0.174: 0.564044 + u (0.85646 - 0.564044) = 0.564044",
+       "along the load axis at slew 0.3294: 0.650102 + u (0.942495 - 0.650102) = 0.650102",
+       "between them: 0.564044 + t (0.650102 - 0.564044) = 0.564044 ns",
+       "in ps: 0.564044 ns x 1000 = 564.044 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 20010,
+       "text": "cell (sg13g2_nand2_1) {"
+      },
+      {
+       "line": 20030,
+       "text": "pin (Y) {"
+      },
+      {
+       "line": 20036,
+       "text": "related_pin : \"A\";"
+      },
+      {
+       "line": 20065,
+       "text": "cell_fall (TIMING_DELAY_7x7ds1) {"
+      },
+      {
+       "line": 197,
+       "text": "lu_table_template (TIMING_DELAY_7x7ds1) {"
+      },
+      {
+       "line": 198,
+       "text": "variable_1 : input_net_transition;"
+      },
+      {
+       "line": 199,
+       "text": "variable_2 : total_output_net_capacitance;"
+      },
+      {
+       "line": 20066,
+       "text": "index_1 (\"0.0186, 0.0966, 0.174, 0.3294, 0.6408, 1.263, 2.5074\");"
+      },
+      {
+       "line": 20067,
+       "text": "index_2 (\"0.001, 0.0234, 0.039, 0.0648, 0.108, 0.18, 0.3\");"
+      },
+      {
+       "line": 20071,
+       "text": "\"0.0925123, 0.281931, 0.389174, 0.564044, 0.85646, 1.34417, 2.15551\", \\",
+       "row": 2
+      },
+      {
+       "line": 20072,
+       "text": "\"0.121342, 0.354911, 0.471313, 0.650102, 0.942495, 1.42959, 2.24269\", \\",
+       "row": 3
+      }
+     ]
+    },
+    {
+     "id": "H6",
+     "corner": "slow",
+     "what": "another cell (two-input NAND), its second input, between grid points in both axes, a rising output",
+     "cell": "sg13g2_nand2_1",
+     "output_pin": "Y",
+     "related_pin": "B",
+     "table": "cell_rise",
+     "input_transition_ps": 250.0,
+     "load_ff": 50.0,
+     "expected_ps": 384.973484571,
+     "hand": {
+      "x_ns": 0.25,
+      "y_pf": 0.05,
+      "row_a": 2,
+      "row_a1": 3,
+      "col_b": 2,
+      "col_b1": 3,
+      "x0": 0.174,
+      "x1": 0.3294,
+      "y0": 0.039,
+      "y1": 0.0648,
+      "f00": 0.294798,
+      "f01": 0.406873,
+      "f10": 0.378569,
+      "f11": 0.497466,
+      "t": 0.48906048906048905,
+      "u": 0.42635658914728697,
+      "result_ns": 0.3849734845709497,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.174 ns [entry 2] and 0.3294 ns [entry 3]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.039 pF [entry 2] and 0.0648 pF [entry 3]",
+       "t = (0.25 - 0.174) / (0.3294 - 0.174) = 0.48906048906048905",
+       "u = (0.05 - 0.039) / (0.0648 - 0.039) = 0.42635658914728697",
+       "along the load axis at slew 0.174: 0.294798 + u (0.406873 - 0.294798) = 0.34258191472868216",
+       "along the load axis at slew 0.3294: 0.378569 + u (0.497466 - 0.378569) = 0.42926151937984497",
+       "between them: 0.34258191472868216 + t (0.42926151937984497 - 0.34258191472868216) = 0.3849734845709497 ns",
+       "in ps: 0.3849734845709497 ns x 1000 = 384.973484571 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 20010,
+       "text": "cell (sg13g2_nand2_1) {"
+      },
+      {
+       "line": 20030,
+       "text": "pin (Y) {"
+      },
+      {
+       "line": 20093,
+       "text": "related_pin : \"B\";"
+      },
+      {
+       "line": 20096,
+       "text": "cell_rise (TIMING_DELAY_7x7ds1) {"
+      },
+      {
+       "line": 197,
+       "text": "lu_table_template (TIMING_DELAY_7x7ds1) {"
+      },
+      {
+       "line": 198,
+       "text": "variable_1 : input_net_transition;"
+      },
+      {
+       "line": 199,
+       "text": "variable_2 : total_output_net_capacitance;"
+      },
+      {
+       "line": 20097,
+       "text": "index_1 (\"0.0186, 0.0966, 0.174, 0.3294, 0.6408, 1.263, 2.5074\");"
+      },
+      {
+       "line": 20098,
+       "text": "index_2 (\"0.001, 0.0234, 0.039, 0.0648, 0.108, 0.18, 0.3\");"
+      },
+      {
+       "line": 20102,
+       "text": "\"0.0921328, 0.224644, 0.294798, 0.406873, 0.593755, 0.90676, 1.42445\", \\",
+       "row": 2
+      },
+      {
+       "line": 20103,
+       "text": "\"0.123411, 0.297629, 0.378569, 0.497466, 0.685494, 0.996341, 1.51529\", \\",
+       "row": 3
+      }
+     ]
+    },
+    {
+     "id": "H7",
+     "corner": "slow",
+     "what": "the reference inverter's rising output on a grid point, where the table's entry differs from its mirror across the diagonal",
+     "cell": "sg13g2_inv_1",
+     "output_pin": "Y",
+     "related_pin": "A",
+     "table": "cell_rise",
+     "input_transition_ps": 174.0,
+     "load_ff": 108.0,
+     "expected_ps": 585.037,
+     "hand": {
+      "x_ns": 0.174,
+      "y_pf": 0.108,
+      "row_a": 2,
+      "row_a1": 3,
+      "col_b": 4,
+      "col_b1": 5,
+      "x0": 0.174,
+      "x1": 0.3294,
+      "y0": 0.108,
+      "y1": 0.18,
+      "f00": 0.585037,
+      "f01": 0.898505,
+      "f10": 0.676732,
+      "f11": 0.987624,
+      "t": 0.0,
+      "u": 0.0,
+      "result_ns": 0.585037,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.174 ns [entry 2] and 0.3294 ns [entry 3]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.108 pF [entry 4] and 0.18 pF [entry 5]",
+       "the point is on the grid: t = 0, u = 0, and the answer is the table entry",
+       "row 2, column 4 of values",
+       "along the load axis at slew 0.174: 0.585037 + u (0.898505 - 0.585037) = 0.585037",
+       "along the load axis at slew 0.3294: 0.676732 + u (0.987624 - 0.676732) = 0.676732",
+       "between them: 0.585037 + t (0.676732 - 0.585037) = 0.585037 ns",
+       "in ps: 0.585037 ns x 1000 = 585.037 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 16393,
+       "text": "cell (sg13g2_inv_1) {"
+      },
+      {
+       "line": 16405,
+       "text": "pin (Y) {"
+      },
+      {
+       "line": 16411,
+       "text": "related_pin : \"A\";"
+      },
+      {
+       "line": 16414,
+       "text": "cell_rise (TIMING_DELAY_7x7ds1) {"
+      },
+      {
+       "line": 197,
+       "text": "lu_table_template (TIMING_DELAY_7x7ds1) {"
+      },
+      {
+       "line": 198,
+       "text": "variable_1 : input_net_transition;"
+      },
+      {
+       "line": 199,
+       "text": "variable_2 : total_output_net_capacitance;"
+      },
+      {
+       "line": 16415,
+       "text": "index_1 (\"0.0186, 0.0966, 0.174, 0.3294, 0.6408, 1.263, 2.5074\");"
+      },
+      {
+       "line": 16416,
+       "text": "index_2 (\"0.001, 0.0234, 0.039, 0.0648, 0.108, 0.18, 0.3\");"
+      },
+      {
+       "line": 16420,
+       "text": "\"0.0715564, 0.215351, 0.286213, 0.398303, 0.585037, 0.898505, 1.41621\", \\",
+       "row": 2
+      },
+      {
+       "line": 16421,
+       "text": "\"0.0937215, 0.286155, 0.368612, 0.488509, 0.676732, 0.987624, 1.5067\", \\",
+       "row": 3
+      }
+     ]
+    }
+   ],
+   "pin_capacitance": {
+    "line": 16500,
+    "text": "capacitance : 0.0027026;",
+    "pin_line": 16497,
+    "pin_text": "pin (A) {",
+    "cell_line": 16393,
+    "cell_text": "cell (sg13g2_inv_1) {",
+    "value_pf": 0.0027026
+   },
+   "hand_fo4_slow": {
+    "about": "The contract's gate delay at the slow corner, worked by hand. The input pin's capacitance is quoted in pin_capacitance; L is four times it. s_f and s_r are the steady slews (found by iterating the two transition lookups from any start; each is stated to six figures); H3 and H4 show they are a fixed point (the lookups return them to within the last digit); H1 and H2 are the two delays at that point.",
+    "pin_capacitance_pf": 0.0027026,
+    "load_pf": 0.0108104,
+    "load_arithmetic": "4 x 0.0027026 pF = 0.0108104 pF",
+    "rise_slew_ps": 86.2516,
+    "fall_slew_ps": 73.6925,
+    "closure": {
+     "H3_returns_rise_slew_ps": 86.251616087,
+     "H4_returns_fall_slew_ps": 73.692475755
+    },
+    "delay_arithmetic": "(96.446362722 + 96.917044) / 2 = 96.681703361 ps",
+    "delay_ps": 96.681703361
+   },
+   "outside": {
+    "table": "cell_rise of the reference inverter at the slow corner (the same table as H1)",
+    "cases": [
+     {
+      "id": "O1",
+      "axis": "input_net_transition",
+      "side": "above",
+      "input_transition_ps": 3761.1,
+      "load_ff": 10.8104,
+      "limit_ps_or_ff": 2507.4,
+      "arithmetic": "1.5 x last entry of index_1 (2.5074 ns) = 3.7611 ns"
+     },
+     {
+      "id": "O2",
+      "axis": "input_net_transition",
+      "side": "below",
+      "input_transition_ps": 9.3,
+      "load_ff": 10.8104,
+      "limit_ps_or_ff": 18.6,
+      "arithmetic": "0.5 x first entry of index_1 (0.0186 ns) = 0.0093 ns"
+     },
+     {
+      "id": "O3",
+      "axis": "total_output_net_capacitance",
+      "side": "above",
+      "input_transition_ps": 73.6925,
+      "load_ff": 600.0,
+      "limit_ps_or_ff": 300.0,
+      "arithmetic": "2 x last entry of index_2 (0.3 pF) = 0.6 pF"
+     },
+     {
+      "id": "O4",
+      "axis": "total_output_net_capacitance",
+      "side": "below",
+      "input_transition_ps": 73.6925,
+      "load_ff": 0.5,
+      "limit_ps_or_ff": 1.0,
+      "arithmetic": "0.5 x first entry of index_2 (0.001 pF) = 0.0005 pF"
+     }
+    ]
+   },
+   "t6": {
+    "typical_ps": [
+     61.0,
+     61.0
+    ],
+    "slow_ps": [
+     97.0,
+     97.0
+    ],
+    "source": "research/FINDINGS.md section 4.1, the table 'Fan-out-of-four delay, typical' and 'The same, slow corner'; T6, standing [C]; no file hashes recorded"
+   },
+   "lef": {
+    "file": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+    "sha256": "fb6f0aa5647efc822ad6551a11b57002a278d7d3f98ac20a12cb9f7a65e81d2d",
+    "layer": "Metal1",
+    "layer_line": 70,
+    "min_width_um": {
+     "line": 75,
+     "text": "WIDTH\t\t0.16 ;",
+     "value": 0.16
+    },
+    "thickness_um": {
+     "line": 90,
+     "text": "THICKNESS 0.40 ;",
+     "value": 0.4
+    },
+    "sheet_resistance_ohm_sq": {
+     "line": 93,
+     "text": "RESISTANCE RPERSQ 0.135 ;",
+     "value": 0.135
+    }
+   }
+  },
+  "sky130A": {
+   "library": "sky130_fd_sc_hd",
+   "reference_inverter": {
+    "cell": "sky130_fd_sc_hd__inv_1",
+    "input_pin": "A",
+    "output_pin": "Y"
+   },
+   "second_cell": {
+    "cell": "sky130_fd_sc_hd__nand2_1",
+    "input_pins": [
+     "A",
+     "B"
+    ],
+    "output_pin": "Y"
+   },
+   "why_these_corners": "the high-density library's ss file is 1.60 V at 100 C (FINDINGS 4.1, 'sky130 hd'); typical 1.80 V 25 C; fast 1.95 V at -40 C",
+   "corners": {
+    "slow": {
+     "file": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_100C_1v60.lib.gz",
+     "sha256": "40e98fdd29b29d3330a4900b170ce8ddfe65cf2c9adbd19da285a71804687d17",
+     "process_section": "ss",
+     "supply_v": 1.6,
+     "temperature_c": 100.0,
+     "header_quote": [
+      {
+       "line": 16,
+       "text": "time_unit : \"1ns\";"
+      },
+      {
+       "line": 21,
+       "text": "capacitive_load_unit(1.0000000000, \"pf\");"
+      },
+      {
+       "line": 153,
+       "text": "nom_temperature : 100.00000000;"
+      },
+      {
+       "line": 154,
+       "text": "nom_voltage : 1.6000000000;"
+      }
+     ]
+    },
+    "typical": {
+     "file": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib.gz",
+     "sha256": "52e82b0f86db0a3eeb9cfc72e965f3cbda1b8de351d9b546e705c32bc360d275",
+     "process_section": "tt",
+     "supply_v": 1.8,
+     "temperature_c": 25.0,
+     "header_quote": [
+      {
+       "line": 15,
+       "text": "time_unit : \"1ns\";"
+      },
+      {
+       "line": 20,
+       "text": "capacitive_load_unit(1.0000000000, \"pf\");"
+      },
+      {
+       "line": 151,
+       "text": "nom_temperature : 25.000000000;"
+      },
+      {
+       "line": 152,
+       "text": "nom_voltage : 1.8000000000;"
+      }
+     ]
+    },
+    "fast": {
+     "file": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_n40C_1v95.lib.gz",
+     "sha256": "e85f202b0afe64a22fada39396fd050246d3bbf6834ee8a60443b7bcbf19a20b",
+     "process_section": "ff",
+     "supply_v": 1.95,
+     "temperature_c": -40.0,
+     "header_quote": [
+      {
+       "line": 15,
+       "text": "time_unit : \"1ns\";"
+      },
+      {
+       "line": 20,
+       "text": "capacitive_load_unit(1.0000000000, \"pf\");"
+      },
+      {
+       "line": 174,
+       "text": "nom_temperature : -40.000000000;"
+      },
+      {
+       "line": 175,
+       "text": "nom_voltage : 1.9500000000;"
+      }
+     ]
+    }
+   },
+   "hand_lookups": [
+    {
+     "id": "H1",
+     "corner": "slow",
+     "what": "the reference inverter's rising output, driven by the falling slew of the chain's fixed point, at 4 input capacitances",
+     "cell": "sky130_fd_sc_hd__inv_1",
+     "output_pin": "Y",
+     "related_pin": "A",
+     "table": "cell_rise",
+     "input_transition_ps": 93.7087,
+     "load_ff": 8.96,
+     "expected_ps": 141.35982298,
+     "hand": {
+      "x_ns": 0.0937087,
+      "y_pf": 0.00896,
+      "row_a": 2,
+      "row_a1": 3,
+      "col_b": 2,
+      "col_b1": 3,
+      "x0": 0.0793701,
+      "x1": 0.223607,
+      "y0": 0.00467884,
+      "y1": 0.0143127,
+      "f00": 0.0981703,
+      "f01": 0.1806423,
+      "f10": 0.1631693,
+      "f11": 0.2474183,
+      "t": 0.09941006774272053,
+      "u": 0.4443867774702974,
+      "result_ns": 0.1413598229801616,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.0793701 ns [entry 2] and 0.223607 ns [entry 3]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.00467884 pF [entry 2] and 0.0143127 pF [entry 3]",
+       "t = (0.0937087 - 0.0793701) / (0.223607 - 0.0793701) = 0.09941006774272053",
+       "u = (0.00896 - 0.00467884) / (0.0143127 - 0.00467884) = 0.4443867774702974",
+       "along the load axis at slew 0.0793701: 0.0981703 + u (0.1806423 - 0.0981703) = 0.13481976631153036",
+       "along the load axis at slew 0.223607: 0.1631693 + u (0.2474183 - 0.1631693) = 0.20060844161509508",
+       "between them: 0.13481976631153036 + t (0.20060844161509508 - 0.13481976631153036) = 0.1413598229801616 ns",
+       "in ps: 0.1413598229801616 ns x 1000 = 141.35982298 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 76929,
+       "text": "cell (\"sky130_fd_sc_hd__inv_1\") {"
+      },
+      {
+       "line": 76973,
+       "text": "pin (\"Y\") {"
+      },
+      {
+       "line": 77040,
+       "text": "related_pin : \"A\";"
+      },
+      {
+       "line": 77018,
+       "text": "cell_rise (\"del_1_7_7\") {"
+      },
+      {
+       "line": 107,
+       "text": "lu_table_template (\"del_1_7_7\") {"
+      },
+      {
+       "line": 108,
+       "text": "variable_1 : \"input_net_transition\";"
+      },
+      {
+       "line": 109,
+       "text": "variable_2 : \"total_output_net_capacitance\";"
+      },
+      {
+       "line": 77019,
+       "text": "index_1(\"0.0100000000, 0.0281727000, 0.0793701000, 0.2236070000, 0.6299610000, 1.7747700000, 5.0000000000\");"
+      },
+      {
+       "line": 77020,
+       "text": "index_2(\"0.0005000000, 0.0015295200, 0.0046788400, 0.0143127000, 0.0437831000, 0.1339340000, 0.4097080000\");"
+      },
+      {
+       "line": 77023,
+       "text": "\"0.0610080000, 0.0707521000, 0.0981703000, 0.1806423000, 0.4298208000, 1.1966262000, 3.5413081000\", \\",
+       "row": 2
+      },
+      {
+       "line": 77024,
+       "text": "\"0.1017577000, 0.1212822000, 0.1631693000, 0.2474183000, 0.4958675000, 1.2559344000, 3.5857874000\", \\",
+       "row": 3
+      }
+     ]
+    },
+    {
+     "id": "H2",
+     "corner": "slow",
+     "what": "the reference inverter's falling output, driven by the rising slew of the fixed point, at 4 input capacitances",
+     "cell": "sky130_fd_sc_hd__inv_1",
+     "output_pin": "Y",
+     "related_pin": "A",
+     "table": "cell_fall",
+     "input_transition_ps": 127.991,
+     "load_ff": 8.96,
+     "expected_ps": 133.651861794,
+     "hand": {
+      "x_ns": 0.127991,
+      "y_pf": 0.00896,
+      "row_a": 2,
+      "row_a1": 3,
+      "col_b": 2,
+      "col_b1": 3,
+      "x0": 0.0793701,
+      "x1": 0.223607,
+      "y0": 0.00467884,
+      "y1": 0.0143127,
+      "f00": 0.084275,
+      "f01": 0.144757,
+      "f10": 0.1483213,
+      "f11": 0.2148785,
+      "t": 0.3370905780698281,
+      "u": 0.4443867774702974,
+      "result_ns": 0.13365186179381341,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.0793701 ns [entry 2] and 0.223607 ns [entry 3]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.00467884 pF [entry 2] and 0.0143127 pF [entry 3]",
+       "t = (0.127991 - 0.0793701) / (0.223607 - 0.0793701) = 0.3370905780698281",
+       "u = (0.00896 - 0.00467884) / (0.0143127 - 0.00467884) = 0.4443867774702974",
+       "along the load axis at slew 0.0793701: 0.084275 + u (0.144757 - 0.084275) = 0.11115240107495852",
+       "along the load axis at slew 0.223607: 0.1483213 + u (0.2148785 - 0.1483213) = 0.17789843962544608",
+       "between them: 0.11115240107495852 + t (0.17789843962544608 - 0.11115240107495852) = 0.13365186179381341 ns",
+       "in ps: 0.13365186179381341 ns x 1000 = 133.651861794 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 76929,
+       "text": "cell (\"sky130_fd_sc_hd__inv_1\") {"
+      },
+      {
+       "line": 76973,
+       "text": "pin (\"Y\") {"
+      },
+      {
+       "line": 77040,
+       "text": "related_pin : \"A\";"
+      },
+      {
+       "line": 77007,
+       "text": "cell_fall (\"del_1_7_7\") {"
+      },
+      {
+       "line": 107,
+       "text": "lu_table_template (\"del_1_7_7\") {"
+      },
+      {
+       "line": 108,
+       "text": "variable_1 : \"input_net_transition\";"
+      },
+      {
+       "line": 109,
+       "text": "variable_2 : \"total_output_net_capacitance\";"
+      },
+      {
+       "line": 77008,
+       "text": "index_1(\"0.0100000000, 0.0281727000, 0.0793701000, 0.2236070000, 0.6299610000, 1.7747700000, 5.0000000000\");"
+      },
+      {
+       "line": 77009,
+       "text": "index_2(\"0.0005000000, 0.0015295200, 0.0046788400, 0.0143127000, 0.0437831000, 0.1339340000, 0.4097080000\");"
+      },
+      {
+       "line": 77012,
+       "text": "\"0.0553349000, 0.0636264000, 0.0842750000, 0.1447570000, 0.3299837000, 0.8893216000, 2.5951201000\", \\",
+       "row": 2
+      },
+      {
+       "line": 77013,
+       "text": "\"0.0976708000, 0.1136960000, 0.1483213000, 0.2148785000, 0.3979423000, 0.9529824000, 2.6662694000\", \\",
+       "row": 3
+      }
+     ]
+    },
+    {
+     "id": "H3",
+     "corner": "slow",
+     "what": "the output slew the rising output has: must come back as the rising slew of the fixed point",
+     "cell": "sky130_fd_sc_hd__inv_1",
+     "output_pin": "Y",
+     "related_pin": "A",
+     "table": "rise_transition",
+     "input_transition_ps": 93.7087,
+     "load_ff": 8.96,
+     "expected_ps": 127.991012943,
+     "hand": {
+      "x_ns": 0.0937087,
+      "y_pf": 0.00896,
+      "row_a": 2,
+      "row_a1": 3,
+      "col_b": 2,
+      "col_b1": 3,
+      "x0": 0.0793701,
+      "x1": 0.223607,
+      "y0": 0.00467884,
+      "y1": 0.0143127,
+      "f00": 0.0748295,
+      "f01": 0.1912145,
+      "f10": 0.0992009,
+      "f11": 0.1933749,
+      "t": 0.09941006774272053,
+      "u": 0.4443867774702974,
+      "result_ns": 0.12799101294286844,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.0793701 ns [entry 2] and 0.223607 ns [entry 3]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.00467884 pF [entry 2] and 0.0143127 pF [entry 3]",
+       "t = (0.0937087 - 0.0793701) / (0.223607 - 0.0793701) = 0.09941006774272053",
+       "u = (0.00896 - 0.00467884) / (0.0143127 - 0.00467884) = 0.4443867774702974",
+       "along the load axis at slew 0.0793701: 0.0748295 + u (0.1912145 - 0.0748295) = 0.12654945509588056",
+       "along the load axis at slew 0.223607: 0.0992009 + u (0.1933749 - 0.0992009) = 0.14105058038148777",
+       "between them: 0.12654945509588056 + t (0.14105058038148777 - 0.12654945509588056) = 0.12799101294286844 ns",
+       "in ps: 0.12799101294286844 ns x 1000 = 127.991012943 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 76929,
+       "text": "cell (\"sky130_fd_sc_hd__inv_1\") {"
+      },
+      {
+       "line": 76973,
+       "text": "pin (\"Y\") {"
+      },
+      {
+       "line": 77040,
+       "text": "related_pin : \"A\";"
+      },
+      {
+       "line": 77041,
+       "text": "rise_transition (\"del_1_7_7\") {"
+      },
+      {
+       "line": 107,
+       "text": "lu_table_template (\"del_1_7_7\") {"
+      },
+      {
+       "line": 108,
+       "text": "variable_1 : \"input_net_transition\";"
+      },
+      {
+       "line": 109,
+       "text": "variable_2 : \"total_output_net_capacitance\";"
+      },
+      {
+       "line": 77042,
+       "text": "index_1(\"0.0100000000, 0.0281727000, 0.0793701000, 0.2236070000, 0.6299610000, 1.7747700000, 5.0000000000\");"
+      },
+      {
+       "line": 77043,
+       "text": "index_2(\"0.0005000000, 0.0015295200, 0.0046788400, 0.0143127000, 0.0437831000, 0.1339340000, 0.4097080000\");"
+      },
+      {
+       "line": 77046,
+       "text": "\"0.0312236000, 0.0404675000, 0.0748295000, 0.1912145000, 0.5491488000, 1.6337705000, 4.9313766000\", \\",
+       "row": 2
+      },
+      {
+       "line": 77047,
+       "text": "\"0.0617200000, 0.0730088000, 0.0992009000, 0.1933749000, 0.5449778000, 1.6228525000, 4.9288755000\", \\",
+       "row": 3
+      }
+     ]
+    },
+    {
+     "id": "H4",
+     "corner": "slow",
+     "what": "the output slew the falling output has: must come back as the falling slew of the fixed point",
+     "cell": "sky130_fd_sc_hd__inv_1",
+     "output_pin": "Y",
+     "related_pin": "A",
+     "table": "fall_transition",
+     "input_transition_ps": 127.991,
+     "load_ff": 8.96,
+     "expected_ps": 93.708682455,
+     "hand": {
+      "x_ns": 0.127991,
+      "y_pf": 0.00896,
+      "row_a": 2,
+      "row_a1": 3,
+      "col_b": 2,
+      "col_b1": 3,
+      "x0": 0.0793701,
+      "x1": 0.223607,
+      "y0": 0.00467884,
+      "y1": 0.0143127,
+      "f00": 0.0526692,
+      "f01": 0.1324022,
+      "f10": 0.0771951,
+      "f11": 0.1391692,
+      "t": 0.3370905780698281,
+      "u": 0.4443867774702974,
+      "result_ns": 0.09370868245547335,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.0793701 ns [entry 2] and 0.223607 ns [entry 3]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.00467884 pF [entry 2] and 0.0143127 pF [entry 3]",
+       "t = (0.127991 - 0.0793701) / (0.223607 - 0.0793701) = 0.3370905780698281",
+       "u = (0.00896 - 0.00467884) / (0.0143127 - 0.00467884) = 0.4443867774702974",
+       "along the load axis at slew 0.0793701: 0.0526692 + u (0.1324022 - 0.0526692) = 0.08810149092803923",
+       "along the load axis at slew 0.223607: 0.0771951 + u (0.1391692 - 0.0771951) = 0.10473557058562195",
+       "between them: 0.08810149092803923 + t (0.10473557058562195 - 0.08810149092803923) = 0.09370868245547335 ns",
+       "in ps: 0.09370868245547335 ns x 1000 = 93.708682455 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 76929,
+       "text": "cell (\"sky130_fd_sc_hd__inv_1\") {"
+      },
+      {
+       "line": 76973,
+       "text": "pin (\"Y\") {"
+      },
+      {
+       "line": 77040,
+       "text": "related_pin : \"A\";"
+      },
+      {
+       "line": 77029,
+       "text": "fall_transition (\"del_1_7_7\") {"
+      },
+      {
+       "line": 107,
+       "text": "lu_table_template (\"del_1_7_7\") {"
+      },
+      {
+       "line": 108,
+       "text": "variable_1 : \"input_net_transition\";"
+      },
+      {
+       "line": 109,
+       "text": "variable_2 : \"total_output_net_capacitance\";"
+      },
+      {
+       "line": 77030,
+       "text": "index_1(\"0.0100000000, 0.0281727000, 0.0793701000, 0.2236070000, 0.6299610000, 1.7747700000, 5.0000000000\");"
+      },
+      {
+       "line": 77031,
+       "text": "index_2(\"0.0005000000, 0.0015295200, 0.0046788400, 0.0143127000, 0.0437831000, 0.1339340000, 0.4097080000\");"
+      },
+      {
+       "line": 77034,
+       "text": "\"0.0235436000, 0.0296429000, 0.0526692000, 0.1324022000, 0.3812132000, 1.1398811000, 3.4574184000\", \\",
+       "row": 2
+      },
+      {
+       "line": 77035,
+       "text": "\"0.0469604000, 0.0567171000, 0.0771951000, 0.1391692000, 0.3841607000, 1.1400747000, 3.4828527000\", \\",
+       "row": 3
+      }
+     ]
+    },
+    {
+     "id": "H5",
+     "corner": "slow",
+     "what": "another cell (two-input NAND), a point on the grid, a falling output",
+     "cell": "sky130_fd_sc_hd__nand2_1",
+     "output_pin": "Y",
+     "related_pin": "A",
+     "table": "cell_fall",
+     "input_transition_ps": 79.3701,
+     "load_ff": 12.6428,
+     "expected_ps": 217.5557,
+     "hand": {
+      "x_ns": 0.0793701,
+      "y_pf": 0.0126428,
+      "row_a": 2,
+      "row_a1": 3,
+      "col_b": 3,
+      "col_b1": 4,
+      "x0": 0.0793701,
+      "x1": 0.223607,
+      "y0": 0.0126428,
+      "y1": 0.0371081,
+      "f00": 0.2175557,
+      "f01": 0.5013751,
+      "f10": 0.2771147,
+      "f11": 0.5633368,
+      "t": 0.0,
+      "u": 0.0,
+      "result_ns": 0.2175557,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.0793701 ns [entry 2] and 0.223607 ns [entry 3]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.0126428 pF [entry 3] and 0.0371081 pF [entry 4]",
+       "the point is on the grid: t = 0, u = 0, and the answer is the table entry",
+       "row 2, column 3 of values",
+       "along the load axis at slew 0.0793701: 0.2175557 + u (0.5013751 - 0.2175557) = 0.2175557",
+       "along the load axis at slew 0.223607: 0.2771147 + u (0.5633368 - 0.2771147) = 0.2771147",
+       "between them: 0.2175557 + t (0.2771147 - 0.2175557) = 0.2175557 ns",
+       "in ps: 0.2175557 ns x 1000 = 217.5557 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 89820,
+       "text": "cell (\"sky130_fd_sc_hd__nand2_1\") {"
+      },
+      {
+       "line": 89902,
+       "text": "pin (\"Y\") {"
+      },
+      {
+       "line": 89994,
+       "text": "related_pin : \"A\";"
+      },
+      {
+       "line": 89961,
+       "text": "cell_fall (\"del_1_7_7\") {"
+      },
+      {
+       "line": 107,
+       "text": "lu_table_template (\"del_1_7_7\") {"
+      },
+      {
+       "line": 108,
+       "text": "variable_1 : \"input_net_transition\";"
+      },
+      {
+       "line": 109,
+       "text": "variable_2 : \"total_output_net_capacitance\";"
+      },
+      {
+       "line": 89962,
+       "text": "index_1(\"0.0100000000, 0.0281727000, 0.0793701000, 0.2236070000, 0.6299610000, 1.7747700000, 5.0000000000\");"
+      },
+      {
+       "line": 89963,
+       "text": "index_2(\"0.0005000000, 0.0014675600, 0.0043074400, 0.0126428000, 0.0371081000, 0.1089160000, 0.3196820000\");"
+      },
+      {
+       "line": 89966,
+       "text": "\"0.0707981000, 0.0829318000, 0.1170418000, 0.2175557000, 0.5013751000, 1.3297451000, 3.7615955000\", \\",
+       "row": 2
+      },
+      {
+       "line": 89967,
+       "text": "\"0.1173253000, 0.1361298000, 0.1782150000, 0.2771147000, 0.5633368000, 1.3958082000, 3.8239603000\", \\",
+       "row": 3
+      }
+     ]
+    },
+    {
+     "id": "H6",
+     "corner": "slow",
+     "what": "another cell (two-input NAND), its second input, between grid points in both axes, a rising output",
+     "cell": "sky130_fd_sc_hd__nand2_1",
+     "output_pin": "Y",
+     "related_pin": "B",
+     "table": "cell_rise",
+     "input_transition_ps": 150.0,
+     "load_ff": 10.0,
+     "expected_ps": 209.966559784,
+     "hand": {
+      "x_ns": 0.15,
+      "y_pf": 0.01,
+      "row_a": 2,
+      "row_a1": 3,
+      "col_b": 2,
+      "col_b1": 3,
+      "x0": 0.0793701,
+      "x1": 0.223607,
+      "y0": 0.00430744,
+      "y1": 0.0126428,
+      "f00": 0.1194819,
+      "f01": 0.202805,
+      "f10": 0.1881818,
+      "f11": 0.2713223,
+      "t": 0.48967982534289073,
+      "u": 0.6829411087223587,
+      "result_ns": 0.20996655978389173,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.0793701 ns [entry 2] and 0.223607 ns [entry 3]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.00430744 pF [entry 2] and 0.0126428 pF [entry 3]",
+       "t = (0.15 - 0.0793701) / (0.223607 - 0.0793701) = 0.48967982534289073",
+       "u = (0.01 - 0.00430744) / (0.0126428 - 0.00430744) = 0.6829411087223587",
+       "along the load axis at slew 0.0793701: 0.1194819 + u (0.202805 - 0.1194819) = 0.176386670296184",
+       "along the load axis at slew 0.223607: 0.1881818 + u (0.2713223 - 0.1881818) = 0.2449618652497313",
+       "between them: 0.176386670296184 + t (0.2449618652497313 - 0.176386670296184) = 0.20996655978389173 ns",
+       "in ps: 0.20996655978389173 ns x 1000 = 209.966559784 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 89820,
+       "text": "cell (\"sky130_fd_sc_hd__nand2_1\") {"
+      },
+      {
+       "line": 89902,
+       "text": "pin (\"Y\") {"
+      },
+      {
+       "line": 90043,
+       "text": "related_pin : \"B\";"
+      },
+      {
+       "line": 90021,
+       "text": "cell_rise (\"del_1_7_7\") {"
+      },
+      {
+       "line": 107,
+       "text": "lu_table_template (\"del_1_7_7\") {"
+      },
+      {
+       "line": 108,
+       "text": "variable_1 : \"input_net_transition\";"
+      },
+      {
+       "line": 109,
+       "text": "variable_2 : \"total_output_net_capacitance\";"
+      },
+      {
+       "line": 90022,
+       "text": "index_1(\"0.0100000000, 0.0281727000, 0.0793701000, 0.2236070000, 0.6299610000, 1.7747700000, 5.0000000000\");"
+      },
+      {
+       "line": 90023,
+       "text": "index_2(\"0.0005000000, 0.0014675600, 0.0043074400, 0.0126428000, 0.0371081000, 0.1089160000, 0.3196820000\");"
+      },
+      {
+       "line": 90026,
+       "text": "\"0.0795158000, 0.0904117000, 0.1194819000, 0.2028050000, 0.4451872000, 1.1507764000, 3.2283221000\", \\",
+       "row": 2
+      },
+      {
+       "line": 90027,
+       "text": "\"0.1391465000, 0.1541041000, 0.1881818000, 0.2713223000, 0.5117105000, 1.2159105000, 3.2920107000\", \\",
+       "row": 3
+      }
+     ]
+    },
+    {
+     "id": "H7",
+     "corner": "slow",
+     "what": "the reference inverter's rising output on a grid point, where the table's entry differs from its mirror across the diagonal",
+     "cell": "sky130_fd_sc_hd__inv_1",
+     "output_pin": "Y",
+     "related_pin": "A",
+     "table": "cell_rise",
+     "input_transition_ps": 79.3701,
+     "load_ff": 43.7831,
+     "expected_ps": 429.8208,
+     "hand": {
+      "x_ns": 0.0793701,
+      "y_pf": 0.0437831,
+      "row_a": 2,
+      "row_a1": 3,
+      "col_b": 4,
+      "col_b1": 5,
+      "x0": 0.0793701,
+      "x1": 0.223607,
+      "y0": 0.0437831,
+      "y1": 0.133934,
+      "f00": 0.4298208,
+      "f01": 1.1966262,
+      "f10": 0.4958675,
+      "f11": 1.2559344,
+      "t": 0.0,
+      "u": 0.0,
+      "result_ns": 0.4298208,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.0793701 ns [entry 2] and 0.223607 ns [entry 3]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.0437831 pF [entry 4] and 0.133934 pF [entry 5]",
+       "the point is on the grid: t = 0, u = 0, and the answer is the table entry",
+       "row 2, column 4 of values",
+       "along the load axis at slew 0.0793701: 0.4298208 + u (1.1966262 - 0.4298208) = 0.4298208",
+       "along the load axis at slew 0.223607: 0.4958675 + u (1.2559344 - 0.4958675) = 0.4958675",
+       "between them: 0.4298208 + t (0.4958675 - 0.4298208) = 0.4298208 ns",
+       "in ps: 0.4298208 ns x 1000 = 429.8208 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 76929,
+       "text": "cell (\"sky130_fd_sc_hd__inv_1\") {"
+      },
+      {
+       "line": 76973,
+       "text": "pin (\"Y\") {"
+      },
+      {
+       "line": 77040,
+       "text": "related_pin : \"A\";"
+      },
+      {
+       "line": 77018,
+       "text": "cell_rise (\"del_1_7_7\") {"
+      },
+      {
+       "line": 107,
+       "text": "lu_table_template (\"del_1_7_7\") {"
+      },
+      {
+       "line": 108,
+       "text": "variable_1 : \"input_net_transition\";"
+      },
+      {
+       "line": 109,
+       "text": "variable_2 : \"total_output_net_capacitance\";"
+      },
+      {
+       "line": 77019,
+       "text": "index_1(\"0.0100000000, 0.0281727000, 0.0793701000, 0.2236070000, 0.6299610000, 1.7747700000, 5.0000000000\");"
+      },
+      {
+       "line": 77020,
+       "text": "index_2(\"0.0005000000, 0.0015295200, 0.0046788400, 0.0143127000, 0.0437831000, 0.1339340000, 0.4097080000\");"
+      },
+      {
+       "line": 77023,
+       "text": "\"0.0610080000, 0.0707521000, 0.0981703000, 0.1806423000, 0.4298208000, 1.1966262000, 3.5413081000\", \\",
+       "row": 2
+      },
+      {
+       "line": 77024,
+       "text": "\"0.1017577000, 0.1212822000, 0.1631693000, 0.2474183000, 0.4958675000, 1.2559344000, 3.5857874000\", \\",
+       "row": 3
+      }
+     ]
+    }
+   ],
+   "pin_capacitance": {
+    "line": 76964,
+    "text": "capacitance : 0.0022400000;",
+    "pin_line": 76963,
+    "pin_text": "pin (\"A\") {",
+    "cell_line": 76929,
+    "cell_text": "cell (\"sky130_fd_sc_hd__inv_1\") {",
+    "value_pf": 0.00224
+   },
+   "hand_fo4_slow": {
+    "about": "The contract's gate delay at the slow corner, worked by hand. The input pin's capacitance is quoted in pin_capacitance; L is four times it. s_f and s_r are the steady slews (found by iterating the two transition lookups from any start; each is stated to six figures); H3 and H4 show they are a fixed point (the lookups return them to within the last digit); H1 and H2 are the two delays at that point.",
+    "pin_capacitance_pf": 0.00224,
+    "load_pf": 0.00896,
+    "load_arithmetic": "4 x 0.00224 pF = 0.00896 pF",
+    "rise_slew_ps": 127.991,
+    "fall_slew_ps": 93.70870000000001,
+    "closure": {
+     "H3_returns_rise_slew_ps": 127.991012943,
+     "H4_returns_fall_slew_ps": 93.708682455
+    },
+    "delay_arithmetic": "(141.35982298 + 133.651861794) / 2 = 137.505842387 ps",
+    "delay_ps": 137.505842387
+   },
+   "outside": {
+    "table": "cell_rise of the reference inverter at the slow corner (the same table as H1)",
+    "cases": [
+     {
+      "id": "O1",
+      "axis": "input_net_transition",
+      "side": "above",
+      "input_transition_ps": 7500.0,
+      "load_ff": 8.96,
+      "limit_ps_or_ff": 5000.0,
+      "arithmetic": "1.5 x last entry of index_1 (5.0 ns) = 7.5 ns"
+     },
+     {
+      "id": "O2",
+      "axis": "input_net_transition",
+      "side": "below",
+      "input_transition_ps": 5.0,
+      "load_ff": 8.96,
+      "limit_ps_or_ff": 10.0,
+      "arithmetic": "0.5 x first entry of index_1 (0.01 ns) = 0.005 ns"
+     },
+     {
+      "id": "O3",
+      "axis": "total_output_net_capacitance",
+      "side": "above",
+      "input_transition_ps": 93.7087,
+      "load_ff": 819.416,
+      "limit_ps_or_ff": 409.708,
+      "arithmetic": "2 x last entry of index_2 (0.409708 pF) = 0.819416 pF"
+     },
+     {
+      "id": "O4",
+      "axis": "total_output_net_capacitance",
+      "side": "below",
+      "input_transition_ps": 93.7087,
+      "load_ff": 0.25,
+      "limit_ps_or_ff": 0.5,
+      "arithmetic": "0.5 x first entry of index_2 (0.0005 pF) = 0.00025 pF"
+     }
+    ]
+   },
+   "t6": {
+    "typical_ps": [
+     80.0,
+     80.0
+    ],
+    "slow_ps": [
+     138.0,
+     138.0
+    ],
+    "source": "research/FINDINGS.md section 4.1, the table 'Fan-out-of-four delay, typical' and 'The same, slow corner'; T6, standing [C]; no file hashes recorded"
+   },
+   "lef": {
+    "file": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef",
+    "sha256": "5de46c6f7c2cf82599b93d30a6459465f770f63c85b36182c672782219938519",
+    "layer": "met1",
+    "layer_line": 100,
+    "min_width_um": {
+     "line": 107,
+     "text": "WIDTH 0.14 ;                     # Met1 1",
+     "value": 0.14
+    },
+    "thickness_um": {
+     "line": 115,
+     "text": "THICKNESS 0.35 ;",
+     "value": 0.35
+    },
+    "sheet_resistance_ohm_sq": {
+     "line": 129,
+     "text": "RESISTANCE RPERSQ 0.125 ;",
+     "value": 0.125
+    }
+   }
+  },
+  "gf180mcuD": {
+   "library": "gf180mcu_fd_sc_mcu7t5v0",
+   "reference_inverter": {
+    "cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+    "input_pin": "I",
+    "output_pin": "ZN"
+   },
+   "second_cell": {
+    "cell": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+    "input_pins": [
+     "A1",
+     "A2"
+    ],
+    "output_pin": "ZN"
+   },
+   "why_these_corners": "the 7-track 5 V library's ss file is 4.5 V at 125 C (FINDINGS 4.1, 'gf180mcu (5 V)'); typical 5.0 V 25 C; fast 5.5 V at -40 C; the SPICE section for typical is 'typical' (sim/kits.py)",
+   "corners": {
+    "slow": {
+     "file": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ss_125C_4v50.lib.gz",
+     "sha256": "904ccf8852eac458b71296314a4c1f5d1c1bf7c4aad46086475689db779a754a",
+     "process_section": "ss",
+     "supply_v": 4.5,
+     "temperature_c": 125.0,
+     "header_quote": [
+      {
+       "line": 20,
+       "text": "time_unit : 1ns ;"
+      },
+      {
+       "line": 23,
+       "text": "capacitive_load_unit(1, pf);"
+      },
+      {
+       "line": 37,
+       "text": "nom_temperature : 125 ;"
+      },
+      {
+       "line": 38,
+       "text": "nom_voltage : 4.5 ;"
+      }
+     ]
+    },
+    "typical": {
+     "file": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_5v00.lib.gz",
+     "sha256": "5fa3ced0ef354e9920e3d791828539fee05f253880a9a1a379923fbe7baa1d95",
+     "process_section": "typical",
+     "supply_v": 5.0,
+     "temperature_c": 25.0,
+     "header_quote": [
+      {
+       "line": 20,
+       "text": "time_unit : 1ns ;"
+      },
+      {
+       "line": 23,
+       "text": "capacitive_load_unit(1, pf);"
+      },
+      {
+       "line": 37,
+       "text": "nom_temperature : 25 ;"
+      },
+      {
+       "line": 38,
+       "text": "nom_voltage : 5 ;"
+      }
+     ]
+    },
+    "fast": {
+     "file": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_5v50.lib.gz",
+     "sha256": "e13dd1626c1be2acf2e15bfbccebbbf28c92ee0cdfa321fca20416211138ef5a",
+     "process_section": "ff",
+     "supply_v": 5.5,
+     "temperature_c": -40.0,
+     "header_quote": [
+      {
+       "line": 20,
+       "text": "time_unit : 1ns ;"
+      },
+      {
+       "line": 23,
+       "text": "capacitive_load_unit(1, pf);"
+      },
+      {
+       "line": 37,
+       "text": "nom_temperature : -40 ;"
+      },
+      {
+       "line": 38,
+       "text": "nom_voltage : 5.5 ;"
+      }
+     ]
+    }
+   },
+   "hand_lookups": [
+    {
+     "id": "H1",
+     "corner": "slow",
+     "what": "the reference inverter's rising output, driven by the falling slew of the chain's fixed point, at 4 input capacitances",
+     "cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+     "output_pin": "ZN",
+     "related_pin": "I",
+     "table": "cell_rise",
+     "input_transition_ps": 447.901,
+     "load_ff": 19.384,
+     "expected_ps": 505.210622691,
+     "hand": {
+      "x_ns": 0.447901,
+      "y_pf": 0.019384,
+      "row_a": 2,
+      "row_a1": 3,
+      "col_b": 2,
+      "col_b1": 3,
+      "x0": 0.2373,
+      "x1": 0.5602,
+      "y0": 0.008418,
+      "y1": 0.01944,
+      "f00": 0.2658,
+      "f01": 0.4378,
+      "f10": 0.3697,
+      "f11": 0.5425,
+      "t": 0.6522174047692784,
+      "u": 0.9949192524042823,
+      "result_ns": 0.505210622691271,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.2373 ns [entry 2] and 0.5602 ns [entry 3]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.008418 pF [entry 2] and 0.01944 pF [entry 3]",
+       "t = (0.447901 - 0.2373) / (0.5602 - 0.2373) = 0.6522174047692784",
+       "u = (0.019384 - 0.008418) / (0.01944 - 0.008418) = 0.9949192524042823",
+       "along the load axis at slew 0.2373: 0.2658 + u (0.4378 - 0.2658) = 0.43692611141353654",
+       "along the load axis at slew 0.5602: 0.3697 + u (0.5425 - 0.3697) = 0.54162204681546",
+       "between them: 0.43692611141353654 + t (0.54162204681546 - 0.43692611141353654) = 0.505210622691271 ns",
+       "in ps: 0.505210622691271 ns x 1000 = 505.210622691 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 110238,
+       "text": "cell(gf180mcu_fd_sc_mcu7t5v0__inv_1) {"
+      },
+      {
+       "line": 110293,
+       "text": "pin(ZN) {"
+      },
+      {
+       "line": 110338,
+       "text": "related_pin : \"I\" ;"
+      },
+      {
+       "line": 110357,
+       "text": "cell_rise(tmg_ntin_oload_10x10) {"
+      },
+      {
+       "line": 83,
+       "text": "lu_table_template(tmg_ntin_oload_10x10) {"
+      },
+      {
+       "line": 84,
+       "text": "variable_1 : input_net_transition ;"
+      },
+      {
+       "line": 85,
+       "text": "variable_2 : total_output_net_capacitance ;"
+      },
+      {
+       "line": 110358,
+       "text": "index_1(\"0.02, 0.06818, 0.2373, 0.5602, 1.063, 1.769, 2.698, 3.869, 5.297, 7\");"
+      },
+      {
+       "line": 110359,
+       "text": "index_2(\"0.001, 0.002645, 0.008418, 0.01944, 0.03662, 0.06072, 0.09243, 0.1324, 0.1811, 0.2393\");"
+      },
+      {
+       "line": 110362,
+       "text": "\"0.1475, 0.1762, 0.2658, 0.4378, 0.7054, 1.081, 1.575, 2.198, 2.957, 3.863\",\\",
+       "row": 2
+      },
+      {
+       "line": 110363,
+       "text": "\"0.2229, 0.2604, 0.3697, 0.5425, 0.8062, 1.179, 1.671, 2.291, 3.051, 3.955\",\\",
+       "row": 3
+      }
+     ]
+    },
+    {
+     "id": "H2",
+     "corner": "slow",
+     "what": "the reference inverter's falling output, driven by the rising slew of the fixed point, at 4 input capacitances",
+     "cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+     "output_pin": "ZN",
+     "related_pin": "I",
+     "table": "cell_fall",
+     "input_transition_ps": 636.804,
+     "load_ff": 19.384,
+     "expected_ps": 367.86101636,
+     "hand": {
+      "x_ns": 0.636804,
+      "y_pf": 0.019384,
+      "row_a": 3,
+      "row_a1": 4,
+      "col_b": 2,
+      "col_b1": 3,
+      "x0": 0.5602,
+      "x1": 1.063,
+      "y0": 0.008418,
+      "y1": 0.01944,
+      "f00": 0.2238,
+      "f01": 0.3593,
+      "f10": 0.2473,
+      "f11": 0.4202,
+      "t": 0.15235481304693718,
+      "u": 0.9949192524042823,
+      "result_ns": 0.3678610163598456,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.5602 ns [entry 3] and 1.063 ns [entry 4]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.008418 pF [entry 2] and 0.01944 pF [entry 3]",
+       "t = (0.636804 - 0.5602) / (1.063 - 0.5602) = 0.15235481304693718",
+       "u = (0.019384 - 0.008418) / (0.01944 - 0.008418) = 0.9949192524042823",
+       "along the load axis at slew 0.5602: 0.2238 + u (0.3593 - 0.2238) = 0.35861155870078026",
+       "along the load axis at slew 1.063: 0.2473 + u (0.4202 - 0.2473) = 0.41932153874070044",
+       "between them: 0.35861155870078026 + t (0.41932153874070044 - 0.35861155870078026) = 0.3678610163598456 ns",
+       "in ps: 0.3678610163598456 ns x 1000 = 367.86101636 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 110238,
+       "text": "cell(gf180mcu_fd_sc_mcu7t5v0__inv_1) {"
+      },
+      {
+       "line": 110293,
+       "text": "pin(ZN) {"
+      },
+      {
+       "line": 110338,
+       "text": "related_pin : \"I\" ;"
+      },
+      {
+       "line": 110342,
+       "text": "cell_fall(tmg_ntin_oload_10x10) {"
+      },
+      {
+       "line": 83,
+       "text": "lu_table_template(tmg_ntin_oload_10x10) {"
+      },
+      {
+       "line": 84,
+       "text": "variable_1 : input_net_transition ;"
+      },
+      {
+       "line": 85,
+       "text": "variable_2 : total_output_net_capacitance ;"
+      },
+      {
+       "line": 110343,
+       "text": "index_1(\"0.02, 0.06818, 0.2373, 0.5602, 1.063, 1.769, 2.698, 3.869, 5.297, 7\");"
+      },
+      {
+       "line": 110344,
+       "text": "index_2(\"0.001, 0.002645, 0.008418, 0.01944, 0.03662, 0.06072, 0.09243, 0.1324, 0.1811, 0.2393\");"
+      },
+      {
+       "line": 110348,
+       "text": "\"0.09933, 0.1318, 0.2238, 0.3593, 0.5299, 0.7612, 1.066, 1.45, 1.921, 2.482\",\\",
+       "row": 3
+      },
+      {
+       "line": 110349,
+       "text": "\"0.08609, 0.1286, 0.2473, 0.4202, 0.633, 0.8806, 1.185, 1.567, 2.035, 2.595\",\\",
+       "row": 4
+      }
+     ]
+    },
+    {
+     "id": "H3",
+     "corner": "slow",
+     "what": "the output slew the rising output has: must come back as the rising slew of the fixed point",
+     "cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+     "output_pin": "ZN",
+     "related_pin": "I",
+     "table": "rise_transition",
+     "input_transition_ps": 447.901,
+     "load_ff": 19.384,
+     "expected_ps": 636.803506002,
+     "hand": {
+      "x_ns": 0.447901,
+      "y_pf": 0.019384,
+      "row_a": 2,
+      "row_a1": 3,
+      "col_b": 2,
+      "col_b1": 3,
+      "x0": 0.2373,
+      "x1": 0.5602,
+      "y0": 0.008418,
+      "y1": 0.01944,
+      "f00": 0.3246,
+      "f01": 0.6347,
+      "f10": 0.3774,
+      "f11": 0.6401,
+      "t": 0.6522174047692784,
+      "u": 0.9949192524042823,
+      "result_ns": 0.6368035060016514,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.2373 ns [entry 2] and 0.5602 ns [entry 3]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.008418 pF [entry 2] and 0.01944 pF [entry 3]",
+       "t = (0.447901 - 0.2373) / (0.5602 - 0.2373) = 0.6522174047692784",
+       "u = (0.019384 - 0.008418) / (0.01944 - 0.008418) = 0.9949192524042823",
+       "along the load axis at slew 0.2373: 0.3246 + u (0.6347 - 0.3246) = 0.6331244601705679",
+       "along the load axis at slew 0.5602: 0.3774 + u (0.6401 - 0.3774) = 0.638765287606605",
+       "between them: 0.6331244601705679 + t (0.638765287606605 - 0.6331244601705679) = 0.6368035060016514 ns",
+       "in ps: 0.6368035060016514 ns x 1000 = 636.803506002 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 110238,
+       "text": "cell(gf180mcu_fd_sc_mcu7t5v0__inv_1) {"
+      },
+      {
+       "line": 110293,
+       "text": "pin(ZN) {"
+      },
+      {
+       "line": 110338,
+       "text": "related_pin : \"I\" ;"
+      },
+      {
+       "line": 110387,
+       "text": "rise_transition(tmg_ntin_oload_10x10) {"
+      },
+      {
+       "line": 83,
+       "text": "lu_table_template(tmg_ntin_oload_10x10) {"
+      },
+      {
+       "line": 84,
+       "text": "variable_1 : input_net_transition ;"
+      },
+      {
+       "line": 85,
+       "text": "variable_2 : total_output_net_capacitance ;"
+      },
+      {
+       "line": 110388,
+       "text": "index_1(\"0.02, 0.06818, 0.2373, 0.5602, 1.063, 1.769, 2.698, 3.869, 5.297, 7\");"
+      },
+      {
+       "line": 110389,
+       "text": "index_2(\"0.001, 0.002645, 0.008418, 0.01944, 0.03662, 0.06072, 0.09243, 0.1324, 0.1811, 0.2393\");"
+      },
+      {
+       "line": 110392,
+       "text": "\"0.1435, 0.1787, 0.3246, 0.6347, 1.114, 1.79, 2.675, 3.795, 5.159, 6.787\",\\",
+       "row": 2
+      },
+      {
+       "line": 110393,
+       "text": "\"0.1968, 0.2408, 0.3774, 0.6401, 1.114, 1.79, 2.675, 3.797, 5.161, 6.786\",\\",
+       "row": 3
+      }
+     ]
+    },
+    {
+     "id": "H4",
+     "corner": "slow",
+     "what": "the output slew the falling output has: must come back as the falling slew of the fixed point",
+     "cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+     "output_pin": "ZN",
+     "related_pin": "I",
+     "table": "fall_transition",
+     "input_transition_ps": 636.804,
+     "load_ff": 19.384,
+     "expected_ps": 447.901464059,
+     "hand": {
+      "x_ns": 0.636804,
+      "y_pf": 0.019384,
+      "row_a": 3,
+      "row_a1": 4,
+      "col_b": 2,
+      "col_b1": 3,
+      "x0": 0.5602,
+      "x1": 1.063,
+      "y0": 0.008418,
+      "y1": 0.01944,
+      "f00": 0.2853,
+      "f01": 0.4286,
+      "f10": 0.3906,
+      "f11": 0.5602,
+      "t": 0.15235481304693718,
+      "u": 0.9949192524042823,
+      "result_ns": 0.44790146405850334,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.5602 ns [entry 3] and 1.063 ns [entry 4]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.008418 pF [entry 2] and 0.01944 pF [entry 3]",
+       "t = (0.636804 - 0.5602) / (1.063 - 0.5602) = 0.15235481304693718",
+       "u = (0.019384 - 0.008418) / (0.01944 - 0.008418) = 0.9949192524042823",
+       "along the load axis at slew 0.5602: 0.2853 + u (0.4286 - 0.2853) = 0.4278719288695336",
+       "along the load axis at slew 1.063: 0.3906 + u (0.5602 - 0.3906) = 0.5593383052077663",
+       "between them: 0.4278719288695336 + t (0.5593383052077663 - 0.4278719288695336) = 0.44790146405850334 ns",
+       "in ps: 0.44790146405850334 ns x 1000 = 447.901464059 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 110238,
+       "text": "cell(gf180mcu_fd_sc_mcu7t5v0__inv_1) {"
+      },
+      {
+       "line": 110293,
+       "text": "pin(ZN) {"
+      },
+      {
+       "line": 110338,
+       "text": "related_pin : \"I\" ;"
+      },
+      {
+       "line": 110372,
+       "text": "fall_transition(tmg_ntin_oload_10x10) {"
+      },
+      {
+       "line": 83,
+       "text": "lu_table_template(tmg_ntin_oload_10x10) {"
+      },
+      {
+       "line": 84,
+       "text": "variable_1 : input_net_transition ;"
+      },
+      {
+       "line": 85,
+       "text": "variable_2 : total_output_net_capacitance ;"
+      },
+      {
+       "line": 110373,
+       "text": "index_1(\"0.02, 0.06818, 0.2373, 0.5602, 1.063, 1.769, 2.698, 3.869, 5.297, 7\");"
+      },
+      {
+       "line": 110374,
+       "text": "index_2(\"0.001, 0.002645, 0.008418, 0.01944, 0.03662, 0.06072, 0.09243, 0.1324, 0.1811, 0.2393\");"
+      },
+      {
+       "line": 110378,
+       "text": "\"0.1619, 0.1933, 0.2853, 0.4286, 0.6593, 1.041, 1.558, 2.21, 3.006, 3.954\",\\",
+       "row": 3
+      },
+      {
+       "line": 110379,
+       "text": "\"0.2377, 0.2789, 0.3906, 0.5602, 0.7832, 1.088, 1.563, 2.209, 3.005, 3.957\",\\",
+       "row": 4
+      }
+     ]
+    },
+    {
+     "id": "H5",
+     "corner": "slow",
+     "what": "another cell (two-input NAND), a point on the grid, a falling output",
+     "cell": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+     "output_pin": "ZN",
+     "related_pin": "A1",
+     "table": "cell_fall",
+     "input_transition_ps": 560.2,
+     "load_ff": 33.59,
+     "expected_ps": 708.1,
+     "hand": {
+      "x_ns": 0.5602,
+      "y_pf": 0.03359,
+      "row_a": 3,
+      "row_a1": 4,
+      "col_b": 4,
+      "col_b1": 5,
+      "x0": 0.5602,
+      "x1": 1.063,
+      "y0": 0.03359,
+      "y1": 0.05564,
+      "f00": 0.7081,
+      "f01": 1.044,
+      "f10": 0.8134,
+      "f11": 1.148,
+      "t": 0.0,
+      "u": 0.0,
+      "result_ns": 0.7081,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.5602 ns [entry 3] and 1.063 ns [entry 4]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.03359 pF [entry 4] and 0.05564 pF [entry 5]",
+       "the point is on the grid: t = 0, u = 0, and the answer is the table entry",
+       "row 3, column 4 of values",
+       "along the load axis at slew 0.5602: 0.7081 + u (1.044 - 0.7081) = 0.7081",
+       "along the load axis at slew 1.063: 0.8134 + u (1.148 - 0.8134) = 0.8134",
+       "between them: 0.7081 + t (0.8134 - 0.7081) = 0.7081 ns",
+       "in ps: 0.7081 ns x 1000 = 708.1 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 159963,
+       "text": "cell(gf180mcu_fd_sc_mcu7t5v0__nand2_1) {"
+      },
+      {
+       "line": 160073,
+       "text": "pin(ZN) {"
+      },
+      {
+       "line": 160154,
+       "text": "related_pin : \"A1\" ;"
+      },
+      {
+       "line": 160158,
+       "text": "cell_fall(tmg_ntin_oload_10x10) {"
+      },
+      {
+       "line": 83,
+       "text": "lu_table_template(tmg_ntin_oload_10x10) {"
+      },
+      {
+       "line": 84,
+       "text": "variable_1 : input_net_transition ;"
+      },
+      {
+       "line": 85,
+       "text": "variable_2 : total_output_net_capacitance ;"
+      },
+      {
+       "line": 160159,
+       "text": "index_1(\"0.02, 0.06818, 0.2373, 0.5602, 1.063, 1.769, 2.698, 3.869, 5.297, 7\");"
+      },
+      {
+       "line": 160160,
+       "text": "index_2(\"0.001, 0.002505, 0.007787, 0.01787, 0.03359, 0.05564, 0.08466, 0.1212, 0.1658, 0.219\");"
+      },
+      {
+       "line": 160164,
+       "text": "\"0.1593, 0.1951, 0.3017, 0.4691, 0.7081, 1.044, 1.488, 2.046, 2.729, 3.543\",\\",
+       "row": 3
+      },
+      {
+       "line": 160165,
+       "text": "\"0.1686, 0.2134, 0.346, 0.5494, 0.8134, 1.148, 1.588, 2.146, 2.827, 3.639\",\\",
+       "row": 4
+      }
+     ]
+    },
+    {
+     "id": "H6",
+     "corner": "slow",
+     "what": "another cell (two-input NAND), its second input, between grid points in both axes, a rising output",
+     "cell": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+     "output_pin": "ZN",
+     "related_pin": "A2",
+     "table": "cell_rise",
+     "input_transition_ps": 400.0,
+     "load_ff": 12.0,
+     "expected_ps": 439.619421828,
+     "hand": {
+      "x_ns": 0.4,
+      "y_pf": 0.012,
+      "row_a": 2,
+      "row_a1": 3,
+      "col_b": 2,
+      "col_b1": 3,
+      "x0": 0.2373,
+      "x1": 0.5602,
+      "y0": 0.007787,
+      "y1": 0.01787,
+      "f00": 0.3156,
+      "f01": 0.486,
+      "f10": 0.4216,
+      "f11": 0.5892,
+      "t": 0.5038711675441313,
+      "u": 0.41783199444609737,
+      "result_ns": 0.4396194218276321,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.2373 ns [entry 2] and 0.5602 ns [entry 3]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.007787 pF [entry 2] and 0.01787 pF [entry 3]",
+       "t = (0.4 - 0.2373) / (0.5602 - 0.2373) = 0.5038711675441313",
+       "u = (0.012 - 0.007787) / (0.01787 - 0.007787) = 0.41783199444609737",
+       "along the load axis at slew 0.2373: 0.3156 + u (0.486 - 0.3156) = 0.386798571853615",
+       "along the load axis at slew 0.5602: 0.4216 + u (0.5892 - 0.4216) = 0.49162864226916586",
+       "between them: 0.386798571853615 + t (0.49162864226916586 - 0.386798571853615) = 0.4396194218276321 ns",
+       "in ps: 0.4396194218276321 ns x 1000 = 439.619421828 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 159963,
+       "text": "cell(gf180mcu_fd_sc_mcu7t5v0__nand2_1) {"
+      },
+      {
+       "line": 160073,
+       "text": "pin(ZN) {"
+      },
+      {
+       "line": 160220,
+       "text": "related_pin : \"A2\" ;"
+      },
+      {
+       "line": 160239,
+       "text": "cell_rise(tmg_ntin_oload_10x10) {"
+      },
+      {
+       "line": 83,
+       "text": "lu_table_template(tmg_ntin_oload_10x10) {"
+      },
+      {
+       "line": 84,
+       "text": "variable_1 : input_net_transition ;"
+      },
+      {
+       "line": 85,
+       "text": "variable_2 : total_output_net_capacitance ;"
+      },
+      {
+       "line": 160240,
+       "text": "index_1(\"0.02, 0.06818, 0.2373, 0.5602, 1.063, 1.769, 2.698, 3.869, 5.297, 7\");"
+      },
+      {
+       "line": 160241,
+       "text": "index_2(\"0.001, 0.002505, 0.007787, 0.01787, 0.03359, 0.05564, 0.08466, 0.1212, 0.1658, 0.219\");"
+      },
+      {
+       "line": 160244,
+       "text": "\"0.2004, 0.226, 0.3156, 0.486, 0.7512, 1.123, 1.613, 2.23, 2.984, 3.882\",\\",
+       "row": 2
+      },
+      {
+       "line": 160245,
+       "text": "\"0.2914, 0.323, 0.4216, 0.5892, 0.8513, 1.221, 1.709, 2.325, 3.077, 3.974\",\\",
+       "row": 3
+      }
+     ]
+    },
+    {
+     "id": "H7",
+     "corner": "slow",
+     "what": "the reference inverter's rising output on a grid point, where the table's entry differs from its mirror across the diagonal",
+     "cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+     "output_pin": "ZN",
+     "related_pin": "I",
+     "table": "cell_rise",
+     "input_transition_ps": 560.2,
+     "load_ff": 60.72,
+     "expected_ps": 1179.0,
+     "hand": {
+      "x_ns": 0.5602,
+      "y_pf": 0.06072,
+      "row_a": 3,
+      "row_a1": 4,
+      "col_b": 5,
+      "col_b1": 6,
+      "x0": 0.5602,
+      "x1": 1.063,
+      "y0": 0.06072,
+      "y1": 0.09243,
+      "f00": 1.179,
+      "f01": 1.671,
+      "f10": 1.341,
+      "f11": 1.829,
+      "t": 0.0,
+      "u": 0.0,
+      "result_ns": 1.179,
+      "steps": [
+       "slew axis (index_1, variable_1 = input_net_transition): between 0.5602 ns [entry 3] and 1.063 ns [entry 4]",
+       "load axis (index_2, variable_2 = total_output_net_capacitance): between 0.06072 pF [entry 5] and 0.09243 pF [entry 6]",
+       "the point is on the grid: t = 0, u = 0, and the answer is the table entry",
+       "row 3, column 5 of values",
+       "along the load axis at slew 0.5602: 1.179 + u (1.671 - 1.179) = 1.179",
+       "along the load axis at slew 1.063: 1.341 + u (1.829 - 1.341) = 1.341",
+       "between them: 1.179 + t (1.341 - 1.179) = 1.179 ns",
+       "in ps: 1.179 ns x 1000 = 1179.0 ps"
+      ]
+     },
+     "quote": [
+      {
+       "line": 110238,
+       "text": "cell(gf180mcu_fd_sc_mcu7t5v0__inv_1) {"
+      },
+      {
+       "line": 110293,
+       "text": "pin(ZN) {"
+      },
+      {
+       "line": 110338,
+       "text": "related_pin : \"I\" ;"
+      },
+      {
+       "line": 110357,
+       "text": "cell_rise(tmg_ntin_oload_10x10) {"
+      },
+      {
+       "line": 83,
+       "text": "lu_table_template(tmg_ntin_oload_10x10) {"
+      },
+      {
+       "line": 84,
+       "text": "variable_1 : input_net_transition ;"
+      },
+      {
+       "line": 85,
+       "text": "variable_2 : total_output_net_capacitance ;"
+      },
+      {
+       "line": 110358,
+       "text": "index_1(\"0.02, 0.06818, 0.2373, 0.5602, 1.063, 1.769, 2.698, 3.869, 5.297, 7\");"
+      },
+      {
+       "line": 110359,
+       "text": "index_2(\"0.001, 0.002645, 0.008418, 0.01944, 0.03662, 0.06072, 0.09243, 0.1324, 0.1811, 0.2393\");"
+      },
+      {
+       "line": 110363,
+       "text": "\"0.2229, 0.2604, 0.3697, 0.5425, 0.8062, 1.179, 1.671, 2.291, 3.051, 3.955\",\\",
+       "row": 3
+      },
+      {
+       "line": 110364,
+       "text": "\"0.3203, 0.3676, 0.5013, 0.706, 0.9737, 1.341, 1.829, 2.446, 3.201, 4.105\",\\",
+       "row": 4
+      }
+     ]
+    }
+   ],
+   "pin_capacitance": {
+    "line": 110283,
+    "text": "capacitance : 0.004846 ;",
+    "pin_line": 110282,
+    "pin_text": "pin(I) {",
+    "cell_line": 110238,
+    "cell_text": "cell(gf180mcu_fd_sc_mcu7t5v0__inv_1) {",
+    "value_pf": 0.004846
+   },
+   "hand_fo4_slow": {
+    "about": "The contract's gate delay at the slow corner, worked by hand. The input pin's capacitance is quoted in pin_capacitance; L is four times it. s_f and s_r are the steady slews (found by iterating the two transition lookups from any start; each is stated to six figures); H3 and H4 show they are a fixed point (the lookups return them to within the last digit); H1 and H2 are the two delays at that point.",
+    "pin_capacitance_pf": 0.004846,
+    "load_pf": 0.019384,
+    "load_arithmetic": "4 x 0.004846 pF = 0.019384 pF",
+    "rise_slew_ps": 636.8040000000001,
+    "fall_slew_ps": 447.901,
+    "closure": {
+     "H3_returns_rise_slew_ps": 636.803506002,
+     "H4_returns_fall_slew_ps": 447.901464059
+    },
+    "delay_arithmetic": "(505.210622691 + 367.86101636) / 2 = 436.535819526 ps",
+    "delay_ps": 436.535819526
+   },
+   "outside": {
+    "table": "cell_rise of the reference inverter at the slow corner (the same table as H1)",
+    "cases": [
+     {
+      "id": "O1",
+      "axis": "input_net_transition",
+      "side": "above",
+      "input_transition_ps": 10500.0,
+      "load_ff": 19.384,
+      "limit_ps_or_ff": 7000.0,
+      "arithmetic": "1.5 x last entry of index_1 (7.0 ns) = 10.5 ns"
+     },
+     {
+      "id": "O2",
+      "axis": "input_net_transition",
+      "side": "below",
+      "input_transition_ps": 10.0,
+      "load_ff": 19.384,
+      "limit_ps_or_ff": 20.0,
+      "arithmetic": "0.5 x first entry of index_1 (0.02 ns) = 0.01 ns"
+     },
+     {
+      "id": "O3",
+      "axis": "total_output_net_capacitance",
+      "side": "above",
+      "input_transition_ps": 447.901,
+      "load_ff": 478.6,
+      "limit_ps_or_ff": 239.3,
+      "arithmetic": "2 x last entry of index_2 (0.2393 pF) = 0.4786 pF"
+     },
+     {
+      "id": "O4",
+      "axis": "total_output_net_capacitance",
+      "side": "below",
+      "input_transition_ps": 447.901,
+      "load_ff": 0.5,
+      "limit_ps_or_ff": 1.0,
+      "arithmetic": "0.5 x first entry of index_2 (0.001 pF) = 0.0005 pF"
+     }
+    ]
+   },
+   "t6": {
+    "typical_ps": [
+     238.0,
+     248.0
+    ],
+    "slow_ps": [
+     415.0,
+     437.0
+    ],
+    "source": "research/FINDINGS.md section 4.1, the table 'Fan-out-of-four delay, typical' and 'The same, slow corner'; T6, standing [C]; no file hashes recorded"
+   },
+   "lef": {
+    "file": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef",
+    "sha256": "842b186318d53844561af4ec530b4e30d8ba519bcc58d512a363ef255acc7abd",
+    "layer": "Metal1",
+    "layer_line": 81,
+    "min_width_um": {
+     "line": 89,
+     "text": "WIDTH 0.230 ;                      # Mn.1  (n=1)",
+     "value": 0.23
+    },
+    "thickness_um": {
+     "line": 94,
+     "text": "THICKNESS 0.54 ;",
+     "value": 0.54
+    },
+    "sheet_resistance_ohm_sq": {
+     "line": 102,
+     "text": "RESISTANCE RPERSQ 0.090 ;",
+     "value": 0.09
+    }
+   }
+  }
+ },
+ "proposed_pass_lines": {
+  "lef_figures_within_percent": {
+   "value": 0.1,
+   "reason": "The profile also carries metal figures (min_width_um, thickness_um, sheet_resistance_ohm_sq) and the plan's row gives them no check. The gate prints, as report lines, the profile's three figures for the kit's first metal beside the same three read by hand from the kit's technology LEF (authority.json, kits.<kit>.lef, each with its line). They are read straight from the file, so the honest line is the same as for a table lookup: 0.1 percent. Not enforced until spec/targets.json holds it.",
+   "standing": "allotted"
+  },
+  "settled_chain_within_percent": {
+   "value": 0.5,
+   "reason": "The SPICE chain is read at stages 5 and 6 of nine; the gate prints, as a report, how far stages 3, 4 and 7 differ from them (0.11 percent at most in the runs kept in controls/). A line of 0.5 percent would make 'the chain has settled' a check. Not enforced until spec/targets.json holds it.",
+   "standing": "allotted"
+  },
+  "spice_within_percent_by_kit": {
+   "value": {
+    "ihp-sg13g2": 20.0
+   },
+   "reason": "Given check 5 (the profile's delay held to the gate's own reader within 0.1 percent at every corner), check 6's figure is the kit's own (its SPICE against its Liberty), not the parcel's; what check 6 can still catch is a mistake the tool and the gate's reader share: the definition of the delay, or the corner a figure is taken at. So a line has two bounds that are not a multiple of a result. Below: the kit's own disagreement (the correct tool's chain against its own delay, twolevel chain: SG13G2 +15.5, +16.5, +16.9; sky130A +3.7, -8.8, -13.4 percent at slow, typical, fast). Above: the smallest effect of a delay taken at the neighbouring corner, computed by the gate from its own reader's delays and printed in check 6 (SG13G2 22.3 percent: the fast corner's chain, 47.71 ps, against the typical corner's delay, 61.39 ps; sky130A 34.7 percent). SG13G2: 20 lies between 16.9 and 22.3; 25 would pass the fast corner holding the typical corner's delay (the gate says NO PASS for it). sky130A stays on the global 15 (worst -13.4; no entry). gf180mcuD has no line (spice_report_only). Not enforced until spec/targets.json holds it as pass_lines.A.spice_within_percent_by_kit.",
+   "standing": "allotted"
+  }
+ },
+ "spice_report_only": {
+  "gf180mcuD": "the kit's SPICE view of the cell is two transistors with no capacitor, diffusion area or perimeter, and its Liberty table was characterised with parasitics: the chain is 40 to 42 percent fast on the schematic and 21 to 24 percent fast with the layout extracted by Magic, so a schematic chain cannot be held to the table (README, What the SPICE check found)"
+ }
+}

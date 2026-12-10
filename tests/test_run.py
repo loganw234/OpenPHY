@@ -190,6 +190,16 @@ class TheOneCommand(unittest.TestCase):
         os.remove(self.c.path("third_party/8b10b/LICENSE"))
         self.fails_with("lists third_party/8b10b/LICENSE, which is not in the tree")
 
+    def test_a_fetched_directory_whose_manifest_is_gone_is_a_failure_by_name(self):
+        os.remove(self.c.path("third_party/MANIFEST.json"))
+        out = self.fails_with("as fetched: third_party/MANIFEST.json does not exist")
+        self.assertNotIn("FileNotFoundError", out)
+        code, out = self.c.run("--hash")
+        self.assertEqual(code, 1, out)
+        self.assertIn("as fetched: third_party/MANIFEST.json does not exist", out)
+        self.assertNotIn("Traceback", out)
+        self.assertNotIn("as_fetched third_party/", out)
+
     def test_fetched_files_keep_their_own_line_endings(self):
         man = self.c.json("third_party/MANIFEST.json")
         import hashlib

@@ -692,5 +692,15 @@ def judge(model, only, auth, lines, targets, widths, setting_path, setting, read
     return 0
 
 
+def guarded(argv):
+    """main, with an error the gate did not expect. Python's own report of such an error carries the error's text
+    as it is, line breaks and all, and that text may hold something a model gave. So the gate stops in its own
+    words, the text escaped and cut, with no verdict (the exit code is 1, as for every stop)."""
+    try:
+        return main(argv)
+    except Exception as exc:
+        raise SystemExit("the gate stopped on an error it did not expect (%s): %s" % (type(exc).__name__, shown(str(exc))[:400]))
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(guarded(sys.argv[1:]))

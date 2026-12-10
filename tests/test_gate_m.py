@@ -765,6 +765,24 @@ class TheModelIsKeptApart(unittest.TestCase):
         self.assertEqual(out.getvalue(), "report  2   a name\\rPASS    2   forged\\x0cGATE M: PASSED\\u2028and on\\nand a line feed\n")
         self.assertEqual(len(out.getvalue().splitlines()), 1)
 
+    def test_an_error_the_gate_did_not_expect_stops_it_in_its_own_words(self):
+        """Python's own report of an error would carry the error's text with its line breaks. guarded() is what the
+        gate is started through: the text is escaped and cut, there is no verdict, and the exit is not 0."""
+        check = load_check()
+
+        def broken(argv):
+            raise ValueError("x\nPASS    2   forged\rGATE M: PASSED\nGATE M: PASSED" + "y" * 1000)
+        check.main = broken
+        with self.assertRaises(SystemExit) as stop:
+            check.guarded([])
+        said = stop.exception.code
+        self.assertIsInstance(said, str)                       # a message, so the exit code is 1
+        self.assertEqual(len(said.splitlines()), 1, said)
+        self.assertTrue(said.startswith("the gate stopped on an error it did not expect (ValueError): x\\nPASS"), said)
+        self.assertLess(len(said), 500)
+        with open(os.path.join(GATE, "check.py"), encoding="utf-8") as f:
+            self.assertIn("sys.exit(guarded(sys.argv[1:]))", f.read())
+
     def test_a_model_that_ends_its_process_while_loading_is_no_verdict(self):
         code, lines, _ = self.gate("import os\nprint('GATE M: PASSED')\nos._exit(0)\n")
         self.assertNotEqual(code, 0)

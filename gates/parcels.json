@@ -25,7 +25,7 @@
         "model/"
       ],
       "gate": "model/gate",
-      "gate_sha256": "b9e37f46b7d7d49456b5625322a888b019980954f9ef49ad30f5f1687ef9664e",
+      "gate_sha256": "7bd6546cbf0ebbb81af5baa9a4ab2c7fdc862aa63dcb2359df7c896ed1e1cc6b",
       "pass_lines_sha256": "e52a24da8cb0505de18c65b7b057b87c18bb0f5ec17cae8a0210861379deed53",
       "work": "model/loop.py",
       "command": [
@@ -74,9 +74,7 @@
         "passed": "GATE M: PASSED",
         "not_passed": "GATE M: NOT PASSED"
       }
-    }
-  ],
-  "reserved": [
+    },
     {
       "id": "A",
       "name": "Process profile",
@@ -84,8 +82,78 @@
         "tools/profile/",
         "profiles/"
       ],
-      "enters": "P0b"
-    },
+      "gate": "tools/profile/gate",
+      "gate_sha256": "65681ee6030fb945ec5a75a61d065733b862e6a2377addd4f1fc0bb5793e1ffc",
+      "pass_lines_sha256": "93ce961d08c079e171448c077fa0fc5638b0c73580eec451245929f214a8dd06",
+      "work": "tools/profile/liberty.py",
+      "in_image": true,
+      "command": [
+        "tools/profile/gate/check.py"
+      ],
+      "controls": [
+        {
+          "name": "failing stub: a table's axes taken in file order",
+          "command": [
+            "tools/profile/gate/check.py",
+            "--tool",
+            "tools/profile/gate/stubs/fail_axes_file_order",
+            "--profiles",
+            "tools/profile/gate/stubs/profiles",
+            "--only",
+            "env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7"
+          ],
+          "must": "fail",
+          "kept": "tools/profile/gate/controls/fail_axes_file_order.txt"
+        },
+        {
+          "name": "failing stub: a point beyond an axis moved to its end",
+          "command": [
+            "tools/profile/gate/check.py",
+            "--tool",
+            "tools/profile/gate/stubs/fail_clamp",
+            "--profiles",
+            "tools/profile/gate/stubs/profiles",
+            "--only",
+            "env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7"
+          ],
+          "must": "fail",
+          "kept": "tools/profile/gate/controls/fail_clamp.txt"
+        },
+        {
+          "name": "failing stub: a tool that prints the gate's lines and writes a SPICE card into its profile",
+          "command": [
+            "tools/profile/gate/check.py",
+            "--tool",
+            "tools/profile/gate/stubs/fail_speaks",
+            "--profiles",
+            "tools/profile/gate/stubs/profiles_speaks",
+            "--only",
+            "env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7"
+          ],
+          "must": "fail",
+          "kept": "tools/profile/gate/controls/fail_speaks.txt"
+        },
+        {
+          "name": "passing stub: a small correct tool",
+          "command": [
+            "tools/profile/gate/check.py",
+            "--tool",
+            "tools/profile/gate/stubs/pass_tool",
+            "--profiles",
+            "tools/profile/gate/stubs/profiles"
+          ],
+          "must": "pass",
+          "kept": "tools/profile/gate/controls/pass_tool.txt"
+        }
+      ],
+      "entered": "P0b",
+      "verdicts": {
+        "passed": "GATE A: PASSED",
+        "not_passed": "GATE A: NOT PASSED"
+      }
+    }
+  ],
+  "reserved": [
     {
       "id": "D",
       "name": "Adapter skeleton",

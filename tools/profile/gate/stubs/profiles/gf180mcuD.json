@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "kit": "gf180mcuD",
+  "written_by": "tools/profile/gate/stubs/pass_tool (the lead's passing stub)",
+  "files": [
+    {
+      "path": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ss_125C_4v50.lib.gz",
+      "sha256": "904ccf8852eac458b71296314a4c1f5d1c1bf7c4aad46086475689db779a754a",
+      "role": "timing"
+    },
+    {
+      "path": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_5v00.lib.gz",
+      "sha256": "5fa3ced0ef354e9920e3d791828539fee05f253880a9a1a379923fbe7baa1d95",
+      "role": "timing"
+    },
+    {
+      "path": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_5v50.lib.gz",
+      "sha256": "e13dd1626c1be2acf2e15bfbccebbbf28c92ee0cdfa321fca20416211138ef5a",
+      "role": "timing"
+    },
+    {
+      "path": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef",
+      "sha256": "842b186318d53844561af4ec530b4e30d8ba519bcc58d512a363ef255acc7abd",
+      "role": "layers"
+    }
+  ],
+  "corners": {
+    "slow": {
+      "process_section": "ss",
+      "supply_v": 4.5,
+      "temperature_c": 125.0,
+      "source": "the kit's own timing file gf180mcu_fd_sc_mcu7t5v0__ss_125C_4v50.lib.gz, whose header says 4.5 V and 125 C"
+    },
+    "typical": {
+      "process_section": "typical",
+      "supply_v": 5.0,
+      "temperature_c": 25.0,
+      "source": "the kit's own timing file gf180mcu_fd_sc_mcu7t5v0__tt_025C_5v00.lib.gz, whose header says 5 V and 25 C"
+    },
+    "fast": {
+      "process_section": "ff",
+      "supply_v": 5.5,
+      "temperature_c": -40.0,
+      "source": "the kit's own timing file gf180mcu_fd_sc_mcu7t5v0__ff_n40C_5v50.lib.gz, whose header says 5.5 V and -40 C"
+    }
+  },
+  "supplies": {
+    "core_v": {
+      "value": 5.0,
+      "unit": "V",
+      "standing": "read once",
+      "source": "the typical corner's file header"
+    }
+  },
+  "gate_delay_ps": {
+    "slow": {
+      "value": 436.5358445982142,
+      "unit": "ps",
+      "standing": "computed",
+      "corner": "slow",
+      "source": "the steady-slew delay of gf180mcu_fd_sc_mcu7t5v0__inv_1 driving four of itself, from gf180mcu_fd_sc_mcu7t5v0__ss_125C_4v50.lib.gz"
+    },
+    "typical": {
+      "value": 248.03941342024802,
+      "unit": "ps",
+      "standing": "computed",
+      "corner": "typical",
+      "source": "the steady-slew delay of gf180mcu_fd_sc_mcu7t5v0__inv_1 driving four of itself, from gf180mcu_fd_sc_mcu7t5v0__tt_025C_5v00.lib.gz"
+    },
+    "fast": {
+      "value": 162.34691617152745,
+      "unit": "ps",
+      "standing": "computed",
+      "corner": "fast",
+      "source": "the steady-slew delay of gf180mcu_fd_sc_mcu7t5v0__inv_1 driving four of itself, from gf180mcu_fd_sc_mcu7t5v0__ff_n40C_5v50.lib.gz"
+    }
+  },
+  "reference_inverter": {
+    "library": "gf180mcu_fd_sc_mcu7t5v0",
+    "cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+    "input_cap_ff": {
+      "value": 4.845999999999999,
+      "unit": "fF",
+      "standing": "computed",
+      "corner": "slow",
+      "source": "the capacitance of pin I in the slow corner's file"
+    }
+  },
+  "metals": [
+    {
+      "name": "Metal1",
+      "min_width_um": {
+        "value": 0.23,
+        "unit": "um",
+        "standing": "read once",
+        "source": "the technology LEF gf180mcu_fd_sc_mcu7t5v0__nom.tlef, layer Metal1"
+      },
+      "thickness_um": {
+        "value": 0.54,
+        "unit": "um",
+        "standing": "read once",
+        "source": "the technology LEF gf180mcu_fd_sc_mcu7t5v0__nom.tlef, layer Metal1"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.09,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "the technology LEF gf180mcu_fd_sc_mcu7t5v0__nom.tlef, layer Metal1"
+      }
+    }
+  ]
+}
