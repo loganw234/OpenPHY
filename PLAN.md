@@ -525,8 +525,18 @@ cell parcels (F1 to F4) are built for and judged at 5 Gb/s at the slow corner; 2
 further word of his when 5 Gb/s is shown out of reach by a parcel's measured attempt that a verifier told to
 refute has failed to break, and he is told when that happens. A pass line that an ideal circuit cannot meet
 is not such a showing. No row of section 6 is changed by this: F3's row already names both rates, F4's holds
-"each D", and the rows of F1 and F2 are stated at the oscillator's frequency, which the rate's divider does not
-change.
+"each D", F1's is stated at the oscillator's frequency, which the rate's divider does not change, and F2's is
+stated at the lane clock of 6 Gb/s (1.5 GHz), on which the owner's next answer bears.
+
+*The owner's answer on the sampler's clock, 2026-12-10 (added after approval).* The lead had asked whether,
+for the first version, the sampler is judged at the clock of 5 Gb/s (1.25 GHz, 400 ps to resolve) with 6 Gb/s
+only reported, or held to that of 6 Gb/s (1.5 GHz, 333.3 ps) as F2's row says:
+
+> Hold to 6 if able, settling with 5 if unable
+
+*The lead's reading, which is the lead's and not the owner's:* F2's row stands as written. If 1.5 GHz is shown
+out of reach, by the same kind of showing as above, the sampler is judged at 1.25 GHz without a further word
+of his, and he is told. It is an answer about the sampler and raises no other cell's row.
 
 **O3. A repository, and where the record lives.** The folder is not a git repository. Whether to create one,
 where it is hosted and whether it is private are the owner's. The method wants the ledger outside every working
