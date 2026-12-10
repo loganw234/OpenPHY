@@ -1466,7 +1466,7 @@ def build():
                                    "SPICE view of the cell has no parasitics and its Liberty table was characterised with them; the "
                                    "chain is 40 to 42 percent fast on the schematic and 21 to 24 percent fast with the layout "
                                    "extracted by Magic, so the plan's 15 would fail every correct tool there. The plan's row says "
-                                   "the gate fails and the lead decides, in the ledger; this is that decision. By PLAN section 9 a "
+                                   "the gate fails and the lead decides, in the ledger; this is that decision. By PLAN section 6 a "
                                    "kit whose SPICE check does not pass for a reason the lead cannot name is not yet shown to be "
                                    "described well enough to choose from: that holds for this kit. (ihp-sg13g2, named here until "
                                    "2026-12-10, is no longer: the cause of its chain's 15.5 to 16.9 percent was found, and it is "
@@ -1512,8 +1512,12 @@ def build():
                                               "within this; the long wire's resistance must stay within this of unchanged. The "
                                               "plate is no longer held to miss (a) on the copy: that check could not fail (verifier "
                                               "WX3) and was taken out. Not held by the wire lines: a flow that moves wires by the "
-                                              "perimeter kind's factor alone meets them at every draw and is caught by the square "
-                                              "and the side (the writer's report). That the two copies' ratio is the sideoverlap "
+                                              "perimeter kind's factor alone meets them at every draw (the writer's report) and, if it "
+                                              "answers the squares, the side, the plate and the pair as it should, meets every other "
+                                              "line too: no line of this gate catches it (the verifier WX6's arithmetic over 100000 "
+                                              "draws a kit, not yet repeated by the writer; until 2026-12-10 this file said the "
+                                              "square and the side catch it, which holds only for a flow that moves the squares by "
+                                              "that factor as well). That the two copies' ratio is the sideoverlap "
                                               "kind's factor rests on the extractor's behaviour at seven probed seeds, not on a "
                                               "reading of its source"},
         "F1": {
