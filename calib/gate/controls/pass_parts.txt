@@ -46,6 +46,6 @@ report  extract  magic on ihp-sg13g2: extraction file /foss/pdks/ihp-sg13g2/libs
 PASS    extract  magic on ihp-sg13g2 control: with 506 capacitance figures doubled in ihp-sg13g2-extract.tech, the plate is 134.45 aF/um^2, 2.000 times before (must be 2 within 10 %); against the hand figure it is off +100.0 % and fails, as it must
 report  extract  result magic on ihp-sg13g2: not passed (missed: (c) wire C)
 PASS    passed   calib/gate/stubs/pass_passed.json holds exactly what the gate found: magic on sky130A: passed, coupling unchecked
-PASS    guard    the 41 files under calib/gate, spec, sim, env, gates are as they were before the parcel's processes ran
-        14 passed, 0 failed, 30 reported; in 46 s
+PASS    guard    the 42 files under calib/gate, spec, sim, env, gates are as they were before the parcel's processes ran
+        14 passed, 0 failed, 30 reported; in 47 s
 GATE X: part run (inputs,solve,extract,passed), no verdict

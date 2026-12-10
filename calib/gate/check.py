@@ -754,9 +754,8 @@ def ring_deck(net, tie):
         ".meas tran gx_t4 when v(%s)={vdd/2} rise=4" % node,
         ".meas tran gx_t9 when v(%s)={vdd/2} rise=9" % node,
         ".control",
-        "set num_threads=1",          # ngspice in the image otherwise takes about seven cores (the lead's note of tonight)
-        "run",
-        ".endc",
+        "set num_threads=1",          # ngspice in the image otherwise takes about seven cores (the lead's note of tonight);
+        ".endc",                      # no 'run' here: under ngspice -b it would run the analysis, and every .meas, twice
     ]) + "\n"
     return body, node
 

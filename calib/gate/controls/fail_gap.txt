@@ -78,6 +78,6 @@ report  ring      97 stages: predicted  27.461 ns, measured  27.801 ns, predicte
 report  ring     161 stages: predicted  42.814 ns, measured  42.160 ns, predicted/measured 1.016
 report  ring     predicted fit: T = 0.2399 ns x N + 4.190 ns; 120.0 ps per inverter against the measured 120.0 (ratio 1.000)
 report  ring     tie: not run, because the gate has already failed (2 FAIL lines above); the gate-writer's runs of the whole tile did not finish in 50 minutes, so the gate spends that time only on a run that could pass
-PASS    guard    the 41 files under calib/gate, spec, sim, env, gates are as they were before the parcel's processes ran
-        17 passed, 2 failed, 57 reported; in 52 s
+PASS    guard    the 42 files under calib/gate, spec, sim, env, gates are as they were before the parcel's processes ran
+        17 passed, 2 failed, 57 reported; in 49 s
 GATE X: NOT PASSED
