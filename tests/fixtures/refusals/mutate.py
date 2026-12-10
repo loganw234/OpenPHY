@@ -424,7 +424,7 @@ CENTRAL = [
      [PROFILE_T + "Quantities.test_a_range_with_not_a_number_in_it_is_refused_as_not_finite"]),
     # TR4: the one command's third round (OC3): its writer's tests where one catches the removal, else TR4's
     ("compiled files could not be cleared: %s",
-     [ONE_T + "test_a_compiled_file_that_cannot_be_removed_is_a_failure_by_name_and_no_control_runs_after_it"]),
+     [SOME_T + "test_a_compiled_file_that_cannot_be_removed_is_a_failure_by_name_and_no_control_runs_after_it"]),
     ("own tests were not run: its directory %s is not there at its turn",
      [SOME_T + "test_a_gate_whose_directory_goes_after_the_registry_check_is_a_failure_by_name"]),
     ("is not there at its turn, so its controls were not run",
