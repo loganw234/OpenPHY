@@ -243,264 +243,295 @@ class Pad(unittest.TestCase):
 
 
 class TransmitBudget(unittest.TestCase):
-    """The lead's decisions of 2026-12-10, second round (brief-SB2.md and its correction the same morning)."""
+    """The lead's decisions of 2026-12-10, third round (brief-SB3.md): the transmit side on the specifications' terms."""
 
-    def setUp(self):
-        self.t = budget.build()
-        self.f3 = self.t["pass_lines"]["F3"]
-        self.q = budget.q_of(budget.BER)
-        self.checks = self.t["protocol_tx_limits"]["checks"]
+    @classmethod
+    def setUpClass(cls):
+        cls.t = budget.build()
+        cls.f3 = cls.t["pass_lines"]["F3"]
+        cls.q = budget.q_of(budget.BER)
+        cls.pt = cls.t["protocol_tx_limits"]
+        cls.checks = cls.pt["checks"]
 
     def case(self, t, rate, db, c):
         return t["pass_lines"]["F3"]["pad_loss_and_band_by_case"]["%g" % rate]["%.1f dB" % db]["%.3f pF" % c]
 
     def table(self, change):
-        """A copy of the protocol table with a change made to it, for patched()."""
         t = copy.deepcopy(budget.PROTOCOL_TX_LIMITS)
         change(t)
         return t
 
     def set_limit(self, rate, kind, value):
-        return self.table(lambda t: t["PCI Express"][rate]["limits"].__setitem__(kind, value))
+        return patched(budget.__dict__, "PROTOCOL_TX_LIMITS",
+                       self.table(lambda t: t["PCI Express"][rate]["limits"].__setitem__(kind, value)))
 
     def assumed(self, key, value):
         changed = copy.deepcopy(budget.ASSUMED[key])
         changed["value"] = value
         return patched(budget.ASSUMED, key, changed)
 
-    # ---- the new figures
+    # ---- the planted findings of VSB, absent from this tree (brief-SB3.md)
 
-    def test_the_two_assumed_figures(self):
-        a, s = budget.ASSUMED["tx_adjacent_edge_random_ps_rms"], budget.ASSUMED["pulse_capture_sigmas"]
-        self.assertEqual((a["value"], a["standing"]), (0.5, "assumed"))
-        self.assertIn("Parcel F1 is to measure it", a["why"])
-        self.assertIn("-95 dBc/Hz at 1 MHz", a["why"])
-        self.assertEqual((s["value"], s["standing"]), (5.0, "assumed"))
-        self.assertIn("near 4.6 sigma; 5 is used (the lead's choice)", s["why"])
-        self.assertEqual((self.f3["tx_adjacent_edge_random_ps_rms"], self.f3["pulse_capture_sigmas"]), (0.5, 5.0))
-        self.assertAlmostEqual(budget.pulse_random_ui(5.0) / 5.0, 0.0025, places=12)
-        self.assertAlmostEqual(budget.pulse_random_ui(2.5) / 5.0, 0.00125, places=12)
-        for key in ("tx_adjacent_edge_random_ps_rms", "pulse_capture_sigmas"):
-            with self.subTest(key):
-                self.assertTrue(self.f3["rests_on"][key].startswith("assumed: "))
+    def test_vsbs_planted_errors_are_absent(self):
+        with io.open(os.path.join(ROOT, "spec", "budget.py"), encoding="utf-8") as f:
+            src = f.read()
+        with io.open(os.path.join(ROOT, "spec", "pad.py"), encoding="utf-8") as f:
+            pad_src = f.read()
+        self.assertNotIn("PULSE_TOLERANCE_UI - rnd", src)
+        self.assertNotIn("PLX and IDT", src)
+        self.assertIn("abs(s1 - want[0]) > 1e-9 * (1.0 + abs(want[0])) or abs(s2 - want[1])", pad_src)
 
-    def test_tx_bounded_is_worked_out_per_rate_and_the_binding_limit_is_named(self):
-        self.assertEqual(budget.ALLOT["tx_bounded_ui_pp"], 0.100)
-        self.assertNotIn("tx_stage_ui_pp", budget.ALLOT)
-        self.assertEqual(self.f3["tx_bounded_ui_pp"], {"5": 0.0875, "2.5": 0.1})
-        self.assertEqual(self.f3["tx_bounded_binds"], {"5": "PCI Express's smallest pulse", "2.5": "the plan's 0.100"})
-        self.assertEqual(self.f3["tx_bounded_leaves_ui"]["5"], {
-            "the plan's 0.100": 0.1, "PCI Express's eye width": 0.1093, "PCI Express's deterministic jitter": 0.15,
-            "PCI Express's smallest pulse": 0.0875})
-        self.assertEqual(self.f3["tx_bounded_leaves_ui"]["2.5"], {"the plan's 0.100": 0.1, "PCI Express's eye width": 0.1093})
-        self.assertIn("Worked out, not typed", self.f3["tx_bounded_note"])
+    # ---- the limits, from the specification
 
-    def test_each_of_the_three_limits_can_be_the_binding_one(self):
-        for name, table, binds, value in (
-                ("the eye", self.set_limit("5", "eye_width_min_ui", 0.78), "PCI Express's eye width", 1 - 0.78 - 2 * self.q * 0.01),
-                ("the deterministic jitter", self.set_limit("5", "deterministic_jitter_max_ui", 0.08),
-                 "PCI Express's deterministic jitter", 0.08),
-                ("the smallest pulse", budget.PROTOCOL_TX_LIMITS, "PCI Express's smallest pulse", 0.0875),
-                ("the plan", self.set_limit("5", "smallest_pulse_min_ui", 0.85), "the plan's 0.100", 0.1)):
-            with self.subTest(name):
-                with patched(budget.__dict__, "PROTOCOL_TX_LIMITS", table):
+    def test_pcie_limits_are_the_specifications(self):
+        p = budget.PROTOCOL_TX_LIMITS["PCI Express"]
+        self.assertEqual(p["5"]["limits"], {"uncorrelated_total_max_ps": 50.0, "uncorrelated_deterministic_max_ps": 30.0,
+                                            "pulse_width_total_max_ps": 40.0, "pulse_width_deterministic_max_ps": 40.0})
+        self.assertEqual(p["5"]["random_informative_ps_rms"], [1.4, 3.6])
+        self.assertEqual(p["2.5"]["limits"], {"uncorrelated_total_max_ps": 100.0, "uncorrelated_deterministic_max_ps": 100.0})
+        for g in ("5", "2.5"):
+            with self.subTest(rate=g):
+                self.assertIn("Revision 6.0, Table 8-6", p[g]["where"])
+                self.assertEqual(p[g]["standing"], "confirmed")
+                self.assertIn("RP and its verifier VRP", p[g]["standing_note"])
+                self.assertIn("not chosen between", p[g]["measured_at"])
+                self.assertIn("history", p[g])
+        self.assertNotIn("PROTOCOL_TX_NOT_BINDING", budget.__dict__)
+        inf = self.pt["data_dependent_inference"]
+        self.assertEqual(inf["standing"], "assumed")
+        self.assertIn("RP, VRP and the lead each infer", inf["words"])
+        for kind, c in self.checks["PCI Express"]["5"].items():
+            if not c.get("report"):
+                with self.subTest(kind=kind):
+                    self.assertIn("each infer", c["rests_on_inference"])
+
+    def test_each_check_and_its_room(self):
+        c5, c25 = self.checks["PCI Express"]["5"], self.checks["PCI Express"]["2.5"]
+        want = {("5", "uncorrelated_total_max_ps"): (0.2207, 0.25, 0.0293),
+                ("5", "uncorrelated_deterministic_max_ps"): (0.08, 0.15, 0.07),
+                ("5", "pulse_width_total_max_ps"): (0.9024, 0.9, 0.0024),
+                ("5", "pulse_width_deterministic_max_ps"): (0.16, 0.2, 0.04),
+                ("2.5", "uncorrelated_total_max_ps"): (0.2057, 0.25, 0.0443),
+                ("2.5", "uncorrelated_deterministic_max_ps"): (0.065, 0.25, 0.185)}
+        for (g, kind), (ours, line, room) in want.items():
+            with self.subTest(rate=g, kind=kind):
+                c = (c5 if g == "5" else c25)[kind]
+                self.assertEqual((c["ours_ui"], c["line_ui"], c["room_ui"]), (ours, line, room))
+                self.assertTrue(c["met"])
+        self.assertEqual(c5["pulse_width_total_max_ps"]["room_ps"], 0.48)
+        rj = c5["random_informative_ps_rms"]
+        self.assertTrue(rj["report"] and rj["inside"])
+        self.assertEqual(rj["ours_ps_rms"], 2.0)
+        self.assertIn("history and is not checked", rj["note"])
+
+    def held(self, rate, kind, bad, good, words):
+        with self.set_limit(rate, kind, bad):
+            with self.assertRaisesRegex(SystemExit, words):
+                budget.build()
+        with self.set_limit(rate, kind, good):
+            budget.build()
+
+    def test_the_uncorrelated_total_is_held_on_both_sides(self):
+        self.held("5", "uncorrelated_total_max_ps", 44.0, 44.2,
+                  r"PCI Express at 5 Gb/s: uncorrelated_total_max_ps: u \+ 2 Q r = 0.220690 UI is over the limit's 0.220000")
+        self.held("2.5", "uncorrelated_total_max_ps", 80.0, 82.5, r"PCI Express at 2.5 Gb/s: uncorrelated_total_max_ps")
+
+    def test_the_uncorrelated_deterministic_is_held_on_both_sides(self):
+        self.held("5", "uncorrelated_deterministic_max_ps", 15.9, 16.0,
+                  r"uncorrelated_deterministic_max_ps: u = 0.080000 UI is over the limit's 0.079500")
+        self.held("2.5", "uncorrelated_deterministic_max_ps", 25.9, 26.0, r"PCI Express at 2.5 Gb/s: uncorrelated_deterministic")
+
+    def test_the_pulse_width_total_is_held_on_both_sides(self):
+        self.held("5", "pulse_width_total_max_ps", 39.0, 39.1,
+                  r"pulse_width_total_max_ps: the shortest pulse 1 - u - Q a = 0.902414 UI is under the limit's 0.902500")
+
+    def test_the_pulse_width_deterministic_is_held_on_both_sides(self):
+        self.held("5", "pulse_width_deterministic_max_ps", 31.9, 32.0,
+                  r"pulse_width_deterministic_max_ps: 2 u = 0.160000 UI is over the limit's 0.159500")
+        with self.set_limit("5", "pulse_width_deterministic_max_ps", 32.0):
+            t = budget.build()
+        self.assertTrue(t["protocol_tx_limits"]["checks"]["PCI Express"]["5"]["pulse_width_deterministic_max_ps"]["nothing_to_spare"])
+
+    def test_q_of_1e12_replaces_the_five_sigma(self):
+        self.assertNotIn("pulse_capture_sigmas", budget.ASSUMED)
+        self.assertNotIn("pulse_capture_sigmas", self.f3)
+        a = budget.adjacent_ui(5.0)
+        self.assertAlmostEqual(a, 0.0025, places=12)
+        self.assertAlmostEqual(self.f3["tx_stage_uncorrelated_leaves_ui"]["5"]["PCI Express's pulse-width total"],
+                               round(0.1 - self.q * a, 4), places=9)
+
+    # ---- the stage's two lines and the ring's
+
+    def test_the_stage_gets_two_lines(self):
+        self.assertEqual(self.f3["tx_bounded_ui_pp"], 0.100)
+        self.assertEqual(self.f3["tx_stage_data_dependent_ui_pp"], {"5": 0.03, "2.5": 0.045})
+        self.assertEqual(self.f3["tx_stage_uncorrelated_ui_pp_line"], {"5": 0.0124, "2.5": 0.0543})
+        self.assertEqual(self.f3["tx_stage_uncorrelated_binds"], {"5": "PCI Express's pulse-width total",
+                                                                  "2.5": "PCI Express's uncorrelated total"})
+        self.assertAlmostEqual(self.f3["tx_stage_uncorrelated_ui_pp_line"]["5"], 0.100 - 7.034 * 0.5 / 200 - 0.070, places=3)
+        self.assertEqual(self.f3["tx_stage_uncorrelated_ui_pp_allotted"], 0.010)
+        self.assertEqual(budget.ALLOT["tx_stage_uncorrelated_ui_pp"], 0.010)
+        self.assertNotIn("tx_stage_ui_pp", self.f3)
+        self.assertIn("each crossing's own mean over the repetitions taken out", self.f3["tx_stage_uncorrelated_note"])
+        self.assertIn("smallest eye width at the zero crossing", self.f3["tx_stage_data_dependent_note"])
+
+    def test_each_limit_can_be_the_one_that_binds(self):
+        for rate, kind, value, binds, line in (
+                ("5", "uncorrelated_total_max_ps", 44.5, "PCI Express's uncorrelated total", 44.5 / 200 - 2 * self.q * 0.01 - 0.07),
+                ("5", "uncorrelated_deterministic_max_ps", 16.0, "PCI Express's uncorrelated deterministic", 0.01),
+                ("5", "pulse_width_deterministic_max_ps", 32.9, "PCI Express's pulse-width deterministic", 32.9 / 400 - 0.07),
+                ("2.5", "uncorrelated_deterministic_max_ps", 40.0, "PCI Express's uncorrelated deterministic", 0.1 - 0.055)):
+            with self.subTest(kind=kind, rate=rate):
+                with self.set_limit(rate, kind, value):
                     t = budget.build()
                 f3 = t["pass_lines"]["F3"]
-                self.assertEqual(f3["tx_bounded_binds"]["5"], binds)
-                self.assertAlmostEqual(f3["tx_bounded_ui_pp"]["5"], value, places=4)
-                self.assertAlmostEqual(f3["tx_stage_ui_pp"]["5"], value - 0.07, places=4)
-                self.assertAlmostEqual(self.case(t, 5.0, 6.0, 1.016)["eye_width_min_ui_simulated"], 1 - 0.0447 - value, places=3)
+                self.assertEqual(f3["tx_stage_uncorrelated_binds"][rate], binds)
+                self.assertAlmostEqual(f3["tx_stage_uncorrelated_ui_pp_line"][rate], line, places=4)
 
-    def test_the_stage_is_what_tx_bounded_leaves_after_the_band(self):
-        self.assertEqual(self.f3["tx_stage_ui_pp"], {"5": 0.0175, "2.5": 0.045})
-        for g, ps in (("5", 3.5), ("2.5", 18.0)):
-            with self.subTest(rate=g):
-                self.assertAlmostEqual(self.f3["tx_stage_ui_pp"][g] + self.f3["edge_band_ui_pp"][g],
-                                       self.f3["tx_bounded_ui_pp"][g], places=9)
-                self.assertAlmostEqual(self.f3["tx_stage_ui_pp"][g] * 1000.0 / float(g), ps, places=6)
-        self.assertIn("Not an allotment of its own", self.f3["tx_stage_note"])
-        for gone in ("absent_lines", "withdrawn", "protocol_tx_eye_min_ui"):
-            with self.subTest(gone=gone):
-                self.assertNotIn(gone, self.f3)
-                self.assertNotIn(gone, self.t)
-
-    def test_a_stage_at_or_under_0_is_refused_by_name(self):
-        with self.assumed("tx_adjacent_edge_random_ps_rms", 2.0):
-            with self.assertRaisesRegex(SystemExit, r"clock edge band at 5 Gb/s \(0.0700 UI\) takes the whole of tx_bounded_ui_pp "
-                                                    r"\(0.0500 UI, set by PCI Express's smallest pulse\)"):
-                budget.build()
+    def test_a_band_that_takes_the_plans_whole_0_100_is_refused(self):
         with patched(budget.ALLOT, "tx_bounded_ui_pp", 0.07):
-            with self.assertRaisesRegex(SystemExit, r"clock edge band at 5 Gb/s \(0.0700 UI\) takes the whole .*set by the plan's 0.070"):
+            with self.assertRaisesRegex(SystemExit, r"clock edge band at 5 Gb/s \(0.0700 UI\) takes the whole of the plan's"):
                 budget.build()
         with patched(budget.ALLOT, "tx_bounded_ui_pp", 0.0701):
             budget.build()
 
+    def test_a_band_that_takes_what_the_limits_leave_is_refused(self):
+        with self.assumed("tx_adjacent_edge_random_ps_rms", 1.0):
+            with self.assertRaisesRegex(SystemExit, r"at 5 Gb/s PCI Express's pulse-width total leaves 0.0648 UI .* takes it all"):
+                budget.build()
+        with self.assumed("tx_adjacent_edge_random_ps_rms", 0.8):
+            with patched(budget.ALLOT, "tx_stage_uncorrelated_ui_pp", 0.001):
+                t = budget.build()
+        self.assertAlmostEqual(t["pass_lines"]["F3"]["tx_stage_uncorrelated_ui_pp_line"]["5"], 0.1 - self.q * 0.004 - 0.07, places=4)
+
+    def test_the_rings_line(self):
+        ring = self.f3["ring_adjacent_edge_report"]["5"]
+        self.assertEqual(self.f3["ring_adjacent_edge_random_ps_rms_line"], {"5": ring["line_ps_rms"]})
+        self.assertAlmostEqual(ring["line_ps_rms"], (0.1 - 0.07 - 0.01) / self.q * 200, places=3)
+        self.assertEqual((ring["line_ps_rms"], ring["nothing_left_for_the_stage_ps_rms"]), (0.569, 0.853))
+        self.assertEqual(ring["assumed_ps_rms"], 0.5)
+        self.assertNotIn("2.5", self.f3["ring_adjacent_edge_random_ps_rms_line"])
+        self.assertEqual(budget.ASSUMED["tx_adjacent_edge_random_ps_rms"]["standing"], "assumed")
+
+    def test_a_ring_line_of_nothing_is_refused(self):
+        with self.assumed("tx_adjacent_edge_random_ps_rms", 0.0):
+            with patched(budget.ALLOT, "tx_stage_uncorrelated_ui_pp", 0.1 - 0.05 - 0.02):
+                with self.assertRaisesRegex(SystemExit, "no random jitter between neighbouring edges is allowed"):
+                    budget.build()
+            with patched(budget.ALLOT, "tx_stage_uncorrelated_ui_pp", 0.0299):
+                t = budget.build()
+        self.assertAlmostEqual(t["pass_lines"]["F3"]["ring_adjacent_edge_random_ps_rms_line"]["5"], 0.0001 / self.q * 200, places=3)
+
     def test_the_sensitivity_report(self):
-        self.assertEqual(self.f3["tx_stage_sensitivity_ui_pp"], {"5": {"0.3 ps": 0.0225, "1 ps": 0.005}})
-        self.assertIn("hangs on a figure nobody has measured", self.f3["tx_stage_sensitivity_note"])
-        self.assertEqual(budget.SENSITIVITY_ADJACENT_PS, (0.3, 1.0))
+        self.assertEqual(self.f3["tx_stage_uncorrelated_sensitivity_ui_pp"], {"5": {"0.3 ps": 0.0194, "1 ps": -0.0052}})
+        self.assertIn("nobody has measured", self.f3["tx_stage_uncorrelated_sensitivity_note"])
 
-    def test_the_edge_band_is_the_rates_spacing_and_the_duty_range(self):
-        self.assertEqual(self.f3["edge_band_ui_pp"], {"5": 0.07, "2.5": 0.055})
-        self.assertEqual(self.f3["applied_phase_spacing_ui_pp"], {"5": 0.05, "2.5": 0.035})
-        self.assertEqual(self.f3["applied_duty_cycle_ui_pp"], 0.02)
-        for rid, g in (("5g0", "5"), ("2g5", "2.5")):
-            with self.subTest(rate=g):
-                spacing = self.t["rates"][rid]["receiver"]["phase_spacing_ui_pp"]
-                self.assertAlmostEqual(self.f3["edge_band_ui_pp"][g], spacing + 0.020, places=6)
-        self.assertIn("twice", self.f3["edge_band_note"])
-        self.assertIn("No gate yet holds the duty range", self.f3["edge_band_note"])
+    # ---- the pad's cases and the eye with the shift counted
 
-    def test_each_case_line_is_1_less_the_pad_loss_less_the_rates_tx_bounded(self):
+    def test_each_simulated_line_is_1_less_the_pad_loss_less_0_100(self):
         caps, l_nh, r_ohm = network()
-        band = {5.0: 0.07, 2.5: 0.055}
-        bounded = {5.0: 0.0875, 2.5: 0.100}
-        ber_part = 2 * self.q * 0.010
         for (rate, db, c), study in BQ_TABLE_A2_LOSS.items():
             with self.subTest(rate=rate, db=db, c=c):
                 e = self.case(self.t, rate, db, c)
                 loss = pad.pad_loss_ui(rate, db, c, l_nh, r_ohm)
                 self.assertEqual(e["pad_loss_ui"], round(loss, 4))
                 self.assertLessEqual(abs(e["pad_loss_ui"] - study), 2e-4)
-                self.assertEqual(e["edge_band_ui"], band[rate])
-                self.assertAlmostEqual(e["stage_ui"], bounded[rate] - band[rate], places=6)
-                self.assertAlmostEqual(e["eye_width_min_ui_simulated"], 1 - loss - bounded[rate], places=4)
-                line = self.f3["eye_width_min_ui_simulated"]["%g" % rate]["%.1f dB" % db]["%.3f pF" % c]
-                self.assertEqual(line, e["eye_width_min_ui_simulated"])
-                self.assertAlmostEqual(e["eye_width_at_ber_ui_without_pad_loss"], 1 - bounded[rate] - ber_part, places=4)
-                self.assertAlmostEqual(e["eye_width_at_ber_ui_with_pad_loss"], 1 - loss - bounded[rate] - ber_part, places=4)
-        # the lead's expected figures of the correction
-        sims = {(g, db, c): self.case(self.t, g, db, c)["eye_width_min_ui_simulated"]
-                for g in (5.0, 2.5) for db in (3.5, 6.0) for c in (0.484, 1.016)}
-        self.assertEqual([sims[(5.0, db, c)] for db in (3.5, 6.0) for c in (0.484, 1.016)], [0.8951, 0.8854, 0.8837, 0.8678])
-        self.assertEqual([sims[(2.5, db, c)] for db in (3.5, 6.0) for c in (0.484, 1.016)], [0.8913, 0.8864, 0.8856, 0.8776])
-        self.assertEqual(self.f3["eye_width_at_ber_ui"], {"5": 0.7718, "2.5": 0.7593})
+                self.assertAlmostEqual(e["eye_width_min_ui_simulated"], 1 - loss - 0.100, places=4)
+        self.assertEqual(self.case(self.t, 5.0, 6.0, 1.016)["eye_width_min_ui_simulated"], 0.8553)
 
-    def test_a_simulated_line_at_or_under_0_is_refused(self):
-        with patched(pad, "pad_loss_ui", lambda *a, **k: 0.95):
-            with self.assertRaisesRegex(SystemExit, r"simulated transmit line at 2.5 Gb/s, 3.5 dB, 0.484 pF is not above 0"):
+    def test_the_eye_with_the_shift_is_reported_for_pcie_levels_only(self):
+        w = self.f3["eye_with_shift_counted_report"]
+        self.assertEqual(sorted(w["2.5"]["cases"]), ["3.5 dB, 0.484 pF", "3.5 dB, 1.016 pF", "4.5 dB, 0.484 pF", "4.5 dB, 1.016 pF"])
+        self.assertEqual(len(w["5"]["cases"]), 8)
+        self.assertIn("7.5 dB, 1.016 pF", w["5"]["cases"])
+        self.assertEqual(w["5"]["largest_ui"], 0.2752)
+        self.assertFalse(w["5"]["within_every_case"])
+        self.assertTrue(w["2.5"]["within_every_case"])
+        self.assertEqual(w["5"]["cases"]["6.0 dB, 1.016 pF"]["eye_at_ber_with_shift_ui"], 0.7346)
+
+    def test_the_deemphasis_windows(self):
+        self.assertEqual(self.f3["deemphasis_window_db"], {"5": {"3.5": [2.5, 4.5], "6.0": [4.5, 7.5]}, "2.5": {"3.5": [2.5, 4.5]}})
+        self.assertNotIn("deemphasis_tolerance_db", self.f3)
+        self.assertIn("History", budget.READ["pcie_5g_deemphasis_tolerance_db"]["note"])
+        self.assertIn("Table 8-6", self.f3["rests_on"]["deemphasis_window_db"])
+
+    def test_a_missing_level_or_a_window_that_misses_its_level_is_refused(self):
+        w = copy.deepcopy(budget.PCIE_DEEMPHASIS_WINDOW_DB)
+        del w["5"]["6.0"]
+        with patched(budget.__dict__, "PCIE_DEEMPHASIS_WINDOW_DB", w):
+            with self.assertRaisesRegex(SystemExit, r"de-emphasis at 5 Gb/s: the windows are given for the levels \['3.5'\]"):
+                budget.build()
+        for lo_hi, bad in (([3.5, 4.5], True), ([2.5, 3.5], True), ([3.49, 4.5], False), ([2.5, 3.51], False)):
+            w = copy.deepcopy(budget.PCIE_DEEMPHASIS_WINDOW_DB)
+            w["2.5"]["3.5"] = lo_hi
+            with self.subTest(window=lo_hi):
+                with patched(budget.__dict__, "PCIE_DEEMPHASIS_WINDOW_DB", w):
+                    if bad:
+                        with self.assertRaisesRegex(SystemExit, "the 3.5 dB level is not inside its window"):
+                            budget.build()
+                    else:
+                        budget.build()
+
+    # ---- swing and the other figures
+
+    def test_the_swing_is_the_specifications(self):
+        self.assertEqual((self.f3["swing_full_mv_pp"], self.f3["swing_low_mv_pp"]), ([800.0, 1000.0], [400.0, 1000.0]))
+        self.assertEqual(budget.READ["transmit_swing_v"]["range"], [0.8, 1.0])
+        for words in ("1300 mVpp", "Figure 8-13", "Table 8-14", "USB's own swing"):
+            self.assertIn(words, self.f3["swing_note"])
+        self.assertEqual(self.f3["eye_height_min_mv"], {"3.5 dB": 481.2, "6.0 dB": 360.9})
+
+    def test_a_swing_that_does_not_rise_or_does_not_match_is_refused(self):
+        with patched(budget.PCIE_SWING_MV_PP, "low", [400.0, 400.0]):
+            with self.assertRaisesRegex(SystemExit, "the low swing's limits must rise"):
+                budget.build()
+        with patched(budget.PCIE_SWING_MV_PP, "low", [400.0, 400.1]):
+            budget.build()
+        changed = dict(budget.READ["transmit_swing_v"], range=[0.8, 1.2])
+        with patched(budget.READ, "transmit_swing_v", changed):
+            with self.assertRaisesRegex(SystemExit, r"read.transmit_swing_v \(\[0.8, 1.2\] V\) is not PCI Express's full swing"):
                 budget.build()
 
-    def test_an_eye_closed_at_the_error_ratio_is_refused(self):
-        with patched(budget.__dict__, "PROTOCOL_TX_LIMITS", {}):
-            with patched(budget.ALLOT, "tx_bounded_ui_pp", 0.9):
-                with self.assertRaisesRegex(SystemExit, r"the transmit eye closes at the error ratio at 2.5 Gb/s"):
-                    budget.build()
+    def test_the_other_pcie_figures(self):
+        o = self.pt["pcie_other_figures"]
+        self.assertEqual(o["ac_common_mode_max_mv_pp"]["value"], {"2.5": 150.0, "5": 100.0})
+        self.assertEqual(self.f3["ac_common_mode_max_mv_pp"], {"2.5": 150.0, "5": 100.0})
+        self.assertEqual(o["ac_common_mode_max_mv_pp"]["held"], "line")
+        for key in ("ui_tolerance_ppm", "pll_bandwidth_mhz_and_peaking_db", "reference_clock_common_clock", "ac_coupling_nf",
+                    "lane_to_lane_skew_max_ns"):
+            with self.subTest(key):
+                self.assertEqual(o[key]["held"], "reported, no line yet")
+                self.assertTrue(o[key]["why"].strip())
+        self.assertEqual(o["ac_coupling_nf"]["value"], [176.0, 265.0])
+        self.assertEqual(o["reference_clock_common_clock"]["value"], {"2.5": "86 ps pp", "5": "3.1 ps RMS"})
 
-    # ---- the protocol table
+    # ---- USB
 
-    def test_the_protocol_table_holds_the_figures_read(self):
-        pcie = budget.PROTOCOL_TX_LIMITS["PCI Express"]
-        self.assertEqual(pcie["5"]["limits"], {"eye_width_min_ui": 0.75, "deterministic_jitter_max_ui": 0.15,
-                                               "smallest_pulse_min_ui": 0.9, "low_frequency_jitter_max_ps_rms": 3.0})
-        self.assertEqual(pcie["2.5"]["limits"], {"eye_width_min_ui": 0.75, "median_to_max_jitter_max_ui": 0.125})
-        self.assertEqual(sorted(budget.PROTOCOL_TX_LIMITS), ["PCI Express"])
-        self.assertIn("smallest lone pulse seen in a capture of 1e6 UI", pcie["5"]["measured_at"])
-        self.assertIn("the lead's reading of 'the smallest pulse seen in a capture of 1e6 UI', not a document's statement",
-                      pcie["5"]["includes"])
-        self.assertIn("says nothing about random jitter either way", pcie["5"]["includes"])
-        self.assertIn("random part of a lone pulse's width", pcie["5"]["includes"])
-        self.assertEqual((pcie["5"]["deemphasis_shift_left_out"], pcie["2.5"]["deemphasis_shift_left_out"]), ("read", "not read"))
-        self.assertEqual(pcie["5"]["deemphasis_shift_standing"], budget.SHIFT_STANDING_5G)
-        for words in ("for the eye width and for the smallest pulse, two publishers",
-                      "note 10 on its copy of the Base 2.1 table (seen in the saved page by two verifiers)",
-                      "Revision A, February 2008, which cites Base 2.0", "the page image was not seen",
-                      "for the deterministic jitter above 1.5 MHz, those two and a Tektronix methods document",
-                      "Nothing read contradicts it; nothing read says it for 2.5 GT/s; the specification itself was not read"):
-            self.assertIn(words, budget.SHIFT_STANDING_5G)
-        self.assertIn("five publishers: PLX, IDT, Agilent, Tektronix, LeCroy", pcie["5"]["level_note"])
-        self.assertIn("-6 dB is selected when that bit is 0 (one publisher, a PLX erratum)", pcie["5"]["level_note"])
-        self.assertIn("a transmitter cannot offer one level only, and both stay held", pcie["5"]["level_note"])
-        self.assertNotIn("plain link", pcie["5"]["level_note"])
-        self.assertNotIn("pending", budget.SHIFT_STANDING_5G)
-        self.assertNotIn("deemphasis_shift_standing", pcie["2.5"])
-        for g in ("5", "2.5"):
-            with self.subTest(rate=g):
-                self.assertIn("Table 19", pcie[g]["source"])
-                self.assertIn("Table 2", pcie[g]["source"])
-                self.assertIn("not read", pcie[g]["source"])
-                self.assertEqual(pcie[g]["standing"], "confirmed")
-        usb = self.t["protocol_tx_limits"]["not_binding"]["USB"]["5"]
-        self.assertIn("No entry that binds", usb)
-        self.assertIn("confidential", usb)
-        self.assertEqual(self.t["protocol_tx_limits"]["limits"], json.loads(json.dumps(budget.PROTOCOL_TX_LIMITS)))
+    def test_usbs_entry_binds_nothing_and_reports_ours(self):
+        usb = self.pt["reported"]["USB"]["5"]
+        self.assertEqual(usb["normative"]["at_connector"]["swing_v_pp"], [0.8, 1.2])
+        self.assertEqual(usb["normative"]["at_far_end"]["total_jitter_max_ui"], 0.66)
+        self.assertIn("cannot check these alone", usb["normative"]["why_not_checked"])
+        self.assertEqual(usb["informative_at_pad"]["min_pulse_deterministic_ui"], 0.96)
+        self.assertEqual(usb["informative_at_pad"]["budget_tx_row"], {"random_ps_rms": 2.42, "deterministic_ps": 41.0, "total_ps": 75.0})
+        ours = self.pt["usb_against_ours"]
+        self.assertEqual(sorted(k for k in ours if k.startswith("shift")), ["shift_counted", "shift_left_out"])
+        self.assertFalse(ours["shift_left_out"]["min_pulse_deterministic_ui"]["meets"])
+        self.assertTrue(ours["shift_left_out"]["eye_min_ui"]["meets"])
+        m = ours["missed_on_the_allotments_worst_case"]
+        self.assertEqual((m["ours_band_alone_ui"], m["short_by_ui"]), (0.93, 0.03))
+        self.assertIn("short by 0.030 UI", m["note"])
 
-    def test_each_check_and_its_room(self):
-        c5, c25 = self.checks["PCI Express"]["5"], self.checks["PCI Express"]["2.5"]
-        self.assertEqual((c5["eye_width_min_ui"]["ours"], c5["eye_width_min_ui"]["room"]), (0.7718, 0.0218))
-        self.assertEqual((c25["eye_width_min_ui"]["ours"], c25["eye_width_min_ui"]["room"]), (0.7593, 0.0093))
-        self.assertEqual((c5["deterministic_jitter_max_ui"]["ours"], c5["deterministic_jitter_max_ui"]["room"]), (0.0875, 0.0625))
-        p = c5["smallest_pulse_min_ui"]
-        self.assertEqual((p["ours"], p["room"], p["random_part_ui"]), (0.9, 0.0, 0.0125))
-        self.assertIn("nothing to spare", p["note"])
-        self.assertIn("this limit sets tx_bounded_ui_pp at this rate", p["note"])
-        self.assertIn("5 x 0.5 ps RMS, is 0.01250 UI", p["note"])
-        self.assertTrue(c5["low_frequency_jitter_max_ps_rms"]["report"])
-        self.assertEqual(c5["low_frequency_jitter_max_ps_rms"]["ours_full_band"], 2.0)
-        self.assertIn("not known", c5["low_frequency_jitter_max_ps_rms"]["note"])
-        self.assertTrue(c25["median_to_max_jitter_max_ui"]["report"])
-        self.assertNotIn("smallest_pulse_min_ui", c25)
-
-    def test_the_eye_with_the_pads_loss_is_reported_beside(self):
-        e5 = self.checks["PCI Express"]["5"]["eye_width_min_ui"]
-        self.assertEqual(e5["with_pad_loss_report"], [0.7271, 0.7544])
-        self.assertIn("not every case at 5 Gb/s would meet 0.75", e5["with_pad_loss_note"])
-        self.assertIn("rests on these readings: for the eye width and for the smallest pulse", e5["with_pad_loss_note"])
-        e25 = self.checks["PCI Express"]["2.5"]["eye_width_min_ui"]
-        self.assertEqual(e25["with_pad_loss_report"], [0.7369, 0.7506])
-        self.assertIn("not every case at 2.5 Gb/s", e25["with_pad_loss_note"])
-        self.assertIn("has not been read", e25["with_pad_loss_note"])
-
-    def run_checks(self, g, bounded=None, eye=None):
-        """protocol_checks on the built figures, with rate g's tx_bounded or eye changed."""
-        band = {5.0: 0.07, 2.5: 0.055}
-        tb = {5.0: 0.0875, 2.5: 0.1}
-        ber_part = 2 * self.q * 0.01
-        if bounded is not None:
-            tb[g] = bounded
-        at_ber = {k: 1 - v - ber_part for k, v in tb.items()}
-        if eye is not None:
-            at_ber[g] = eye
-        stage = {k: tb[k] - band[k] for k in tb}
-        with_pad = {5.0: [0.75], 2.5: [0.75]}
-        protos_at = {5.0: ["PCI Express", "USB"], 2.5: ["PCI Express"]}
-        return budget.protocol_checks(tb, band, stage, at_ber, with_pad, {5.0: 200.0, 2.5: 400.0}, protos_at)
-
-    def test_the_eye_check_stops_the_script_by_name(self):
-        with self.assertRaisesRegex(SystemExit, r"PCI Express at 5 Gb/s: the eye width at the error ratio.* = 0.7499 UI, is under the limit of 0.7500"):
-            self.run_checks(5.0, eye=0.7499)
-        with self.assertRaisesRegex(SystemExit, r"PCI Express at 2.5 Gb/s: the eye width"):
-            self.run_checks(2.5, eye=0.7499)
-        self.assertEqual(self.run_checks(2.5, eye=0.75)["PCI Express"]["2.5"]["eye_width_min_ui"]["room"], 0.0)
-
-    def test_the_deterministic_jitter_check_stops_the_script_by_name(self):
-        with patched(budget.__dict__, "PROTOCOL_TX_LIMITS", self.set_limit("5", "smallest_pulse_min_ui", 0.5)):
-            with self.assertRaisesRegex(SystemExit, r"tx_bounded_ui_pp \(0.1501 UI\) is over the deterministic-jitter limit of 0.1500"):
-                self.run_checks(5.0, bounded=0.1501, eye=0.8)
-            self.run_checks(5.0, bounded=0.15, eye=0.8)
-
-    def test_the_smallest_pulse_check_counts_the_pulses_random_part_on_both_sides(self):
-        self.assertEqual(budget.PULSE_TOLERANCE_UI, 1e-9)
-        with self.assertRaisesRegex(SystemExit, r"the smallest pulse, 1 - tx_bounded_ui_pp - pulse_capture_sigmas x "
-                                                r"tx_adjacent_edge_random = 0.899998 UI, is under the limit"):
-            self.run_checks(5.0, bounded=0.0875 + 2e-6)
-        with self.assertRaisesRegex(SystemExit, "the smallest pulse"):
-            self.run_checks(5.0, bounded=0.0875 + 2e-9)
-        note = self.run_checks(5.0, bounded=0.0875 + 0.5e-9)["PCI Express"]["5"]["smallest_pulse_min_ui"]["note"]
-        self.assertIn("nothing to spare", note)
-        note = self.run_checks(5.0, bounded=0.0775)["PCI Express"]["5"]["smallest_pulse_min_ui"]["note"]
-        self.assertIn("Met with 0.0100 UI to spare", note)
-        # the old check, 1 - tx_bounded against 0.9, would pass 0.100; the corrected one refuses it
-        with self.assertRaisesRegex(SystemExit, r"= 0.887500 UI, is under the limit of 0.9000"):
-            self.run_checks(5.0, bounded=0.100)
-        with self.assumed("tx_adjacent_edge_random_ps_rms", 1.0):
-            with self.assertRaisesRegex(SystemExit, "the smallest pulse"):
-                self.run_checks(5.0)
-
-    def test_the_low_frequency_limit_is_a_report_only(self):
-        with patched(budget.__dict__, "PROTOCOL_TX_LIMITS", self.set_limit("5", "low_frequency_jitter_max_ps_rms", 1.0)):
-            t = budget.build()
-        self.assertTrue(t["protocol_tx_limits"]["checks"]["PCI Express"]["5"]["low_frequency_jitter_max_ps_rms"]["report"])
+    def test_a_rate_spelt_otherwise_is_refused_by_name_in_both_tables(self):
+        t = self.table(lambda t: t["PCI Express"].__setitem__("5.0", t["PCI Express"].pop("5")))
+        with patched(budget.__dict__, "PROTOCOL_TX_LIMITS", t):
+            with self.assertRaisesRegex(SystemExit, r"PCI Express at 5.0 Gb/s: the rate is spelt '5.0'; the tables key a rate as '5'"):
+                budget.build()
+        rep = copy.deepcopy(budget.PROTOCOL_TX_REPORTED)
+        rep["USB"]["5.0"] = rep["USB"].pop("5")
+        with patched(budget.__dict__, "PROTOCOL_TX_REPORTED", rep):
+            with self.assertRaisesRegex(SystemExit, r"reported, nothing bound\): USB at 5.0 Gb/s: the rate is spelt '5.0'"):
+                budget.build()
 
     def test_a_protocol_table_that_is_not_well_formed_is_refused(self):
         def entry(rate="5", **change):
@@ -519,75 +550,73 @@ class TransmitBudget(unittest.TestCase):
                 ("an extra key", entry(note="x"), "nothing else"),
                 ("no leaves_out", entry(leaves_out=None), "nothing else"),
                 ("a blank measured_at", entry(measured_at=" "), "'measured_at' must be given in words"),
-                ("a blank level_note", entry(level_note=" "), "'level_note' must be given in words"),
-                ("a shift field not known", entry(deemphasis_shift_left_out="yes"), "deemphasis_shift_left_out must be one of"),
-                ("read with no standing", entry(deemphasis_shift_standing=None), "given exactly when the shift is read"),
-                ("not read with a standing", entry(rate="2.5", deemphasis_shift_standing="x"), "given exactly when the shift is read"),
+                ("a blank history", entry(history=""), "'history' must be given in words"),
                 ("no limits", entry(limits={}), "holds at least one limit"),
-                ("an unknown kind", entry(limits={"eye_height_min_mv": 100.0}), "not a kind of limit the script knows"),
-                ("an eye over 1 UI", entry(limits={"eye_width_min_ui": 1.5}), "eye_width_min_ui must be a positive number of UI, at most 1"),
-                ("a negative low-frequency limit", entry(limits={"low_frequency_jitter_max_ps_rms": -1.0}), "must be a positive number, not"),
-                ("a limit as a bool", entry(limits={"eye_width_min_ui": True}), "must be a positive number"),
+                ("an unknown kind", entry(limits={"eye_width_min_ui": 0.75}), "not a kind of limit the script knows"),
+                ("a limit of 0", entry(limits={"uncorrelated_total_max_ps": 0.0}), "must be a positive number"),
+                ("a limit as a bool", entry(limits={"uncorrelated_total_max_ps": True}), "must be a positive number"),
+                ("a limit of one UI", entry(limits={"uncorrelated_total_max_ps": 200.0}), "of 200 ps is not under one UI"),
+                ("a random range of one figure", entry(random_informative_ps_rms=[1.4]), r"is a range \[low, high\]"),
+                ("a random range that falls", entry(random_informative_ps_rms=[3.6, 1.4]), "must rise"),
                 ("a standing outside the list", entry(standing="fairly sure"), "not a word of spec/standings.json")):
             with self.subTest(name):
                 with patched(budget.__dict__, "PROTOCOL_TX_LIMITS", self.table(change)):
                     with self.assertRaisesRegex(SystemExit, words):
                         budget.build()
+        with patched(budget.__dict__, "PROTOCOL_TX_LIMITS",
+                     self.table(entry(limits={"uncorrelated_total_max_ps": 199.9, "uncorrelated_deterministic_max_ps": 16.0}))):
+            budget.build()
 
-    def test_the_not_binding_record_is_refused_when_it_is_not_well_formed(self):
+    def test_the_reported_record_is_refused_when_it_is_not_well_formed(self):
         for name, table, words in (
-                ("blank words", {"USB": {"5": "  "}}, "why it does not bind must be given in words"),
-                ("also binding", {"PCI Express": {"5": "x"}}, "it is also entered as binding"),
-                ("a protocol the rate does not serve", {"SATA": {"5": "x"}}, "does not serve SATA"),
+                ("also binding", {"PCI Express": {"5": {}}}, "it is also entered as binding"),
+                ("a protocol the rate does not serve", {"SATA": {"5": {}}}, "does not serve SATA"),
                 ("not keyed by rate", {"USB": "x"}, "the rate is not a number")):
             with self.subTest(name):
-                with patched(budget.__dict__, "PROTOCOL_TX_NOT_BINDING", table):
+                with patched(budget.__dict__, "PROTOCOL_TX_REPORTED", table):
                     with self.assertRaisesRegex(SystemExit, words):
                         budget.build()
 
-    # ---- the de-emphasis tolerance
+    # ---- the receive side, the loop question, and the rest
 
-    def test_the_deemphasis_tolerance_is_a_line_read_from_two_publishers(self):
-        self.assertEqual(self.f3["deemphasis_tolerance_db"], 0.5)
-        read = self.t["read"]["pcie_5g_deemphasis_tolerance_db"]
-        self.assertEqual(read["levels_db"], {"3.5": [3.0, 4.0], "6.0": [5.5, 6.5]})
-        self.assertEqual(read["standing"], "confirmed")
-        self.assertIn("One reading; not used", read["not_used"])
-        why = self.f3["rests_on"]["deemphasis_tolerance_db"]
-        self.assertIn("two publishers", why)
-        self.assertIn("at 6 dB as the lead's choice", why)
-        self.assertIn("gate reads it from here", self.f3["deemphasis_tolerance_note"])
+    def test_the_receive_side_is_reported_and_not_applied(self):
+        rs = self.t["receive_side_report"]
+        self.assertEqual(rs["pcie"]["stressed_eye"], {"2.5": {"height_mv_pp": 175.0, "width_ui": 0.40},
+                                                      "5": {"height_mv_pp": 100.0, "width_ui": 0.32, "random_ps_rms": 3.4}})
+        self.assertEqual(rs["pcie"]["channel_pass_at_receiver_pad"]["5"], {"height_mv_pp": 85.0, "width_ui": 0.30})
+        self.assertEqual((rs["if_applied"]["5"]["used_ui"], rs["if_applied"]["5"]["left_ui"]), (1.0563, -0.0563))
+        self.assertEqual(rs["if_applied"]["2.5"]["left_ui"], 0.0615)
+        self.assertEqual((self.t["rates"]["5g0"]["used_ui"], self.t["rates"]["2g5"]["left_ui"]), (0.6565, 0.1415))
+        for rid in ("5g0", "2g5"):
+            self.assertNotIn("No receiver figure was read for PCI Express", json.dumps(self.t["rates"][rid]))
 
-    def test_a_tolerance_that_is_not_the_range_read_is_refused(self):
-        changed = copy.deepcopy(budget.READ["pcie_5g_deemphasis_tolerance_db"])
-        changed["value"] = 0.4
-        with patched(budget.READ, "pcie_5g_deemphasis_tolerance_db", changed):
-            with self.assertRaisesRegex(SystemExit, r"de-emphasis tolerance of 0.4 dB is not the range read at the 3.5 dB level"):
-                budget.build()
-        changed = copy.deepcopy(budget.READ["pcie_5g_deemphasis_tolerance_db"])
-        changed["levels_db"]["6.0"] = [5.0, 6.0]
-        with patched(budget.READ, "pcie_5g_deemphasis_tolerance_db", changed):
-            with self.assertRaisesRegex(SystemExit, r"not the range read at the 6.0 dB level"):
-                budget.build()
+    def test_the_loop_question(self):
+        lq = self.t["loop_bandwidth_question"]["by_rate"]
+        self.assertEqual((lq["5"]["spec_corner_mhz"], lq["2.5"]["spec_corner_mhz"]), (5.0, 1.5))
+        self.assertEqual((lq["5"]["largest_ratio"], lq["2.5"]["largest_ratio"]), (2.5, 1.0))
+        self.assertAlmostEqual(lq["5"]["tones"]["2 MHz"]["ratio"], (2 / math.hypot(2, 2)) / (2 / math.hypot(2, 5)), places=3)
+        self.assertEqual(self.t["loop_bandwidth_question"]["standing"], "computed")
 
-    # ---- the rest
+    def test_one_figure_one_standing(self):
+        lf = budget.READ["pcie_5g_low_frequency_jitter_ps_rms"]
+        self.assertEqual(lf["standing"], "confirmed")
+        self.assertIn("History", lf["note"])
+        self.assertNotIn("read once", self.f3["transmit_clock_note"])
+        d = budget.READ["deemphasis_db"]
+        self.assertEqual((d["pcie"]["5"], d["pcie"]["2.5"]), ([3.5, 6.0], [3.5]))
+        self.assertNotIn("standing_note", d)
 
-    def test_the_receive_closure_is_unchanged_and_says_why(self):
-        self.assertEqual((self.t["rates"]["5g0"]["used_ui"], self.t["rates"]["5g0"]["left_ui"]), (0.6565, 0.3435))
-        self.assertIn("test stimulus", self.t["receive_closure_note"])
-
-    def test_the_own_link_report(self):
+    def test_the_own_link_report_sums_unrounded_figures(self):
         rx_random = math.hypot(0.008, 0.006)
-        for g, rid, loss, bounded in (("5", "5g0", 0.0447, 0.0875), ("2.5", "2g5", 0.0224, 0.1)):
+        caps, l_nh, r_ohm = network()
+        for g, rid in (("5", "5g0"), ("2.5", "2g5")):
             with self.subTest(rate=g):
                 e = self.t["own_link_report"][g]
-                self.assertEqual(e["case"], "6.0 dB, 1.016 pF")
-                self.assertAlmostEqual(e["transmit_bounded_ui"], loss + bounded, places=3)
-                self.assertAlmostEqual(e["random_total_ui_at_ber"], 2 * self.q * math.hypot(rx_random, 0.010), places=4)
-                self.assertAlmostEqual(e["used_ui"], e["transmit_bounded_ui"] + self.t["rates"][rid]["receiver"]["bounded_total_ui"]
-                                       + e["random_total_ui_at_ber"], places=3)
-                self.assertAlmostEqual(e["left_ui"] + e["used_ui"], 1.0, places=4)
-        self.assertEqual(self.t["own_link_report"]["standing"], "computed")
+                loss = pad.pad_loss_ui(float(g), 6.0, caps[-1], l_nh, r_ohm)
+                used = loss + 0.100 + budget.RX_BOUNDED_UNROUNDED[rid] + 2 * self.q * math.hypot(rx_random, 0.010)
+                self.assertEqual(e["used_ui"], round(used, 4))
+                self.assertEqual(e["with_stage_uncorrelated"]["used_ui"], round(used + 0.010, 4))
+        self.assertEqual(budget.RX_BOUNDED_UNROUNDED["5g0"], 0.235625)
 
     def test_the_registered_gates_pass_lines_are_the_ones_they_were_registered_with(self):
         with io.open(os.path.join(ROOT, "gates", "parcels.json"), encoding="utf-8") as f:
@@ -603,39 +632,27 @@ class TransmitBudget(unittest.TestCase):
         real = budget.transmit
 
         def extra(*a):
-            block, rests, checks, own = real(*a)
-            block["an_unexplained_line"] = 1.0
-            return block, rests, checks, own
+            out = list(real(*a))
+            out[0]["an_unexplained_line"] = 1.0
+            return tuple(out)
         with patched(budget.__dict__, "transmit", extra):
             with self.assertRaisesRegex(SystemExit, "pass lines of F3 and what they rest on do not match"):
                 budget.build()
 
-    def test_the_rests_on_words_keep_the_order_of_events(self):
+    def test_a_simulated_line_at_or_under_0_is_refused(self):
+        with patched(pad, "pad_loss_ui", lambda *a, **k: 0.95):
+            with self.assertRaisesRegex(SystemExit, r"simulated transmit line at 2.5 Gb/s, 3.5 dB, 0.484 pF is not above 0"):
+                budget.build()
+
+    def test_the_rests_on_words_of_the_third_round(self):
         rests = self.f3["rests_on"]
-        for key in ("tx_bounded_ui_pp", "tx_bounded_binds", "tx_bounded_leaves_ui", "tx_stage_ui_pp",
-                    "tx_stage_sensitivity_ui_pp", "eye_width_min_ui_simulated", "eye_width_at_ber_ui"):
+        for key in ("tx_stage_data_dependent_ui_pp", "tx_stage_uncorrelated_ui_pp_line", "ring_adjacent_edge_random_ps_rms_line",
+                    "eye_width_min_ui_simulated", "swing_full_mv_pp", "deemphasis_window_db"):
             with self.subTest(key):
-                why = rests[key]
-                self.assertIn("the lead's decisions of 2026-12-10 (the owner's to overrule)", why)
-                self.assertIn("it loses 0.0447 UI to the pad at 6 dB and 1.016 pF", why)
-                self.assertIn("at most 0.0001 UI in all six cases", why)
-                self.assertIn("(0.0285 to 0.0352 UI)", why)
-                self.assertIn("at 5 Gb/s PCI Express's smallest pulse, 0.0875 UI; at 2.5 Gb/s the plan's 0.100, 0.1000 UI", why)
-                self.assertIn("(0.0175 UI at 5 Gb/s, 0.0450 at 2.5)", why)
-                self.assertIn("at 05:04 the lead set the stage's share at 5 Gb/s to 0.030 UI", why)
-                self.assertIn("before the researcher's answer on how the smallest pulse is measured", why)
-                self.assertIn("corrected between 05:08 and 05:11 the same morning, after it, to 0.0175", why)
-                self.assertNotIn("05:17", why)
-                self.assertIn(budget.SHIFT_STANDING_5G, why)
-        self.assertIn("not an allotment of its own", rests["tx_stage_ui_pp"])
-        self.assertIn("at 0.3 and 1 ps", rests["tx_stage_sensitivity_ui_pp"])
-        for key in ("pad_loss_and_band_by_case", "capacitance_pf", "edge_band_ui_pp", "applied_phase_spacing_ui_pp",
-                    "applied_duty_cycle_ui_pp"):
-            with self.subTest(key):
-                self.assertIn("after the study's (BQ) figures", rests[key])
-        for key in ("smallest_input_mv_pp", "metastability_final_input_max_mv"):
-            with self.subTest(key):
-                self.assertIn("after the study's (BQ) figures", self.t["pass_lines"]["F2"]["rests_on"][key])
+                self.assertIn("third round (brief-SB3.md; the owner's to overrule)", rests[key])
+        self.assertIn("SB's placeholder", rests["tx_stage_uncorrelated_ui_pp_allotted"])
+        self.assertIn("Q(1e-12)", rests["tx_stage_uncorrelated_ui_pp_line"])
+        self.assertTrue(rests["tx_adjacent_edge_random_ps_rms"].startswith("assumed: "))
 
 
 class SamplerBudget(unittest.TestCase):
