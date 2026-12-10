@@ -151,6 +151,8 @@ class Keywords(unittest.TestCase):
 
 class Quantities(unittest.TestCase):
     def test_a_quantity_is_one_thing_and_what_is_inside_it_is_not_another(self):
+        # Accepted by the lead (round 2): the `return` after the append cannot show in any profile that passes the schema, and it stays in the code;
+        # this test calls the private function to hold it.
         found = []
         profile._walk_quantities({"a": {"value": 1, "unit": "V", "inner": {"value": 2}}, "b": [{"range": [1, 2]}]}, "p", found)
         self.assertEqual([where for where, q in found], ["p.a", "p.b[0]"])
@@ -432,6 +434,8 @@ class Extractors(unittest.TestCase):
             self.assertEqual(str(cm.exception), "%r is not a kind of claim this file knows (ring | rotator | clock wiring | other)" % (claim,))
 
     def test_a_claim_that_is_not_text_is_refused_though_it_says_it_equals_a_kind(self):
+        # Accepted by the lead (round 2): `not isinstance(claim, str)` is redundant for any real claim and stays in the code; an object whose __eq__
+        # always says True is the only way to hold it.
         class Claims(object):
             def __eq__(self, other):
                 return True

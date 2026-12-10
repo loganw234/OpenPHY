@@ -8,6 +8,9 @@ as it must"). The command is run with --no-tests unless the test is about the te
 The gates in these tests are made-up ones of a few lines (tests/fake_gate.py in the copy), so a run takes
 seconds and does not depend on parcel M's work. Test names say what is wrong in the tree.
 """
+import contextlib
+import importlib.machinery
+import importlib.util
 import io
 import json
 import os
@@ -16,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP = shutil.ignore_patterns(".git", ".ledger", "build", "__pycache__", "*.pyc", "*.raw", "*.log", ".env-run-argv.json")
@@ -68,8 +72,10 @@ class Tree(object):
         self.write(rel, json.dumps(data, indent=2) + "\n")
 
     def run(self, *args):
+        env = dict(os.environ)
+        env.pop("OPENPHY_IN_IMAGE", None)          # these tests are of the command as run outside the image, wherever they run
         p = subprocess.run([sys.executable, "-I", self.path("gates/run")] + list(args),
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.root)
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.root, env=env)
         return p.returncode, p.stdout.decode("utf-8", "replace")
 
     def close(self):
@@ -616,6 +622,108 @@ class Refusals(unittest.TestCase):
         self.reg(lambda r: r["registered"][0].update(pass_lines_sha256="0" * 64))
         self.refuses("FAIL  registry: parcel M's pass lines in spec/targets.json are not the ones its gate was registered with",
                      absent="ok    registry")
+
+    # --- what is printed is shown: a note, a line of the environment check
+
+    def test_a_note_that_holds_a_form_feed_is_written_out_and_does_not_start_a_line(self):
+        self.gate_copy(work=False)
+        self.reg(lambda r: r["registered"][0].update(work="model/lo\x0cop.py"))
+        code, out = self.c.run("--no-tests")
+        self.assertIn("note  gate M not run: the parcel's work (model/lo\\x0cop.py) does not exist yet", out)
+        self.assertNotIn("\x0c", out)
+
+    def test_a_line_of_the_environment_check_that_holds_an_escape_is_written_out(self):
+        self.gate_copy()
+        self.c.write("env/run", "import subprocess, sys\n"
+                                "a = sys.argv[1:]\n"
+                                "if a == ['--check']:\n"
+                                "    print('image  a\\x1b[2Kb')\n"
+                                "    print('ENVIRONMENT: as pinned')\n"
+                                "    sys.exit(0)\n"
+                                "cmd = a[a.index('--') + 1:]\n"
+                                "sys.exit(subprocess.call([sys.executable, '-I'] + cmd[2:]))\n")
+        self.reg(lambda r: r["registered"][0].update(in_image=True))
+        code, out = self.c.run("--no-tests")
+        self.assertIn("        image  a\\x1b[2Kb\n", out.replace("\r\n", "\n"))
+        self.assertNotIn("\x1b", out)
+        self.assertIn("gate M passes", out)
+
+    # --- compiled files are cleared before a gate is run
+
+    def test_a_pycache_and_a_compiled_file_beside_its_source_are_gone_after_a_gate_has_been_run(self):
+        self.gate_copy()
+        self.c.write("model/__pycache__/loop.cpython-312.pyc", "x")
+        self.c.write("tests/stray.pyc", "x")
+        self.c.write("model/gate/stubs/__pycache__/s.pyo", "x")
+        code, out = self.c.run("--no-tests")
+        self.assertIn("gate M passes", out)
+        self.assertFalse(os.path.exists(self.c.path("model/__pycache__")), "the directory is left")
+        self.assertFalse(os.path.exists(self.c.path("model/gate/stubs/__pycache__")), "the directory is left")
+        self.assertFalse(os.path.exists(self.c.path("tests/stray.pyc")), "a compiled file beside its source is left")
+
+    def test_a_compiled_file_is_not_cleared_when_no_gate_is_run(self):
+        self.c.write("tests/stray.pyc", "x")
+        self.c.run("--no-tests")
+        self.assertTrue(os.path.exists(self.c.path("tests/stray.pyc")))
+
+    def test_a_source_file_named_for_a_compiled_one_is_left_alone(self):
+        self.gate_copy()
+        self.c.write("model/notes.pyc.txt", "x\n")
+        self.c.run("--no-tests")
+        self.assertTrue(os.path.exists(self.c.path("model/notes.pyc.txt")))
+
+
+class KeepOut(unittest.TestCase):
+    """The command closes its own process to others where the system has a way to. gates/run is loaded as a module and the
+    system call is replaced by a made-up one, so that this can be held on any machine."""
+
+    def load(self):
+        loader = importlib.machinery.SourceFileLoader("gates_run_under_test", os.path.join(ROOT, "gates", "run"))
+        mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("gates_run_under_test", loader))
+        loader.exec_module(mod)
+        return mod
+
+    def keep_out(self, platform, returns):
+        mod = self.load()
+        lib = mock.Mock()
+        lib.prctl.return_value = returns
+        with mock.patch.object(mod.sys, "platform", platform), mock.patch("ctypes.CDLL", return_value=lib) as cdll, \
+                mock.patch("ctypes.get_errno", return_value=13):
+            try:
+                mod.keep_out()
+                error = None
+            except SystemExit as exc:
+                error = str(exc)
+        return lib, cdll, error
+
+    def test_on_linux_the_process_is_made_not_dumpable(self):
+        lib, cdll, error = self.keep_out("linux", 0)
+        self.assertIsNone(error)
+        lib.prctl.assert_called_once_with(4, 0, 0, 0, 0)
+
+    def test_on_linux_a_refusal_of_the_system_stops_the_command_by_name(self):
+        lib, cdll, error = self.keep_out("linux", -1)
+        self.assertEqual(error, "gates/run could not close its own process to others (prctl failed, errno 13)")
+
+    def test_where_there_is_no_way_nothing_is_asked(self):
+        lib, cdll, error = self.keep_out("win32", -1)
+        self.assertIsNone(error)
+        cdll.assert_not_called()
+
+    def test_the_command_closes_itself_before_it_does_anything_else(self):
+        mod = self.load()
+        seen = []
+        buf = io.StringIO()
+        with mock.patch.object(mod, "keep_out", side_effect=lambda: seen.append("closed")), contextlib.redirect_stdout(buf):
+            code = mod.main(["--hash"])
+        self.assertEqual(code, 0)
+        self.assertEqual(seen, ["closed"])
+        self.assertIn("M pass_lines ", buf.getvalue())
+
+    def test_an_argument_the_command_does_not_know_is_refused_before_it_closes_itself(self):
+        mod = self.load()
+        with mock.patch.object(mod, "keep_out", side_effect=AssertionError("closed first")), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(mod.main(["--nonsense"]), 2)
 
 
 if __name__ == "__main__":
