@@ -248,3 +248,9 @@ seventeen are caught.
   `spec/targets.json` (20 now: the word clock of a 20-bit word at 5 Gb/s is the ceiling). If M's line changes, the
   rule gives other widths for some rates and R1 fails until `make_vectors.py` is rerun and the vectors are committed.
   This is my choice: the rule follows M so the two parcels agree on the word clock.
+- **What this cannot stop.** The scan is of source text: a `$` task written through a macro (`` `define``) is not seen by
+  the name scan, so a source with a backtick directive other than `` `timescale`` should be read by the verifier. A
+  parcel module cannot write the testbench's files: the simulation runs in an empty temporary directory, and the
+  gate reads only the lines of standard output, checked as above. A parcel that stalls the simulation is a FAIL
+  after 900 s. A forged line that is the same count and has no repeated index cannot arise: the testbench prints
+  every index, so a forged one repeats.
