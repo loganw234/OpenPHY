@@ -1,0 +1,639 @@
+#!/usr/bin/env python3
+"""The gate of parcel D: 8b/10b coding, comma alignment, pattern generator and checker, in plain Verilog.
+
+    python -I env/run -- python3 -I rtl/gate/check.py                 the parcel's modules, in rtl/
+    python -I env/run -- python3 -I rtl/gate/check.py --rtl DIR ...   other directories; a later one replaces files of the same name
+    python -I env/run -- python3 -I rtl/gate/check.py --only T,E,D    some groups of checks (no verdict is given for a part run)
+    python -I env/run -- python3 -I rtl/gate/check.py --stub          for the lead's stubs only: they may read the table
+
+It runs in the tool image (Icarus Verilog and Yosys are there). rtl/gate/README.md states the modules the parcel must
+provide and what each check does and rests on. The table is third_party/8b10b/8b10b_a.mem; the gate's own choices
+and the standard's sub-block tables are in authority.json. The last line is `GATE D: PASSED` (exit 0) or
+`GATE D: NOT PASSED` (exit 1).
+"""
+import argparse
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+
+import gatelib as G  # noqa: E402
+import table8b10b as T  # noqa: E402
+
+GROUPS = ["T", "N", "L", "E", "D", "S", "A", "P", "R"]
+REQUIRED = ["enc8b10b", "dec8b10b", "comma_align", "prbs_gen", "prbs_chk"]
+LINES = []
+TIMEOUT_S = 900
+
+
+def say(mark, cid, text):
+    LINES.append((mark, cid))
+    print("%-6s %-9s %s" % (mark, cid, text))
+    sys.stdout.flush()
+
+
+def verdict(cid, bad, good, limit=3, note=""):
+    """One PASS or FAIL line from a list of failures; note names the pass lines it used."""
+    if bad:
+        shown = "; ".join(bad[:limit]) + (" (and %d more)" % (len(bad) - limit) if len(bad) > limit else "")
+        say("FAIL", cid, shown + note)
+    else:
+        say("PASS", cid, good + note)
+
+
+def pass_line(targets, auth, name):
+    """A pass line of parcel D: spec/targets.json pass_lines.D[name] if it holds it, else the gate's proposal in
+    authority.json. Returns (value, note) where note is ' [name V proposed]' or ' [name V, spec/targets.json]'."""
+    held = targets.get("pass_lines", {}).get("D", {})
+    if name in held:
+        return held[name], " [%s %s, spec/targets.json]" % (name, held[name])
+    v = auth["proposed_pass_lines"]["D." + name]["value"]
+    return v, " [%s %s proposed]" % (name, v)
+
+
+def read_json(path):
+    with io.open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def strip_comments(text):
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    return re.sub(r"//[^\n]*", " ", text)
+
+
+def write_hex(path, values, width):
+    with io.open(path, "w", newline="\n") as f:
+        for v in values:
+            f.write(G.hexw(v, width) + "\n")
+
+
+SimFail = G.SimFail
+STUB_DIR = os.path.join(ROOT, "rtl", "gate", "stubs")
+
+
+class Sims:
+    """Compiles the gate's testbenches with the parcel's sources, once per configuration, and runs them."""
+
+    def __init__(self, srcs, tmp, cwd, iverilog, vvp):
+        self.srcs, self.tmp, self.cwd, self.iverilog, self.vvp = srcs, tmp, cwd, iverilog, vvp
+        self.built = {}
+        self.n = 0
+        self.runs = 0
+
+    def build(self, tb, params=None):
+        params = params or {}
+        key = (tb, tuple(sorted(params.items())))
+        if key not in self.built:
+            self.n += 1
+            exe = os.path.join(self.tmp, "%s_%d.vvp" % (tb, self.n))
+            cmd = [self.iverilog, "-g2001", "-o", exe, "-s", tb] + ["-P%s.%s=%s" % (tb, k, v) for k, v in sorted(params.items())]
+            cmd += [os.path.join(HERE, "tb", tb + ".v")] + self.srcs
+            r = subprocess.run(cmd, cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if r.returncode:
+                lines = [l for l in r.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
+                self.built[key] = "did not compile with iverilog -g2001: " + " | ".join(lines[:3])
+            else:
+                self.built[key] = exe
+        if self.built[key].startswith("did not compile"):
+            raise SimFail(self.built[key])
+        return self.built[key]
+
+    def run(self, exe, plusargs=()):
+        self.runs += 1
+        try:
+            r = subprocess.run([self.vvp, "-n", exe] + list(plusargs), cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=TIMEOUT_S)
+        except subprocess.TimeoutExpired:
+            raise SimFail("the testbench %s did not finish in %d s (an endless loop in the parcel's logic?)" % (os.path.basename(exe).rsplit("_", 1)[0], TIMEOUT_S))
+        return r.stdout.decode("utf-8", "replace")
+
+
+# ---- the table ----------------------------------------------------------------------------------------------------
+def table_checks(auth, targets, table_path, rel_table):
+    """T1 to T9. Returns the Table, or None if it could not be used."""
+    raw, rows, problems = T.load(table_path)
+    want_sha, want_bytes = T.manifest_hash(ROOT, rel_table)
+    got_sha = hashlib.sha256(raw).hexdigest()
+    if want_sha is None:
+        say("FAIL", "T1", "%s is not in third_party/MANIFEST.json" % rel_table)
+    elif got_sha != want_sha or len(raw) != want_bytes:
+        say("FAIL", "T1", "the table's hash is %s (%d bytes), the manifest has %s (%d bytes)" % (got_sha[:16], len(raw), want_sha[:16], want_bytes))
+    else:
+        say("PASS", "T1", "the table is the file the manifest names: %d bytes, sha256 %s..." % (len(raw), got_sha[:16]))
+    verdict("T2", problems, "268 rows of 30 characters of 0 and 1, 267 newlines, no carriage return")
+    if len(rows) != 268:
+        say("FAIL", "T3", "only %d rows could be read, so no check that needs the table can be made" % len(rows))
+        return None
+    names = {n: (ok, d) for n, ok, d in T.check_rows(rows, auth["table"]["control_bytes"])}
+    for cid, key in (("T3", "rows"), ("T4", "weights"), ("T5", "unique")):
+        ok, d = names[key]
+        say("PASS" if ok else "FAIL", cid, d)
+    flags = T.flag_report(rows)
+    say("report", "T6", "the flag column agrees with the count of ones in %d of 268 rows%s" % (
+        268 - len(flags), "" if not flags else "; it differs for " + ", ".join(flags[:6]) + (" and %d more" % (len(flags) - 6) if len(flags) > 6 else "")))
+    diff = T.construction_differences(rows, auth["sub_blocks"])
+    verdict("T7", diff, "the table equals the standard's 5b/6b and 3b/4b construction for all 268 symbols at both disparities (536 code words)")
+    pl = targets["pass_lines"]["D"]
+    n_data = sum(1 for r in rows if r["k"] == 0)
+    n_ctl = sum(1 for r in rows if r["k"] == 1)
+    bad = []
+    if len(rows) != pl["codes"]:
+        bad.append("%d code words, the pass line is %d" % (len(rows), pl["codes"]))
+    if n_ctl != 12 or n_data != 256:
+        bad.append("%d data and %d control symbols, the plan says 256 and 12" % (n_data, n_ctl))
+    if 2 != pl["disparities"]:
+        bad.append("the table has 2 columns, the pass line is %d disparities" % pl["disparities"])
+    verdict("T8", bad, "%d code words (%d data, %d control) at %d disparities, as spec/targets.json pass_lines.D" % (len(rows), n_data, n_ctl, pl["disparities"]))
+    table = T.Table(rows)
+    return table
+
+
+def table_bounds_lines(table, auth, targets):
+    """T9 and T10. Returns the pass lines (longest run, largest running sum), as read by pass_line, and their note."""
+    max_run, max_sum, false = T.table_bounds(table)
+    run_line, n1 = pass_line(targets, auth, "max_run_length")
+    sum_line, n2 = pass_line(targets, auth, "max_running_sum")
+    bad = []
+    if max_run != run_line:
+        bad.append("the longest run in any pair of code words is %d, the line is %d" % (max_run, run_line))
+    if max_sum != sum_line:
+        bad.append("the largest running sum is %d, the line is %d" % (max_sum, sum_line))
+    verdict("T9", bad, "from every pair of code words: longest run %d, largest running digital sum %d, as the lines" % (max_run, max_sum), note=n1 + n2)
+    first = sorted(set(a for a, _ in false))
+    say("report", "T10", "a comma pattern at a position that is not a code word's start occurs in %d pairs of code words, all with %s first" % (len(false), " and ".join(first) if first else "nothing"))
+    return (run_line, sum_line), n1 + n2
+
+
+# ---- the parcel's sources ------------------------------------------------------------------------------------------
+def gather(dirs):
+    files = {}
+    for d in dirs:
+        if not os.path.isdir(d):
+            raise SystemExit("no such directory: %s" % d)
+        for name in sorted(os.listdir(d)):
+            p = os.path.join(d, name)
+            if os.path.isfile(p) and name.endswith((".v", ".vh")):
+                files[name] = os.path.abspath(p)
+    return files
+
+
+def modules_in(files):
+    mods = {}
+    for name, p in files.items():
+        with io.open(p, encoding="utf-8", errors="replace") as f:
+            for m in re.finditer(r"^\s*module\s+(\w+)", strip_comments(f.read()), flags=re.M):
+                mods.setdefault(m.group(1), []).append(name)
+    return mods
+
+
+def literal_values(text, width):
+    """Integer values of the sized literals of exactly `width` bits (binary, hex, decimal, octal)."""
+    out = []
+    for m in re.finditer(r"(?<![\w'])(\d+)\s*'\s*[sS]?([bBhHdDoO])\s*([0-9a-fA-F_xXzZ?]+)", text):
+        if int(m.group(1)) != width:
+            continue
+        base = {"b": 2, "h": 16, "d": 10, "o": 8}[m.group(2).lower()]
+        digits = m.group(3).replace("_", "")
+        try:
+            out.append(int(digits, base))
+        except ValueError:
+            pass
+    return out
+
+
+def source_scan(files, table, auth, stub):
+    """N1. Any system task or function but the allowed names fails, always. Reading or writing out the table fails,
+    except in stub mode, where it is reported (the lead's stubs read it)."""
+    sc = auth["gate_choices"]["source_scan"]
+    allowed = set(sc["allowed_system_names"]) | (set(sc["table_read_names"]) if stub else set())
+    tasks, hits = [], []
+    words = set()
+    rows30 = set()
+    for r in table.rows:
+        a, b = r["w"]
+        words.add(a)
+        words.add(b)
+        words.add(int(T.to_str(a)[::-1], 2))
+        words.add(int(T.to_str(b)[::-1], 2))
+        rows30.add(int("".join(str(r["k"])) + format(r["byte"], "08b") + r["s"][0] + r["s"][1] + str(r["flag"]), 2))
+    found_words = set()
+    for name, p in files.items():
+        with io.open(p, encoding="utf-8", errors="replace") as f:
+            text = strip_comments(f.read())
+        for m in sorted(set(re.findall(r"\$\w+", text))):
+            if m not in allowed:
+                tasks.append("%s uses %s" % (name, m))
+        for task in sc["table_read_names"]:
+            if task in text:
+                hits.append("%s uses %s" % (name, task))
+        for frag in sc["forbidden_text"]:
+            if frag in text:
+                hits.append("%s contains %s" % (name, frag))
+        for v in literal_values(text, 10):
+            if v in words:
+                found_words.add(v)
+        for v in literal_values(text, 30):
+            if v in rows30:
+                hits.append("%s holds a 30-bit literal equal to a row of the table" % name)
+    if len(found_words) >= sc["table_words_limit"]:
+        hits.append("the sources write out %d distinct code words of the table (the line is %d)" % (len(found_words), sc["table_words_limit"]))
+    if stub:
+        verdict("N1", tasks, "no system task or function but %s and, for the stub, %s" % (", ".join(sc["allowed_system_names"]), ", ".join(sc["table_read_names"])))
+        say("report", "N1 table", "stub mode: the sources read the table, which only the lead's stubs may do (%d findings: %s)" % (len(hits), "; ".join(hits[:3])))
+    else:
+        verdict("N1", tasks + hits, "no source calls a system task or function (only %s are allowed), reads the table or writes it out: no include, no mention of the table's path, %d distinct table words (line %d)" % (", ".join(sc["allowed_system_names"]), len(found_words), sc["table_words_limit"]))
+
+
+def stub_dirs_ok(dirs):
+    """--stub is for the lead's stubs: every directory must be under rtl/gate/stubs/, and there must be one."""
+    if not dirs:
+        return False
+    base = os.path.realpath(STUB_DIR) + os.sep
+    return all((os.path.realpath(d) + os.sep).startswith(base) for d in dirs)
+
+
+# ---- plain Verilog ---------------------------------------------------------------------------------------------------
+def language_checks(files, mods, tools, auth, tmp, cwd, stub):
+    srcs = list(files.values())
+    missing = [m for m in REQUIRED if m not in mods]
+    dup = [m for m, fs in mods.items() if len(fs) > 1]
+    wrong_file = [m for m in REQUIRED if m in mods and mods[m] != [m + ".v"] and m not in dup]
+    bad = ["module %s is not in any file" % m for m in missing] + ["module %s is defined in %s" % (m, " and ".join(mods[m])) for m in dup]
+    bad += ["module %s is in %s, not %s.v" % (m, mods[m][0], m) for m in wrong_file]
+    verdict("L0", bad, "the five modules %s are each defined once, each in the file of its name, among %d files" % (", ".join(REQUIRED), len(files)))
+    if missing:
+        return
+    bad = []
+    for top in REQUIRED:
+        r = subprocess.run([tools["iverilog"], "-g2001", "-Wall", "-t", "null", "-s", top] + srcs, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if r.returncode:
+            lines = [l for l in r.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
+            bad.append("%s: %s" % (top, " | ".join(lines[:2])))
+    verdict("L1", bad, "every module elaborates with iverilog -g2001 (Verilog-2001, no SystemVerilog)")
+    widths = auth["gate_choices"]["yosys_widths"]
+    configs = [("enc8b10b", {}), ("dec8b10b", {})]
+    configs += [("comma_align", {"W": w}) for w in widths]
+    configs += [(m, {"W": w, "ORDER": o}) for m in ("prbs_gen", "prbs_chk") for w in widths for o in auth["gate_choices"]["prbs"]["orders"]]
+    bad = []
+    for top, params in configs:
+        cmds = ["read_verilog -defer " + " ".join(srcs)]
+        cmds.append("hierarchy -check -top " + top + "".join(" -chparam %s %d" % kv for kv in sorted(params.items())))
+        cmds += ["proc", "opt_clean", "check -assert", "select -assert-none t:$dlatch t:$adlatch t:$dlatchsr"]
+        tag = top + "".join(" %s=%d" % kv for kv in sorted(params.items()))
+        try:
+            r = subprocess.run([tools["yosys"], "-p", "; ".join(cmds)], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
+        except subprocess.TimeoutExpired:
+            bad.append("%s: yosys did not finish in 900 s" % tag)
+            continue
+        out = r.stdout.decode("utf-8", "replace")
+        latch = re.findall(r"Latch inferred for signal `([^']*)'", out)
+        if latch:
+            bad.append("%s: latch inferred for %s" % (tag, ", ".join(sorted(set(latch)))))
+        elif r.returncode:
+            errs = [l for l in out.splitlines() if "ERROR" in l or "Assert" in l]
+            bad.append("%s: %s" % (tag, errs[0] if errs else "yosys stopped (exit %d)" % r.returncode))
+    verdict("L2", bad, "Yosys 0.71 reads and synthesises %d configurations (%s at W of %s, ORDER of %s): no latch, check -assert clean, no refused construct " % (
+        len(configs), "all five modules", "/".join(str(w) for w in widths), "/".join(str(o) for o in auth["gate_choices"]["prbs"]["orders"])))
+
+
+# ---- the sweeps ------------------------------------------------------------------------------------------------------
+def sweep_checks(sims, table, groups):
+    ids = {"E": ("E1", "E2"), "D": ("D1", "D2", "D3", "D4")}
+    try:
+        exe = sims.build("tb_comb")
+        text = sims.run(exe)
+    except SimFail as e:
+        for cid in ids["E"] + ids["D"]:
+            say("FAIL", cid, str(e))
+        return
+    name = lambda k, b: T.sym_name(k, b)
+    try:
+        e_rows = G.parse_prefixed(text, "E", 7, expect=1024, nkey=3)
+    except SimFail as e:
+        e_rows = None
+        for cid in ids["E"]:
+            say("FAIL", cid, str(e))
+    try:
+        d_rows = G.parse_prefixed(text, "D", 8, expect=2048, nkey=2)
+    except SimFail as e:
+        d_rows = None
+        for cid in ids["D"]:
+            say("FAIL", cid, str(e))
+    if e_rows is not None:
+        e1, e2, (nv, ni) = G.judge_encoder(e_rows, table, name)
+        verdict("E1", e1, "all %d (symbol, disparity) pairs of the table give its code word and the right next disparity (%d data and control at RD-, same at RD+)" % (nv, nv // 2))
+        verdict("E2", e2, "the %d control inputs that are not one of the 12 control symbols are flagged by k_err, and none of the %d valid ones is" % (ni, nv))
+    if d_rows is not None:
+        res = G.judge_decoder(d_rows, table)
+        verdict("D1", res["D1"][0], "%d (word, disparity) pairs valid at their disparity decode to the table's byte and control flag with both error flags 0" % res["D1"][1])
+        verdict("D2", res["D2"][0], "%d (word, disparity) pairs whose word is in neither column give code_err" % res["D2"][1])
+        verdict("D3", res["D3"][0], "%d pairs whose word is valid only at the other disparity give disp_err (not code_err) and still decode to the table's byte" % res["D3"][1])
+        verdict("D4", res["D4"][0], "the next disparity is right for all %d valid pairs" % res["D4"][1])
+
+
+# ---- streams ---------------------------------------------------------------------------------------------------------
+def parse_chain(text, ncyc):
+    s = {"C": {}, "A": {}, "B": {}}
+    for tok in G.parse_prefixed(text, "C", 5, expect=ncyc):
+        s["C"][int(tok[1])] = (G.to_i(tok[2], 16), G.to_i(tok[3], 16), G.to_i(tok[4], 2))
+    for key in ("A", "B"):
+        for tok in G.parse_prefixed(text, key, 5, expect=ncyc):
+            s[key][int(tok[1])] = (G.to_i(tok[2], 16), G.to_i(tok[3], 16), G.to_i(tok[4], 16))
+    return s
+
+
+def stream_checks(sims, table, auth, tmp, bounds, bnote):
+    ch = auth["gate_choices"]
+    for W in ch["stream_widths_bits"]:
+        fails = {"S1": [], "S2": [], "S3": [], "S4": []}
+        total = 0
+        stats = [0, 0]
+        try:
+            exe = sims.build("tb_chain", {"W": W})
+            for seed in range(ch["stream_seeds"]):
+                rng = G.Rng(ch["seed"] * 10 + seed)
+                syms, stim, line, _ = G.make_chain_stimulus(table, rng, ch["stream_symbols"], ch["stream_control_one_in"], W)
+                n = len(stim)
+                sp, lp = os.path.join(tmp, "st_%d_%d.hex" % (W, seed)), os.path.join(tmp, "ln_%d_%d.hex" % (W, seed))
+                write_hex(sp, stim, 9 * (W // 10))
+                write_hex(lp, line, W)
+                text = sims.run(exe, ["+stim=" + sp, "+line=" + lp, "+n=%d" % n])
+                samples = parse_chain(text, n)
+                r = G.judge_chain(samples, syms, stim, line, W, n)
+                for k in ("S1", "S2", "S3"):
+                    fails[k] += ["seed %d %s" % (seed, x) for x in r[k]]
+                # the properties of the line the parcel's encoder made
+                dut = ""
+                for t in range(n):
+                    v = samples["C"].get(t, (None,))[0]
+                    if v is None:
+                        fails["S4"].append("seed %d: no line word at cycle %d" % (seed, t))
+                        break
+                    dut += "".join(G.word_string((v >> (10 * j)) & 1023) for j in range(W // 10))
+                bad, run, peak = G.judge_line_stream(dut, bounds[0], bounds[1])
+                fails["S4"] += ["seed %d: %s" % (seed, x) for x in bad]
+                if len(dut) != n * W:
+                    fails["S4"].append("seed %d: the line has %d bits, expected %d" % (seed, len(dut), n * W))
+                stats = [max(stats[0], run), max(stats[1], peak)]
+                total += len(syms)
+        except SimFail as e:
+            for k in fails:
+                fails[k].append(str(e))
+        tag = "W=%d" % W
+        verdict("S1 " + tag, fails["S1"], "the encoder's line words equal the table's for %d random symbols (data with control symbols mixed in, %d streams)" % (total, ch["stream_seeds"]))
+        verdict("S2 " + tag, fails["S2"], "the decoder, fed the table's line words, gives back all %d symbols with no error flag" % total)
+        verdict("S3 " + tag, fails["S3"], "encoder then decoder returns all %d symbols unchanged with no error flag" % total)
+        verdict("S4 " + tag, fails["S4"], "on the encoder's line: running disparity -1 or +1 after every code word, running sum at most %d (the line %d), longest run %d (the line %d)" % (stats[1], bounds[1], stats[0], bounds[0]), note=bnote)
+
+
+# ---- comma alignment ---------------------------------------------------------------------------------------------------
+def parse_align(text, count):
+    runs = {}
+    for tok in G.parse_prefixed(text, "A", 5, expect=count, nkey=2):
+        runs.setdefault(int(tok[1]), {})[int(tok[2])] = (G.to_i(tok[3], 2), G.to_i(tok[4], 16))
+    return runs
+
+
+def run_align(sims, runs, W, tmp, tag):
+    """Runs a list of run dicts through the aligner; returns a list of lists of sample tuples."""
+    nw = len(runs[0]["words"])
+    words = []
+    for r in runs:
+        assert len(r["words"]) == nw
+        words += r["words"]
+    path = os.path.join(tmp, "al_%s_%d.hex" % (tag, W))
+    write_hex(path, words, W)
+    exe = sims.build("tb_align", {"W": W})
+    text = sims.run(exe, ["+stim=" + path, "+nruns=%d" % len(runs), "+nwords=%d" % nw])
+    got = parse_align(text, len(runs) * nw)
+    out = []
+    for i in range(len(runs)):
+        d = got.get(i, {})
+        out.append([d.get(t, (None, None)) for t in range(nw)])
+    return out
+
+
+def align_checks(sims, table, auth, tmp, targets):
+    ch = auth["gate_choices"]
+    al = ch["alignment"]
+    lock, lnote = pass_line(targets, auth, "comma_lock_words")
+    widths = read_json(os.path.join(ROOT, "spec", "interface.json"))["word_widths_bits"]
+    for W in widths:
+        for cid, kind, what in (("A1", "K28.5", "K28.5 commas"), ("A2", "K28.1", "K28.1 commas"), ("A3", "data", "no comma at all (data and the other control symbols)")):
+            rng = G.Rng(ch["seed"] * 100 + W + len(kind))
+            runs = []
+            labels = []
+            total_bits = (al["words_per_run_bits"] // W) * W
+            for drop in range(W):
+                for extra in range(W // 10):
+                    runs.append(G.make_align_run(table, rng, kind, W, drop, extra, total_bits, al, ch["stream_control_one_in"]))
+                    labels.append("offset %d, %d symbols more before the comma" % (drop, extra))
+            bad = []
+            try:
+                got = run_align(sims, runs, W, tmp, cid)
+                for lab, run, samples in zip(labels, runs, got):
+                    for f in G.judge_align(run, samples, W, lock):
+                        bad.append("%s: %s" % (lab, f))
+            except SimFail as e:
+                bad.append(str(e))
+            if kind == "data":
+                good = "W=%d: %d runs of %d bits at every bit offset, %s: aligned stays 0 and no realignment" % (W, len(runs), total_bits, what)
+            else:
+                good = "W=%d: %d runs of %d bits, the line cut at each of the %d bit offsets and the comma at each of the %d positions in a word, %s: aligned within %d words of the comma's last bit, stays aligned, every word out is a window on the comma's code word grid" % (
+                    W, len(runs), total_bits, W, W, what, lock)
+            verdict("%s W=%d" % (cid, W), bad, good, note=lnote)
+
+
+# ---- pattern generator and checker ----------------------------------------------------------------------------------------
+def prbs_checks(sims, auth, tmp, widths, targets):
+    ch = auth["gate_choices"]["prbs"]
+    sync, snote = pass_line(targets, auth, "prbs_sync_words")
+    cache = {}
+    for W in widths:
+        for order in ch["orders"]:
+            rng = G.Rng(auth["gate_choices"]["seed"] * 7 + W * 100 + order)
+            scen = G.prbs_scenarios(W, ch, rng)
+            masks = []
+            for _, pos, n in scen:
+                masks += G.mask_words(pos, n, W)
+            mp, lp = os.path.join(tmp, "mk_%d_%d.hex" % (W, order)), os.path.join(tmp, "ln_%d_%d.hex" % (W, order))
+            write_hex(mp, masks, W)
+            write_hex(lp, [n for _, _, n in scen], 32)
+            tag = "W=%d PRBS%d" % (W, order)
+            try:
+                exe = sims.build("tb_prbs", {"W": W, "ORDER": order})
+                text = sims.run(exe, ["+mask=" + mp, "+lens=" + lp, "+nsc=%d" % len(scen)])
+            except SimFail as e:
+                for cid in ("P1", "P2", "P3"):
+                    say("FAIL", "%s %s" % (cid, tag), str(e))
+                continue
+            nlong = scen[0][2]
+            try:
+                gen = {}
+                for tok in G.parse_prefixed(text, "G", 3, expect=nlong):
+                    gen[int(tok[1])] = G.to_i(tok[2], 16)
+                rows = {}
+                for tok in G.parse_prefixed(text, "K", 5, expect=len(scen)):
+                    rows[int(tok[1])] = (G.to_i(tok[2]), G.to_i(tok[3]), G.to_i(tok[4]))
+            except SimFail as e:
+                for cid in ("P1", "P2", "P3"):
+                    say("FAIL", "%s %s" % (cid, tag), str(e))
+                continue
+            got = [gen.get(t) for t in range(nlong)]
+            cache[(W, order)] = got
+            bad = G.judge_prbs_generator(got, order, ch["recurrence"], W)
+            verdict("P1 " + tag, bad, "the generator's %d words equal the reference pattern (bit n = bit n-%d xor bit n-%d, all ones after reset, bit 0 of a word first)" % (nlong, ch["recurrence"][str(order)][0], order))
+            bad, counted, injected = G.judge_prbs_counts({k: v for k, v in rows.items() if k == 0}, scen[:1], sync)
+            verdict("P2 " + tag, bad, "no error injected over %d words: the checker counts %s, and is synced by word %d of at most %d" % (nlong, counted[0], rows.get(0, (0, 0, -1))[2], sync), note=snote)
+            bad, counted, injected = G.judge_prbs_counts({k - 1: v for k, v in rows.items() if k >= 1}, scen[1:], sync)
+            verdict("P3 " + tag, bad, "k injected, k counted: injected %s, counted %s" % (injected, counted), note=snote)
+    return cache
+
+
+# ---- rate vectors ------------------------------------------------------------------------------------------------------------
+def rate_checks(sims, table, auth, tmp, prbs_cache, targets, files_ok):
+    rates = read_json(os.path.join(ROOT, "spec", "rates.json"))["rates"]
+    widths = read_json(os.path.join(ROOT, "spec", "interface.json"))["word_widths_bits"]
+    word_ui = targets["pass_lines"]["M"]["control_step_per_word"]["word_ui"]
+    ch = auth["gate_choices"]
+    lock, lnote = pass_line(targets, auth, "comma_lock_words")
+    bad = []
+    vecs = {}
+    for i, r in enumerate(rates):
+        want = G.build_vector(table, rates, i, widths, word_ui, auth)
+        p = G.vector_path(ROOT, r["id"])
+        if not os.path.isfile(p):
+            bad.append("%s has no vector file" % r["id"])
+            continue
+        have = read_json(p)
+        if have != want:
+            keys = [k for k in want if have.get(k) != want[k]]
+            bad.append("%s: the file differs from the vector made from the table (%s)" % (r["id"], ", ".join(keys)))
+        vecs[r["id"]] = want
+    verdict("R1", bad, "the ten vector files equal what the gate makes from the table (word widths %s)" % ", ".join("%s:%d" % (k, v["word_bits"]) for k, v in vecs.items()))
+    maxrun, maxsum, _ = None, None, None
+    for r in rates:
+        if r["id"] not in vecs:
+            say("FAIL", "R2 " + r["id"], "no vector to run")
+            continue
+        v = vecs[r["id"]]
+        W, N = v["word_bits"], v["word_bits"] // 10
+        syms = [G.parse_sym_name(s) for s in v["symbols"]]
+        line = [int(h, 16) for h in v["line_words_hex"]]
+        stim = [G.symbols_word(syms[j:j + N], W) for j in range(0, len(syms), N)]
+        bad = []
+        try:
+            exe = sims.build("tb_chain", {"W": W})
+            sp, lp = os.path.join(tmp, "v_st_%s.hex" % r["id"]), os.path.join(tmp, "v_ln_%s.hex" % r["id"])
+            write_hex(sp, stim, 9 * N)
+            write_hex(lp, line, W)
+            text = sims.run(exe, ["+stim=" + sp, "+line=" + lp, "+n=%d" % len(stim)])
+            res = G.judge_chain(parse_chain(text, len(stim)), syms, stim, line, W, len(stim))
+            for k, what in (("S1", "the encoder gives the vector's line words"), ("S2", "the decoder gives back the vector's symbols from its line words"), ("S3", "encoder then decoder returns the symbols")):
+                bad += ["%s: %s" % (what, x) for x in res[k]]
+            # receive path: the line cut at the vector's offset, through the aligner
+            stream = G.stream_of(G.encode_symbols(table, syms)[0])[v["rx_bit_offset"]:]
+            run = {"stream": stream[:(len(stream) // W) * W], "c": v["rx_first_comma_bit"], "words": G.pack_words(stream, W)}
+            got = run_align(sims, [run], W, tmp, "v" + r["id"])
+            bad += ["aligner at offset %d: %s" % (v["rx_bit_offset"], x) for x in G.judge_align(run, got[0], W, lock)]
+        except SimFail as e:
+            bad.append(str(e))
+        for o in ch["prbs"]["orders"]:
+            gen = prbs_cache.get((W, o))
+            want = [int(h, 16) for h in v["prbs_first_words_hex"][str(o)]]
+            if gen is None or gen[:len(want)] != want:
+                bad.append("PRBS%d generator's first %d words differ from the vector's" % (o, len(want)))
+        verdict("R2 " + r["id"], bad, "%.3f Gb/s, %d-bit words (%.3f MHz): %d words encode to the vector's line words, decode back, align at a bit offset of %d, and PRBS7 and PRBS31 start as the vector says" % (
+            r["line_rate_gbps"], W, v["word_clock_mhz"], len(stim), v["rx_bit_offset"]), note=lnote)
+
+
+# ---- main ---------------------------------------------------------------------------------------------------------------------
+def main(argv):
+    ap = argparse.ArgumentParser(description="The gate of parcel D.")
+    ap.add_argument("--rtl", action="append", default=None, help="a directory of the parcel's .v files; may be repeated, a later one replaces files of the same name")
+    ap.add_argument("--table", default=os.path.join(ROOT, "third_party", "8b10b", "8b10b_a.mem"))
+    ap.add_argument("--only", default=None, help="comma-separated groups from: " + ",".join(GROUPS))
+    ap.add_argument("--stub", action="store_true", help="the lead's stubs only: reading the table is reported, not failed, and simulation runs at the root of the tree")
+    args = ap.parse_args(argv)
+    only = GROUPS if args.only is None else [g.strip() for g in args.only.split(",")]
+    for g in only:
+        if g not in GROUPS:
+            raise SystemExit("no group named '%s' (there are: %s)" % (g, ", ".join(GROUPS)))
+    if args.stub and not stub_dirs_ok(args.rtl):
+        raise SystemExit("--stub is for the lead's stubs: it needs one or more --rtl directories, all under rtl/gate/stubs/. The parcel's own sources (rtl/) are never run in stub mode.")
+    dirs = args.rtl or [os.path.join(ROOT, "rtl")]
+    auth = read_json(os.path.join(HERE, "authority.json"))
+    targets = read_json(os.path.join(ROOT, "spec", "targets.json"))
+    t0 = time.time()
+    print("gate D  rtl: %s%s" % (", ".join(os.path.relpath(d, ROOT).replace(os.sep, "/") for d in dirs), "  (stub mode)" if args.stub else ""))
+    tools = {n: shutil.which(n) for n in ("iverilog", "vvp", "yosys")}
+    miss = [n for n, p in tools.items() if p is None]
+    if miss:
+        say("FAIL", "V1", "%s not found: this gate runs in the tool image (python -I env/run -- python3 -I rtl/gate/check.py)" % ", ".join(miss))
+        print("GATE D: NOT PASSED")
+        return 1
+    ver = {}
+    for n, flag in (("iverilog", "-V"), ("yosys", "-V")):
+        out = subprocess.run([tools[n], flag], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode("utf-8", "replace")
+        ver[n] = out.splitlines()[0].strip() if out.strip() else ""
+    bad = [n for n in ("iverilog", "yosys") if auth["gate_choices"]["tools"][n] not in ver[n]]
+    verdict("V1", ["%s is '%s', expected '%s'" % (n, ver[n], auth["gate_choices"]["tools"][n]) for n in bad],
+            "%s; %s" % (ver["iverilog"][:48], ver["yosys"][:24]))
+    rel_table = os.path.relpath(args.table, ROOT).replace(os.sep, "/")
+    table = table_checks(auth, targets, args.table, rel_table) if "T" in only or any(g in only for g in "NESADPR") else None
+    bounds, bnote = None, ""
+    if table is not None:
+        bounds, bnote = table_bounds_lines(table, auth, targets)
+    files = gather([d for d in dirs])
+    mods = modules_in(files)
+    tmp = tempfile.mkdtemp(prefix="gateD_")
+    cwd = ROOT if args.stub else os.path.join(tmp, "empty")
+    os.makedirs(os.path.join(tmp, "empty"), exist_ok=True)
+    try:
+        if table is None:
+            say("FAIL", "T0", "no usable table, so no check that needs it can be made")
+        else:
+            if "N" in only:
+                source_scan(files, table, auth, args.stub)
+            if "L" in only:
+                language_checks(files, mods, tools, auth, tmp, cwd, args.stub)
+            sims = Sims(list(files.values()), tmp, cwd, tools["iverilog"], tools["vvp"])
+            if "E" in only or "D" in only:
+                sweep_checks(sims, table, only)
+            if "S" in only:
+                stream_checks(sims, table, auth, tmp, bounds, bnote)
+            if "A" in only:
+                align_checks(sims, table, auth, tmp, targets)
+            widths = read_json(os.path.join(ROOT, "spec", "interface.json"))["word_widths_bits"]
+            cache = {}
+            if "P" in only or "R" in only:
+                cache = prbs_checks(sims, auth, tmp, widths, targets)
+            if "R" in only:
+                rate_checks(sims, table, auth, tmp, cache, targets, files)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    fails = sum(1 for m, _ in LINES if m == "FAIL")
+    passes = sum(1 for m, _ in LINES if m == "PASS")
+    reports = sum(1 for m, _ in LINES if m == "report")
+    print("       %d passed, %d failed, %d reports in %.0f s" % (passes, fails, reports, time.time() - t0))
+    if fails:
+        print("GATE D: NOT PASSED")
+        return 1
+    if only != GROUPS:
+        print("GATE D: part run (%s), no pass given" % ",".join(only))
+        return 1
+    print("GATE D: PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
