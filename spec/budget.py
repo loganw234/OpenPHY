@@ -174,6 +174,7 @@ DUTY_NOTE = ("tx_duty_cycle_ui_pp is a range: any clock's high time lies within 
 # data-dependent part from each edge before it forms the figures, and forms the pulse-width figures after the ISI's
 # part is removed. In the budget's terms (u: the transmitter's bounded jitter of that kind, pp; r: its random jitter
 # against the recovered clock, RMS; a: the random jitter between neighbouring edges, RMS; all in UI; Q = Q(1e-12)):
+CDR_CORNER_MHZ = {"2.5": 1.5, "5": 5.0}       # the behavioural clock recovery, first order, common clock (8.3.5.5)
 LIMIT_KINDS = {
     "uncorrelated_total_max_ps": "TTX-UTJ, at 1e-12: u + 2 Q r <= limit / UI",
     "uncorrelated_deterministic_max_ps": "TTX-UDJDD: u <= limit / UI",
@@ -204,8 +205,8 @@ PROTOCOL_TX_LIMITS = {
             "where": PCIE + ", Table 8-6 (pages 1349-1350); 8.3.5.7 to 8.3.5.10 (pages 1343-1347)",
             "standing": "confirmed",
             "standing_note": PCIE_STANDING_NOTE,
-            "measured_at": PINS_OR_PAD + "; against a behavioural clock recovery, first order, 5.0 MHz (common clock); "
-                                         "on the compliance pattern; the preset giving the lowest jitter",
+            "measured_at": PINS_OR_PAD + "; against a behavioural clock recovery, first order, %.1f MHz (common clock); " % CDR_CORNER_MHZ["5"]
+                           + "on the compliance pattern; the preset giving the lowest jitter",
             "includes": "jitter that is not data-dependent: random and deterministic, at 1e-12 for the totals; the "
                         "pulse-width figures on consecutive edges 1 UI apart, after the ISI's part is removed",
             "leaves_out": "the data-dependent jitter, taken from each edge (no limit of its own at this rate)",
@@ -219,8 +220,8 @@ PROTOCOL_TX_LIMITS = {
             "where": PCIE + ", Table 8-6 (pages 1347-1350) and the note before it (page 1347)",
             "standing": "confirmed",
             "standing_note": PCIE_STANDING_NOTE,
-            "measured_at": PINS_OR_PAD + "; against a behavioural clock recovery, first order, 1.5 MHz (common clock); "
-                                         "on the compliance pattern",
+            "measured_at": PINS_OR_PAD + "; against a behavioural clock recovery, first order, %.1f MHz (common clock); " % CDR_CORNER_MHZ["2.5"]
+                           + "on the compliance pattern",
             "includes": "jitter that is not data-dependent, at 1e-12; the two figures are set equal on purpose (the note "
                         "before Table 8-6). No pulse-width rows at this rate",
             "leaves_out": "the data-dependent jitter, taken from each edge (no limit of its own at this rate)",
@@ -340,9 +341,9 @@ RX_ST_INFERENCE_2G5 = ("At 2.5 GT/s the text states that the 100 MHz tone is use
                        "(note 10), channel loss its height (note 9), and gives no random-jitter figure. It does not "
                        "state that the width is a total at an error ratio (RP2), the clock the eye is seen against "
                        "(VRP2b), or the amplitude of the single 33 kHz tone the receiver's test applies at 2.5 and 5.0 "
-                       "GT/s (VRP2). The budget infers: a total at 1e-12, seen against the same behavioural clock "
-                       "recovery as the transmit figures (first order, 1.5 MHz), with no further tone inside or beside "
-                       "it. An inference, the lead's (fifth round, A)")
+                       "GT/s (RP2; VRP2 agrees the tone is single). The budget infers: a total at 1e-12, seen against "
+                       "the same behavioural clock recovery as the transmit figures (first order, %.1f MHz), with no "
+                       "further tone inside or beside it. An inference, the lead's (fifth round, A)" % CDR_CORNER_MHZ["2.5"])
 RX_MARK = "leans on the receive-side inference of its rate (RX_ST_INFERENCE or RX_ST_INFERENCE_2G5, standing assumed)"
 INFERENCE_MARK = ("leans on the inference that the de-emphasis's shift is data-dependent "
                   "(protocol_tx_limits.data_dependent_inference, standing assumed)")
@@ -359,7 +360,6 @@ INFERENCE_KEYS = {
            "pulse_width_reading_2g5_report"],
     "F1": ["ring_adjacent_edge_random_ps_rms_line", "ring_adjacent_edge_report"],
 }
-CDR_CORNER_MHZ = {"2.5": 1.5, "5": 5.0}       # the behavioural clock recovery, first order, common clock (8.3.5.5)
 LOOP_BANDWIDTH_MHZ_GATE_M = 2.0               # the lead's word: gate M's figures are nearer 2 MHz (not read by SB)
 SENSITIVITY_ADJACENT_PS = (0.3, 1.0)   # the report of the stage's share at other adjacent-edge figures
 PULSE_TOLERANCE_UI = 1e-9      # a limit met with nothing to spare: equal within this is met (the float's tolerance)
@@ -531,6 +531,14 @@ def shift_checks(g, u_eff, q, adjacent_ps=None):
     if "pulse_width_deterministic_max_ps" in lim:
         out["pulse_width_deterministic_max_ps"] = (2.0 * u_eff, lim["pulse_width_deterministic_max_ps"] / ui, True)
     return out
+
+
+def tone_words():
+    """The stage's supply tone in words, built from assumed.tx_stage_supply_tone."""
+    v = ASSUMED["tx_stage_supply_tone"]["value"]
+    f = ["%g" % x for x in v["mhz"]]
+    return "%g percent of the supply peak to peak at %s and %s MHz%s" % (
+        100.0 * v["supply_share_pp"], ", ".join(f[:-1]), f[-1], " and at half the bit rate" if v["and_half_the_bit_rate"] else "")
 
 
 def adjacent_ui(g, adjacent_ps=None):
@@ -813,8 +821,7 @@ def transmit(q, out_rates, caps, protos_at):
                                       "what the checks hold. Held as a bounded part plus 2 Q times a random RMS (the lead's "
                                       "decision B of the fifth round; every figure assumed, the lead's). Bounded part: the "
                                       "stage with ideal clock edges on the compliance pattern, simulated once with the "
-                                      "supply clean and, for each tone of assumed.tx_stage_supply_tone (2 percent of the "
-                                      "supply peak to peak at 1, 10 and 100 MHz and at half the bit rate), with the tone on, "
+                                      "supply clean and, for each tone of assumed.tx_stage_supply_tone (" + tone_words() + "), with the tone on, "
                                       "at each of at least 8 phases of the tone spread evenly over a cycle (phase taken "
                                       "against the pattern's start). A crossing's displacement is its time with the tone less "
                                       "its time with the supply clean; the tone's figure is the largest displacement less "
@@ -1028,8 +1035,21 @@ LIMITS = {
                         "amplitude are not stated; the receive line at 2.5 Gb/s rests on an inference too.",
     "supply_tone_stimulus": "The stage's supply tone's amplitude and frequencies are assumed, no supply network is "
                             "modelled, and nothing between the listed frequencies is tried. Eight phases of a tone can "
-                            "miss a peak that falls between them; how long 'after settling' is has no figure; and turning "
+                            "miss a peak that falls between them, under-reading a single tone's peak to peak by up to "
+                            "1 - cos(pi/8), 7.6 percent; how long 'after settling' is has no figure; and turning "
                             "noise into timing by the slowest slew takes the edge as a straight line there.",
+    "subset_showing": "A gate may apply a subset of the clock errors' combinations on its writer's own showing of "
+                      "which clock edge sets each bit's boundaries; no line of the budget judges that showing, so a "
+                      "verifier of that gate must.",
+    "incoming_meaning": "From the fifth round rates.*.incoming is the stimulus of the protocol that sets the rate's "
+                        "margin; a reader expecting USB's figure there at 5 Gb/s is wrong (USB's is under by_protocol).",
+    "clock_path_supply": "The supply tone is applied to the stage's supply with ideal clock edges: supply noise reaching "
+                         "the stage through the clock path that feeds it is not tried.",
+    "bounded_added_linearly": "Bounded parts are added linearly, which is conservative: their worst cases may not "
+                              "coincide.",
+    "combinations_physical": "Whether the four phase spacings' summing to one period makes some of the 256 "
+                             "combinations impossible is not worked out; the count is an upper bound on what a gate "
+                             "applies.",
     "common_mode_at_pins": "The common-mode tone is specified at the pins and applied at the sampler's inputs: what the "
                            "front end between them does to it (attenuation, or conversion to a differential signal) is "
                            "held by no line.",
@@ -1073,7 +1093,7 @@ def incomings(protos, gbps, ui_ps, q):
         else:
             out["PCI Express"] = {
                 "bounded_ui": 1.0 - se["width_ui"], "random_ui_rms": 0.0, "standing": "assumed",
-                "source": "PCI Express's stressed eye, %s, taken whole as bounded; %s" % (PCIE_RX["where"], RX_ST_INFERENCE_2G5),
+                "source": "PCI Express's stressed eye, %s, taken whole as bounded. %s" % (PCIE_RX["where"], RX_ST_INFERENCE_2G5),
                 "note": "The 120 MHz common-mode tone is beside the eye: a line for the sampler (pass_lines.F2).",
             }
     if protos == ["SATA"]:
@@ -1135,8 +1155,11 @@ def receive_side_report(q, out_rates):
     return {
         "about": "The receive closure per protocol (the lead's decision A1 of the fourth round): each rate's left_ui is the "
                  "smallest over the protocols it serves whose receiver figures were read, and rates.*.left_set_by names "
-                 "it. At 5.0 GT/s PCI Express's line is reading (i), an inference (RX_ST_INFERENCE, standing assumed), "
-                 "with the two harsher readings reported beside it. Common clock only in the first version (A6).",
+                 "it. At 2.5 GT/s PCI Express's line rests on an inference (RX_ST_INFERENCE_2G5, standing assumed); at "
+                 "5.0 GT/s it is reading (i), an inference (RX_ST_INFERENCE, standing assumed), with the two harsher "
+                 "readings reported beside it. Both records are in inference_records. Common clock only in the first "
+                 "version (A6).",
+        "inference_records": {"2.5": RX_ST_INFERENCE_2G5, "5": RX_ST_INFERENCE},
         "per_rate_and_protocol": table,
         "pcie_5g_readings": readings,
         "ssc_residual_5g": {
@@ -1147,9 +1170,10 @@ def receive_side_report(q, out_rates):
             "note": "A report, no line (the lead's A4). The readers cannot say whether the 75 ps residual at 33 kHz is "
                     "inside the stressed eye. It is slow against any loop we will build: a first-order loop at 2 MHz "
                     "leaves %.4f UI of it (75 ps = %.3f UI x 0.033 / sqrt(0.033^2 + 2^2)), well inside the %.3f UI pp the "
-                    "tracking allotment holds (set by following USB's spread). The single 33 kHz tone the receiver's test "
-                    "applies at 2.5 and 5.0 GT/s has no amplitude in the text (VRP2): nothing of it is counted beyond "
-                    "this residual. For reading (ii) to close, the tracking "
+                    "tracking allotment holds (set by following USB's spread). The receiver's test applies a single 33 kHz "
+                    "tone at 2.5 and 5.0 GT/s (RP2, VRP2); RP2 finds no amplitude for it in the text; at 5.0 GT/s VRP "
+                    "infers the 75 ps residual is that tone's amplitude. Nothing of the tone is counted beyond this "
+                    "residual. For reading (ii) to close, the tracking "
                     "error would have to stay within %.4f UI pp. Assumed: the residual is a sinusoid of that pp (a "
                     "triangle's higher harmonics would leave more, still small at 33 kHz), the loop is first order at the "
                     "lead's 2 MHz; gate M's pass lines do not move." % (loop_leaves, res_ui, tracking_pp, need),
