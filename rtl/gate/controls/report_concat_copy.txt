@@ -11,8 +11,8 @@ PASS   T7        the table equals the standard's 5b/6b and 3b/4b construction fo
 PASS   T8        268 code words (256 data, 12 control) at 2 disparities, as the lines [codes 268, spec/targets.json] [disparities 2, spec/targets.json]
 PASS   T9        from every pair of code words: longest run 5, largest running digital sum 3, as the lines [max_run_length 5, spec/targets.json] [max_running_sum 3, spec/targets.json]
 report T10       a comma pattern at a position that is not a code word's start occurs in 56 pairs of code words, all with K28.7 first
-PASS   N1        the bytes of every source, comments included, hold no $ but $signed and $unsigned, no double quote, no backtick but `timescale and `default_nettype, and no dot outside a named port connection or a number; and no reading of the table or copy of it: no include, no mention of its path [code words of the table: 0 among sized ten-bit literals (line 16), 0 among literals of every form (line 116)]
-report N1 widths no pass line, for the verifier of parcel D: per source, the sum of the widths of its literals (unsized 32 bits, real 64) and its widest: enc8b10b.v 12124 bits (widest 32)
+PASS   N1        the bytes of every source, comments included, hold no $ but $signed and $unsigned, no double quote, no backtick but `timescale and `default_nettype, and no dot outside a named port connection or a number; and no reading of the table or copy of it: no include, no mention of its path [code words of the table: 0 data words among sized ten-bit literals (line 16), 0 control words among them, 0 words among literals of every form]
+report N1 widths no pass line, for the verifier of parcel D: per source, the sum of the widths of its literals (each at the width it is held at: unsized 32 bits or its digits' if more, real 64), its widest, and each width that occurs 16 or more times, with its count: enc8b10b.v 12124 bits (widest 32, 2146 of 1 bits, 1609 of 4 bits, 537 of 6 bits)
 PASS   G1        the testbenches, the table and the parcel's sources are what they were when the gate read them
        11 passed, 0 failed, 4 reports in 2 s
 GATE D: part run (N), no pass given

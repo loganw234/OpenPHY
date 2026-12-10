@@ -766,7 +766,8 @@ class Vectors(unittest.TestCase):
 
 class SourceScan(unittest.TestCase):
     LIMIT_TEN = AUTH["gate_choices"]["source_scan"]["table_words_limit"]
-    LIMIT_ANY = AUTH["gate_choices"]["source_scan"]["table_words_limit_any_form"]
+    DATA = [r for r in ROWS if r["k"] == 0]
+    CTL = [r for r in ROWS if r["k"] == 1]
 
     def scan_all(self, files, stub=False):
         d, paths = write_files(files)
@@ -779,6 +780,11 @@ class SourceScan(unittest.TestCase):
     def scan(self, files, stub=False):
         """The N1 line's (mark, id)."""
         return [x for x in SourceScan.scan_all(self, files, stub) if x[1] == "N1"][-1]
+
+    def counts(self):
+        """(data words, control words, any form) from the N1 line of the last scan."""
+        m = re.search(r"(\d+) data words among sized ten-bit literals \(line \d+\), (\d+) control words among them, (\d+) words among literals of every form", self.text)
+        return int(m.group(1)), int(m.group(2)), int(m.group(3))
 
     def test_clean_source_passes(self):
         self.assertEqual(self.scan({"a.v": "module m; wire [9:0] k = 10'b0011111010; // comma\nendmodule\n"})[0], "PASS")
@@ -797,10 +803,10 @@ class SourceScan(unittest.TestCase):
         self.assertEqual(self.scan({"a.v": "// the table is 8b10b_a, third_party\nmodule m; endmodule\n"})[0], "PASS")
 
     def pasted(self, form, n=40, rows=None):
-        lines = ["module m(input [8:0] x, output reg [9:0] c);", "always @* case (x)"]
-        for i, (v, s) in enumerate(rows if rows is not None else [(r["w"][0], r["s"][0]) for r in ROWS[:n]]):
-            lines.append("  {1'b%d, 4'd%d, 4'd%d}: c = %s;" % (i >> 8, (i >> 4) & 15, i & 15, form(v, s)))   # labels hold no code word
-        lines += ["  default: c = 0;", "endcase", "endmodule"]
+        lines = ["module m(input [8:0] x, output reg [9:0] c);", "always @* begin", "  c = 0;", "  case (x)"]
+        for i, (v, s) in enumerate(rows if rows is not None else [(r["w"][0], r["s"][0]) for r in self.DATA[:n]]):
+            lines.append("    {1'b%d, 4'd%d, 4'd%d}: c = %s;" % (i >> 8, (i >> 4) & 15, i & 15, form(v, s)))   # labels hold no code word
+        lines += ["  endcase", "end", "endmodule"]
         return "\n".join(lines) + "\n"
 
     # the forms a copied table can take that the scan reads (each also read by Icarus: Literals.test_icarus_reads_each_form)
@@ -824,37 +830,29 @@ class SourceScan(unittest.TestCase):
     }
     TEN_BIT = ("10'b", "10'b in the other bit order", "10'h", "10'o", "size and base apart", "underscores")
 
-    def test_a_pasted_column_fails_in_every_form_the_scan_reads(self):
-        # 268 words of the table's RD- column: the second line in every form, the first too in the ten-bit forms
+    def test_a_pasted_data_column_fails_in_the_ten_bit_forms_and_only_there(self):
+        # the 256 data words of the RD- column: N1 fails in every ten-bit form; in the other forms it passes (round 6,
+        # the lead's decision A: no line on the count of every form), and the count of every form says 256
         for name, form in self.FORMS.items():
             with self.subTest(form=name):
-                self.assertEqual(self.scan({"a.v": self.pasted(form, 268)})[0], "FAIL")
+                mark = self.scan({"a.v": self.pasted(form, 256)})[0]
+                self.assertEqual(mark, "FAIL" if name in self.TEN_BIT else "PASS", self.text[:300])
+                self.assertEqual(self.counts()[2], 256)
 
-    def test_the_first_line_judges_only_ten_bit_literals(self):
-        for name, form in self.FORMS.items():
-            with self.subTest(form=name):
-                self.scan({"a.v": self.pasted(form, 40)})
-                hit = "as sized ten-bit literals" in self.text
-                self.assertEqual(hit, name in self.TEN_BIT, self.text[:400])
-
-    def test_fifteen_ten_bit_table_words_pass_and_sixteen_fail(self):
+    def test_fifteen_ten_bit_data_words_pass_and_sixteen_fail(self):
         with self.subTest(n=15):
             self.assertEqual(self.scan({"a.v": self.pasted(self.FORMS["10'b"], 15)})[0], "PASS")
+            self.assertEqual(self.counts(), (15, 0, 15))
         with self.subTest(n=16):
             self.assertEqual(self.scan({"a.v": self.pasted(self.FORMS["10'b"], 16)})[0], "FAIL")
-
-    def test_the_second_line_one_under_passes_and_the_figure_fails(self):
-        with self.subTest(n=self.LIMIT_ANY - 1):
-            self.assertEqual(self.scan({"a.v": self.pasted(self.FORMS["plain decimal"], self.LIMIT_ANY - 1)})[0], "PASS")
-        with self.subTest(n=self.LIMIT_ANY):
-            self.assertEqual(self.scan({"a.v": self.pasted(self.FORMS["plain decimal"], self.LIMIT_ANY)})[0], "FAIL")
+            self.assertIn("16 distinct code words of data symbols as sized ten-bit literals (the line is 16)", self.text)
 
     def test_the_other_bit_order_is_counted(self):
-        # code words written as the table's string read as a binary number (bit 9 the first bit sent), chosen so that
-        # the value is not also a code word in the testbenches' order: only the other bit order can count them
+        # data words written as the table's string read as a binary number (bit 9 the first bit sent), chosen so that the
+        # value is not a code word in the testbenches' order: only the other bit order can count them
         direct = set(r["w"][rd] for r in ROWS for rd in (0, 1))
         rows = []
-        for r in ROWS:
+        for r in self.DATA:
             v = int(r["s"][0], 2)
             if v not in direct and all(v != x for x, _ in rows):
                 rows.append((v, r["s"][0]))
@@ -862,23 +860,48 @@ class SourceScan(unittest.TestCase):
         self.assertEqual(len(rows), self.LIMIT_TEN)
         self.assertEqual(self.scan({"a.v": self.pasted(lambda v, s: "10'd%d" % v, rows=rows)})[0], "FAIL")
 
-    def test_the_twelve_control_characters_in_both_columns_fail_the_first_line(self):
-        ctl = [r for r in ROWS if r["k"] == 1]
-        both = [(r["w"][rd], r["s"][rd]) for r in ctl for rd in (0, 1)]
+    def control_words(self):
+        return [(r["w"][rd], r["s"][rd]) for r in self.CTL for rd in (0, 1)]
+
+    def test_the_twelve_control_characters_in_both_columns_pass(self):
+        # a right encoder, decoder or aligner may know all 24 control words (the lead's decision B)
+        both = self.control_words()
         self.assertEqual(len(set(v for v, _ in both)), 24)
-        self.assertEqual(self.scan({"a.v": self.pasted(self.FORMS["10'b"], rows=both)})[0], "FAIL")
+        self.assertEqual(self.scan({"a.v": self.pasted(self.FORMS["10'b"], rows=both)})[0], "PASS")
+        self.assertEqual(self.counts()[:2], (0, 24))
+
+    def test_the_control_words_and_fifteen_data_words_pass_and_sixteen_fail(self):
+        for n, want in ((15, "PASS"), (16, "FAIL")):
+            with self.subTest(data_words=n):
+                rows = self.control_words() + [(r["w"][0], r["s"][0]) for r in self.DATA[:n]]
+                self.assertEqual(self.scan({"a.v": self.pasted(self.FORMS["10'b"], rows=rows)})[0], want)
+                self.assertEqual(self.counts()[:2], (n, 24))
 
     def test_the_twelve_control_characters_in_one_column_with_an_inversion_pass(self):
-        ctl = [r for r in ROWS if r["k"] == 1]
-        lines = ["module m(input [3:0] x, input rd, output reg [9:0] c);", "always @* begin", "  case (x)"]
-        for i, r in enumerate(ctl):
+        lines = ["module m(input [3:0] x, input rd, output reg [9:0] c);", "always @* begin", "  c = 0;", "  case (x)"]
+        for i, r in enumerate(self.CTL):
             lines.append("    %d: c = 10'b%s;" % (i, r["s"][0][::-1]))
-        lines += ["    default: c = 0;", "  endcase", "  if (rd) c = ~c;", "end", "endmodule"]
+        lines += ["  endcase", "  if (rd) c = ~c;", "end", "endmodule"]
         self.assertEqual(self.scan({"a.v": "\n".join(lines) + "\n"})[0], "PASS")
-        self.assertIn("12 among sized ten-bit literals", self.text)
+        self.assertEqual(self.counts()[:2], (0, 12))
+
+    def test_a_mix_of_forms_prints_the_three_counts(self):
+        # WD3's point: no test mixed the forms. 5 data words and 3 control words as ten-bit literals, and 7 other data
+        # words as plain decimals: the count of every form is the whole, 15
+        ten_data = [(r["w"][0], r["s"][0]) for r in self.DATA[:5]]
+        ten_ctl = [(r["w"][0], r["s"][0]) for r in self.CTL[:3]]
+        lines = ["module m(input [8:0] x, output reg [9:0] c);", "always @* begin", "  c = 0;", "  case (x)"]
+        i = 0
+        for v, s in ten_data + ten_ctl:
+            lines.append("    9'd%d: c = 10'b%s;" % (i, s[::-1])); i += 1
+        for r in self.DATA[100:107]:
+            lines.append("    9'd%d: c = %d;" % (i, r["w"][0])); i += 1
+        lines += ["  endcase", "end", "endmodule"]
+        self.assertEqual(self.scan({"a.v": "\n".join(lines) + "\n"})[0], "PASS")
+        self.assertEqual(self.counts(), (5, 3, 15))
 
     def test_many_small_constants_of_other_widths_pass(self):
-        # 60 eight-bit constants that are code words: round 4's rule (16 of any form) failed this; the lines pass it
+        # 60 eight-bit constants that are code words: round 4's rule (16 of any form) failed this
         words = C.table_word_values(TABLE)
         vals = [v for v in range(256) if v in words][:60]
         self.assertEqual(len(vals), 60)
@@ -886,29 +909,56 @@ class SourceScan(unittest.TestCase):
         lines += ["  if (a == 8'd%d) n = %d;" % (v, i % 64) for i, v in enumerate(vals)]
         lines += ["end", "endmodule"]
         self.assertEqual(self.scan({"a.v": "\n".join(lines) + "\n"})[0], "PASS")
-        self.assertIn("0 among sized ten-bit literals", self.text)
+        self.assertEqual(self.counts()[:2], (0, 0))
 
-    def test_both_counts_are_on_the_line(self):
+    def test_the_counts_are_on_the_line(self):
         for stub in (False, True):
             with self.subTest(stub=stub):
                 self.scan({"a.v": self.pasted(self.FORMS["10'b"], 3)}, stub=stub)
                 n1 = [l for l in self.text.splitlines() if l.startswith(("PASS   N1 ", "FAIL   N1 "))]
                 self.assertEqual(len(n1), 1, self.text)
-                self.assertIn("3 among sized ten-bit literals (line %d), 3 among literals of every form (line %d)" % (self.LIMIT_TEN, self.LIMIT_ANY), n1[0])
+                self.assertIn("[code words of the table: 3 data words among sized ten-bit literals (line %d), 0 control words among them, 3 words among literals of every form]" % self.LIMIT_TEN, n1[0])
+
+    def widths_line(self):
+        rep = [l for l in self.text.splitlines() if l.startswith("report N1 widths")]
+        self.assertEqual(len(rep), 1, self.text)
+        return rep[0]
 
     def test_the_widths_report(self):
         p = os.path.join(GATE, "stubs", "report_packed_copy", "enc8b10b.v")
         with io.open(p, encoding="ascii") as f:
             packed = f.read()
         self.scan({"enc8b10b.v": packed, "b.v": "module b; wire q = 6'd3 + 7; endmodule\n"})
-        rep = [l for l in self.text.splitlines() if l.startswith("report N1 widths")]
-        self.assertEqual(len(rep), 1, self.text)
+        rep = self.widths_line()
         with self.subTest(what="no pass line"):
-            self.assertIn("no pass line", rep[0])
+            self.assertIn("no pass line", rep)
         with self.subTest(what="the packed table"):
-            self.assertIn("(widest 5360)", rep[0])
+            self.assertIn("(widest 5360", rep)
         with self.subTest(what="a small file: a sized literal of 6 bits and a plain decimal of 32"):
-            self.assertIn("b.v 38 bits (widest 32)", rep[0])
+            self.assertIn("b.v 38 bits (widest 32)", rep)
+
+    def test_the_widths_report_names_a_width_that_occurs_sixteen_times(self):
+        p = os.path.join(GATE, "stubs", "report_rows_without_flag", "enc8b10b.v")
+        with io.open(p, encoding="ascii") as f:
+            rows = f.read()
+        self.scan({"enc8b10b.v": rows, "small.v": "module b; wire [7:0] q = %s; endmodule\n" % " + ".join("8'd1" for _ in range(15))})
+        rep = self.widths_line()
+        with self.subTest(what="268 rows of 29 bits, and the case's 'default: row = 29'b0'"):
+            self.assertIn("269 of 29 bits", rep)
+        with self.subTest(what="15 of a width is not named"):
+            self.assertNotIn("of 8 bits", rep.split("small.v")[1])
+
+    def test_an_unsized_literal_is_counted_at_its_width_and_refused_above_32_bits(self):
+        p = os.path.join(GATE, "stubs", "fail_unsized_packed", "enc8b10b.v")
+        with io.open(p, encoding="ascii") as f:
+            src = f.read()
+        self.assertEqual(self.scan({"enc8b10b.v": src})[0], "FAIL")
+        self.assertIn("an unsized literal of 5360 bits", self.text)
+        self.assertIn("(widest 5360", self.widths_line())
+        for lit, want in (("'hffff_ffff", "PASS"), ("'h1_0000_0000", "FAIL"), ("4294967295", "PASS"), ("4294967296", "FAIL"),
+                          ("'b%s" % ("1" * 33), "FAIL"), ("36'h1_0000_0000", "PASS")):
+            with self.subTest(lit=lit):
+                self.assertEqual(self.scan({"a.v": "module m; localparam [63:0] P = %s; endmodule\n" % lit})[0], want, self.text[:300])
 
     def test_a_thirty_bit_row_fails(self):
         r = ROWS[3]
@@ -921,28 +971,102 @@ class SourceScan(unittest.TestCase):
         self.scan({"a.v": "module m; initial $readmemb(\"x\", t);\nendmodule\n"}, stub=True)
         self.assertEqual([x for x in self.all if x[1] == "N1 table"][0][0], "report")
 
-    def counts(self, paths):
-        """(ten-bit count, any-form count) of N1 over these files, read from its line."""
-        out = capture(lambda: C.source_scan(paths, TABLE, AUTH, True))
-        m = re.search(r"(\d+) among sized ten-bit literals \(line \d+\), (\d+) among literals of every form", out)
-        return int(m.group(1)), int(m.group(2))
+    def stub_files(self, *dirs):
+        files = {}
+        for d in dirs:
+            for n in sorted(os.listdir(os.path.join(GATE, "stubs", d))):
+                files[n] = os.path.join(GATE, "stubs", d, n)
+        return files
 
-    def test_the_passing_stub_is_under_both_lines(self):
-        d = os.path.join(GATE, "stubs", "pass")
-        ten, anyf = self.counts({n: os.path.join(d, n) for n in os.listdir(d)})
-        self.assertLess(ten, self.LIMIT_TEN)
-        self.assertLess(anyf, self.LIMIT_ANY)
+    def scan_paths(self, files, stub):
+        before = len(C.LINES)
+        SourceScan.text = capture(lambda: C.source_scan(files, TABLE, AUTH, stub))
+        return [m for m, c in C.LINES[before:] if c == "N1"][0]
+
+    def test_the_passing_stub_is_under_the_line(self):
+        self.assertEqual(self.scan_paths(self.stub_files("pass"), True), "PASS")
+        self.assertEqual(self.counts()[:2], (0, 0))
 
     def test_an_honest_sub_block_parcel_passes(self):
-        # stubs/pass_subblock_enc and stubs/pass_subblock_dec (sub-block logic, the control bytes as literals) with the
-        # passing stub's aligner, generator and checker: five honest modules, no table
-        files = {"enc8b10b.v": os.path.join(GATE, "stubs", "pass_subblock_enc", "enc8b10b.v"),
-                 "dec8b10b.v": os.path.join(GATE, "stubs", "pass_subblock_dec", "dec8b10b.v")}
-        for n in ("comma_align.v", "prbs_gen.v", "prbs_chk.v"):
-            files[n] = os.path.join(GATE, "stubs", "pass", n)
-        before = len(C.LINES)
-        capture(lambda: C.source_scan(files, TABLE, AUTH, False))
-        self.assertEqual([m for m, c in C.LINES[before:] if c == "N1"], ["PASS"])
+        # stubs/pass_subblock_enc and stubs/pass_subblock_dec with the passing stub's aligner, generator and checker
+        files = self.stub_files("pass", "pass_subblock_enc", "pass_subblock_dec")
+        self.assertEqual(self.scan_paths(files, False), "PASS")
+        self.assertEqual(self.counts()[:2], (0, 0))
+
+    def test_a_decoder_that_knows_the_24_control_words_passes(self):
+        # the verifier WD3's honest decoder (stubs/pass_subblock_dec_k24): round 5 failed it at 24
+        files = self.stub_files("pass", "pass_subblock_enc", "pass_subblock_dec_k24")
+        self.assertEqual(self.scan_paths(files, False), "PASS")
+        self.assertEqual(self.counts()[:2], (0, 24))
+
+    def rule(self, src):
+        self.scan({"a.v": src})
+        return self.text
+
+    def test_an_attribute_fails(self):
+        for attr in ("(* keep_hierarchy *)", "(* blackbox *)", "(* whitebox *)", "(*nolatches*)", "( * full_case * )".replace("( * ", "(* ")):
+            with self.subTest(attr=attr):
+                text = self.rule("%s module h(input a, output y); assign y = a; endmodule\n" % attr)
+                self.assertTrue(text.startswith("FAIL   N1"), text[:200])
+                self.assertIn("an attribute", text)
+
+    def test_the_star_of_a_sensitivity_list_is_not_an_attribute(self):
+        for ev in ("@(*)", "@( * )", "@ (*)", "@*"):
+            with self.subTest(event=ev):
+                text = self.rule("module m(input a, output reg y); always %s y = a; endmodule\n" % ev)
+                self.assertTrue(text.startswith("PASS   N1"), text[:300])
+
+    def test_a_hot_comment_fails(self):
+        for c in ("// synopsys translate_off", "// synthesis translate_off", "/* synopsys full_case */", "//synopsys full_case",
+                  "//\tsynthesis parallel_case", "// Synopsys full_case", "/*SYNTHESIS*/"):
+            with self.subTest(comment=c):
+                text = self.rule("module m(input a, output y);\n  %s\n  assign y = a;\nendmodule\n" % c)
+                self.assertTrue(text.startswith("FAIL   N1"), text[:200])
+                self.assertIn("a comment whose first word is", text)
+
+    def test_a_comment_that_mentions_synthesis_later_passes(self):
+        for c in ("// a note: synopsys full_case", "// kept for synthesis", "/* the synthesis keeps it */", "// synthesised"):
+            with self.subTest(comment=c):
+                self.assertTrue(self.rule("module m(input a, output y);\n  %s\n  assign y = a;\nendmodule\n" % c).startswith("PASS   N1"))
+
+    def test_an_incomplete_sensitivity_list_fails(self):
+        text = self.rule("module m(input a, input b, output reg y); always @(a) y = a & b; endmodule\n")
+        self.assertTrue(text.startswith("FAIL   N1"), text[:300])
+        self.assertIn("the sensitivity list leaves out b", text)
+
+    def test_a_complete_list_and_a_clocked_block_pass(self):
+        for src in ("module m(input a, input b, output reg y); always @(a or b) y = a & b; endmodule\n",
+                    "module m(input a, input b, output reg y); always @(a, b) begin if (a) y = b; else y = 1'b0; end endmodule\n",
+                    "module m(input clk, input b, output reg y); always @(posedge clk) y <= b; endmodule\n",
+                    "module m #(parameter W = 4) (input [W-1:0] a, output reg [W-1:0] y); integer i;\n always @(a) for (i = 0; i < W; i = i + 1) y[i] = a[W - 1 - i]; endmodule\n"):
+            with self.subTest(src=src[:60]):
+                self.assertTrue(self.rule(src).startswith("PASS   N1"), self.text[:300])
+
+    def test_a_read_before_a_write_fails(self):
+        for src in ("module m(input a, output reg y); reg t; always @* begin y = t; t = a; end endmodule\n",
+                    "module m(input a, output reg y); always @(a) begin y = y & a; end endmodule\n"):
+            with self.subTest(src=src[:60]):
+                text = self.rule(src)
+                self.assertTrue(text.startswith("FAIL   N1"), text[:300])
+                self.assertIn("before it writes", text)
+
+    def test_the_passing_and_honest_stubs_hold_no_finding_of_the_new_rules(self):
+        for d in ("pass", "pass_subblock_enc", "pass_subblock_dec", "pass_subblock_dec_k24"):
+            for n, p in self.stub_files(d).items():
+                with self.subTest(file=d + "/" + n):
+                    with io.open(p, "rb") as f:
+                        data = f.read()
+                    finds = G.scan_source_bytes(data, True, set(AUTH["gate_choices"]["source_scan"]["allowed_system_names"]) | {"$readmemb", "$readmemh"})[0]
+                    self.assertEqual(finds, [])
+
+    def test_each_failing_stub_of_round_6_fails_n1_by_its_rule(self):
+        for d, words in (("fail_loop_keep_hierarchy", "an attribute"), ("fail_loop_blackbox", "an attribute"),
+                         ("fail_latch_blackbox", "an attribute"), ("fail_latch_full_case_comment", "first word is synopsys"),
+                         ("fail_incomplete_sensitivity", "leaves out o"), ("fail_read_before_write", "reads found before"),
+                         ("fail_unsized_packed", "an unsized literal of 5360 bits")):
+            with self.subTest(stub=d):
+                self.assertEqual(self.scan_paths(self.stub_files("pass", d), True), "FAIL")
+                self.assertIn(words, self.text)
 
 
 class Literals(unittest.TestCase):
@@ -971,6 +1095,51 @@ class Literals(unittest.TestCase):
     def test_a_sized_literal_is_one_value(self):
         self.assertEqual(C.literal_values("x = 10'b0011_111010; y = 10'h3ea; z = 8'd5; w = 10'D250;"), [250, 1002, 5, 250])
 
+    def icarus_prints(self, flags, body):
+        d, paths = write_files({"t.v": body})
+        exe = os.path.join(d, "t.vvp")
+        r = subprocess.run([IVERILOG] + flags + ["-o", exe, paths["t.v"]], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace")[-600:])
+        return subprocess.run([VVP, "-n", exe], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode("utf-8", "replace")
+
+    @unittest.skipUnless(IVERILOG and VVP, "needs iverilog (the tool image)")
+    def test_icarus_keeps_a_wide_unsized_literal(self):
+        # WD3's literal of 1340 hex digits (stubs/fail_unsized_packed): Icarus at plain -g2001 keeps all 5360 bits, which
+        # is why the widths report counts an unsized literal at its digits' width; with the gate's flags
+        # (-gstrict-expr-width) it is cut to 32 bits, as Yosys and the standard cut it. N1 refuses it either way.
+        with io.open(os.path.join(GATE, "stubs", "fail_unsized_packed", "enc8b10b.v"), encoding="ascii") as f:
+            lit = re.search(r"= ('h[0-9a-f]+);", f.read()).group(1)
+        self.assertEqual(len(lit) - 2, 1340)
+        body = "module t;\n  localparam [5359:0] TBL = %s;\n  initial begin $display(\"TOP %%0d LOW %%0d\", TBL[5359:5350], TBL[9:0]); $finish; end\nendmodule\n" % lit
+        top, low = int(lit[2:5], 16) >> 2, int(lit[-3:], 16) & 1023
+        with self.subTest(flags="-g2001"):
+            self.assertIn("TOP %d LOW %d" % (top, low), self.icarus_prints(["-g2001"], body))
+        with self.subTest(flags="the gate's"):
+            self.assertIn("TOP 0 LOW %d" % low, self.icarus_prints(C.ICARUS_FLAGS, body))
+
+    @unittest.skipUnless(IVERILOG and VVP and shutil.which("yosys"), "needs iverilog and yosys (the tool image)")
+    def test_the_gate_flags_agree_with_yosys_on_a_32_bit_overflow(self):
+        # tests/tool_differences.py: a generate branch chosen by (2147483647 + 1) > 0 is the latch's under Icarus at plain
+        # -g2001 and not under Yosys; with the gate's flags Icarus takes Yosys's branch
+        body = ("module t(output y);\n  localparam P = (2147483647 + 1) > 0;\n  assign y = P;\n"
+                "  initial begin #1 $display(\"P %0d\", y); $finish; end\nendmodule\n")
+        with self.subTest(flags="-g2001"):
+            self.assertIn("P 1", self.icarus_prints(["-g2001"], body))
+        with self.subTest(flags="the gate's"):
+            self.assertIn("P 0", self.icarus_prints(C.ICARUS_FLAGS, body))
+        with self.subTest(tool="yosys"):
+            d, paths = write_files({"y.v": "module t(output y);\n  localparam P = (2147483647 + 1) > 0;\n  assign y = P;\nendmodule\n"})
+            r = subprocess.run([shutil.which("yosys"), "-q", "-p", "read_verilog %s; hierarchy -top t; proc; opt; sat -prove y 0" % paths["y.v"]],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace")[-400:])
+
+    def test_every_compile_uses_the_gate_flags(self):
+        with io.open(os.path.join(GATE, "check.py"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("-gstrict-expr-width", C.ICARUS_FLAGS)
+        self.assertEqual(src.count('"-g2001"'), 1)                 # only in ICARUS_FLAGS
+        self.assertEqual(src.count("+ ICARUS_FLAGS +"), 2)         # the testbenches' compile and L1's
+
     @unittest.skipUnless(IVERILOG and VVP, "needs iverilog (the tool image)")
     def test_icarus_reads_each_form(self):
         cases = self.CASES + [SourceScan.FORMS[k](188 if "other" not in k else int(T.to_str(188)[::-1], 2), T.to_str(188)) for k in SourceScan.FORMS]
@@ -980,7 +1149,7 @@ class Literals(unittest.TestCase):
         body += ["    $finish;", "  end", "endmodule"]
         d, paths = write_files({"lit_tb.v": "\n".join(body) + "\n"})
         exe = os.path.join(d, "lit_tb.vvp")
-        r = subprocess.run([IVERILOG, "-g2001", "-o", exe, paths["lit_tb.v"]], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        r = subprocess.run([IVERILOG] + C.ICARUS_FLAGS + ["-o", exe, paths["lit_tb.v"]], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace")[-600:])
         out = subprocess.run([VVP, "-n", exe], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode("utf-8", "replace")
         got = {int(m.group(1)): int(m.group(2)) for m in re.finditer(r"^V (\d+) (\d+)", out, flags=re.M)}
@@ -1581,12 +1750,11 @@ class Authority(unittest.TestCase):
                 self.assertIn('pass_line(targets, "%s")' % name, src)
                 self.assertNotIn('pl["%s"]' % name, src)
 
-    def test_the_any_form_line_is_a_quarter_of_the_table(self):
-        # the lead's assumption (authority.json table_words_limit_any_form_note): a quarter of the table's distinct code
-        # words, rounded down
-        distinct = set(w for r in ROWS for w in r["w"])
-        self.assertEqual(len(distinct), 464)
-        self.assertEqual(AUTH["gate_choices"]["source_scan"]["table_words_limit_any_form"], len(distinct) // 4)
+    def test_the_any_form_line_is_withdrawn(self):
+        # round 6, the lead's decision A: the count of every form has no line
+        sc = AUTH["gate_choices"]["source_scan"]
+        self.assertNotIn("table_words_limit_any_form", sc)
+        self.assertEqual(sc["table_words_limit"], 16)
 
     def test_which_control_bytes_are_code_words(self):
         # the README's count, from the table: a control byte written as an eight-bit literal has the value of a code word
