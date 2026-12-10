@@ -232,6 +232,24 @@ class TheOneCommand(unittest.TestCase):
         self.c.put_json("spec/interface.json", spec)
         self.fails_with("docs/interface.md gives the word widths as [10, 20, 40]; spec/interface.json has [4, 10, 20]")
 
+    def test_the_first_bit_on_the_line_differs_between_the_file_and_the_words(self):
+        spec = self.c.json("spec/interface.json")
+        spec["bit_order"]["first_on_the_line"] = 9
+        self.c.put_json("spec/interface.json", spec)
+        self.fails_with("docs/interface.md says bit 0 of a word is first on the line; spec/interface.json says bit 9")
+
+    def test_the_first_bit_on_the_line_not_stated_in_the_words(self):
+        doc = self.c.read("docs/interface.md")
+        self.assertEqual(doc.count("Bit 0 of a word is the first bit on the line"), 1)
+        self.c.write("docs/interface.md", doc.replace("Bit 0 of a word is the first bit on the line", "The low bit of a word goes first"))
+        self.fails_with("'Bit N of a word is the first bit on the line'; it says it 0 times")
+
+    def test_the_first_bit_on_the_line_not_stated_in_the_file(self):
+        spec = self.c.json("spec/interface.json")
+        del spec["bit_order"]
+        self.c.put_json("spec/interface.json", spec)
+        self.fails_with("bit_order.first_on_the_line must say which bit of a word is first on the line")
+
     def test_a_service_moved_out_of_the_table_into_prose(self):
         doc = self.c.read("docs/interface.md")
         rows = [l for l in doc.splitlines() if l.startswith("| `transmit_idle` |")]

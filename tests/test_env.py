@@ -27,6 +27,11 @@ def load_run(path=None):
     return mod
 
 
+def slurp(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
 def write(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as f:
@@ -93,8 +98,8 @@ class Copying(unittest.TestCase):
         buf.seek(0)
         there = os.path.join(self.base, "there")
         self.run.unpack(buf, there)
-        self.assertEqual(open(os.path.join(there, "sub", "b.bin"), "rb").read(), b"\x00\x01\r\n")
-        self.assertEqual(json.load(open(os.path.join(there, self.run.ARGV_FILE))), ["--", "echo", "a b", 'q"uote'])
+        self.assertEqual(slurp(os.path.join(there, "sub", "b.bin")), b"\x00\x01\r\n")
+        self.assertEqual(json.loads(slurp(os.path.join(there, self.run.ARGV_FILE)).decode("utf-8")), ["--", "echo", "a b", 'q"uote'])
         self.assertFalse(os.path.exists(os.path.join(there, ".git")))
         self.assertFalse(os.path.exists(os.path.join(there, ".ledger")))
 
@@ -142,7 +147,7 @@ class OneCall(unittest.TestCase):
         self.home = os.path.join(self.base, "other-machine")
         os.makedirs(self.home)
         for rel in ("env/run", "env/kits.json", "env/inside.py"):
-            write(os.path.join(self.tree, *rel.split("/")), open(os.path.join(ROOT, *rel.split("/")), "rb").read())
+            write(os.path.join(self.tree, *rel.split("/")), slurp(os.path.join(ROOT, *rel.split("/"))))
         self.fake = os.path.join(self.base, "fake_ssh.py")
         write(self.fake, FAKE_SSH.encode("utf-8"))
 
@@ -182,7 +187,7 @@ class OneCall(unittest.TestCase):
         code, out = self.call("other", "--", "sh", "-c", 'cat in.txt; mkdir -p build; echo "made there" > build/made.txt; printf "no newline at the end"; exit 7')
         self.assertEqual(code, 7, out)                    # though the stand-in shell said 1
         self.assertEqual(out, "carried over\nno newline at the end", out)
-        self.assertEqual(open(os.path.join(self.tree, "build", "made.txt"), "rb").read(), b"made there\n")
+        self.assertEqual(slurp(os.path.join(self.tree, "build", "made.txt")), b"made there\n")
         self.assertEqual(os.listdir(os.path.join(self.home, "openphy-remote")), [])
         self.assertFalse(os.path.exists(os.path.join(self.tree, ".env-run-argv.json")))
 

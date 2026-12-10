@@ -274,6 +274,17 @@ def check_interface():
         if widths != sorted(spec["word_widths_bits"]):
             fail("docs/interface.md gives the word widths as %s; spec/interface.json has %s" % (widths, sorted(spec["word_widths_bits"])))
             bad += 1
+    first = spec.get("bit_order", {}).get("first_on_the_line")
+    said = re.findall(r"Bit (\d+) of a word is the first bit on the line", doc)
+    if isinstance(first, bool) or not isinstance(first, int):
+        fail("spec/interface.json: bit_order.first_on_the_line must say which bit of a word is first on the line, as a whole number")
+        bad += 1
+    elif len(said) != 1:
+        fail("docs/interface.md must say once, in these words, 'Bit N of a word is the first bit on the line'; it says it %d times" % len(said))
+        bad += 1
+    elif int(said[0]) != first:
+        fail("docs/interface.md says bit %s of a word is first on the line; spec/interface.json says bit %d" % (said[0], first))
+        bad += 1
     rows = re.findall(r"^\| `([a-z_]+)` \|", doc, flags=re.M)
     ids = [s["id"] for s in spec["services"]]
     if len(ids) != len(set(ids)):
@@ -287,7 +298,7 @@ def check_interface():
         fail("docs/interface.md's table names a service '%s' that spec/interface.json does not have" % name)
         bad += 1
     if not bad:
-        ok("docs/interface.md and spec/interface.json agree on the word widths and on the table of services")
+        ok("docs/interface.md and spec/interface.json agree on the word widths, on which bit is first on the line and on the table of services")
 
 
 def under(rel, directory):
