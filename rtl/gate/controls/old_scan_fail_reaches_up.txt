@@ -1,0 +1,25 @@
+gate D  rtl: rtl/gate/stubs/pass, rtl/gate/stubs/fail_reaches_up  (stub mode)
+PASS   V1        Icarus Verilog version 14.0 (devel) (s20260301-1; Yosys 0.71 (git sha1 b4c
+PASS   T1        the table is the file the manifest names: 8307 bytes, sha256 a65190ebdc3181d3...
+PASS   T2        268 rows of 30 characters of 0 and 1, 267 newlines, no carriage return
+PASS   T3        256 data rows in byte order and the twelve control symbols K28.0 to K28.7, K23.7, K27.7, K29.7, K30.7
+PASS   T4        every RD- word has 5 or 6 ones, every RD+ word 4 or 5, and a symbol is neutral in both columns or in neither
+PASS   T5        no code word is used twice within a column, and a word in both columns is one symbol's
+report T6        the flag column agrees with the count of ones in 268 of 268 rows
+PASS   T7        the table equals the standard's 5b/6b and 3b/4b construction for all 268 symbols at both disparities (536 code words)
+PASS   T8        268 code words (256 data, 12 control) at 2 disparities, as spec/targets.json pass_lines.D
+PASS   T9        from every pair of code words: longest run 5, largest running digital sum 3, as the lines [max_run_length 5 proposed] [max_running_sum 3 proposed]
+report T10       a comma pattern at a position that is not a code word's start occurs in 56 pairs of code words, all with K28.7 first
+PASS   N1        no system task or function but $signed, $unsigned and, for the stub, $readmemb, $readmemh
+report N1 table  stub mode: the sources read the table, which only the lead's stubs may do (8 findings: dec8b10b.v uses $readmemb; dec8b10b.v contains 8b10b_a; dec8b10b.v contains third_party)
+PASS   L0        the five modules enc8b10b, dec8b10b, comma_align, prbs_gen, prbs_chk are each defined once, each in the file of its name, among 5 files
+FAIL   L1        enc8b10b: /foss/designs/rtl/gate/stubs/fail_reaches_up/enc8b10b.v:53: error: Could not find variable ``tb_comb.code'' in ``enc8b10b'' | /foss/designs/rtl/gate/stubs/fail_reaches_up/enc8b10b.v:54: error: Could not find variable ``tb_comb.rdn'' in ``enc8b10b''
+FAIL   L2        enc8b10b: /foss/designs/rtl/gate/stubs/fail_reaches_up/enc8b10b.v:53: ERROR: syntax error, unexpected TOK_ID; dec8b10b: /foss/designs/rtl/gate/stubs/fail_reaches_up/enc8b10b.v:53: ERROR: syntax error, unexpected TOK_ID; comma_align W=10: /foss/designs/rtl/gate/stubs/fail_reaches_up/enc8b10b.v:53: ERROR: syntax error, unexpected TOK_ID (and 14 more)
+PASS   E1        all 536 (symbol, disparity) pairs of the table give its code word and the right next disparity (268 data and control at RD-, same at RD+)
+PASS   E2        the 488 control inputs that are not one of the 12 control symbols are flagged by k_err, and none of the 536 valid ones is
+PASS   D1        536 (word, disparity) pairs valid at their disparity decode to the table's byte and control flag with both error flags 0
+PASS   D2        1120 (word, disparity) pairs whose word is in neither column give code_err
+PASS   D3        392 pairs whose word is valid only at the other disparity give disp_err (not code_err) and still decode to the table's byte
+PASS   D4        the next disparity is right for all 536 valid pairs
+       17 passed, 2 failed, 3 reports in 5 s
+GATE D: NOT PASSED

@@ -316,7 +316,8 @@ def build():
         },
         "A": {"lookup_within_percent": 0.1, "spice_within_percent": 15.0,
               "spice_within_percent_by_kit": {"ihp-sg13g2": 20.0}},
-        "D": {"codes": 268, "disparities": 2},
+        "D": {"codes": 268, "disparities": 2, "comma_lock_words": 4, "prbs_sync_words": 8,
+              "max_run_length": 5, "max_running_sum": 3},
         "X": {"plate_within_percent": 10.0, "sg13g2_metal2_over_metal1_af_um2": 67.2,
               "resistance_within_percent": 10.0, "wire_against": "the kit's technology LEF",
               "wire_against_by_kit": {"ihp-sg13g2": "field_solve"},
@@ -372,7 +373,14 @@ def build():
                                              "fail every correct tool; 20 is above that and under the smallest effect of a delay taken "
                                              "at the neighbouring corner (22.3 percent), which the gate checks on each run. A kit not "
                                              "named here is held to spice_within_percent"},
-        "D": {"codes": plan + ": 256 data and 12 control code words", "disparities": plan},
+        "D": {"codes": plan + ": 256 data and 12 control code words", "disparities": plan,
+              "comma_lock_words": "assumed by the lead on gate D's proposal: the plan says only 'within a stated number of words'; "
+                                  "four is room for a registered aligner with a stage or two of pipeline",
+              "prbs_sync_words": "assumed by the lead on gate D's proposal: 31 bits are four words at the narrowest width, "
+                                 "and eight leaves as many again",
+              "max_run_length": "computed by gate D from the published table over every pair of code words (its check T9); "
+                                "the gate holds the table to this figure and the parcel's line to the table's",
+              "max_running_sum": "computed by gate D from the published table in the same walk (T9), from a start of -1 or +1"},
         "X": {"plate_within_percent": plan, "sg13g2_metal2_over_metal1_af_um2": plan + "; computed by the lead from the kit's stack, checked once (PLAN [C 16])",
               "resistance_within_percent": plan, "wire_against": plan + "; holds for a kit not named in wire_against_by_kit",
               "wire_against_by_kit": "a departure from the plan's row for (c), decided by the lead on 2026-12-09 after gate X's figures "

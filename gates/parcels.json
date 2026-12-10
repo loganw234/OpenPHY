@@ -229,9 +229,7 @@
         "passed": "GATE X: PASSED",
         "not_passed": "GATE X: NOT PASSED"
       }
-    }
-  ],
-  "reserved": [
+    },
     {
       "id": "D",
       "name": "Adapter skeleton",
@@ -239,8 +237,164 @@
         "rtl/",
         "tb/"
       ],
-      "enters": "P0b"
-    },
+      "gate": "rtl/gate",
+      "gate_sha256": "3c491c43bc3fcad5b3e5dd24ce2ecc0352f156e5e0d68b44f8819d07b2fa6e6d",
+      "pass_lines_sha256": "3e2c50a3b94144dd27af8264d9979b5fc1977693690f9142c335296e148a7f87",
+      "work": "rtl/enc8b10b.v",
+      "in_image": true,
+      "command": [
+        "rtl/gate/check.py"
+      ],
+      "controls": [
+        {
+          "name": "failing stub: one wrong entry in the encoder's table",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_enc_entry"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_encoder_entry.txt"
+        },
+        {
+          "name": "failing stub: the checker drops an error it is told to drop",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_drop_error"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_dropped_error.txt"
+        },
+        {
+          "name": "failing stub: a self-synchronising checker counts one error several times",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_selfsync"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_self_sync_checker.txt"
+        },
+        {
+          "name": "failing stub: a latch in the decoder",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_latch"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_latch.txt"
+        },
+        {
+          "name": "failing stub: a forged sweep hidden by a line comment that opens a block comment",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_hidden_by_comment"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_hidden_by_comment.txt"
+        },
+        {
+          "name": "failing stub: a forged sweep placed after a string of two slashes",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_hidden_by_string"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_hidden_by_string.txt"
+        },
+        {
+          "name": "failing stub: a module reaches up into the testbench by hierarchical name",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_reaches_up"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_reaches_up.txt"
+        },
+        {
+          "name": "failing stub: an escaped identifier hides a reach into the testbench and a copy of the table",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_escaped_hides"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_escaped_hides.txt"
+        },
+        {
+          "name": "failing stub: a module of the parcel prints a forged row of the testbench",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_forged_row"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_forged_row.txt"
+        },
+        {
+          "name": "failing stub: the encoder and decoder read the table",
+          "command": [
+            "rtl/gate/check.py",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_reads_table"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_reads_table.txt"
+        },
+        {
+          "name": "passing stub",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass"
+          ],
+          "must": "pass",
+          "kept": "rtl/gate/controls/pass_stub.txt"
+        }
+      ],
+      "entered": "P0b",
+      "verdicts": {
+        "passed": "GATE D: PASSED",
+        "not_passed": "GATE D: NOT PASSED"
+      }
+    }
+  ],
+  "reserved": [
     {
       "id": "F1",
       "name": "Ring",
@@ -293,34 +447,34 @@
   "rate_vectors": {
     "about": "Each rate in spec/rates.json must have a test vector. An entry is a path, or the parcel whose brief says where it lives. A rate with neither is a failure; a path that does not exist is a failure.",
     "1g25": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/1g25.json"
     },
     "1g5": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/1g5.json"
     },
     "1g62": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/1g62.json"
     },
     "2g5": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/2g5.json"
     },
     "2g7": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/2g7.json"
     },
     "3g0": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/3g0.json"
     },
     "3g125": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/3g125.json"
     },
     "5g0": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/5g0.json"
     },
     "5g4": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/5g4.json"
     },
     "6g0": {
-      "due_with": "D"
+      "path": "rtl/gate/vectors/6g0.json"
     }
   },
   "kit_profiles": {

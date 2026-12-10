@@ -156,10 +156,18 @@
     },
     "D": {
       "codes": 268,
+      "comma_lock_words": 4,
       "disparities": 2,
+      "max_run_length": 5,
+      "max_running_sum": 3,
+      "prbs_sync_words": 8,
       "rests_on": {
         "codes": "the plan's row for this parcel: 256 data and 12 control code words",
-        "disparities": "the plan's row for this parcel"
+        "comma_lock_words": "assumed by the lead on gate D's proposal: the plan says only 'within a stated number of words'; four is room for a registered aligner with a stage or two of pipeline",
+        "disparities": "the plan's row for this parcel",
+        "max_run_length": "computed by gate D from the published table over every pair of code words (its check T9); the gate holds the table to this figure and the parcel's line to the table's",
+        "max_running_sum": "computed by gate D from the published table in the same walk (T9), from a start of -1 or +1",
+        "prbs_sync_words": "assumed by the lead on gate D's proposal: 31 bits are four words at the narrowest width, and eight leaves as many again"
       }
     },
     "F1": {
