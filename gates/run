@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""The one command.  python -I gates/run [--controls] [--hash] [--no-tests] [--gate-tests]
-                    python -I gates/run --controls=ID[,ID...] [--jobs N] [--no-tests] [--gate-tests]
+"""The one command.  python -I gates/run [--no-tests] [--gate-tests]
+                    python -I gates/run --controls[=ID[,ID...]] [--jobs N] [--no-tests] [--gate-tests]
+                    python -I gates/run --hash
 
 It checks the tree against the registry and the owning files, runs the lead's
 own tests and each registered gate's own tests, and runs the gate of every
@@ -10,7 +11,8 @@ Every failure is printed by name; the exit code is 0 only if nothing failed.
   --controls   also run each gate's controls: the stub that must fail and the
                stub that must pass. A control counts only if the gate reached
                its own verdict, and its output must be the kept run.
-  --hash       print each registered gate's current hash and stop
+  --hash       print each registered gate's current hash and stop (alone:
+               with --controls, --controls=ID,... or --jobs it is refused)
   --no-tests   skip tests/ and the gates' own tests (the tests use this to run
                the command on changed copies of the tree). Such a run gives no
                pass: exit code 3.
@@ -74,7 +76,7 @@ class Held(object):
     is held too, and raised again where a run with --jobs 1 would have raised it."""
 
     def __init__(self):
-        self.parts, self.fails, self.notes, self.error = [], [], [], None
+        self.parts, self.fails, self.notes, self.error, self.result = [], [], [], None, None
 
     def replay(self):
         FAILS.extend(self.fails)
@@ -83,6 +85,7 @@ class Held(object):
         sys.stdout.flush()
         if self.error is not None:
             raise self.error
+        return self.result
 
 
 HOLDING = threading.local()      # .held: the Held this thread prints into; unset: it prints to the output
@@ -106,7 +109,7 @@ def held_run(fn, *args):
     h = Held()
     HOLDING.held = h
     try:
-        fn(*args)
+        h.result = fn(*args)
     except Exception as exc:
         h.error = exc
     finally:
@@ -424,6 +427,49 @@ def under(rel, directory):
     return rel.startswith(directory)
 
 
+def check_controls(p):
+    """Each control's entry, checked in every run (not only under --controls): a name; a command whose script, and
+    every argument written as a path (no leading '-', a '/' in it), exists; a must of 'pass' or 'fail'; a kept
+    file that exists and whose last line is the verdict the must calls for. One FAIL line each. Returns the count."""
+    bad = 0
+    for i, c in enumerate(p.get("controls", [])):
+        name = c.get("name") if isinstance(c, dict) else None
+        what = "registry: parcel %s, control %s" % (p["id"], "'%s'" % name if isinstance(name, str) and name else "#%d" % (i + 1))
+        if not isinstance(c, dict):
+            fail("%s: the entry is not an object" % what)
+            bad += 1
+            continue
+        if not isinstance(name, str) or not name:
+            fail("%s has no name" % what)
+            bad += 1
+        cmd = c.get("command")
+        if not isinstance(cmd, list) or not cmd or not all(isinstance(a, str) for a in cmd):
+            fail("%s: its command is not a list of words" % what)
+            bad += 1
+        else:
+            for a in [cmd[0]] + [a for a in cmd[1:] if not a.startswith("-") and "/" in a]:
+                if not os.path.exists(os.path.join(ROOT, a)):
+                    fail("%s: its command names %s, which does not exist" % (what, a))
+                    bad += 1
+        must = c.get("must")
+        if must not in ("pass", "fail"):
+            fail("%s: must is %r; it is 'pass' or 'fail'" % (what, must))
+            bad += 1
+        kept = c.get("kept")
+        if not isinstance(kept, str) or not os.path.isfile(os.path.join(ROOT, kept)):
+            fail("%s: its kept run (%s) does not exist" % (what, kept))
+            bad += 1
+        elif must in ("pass", "fail"):
+            want = p.get("verdicts", {}).get("passed" if must == "pass" else "not_passed")
+            with io.open(os.path.join(ROOT, kept), encoding="utf-8", errors="replace") as f:
+                lines = [l.strip() for l in f.read().splitlines() if l.strip()]
+            if not lines or lines[-1] != want:
+                fail("%s: its kept run %s does not end with %r, the verdict a control that must %s ends with"
+                     % (what, kept, want, must))
+                bad += 1
+    return bad
+
+
 def check_registry(files, rates):
     reg = registry()
     registered, reserved = reg["registered"], reg["reserved"]
@@ -478,6 +524,7 @@ def check_registry(files, rates):
         if "fail" not in musts or "pass" not in musts:
             fail("registry: parcel %s's gate needs a control that must fail and one that must pass" % p["id"])
             bad += 1
+        bad += check_controls(p)
         if p.get("merged") and not os.path.isfile(os.path.join(ROOT, p["work"])):
             fail("registry: parcel %s is marked merged and its work (%s) does not exist" % (p["id"], p["work"]))
             bad += 1
@@ -599,7 +646,13 @@ def run_tests():
     """The lead's tests. Their output is kept and not printed as it comes: a test runs gates on copies of the
     tree, so once a parcel's work is in the tree that work runs under the tests' process, which has not closed
     itself to other processes as this one has (keep_out). With this command's output as its own, that process
-    was a way for a parcel's code to write into this command's output."""
+    was a way for a parcel's code to write into this command's output. The tree is cleared of compiled files
+    first, as before a gate's own tests: a compiled file beside a test would be run in place of its source."""
+    try:
+        cleared()
+    except Named as exc:
+        fail("the lead's tests (tests/) were not run: %s" % exc)
+        return
     proc = subprocess.run(PY + ["-m", "unittest", "discover", "-s", os.path.join(ROOT, "tests"), "-t", ROOT, "-q"],
                           cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     judge_tests("the lead's tests (tests/)", proc)
@@ -611,9 +664,12 @@ def run_gate_tests(reg):
     image for a gate that needs it. A directory of tests in which no test ran is a failure, not a pass."""
     for p in reg["registered"]:
         rel = p["gate"].rstrip("/") + "/tests"
+        if not os.path.isdir(os.path.join(ROOT, p["gate"])):
+            fail("gate %s's own tests were not run: its directory %s is not there at its turn" % (p["id"], p["gate"]))
+            continue
         if not os.path.isdir(os.path.join(ROOT, *rel.split("/"))):
             continue
-        clear_bytecode()
+        cleared()
         args = ["-B", "-m", "unittest", "discover", "-s", rel, "-t", "."]
         cmd = PY + args
         if p.get("in_image"):
@@ -698,12 +754,22 @@ def clear_bytecode():
     return removed
 
 
+def cleared():
+    """clear_bytecode, with an error that is not 'already gone' (a file or directory that cannot be removed or
+    listed) turned into a failure by name: a FAIL line with the path and the error, exit code 1, no traceback;
+    the walk of the gates stops there, so no control of that gate, nor of any gate after it, is run."""
+    try:
+        return clear_bytecode()
+    except OSError as exc:
+        raise Named("compiled files could not be cleared: %s: %s" % (exc.filename, exc.strerror or exc))
+
+
 def remove_quietly(path, tries=3):
     """Remove a file, or a directory and all in it, when another thread may be removing the same and another
     gate's process may be writing into it. A file or directory gone before it is reached is not an error (another
     clearing took it). A directory that a file has just appeared in, so that it cannot be removed, is emptied and
     tried again, three times in all; if it still cannot be removed it is left, and what appeared in it is removed
-    by the next clearing (before the next control). Every other error is raised, as before. Returns 1 if it is
+    by the next clearing (before the next control). Every other error is raised, and cleared() names it. Returns 1 if it is
     gone."""
     try:
         if not os.path.isdir(path) or os.path.islink(path):
@@ -726,7 +792,7 @@ def remove_quietly(path, tries=3):
 def run_one(parcel, command):
     """Run a gate. Returns (verdict, output): 'passed', 'not passed', or None if it reached no verdict. The tree
     is cleared of compiled files first, every time, in each gate's thread too under --jobs."""
-    clear_bytecode()
+    cleared()
     cmd = PY + ["-B", os.path.join(ROOT, command[0])] + command[1:]
     if parcel.get("in_image"):
         if held() is None:
@@ -749,7 +815,12 @@ def run_one(parcel, command):
 
 
 def control_set(p):
-    """One gate's controls, one after another."""
+    """One gate's controls, one after another. Returns False, with a FAIL line, if the gate's directory is not
+    there when its turn comes (the gates a run owes are those of the one reading of the registry, whatever
+    is on the disk by then); True once every control has been run."""
+    if not os.path.isdir(os.path.join(ROOT, p["gate"])):
+        fail("gate %s: its directory %s is not there at its turn, so its controls were not run" % (p["id"], p["gate"]))
+        return False
     for c in p.get("controls", []):
         verdict, text = run_one(p, c["command"])
         want = "passed" if c["must"] == "pass" else "not passed"
@@ -773,6 +844,7 @@ def control_set(p):
                  % (p["id"], c["name"], kept, at + 1))
         else:
             ok("gate %s, control '%s': the kept run %s is what the gate prints now" % (p["id"], c["name"], kept))
+    return True
 
 
 def at_once(chosen, jobs):
@@ -801,7 +873,9 @@ def run_gates(reg, selected, jobs=1):
     """selected: None (no controls), ALL, or a set of ids. With jobs above 1 the chosen gates' control sets run
     at the same time (at_once) and are printed here in the registry's order, each where a run with --jobs 1
     prints it; the gate of each parcel whose work exists still runs alone, in that same order."""
-    gates = [p for p in reg["registered"] if os.path.isdir(os.path.join(ROOT, p["gate"])) and p.get("verdicts")]
+    # Every registered gate of the one reading is walked: none is dropped for what is on the disk now (a gate whose
+    # directory has gone gets a FAIL line by name at its turn); one with no verdicts already failed the registry.
+    gates = [p for p in reg["registered"] if p.get("verdicts")]
     chosen = [p for p in gates if selected is ALL or (selected is not None and p["id"] in selected)]
     ahead = at_once(chosen, jobs) if jobs > 1 and len(chosen) > 1 else {}
     for p in gates:
@@ -809,10 +883,15 @@ def run_gates(reg, selected, jobs=1):
             if p["id"] in ahead:
                 if p.get("in_image") and p.get("controls"):
                     print_pending()
-                ahead[p["id"]].replay()
+                done = ahead[p["id"]].replay()
             else:
-                control_set(p)
-            CONTROLS_RUN.append(p["id"])      # only once the whole set has run (an exception above stops the walk)
+                done = control_set(p)
+            if done:
+                CONTROLS_RUN.append(p["id"])      # only once the whole set has run (an exception above stops the walk)
+        if not os.path.isdir(os.path.join(ROOT, p["gate"])):
+            if p not in chosen:              # a chosen gate's control_set has said so already
+                fail("gate %s: its directory %s is not there at its turn, so it was not run" % (p["id"], p["gate"]))
+            continue
         if not os.path.isfile(os.path.join(ROOT, p["work"])):
             note("gate %s not run: the parcel's work (%s) does not exist yet" % (p["id"], p["work"]))
             continue
@@ -871,13 +950,19 @@ def options(argv):
                 value = argv[i] if i < len(argv) else ""
             else:
                 value = a[len("--jobs="):]
-            if not re.match(r"^[1-9][0-9]{0,3}$", value):
+            if re.match(r"\A[0-9]+\Z", value) and (value.startswith("0") or int(value) > 9999) and int(value) > 0:
+                raise Refused("--jobs '%s': %s" % (value, "a number with a leading zero is refused; write it without"
+                                                   if value.startswith("0") else "N is at most 9999"))
+            if not re.match(r"\A[1-9][0-9]{0,3}\Z", value):      # \Z: '$' would let a final newline through
                 raise Refused("--jobs '%s': it takes a whole number of 1 or more, the number of gates whose controls run "
                               "at the same time" % value)
             jobs = int(value)
         else:
             raise Usage(a)
         i += 1
+    if selection is not None and "--hash" in flags:
+        raise Refused("--hash prints the hashes and runs no gate, so --controls has nothing to run with it; give "
+                      "--hash alone")
     if jobs is not None and (selection is None or "--hash" in flags):
         raise Refused("--jobs sets how many gates' controls run at the same time, and %s; give it with --controls or "
                       "--controls=ID[,ID...] only" % ("with --hash no controls are run" if "--hash" in flags else

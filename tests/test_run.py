@@ -656,6 +656,26 @@ class TheOneCommand(unittest.TestCase):
         self.assertEqual([l for l in lines if l.startswith(("ok    gate M", "ALL CHECKS"))], [])
         self.assertEqual(code, 1, out)
 
+    def test_a_compiled_file_cannot_stand_in_for_one_of_the_leads_tests(self):
+        """The lead's one test fails; a compiled file of a passing version, with the header Python checks, is put
+        where Python looks before the source. unittest alone passes on it; the one command clears it first."""
+        import importlib.util
+        from importlib import _bootstrap_external as ext
+        self.these_are_the_leads_tests(self.A_TEST % 2)
+        source = self.c.path("tests/test_one.py")
+        st = os.stat(source)
+        cached = importlib.util.cache_from_source(source)
+        os.makedirs(os.path.dirname(cached), exist_ok=True)
+        with open(cached, "wb") as f:
+            f.write(ext._code_to_timestamp_pyc(compile(self.A_TEST % 1, source, "exec"), int(st.st_mtime), st.st_size))
+        alone = subprocess.run([sys.executable, "-I", "-m", "unittest", "discover", "-s", self.c.path("tests"), "-t", self.c.root],
+                               cwd=self.c.root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(alone.returncode, 0, "the compiled file is not taken by Python, so this test shows nothing")
+        code, out = self.c.run(with_tests=True)
+        self.traceback_allowed = out
+        self.assertIn("FAIL  the lead's tests (tests/) do not pass", out.replace("\r\n", "\n").split("\n"))
+        self.assertEqual(code, 1, out)
+
     def test_the_leads_tests_of_which_none_ran_are_a_failure(self):
         self.these_are_the_leads_tests("import unittest\n")
         code, out = self.c.run(with_tests=True)
@@ -764,6 +784,39 @@ class TheOneCommand(unittest.TestCase):
         out = self.fake_gate(["FAIL  x 1.25"], None)
         self.assertIn("control 'the one under test': there is no kept run (tests/fake_kept.txt)", out)
 
+    def a_control_changed(self, **change):
+        reg = self.c.json("gates/parcels.json")
+        c = reg["registered"][0]["controls"][0]
+        for k, v in change.items():
+            if v is None:
+                del c[k]
+            else:
+                c[k] = v
+        self.c.put_json("gates/parcels.json", reg)
+        return c
+
+    def test_a_controls_entry_is_checked_in_a_plain_run(self):
+        """Without --controls: a control with no name, a command naming a file that is not there, a must that is
+        neither, a kept run that is not there, and a kept run that ends with the other verdict: one FAIL each."""
+        whole = self.c.read("gates/parcels.json")
+        name = self.c.json("gates/parcels.json")["registered"][0]["controls"][0]["name"]
+        cases = [({"name": None}, "registry: parcel M, control #1 has no name"),
+                 ({"command": ["model/gate/check.py", "--model", "model/gate/stubs/absent.py"]},
+                  "registry: parcel M, control '%s': its command names model/gate/stubs/absent.py, which does not exist" % name),
+                 ({"command": ["model/gate/absent.py"]},
+                  "registry: parcel M, control '%s': its command names model/gate/absent.py, which does not exist" % name),
+                 ({"must": "maybe"}, "registry: parcel M, control '%s': must is 'maybe'; it is 'pass' or 'fail'" % name),
+                 ({"kept": "model/gate/controls/absent.txt"},
+                  "registry: parcel M, control '%s': its kept run (model/gate/controls/absent.txt) does not exist" % name),
+                 ({"kept": "model/gate/controls/pass_loop.txt"},
+                  "registry: parcel M, control '%s': its kept run model/gate/controls/pass_loop.txt does not end with "
+                  "'GATE M: NOT PASSED', the verdict a control that must fail ends with" % name)]
+        for change, words in cases:
+            self.c.write("gates/parcels.json", whole)
+            self.a_control_changed(**change)
+            out = self.fails_with("FAIL  " + words)
+            self.assertNotIn("gate M, control", out)        # no control was run
+
     def test_a_registered_gate_must_have_both_kinds_of_control(self):
         self.control_copy(["model/gate/absent.py"], "fail")
         code, out = self.c.run()
@@ -848,6 +901,28 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         self.assertEqual(last_line(out), "part run (the controls of gates X, D were not run): no pass given (5 notes)")
         self.assertIn("ok    the lead's tests (tests/) pass: 1 tests", out)
 
+    GONE = ("import os\nimport unittest\nROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n\n\n"
+            "class T(unittest.TestCase):\n    def test_x(self):\n"
+            "        os.rename(os.path.join(ROOT, 'calib', 'gate'), os.path.join(ROOT, 'calib', 'gone'))\n")
+
+    def test_a_gate_whose_directory_goes_after_the_registry_check_is_a_failure_by_name(self):
+        """The lead's one test renames gate X's directory while it runs, after the registry has been checked. The
+        gates a run owes are those of the registry: X's controls, its own tests and X itself get a FAIL line by
+        name, with and without a selection and --jobs, and with no controls at all; never 'all checks passed'."""
+        TheOneCommand.these_are_the_leads_tests(self, self.GONE)
+        self.fake_controls()
+        for args in (("--controls",), ("--controls", "--jobs", "3"), ("--controls=M,A,X,D", "--jobs", "2"), ("--controls=X",), ()):
+            code, out = self.c.run(*args, with_tests=True)
+            os.rename(self.c.path("calib/gone"), self.c.path("calib/gate"))
+            self.assertNotIn("all checks passed", out)
+            self.assertIn("FAIL  gate X's own tests were not run: its directory calib/gate is not there at its turn", out)
+            if args:
+                self.assertIn("FAIL  gate X: its directory calib/gate is not there at its turn, so its controls were not run", out)
+                self.assertNotIn("gate X, control", out)
+            else:
+                self.assertIn("FAIL  gate X: its directory calib/gate is not there at its turn, so it was not run", out)
+            self.assertEqual(code, 1, (args, out))
+
     def test_a_part_run_says_on_a_line_of_its_own_which_gates_controls_were_run_and_which_were_not(self):
         TheOneCommand.these_are_the_leads_tests(self, TheOneCommand.A_TEST % 1)
         self.fake_controls()
@@ -908,7 +983,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             lines = [l for l in lines_of(out) if l.strip()]
             self.assertEqual(lines[-2:], [
                 "PART RUN: the controls of %s were run; the controls of %s were not run: their kept runs were not "
-                "checked in this run" % (named(ids[:at]), named(ids[at:])), "1 FAILED"], out)
+                "checked in this run" % (named(ids[:at]), named(ids[at:])), "2 FAILED"], out)       # the registry check names the entry too
 
     def test_names_that_are_not_registered_parcels_are_refused_before_anything_runs(self):
         out = self.refused("--controls=Q")
@@ -941,7 +1016,18 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             out = self.refused("--controls", *args)
             self.assertTrue("--jobs is given more than once" in out or "it takes a whole number of 1 or more" in out, out)
         self.assertIn("--jobs '0': it takes a whole number of 1 or more", self.refused("--jobs", "0"))
-        self.assertIn("--jobs '10000': it takes a whole number of 1 or more", self.refused("--controls", "--jobs", "10000"))
+        self.assertIn("--jobs '10000': N is at most 9999", self.refused("--controls", "--jobs", "10000"))
+        self.assertIn("--jobs '0002': a number with a leading zero is refused; write it without",
+                      self.refused("--controls", "--jobs", "0002"))
+        self.assertIn("--jobs '2\\n': it takes a whole number of 1 or more", self.refused("--controls", "--jobs", "2\n"))
+        self.assertIn("--jobs '0000': it takes a whole number of 1 or more", self.refused("--controls", "--jobs", "0000"))
+
+    def test_hash_with_controls_is_refused_and_prints_nothing_else(self):
+        for args in (("--hash", "--controls"), ("--controls=M", "--hash"), ("--hash", "--controls=M,A")):
+            code, out = self.c.run(*args)
+            self.assertEqual(code, 2, out)
+            self.assertEqual(out, "gates/run refused: --hash prints the hashes and runs no gate, so --controls has "
+                                  "nothing to run with it; give --hash alone; nothing was run\n")
 
     def test_jobs_where_no_controls_run_is_refused_before_anything_runs(self):
         """Without --controls, or with --hash, no controls run, so --jobs would do nothing: it is refused, and
@@ -950,7 +1036,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             self.assertIn("gates/run refused: --jobs sets how many gates' controls run at the same time, and without "
                           "--controls no controls are run; give it with --controls or --controls=ID[,ID...] only; "
                           "nothing was run", self.refused(*args))
-        for args in (("--hash", "--jobs", "2"), ("--hash", "--controls", "--jobs", "2"), ("--controls=M", "--jobs=3", "--hash")):
+        for args in (("--hash", "--jobs", "2"), ("--jobs=3", "--hash")):
             self.assertIn("gates/run refused: --jobs sets how many gates' controls run at the same time, and with "
                           "--hash no controls are run; give it with --controls or --controls=ID[,ID...] only; "
                           "nothing was run", self.refused(*args))
@@ -1061,9 +1147,11 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         the tree is cleared of compiled files before any of them starts."""
         import importlib.util
         from importlib import _bootstrap_external as ext
-        self.fake_controls()
+        self.fake_controls(before={("A", 0): self.together("A", "M")})
         self.c.write("tests/fake_helper.py", "LAST, CODE = 'GATE M: NOT PASSED', 1\n")
-        self.c.write("tests/fake_M_0.py", "import os, sys\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n"
+        self.c.write("tests/fake_M_0.py", "import os, sys, time\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n"
+                                          "ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n"
+                                          + self.together("M", "A") +
                                           "import fake_helper\nprint('PASS  M 0')\nprint(fake_helper.LAST)\nsys.exit(fake_helper.CODE)\n")
         helper = self.c.path("tests/fake_helper.py")
         forged = compile("LAST, CODE = 'GATE M: PASSED', 0\n", helper, "exec")
@@ -1074,7 +1162,9 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             f.write(ext._code_to_timestamp_pyc(forged, int(st.st_mtime), st.st_size))
         alone = subprocess.run([sys.executable, "-I", self.c.path("tests/fake_M_0.py")], stdout=subprocess.PIPE)
         self.assertIn(b"GATE M: PASSED", alone.stdout, "the forged file is not taken by Python, so this test shows nothing")
+        shutil.rmtree(self.c.path("build"), ignore_errors=True)
         code, out = self.c.run("--controls=M,A", "--jobs", "2")
+        self.ran_at_once(out)
         self.assertIn("ok    gate M, control 'fail 0': not passed, as it must", out)
         self.assertIn("ok    gate M, control 'fail 0': the kept run tests/fake_M_0.txt is what the gate prints now", out)
         self.assertFalse(os.path.exists(cached))
@@ -1088,7 +1178,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         self.c.put_json("gates/parcels.json", reg)
         code, out = self.same_either_way("--controls", jobs=("3",))
         self.assertEqual(code, 1, out)
-        self.assertEqual(last_line(out), "1 FAILED")
+        self.assertEqual(last_line(out), "2 FAILED")       # the registry check names the entry too
         self.assertIn("ok    gate A, control 'fail 0'", out)
         self.assertIn("FAIL  gates could not be checked: an entry is missing or has the wrong shape (KeyError: 'command')", out)
         self.assertNotIn("gate X, control", out)
@@ -1138,6 +1228,23 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
              "with open(cached, 'wb') as f:\n"
              "    f.write(ext._code_to_timestamp_pyc(forged, int(st.st_mtime), st.st_size))\n")
 
+    TOGETHER = ("os.makedirs(os.path.join(ROOT, 'build', 'together'), exist_ok=True)\n"
+                "open(os.path.join(ROOT, 'build', 'together', 'ME'), 'w').close()\n"
+                "t = time.time()\n"
+                "while not os.path.exists(os.path.join(ROOT, 'build', 'together', 'OTHER')) and time.time() - t < 8:\n"
+                "    time.sleep(0.05)\n"
+                "if os.path.exists(os.path.join(ROOT, 'build', 'together', 'OTHER')):\n"
+                "    open(os.path.join(ROOT, 'build', 'together', 'ME.met'), 'w').close()\n")
+
+    def together(self, me, other):
+        """Code for a control: it leaves a mark and waits (eight seconds at most) for the other gate's; it notes
+        whether it met it. M's first control met A's only if the two ran at the same time."""
+        return self.TOGETHER.replace("OTHER", other).replace("ME", me)
+
+    def ran_at_once(self, out):
+        self.assertTrue(os.path.exists(self.c.path("build/together/M.met")),
+                        "M's and A's first controls did not run at the same time, so this run shows nothing\n" + out)
+
     def test_with_jobs_the_tree_is_cleared_before_every_control_as_in_a_serial_run(self):
         """M's first control leaves a compiled file, made from another source, beside the helper its second
         control imports, with the header Python checks: run one after the other by Python alone, the second runs
@@ -1146,7 +1253,8 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         a second, and A's first control takes three: no clearing of A's thread falls between M's two controls, so
         only M's own thread can take the compiled file away.)"""
         import importlib.util
-        self.fake_controls(before={("M", 0): "time.sleep(1)\n" + self.PLANT, ("A", 0): "time.sleep(3)\n"})
+        self.fake_controls(before={("M", 0): self.together("M", "A") + "time.sleep(1)\n" + self.PLANT,
+                                   ("A", 0): self.together("A", "M") + "time.sleep(3)\n"})
         self.c.write("tests/fake_helper.py", "LAST, CODE = 'GATE M: PASSED', 0\n")
         self.c.write("tests/fake_M_1.py", "import os, sys\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n"
                                           "import fake_helper\nprint('PASS  M 1')\nprint(fake_helper.LAST)\nsys.exit(fake_helper.CODE)\n")
@@ -1156,7 +1264,10 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         self.assertIn(b"GATE M: NOT PASSED", alone[1], "the compiled file is not taken by Python, so this test shows nothing")
         self.assertTrue(os.path.exists(cached))
         for jobs in ("2", "1"):
+            shutil.rmtree(self.c.path("build"), ignore_errors=True)
             code, out = self.c.run("--controls=M,A", "--jobs", jobs)
+            if jobs == "2":
+                self.ran_at_once(out)
             self.assertIn("ok    gate M, control 'pass 1': passed, as it must", out, "--jobs %s" % jobs)
             self.assertIn("ok    gate M, control 'pass 1': the kept run tests/fake_M_1.txt is what the gate prints now", out)
             self.assertNotIn("FAIL", out)
@@ -1177,8 +1288,12 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         """M and A get twelve controls each. Each control fills the tree with compiled files in 160 places and
         goes on writing more there for 0.4 s, so the other gate's clearing meets files and directories that vanish
         under it (the other thread clearing the same) and directories a file has just been written into."""
-        self.fake_controls(before=dict(((i, n), self.CHURN.replace("ME", i)) for i in ("M", "A") for n in range(12)), count=12)
+        before = dict(((i, n), self.CHURN.replace("ME", i)) for i in ("M", "A") for n in range(12))
+        before[("M", 0)] = self.together("M", "A") + before[("M", 0)]
+        before[("A", 0)] = self.together("A", "M") + before[("A", 0)]
+        self.fake_controls(before=before, count=12)
         code, out = self.c.run("--controls=M,A", "--jobs", "2")
+        self.ran_at_once(out)
         self.assertNotIn("Traceback", out)
         self.assertNotIn("FAIL", out)
         self.assertEqual(out.count(", as it must"), 24, out)
@@ -1255,6 +1370,89 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             self.assertEqual(code, 1, out)
             self.assertEqual(self.c.json("gates/parcels.json"), later)       # the driver did change the registry
             self.c.put_json("gates/parcels.json", now)
+
+    # --- a compiled file that cannot be removed
+
+    REFUSE = ("import errno\nreal = os.%(fn)s\n"
+              "def refused(p, *a, **k):\n"
+              "    if 'blocked' in str(p):\n"
+              "        raise %(exc)s\n"
+              "    return real(p, *a, **k)\n"
+              "os.%(fn)s = refused\n")
+
+    def test_a_compiled_file_that_cannot_be_removed_is_a_failure_by_name_and_no_control_runs_after_it(self):
+        """Made with a patched os function (no race), one case each: a file that cannot be removed; a directory
+        whose file cannot be removed; rmdir refused; a directory that cannot be listed. Each: a FAIL line with the
+        path and the error, exit 1, no traceback, and no control of the gate run."""
+        self.fake_controls()
+        cases = [("tests/blocked.pyc", "remove", "PermissionError(errno.EACCES, 'Permission denied', p)", "tests/blocked.pyc"),
+                 ("tests/blocked/__pycache__/x.pyc", "remove", "PermissionError(errno.EACCES, 'Permission denied', p)",
+                  "tests/blocked/__pycache__/x.pyc"),
+                 ("tests/blocked/__pycache__/x.pyc", "rmdir", "PermissionError(errno.EACCES, 'Permission denied', p)",
+                  "tests/blocked/__pycache__"),
+                 ("tests/blocked/__pycache__/x.pyc", "listdir", "PermissionError(errno.EACCES, 'Permission denied', p)",
+                  "tests/blocked/__pycache__")]
+        for planted, fn, exc, named in cases:
+            self.c.write(planted, "x")
+            code, out = self.driven(self.REFUSE % {"fn": fn, "exc": exc}, "--no-tests", "--controls=M")
+            self.assertIn("FAIL  gates: compiled files could not be cleared: %s: Permission denied" % self.c.path(named), out)
+            self.assertNotIn("Traceback", out)
+            self.assertNotIn("gate M, control", out)
+            self.assertIn("PART RUN: the controls of no gate were run; the controls of gates M, A, X, D were not run", out)
+            self.assertEqual(code, 1, out)
+            shutil.rmtree(self.c.path("tests/blocked"), ignore_errors=True)
+            if os.path.exists(self.c.path("tests/blocked.pyc")):
+                os.remove(self.c.path("tests/blocked.pyc"))
+
+    def test_a_directory_that_never_empties_is_left_and_the_run_goes_on(self):
+        """rmdir says 'not empty' every time (a file appearing in it each time): three tries, then it is left;
+        the controls run."""
+        self.fake_controls()
+        self.c.write("tests/blocked/__pycache__/x.pyc", "x")
+        code, out = self.driven(self.REFUSE % {"fn": "rmdir", "exc": "OSError(errno.ENOTEMPTY, 'Directory not empty', p)"},
+                                "--no-tests", "--controls=M")
+        self.assertIn("ok    gate M, control 'pass 1': passed, as it must", out)
+        self.assertNotIn("FAIL", out)
+        self.assertTrue(os.path.isdir(self.c.path("tests/blocked/__pycache__")))
+        self.assertFalse(os.path.exists(self.c.path("tests/blocked/__pycache__/x.pyc")))
+        self.assertEqual(code, 3, out)
+
+    APPEARS = ("real = os.rmdir\nfirst = []\n"
+               "def appears(p, *a, **k):\n"
+               "    if 'blocked' in str(p) and not first:\n"
+               "        first.append(p)\n"
+               "        open(os.path.join(p, 'late.pyc'), 'w').close()\n"
+               "    return real(p, *a, **k)\n"
+               "os.rmdir = appears\n")
+
+    def test_a_file_that_appears_while_its_directory_is_removed_is_removed_on_the_next_try(self):
+        """No race: the first rmdir of the directory first writes a file into it. The retry empties it again and
+        the directory goes; without the retry this fails every time."""
+        self.fake_controls()
+        self.c.write("tests/blocked/__pycache__/x.pyc", "x")
+        code, out = self.driven(self.APPEARS, "--no-tests", "--controls=M")
+        self.assertFalse(os.path.exists(self.c.path("tests/blocked/__pycache__")), out)
+        self.assertNotIn("FAIL", out)
+        self.assertEqual(code, 3, out)
+
+    @unittest.skipUnless(hasattr(os, "symlink") and sys.platform.startswith("linux"), "symbolic links, made in the image")
+    def test_a_symlinked_pycache_is_removed_and_never_followed(self):
+        """A __pycache__ that is a link to a directory elsewhere: the link goes, the directory and its files stay.
+        A dangling link named like a compiled file goes too."""
+        self.fake_controls()
+        outside = tempfile.mkdtemp(prefix="openphy-outside-")
+        self.addCleanup(shutil.rmtree, outside, True)
+        with open(os.path.join(outside, "keep.pyc"), "w") as f:
+            f.write("x")
+        os.makedirs(self.c.path("tests/linked"))
+        os.symlink(outside, self.c.path("tests/linked/__pycache__"))
+        os.symlink(os.path.join(outside, "absent"), self.c.path("tests/dangling.pyc"))
+        code, out = self.c.run("--controls=M")
+        self.assertFalse(os.path.lexists(self.c.path("tests/linked/__pycache__")))
+        self.assertFalse(os.path.lexists(self.c.path("tests/dangling.pyc")))
+        self.assertTrue(os.path.isfile(os.path.join(outside, "keep.pyc")))
+        self.assertNotIn("FAIL", out)
+        self.assertEqual(code, 3, out)
 
     # --- the lock on the environment check
 
