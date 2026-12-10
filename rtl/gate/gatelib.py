@@ -10,6 +10,7 @@ bit j is character t*W+j. Running disparity 0 is RD-, 1 is RD+.
 import re
 import json
 import os
+import subprocess
 
 import table8b10b as T
 
@@ -211,6 +212,72 @@ def parse_prefixed(text, letter, ncols, expect=None, nkey=1):
     return rows
 
 
+# ---- L3: the parcel's source and the netlist Yosys wrote, simulated side by side ------------------------------------
+L3_LETTERS = "CABEDGKQ"     # the letters the gate's testbenches and monitors begin a line with
+
+
+def l3_lines(text):
+    """The lines of a simulation's output that the testbenches and the L3 monitors print, grouped by their letter, in
+    the order printed (one process prints each letter, so its order is the order of the cycles)."""
+    groups = {}
+    for ln in text.splitlines():
+        if len(ln) > 2 and ln[1] == " " and ln[0] in L3_LETTERS:
+            groups.setdefault(ln[0], []).append(ln)
+    return groups
+
+
+_UNKNOWN = re.compile(r"[xXzZ]")
+
+
+def compare_runs(src, net, tag, names):
+    """L3 on one simulation: src and net are the outputs of the same testbench, with the same vectors, on the parcel's
+    source and on the netlist Yosys wrote for it. Returns the failures: for each letter, the first line where the two
+    differ (a missing line is a difference), naming the module (names[letter]), the run (tag), the line's index (the
+    cycle, or the input of a sweep) and the two lines; and any line, in either, with an unknown value (x or z), which is a
+    failure even where the two agree."""
+    out = []
+    a, b = l3_lines(src), l3_lines(net)
+    if not a and not b:
+        return ["%s: neither run printed a line the testbench prints" % tag]
+    for letter in sorted(set(a) | set(b)):
+        la, lb = a.get(letter, []), b.get(letter, [])
+        what = "%s (%s)" % (tag, names.get(letter, "the testbench"))
+        for i in range(max(len(la), len(lb))):
+            x = la[i] if i < len(la) else None
+            y = lb[i] if i < len(lb) else None
+            if x != y:
+                at = " ".join((x or y).split()[:2])
+                out.append("%s: the source and the netlist differ first at '%s': the source gave %s, the netlist %s" % (
+                    what, at, repr(x[:70]) if x else "no line", repr(y[:70]) if y else "no line"))
+                break
+        for side, lines in (("source", la), ("netlist", lb)):
+            for ln in lines:
+                if _UNKNOWN.search(ln[1:]):
+                    out.append("%s: an unknown value (x or z) in the %s's run at '%s': %r" % (what, side, " ".join(ln.split()[:2]), ln[:70]))
+                    break
+    return out
+
+
+def netlist_with_parameters(text, top, params):
+    """The netlist Yosys wrote for one configuration of a module has no parameters left; the testbench still passes them
+    (#(.W(W))), which Icarus refuses for a module that does not declare them. The parameters of the configuration are
+    declared, with the values the netlist was made for, after the module's header."""
+    m = re.search(r"^module %s\s*\([^;]*\);[ \t]*\n" % re.escape(top), text, flags=re.M)
+    if not m:
+        raise ValueError("no module %s in the netlist" % top)
+    decl = "".join("  parameter %s = %d;\n" % kv for kv in sorted(params.items()))
+    return text[:m.end()] + decl + text[m.end():]
+
+
+def yosys_proves(yosys, path, top, signal, value):
+    """Whether Yosys proves that a signal of a design always has a value: (bool, output). The gate's tests use it to
+    measure what Yosys reads. sat -prove exits 0 whether or not the proof holds (the verifier WD4's finding 7); -verify
+    makes a proof that fails an error."""
+    r = subprocess.run([yosys, "-p", "read_verilog %s; hierarchy -top %s; proc; opt; sat -prove %s %d -verify" % (path, top, signal, value)],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    return r.returncode == 0, r.stdout.decode("utf-8", "replace")
+
+
 # ---- the source rules of N1, on the file's bytes as they are -------------------------------------------------------
 _NAME = "A-Za-z0-9_$"
 _NAMECH = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$")
@@ -266,7 +333,9 @@ def comments(text):
 # an attribute (keep_hierarchy, blackbox, whitebox, nolatches, full_case: Icarus ignores them all), and a comment whose
 # first word is synopsys or synthesis (Yosys's legacy hot comments: translate_off drops code, full_case drops a latch).
 _ATTRIBUTE = re.compile(r"\(\*(?!\s*\))")              # (* that is not the (*) of a sensitivity list
-_HOT_COMMENT = re.compile(r"[ \t]*(synopsys|synthesis)(?![A-Za-z0-9_])", re.I)
+# Any white space before the word, a newline included: Yosys skips it there (WD4 finding 4; tests/tool_differences.py,
+# round 7). Rule 1 refuses the white-space bytes other than space, tab and newline in any case; this rule takes them too.
+_HOT_COMMENT = re.compile(r"[ \t\n\r\v\f]*(synopsys|synthesis)(?![A-Za-z0-9_])", re.I)
 
 
 def attribute_and_hot_comment_findings(body, code):
@@ -314,6 +383,7 @@ class _Block(object):
     def __init__(self, toks, i, names_not_signals):
         self.t, self.i, self.skip = toks, i, names_not_signals
         self.events = []        # ("r" or "w", name, line) in the order of the text
+        self.calls_task = False # a task's arguments may be written: the block is not reported (round 7, WD4 honest07)
 
     def peek(self, k=0):
         j = self.i + k
@@ -411,6 +481,11 @@ class _Block(object):
             self.statement()
         elif v == ";":
             self.take()
+        elif v in ("reg", "integer", "real", "realtime", "time", "wire", "signed"):
+            # a declaration in a named block is neither a read nor a write (round 7, WD4 honest00 and honest01)
+            while self.peek()[1] not in (";", ""):
+                self.take()
+            self.take()
         else:
             self.assignment(";")
             if self.peek()[1] == ";":
@@ -421,6 +496,8 @@ class _Block(object):
         self.lvalue()
         if self.peek()[1] in ("=", "<="):
             self.take()
+        elif end == ";":
+            self.calls_task = True              # name(...); or name; is a task's call
         self.expr_until((end,))
         # the write happens after the right-hand side is read
         pend = [e for e in self.events[start:] if e[0] == "w_pending"]
@@ -428,14 +505,27 @@ class _Block(object):
 
 
 def combinational_findings(code):
-    """N1's rules on the always blocks that are not clocked (always @*, @(*), or @(list) with no posedge or negedge),
-    where Icarus holds state the synthesis does not have (tests/tool_differences.py): an explicit list must name every
-    signal the block reads and does not write; and no variable the block writes may be read before the block first
-    writes it."""
+    """N1's notes (round 7: a report with no line, brief-GD7 point 2; rule 9 in round 6) on the always blocks that are not
+    clocked (always @*, @(*), or @(list) with no posedge or negedge), where Icarus may hold state the synthesis does not
+    have: an explicit list that does not name a signal the block reads and does not write; and a variable the block reads,
+    in the order of the text, before it first writes it. The notes follow the text, not the order of execution, and do
+    not look into functions; a block that calls a task is not read (a task may write its arguments). L3 judges what the
+    netlist does; these notes only point the verifier at a block."""
     toks = _tokens(code)
+    finds = []
+    starts = [j for j, t in enumerate(toks) if t[1] in ("module", "macromodule")] or [0]
+    bounds = list(zip(starts, starts[1:] + [len(toks)]))
+    for a, b in bounds:                         # the names that are not signals are a module's own (WD4 finding 3)
+        finds += _combinational_in(toks[:b], a)
+    return finds
+
+
+def _combinational_in(toks, first):
     names = [v for k, v, _ in toks]
     skip = set()
     for j, (k, v, _) in enumerate(toks):          # parameters, localparams, genvars and functions are not signals
+        if j < first:
+            continue
         if v in ("parameter", "localparam", "genvar"):
             q = j + 1
             while q < len(toks) and toks[q][1] not in (";", ")"):
@@ -458,7 +548,7 @@ def combinational_findings(code):
             if q < len(toks):
                 skip.add(toks[q][1])
     finds = []
-    j = 0
+    j = first
     while j < len(toks):
         if names[j] != "always" or j + 1 >= len(toks) or names[j + 1] != "@":
             j += 1
@@ -493,6 +583,9 @@ def combinational_findings(code):
             b.statement()
         except IndexError:
             pass
+        if b.calls_task:
+            j = max(b.i, j + 1)
+            continue
         written = set(e[1] for e in b.events if e[0] == "w")
         seen_w = set()
         early = []
@@ -502,7 +595,7 @@ def combinational_findings(code):
             elif e[1] in written and e[1] not in seen_w and e[1] not in early:
                 early.append(e[1])
         if early:
-            finds.append("line %d: a combinational always block reads %s before it writes %s (the simulator holds the old value, the synthesis does not)" % (
+            finds.append("line %d: a combinational always block reads %s, in the order of the text, before it writes %s (where that is also the order of execution the simulator holds the old value and the synthesis does not)" % (
                 line, ", ".join(early[:4]), "it" if len(early) == 1 else "them"))
         if listed is not None:
             missing = []
@@ -510,7 +603,7 @@ def combinational_findings(code):
                 if e[0] == "r" and e[1] not in written and e[1] not in listed and e[1] not in missing:
                     missing.append(e[1])
             if missing:
-                finds.append("line %d: the sensitivity list leaves out %s, which the block reads (the simulator holds the output until a listed signal changes, the synthesis does not; write always @*)" % (
+                finds.append("line %d: the sensitivity list leaves out %s, which the block reads (the simulator holds the output until a listed signal changes, the synthesis does not)" % (
                     line, ", ".join(missing[:4])))
         j = max(b.i, j + 1)
     return finds
@@ -558,7 +651,6 @@ def scan_source_bytes(data, stub, allowed_names):
         if not (port or number):
             finds.append("line %d: a dot that is not in a named port connection or a number: %s" % (_line(code, p), code[max(0, p - 10):p + 12].replace("\n", " ").strip()))
     finds += attribute_and_hot_comment_findings(body, code)
-    finds += combinational_findings(code)
     return finds, code
 
 

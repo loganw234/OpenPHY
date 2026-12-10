@@ -272,7 +272,7 @@
     "reset": "Synchronous, active high. A block that has state sets it on the first clock edge with rst high; the gate holds rst for two edges."
   },
   "gate_choices": {
-    "about": "The gate's own choices of stimulus and of what 'within a stated number of words' means. They are the lead's. The ones that read as pass lines are now in spec/targets.json pass_lines.D, which is their one source.",
+    "about": "The gate's own choices of stimulus, and of how many words alignment and the checker's sync may take (the plan gives no figure; 4 and 8 are the lead's decision, the owner's to overrule). They are the lead's. The ones that read as pass lines are now in spec/targets.json pass_lines.D, which is their one source.",
     "standing": "assumed",
     "seed": 20261209,
     "stream_symbols": 20000,

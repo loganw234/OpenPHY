@@ -10,6 +10,13 @@ read_verilog -defer, hierarchy -check -top t, proc, flatten, opt_clean, check -a
 A case is a difference when Icarus holds state and L2 passes. N1 is also run on each case's file (stub mode off), so
 the table says whether the gate refuses the source before either tool sees it. Written by GD4 for round 6 (brief-GD6
 item 4, WD3-report.md finding 7); its output in the image is kept as controls/tool_differences.txt.
+
+Round 7 (brief-GD7): Icarus runs at the gate's flags (-g2001), and where -gstrict-expr-width gives another pattern it is
+shown; the verifier WD4's cases are added (white space before a hot comment's word, a list with or or commas, the order
+of execution, a name of another module, a function reading a module signal, a declaration in a named block), and the
+white-space bytes other than space, tab and newline; and a column L3: where L2 passes, the netlist written in the same
+run of Yosys (check.L3_SCRIPT) is simulated under the same testbench with Yosys's cell models, and L3 passes when its
+last pattern is the source's and neither holds x or z (the gate compares every line; this testbench prints one).
 """
 import contextlib
 import io
@@ -189,6 +196,70 @@ endmodule
     ("a register read before it is written in always @*", "latch", LATCH_PORTS + "\n  reg q, r;\n  always @* begin q = r; r = en & d; end\n  assign y = q;\nendmodule\n", ""),
     ("an x assigned in a branch (1'bx when en is 0)", "latch", LATCH_PORTS + "\n  assign y = en ? d : 1'bx;\nendmodule\n", ""),
     ("a casez with ? on an incomplete case", "latch", LATCH_PORTS + "\n  reg q;\n  always @* begin\n    casez ({en, d})\n      2'b1?: q = d;\n    endcase\n  end\n  assign y = q;\nendmodule\n", ""),
+    # round 7: the verifier WD4's cases (WD4-report.md findings 1 to 5), written again here from its report
+    ("//  synopsys full_case (two spaces)", "latch", case_comment("//  synopsys full_case"), "WD4"),
+    ("/*  synopsys full_case */ (two spaces)", "latch", case_comment("/*  synopsys full_case */"), "WD4"),
+    ("// <tab>synopsys full_case (a space, then a tab)", "latch", case_comment("// \tsynopsys full_case"), "WD4"),
+    ("//<tab><tab>synthesis full_case", "latch", case_comment("//\t\tsynthesis full_case"), "WD4"),
+    ("/*<newline>synopsys full_case */", "latch", case_comment("/*\nsynopsys full_case */"), "WD4"),
+    ("/*<newline><newline><space><tab>synopsys full_case */", "latch", case_comment("/*\n\n \tsynopsys full_case */"), ""),
+    ("//  synthesis parallel_case full_case (two spaces)", "latch", case_comment("//  synthesis parallel_case full_case"), "WD4"),
+    ("//  synopsys translate_off (two spaces) around a second driver", "latch", LATCH_PORTS + """
+  reg q;
+  always @* q = en & d;
+  //  synopsys translate_off
+  always @* if (en) q = d; else q = q;
+  //  synopsys translate_on
+  assign y = q;
+endmodule
+""", "WD4"),
+    ("/**  synopsys full_case */ (a second star)", "latch", case_comment("/**  synopsys full_case */"), "WD4"),
+    ("/*<carriage return>synopsys full_case */", "latch", case_comment("/*\rsynopsys full_case */"), "rule 1 refuses the byte"),
+    ("/*<vertical tab>synopsys full_case */", "latch", case_comment("/*\vsynopsys full_case */"), "rule 1 refuses the byte"),
+    ("/*<form feed>synopsys full_case */", "latch", case_comment("/*\fsynopsys full_case */"), "rule 1 refuses the byte"),
+    ("//<carriage return>synopsys full_case", "latch", case_comment("//\rsynopsys full_case"), "rule 1 refuses the byte"),
+    ("/*<no-break space, UTF-8>synopsys full_case */", "latch", case_comment("/* synopsys full_case */"), "rule 1 refuses the bytes"),
+    ("an incomplete list written with or, always @(en or a)", "latch", LATCH_PORTS + "\n  reg q;\n  always @(en or a) q = en & d;\n  assign y = q;\nendmodule\n", "WD4"),
+    ("an incomplete list written with commas, always @(en, a)", "latch", LATCH_PORTS + "\n  reg q;\n  always @(en, a) q = en & d;\n  assign y = q;\nendmodule\n", "WD4"),
+    ("a read before a write in one branch of an if (the order of execution)", "latch", LATCH_PORTS + """
+  reg q, r;
+  always @* begin
+    q = 1'b0;
+    if (en) r = d;
+    else begin q = r; r = 1'b0; end
+  end
+  assign y = q | (en & d);
+endmodule
+""", "WD4"),
+    ("a localparam d in another module of the file hides the signal d", "latch", LATCH_PORTS + """
+  reg q;
+  always @(en) q = en & d;
+  assign y = q;
+endmodule
+module note_d;
+  localparam d = 0;
+endmodule
+""", "WD4"),
+    ("a function that reads a module signal (d) under always @*", "latch", LATCH_PORTS + """
+  reg q;
+  function f;
+    input x;
+    f = x & d;
+  endfunction
+  always @* q = f(en);
+  assign y = q;
+endmodule
+""", "WD4"),
+    ("a register read before a write in a block that declares it (begin : b reg t)", "latch", LATCH_PORTS + """
+  reg q;
+  always @* begin : blk
+    reg t;
+    t = en & d;
+    q = t;
+  end
+  assign y = q;
+endmodule
+""", "WD4 honest00"),
 ]
 
 
@@ -239,19 +310,31 @@ def main():
                 plain = "10000" if kind == "latch" else "10010"
                 held = "11100" if kind == "latch" else "11010"
                 sim = "y %s (%s)" % (got, "holds state" if got == held else "no state" if got == plain else "other")
-                rc4, out4 = run([iverilog, "-g2001", "-o", "sim2", "-s", "tb", "t.v", "tb.v"], d)
+                rc4, out4 = run([iverilog, "-g2001", "-gstrict-expr-width", "-o", "sim2", "-s", "tb", "t.v", "tb.v"], d)
                 if not rc4:
                     pats2 = [l.strip() for l in run([vvp, "-n", "sim2"], d)[1].splitlines() if len(l.strip()) == 5 and set(l.strip()) <= set("01xz")]
                     if (pats2[-1] if pats2 else "(nothing)") != got:
-                        sim += ", without -gstrict-expr-width y %s" % (pats2[-1] if pats2 else "(nothing)")
-            script = ["read_verilog -defer t.v", "hierarchy -check -top t"] + L2
-            rc3, out3 = run([yosys, "-q", "-p", "; ".join(script)], d)
-            latch = [l for l in out3.splitlines() if "Latch inferred" in l]
-            errs = [l.strip() for l in out3.splitlines() if "ERROR" in l or "Warning" in l]
-            l2 = "L2 FAIL" if (rc3 or latch) else "L2 pass"
+                        sim += ", with -gstrict-expr-width y %s" % (pats2[-1] if pats2 else "(nothing)")
+            # L2's script, and in the same run L3's netlist (check.L3_SCRIPT), as the gate runs them
+            script = ["read_verilog -defer t.v", "hierarchy -check -top t"] + L2 + C.L3_SCRIPT + ["hierarchy -top t", "write_verilog -noexpr -noattr n.v"]
+            rc3, out3 = run([yosys, "-p", "; ".join(script)], d)
+            lines3 = out3.splitlines()
+            l2_part = lines3[:lines3.index(C.L3_MARK)] if C.L3_MARK in lines3 else lines3
+            latch = [l for l in l2_part if "Latch inferred" in l]
+            errs = [l.strip() for l in l2_part if "ERROR" in l or ("Warning" in l and "replacing memory" not in l)]
+            l2 = "L2 FAIL" if (latch or C.L3_MARK not in lines3) else "L2 pass"
             why = (latch[:1] or errs[:1] or [""])[0][:110]
+            l3 = "-"
+            if l2 == "L2 pass" and not sim.startswith("Icarus refuses"):
+                if rc3 or not os.path.isfile(os.path.join(d, "n.v")):
+                    l3 = "L3 FAIL (no netlist)"
+                else:
+                    rc5, out5 = run([iverilog, "-g2001", "-o", "simn", "-s", "tb", "n.v", "tb.v", C.cell_models(shutil.which("yosys-config"))[0]], d)
+                    pn = [l.strip() for l in run([vvp, "-n", "simn"], d)[1].splitlines() if len(l.strip()) == 5 and set(l.strip()) <= set("01xz")] if not rc5 else []
+                    net = pn[-1] if pn else "(nothing)"
+                    l3 = "L3 FAIL (netlist y %s)" % net if (net != got or set(got + net) & set("xz")) else "L3 pass"
             mark, _ = n1_verdict(f)
-            print("%-66s | Icarus %-26s | %s %s | N1 %s" % (name[:66], sim, l2, ("(" + why + ")") if why else "", mark))
+            print("%-66s | Icarus %-26s | %s %s | %s | N1 %s" % (name[:66], sim, l2, ("(" + why + ")") if why else "", l3, mark))
         rc, out = run([yosys, "-h", "read_verilog"], ".")
         print("yosys -h read_verilog, the lines that drop, ignore or rewrite source:")
         for l in out.splitlines():
