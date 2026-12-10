@@ -217,6 +217,16 @@ class OneCall(unittest.TestCase):
         line = 'DOCKER = ["docker"]'
         self.assertEqual(text.count(line), 1)
         write(path, text.replace(line, "DOCKER = %r" % [sys.executable, "-I", fake]).encode("utf-8"))
+        self.docker_is_a_stand_in = True
+
+    def environment(self, host):
+        """The environment for a call of the copy of env/run. Where Docker is a stand-in the switch that forbids
+        containers on this machine is taken out, since nothing real can start; where it is the real one, the
+        switch is left as whoever runs the tests set it."""
+        env = dict(os.environ, OPENPHY_ENV_HOST=host, OPENPHY_ENV_SSH=json.dumps([sys.executable, "-I", self.fake]))
+        if getattr(self, "docker_is_a_stand_in", False):
+            env.pop("OPENPHY_NO_DOCKER", None)
+        return env
 
     def noted(self, name):
         return os.path.exists(os.path.join(self.notes, name))
@@ -233,7 +243,7 @@ class OneCall(unittest.TestCase):
         shutil.rmtree(self.base, ignore_errors=True)
 
     def call(self, host, *args):
-        env = dict(os.environ, OPENPHY_ENV_HOST=host, OPENPHY_ENV_SSH=json.dumps([sys.executable, "-I", self.fake]))
+        env = self.environment(host)
         p = subprocess.run([sys.executable, "-I", os.path.join(self.tree, "env", "run")] + list(args),
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.home, env=env)
         return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
@@ -259,6 +269,8 @@ class OneCall(unittest.TestCase):
             return False
 
     def test_output_exit_code_and_written_files_come_back_and_nothing_is_left_there(self):
+        if os.environ.get("OPENPHY_TEST_DOCKER") != "1":
+            self.skipTest("starts a real container on this machine: set OPENPHY_TEST_DOCKER=1 to run it")
         if not self.have_image():
             self.skipTest("Docker with the pinned image is not on this machine")
         write(os.path.join(self.tree, "in.txt"), b"carried over\n")
@@ -295,7 +307,7 @@ class OneCall(unittest.TestCase):
         self.stand_in_for_docker()
         started = os.path.join(self.notes, "started")
         prog = "import time; open(%r, 'w').write('x'); time.sleep(60)" % started
-        env = dict(os.environ, OPENPHY_ENV_HOST="other", OPENPHY_ENV_SSH=json.dumps([sys.executable, "-I", self.fake]))
+        env = self.environment("other")
         caller = subprocess.Popen([sys.executable, "-I", os.path.join(self.tree, "env", "run"), "--", sys.executable, "-c", prog],
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=self.home, env=env)
         try:
@@ -309,6 +321,54 @@ class OneCall(unittest.TestCase):
                         "30 s after its caller was killed the command was still running")
         self.assertTrue(self.wait_until(lambda: os.listdir(os.path.join(self.home, "openphy-remote")) == []),
                         "the copy of the tree was left on the other machine")
+
+
+class NotHere(unittest.TestCase):
+    """OPENPHY_NO_DOCKER=1: no container on this machine, whatever is asked."""
+
+    def setUp(self):
+        self.run = load_run()
+        self.dir = tempfile.mkdtemp(prefix="openphy-nodocker-")
+        self.mark = os.path.join(self.dir, "docker-was-called")
+        # a stand-in for the Docker command that leaves a mark if it is ever started
+        self.run.DOCKER = [sys.executable, "-c", "import sys; open(sys.argv[1], 'w').close()", self.mark]
+        self.before = dict((k, os.environ.get(k)) for k in ("OPENPHY_NO_DOCKER", "OPENPHY_ENV_HOST"))
+        os.environ.pop("OPENPHY_ENV_HOST", None)        # these tests are of this machine: no other is called
+
+    def tearDown(self):
+        for k, v in self.before.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def said(self, call):
+        out, keep = io.StringIO(), sys.stdout
+        sys.stdout = out
+        try:
+            code = call()
+        finally:
+            sys.stdout = keep
+        return code, out.getvalue()
+
+    def test_with_the_switch_set_nothing_is_started_and_the_exit_code_says_so(self):
+        os.environ["OPENPHY_NO_DOCKER"] = "1"
+        for argv in (["--check"], ["--", "true"], ["--write-manifests"]):
+            code, out = self.said(lambda: self.run.main(list(argv)))
+            self.assertEqual(code, 5, out)
+            self.assertIn("OPENPHY_NO_DOCKER is set, so no container is started on this machine", out)
+        self.assertFalse(os.path.exists(self.mark))
+
+    def test_without_the_switch_the_docker_command_is_started(self):
+        os.environ.pop("OPENPHY_NO_DOCKER", None)
+        self.said(lambda: self.run.docker(["true"]))
+        self.assertTrue(os.path.exists(self.mark))      # the stand-in was asked whether it has the image
+
+    def test_any_other_value_of_the_switch_is_not_the_switch(self):
+        os.environ["OPENPHY_NO_DOCKER"] = "0"
+        self.said(lambda: self.run.docker(["true"]))
+        self.assertTrue(os.path.exists(self.mark))
 
 
 class Tied(unittest.TestCase):

@@ -22,6 +22,11 @@ A container does not outlive its caller. The command gets an empty standard inpu
 input is a pipe this script holds open and never writes to. When this script ends, however it ends, or when the
 machine that called it goes away, the pipe ends, a watcher in the container stops the command, and the
 container ends with it. Every container started here carries the label in LABEL, so they can be listed.
+
+No container on this machine. With OPENPHY_NO_DOCKER=1 in the environment this script starts no container on
+the machine it is called on: it says so and ends with exit code 5, having run nothing. It is for a machine
+where the image must not be run, and the lead's tests set it for every copy of the one command they run, so
+that no test can start a container. A run sent to another machine with OPENPHY_ENV_HOST is not stopped by it.
 """
 import base64
 import hashlib
@@ -43,6 +48,7 @@ ARGV_FILE = ".env-run-argv.json"                   # the command, carried inside
 REMOTE_DIR = "openphy-remote"                      # under the home directory of the other machine
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=30"]
 UNREACHED = 4                                      # exit code when the other machine could not be used
+NOT_HERE = 5                                       # exit code when OPENPHY_NO_DOCKER forbids a container on this machine
 OPENMP_THREADS = 1                                 # threads one program may make by OpenMP inside the image. ngspice
                                                    # takes about seven cores a run if left alone and ignores
                                                    # OMP_NUM_THREADS; this limit it obeys, and its results are the same.
@@ -95,6 +101,9 @@ def own_input():
 def docker(inner, watch=None):
     """Run inner (a list) in the image, here. Returns the exit code. The container ends when this process does,
     and when watch does (see run_tied)."""
+    if os.environ.get("OPENPHY_NO_DOCKER") == "1":
+        print("env/run: OPENPHY_NO_DOCKER is set, so no container is started on this machine; nothing was run.")
+        return NOT_HERE
     with io.open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
         image = json.load(f)["image"]
     ref = "%s@%s" % (image["name"], image["digest"])
