@@ -1,0 +1,11 @@
+# The record of how the work was done. The method keeps it out of version control.
+.ledger/
+
+# Python
+__pycache__/
+*.pyc
+
+# Simulator and tool output
+*.raw
+*.log
+/build/

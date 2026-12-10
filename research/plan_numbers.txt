@@ -1,0 +1,144 @@
+1. The gate-delay screen (PLAN D5). Clock period = N bit times >= k slow-corner FO4, k = 6 and 8.
+   cell = N at k=6 / N at k=8 (raw N needed in brackets)
+   IHP SG13G2 (1.08 V, 125 C)   1.25G: 1/1 (0.73-0.97)   2.5G: 2/2 (1.45-1.93)   5.0G: 4/4 (2.90-3.87)   6.0G: 4/8 (3.48-4.64)
+   sky130 hs (1.60 V, 150 C)    1.25G: 1/2 (0.86-1.15)   2.5G: 2/4 (1.73-2.30)   5.0G: 4/8 (3.46-4.61)   6.0G: 8/8 (4.15-5.53)
+   sky130 hd (1.60 V, 100 C)    1.25G: 2/2 (1.03-1.38)   2.5G: 4/4 (2.06-2.75)   5.0G: 8/8 (4.12-5.50)   6.0G: 8/8 (4.95-6.60)
+   gf180mcu 7t (4.5 V, 125 C)   1.25G: 4/8 (3.27-4.37)   2.5G: 8/16 (6.55-8.73)   5.0G: 16/None (13.10-17.46)   6.0G: 16/None (15.71-20.95)
+
+2. Fastest clock the screen allows, GHz (1/(8 FO4) to 1/(6 FO4)), and the top rate at N=4.
+   IHP SG13G2 (1.08 V, 125 C)   clock 1.29 to 1.72 GHz   N=4 rate 5.2 to 6.9 Gb/s   library flip-flop limit 1.91 GHz
+   sky130 hs (1.60 V, 150 C)    clock 1.09 to 1.45 GHz   N=4 rate 4.3 to 5.8 Gb/s   library flip-flop limit 1.62 GHz
+   sky130 hd (1.60 V, 100 C)    clock 0.91 to 1.21 GHz   N=4 rate 3.6 to 4.8 Gb/s   library flip-flop limit 0.88 GHz
+   gf180mcu 7t (4.5 V, 125 C)   clock 0.29 to 0.38 GHz   N=4 rate 1.1 to 1.5 Gb/s   library flip-flop limit 0.63 GHz  (9-track library; the 7-track figure at 4.5 V was not computed)
+
+3. The frequency plan (PLAN D6): rate = N x f_osc / D with N = 4 and D in 1, 2, 4.
+   One oscillator band, per-lane division. The datapath always runs at the line rate.
+    1.250 Gb/s 1000BASE-X         D=4  f_osc 1.2500 GHz  lane clock  312.50 MHz, 8 phases
+    1.500 Gb/s SATA               D=4  f_osc 1.5000 GHz  lane clock  375.00 MHz, 8 phases
+    1.620 Gb/s DisplayPort        D=4  f_osc 1.6200 GHz  lane clock  405.00 MHz, 8 phases
+    2.500 Gb/s PCI Express        D=2  f_osc 1.2500 GHz  lane clock  625.00 MHz, 8 phases
+    2.700 Gb/s DisplayPort        D=2  f_osc 1.3500 GHz  lane clock  675.00 MHz, 8 phases
+    3.000 Gb/s SATA               D=2  f_osc 1.5000 GHz  lane clock  750.00 MHz, 8 phases
+    3.125 Gb/s XAUI               D=2  f_osc 1.5625 GHz  lane clock  781.25 MHz, 8 phases
+    5.000 Gb/s PCI Express, USB   D=1  f_osc 1.2500 GHz  lane clock 1250.00 MHz, 8 phases
+    5.400 Gb/s DisplayPort        D=1  f_osc 1.3500 GHz  lane clock 1350.00 MHz, 8 phases
+    6.000 Gb/s SATA               D=1  f_osc 1.5000 GHz  lane clock 1500.00 MHz, 8 phases
+   band 1.25 to 1.62 GHz: ratio 1.296, +/-12.9 percent about the centre, 25.8 percent of the centre
+   Oscillator frequencies and the rates each gives (one group of lanes shares one of these at a time):
+     1.2500 GHz: 1.25 (1000BASE-X, D=4); 2.5 (PCI Express, D=2); 5 (PCI Express, USB, D=1)
+     1.3500 GHz: 2.7 (DisplayPort, D=2); 5.4 (DisplayPort, D=1)
+     1.5000 GHz: 1.5 (SATA, D=4); 3 (SATA, D=2); 6 (SATA, D=1)
+     1.5625 GHz: 3.125 (XAUI, D=2)
+     1.6200 GHz: 1.62 (DisplayPort, D=4)
+   Draft 1's plan, for the record: fixed N=4 with bit repetition ran the output stage at
+   5, 6, 6.48, 5, 5.4, 6, 6.25, 5, 5.4, 6 Gb/s raw for the ten rates.
+
+4. Phase drift under a frequency offset (PLAN D9). An offset of p ppm moves the data p x 1e-6 UI per UI.
+   UI moved per update, if the rotator is updated once every W UI:
+   W (UI)      5000 ppm   5600 ppm   10600 ppm   at 5 Gb/s and 5000 ppm
+      4          0.020      0.022      0.042          4 ps
+      8          0.040      0.045      0.085          8 ps
+     20          0.100      0.112      0.212         20 ps
+     40          0.200      0.224      0.424         40 ps
+    160          0.800      0.896      1.696        160 ps
+   At 5 Gb/s and 5000 ppm with a 1/64 UI step: 1.60 billion steps a second, 1.28 per cycle of a 1.25 GHz clock.
+   A loop that moves one 1/64 UI step per 20-UI word tracks at most 781 ppm.
+   Sonntag and Stonick's stated limit, 3.98 steps of 1/512 UI every 8 UI: 972 ppm.
+
+5. Jitter from a time-to-digital converter's step alone (PLAN D11).
+   Formula recalled, not sourced: L = (2 pi)^2/12 x (step x f_osc)^2 / f_ref; one-pole noise bandwidth.
+   step     f_ref     loop bandwidth   jitter (f_osc 1.25 GHz)
+    60 ps     100 MHz       2 MHz          4.3 ps RMS
+    60 ps     100 MHz      10 MHz          9.7 ps RMS
+    30 ps     100 MHz      10 MHz          4.9 ps RMS
+    60 ps      25 MHz      10 MHz         19.4 ps RMS
+
+6. Oscillator frequency over reference frequency (PLAN D11).
+     100 MHz: 1.2500 GHz -> 12.5000  1.3500 GHz -> 13.5000  1.5000 GHz -> 15.0000  1.5625 GHz -> 15.6250  1.6200 GHz -> 16.2000
+     125 MHz: 1.2500 GHz -> 10.0000  1.3500 GHz -> 10.8000  1.5000 GHz -> 12.0000  1.5625 GHz -> 12.5000  1.6200 GHz -> 12.9600
+      27 MHz: 1.2500 GHz -> 46.2963  1.3500 GHz -> 50.0000  1.5000 GHz -> 55.5556  1.5625 GHz -> 57.8704  1.6200 GHz -> 60.0000
+      25 MHz: 1.2500 GHz -> 50.0000  1.3500 GHz -> 54.0000  1.5000 GHz -> 60.0000  1.5625 GHz -> 62.5000  1.6200 GHz -> 64.8000
+
+7. A four-stage differential ring (eight phases): delay per stage = 1 / (8 f).
+   1.25 GHz: 100.0 ps per stage
+   1.62 GHz: 77.2 ps per stage
+
+8. Silicon against simulation, the three rings (FINDINGS 38).
+   sky130 113.35 / 214 = 0.530
+   SG13G2 130.8 / 188.8 (extracted, typical) = 0.693;  / 223.9 (schematic) = 0.584;  / 169.3 (extracted, slow) = 0.773
+   SG13G2 extracted over schematic 188.8 / 223.9 = 0.843
+   gf180mcu 116.5 ps library / 120 ps fitted = 0.971
+
+9. Kit speed ratios, typical corner (FINDINGS 4.1).
+   Typical gate delays, ps: IHP SG13G2 61.4, sky130 hs 72.1, sky130 hd 80.3, gf180mcu 7t 5 V 248.0, gf180mcu 9t 5 V 237.7
+   gf180mcu 7t 5 V: 4.04 x IHP SG13G2, 3.44 x sky130 hs, 3.09 x sky130 hd
+   gf180mcu 9t 5 V: 3.87 x IHP SG13G2, 3.30 x sky130 hs, 2.96 x sky130 hd
+
+10. Pad pole with 25 ohm (two 50 ohm terminations in parallel): f = 1 / (2 pi 25 C).
+   IHP input pad 0.234 pF                 27.21 GHz
+   IHP analog pad 0.766 pF                 8.31 GHz
+   sky130 general-purpose pad 1.117 pF     5.70 GHz
+   gf180mcu 2.79 pF                        2.28 GHz
+   gf180mcu 3.34 pF                        1.91 GHz
+
+11. Prices (FINDINGS section 6).
+   Europractice SG13G2 minimum charge: 0.8 mm2 x EUR 7,300 = EUR 5,840
+
+12. The linear loop of Sonntag and Stonick (JSSC Aug 2006), the authority for parcel M's gate.
+    Table II and equations (8) and (10), read from the page image by PV3 and again by the lead:
+    K_DPC = 1 UI / 2^9, K_V = 8 x 0.54 = 4.32, K_PD = 10.6 per UI, phug = 2^-3, frug = 2^-12, 2^-11, 2^-10, N_EL = 18.
+    L = K_PD K_V K_DPC / (1 - z^-1) x (phug + frug / (1 - z^-1)) x z^-N_EL;  transfer = L / (1 + L).
+    One z step is taken as one loop update of 8 UI at 5 Gb/s (1.6 ns). The paper does not say so in a sentence.
+    K_PD from 7.5 ps of Gaussian jitter in a 200 ps UI, 1 / (sigma sqrt(2 pi)): 10.64 per UI (the table prints 10.6)
+    frug 2^-12: peaking 1.08 dB (paper's Fig. 12 text: 1.1),  -3 dB at 1.65 MHz (paper: 1.6)   off by 0.02 dB and 3.0 percent
+    frug 2^-11: peaking 1.97 dB (paper's Fig. 12 text: 2.0),  -3 dB at 1.85 MHz (paper: 1.8)   off by 0.03 dB and 3.0 percent
+    frug 2^-10: peaking 3.56 dB (paper's Fig. 12 text: 3.6),  -3 dB at 2.21 MHz (paper: 2.1)   off by 0.04 dB and 5.1 percent
+    The negative control: the same loop with its latency doubled (N_EL = 36).
+    frug 2^-12: peaking 1.32 dB,  -3 dB at 2.30 MHz   off by 0.22 dB and 43.5 percent
+    frug 2^-11: peaking 2.62 dB,  -3 dB at 2.46 MHz   off by 0.62 dB and 36.6 percent
+    frug 2^-10: peaking 5.40 dB,  -3 dB at 2.70 MHz   off by 1.80 dB and 28.6 percent
+
+13. Spread-spectrum stimulus for parcel M.
+    A triangle of 5000 ppm at 30 kHz slews 300 ppm per microsecond.
+    A triangle of 5000 ppm at 33 kHz slews 330 ppm per microsecond.
+    A USB 3.2 transmitter compliance log (10 Gb/s mode) passes a deviation of -5300 to -3700 ppm, a rate of
+    30 to 33 kHz and a slope of at most 1250 ppm per microsecond: 3.8 times the 33 kHz triangle's slope.
+    A linear second-order loop's steady error under that slope at 5 Gb/s, (d omega/dt) / omega_n^2:
+      natural frequency 1 MHz: 0.158 UI
+      natural frequency 2 MHz: 0.040 UI
+      natural frequency 4 MHz: 0.010 UI
+    With 3.8 ppm per integrator step and one step an update, following 1250 ppm per microsecond needs 329 million updates a second.
+
+14. A rotator at the oscillator's frequency with the divider after it (PLAN D6).
+    D=1: one oscillator period is 4 UI; an 8-bit rotator steps 1/64 UI; a slip of one period moves the lane 4 UI
+    D=2: one oscillator period is 2 UI; an 8-bit rotator steps 1/128 UI; a slip of one period moves the lane 2 UI
+    D=4: one oscillator period is 1 UI; an 8-bit rotator steps 1/256 UI; a slip of one period moves the lane 1 UI
+    A rotator that turns steadily under an offset of p ppm repeats its nonlinearity p x 1e-6 x f times a second (f = 1.25 GHz):
+    600 ppm -> 0.75 MHz,  3000 ppm -> 3.75 MHz,  5300 ppm -> 6.62 MHz,  10600 ppm -> 13.25 MHz
+
+15. The ring's reach: a regulated supply, and a design margin from the one SG13G2 chip (FINDINGS 38).
+    That chip's ring slowed 12 percent per 100 mV (its report, section 7.2; read by PV2 and the lead). Linearly from 1.08 V:
+      ring supply 1.0 V: 9.6 percent slower; 1.62 GHz there needs 1.79 GHz at 1.08 V
+      ring supply 0.9 V: 21.6 percent slower; 1.62 GHz there needs 2.07 GHz at 1.08 V
+    Margin: silicon over slow-corner extraction 0.773; extraction over schematic 0.843; product 0.651.
+    So a design must show 1.29 times its frequency on extracted layout and 1.53 times on schematic.
+    Slow-corner frequency a design must show for each oscillator frequency:   on extracted layout   on schematic
+      0.6250 GHz                                                           0.81 GHz           0.96 GHz
+      1.2500 GHz                                                           1.62 GHz           1.92 GHz
+      1.3500 GHz                                                           1.75 GHz           2.07 GHz
+      1.5000 GHz                                                           1.94 GHz           2.30 GHz
+      1.5625 GHz                                                           2.02 GHz           2.40 GHz
+      1.6200 GHz                                                           2.10 GHz           2.49 GHz
+    The other SG13G2 extraction-over-schematic pair (FINDINGS 38, no silicon) is 0.48 to 0.53. With it in place of 0.843,
+    the schematic line for 1.25 GHz would be 3.05 to 3.37 GHz.
+    1.92 GHz in a four-stage ring is 65 ps a stage, 0.67 of SG13G2's slow-corner fan-out-of-four delay of 96.7 ps.
+
+16. A plate capacitance worked by hand (parcel X). eps0 x eps_r / gap, in aF per square micron.
+    SG13G2, Metal2 over Metal1, eps_r 4.1 (the kit's ITF, read by PV3). The ITF line is THICKNESS=0.960 for the layer
+    that holds Metal1 (0.420 thick). Gap taken as 0.960 - 0.420 = 0.540 um: 67.22.  Gap taken as 0.960: 37.81.
+    The kit's Magic file gives 67.225 and 73.947 for that overlap; 67.225 x 1.1 = 73.948.
+    sky130, Metal2 over Metal1, gap 0.565 um (Magic file): the file's 70.519 implies eps_r 4.50; with 3.9 it would be 61.1.
+
+17. Two alternatives for the frequency plan.
+    2.5 Gb/s with no divider: N x f / D = 4 x 0.625 / 1 = 2.5 Gb/s, from an oscillator at 625 MHz.
+    1.62 Gb/s with a divide-by-3: 4 x 1.215 / 3 = 1.62 Gb/s.
