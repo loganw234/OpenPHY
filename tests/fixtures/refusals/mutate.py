@@ -88,7 +88,7 @@ MANUAL = [
     ("run_one: 'passed' needs the passed last line", "gates/run",
      'if proc.returncode == 0 and last == v["passed"]:', 'if proc.returncode == 0:'),
     ("run_one: anything else is no verdict", "gates/run",
-     '    return None, text\n\n\ndef control_set', '    return "not passed", text\n\n\ndef control_set'),
+     '    return None, text\n\n\ndef still_registered', '    return "not passed", text\n\n\ndef still_registered'),      # (OC4: text mended)
     # (TR3: this and the nine marked "(TR3: text mended)" below did not apply on this tree, since the --jobs change
     # moved the controls into control_set and print into write; they are written again for the code as it is.)
     ("run_one: no gate is run when the environment is not as pinned", "gates/run",
@@ -127,12 +127,13 @@ MANUAL = [
     ("interface: no ok when a figure disagrees", "gates/run", 'if not bad:\n        ok("docs/interface.md and', 'if True:\n        ok("docs/interface.md and'),
     ("registry: no ok when the registry failed", "gates/run", 'if not bad:\n        ok("registry:', 'if True:\n        ok("registry:'),
     ("targets: ok only when budget.py --check is clean", "gates/run", 'if code:\n        fail("spec/targets.json', 'if False:\n        fail("spec/targets.json'),
+    # (OC4: these three's text mended: the condition now also asks that not every test was skipped)
     ("tests: ok only when unittest exits zero", "gates/run",
-     'if proc.returncode == 0 and n and said is not None:', 'if n and said is not None:'),
+     'if proc.returncode == 0 and n and said is not None and skipped < n:', 'if n and said is not None and skipped < n:'),
     ("tests: ok only when a test ran", "gates/run",
-     'if proc.returncode == 0 and n and said is not None:', 'if proc.returncode == 0 and n is not None and said is not None:'),
+     'if proc.returncode == 0 and n and said is not None and skipped < n:', 'if proc.returncode == 0 and n is not None and said is not None:'),
     ("tests: ok only when unittest said OK after its count", "gates/run",
-     'if proc.returncode == 0 and n and said is not None:', 'if proc.returncode == 0 and n:'),
+     'if proc.returncode == 0 and n and said is not None and skipped < n:', 'if proc.returncode == 0 and n and skipped < n:'),
     ("tests: only 'OK' after the count is unittest saying OK", "gates/run",
      'said = [l for l in lines[at + 1:] if l == "OK" or l.startswith("OK (")]', 'said = [l for l in lines[at + 1:]]'),
     # a control that failed is not also reported as having done as it must
@@ -200,10 +201,12 @@ MANUAL = [
     ("run_one: compiled files are cleared before a gate is run", "gates/run", '    clear_bytecode()\n    cmd = PY', '    cmd = PY'),
     ("clear_bytecode: a __pycache__ is removed", "gates/run", 'if "__pycache__" in dirs:', 'if False:'),
     ("clear_bytecode: a .pyc beside its source is removed", "gates/run", 'if name.endswith((".pyc", ".pyo")):', 'if False:'),
-    ("run_one: a gate is run without writing compiled files", "gates/run", 'cmd = PY + ["-B", os.path.join(ROOT, command[0])] + command[1:]', 'cmd = PY + [os.path.join(ROOT, command[0])] + command[1:]'),
-    ("run_one: a gate in the image is run without writing compiled files", "gates/run", '"python3", "-I", "-B"] + command', '"python3", "-I"] + command'),
+    # (OC4: text mended for these two and the three that follow: every Python child is started by python_child,
+    # and one in the image is given image_python's flags)
+    ("run_one: a gate is run without writing compiled files", "gates/run", '[sys.executable, "-I", "-B", "-X", "pycache_prefix=" + prefix] + args', '[sys.executable, "-I", "-X", "pycache_prefix=" + prefix] + args'),
+    ("run_one: a gate in the image is run without writing compiled files", "gates/run", 'return ["python3", "-I", "-B", "-X", "pycache_prefix="', 'return ["python3", "-I", "-X", "pycache_prefix="'),
     ("IN_IMAGE: inside the image the check is run directly", "gates/run", 'IN_IMAGE = os.environ.get("OPENPHY_IN_IMAGE") == "1"', 'IN_IMAGE = False'),
-    ("run_one: inside the image the gate is run directly", "gates/run", 'if not IN_IMAGE:\n            cmd =', 'if True:\n            cmd ='),
+    ("run_one: inside the image the gate is run directly", "gates/run", 'if not IN_IMAGE:\n            args =', 'if True:\n            args ='),
     ("main: the process is closed to others", "gates/run", '    keep_out()\n    try:\n        selected', '    try:\n        selected'),
     # TR3, 2026-12-10: places the verifier (WTR) found that the list did not hold
     ("registry: a parent listed after its child overlaps", "gates/run",
@@ -212,14 +215,14 @@ MANUAL = [
      'if a.startswith(b) or b.startswith(a):', 'if a.startswith(b):'),
     ("run_one: the environment is checked before the gate is run, not after", "gates/run",
      '        if not environment_as_pinned():\n            return None, ""\n'
-     '        if not IN_IMAGE:\n            cmd = PY + [os.path.join(ROOT, "env", "run"), "--", "python3", "-I", "-B"] + command\n'
-     '    proc = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)\n',
-     '        if not IN_IMAGE:\n            cmd = PY + [os.path.join(ROOT, "env", "run"), "--", "python3", "-I", "-B"] + command\n'
-     '    proc = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)\n'
+     '        if not IN_IMAGE:\n            args = [os.path.join(ROOT, "env", "run"), "--"] + image_python() + command\n'
+     '    proc = python_child(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)\n',
+     '        if not IN_IMAGE:\n            args = [os.path.join(ROOT, "env", "run"), "--"] + image_python() + command\n'
+     '    proc = python_child(args, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)\n'
      '    if parcel.get("in_image") and not environment_as_pinned():\n        return None, ""\n'),
     ("run_gate_tests: inside the image a gate's own tests are run directly", "gates/run",
-     'if not IN_IMAGE:\n                cmd = PY + [os.path.join(ROOT, "env", "run"), "--", "python3", "-I"] + args',
-     'if True:\n                cmd = PY + [os.path.join(ROOT, "env", "run"), "--", "python3", "-I"] + args'),
+     'if not IN_IMAGE:\n                args = [os.path.join(ROOT, "env", "run"), "--"] + image_python() + args',
+     'if True:\n                args = [os.path.join(ROOT, "env", "run"), "--"] + image_python() + args'),
     # sim/spice.py: the four signs of a simulator that failed
     ("spice: a simulator that exits non-zero failed", "sim/spice.py", 'if p.returncode != 0 or "fatal" in low', 'if "fatal" in low'),
     ("spice: a log with fatal in it failed", "sim/spice.py", 'or "fatal" in low or "simulation interrupted"', 'or "simulation interrupted"'),
@@ -339,9 +342,10 @@ MANUAL = [
 # (above, marked TR3), with the overlap condition in both directions, the environment check moved after the gate,
 # and the gates' own tests run on a registry that could not be read. The rest are here.
 NOT_LISTED = [
-    ("gates/run run_gate_tests: a gate with no tests directory is skipped",
-     "not a refusal: a gate need not have tests of its own; the registry check refuses what a gate must have, and a "
-     "directory of tests in which no test ran is refused by judge_tests ('no test ran')"),
+    ("gates/run run_gate_tests: a gate with no tests directory is passed over, with a line that says so",
+     "not a refusal: a gate need not have tests of its own; the registry check refuses what a gate must have, a "
+     "directory of tests in which no test ran is refused by judge_tests ('no test ran'), and (OC4) one removed after "
+     "the registry check is refused by the gate's hash, taken again just before its tests (still_registered)"),
     ("env/run unpack: filter=\"data\" in tar.extract",
      "a second guard behind the explicit check of each member just above it, which is listed three times by hand; "
      "while that check stands, nothing reaches the filter that it would refuse, so its removal cannot be seen"),
