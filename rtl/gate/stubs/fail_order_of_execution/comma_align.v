@@ -1,6 +1,9 @@
-// Failing stub (round 6): the passing aligner whose combinational block reads found before it writes it (found = found & 1'b0: the value is 0 either way). Icarus holds the old value for the read, the synthesis has none. N1 refuses the read.
-// The lead's passing stub of parcel D's gate: the comma aligner. Word width W is a multiple of 10.
-// It locks on the first seven-bit comma (0011111 or 1100000, first bit first) and then never moves until reset.
+// Failing stub (round 7, GD7, from the verifier WD4's finding 2): the passing aligner, whose dout before lock is a bit
+// jn read, in one branch of an if, before that branch writes the variable it comes from (jh). Read in the order of the
+// text jh is written first, so round 6's rule 9 saw nothing; executed, the else branch reads jh before it writes it, so
+// Icarus gives the bit 0 of the word before, and the netlist Yosys writes the bit 0 of this word (it has no state).
+// dout before lock is not judged by the alignment checks, so the source passes them; L3 compares every output and
+// fails it.
 module comma_align #(parameter W = 10) (
     input              clk,
     input              rst,
@@ -18,9 +21,18 @@ module comma_align #(parameter W = 10) (
     reg [3:0]   o_eff;
     reg         lock_eff;
     integer p;
+    reg jn, jh;
+    always @* begin
+        jn = 1'b0;
+        if (locked) jh = din[0];
+        else begin
+            jn = jh;
+            jh = din[0];
+        end
+    end
 
     always @(vec or primed or locked or o) begin
-        found = found & 1'b0;
+        found = 1'b0;
         fo = 4'd0;
         for (p = W - 1; p >= 0; p = p - 1) begin
             seg = vec[p +: 7];
@@ -45,7 +57,7 @@ module comma_align #(parameter W = 10) (
                 o <= fo;
             end
             aligned <= lock_eff;
-            dout <= lock_eff ? (vec >> o_eff) : {W{1'b0}};
+            dout <= lock_eff ? (vec >> o_eff) : {W{jn}};
         end
     end
 endmodule

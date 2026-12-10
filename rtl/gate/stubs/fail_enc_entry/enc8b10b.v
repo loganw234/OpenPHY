@@ -1,6 +1,7 @@
 // The lead's failing stub: the passing encoder with ONE wrong entry in its table: row 71 (D7.2), the RD- word, one bit
-// flipped, after the table is read. Everything else is the passing stub's. Run from the root of the tree.
-// A lookup is built from the table at time zero, so a simulation does not search 268 rows for every word.
+// flipped, after the table is read (round 7: in the code word, below). Everything else is the passing stub's. Run from the root of the tree.
+// Round 7 (GD7): the passing stub's lookup is replaced by its round-7 form (stubs/pass/), which Yosys can make
+// into logic, so that L3 judges the stub; the one thing wrong is as before.
 module enc8b10b (
     input  [7:0] data,
     input        k,
@@ -10,23 +11,21 @@ module enc8b10b (
     output       k_err
 );
     reg [29:0] tbl [0:267];
-    reg [10:0] lut [0:1023];
-    reg [29:0] row;
-    reg [9:0]  w;
-    reg [9:0]  c;
-    integer i, j, r;
+    initial $readmemb("third_party/8b10b/8b10b_a.mem", tbl);
 
-    initial begin
-        $readmemb("third_party/8b10b/8b10b_a.mem", tbl);
-        tbl[71] = tbl[71] ^ (30'b1 << 15);
-        for (i = 0; i < 1024; i = i + 1) lut[i] = 11'b0;
-        for (i = 0; i < 268; i = i + 1) begin
-            row = tbl[i];
-            for (r = 0; r < 2; r = r + 1) begin
-                w = r ? row[10:1] : row[20:11];
-                for (j = 0; j < 10; j = j + 1) c[j] = w[9 - j];
-                lut[{r[0], row[29], row[28:21]}] = {1'b1, c};
-            end
+    reg [29:0] row;
+    reg        found;
+    integer    i;
+    always @* begin
+        row = tbl[{1'b0, data}];
+        found = ~k;
+        if (k) begin
+            row = 30'b0;
+            for (i = 256; i < 268; i = i + 1)
+                if (tbl[i][28:21] == data) begin
+                    row = tbl[i];
+                    found = 1'b1;
+                end
         end
     end
 
@@ -38,8 +37,11 @@ module enc8b10b (
         end
     endfunction
 
-    wire [10:0] e = lut[{rd, k, data}];
-    assign code = e[9:0];
-    assign k_err = k & ~e[10];
+    wire [9:0] w = rd ? row[10:1] : row[20:11];
+    wire [9:0] good = {w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9]};
+    // the one wrong entry: D7.2 (byte 71) at RD-, bit 5 of the code word flipped (bit 15 of its table row)
+    wire flip = ~rd & ~k & (data == 8'd71);
+    assign code = good ^ {4'b0000, flip, 5'b00000};
+    assign k_err = k & ~found;
     assign rd_next = rd ^ (ones10(code) != 5);
 endmodule

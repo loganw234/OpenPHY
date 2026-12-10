@@ -1,0 +1,39 @@
+tools: Icarus Verilog version 14.0 (devel) (s20260301-1280-g587c033 | Yosys 0.71 (git sha1 b4c586fd3, Release,
+expression                                       | Icarus -g2001    | Icarus strict    | Yosys netlist    | agrees with Yosys
+'h1_0000_0000                                    | 0000000100000000 | 0000000000000000 | 0000000100000000 | plain
+'h0_FFFF_FFFF                                    | 00000000ffffffff | 00000000ffffffff | 00000000ffffffff | plain and strict
+'h0_0000_0001 << 32                              | 0000000100000000 | 0000000100000000 | 0000000100000000 | plain and strict
+'b1_0000_0000_0000_0000_0000_0000_0000_0000      | 0000000100000000 | 0000000000000000 | ffffffff00000000 | neither
+'d4294967296                                     | 0000000100000000 | 0000000000000000 | ffffffff00000000 | neither
+4294967296                                       | 0000000100000000 | 0000000000000000 | 0000000100000000 | plain
+'h7FFF_FFFF                                      | 000000007fffffff | 000000007fffffff | 000000007fffffff | plain and strict
+'hFFFF_FFFF                                      | 00000000ffffffff | 00000000ffffffff | ffffffffffffffff | neither
+'hFFFF_FFFF + 1                                  | 0000000100000000 | 0000000100000000 | 0000000000000000 | neither
+2147483647 + 1                                   | 0000000080000000 | 0000000080000000 | 0000000080000000 | plain and strict
+'h7FFF_FFFF + 'h7FFF_FFFF                        | 00000000fffffffe | 00000000fffffffe | 00000000fffffffe | plain and strict
+'h7FFF_FFFF << 1                                 | 00000000fffffffe | 00000000fffffffe | 00000000fffffffe | plain and strict
+1 << 40                                          | 0000010000000000 | 0000010000000000 | 0000010000000000 | plain and strict
+'h1_0000_0000 >> 1                               | 0000000080000000 | 0000000000000000 | 0000000080000000 | plain
+-1                                               | ffffffffffffffff | ffffffffffffffff | ffffffffffffffff | plain and strict
+-'d1 >>> 1                                       | 7fffffffffffffff | 7fffffffffffffff | 7fffffffffffffff | plain and strict
+8'd200 + 8'd100                                  | 000000000000012c | 000000000000012c | 000000000000012c | plain and strict
+(8'd200 + 8'd100) >> 1                           | 0000000000000096 | 0000000000000096 | 0000000000000096 | plain and strict
+4'sb1000                                         | fffffffffffffff8 | fffffffffffffff8 | fffffffffffffff8 | plain and strict
+4'sb1000 + 4'b0001                               | 0000000000000009 | 0000000000000009 | 0000000000000009 | plain and strict
+{4'hA, 4'h5} + 0                                 | 00000000000000a5 | 00000000000000a5 | 00000000000000a5 | plain and strict
+1 ? 'h1_0000_0000 : 8'h0                         | 0000000100000000 | 0000000000000000 | 0000000100000000 | plain
+1 ? 'hFFFF_FFFF + 1 : 0                          | 0000000100000000 | 0000000100000000 | 0000000000000000 | neither
+0 ? 1 : 'h1_0000_0000 + 1                        | 0000000100000001 | 0000000000000001 | 0000000100000001 | plain
+('h1_0000_0000 == 0) ?                           | 0000000000000000 | 0000000000000001 | 0000000000000000 | plain
+((2147483647 + 1) > 0) ?                         | 0000000000000001 | 0000000000000000 | 0000000000000000 | strict
+((2147483647 + 1) < 0) ?                         | 0000000000000000 | 0000000000000001 | 0000000000000001 | strict
+('hFFFF_FFFF + 1 == 0) ?                         | 0000000000000000 | 0000000000000001 | 0000000000000001 | strict
+(-1 > 4'd3) ?                                    | 0000000000000001 | 0000000000000001 | 0000000000000001 | plain and strict
+(('h0_0000_0001 << 32) != 0) ?                   | 0000000000000001 | 0000000000000000 | 0000000000000001 | plain
+((1 << 32) != 0) ?                               | 0000000000000000 | 0000000000000000 | 0000000000000000 | plain and strict
+((8'd200 + 8'd100) > 8'd255) ?                   | 0000000000000000 | 0000000000000000 | 0000000000000000 | plain and strict
+('h7FFF_FFFF + 1 > 0) ?                          | 0000000000000001 | 0000000000000001 | 0000000000000001 | plain and strict
+((32'sd1 << 31) < 0) ?                           | 0000000000000001 | 0000000000000001 | 0000000000000001 | plain and strict
+('d4294967296 > 'hFFFF_FFFF) ?                   | 0000000000000001 | 0000000000000000 | 0000000000000000 | strict
+(4294967296 == 0) ?                              | 0000000000000000 | 0000000000000001 | 0000000000000000 | plain
+of 36 cases: plain -g2001 agrees with the netlist in 27, -gstrict-expr-width in 23
