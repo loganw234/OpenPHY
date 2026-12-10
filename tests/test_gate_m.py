@@ -195,6 +195,18 @@ class CheckTwo(unittest.TestCase):
         got, text = self.marks(start_ui=5.0, start_share=0.6)
         self.assertEqual((got[900], got[1000], got[-1000]), ("FAIL", "FAIL", "FAIL"), text)
 
+    def test_lock_is_lost_only_past_the_authoritys_lost_line(self):
+        """(Added 2026-12-10, GM5, after the verifier WM4: nothing held 0.5 UI, so a gate that read loss of lock at
+        the held line, 0.25 UI, passed every test.) At 3000 ppm the made-up loop's worst error is some thousands of UI;
+        with the lost line put just above it the line fails, and just below it passes."""
+        got, text = self.marks()
+        worst = float(re.search(r"offset \+3000 ppm: .*worst error ([0-9.]+) UI", text).group(1))
+        for scale, want in ((1.001, "FAIL"), (0.999, "PASS")):
+            auth = copy.deepcopy(self.auth)
+            auth["gate_choices"]["lost_if_worst_error_over_ui"] = scale * worst
+            got, text = self.marks(auth=auth)
+            self.assertEqual(got[3000], want, (scale, text))
+
     def test_a_steady_error_of_the_wrong_sign_fails(self):
         got, text = self.marks(steady_scale=-1.0)
         self.assertEqual((got[1000], got[-1000]), ("FAIL", "FAIL"), text)
@@ -285,7 +297,7 @@ class PaperChecks(unittest.TestCase):
     def test_1c_passes_only_when_the_doubled_latency_misses_a_line(self):
         db, pc = self.lines["transfer_peaking_within_db"], self.lines["transfer_bandwidth_within_percent"] / 100.0
         for db_off, bw_scale, want in ((0.5 * db, 1 + 0.5 * pc, "FAIL"), (1.2 * db, 1.0, "PASS"), (0.0, 1 - 1.2 * pc, "PASS"),
-                                       (0.0, float("nan"), "PASS")):
+                                       (0.0, float("nan"), "FAIL")):        # (a bandwidth not found is not a miss: GM5, after WM4)
             self.transfer_gives(db_off, bw_scale)
             got, text = self.marks(self.check.check_1c, "1c")
             self.assertEqual(got, [want], "%r %r\n%s" % (db_off, bw_scale, text))
@@ -349,6 +361,21 @@ class PaperChecks(unittest.TestCase):
         got, text = self.marks(self.check.check_1b, "1b")
         self.assertIn("NO PASS", got, text)
         self.assertIn("so this point carries no pass", text)
+
+    def test_1a_1b_and_1c_fail_a_figure_they_cannot_read(self):
+        """(Added 2026-12-10, GM5.) A peaking or a bandwidth of inf, or a peaking of nan, and a tolerance of inf or
+        nan, is failed by name and never passed; a bandwidth of nan is also how no crossing found is given."""
+        for pk, bw in ((float("inf"), 1e6), (float("nan"), 1e6), (2.0, float("inf")), (2.0, float("nan")), (float("-inf"), float("nan"))):
+            self.check.transfer = lambda model, cfg, ui_s, seed, ch, pk=pk, bw=bw: (pk, bw)
+            for fn, name, n in ((self.check.check_1a, "1a", 3), (self.check.check_1c, "1c", 1)):
+                got, text = self.marks(fn, name)
+                self.assertEqual(got, ["FAIL"] * n, (pk, bw, text))
+                self.assertIn("the gate could not read", text)
+        for value in (float("inf"), float("nan")):
+            self.tolerance_gives(value=value)
+            got, text = self.marks(self.check.check_1b, "1b")
+            self.assertEqual(set(got), {"FAIL"}, text)
+            self.assertIn("could not read the tolerance", text)
 
     # --- added 2026-12-10 (GM3): each a break of check.py that the tests above let through
 
@@ -1029,11 +1056,38 @@ class OwnChecks(unittest.TestCase):
         self.assertEqual(self.auth["gate_choices"]["step_limit_slack_steps"], 1e-6)
         self.assertEqual(set(self.step_3b(limit + 2e-7, "off")[0]), {"PASS"})
         self.assertIn("FAIL", self.step_3b(limit + 1e-3, "off")[0])
+        # (added 2026-12-10, GM5, after the verifier WM4: the boundary itself, just under and just over it)
+        self.assertEqual(set(self.step_3b(limit + 0.99e-6, "off")[0]), {"PASS"})
+        self.assertIn("FAIL", self.step_3b(limit + 1.01e-6, "off")[0])
 
-    def test_3b_holds_no_step_limit_where_the_setting_gives_none(self):
+    def test_3b_refuses_a_setting_whose_step_limit_is_null(self):
+        # (until 2026-12-10 a null limit was read as "no line"; the lead's decision after WM4: it is refused)
         got, text = self.step_3b(2.5, "off", setting=dict(self.setting, max_steps_per_update=None))
-        self.assertEqual(set(got), {"PASS"}, text)
-        self.assertIn("max_steps_per_update is null), so none is held", text)
+        self.assertEqual(got, ["FAIL"], text)
+        self.assertIn("the setting's 'max_steps_per_update' is null; it must be a whole number of steps, at least 1", text)
+
+    def test_the_setting_must_hold_every_key_the_gate_and_the_call_read_each_of_its_kind(self):
+        keys = ["word_ui", "update_ui", "latency_words", "dpc_steps_per_ui", "phase_gain", "freq_gain", "freq_limit_steps_per_word",
+                "max_steps_per_update", "detector", "decimation"]
+        self.assertEqual(sorted(self.check.SETTING_KEYS), sorted(keys))
+        for key in keys:
+            s = dict(self.setting)
+            del s[key]
+            try:
+                refused = self.check.check_setting(s, self.targets, self.widths)
+            except KeyError as e:          # (GM5: a key left out must be refused by name, not stop the check with an error)
+                self.fail("check_setting stopped on the missing key %s instead of refusing it" % e)
+            self.assertEqual(refused, ["the setting has no '%s'" % key])
+            got, text = self.marks(self.check.check_3b, "3b", Reported(lambda cfg, x: 0.0), self.auth, self.lines, self.targets, s, self.widths)
+            self.assertEqual(got, ["FAIL"], text)
+        wrong = {"word_ui": 20.5, "update_ui": 0, "latency_words": -1, "dpc_steps_per_ui": "64", "phase_gain": float("inf"), "freq_gain": 0,
+                 "freq_limit_steps_per_word": -1, "detector": "bang-bang", "decimation": {"kind": "vote"}}
+        for key, value in list(wrong.items()) + [("max_steps_per_update", v) for v in (None, 0, 2.0, True, "2")]:
+            refused = self.check.check_setting(dict(self.setting, **{key: value}), self.targets, self.widths)
+            self.assertTrue(any(r.startswith("the setting's '%s' is " % key) for r in refused), (key, value, refused))
+        for key, value in (("update_ui", None), ("freq_limit_steps_per_word", None), ("decimation", {"kind": "vote", "group_ui": 4}),
+                           ("decimation", {"kind": "gain", "gain": 0.5})):
+            self.assertEqual(self.check.check_setting(dict(self.setting, **{key: value}), self.targets, self.widths), [], (key, value))
 
     def test_steps_moved_reads_any_span_of_one_update_wherever_the_updates_fall(self):
         S = 64.0
@@ -1121,6 +1175,20 @@ class OwnChecks(unittest.TestCase):
         self.assertEqual(self.check.steps_moved(half[:4], 4, S), 0.0)         # no whole span
         self.assertEqual(self.check.steps_moved(half[:5], 4, S), 2.0)
 
+    def test_steps_moved_reads_the_first_and_the_last_update_of_a_trace(self):
+        """(Added 2026-12-10, GM5, after the verifier WM4.) Moves of 1.5 steps at both ends of the first update of a
+        trace, and then of its last: only the first span, or only the last, holds both (3 steps); every other span
+        holds one move at most (1.5)."""
+        S = 64.0
+        first = np.zeros(40)
+        first[1:] += 1.5 / S
+        first[4:] += 1.5 / S                          # moves d[0] and d[3]: both inside the first span only
+        self.assertEqual(self.check.steps_moved(first, 4, S), 3.0)
+        last = np.zeros(40)
+        last[36:] += 1.5 / S
+        last[39:] += 1.5 / S                          # moves d[35] and d[38]: both inside the last span only
+        self.assertEqual(self.check.steps_moved(last, 4, S), 3.0)
+
     def test_the_step_line_gives_the_arithmetic_the_authoritys_slack_and_no_more(self):
         auth = copy.deepcopy(self.auth)
         slack = auth["gate_choices"]["step_limit_slack_steps"]
@@ -1181,6 +1249,32 @@ class OwnChecks(unittest.TestCase):
         got, text = self.three_c(lambda x: grid(x, 0, 1), still)
         self.assertEqual(got, ["PASS", "PASS", "FAIL"], text)
         self.assertIn("came to at most 3.000000 steps", text)
+
+    def test_2_3a_and_3c_fail_a_figure_they_cannot_read(self):
+        """(Added 2026-12-10, GM5.) A recovered phase that is not finite (these made-up models are not held to the
+        contract, as a model run by the gate is) gives figures that are not finite: each line fails by name."""
+        class Inf(object):
+            def run(inner, config, x, seed):
+                return np.full(x.size, np.inf), np.zeros(x.size)
+        keep = np.seterr(all="ignore")          # (the warnings are heard_in's matter, tested in NothingPastTheOnePrinter)
+        self.addCleanup(np.seterr, **keep)
+        got, text = self.marks(self.check.check_2, "2", Inf(), self.auth, self.lines)
+        self.assertEqual(got, ["FAIL"] * len(self.auth["gate_choices"]["offsets_ppm"]), text)
+        self.assertEqual(text.count("the gate could not read the recovered slope"), len(got), text)
+        got, text = self.marks(self.check.check_3a, "3a", Reported(lambda cfg, x: np.inf), self.auth, self.lines)
+        self.assertTrue(got and set(got) == {"FAIL"}, text)
+        self.assertEqual(text.count("could not read the settled error"), len(got), text)
+        got, text = self.three_c(lambda x: np.full(x.size, np.inf), lambda x: np.full(x.size, np.inf))
+        self.assertEqual(got, ["FAIL", "FAIL", "FAIL"], text)
+        self.assertEqual(text.count("could not read the worst error"), 2, text)
+        self.assertIn("came to at most nan steps", text)
+
+    def test_3b_fails_a_figure_it_cannot_read(self):
+        got, text = self.on_grid_3b(lambda k: np.where(k == 500000, np.nan, 0.0))
+        self.assertNotIn("PASS    3b  the code's step limit", text)
+        self.assertIn("came to at most nan steps", text)
+        self.assertIn("FAIL    3b  the gate could not read the error (not a finite number) in 18 runs", text)          # two seeds, three levels, three stimuli
+        self.assertEqual([l for l in text.splitlines() if l.startswith("report") and "nan" in l and "PASS" in l], [])
 
     def test_3a_and_3c_count_from_the_share_the_authority_names(self):
         """(Added 2026-12-10, GM4.) With the share at a half, no test could tell the authority's share from a half
@@ -1699,6 +1793,47 @@ class NothingPastTheOnePrinter(unittest.TestCase):
                 self.assertFalse(any(l.startswith(("PASS", "FAIL", "GATE M:")) for l in out.splitlines()), out)
         finally:
             shutil.rmtree(where, ignore_errors=True)
+
+    def heard(self, fn):
+        import warnings
+        out, err = io.StringIO(), io.StringIO()
+        keep = sys.stdout, sys.stderr
+        sys.stdout, sys.stderr = out, err
+        self.check.LINES[:] = []
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("always")
+                self.check.heard_in("2", fn)
+        finally:
+            sys.stdout, sys.stderr = keep
+        return out.getvalue(), err.getvalue()
+
+    def test_a_division_by_zero_an_overflow_and_an_invalid_value_are_each_heard(self):
+        """(Added 2026-12-10, GM5, after the verifier WM4: no test held overflow or invalid.) Each kind, alone."""
+        for fn, words in ((lambda: np.array([1.0]) / np.array([0.0]), "divide by zero encountered in divide"),
+                          (lambda: np.array([1e308]) * np.array([10.0]), "overflow encountered in multiply"),
+                          (lambda: np.array([0.0]) / np.array([0.0]), "invalid value encountered in divide"),
+                          (lambda: np.log(np.array([-1.0])), "invalid value encountered in log")):
+            out, err = self.heard(fn)
+            self.assertEqual(err, "", words)
+            self.assertIn("FAIL    2   the gate's arithmetic on what the model returned raised a RuntimeWarning, '%s' (1 time)" % words, out)
+
+    def test_an_overflow_in_a_complex_dot_product_raises_no_warning_and_is_failed_by_the_finite_test(self):
+        auth = copy.deepcopy(self.auth)
+        auth["gate_choices"]["transfer"].update(ui_a_run=60000, settle_ui=10000)
+        code, stop, out, err = self.judged(lambda x: x * 1e307, ["1a", "1c"], auth)
+        self.assertEqual(err, "")
+        lines = out.splitlines()
+        self.assertFalse([l for l in lines if l.startswith("PASS")], out)
+        self.assertEqual(len([l for l in lines if l.startswith("FAIL    1a  frug=") and "could not read the peaking" in l]), 3, out)
+        self.assertEqual(len([l for l in lines if l.startswith("FAIL    1c  control, frug=") and "could not read the peaking" in l]), 1, out)
+
+    def test_1c_does_not_count_a_model_of_zeros_as_a_miss(self):
+        auth = copy.deepcopy(self.auth)
+        auth["gate_choices"]["transfer"].update(ui_a_run=60000, settle_ui=10000)
+        code, stop, out, err = self.judged(lambda x: np.zeros(x.size), ["1c"], auth)
+        self.assertNotIn("PASS    1c", out)
+        self.assertIn("could not read the peaking", out)
 
     def test_a_warning_outside_a_check_goes_through_say(self):
         import warnings

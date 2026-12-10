@@ -127,13 +127,21 @@ BREAKS = [
      '''latency_words=own["latency_times"] * loop["config"]["latency_words"])''', '''latency_words=loop["config"]["latency_words"])'''),
     ("1c: the middle setting written in",
      '''    st = setting_named(auth, own["setting"])''', '''    st = loop["settings"][1]'''),
-    ("1c: no crossing taken for a miss",
-     ''' or math.isnan(bw)
-    times''', '''
-    times'''),
-    ("1c: bandwidth's miss not counted",
-     '''    missed = abs(d_db) > lines["transfer_peaking_within_db"] or abs(d_bw) > lines["transfer_bandwidth_within_percent"] or''',
-     '''    missed = abs(d_db) > lines["transfer_peaking_within_db"] or'''),
+    # (GM5: as first written, this break only added "or math.isnan(bw)", which unread() makes unreachable, and no
+    # test could catch it; the run of 2026-12-10 10:20 said NOT CAUGHT. It now makes 1c as it was before GM5 whole:
+    # the bandwidth not tested for being finite, and a bandwidth that is not a number taken for a miss.)
+    ("1c: no crossing taken for a miss (as before GM5)",
+     '''[("the peaking", pk), ("the bandwidth", bw)]):
+        return
+    d_db = pk - st["peaking_db"]
+    d_bw = 100.0 * (bw / 1e6 / st["bandwidth_mhz"] - 1.0)
+    missed = abs(d_db) > lines["transfer_peaking_within_db"] or abs(d_bw) > lines["transfer_bandwidth_within_percent"]
+''', '''[("the peaking", pk)]):
+        return
+    d_db = pk - st["peaking_db"]
+    d_bw = 100.0 * (bw / 1e6 / st["bandwidth_mhz"] - 1.0)
+    missed = abs(d_db) > lines["transfer_peaking_within_db"] or abs(d_bw) > lines["transfer_bandwidth_within_percent"] or math.isnan(bw)
+'''),
     # --- 1b
     ("1b: Gaussian at twice the jitter (VD)",
      '''    sigma, dens = config["random_jitter_ui_rms"], config["transition_density"]''',
@@ -236,13 +244,13 @@ BREAKS = [
     ("3b: control held on any seed",
      '''        say(mark(all(flags)), "3b", "control, %s''', '''        say(mark(any(flags)), "3b", "control, %s'''),
     ("3b: repeating error not held",
-     '''            flags = [o["systematic"] <= line_sys and o["worst"] <= line_worst for o in ons]''', '''            flags = [o["worst"] <= line_worst for o in ons]'''),
+     '''            flags = [o["systematic"] <= line_sys and o["worst"] <= line_worst and readable(o) for o in ons]''', '''            flags = [o["worst"] <= line_worst and readable(o) for o in ons]'''),
     ("3b: worst-error line doubled",
      '''    line_worst = 0.5 * (step''', '''    line_worst = 1.0 * (step'''),
     ("3b: spread-off line with two rotator steps",
      '''    line_off = step + lines["loop_dither_ui_pp"]''', '''    line_off = 2 * step + lines["loop_dither_ui_pp"]'''),
     ("3b: control not held",
-     '''            flags = [f["worst"] < o["worst"] for o, f in zip(ons, offs)]''', '''            flags = [True for o, f in zip(ons, offs)]'''),
+     '''            flags = [f["worst"] < o["worst"] and readable(o) and readable(f) for o, f in zip(ons, offs)]''', '''            flags = [True for o, f in zip(ons, offs)]'''),
     ("3b: the budget's level only reported",
      '''        (assumed, "incoming jitter and the receiver's own, %.4f UI rms" % assumed, True),''',
      '''        (assumed, "incoming jitter and the receiver's own, %.4f UI rms" % assumed, False),'''),
@@ -285,7 +293,8 @@ BREAKS = [
     ("3b: a linear detector taken",
      '''    if setting["detector"].get("kind") != "bang-bang":''', '''    if False:'''),
     ("3b: a setting with no phase gain taken",
-     '''"latency_words", "dpc_steps_per_ui", "phase_gain", "freq_gain", "detector", "decimation"):''', '''"latency_words", "dpc_steps_per_ui", "freq_gain", "detector", "decimation"):'''),
+     '''    "phase_gain": ("a number above 0", lambda v: number(v)),
+''', ''''''),
     # --- the step limit (3b and 3c)
     ("step limit: not held",
      '''    good = moved <= limit + slack''', '''    good = True'''),
@@ -318,13 +327,13 @@ BREAKS = [
     ("step limit: the slack written in",
      '''    slack = auth["gate_choices"]["step_limit_slack_steps"]''', '''    slack = 1e-6'''),
     ("step limit: 3b's spread-off runs not read",
-     '''            moved, runs = max(moved, steps_moved(y0, upd, steps)), runs + 1''', '''            runs = runs + 1'''),
+     '''            moved, runs = float(np.maximum(moved, steps_moved(y0, upd, steps))), runs + 1''', '''            runs = runs + 1'''),
     ("step limit: 3b's spread-on runs not read",
-     '''                moved, runs = max(moved, steps_moved(y, upd, steps)), runs + 1''', '''                runs = runs + 1'''),
-    ("step limit: 3b's limit taken as null",
-     '''    limit = setting.get("max_steps_per_update")''', '''    limit = None'''),
+     '''                moved, runs = float(np.maximum(moved, steps_moved(y, upd, steps))), runs + 1''', '''                runs = runs + 1'''),
+    ("step limit: 3b's limit taken as twice the setting's",
+     '''step_line(moved, setting["max_steps_per_update"], upd''', '''step_line(moved, 2 * setting["max_steps_per_update"], upd'''),
     ("step limit: 3c's runs not read",
-     '''        moved = max(moved, steps_moved(y, cfg["update_ui"], cfg["dpc_steps_per_ui"]))''', '''        pass'''),
+     '''        moved = float(np.maximum(moved, steps_moved(y, cfg["update_ui"], cfg["dpc_steps_per_ui"])))''', '''        pass'''),
     ("step limit: 3c's one step taken as two",
      '''"max_steps_per_update": 1,''', '''"max_steps_per_update": 2,'''),
     # --- 3c
@@ -394,6 +403,62 @@ BREAKS = [
      '''    if not ''' '''chosen:''', '''    if False:''', HARNESS),
     ("harness: a break not applied counted a success (WM3)",
      '''0 if caught_n == applied ''' '''== len(chosen) else 1''', '''0 if caught_n == applied else 1''', HARNESS),
+    # --- WM4's six (2026-12-10), with the texts of this tree
+    ("WM4: overflow not heard",
+     '''over="warn", invalid="warn"''', '''over="ignore", invalid="warn"'''),
+    ("WM4: the last span of a trace not read",
+     '''    m = d.size - upd + 1                     # the spans of upd moves''', '''    m = d.size - upd                         # the spans of upd moves'''),
+    ("WM4: the first spans of a trace not read",
+     '''    return float(span.max()) * steps_per_ui''', '''    return float(span[upd:].max()) * steps_per_ui'''),
+    ("WM4: 3b's step limit over a word and not an update",
+     '''    upd = int(setting.get("update_ui") or setting["word_ui"])''', '''    upd = int(setting["word_ui"])'''),
+    ("WM4: 1c's bandwidth miss not counted",
+     '''missed = abs(d_db) > lines["transfer_peaking_within_db"] or abs(d_bw) > lines["transfer_bandwidth_within_percent"]''',
+     '''missed = abs(d_db) > lines["transfer_peaking_within_db"]'''),
+    ("WM4: 2's lost lock read at the held line",
+     '''good = (worst > lost_over and''', '''good = (worst > held_under and'''),
+    # --- GM5 (2026-12-10): warnings, figures not finite, the setting's keys
+    ("GM5: a division by zero not heard",
+     '''divide="warn", over="warn"''', '''divide="ignore", over="warn"'''),
+    ("GM5: an invalid value not heard",
+     '''invalid="warn", under="ignore"''', '''invalid="ignore", under="ignore"'''),
+    ("GM5: an infinity read as finite",
+     '''    bad = [n for n, v in figures if not np.all(np.isfinite(v))]''', '''    bad = [n for n, v in figures if np.any(np.isnan(v))]'''),
+    ("GM5: 1a's figures not tested",
+     '''        if unread("1a",''', '''        if False and unread("1a",'''),
+    ("GM5: 1b's figure not tested",
+     '''            if unread("1b",''', '''            if False and unread("1b",'''),
+    ("GM5: 1c's figures not tested",
+     '''    if unread("1c",''', '''    if False and unread("1c",'''),
+    ("GM5: 2's figures not tested",
+     '''        if unread("2",''', '''        if False and unread("2",'''),
+    ("GM5: 3a's figure not tested",
+     '''        if unread("3a",''', '''        if False and unread("3a",'''),
+    ("GM5: 3c's figure not tested",
+     '''        if unread("3c",''', '''        if False and unread("3c",'''),
+    ("GM5: 3b's figures not tested",
+     '''    return all(math.isfinite(v) for v in figures.values())''', '''    return True'''),
+    ("GM5: 3b's unread runs not told",
+     '''    if unreadable:''', '''    if False:'''),
+    ("GM5: Python's max, which drops a not-a-number, for the step sum",
+     '''        moved = float(np.maximum(moved, steps_moved(y, cfg["update_ui"], cfg["dpc_steps_per_ui"])))''',
+     '''        moved = max(moved, steps_moved(y, cfg["update_ui"], cfg["dpc_steps_per_ui"]))'''),
+    ("GM5: a key left out not refused",
+     '''    for key in SETTING_KEYS:
+        if key not in setting:''', '''    for key in ():
+        if key not in setting:'''),
+    ("GM5: a null step limit taken",
+     '''("a whole number of steps, at least 1", lambda v: whole(v)),''', '''("a whole number of steps, at least 1", lambda v: v is None or whole(v)),'''),
+    ("GM5: true taken for a whole number",
+     '''    return isinstance(v, int) and not isinstance(v, bool) and v >= least''', '''    return isinstance(v, int) and v >= least'''),
+    ("GM5: an infinite gain taken",
+     '''    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and''',
+     '''    return isinstance(v, (int, float)) and not isinstance(v, bool) and'''),
+    ("GM5: a vote of no group taken",
+     '''        return whole(v.get("group_ui"))''', '''        return True'''),
+    ("GM5: the frequency limit not required",
+     '''    "freq_limit_steps_per_word": ("null or a number above 0", lambda v: v is None or number(v)),
+''', ''''''),
 ]
 
 COPIED = (os.path.join("model", "gate"), "spec")
