@@ -337,7 +337,10 @@ the rotator and the dividers are one hard cell, made per kit, and the plan's har
 - *PCI Express on a common clock*, with or without spread: both ends share the reference, and the receiver's
   loop sees only what the two paths leave of the spread. [J: PV2-2, PV2R-3]
 - *PCI Express on separate references:* up to 600 ppm between the ends; where each end spreads on its own
-  by up to 0.3 percent, up to 0.3 percent more between them. [R: PV2P-5]
+  by up to 0.3 percent, up to 0.3 percent more between them. [R: PV2P-5] *[The lead's note, 2026-12-10:
+  VRP reports that Revision 6.0 splits separate references into SRNS, with no spread, at 600 ppm, and SRIS,
+  with each end spreading on its own, at 5600 ppm (VRP-report, line 168). No report sets that beside this
+  sentence's figures; the sentence is left as it was approved. (Section 12: A9.)]*
 - *USB:* by the compliance log, the transmitter must spread, and the receiver must follow a far end that
   spreads on its own.
 - *SATA:* 5000 ppm at 30 to 33 kHz was read once [F 2.4]. Whether a SATA transmitter must spread was not
@@ -353,7 +356,9 @@ limit. That is a requirement on round 2.
 that following the far end's spread is not the binding case. *[The lead's note, 2026-12-10: the USB 3.2
 specification (Revision 1.1) has since been read by one agent and checked by a second. Neither report compares
 its spread figures with the compliance log, and the targets file's spread stimulus still rests on the log
-alone. So this test has not been made; it is owed. (Section 12: A9.)]*
+alone. So this test has not been made; it is owed. RU puts the spread's figures under Tables 6-17 and 6-18
+and calls Table 6-16 an informative jitter budget (RU-report, lines 17, 146 and 180 to 186); the sentence's
+"Table 6-16" is left as it was approved. (Section 12: A9.)]*
 
 **D11. [O for the direction; J for the choices]** The owner named digital PLLs as a direction to investigate.
 The plan investigates and does not presume the answer. Four candidates for the loop around the oscillator:
@@ -945,7 +950,7 @@ and `limits_of_this_budget`). Where this section and that file differ, the file 
 error. This section names the file's keys so that a reader can find each one. Its words are a guide to the
 file, not a copy of it.
 
-A test, `tests/test_plan_amendments.py`, holds this plan to the file in six ways, and in no other:
+A test, `tests/test_plan_amendments.py`, holds this plan to the file and to the approved text in seven ways, and in no other:
 1. wherever the plan has the opening words of the owner's two later answers, his words go on exactly and whole,
    and end where his end: what follows them is a line's end, a closing quotation mark or a closing bracket;
 2. every key of `limits_of_this_budget` is named in this section;
@@ -953,16 +958,26 @@ A test, `tests/test_plan_amendments.py`, holds this plan to the file in six ways
    results, a review, a reading or a verifier's check), or call it post-hoc, is named in this section, in a
    sentence or table row that says "after";
 4. every pass-line key whose `rests_on` words are not the plan's row's words alone is named in A7;
-5. every bracketed note in sections 1 to 11 has the form used and ends with a pointer of the form
-   "(Section 12: A7.)", every amendment it points to is a heading here, and no other amendment number stands in
-   the note;
-6. every key this section names in backticks is a key of the file.
+5. in sections 1 to 11, every "*[", every bracket that opens with "[The lead" (in any case or spacing), and
+   every "lead's note" or "lead note" lies within a note of the form used, dated with a real date and ending
+   with a pointer of the form "(Section 12: A7.)"; every amendment a pointer names is a heading here, and no
+   other amendment number stands in the note. A note in another bracketed form that does none of these is
+   not seen;
+6. every key this section names in backticks is a key of the file;
+7. every line of the approved plan, outside the header's first paragraph, is still in the plan word for word
+   once the lead's notes are taken out, held by a hash of each line kept in the test (the approved text itself
+   is not copied into the repository). It does not hold the lines' order, or that nothing was added between
+   them.
 
-The test holds names and exact quotations. It cannot see whether a sentence here is true. It does not hold the
-targets file to `spec/budget.py`: `tests/test_budget.py` does.
+The test holds names, exact quotations and the approved lines. It cannot see whether a sentence here is true,
+or whether a figure in this section or in the targets file is right: a figure changed in the file while its
+`rests_on` words stay the row's words passes every check. It does not hold the targets file to
+`spec/budget.py`: `tests/test_budget.py` does.
 
 No approved sentence has been removed or reworded, except the end of the header's first paragraph, which says
-so itself. A sentence that an amendment replaces or adds to carries a lead's note that points to the
+so itself. Check 7 holds that; before it, the writers of the second and third mends checked it by their own
+script (no approved line missing), and WL2, WL3, WL4 and WL5 each by their own (WL2-report, line 133;
+WL3-report, lines 106 to 112; WL4-report, line 221; WL5-report, line 188). A sentence that an amendment replaces or adds to carries a lead's note that points to the
 amendment. So does each approved sentence that the owner's later answers or the later readings bear on, as
 far as they have been found: A8 and A9 list them. The verifiers WL2, WL3 and WL4 named such sentences
 (WL2-report, lines 32 to 37; WL3-report, lines 55 to 62; WL4-report, lines 61 to 64), and the writers of this
@@ -975,13 +990,16 @@ findings and a table of the limits it listed for itself. By the lead's record, f
 places the lead had altered in its copy and are not in this text. The section was mended a second time on
 WL3's report, and a third verifier (WL4) read that in the same way. Its report has fourteen numbered findings.
 By the lead's record, five of WL4's points came from the lead's alterations and are not in this text. The
-section as it stands is a third mend, on WL4's report. No verifier has read this third mend, or the notes it
-adds or changes in sections 1 to 11.
+section was mended a third time on WL4's report, and a fourth verifier (WL5) read that in the same way. Its
+report has ten numbered findings. By the lead's record, five of WL5's points came from the lead's
+alterations and are not in this text. The section as it stands is a fourth mend, on WL5's report. No
+verifier has read this fourth mend, or the notes it adds or changes in sections 1 to 11.
 
 **What happened after approval.** On 2026-12-10 the owner answered two questions. Both are entered in section
 5, each with the lead's question beside it: the first rate ("Try for 5Gb/s, accepting 2.5 if unable") and the
-sampler's clock ("Hold to 6 if able, settling with 5 if unable"). The lead measured on 2026-12-10 at 10:04, by
-a script over the session's record, that each stands as a whole message of the owner's, word for word. What
+sampler's clock ("Hold to 6 if able, settling with 5 if unable"). The lead's ledger, entry of 10:04:39,
+records a measurement by a script over the session's transcript: each of the two answers stands as a whole
+message of the user's, word for word as section 5 quotes them. No report shows it; it is the lead's. What
 the plan's sentences make of them is in A8; every reading there is the lead's.
 
 He also gave the lead two specifications: USB 3.2 (Revision 1.1) and the PCI Express Base Specification,
@@ -1006,6 +1024,14 @@ with 3 dB, or 5 to 16 MHz with 1 dB, at 5.0 GT/s.
 - So both tables were checked by a second agent. VRP does not name the PLL rows among the cells it checked,
   so what is not shown is only whether those rows were among them.
 - The file's entry carries no standing, and holds the figures as "reported, no line yet".
+- The same block of the file (`protocol_tx_limits.pcie_other_figures`) holds four more of PCI Express's
+  transmit-side figures from Revision 6.0, each "reported, no line yet": the UI tolerance
+  (`ui_tolerance_ppm`), held by no gate of this round since the frequency comes from round 2's loop and the
+  reference clock; the common-clock reference clock's jitter (`reference_clock_common_clock`), a limit on the
+  reference clock and not on a circuit of ours in this round; the lane-to-lane skew
+  (`lane_to_lane_skew_max_ns`), since the first version is one lane; and the AC coupling capacitance
+  (`ac_coupling_nf`), which the output stage must drive and its gate may report. Of that block only the AC
+  common mode (`ac_common_mode_max_mv_pp`) is held as a line (A5).
 
 The approved D14 left open whether these figures bind the transmit PLL or describe filters applied to the
 reference. On RP's reading the lead takes them to bind the transmit PLL. That is the lead's decision, the
@@ -1055,8 +1081,10 @@ recovery whose corner is 5.0 MHz (`spec_corner_mhz`); our receiver's loop, taken
 tone than the specification counts. A tone well below both corners can reach our receiver up to 2.5 times as
 large as the limits count it (`largest_ratio`). A far end whose whole deterministic allowance is a 2 MHz tone
 reaches us at 0.2856 UI (`tone_at_2_mhz_reaches_us_ui`), and the bound tends to 0.375 UI as the tone's
-frequency falls (`tone_bound_as_f_falls_ui`). Not known: the far end's jitter spectrum, so no figure of what a
-real far end sends; our loop's order and real bandwidth. The receiver's own test need not probe 2 to 5 MHz.
+frequency falls (`tone_bound_as_f_falls_ui`). Not known, as the file's entry says: the far end's jitter spectrum, so no figure in UI of what a
+real far end sends; our loop's order and real bandwidth; and the transmitter PLL's and the reference clock's
+share in it. The receiver's own test applies a 33 kHz tone and random jitter whose band may start anywhere
+from 1.5 to 10 MHz (Table 8-10 note 6, as the file has it), so its stimulus need not probe 2 to 5 MHz.
 None of this is in the 0.0461 UI left at 5 Gb/s. At 2.5 Gb/s the corner is 1.5 MHz, below our loop's, and
 nothing is uncounted (`largest_ratio` 1.0). The file's figures are by rate under `by_rate`.
 
@@ -1125,8 +1153,9 @@ for the eye, as the approved row has them; they are not PCI Express cases.
 *Where A5 differs from the words the budget's writer proposed.* Those words listed the swing and the AC
 common mode as reported and left the de-emphasis window out. The targets file holds the swing's window, the
 de-emphasis windows and the AC common mode's maximum among the output stage's lines, by the lead's decisions
-5, 6 and 7 of the budget's third round, and A5 follows the file. The output stage's gate was first drafted
-before these lines (its writer's report: GF3's ledger, lines 195 to 209). Its revision round is running: its
+5, 6 and 7 of the budget's third round, and A5 follows the file. The output stage's gate has a first draft,
+committed and run by its first writer (its report: GF3's ledger, lines 195 to 209); those lines give its
+commit, its runs and its open question, and do not say which of these lines it held. Its revision round is running: its
 writer records the swing, the de-emphasis and the AC common mode as lines in the rewritten gate (GF3's
 ledger, lines 227 and 230 to 233); that round has not reported and no verifier has read it. That the gate holds each
 of them as a line is for its brief and its verifier.
@@ -1231,7 +1260,9 @@ these carries a lead's note. What the reports show is stated; nothing here settl
   made, and O5's "would settle D10" has not been acted on. That comparison is owed. RU also reports an
   engineering change that gives a slope limit to the generation it read (RU-report, line 323); nobody has set
   that beside section 2's sentence that the log does not say whether the slope limit holds at 5 Gb/s.
-- *PCI Express's spread figures in section 2, item 8*, taken from a Texas Instruments note. The Base
+- *PCI Express's spread figures in section 2, item 8*, taken from a Texas Instruments note, and D10's
+  bullet on separate references, whose figures VRP gives from Revision 6.0 as SRNS at 600 ppm and SRIS at
+  5600 ppm (VRP-report, line 168); no report sets them beside D10's. The Base
   Specification's reference clock and its spread were read by RP and checked by VRP (RP-report, line 51;
   VRP-report, lines 161 to 169). No report compares them with the note's figures.
 - *D2's signal-detect windows.* PCI Express's idle-detect window was read in Revision 6.0 (RP-report, line
@@ -1301,6 +1332,19 @@ states are named there too.
   alone.
 - `width_at_1e12`: the stressed eye's width taken at 1e-12 at both rates is assumed (A2).
 
+*Beside the limits, the file's reports with no line.* Three entries say what is reported and not held.
+- `ssc_residual_5g` (its `note`): whether the 75 ps residual at 33 kHz is inside the stressed eye cannot be
+  said (`ssc_residual`). A first-order loop at the lead's 2 MHz leaves 0.00619 UI of it
+  (`first_order_loop_at_2_mhz_leaves_ui_pp`), inside the 0.08 UI pp the tracking allotment holds
+  (`tracking_allotted_ui_pp`); for the second reading of the 5.0 GT/s eye to close, the tracking error would
+  have to stay within 0.0237 UI pp (`tracking_for_reading_ii_to_close_ui_pp`), and gate M's pass lines do not
+  move. Nothing of the 33 kHz tone is counted beyond the residual. The residual taken as a sinusoid and the
+  loop as first order at 2 MHz are assumed.
+- `own_link_report` and `receive_closure_note`: our own transmitter, at the case of the largest pad loss,
+  straight into our own receiver with no channel, is a report with no line (the lead's decision 5 of
+  2026-12-10, as the file names it). The receiver is held only to the protocol's own test stimulus, which stands for a
+  compliant transmitter and channel; the receive closure is not changed by the transmit budget.
+
 The file's limits, inference records and method texts are held whole by the budget's tests (45 texts); its
 other notes, 61 by a verifier's count (WL2-report, line 81), are held by a phrase or by nothing.
 
@@ -1322,8 +1366,9 @@ other notes, 61 by a verifier's count (WL2-report, line 81), are held by a phras
   WL3 also recomputed gate D's figures from the published table (A6).
 - *The approved text.* WL2 and WL3 each compared the plan with the approved text by a script and found every
   approved line outside the header's first paragraph present word for word (WL2-report, line 133; WL3-report,
-  lines 106 to 112), and WL4 the same on the second mend (WL4-report, line 221). This third mend was checked
-  the same way by its writer's script only.
+  lines 106 to 112), WL4 the same on the second mend (WL4-report, line 221) and WL5 on the third (WL5-report,
+  line 188). This fourth mend was checked the same way by its writer's script, and the test's check 7 now
+  holds it.
 - *The PLL figures in A1.* VSB5 compared them with RP's report (VSB5-report, line 182), and WL2 and WL3 with
   the targets file. VRP checked the cells of Tables 8-6 and 8-11 on the document; whether the PLL rows were
   among them is not shown (A1).
@@ -1345,7 +1390,7 @@ other notes, 61 by a verifier's count (WL2-report, line 81), are held by a phras
   report. All four gates are now being revised, in rounds the lead says began on 2026-12-10 between 09:58 and
   10:29, none reported: the lead's word; no report. A3 and A5 cite what the revision ledgers of F1 and F3
   record so far.
-- *The owner's later answers.* The lead measured them against the session's record by a script (see "What
-  happened after approval"). No verifier has.
-- *The notes.* The lead's notes in sections 1 to 11 that this third mend adds or changes, and this section as
+- *The owner's later answers.* The lead's ledger, entry of 10:04:39, records the lead's measurement of them
+  against the session's transcript by a script (see "What happened after approval"). No verifier has.
+- *The notes.* The lead's notes in sections 1 to 11 that this fourth mend adds or changes, and this section as
   it now stands, have been read by no verifier.
