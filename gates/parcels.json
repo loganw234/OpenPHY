@@ -244,8 +244,8 @@
         "calib/"
       ],
       "gate": "calib/gate",
-      "gate_sha256": "4233784b9478ae6432e1baca504a95b3bf943bdf007a235727c6ee28aad5e542",
-      "pass_lines_sha256": "4bea78c8cad59f2bb8d59af3e9932b1379dd2598f6a556e5437cca3371a8c265",
+      "gate_sha256": "f6466500c773f3818099fe5d66be4615cfd8be9a1e9770b8d308617dd29b437d",
+      "pass_lines_sha256": "0a52db799495595c51d12d0cc6c953f0ebf5a55305f32400bb17a30d41085a40",
       "work": "calib/flow.py",
       "in_image": true,
       "command": [
@@ -363,6 +363,38 @@
           ],
           "must": "fail",
           "kept": "calib/gate/controls/fail_mean.txt"
+        },
+        {
+          "name": "failing stub: WX3's flow, every capacitance moved by the perimeter kind's factor alone",
+          "command": [
+            "calib/gate/check.py",
+            "--flow",
+            "calib/gate/stubs/fail_perimeter_flow.py",
+            "--passed",
+            "calib/gate/stubs/pass_passed.json",
+            "--ring",
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
+          ],
+          "must": "fail",
+          "kept": "calib/gate/controls/fail_perimeter.txt"
+        },
+        {
+          "name": "failing stub: each kind's factor applied but the sideoverlap kind left at 1",
+          "command": [
+            "calib/gate/check.py",
+            "--flow",
+            "calib/gate/stubs/fail_sideoverlap_flow.py",
+            "--passed",
+            "calib/gate/stubs/pass_passed.json",
+            "--ring",
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
+          ],
+          "must": "fail",
+          "kept": "calib/gate/controls/fail_sideoverlap.txt"
         },
         {
           "name": "passing stub",

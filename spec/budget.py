@@ -1494,14 +1494,24 @@ def build():
               "field_solve_selfcheck_within_percent": "gate X's: a plate the stack gives by hand and a round wire with an exact "
                                                       "answer, solved before the figure is used (0.66 and 0.03 percent in the gate's kept runs)",
               "doubled_ratio_within_percent": "the plan's control (a copy of the extraction file with its capacitances doubled must "
-                                              "fail), with a factor drawn for each kind of capacitance figure in each run (1.50 to "
-                                              "3.00, any two at least 0.30 apart) in place of 2 [the lead's decisions of 2026-12-10 "
-                                              "after verifiers WX and WX2; the owner's to overrule]: every structure is extracted "
-                                              "again with the copies; the plate per area must move by the overlap kind's factor, "
-                                              "the pair's coupling by the sidewall kind's, and each wire's capacitance by the ratio "
-                                              "the kit's file's own area and perimeter terms give, each within this; the long "
-                                              "wire's resistance must stay within this of unchanged; and on SG13G2 the plate must "
-                                              "then miss (a)"},
+                                              "fail), with a factor drawn for each kind of capacitance figure in each run (five "
+                                              "kinds; 2.25 to 6.00 in whole hundredths, any two in a ratio of at least 5/4) in "
+                                              "place of 2, and for the side structure a second copy with the sideoverlap kind at 1 "
+                                              "[the lead's decisions of 2026-12-10 after verifiers WX, WX2 and WX3; the range and "
+                                              "the ratio are gate X's writer's in place of the lead's 1.50 to 4.00, kept after the "
+                                              "margins of the wrong flows were computed over the draws; the owner's to overrule]: "
+                                              "every structure is extracted again with the copies; the plate per area must move by "
+                                              "the overlap kind's factor, the side's top-to-bottom capacitance in the first copy "
+                                              "over the second by the sideoverlap kind's, the Metal1 square to the substrate per "
+                                              "area by the area kind's, the pair's coupling by the sidewall kind's, and each wire's "
+                                              "capacitance by the ratio the kit's file's own area and perimeter terms give, each "
+                                              "within this; the long wire's resistance must stay within this of unchanged. The "
+                                              "plate is no longer held to miss (a) on the copy: that check could not fail (verifier "
+                                              "WX3) and was taken out. Not held by the wire lines: a flow that moves wires by the "
+                                              "perimeter kind's factor alone meets them at every draw and is caught by the square "
+                                              "and the side (the writer's report). That the two copies' ratio is the sideoverlap "
+                                              "kind's factor rests on the extractor's behaviour at seven probed seeds, not on a "
+                                              "reading of its source"},
         "F1": {
             "schematic_line_ghz": "computed from one chip's ratio of silicon to simulation, read once (FINDINGS 38; see 'margin_d13')",
             "interpolators_per_phase": plan, "phase_spacing_turn_pp": allot, "phase_spacing_ps_pp_at_ghz": allot,
