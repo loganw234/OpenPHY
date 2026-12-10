@@ -174,8 +174,8 @@
         "calib/"
       ],
       "gate": "calib/gate",
-      "gate_sha256": "bfea4f12e58552957b2ecf2b959e29552e49e58f23e7795139a25951ca613d26",
-      "pass_lines_sha256": "c2b9c19adbd38b37e37dc8435efe9958388ae20a7465042f895129e597d92fad",
+      "gate_sha256": "4233784b9478ae6432e1baca504a95b3bf943bdf007a235727c6ee28aad5e542",
+      "pass_lines_sha256": "4bea78c8cad59f2bb8d59af3e9932b1379dd2598f6a556e5437cca3371a8c265",
       "work": "calib/flow.py",
       "in_image": true,
       "command": [
@@ -261,6 +261,38 @@
           ],
           "must": "fail",
           "kept": "calib/gate/controls/fail_table.txt"
+        },
+        {
+          "name": "failing stub: WX2's flow, one number read off the copy and every capacitance times it",
+          "command": [
+            "calib/gate/check.py",
+            "--flow",
+            "calib/gate/stubs/fail_one_number_flow.py",
+            "--passed",
+            "calib/gate/stubs/pass_passed.json",
+            "--ring",
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
+          ],
+          "must": "fail",
+          "kept": "calib/gate/controls/fail_one_number.txt"
+        },
+        {
+          "name": "failing stub: each kind's factor read off the copy and every capacitance times their mean",
+          "command": [
+            "calib/gate/check.py",
+            "--flow",
+            "calib/gate/stubs/fail_mean_flow.py",
+            "--passed",
+            "calib/gate/stubs/pass_passed.json",
+            "--ring",
+            "calib/gate/stubs/pass_ring.py",
+            "--seed",
+            "25"
+          ],
+          "must": "fail",
+          "kept": "calib/gate/controls/fail_mean.txt"
         },
         {
           "name": "passing stub",
