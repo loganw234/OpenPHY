@@ -19,13 +19,17 @@ no checker has read these last changes, which section 11 lists with everything n
 here is to be acted on until the owner has said yes.
 
 Written by the lead. The record is in `.ledger/plan/`; the reviewers' reports are in `research/plan-review/`.
+*[The lead's note, 2026-12-10: neither the record nor the reviewers' reports is in the public repository; the
+owner keeps them. (Section 12: A10.)]*
 
 **The marks.**
 
 - **[F n]** rests on numbered item n of `research/FINDINGS.md`, with the standing that item has there.
   "[F table 2.3]", "[F 2.4]" and "[F 4.1]" name a table or section of it.
 - **[S n]**, **[T n]**, **[V n]** rest on a surveyor's or verifier's report in `research/survey-1/` or
-  `research/survey-2/`, where no findings item carries the point.
+  `research/survey-2/`, where no findings item carries the point. *[The lead's note, 2026-12-10: those reports,
+  and the reviewers' reports that the mark R below names, are not in the public repository; the owner keeps
+  them, and the marks cite them by name. (Section 12: A10.)]*
 - **[R]** found in the review of this plan. The reviewer and finding are named: "PV2-4" is the fourth finding
   of PV2's first report, "PV2R-4" of its re-check, "PV2P-4" of its third pass. "PV3 pass 3, 1.4" is a section
   of PV3's third report, and "PV4 7" a finding of the fourth checker's first report, on draft 4; "PV4's re-check" is its second, on
@@ -528,6 +532,8 @@ not established [F 67]. Not settled by any text read: what licence a generator's
 CERN licence meets Tiny Tapeout's rule [F 65]. *The lead's recommendation:* CERN-OHL-W-2.0 for hardware
 sources, the owner's choice for the generator's software, and a qualified person to read both before anything
 is public. This is not legal advice. Round 1 can start in a private repository without a licence file.
+*[The lead's note, 2026-12-10: the owner has since answered O1; his words, and the lead's decisions on them,
+are in section 12. (Section 12: A10.)]*
 
 **O2. The first kit for silicon and the first rate.** Needed before round 2 ends. *[The lead's note,
 2026-12-10: the owner has since answered the rate half, below; the kit half was not asked and is open. (Section 12: A8.)]* The table's figures are the
@@ -589,6 +595,8 @@ where it is hosted and whether it is private are the owner's. The method wants t
 tree and ignored by version control; today `.ledger/` is inside this folder. *Recommendation:* a private
 repository made from this folder with `.ledger/` ignored, and agents' working trees elsewhere. `research/`
 holds tables taken from PIPE ("for internal use only") and should stay out of anything public until reviewed.
+*[The lead's note, 2026-12-10: what that review was, what followed it, and what of research/ is in the public
+repository are in section 12; the owner has since asked for a public repository. (Section 12: A10.)]*
 *Answered 2026-12-09:* "Create it private for now". [O] The lead's reading: a repository in this folder with
 no remote. Hosting it anywhere, even privately, sends its contents to an outside service and is asked
 separately.
@@ -862,7 +870,9 @@ records the answer in the ledger:
 reading, not the owner's wording: his line 1 answers item 1; his lines 2 and 3 answer item 2, and the lead takes
 "Fine to download" to cover item 3's fetches as well; his line 4 answers O9 (runs over an hour go back to the
 lead), not item 4, so item 4 stands as proposed: a run of ten minutes or more on this machine is booked in
-TimeSheet. Item 5 waits on O1.
+TimeSheet. Item 5 waits on O1. *[The lead's note, 2026-12-10: O1 is answered, and the licence file is
+LICENSE at the top of the tree; on item 1, the owner has since asked for a public repository. (Section 12:
+A10.)]*
 
 ## 11. This plan's own record
 
@@ -889,7 +899,8 @@ TimeSheet. Item 5 waits on O1.
   the budget gained the bit error ratio, the eye heights and marked assumptions for the rates with no jitter
   figure; P0 was split by what needs the tool image; the ring and the rotator got stand-ins for each other;
   the gates became the lead's files, with a passing stub as well as a failing one; the plate reading is
-  sourced to the kit's own files. The whole list, change by change, is the table in PV4's report.
+  sourced to the kit's own files. The whole list, change by change, is the table in PV4's report. *[The lead's note,
+  2026-12-10: PV4's report is not in the public repository; the owner keeps it. (Section 12: A10.)]*
 - **Draft 4**, one fresh checker (PV4), comparing it with draft 3 change by change. Of 62 changes: 39 made as
   asked, 10 made wrongly, 13 that no report asked for. Three of the ten were places the lead had altered as a
   test, and PV4 found all three. Sixteen findings.
@@ -1294,6 +1305,85 @@ these carries a lead's note. What the reports show is stated; nothing here settl
 - *Section 6's item on `spec/budget.py`*, where the budget holds the spread stimulus, and M's row, which
   drives the loop with it: it is the log's, as above.
 - *Section 11's "What nobody could check"*: the standards named there.
+
+**A10. A public repository, the licence, and what of `research/` is public.** *Adds nothing to a row. Answers
+O1; corrects O3's sentence on `research/`; bears on section 10's items 1 and 5 and on the sentences that send a
+reader to the reviewers' or the surveyors' reports.* This amendment was written on 2026-12-10 by a writer (PP1)
+to the lead's brief, and no verifier has read it.
+
+*The owner's words.* On 2026-12-10 the owner wrote three messages on making the repository public. Each is
+quoted whole, as he wrote it. The questions are the lead's, in the lead's words; each message is recorded in the
+lead's ledger, at the entry named. That the words below are his messages word for word rests on the lead's brief
+to this amendment's writer; nobody has compared them with the session's transcript by a script, and no verifier
+has.
+
+The first, on a public repository and on this repository's README (the lead's ledger, entry of 12:44:41). The
+lead's brief to this amendment's writer names no question of the lead's that it answered:
+
+> *Go ahead and make a public github remote to push to as well once you reach a decent point for it. The Readme may need updating for it as well with whats been done so far
+
+The second (the lead's ledger, entry of 12:54:42), in answer to the lead's three questions: may the commits go
+out with the name and mail address they carry; what of `research/`; which licence. His message is three lines;
+the empty quotation lines between them are the lead's, so that each shows as a line:
+
+> Address public is fine
+>
+> Keep the research folder out of the repo except for needed or safe items
+>
+> CERN-OHL-W-2.0, if needed multiple licenses can be utilized (incase the code would be better under another license)
+
+The third (the lead's ledger, entry of 13:24:46), in answer to the lead's two questions: should the owner's
+tools' and machine's names and the times of his messages be scrubbed from the public copy, "scrub them, or leave
+as is"; and what name the copyright notice carries:
+
+> Leave as is, Logan W. for the name
+
+*The lead's decisions on them, each the lead's and the owner's to overrule.*
+- The public copy keeps what the third message's first question named: this plan quoting his messages whole,
+  the names of his tools and method repositories, the build machine's name, and run times. None of it is
+  scrubbed.
+- The copyright notice reads "Copyright Logan W. 2026."
+- The licence is the CERN-OHL-W v2 for all of the project's own files: "v2", not "v2 or later", since his words
+  name 2.0. He allowed more than one licence where the code would be better under another, and named none;
+  none other is used.
+- One notice for the tree, not a header in every file: CERN's guide to the licence says the notice is to be
+  included "for instance as a header", and a header in each file would change every gate's hash. The notice
+  covers every file of the tree except the material of others it lists.
+- `research/` in the public tree holds three files: `research/FINDINGS.md`, `research/plan_numbers.py` and
+  `research/plan_numbers.txt`, the three that the code and this plan need. That two reviewers read them is the
+  lead's word; no report of theirs is in this repository. The other files of `research/` (the surveyors' and
+  verifiers' reports in `research/survey-1/` and `research/survey-2/`, and the reviewers' reports in
+  `research/plan-review/`) are not in the public tree; the owner keeps them.
+- The public repository starts from one commit that holds the tree, made by the lead. The source location is
+  https://github.com/loganw234/OpenPHY; the lead creates that repository, and if its name must change the lead
+  changes the notice.
+
+*Where the licence stands in the tree.* The licence's text, byte for byte as CERN publishes it, is the file
+LICENSE at the top of the tree. CERN's guide to it is `docs/licence/cern_ohl_w_v2_howto.pdf`, the notice is
+`docs/licence/NOTICE`, and the record of changes the guide asks for is `docs/licence/CHANGES.txt`. The notice
+and the record stand under `docs/licence/` and not at the top because the one command owns a file at the top of
+the tree only if it is one of the files it names itself, and changing that list is a change to `gates/run`.
+
+*O1 (section 5).* Answered on 2026-12-10, by the third line of the owner's second message above. O1's
+recommendation that a qualified person read the licences before anything is public is the lead's; no such
+reading is recorded in this plan or in this tree. Section 10's item 5, a licence file when one is chosen: the
+file is LICENSE. Section 10's item 1 asked whether the repository is private; the owner's first message above
+asks for a public one "once you reach a decent point for it", and that the tree is at such a point is the lead's
+judgement.
+
+*O3 (section 5), corrected.* O3 says that `research/` "should stay out of anything public until reviewed". What
+followed: the owner's answer above (the second line of his second message), and the lead's decision to keep the
+three files named above and no other. Of those three, `research/FINDINGS.md` holds PIPE's figures in its items 7
+to 10 and its licence line's words in item 11, and no table taken from PIPE: this amendment's writer read every
+table of that file for it. Item 11 says that tables from PIPE are in the surveyors' reports; those reports are
+among the files the owner keeps.
+
+*Sentences that send a reader to a report.* The sentences of this plan that send a reader to
+`research/plan-review/` or to a surveyor's or verifier's report (the header's line on where the reviewers'
+reports are, the marks [S n], [T n], [V n] and [R], and section 11's pointer to PV4's report) now send the reader
+to files the owner keeps; each such sentence carries a lead's note that says so, and the citations by name stay,
+since they are true. The reports that this section names (for example the WL2-report and the RP-report) and the
+lead's ledger are not in this repository either.
 
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the
