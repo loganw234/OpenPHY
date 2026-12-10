@@ -146,9 +146,13 @@
       "lookup_within_percent": 0.1,
       "rests_on": {
         "lookup_within_percent": "the plan's row for this parcel",
+        "spice_report_only": "decided by the lead on 2026-12-10 after gate A's figures were seen (post-hoc; the owner's to overrule), and recorded here on the gate's verifier's finding that it lived only in the gate's authority file: a kit named here has its SPICE chain reported with no line. gf180mcuD: the kit's SPICE view of the cell has no parasitics and its Liberty table was characterised with them; the chain is 40 to 42 percent fast on the schematic and 21 to 24 percent fast with the layout extracted by Magic, so the plan's 15 would fail every correct tool there. The plan's row says the gate fails and the lead decides, in the ledger; this is that decision. By PLAN section 9 a kit whose SPICE check does not pass for a reason the lead cannot name is not yet shown to be described well enough to choose from: that holds for this kit, and for ihp-sg13g2 while the cause of its 15.5 to 16.9 percent is not found",
         "spice_within_percent": "the plan's row for this parcel",
         "spice_within_percent_by_kit": "decided by the lead on 2026-12-10 after gate A's figures were seen (post-hoc; the owner's to overrule): on SG13G2 the kit's own SPICE chain is 15.5 to 16.9 percent slower than its own Liberty delay at the three corners, by a cause not found, so the plan's 15 would fail every correct tool; 20 is above that and under the smallest effect of a delay taken at the neighbouring corner (22.3 percent), which the gate checks on each run. A kit not named here is held to spice_within_percent"
       },
+      "spice_report_only": [
+        "gf180mcuD"
+      ],
       "spice_within_percent": 15.0,
       "spice_within_percent_by_kit": {
         "ihp-sg13g2": 20.0

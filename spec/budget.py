@@ -315,7 +315,8 @@ def build():
                                       "must_hold_ppm": 500.0, "must_lose_ppm": 5000.0},
         },
         "A": {"lookup_within_percent": 0.1, "spice_within_percent": 15.0,
-              "spice_within_percent_by_kit": {"ihp-sg13g2": 20.0}},
+              "spice_within_percent_by_kit": {"ihp-sg13g2": 20.0},
+              "spice_report_only": ["gf180mcuD"]},
         "D": {"codes": 268, "disparities": 2},
         "X": {"plate_within_percent": 10.0, "sg13g2_metal2_over_metal1_af_um2": 67.2,
               "resistance_within_percent": 10.0, "wire_against": "the kit's technology LEF",
@@ -371,7 +372,17 @@ def build():
                                              "its own Liberty delay at the three corners, by a cause not found, so the plan's 15 would "
                                              "fail every correct tool; 20 is above that and under the smallest effect of a delay taken "
                                              "at the neighbouring corner (22.3 percent), which the gate checks on each run. A kit not "
-                                             "named here is held to spice_within_percent"},
+                                             "named here is held to spice_within_percent",
+              "spice_report_only": "decided by the lead on 2026-12-10 after gate A's figures were seen (post-hoc; the owner's to "
+                                   "overrule), and recorded here on the gate's verifier's finding that it lived only in the gate's "
+                                   "authority file: a kit named here has its SPICE chain reported with no line. gf180mcuD: the kit's "
+                                   "SPICE view of the cell has no parasitics and its Liberty table was characterised with them; the "
+                                   "chain is 40 to 42 percent fast on the schematic and 21 to 24 percent fast with the layout "
+                                   "extracted by Magic, so the plan's 15 would fail every correct tool there. The plan's row says "
+                                   "the gate fails and the lead decides, in the ledger; this is that decision. By PLAN section 9 a "
+                                   "kit whose SPICE check does not pass for a reason the lead cannot name is not yet shown to be "
+                                   "described well enough to choose from: that holds for this kit, and for ihp-sg13g2 while the "
+                                   "cause of its 15.5 to 16.9 percent is not found"},
         "D": {"codes": plan + ": 256 data and 12 control code words", "disparities": plan},
         "X": {"plate_within_percent": plan, "sg13g2_metal2_over_metal1_af_um2": plan + "; computed by the lead from the kit's stack, checked once (PLAN [C 16])",
               "resistance_within_percent": plan, "wire_against": plan + "; holds for a kit not named in wire_against_by_kit",
