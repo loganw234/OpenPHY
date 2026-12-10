@@ -35,7 +35,7 @@ LINES = []
 
 def say(mark, name, text):
     LINES.append((mark, name))
-    print("%-7s %-3s %s" % (mark, name, text))
+    print("%-7s %-3s %s" % (mark, name, shown(text)))      # no text of any origin can start a line of its own
     sys.stdout.flush()
 
 
@@ -49,6 +49,33 @@ def plain(value):
     if isinstance(value, np.generic):
         return value.item()
     raise TypeError("the gate's config holds a %s, which cannot be sent to the model" % type(value).__name__)
+
+
+def keep_out():
+    """Close this process to other processes of the same user, where the system has a way to: on Linux,
+    prctl(PR_SET_DUMPABLE, 0), after which another process that is not root can no longer open this one's files
+    under /proc or read its memory. Without it a model's process opened /proc/<the gate>/fd/1 and wrote a line
+    into the gate's own output with no mark in front (measured in the image, 2026-12-09). Elsewhere there is
+    no /proc and nothing is done. A gate that cannot do this on Linux does not run."""
+    if not sys.platform.startswith("linux"):
+        return "not Linux: there is no /proc to close"
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(4, 0, 0, 0, 0) != 0:       # 4 is PR_SET_DUMPABLE
+        raise SystemExit("the gate could not close its own process to others (prctl failed, errno %d)" % ctypes.get_errno())
+    return "closed to other processes (prctl)"
+
+
+def told(head):
+    """The error a model's process reports, as it may be printed: the text is the model's, so it is escaped and cut."""
+    return shown(str(head.get("error")))[:400]
+
+
+def shown(line):
+    """A line a model printed, as it is shown: every character that is not printable, and every character that
+    some reader takes for the end of a line, written out as an escape. A carriage return or a line separator
+    inside the line would otherwise put what follows it at the start of a line of its own, without the mark."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in line)
 
 
 class Child(object):
@@ -68,7 +95,7 @@ class Child(object):
         head = self.answer()
         if not head.get("ok"):
             self.close()
-            raise SystemExit("%s did not load as a model: %s" % (path, head.get("error")))
+            raise SystemExit("%s did not load as a model: %s" % (shown(path), told(head)))
 
     def listen(self):
         for line in self.proc.stderr:
@@ -99,7 +126,7 @@ class Child(object):
         head = self.answer()
         if not head.get("ok"):
             self.close()
-            raise SystemExit("the model raised %s" % head.get("error"))
+            raise SystemExit("the model raised %s" % told(head))
         out = {}
         for key in ("phase_out_ui", "freq_ppm"):
             shape = head["shapes"].get(key)
@@ -126,7 +153,7 @@ class Child(object):
         self.listener.join(timeout=10)
         said, self.said = self.said, []
         for line in said[:self.SHOWN]:
-            print("        model said: %s" % line)
+            print("        model said: %s" % shown(line))
         if len(said) > self.SHOWN:
             print("        model said: (%d more lines)" % (len(said) - self.SHOWN))
         sys.stdout.flush()
@@ -622,6 +649,7 @@ def main(argv):
     # runs with the rights of whoever runs the gate and could otherwise change a file between two checks.
     readings = read_readings(auth)
     setting = read_json(setting_path) if os.path.isfile(setting_path) else None
+    keep_out()               # before the model's process exists: it must not reach this one's output or memory
     child = Child(args.model)
     try:
         return judge(Model(child), only, auth, lines, targets, widths, setting_path, setting, readings)

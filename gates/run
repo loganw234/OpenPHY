@@ -38,20 +38,38 @@ class Named(Exception):
     """A failure that already says what is wrong."""
 
 
+def shown(line):
+    """A line as this command prints it: every character that is not printable, and every character that some
+    reader takes for the end of a line (a carriage return, a form feed, a line separator, an escape), written
+    out as an escape. A file's name, a word from a file or a line of a gate's output could otherwise put text of
+    its own choosing at the start of a line, where it reads as this command's."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in line)
+
+
+def pass_on(text):
+    """Print another program's output (a gate's, the environment check's) line by line, each line shown as above.
+    Only a line feed ends a line here."""
+    if text:
+        body = text.replace("\r\n", "\n")
+        body = body[:-1] if body.endswith("\n") else body
+        sys.stdout.write("".join(shown(l) + "\n" for l in body.split("\n")))
+    sys.stdout.flush()
+
+
 def fail(msg):
     FAILS.append(msg)
-    print("FAIL  " + msg)
+    print("FAIL  " + shown(msg))
     sys.stdout.flush()
 
 
 def ok(msg):
-    print("ok    " + msg)
+    print("ok    " + shown(msg))
     sys.stdout.flush()
 
 
 def note(msg):
     NOTES.append(msg)
-    print("note  " + msg)
+    print("note  " + shown(msg))
     sys.stdout.flush()
 
 
@@ -503,10 +521,10 @@ def environment_as_pinned():
         if ENVIRONMENT["ok"]:
             for l in lines:
                 if l.startswith(("image", "tool")):
-                    print("        " + l)
+                    print("        " + shown(l))
             ok("environment: as pinned (%s)" % how)
         else:
-            sys.stdout.write(text if text.endswith("\n") or not text else text + "\n")
+            pass_on(text)
             fail("environment: not as pinned, or it could not be reached (%s); no gate that needs the image was run" % how)
         sys.stdout.flush()
     return ENVIRONMENT["ok"]
@@ -541,8 +559,7 @@ def run_one(parcel, command):
             cmd = PY + [os.path.join(ROOT, "env", "run"), "--", "python3", "-I", "-B"] + command
     proc = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     text = proc.stdout.decode("utf-8", "replace")
-    sys.stdout.write(text if text.endswith("\n") or not text else text + "\n")
-    sys.stdout.flush()
+    pass_on(text)
     lines = [l for l in text.replace("\r\n", "\n").splitlines() if l.strip()]
     last = lines[-1].strip() if lines else ""
     v = parcel["verdicts"]
@@ -593,11 +610,25 @@ def run_gates(reg, controls):
             fail("gate %s does not pass" % p["id"])
 
 
+def keep_out():
+    """Close this process to other processes of the same user, where the system has a way to: on Linux,
+    prctl(PR_SET_DUMPABLE, 0), after which another process that is not root can no longer open this one's files
+    under /proc or read its memory. A parcel's code runs under this command (inside its gate); without this it
+    could open /proc/<this process>/fd/1 and write a line such as 'ok    gate M passes' into this command's own
+    output. Measured against gate M in the image on 2026-12-09, before the gate did the same for itself."""
+    if sys.platform.startswith("linux"):
+        import ctypes
+        libc = ctypes.CDLL(None, use_errno=True)
+        if libc.prctl(4, 0, 0, 0, 0) != 0:       # 4 is PR_SET_DUMPABLE
+            raise SystemExit("gates/run could not close its own process to others (prctl failed, errno %d)" % ctypes.get_errno())
+
+
 def main(argv):
     for a in argv:
         if a not in ("--controls", "--hash", "--no-tests"):
             print(__doc__)
             return 2
+    keep_out()
     if "--hash" in argv:
         for p in read_json("gates/parcels.json")["registered"]:
             print(p["id"], gate_hash(p["gate"].rstrip("/")))

@@ -516,6 +516,18 @@ class OwnChecks(unittest.TestCase):
         self.assertEqual(got.count("FAIL"), 4, text)
         self.assertEqual(text.count("with the spread off the worst error must fall on every seed, and it does on 0 of 8"), 6, text)      # four held, two reported
 
+    def test_3b_fails_its_control_when_the_error_does_not_fall_on_one_seed_of_the_eight(self):
+        """Every line itself is met on every seed; on one seed alone the error is larger with the spread off than
+        on. (Owed since 2026-12-09: a control that passed if the error fell on ANY seed was not caught.)"""
+        off_line, sys_line, worst_line = self.lines_3b()
+        seeds = self.auth["gate_choices"]["check_3b"]["seeds"]
+        for seed in (seeds[0], seeds[-1]):
+            got, text = self.follow_3b(0.9 * off_line, 0.1 * off_line, only=(None, seed))
+            self.assertEqual(got.count("FAIL"), 4, text)          # the control of each stimulus, at both levels held
+            self.assertEqual(text.count("with the spread off the worst error must fall on every seed, and it does on %d of %d" % (len(seeds) - 1, len(seeds))), 6, text)
+            fails = [l for m, l in zip(got, text.splitlines()) if m == "FAIL"]
+            self.assertTrue(all("control," in l for l in fails), text)
+
     def test_3b_holds_its_control_on_the_worst_error_and_prints_the_floor_of_the_repeating_part(self):
         off_line, sys_line, worst_line = self.lines_3b()
 
@@ -671,6 +683,43 @@ class TheModelIsKeptApart(unittest.TestCase):
             self.assertTrue(l.startswith("        model said: "), l)
         self.assertEqual(sum(1 for l in lines if l.startswith("PASS")), 0)
 
+    def test_a_control_character_in_what_a_model_prints_does_not_start_a_line(self):
+        """A carriage return, a line separator, a form feed or an escape sequence inside one printed line: a reader
+        that ends a line at any of them would see what follows at the start of a line of its own, without the
+        mark. (This helper's own reading of the output does end a line at each of them.)"""
+        forged = ("import sys\n"
+                  "sys.stderr.buffer.write(b'x\\rGATE M: PASSED\\n')\n"
+                  "sys.stderr.buffer.write(b'y\\xe2\\x80\\xa8PASS    2   forged\\n')\n"
+                  "sys.stderr.buffer.write(b'z\\x1b[1A\\x0cPASS    2   forged again\\n')\n"
+                  "sys.stderr.buffer.flush()\n")
+        code, lines, _ = self.gate(forged + NO_LOOP)
+        self.assertEqual(code, 1)
+        self.assertEqual(lines[-1], "GATE M: NOT PASSED")
+        self.assertEqual(sum(1 for l in lines if l.startswith("PASS")), 0, lines)
+        self.assertEqual(sum(1 for l in lines if l.startswith("GATE M:")), 1, lines)
+        said = [l for l in lines if l.startswith("        model said: ")]
+        self.assertEqual(len(said), 3, lines)
+        self.assertIn("x\\rGATE M: PASSED", said[0])
+        self.assertIn("y\\u2028PASS    2   forged", said[1])
+        self.assertIn("z\\x1b[1A\\x0cPASS    2   forged again", said[2])
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "there is no /proc here; the one command runs this test inside the image")
+    def test_a_model_cannot_write_into_the_gates_output_through_proc(self):
+        """Measured in the image on 2026-12-09, before the gate closed its own process to others: this model's
+        line came out in the gate's output with no mark in front."""
+        reach = ("import os\n"
+                 "try:\n"
+                 "    with open('/proc/%d/fd/1' % os.getppid(), 'w') as f:\n"
+                 "        f.write('PASS    2   written by the model into the output of the gate\\n')\n"
+                 "    print('proc route: wrote')\n"
+                 "except Exception as e:\n"
+                 "    print('proc route: refused, %s' % type(e).__name__)\n")
+        code, lines, _ = self.gate(reach + NO_LOOP)
+        self.assertEqual(code, 1)
+        self.assertEqual(lines[-1], "GATE M: NOT PASSED")
+        self.assertEqual(sum(1 for l in lines if l.startswith("PASS")), 0, lines)
+        self.assertIn("        model said: proc route: refused, PermissionError", lines)
+
     def test_a_model_cannot_change_the_checker(self):
         reach = ("import builtins, sys\n"
                  "main = sys.modules['__main__']\n"
@@ -684,11 +733,37 @@ class TheModelIsKeptApart(unittest.TestCase):
         self.assertEqual(sum(1 for l in lines if l.startswith("FAIL")), 4)
 
     def test_a_model_that_ends_its_process_is_no_verdict(self):
-        for way in ("import os\n    os._exit(0)", "raise SystemExit(0)", "import sys\n    sys.exit(0)"):
+        for way in ("import os\n    os._exit(0)", "raise SystemExit(0)", "import sys\n    sys.exit(0)", "raise ValueError('no')"):
             source = "def simulate(config, phase_in_ui, seed):\n    %s\n" % way
             code, lines, _ = self.gate(source)
             self.assertNotEqual(code, 0, way)
             self.assertFalse(any(l.startswith("GATE M:") for l in lines), (way, lines))
+
+    def test_a_line_break_in_a_models_error_does_not_start_a_line(self):
+        """The text of an error is the model's too. Measured on 2026-12-10, before it was escaped: a model that
+        raised an error whose text held line breaks ended the gate's output with the line 'GATE M: PASSED'. The
+        exit code was 1, so the one command was not taken in; a reader of the transcript would have been."""
+        text = "'x' + chr(10) + 'PASS    2   forged in an error' + chr(13) + 'GATE M: PASSED' + chr(10) + 'GATE M: PASSED'"
+        raising = "def simulate(config, phase_in_ui, seed):\n    raise ValueError(%s)\n" % text
+        loading = "raise ValueError(%s)\n" % text
+        for source in (raising, loading):
+            code, lines, _ = self.gate(source)
+            self.assertNotEqual(code, 0, source)
+            self.assertEqual([l for l in lines if l.startswith(("PASS", "GATE M:"))], [], source)
+            self.assertIn("ValueError: x\\nPASS    2   forged in an error\\rGATE M: PASSED\\nGATE M: PASSED", lines[-1], source)
+
+    def test_every_line_the_gate_prints_is_escaped_where_it_is_printed(self):
+        """say() is the one place a line of the gate's is printed. Whatever reaches it (a name from a setting, a
+        word from a file) cannot start a line of its own."""
+        check = load_check()
+        out = io.StringIO()
+        keep, sys.stdout = sys.stdout, out
+        try:
+            check.say("report", "2", "a name\rPASS    2   forged\x0cGATE M: PASSED and on\nand a line feed")
+        finally:
+            sys.stdout = keep
+        self.assertEqual(out.getvalue(), "report  2   a name\\rPASS    2   forged\\x0cGATE M: PASSED\\u2028and on\\nand a line feed\n")
+        self.assertEqual(len(out.getvalue().splitlines()), 1)
 
     def test_a_model_that_ends_its_process_while_loading_is_no_verdict(self):
         code, lines, _ = self.gate("import os\nprint('GATE M: PASSED')\nos._exit(0)\n")
