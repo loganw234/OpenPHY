@@ -298,7 +298,42 @@ OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I tools/profile/gate/pex.py
 OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -m unittest discover -s tools/profile/gate/tests -t . -q
 ```
 
-`tests/test_gate.py` holds twenty scenarios (a tool that is 0.15 percent low, a refusal by the wrong name, a chain 30
+What the tests cover is measured, not read off the code: `tests/uncovered.py` runs the scenarios under `sys.settrace` and
+lists, per function, the lines of `check.py`, `libref.py`, `spicechain.py` and `toolworker.py` that no scenario runs
+(`python -I env/run -- python3 -I tools/profile/gate/tests/uncovered.py [--lines]`). Before the second set of scenarios it
+listed 334 lines (257 in check.py, 13 in libref.py, 31 in spicechain.py, 33 in toolworker.py); after, 7 (below). `tests/one.py NAME...` runs named scenarios and the breaks aimed at them.
+
+`tests/test_gate.py` and `tests/more_scenarios.py` / `more_scenarios_b.py` hold 43 scenarios and 206 deliberate breaks in
+all. The second set judges what the first left out: `env_judgement` (check_env), `worksheet_against_the_files` (1a:
+the manifest's hash against the worksheet's, the file's own hash, a missing file, the header's supply, temperature and
+units, the LEF's hash and quoted lines, the pin capacitance's quoted lines, and where a quoted lookup sits),
+`lookup_place` (confirm_lookup_place on a hand-made file, each guard), `worksheet_arithmetic` (re_add and 1b),
+`own_reader_against_the_worksheet` (1c), `controls_judge_their_own_copies` (the guards of 3a and 3b),
+`profile_is_written_and_loaded` (write_profiles and 4a), `profile_contract` (each field 4b reads), `committed_profile_compared`
+(4c), `hand_comparison_and_errors_in_5`, `reports_never_judge` (7), `spice_errors_and_resolution` (what check 6 and its
+neighbour reading do around the simulator), `main_runs_what_is_named` (every check named in `--only` runs and no other; a part
+run gives no PASSED; the SPICE line of each kit comes from the targets file), `own_reader_is_loud` (libref.py),
+`deck_text_and_chain_arithmetic` (spicechain.py, with a stand-in for the simulator), `worker_answers` (toolworker.py, run in
+the test's process), `tool_answers_are_distrusted`, `start_and_stop_are_escaped`, `frozen_files`,
+`refusal_to_close_stops_the_gate`, `quote_beyond_the_file`. A break may be written into `libref.py`, `spicechain.py` or
+`toolworker.py` as well as `check.py`; a break that makes the gate fall over counts as caught.
+
+Untested, by name (the lines the trace still lists, and what the tests cannot reach without a simulator or a second process):
+
+- `check.py` lines 30 and 32 (the path set-up at import) and line 902 (`sys.exit(guarded(...))`, the exit code of the
+  command as a process): only a run of the file as a command reaches them; the exit code of `main` is tested (`verdict_line`).
+- `check.py` line 73: the return of `close_to_others` on a system that is not Linux (the tests run in the image).
+- `libref.py` line 47: `_unquote` is not called by anything (dead code in the gate's own reader).
+- `spicechain.py` line 20 and `toolworker.py` line 50: import and entry glue.
+- A real ngspice run of the chain: `spicechain.chain_delay` is tested with a stand-in for `sim/spice.py`, and the deck text is
+  tested as text; that ngspice reads the deck and gives the delays is shown only by the kept runs (`controls/`) and by check 6
+  itself. The agreement of the SPICE chain with Liberty is the finding, not a test.
+- The 300 s and 900 s time limits are tested by a stand-in that raises the timeout, not by waiting.
+- A tool that rewrites files the gate has not frozen (the build directory), and what a tool does that leaves no file behind.
+- 1a with the slow-corner file missing from the image: by the code (not run), the gate reads it again after naming it and falls over; `guarded` ends
+  the gate on a FAIL line and NOT PASSED, so the verdict is right but the line names the exception, not the file.
+
+`tests/test_gate.py` first held twenty scenarios (a tool that is 0.15 percent low, a refusal by the wrong name, a chain 30
 percent fast, a worksheet that does not add up, a tool that speaks, a profile corner that carries a SPICE card, a delay
 that is `nan`, a kit with no line, the tree's root after the stub that writes a file, a fast delay that is the typical corner's, a message with a carriage return, a write through /proc, ...) and the twenty-one deliberate
 breaks of `check.py` they must catch: a comparison made one-sided, the line widened in the code, a check skipped, the

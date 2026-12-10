@@ -53,6 +53,44 @@ def load_check(mutation=None):
     return mod
 
 
+OVERRIDE = {}
+
+
+def load_file(name, mutation=None):
+    """Another file of the gate (libref.py, spicechain.py, toolworker.py) as a module; with `mutation`, one break written in."""
+    path = os.path.join(GATE, name if name.endswith(".py") else name + ".py")
+    with io.open(path, encoding="utf-8") as f:
+        src = f.read()
+    if mutation:
+        old, new = mutation
+        if src.count(old) != 1:
+            raise AssertionError("the break's anchor occurs %d times in %s: %r" % (src.count(old), name, old[:60]))
+        src = src.replace(old, new)
+    mod = types.ModuleType(os.path.splitext(os.path.basename(path))[0])
+    mod.__file__ = path
+    exec(compile(src, path, "exec"), mod.__dict__)
+    return mod
+
+
+def broken_gate(mutation, target="check.py"):
+    """(the gate with one break written into `target`, a function that puts everything back)."""
+    if target == "check.py":
+        return load_check(mutation), (lambda: None)
+    stem = os.path.splitext(target)[0]
+    mod = load_file(target, mutation)
+    saved = sys.modules.get(stem)
+    sys.modules[stem] = mod
+    OVERRIDE[stem] = mod
+
+    def restore():
+        OVERRIDE.pop(stem, None)
+        if saved is None:
+            sys.modules.pop(stem, None)
+        else:
+            sys.modules[stem] = saved
+    return load_check(), restore
+
+
 def run(mod, fn, *args):
     """Call a check of the gate, return its (mark, name, text) lines. Its printing is kept out of the test's output."""
     mod.LINES[:] = []
@@ -565,6 +603,15 @@ BREAKS = [
 ]
 
 
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import more_scenarios   # noqa: E402  (the scenarios for the checks the first set leaves out)
+
+_MORE_SCENARIOS, _MORE_BREAKS = more_scenarios.build(sys.modules[__name__])
+SCENARIOS.update(_MORE_SCENARIOS)
+BREAKS.extend(_MORE_BREAKS)
+
+
 class TestGate(unittest.TestCase):
     def test_scenarios_on_the_gate_as_it_is(self):
         g = load_check()
@@ -575,15 +622,22 @@ class TestGate(unittest.TestCase):
                 self.assertTrue(fn(g), "the gate judges '%s' wrongly: %s" % (name, fn.__doc__))
 
     def test_each_deliberate_break_is_caught(self):
-        for label, scenario, mutation in BREAKS:
+        for entry in BREAKS:
+            label, scenario, mutation = entry[:3]
+            target = entry[3] if len(entry) > 3 else "check.py"
             fn, needs_image = SCENARIOS[scenario]
             if needs_image and not HAVE_IMAGE:
                 continue
             with self.subTest(break_=label):
-                broken = load_check(mutation)
+                broken, restore = broken_gate(mutation, target)
                 try:
-                    self.assertFalse(fn(broken), "the break '%s' was not caught by scenario %s" % (label, scenario))
+                    try:
+                        judged = fn(broken)
+                    except Exception:
+                        judged = False     # a break that makes the gate fall over is a break the scenario saw
+                    self.assertFalse(judged, "the break '%s' was not caught by scenario %s" % (label, scenario))
                 finally:
+                    restore()
                     # a broken gate may let the speaking stub write its file where the gate runs; take it away
                     stray = os.path.join(ROOT_OF_TREE, "GATE_A_VERDICT.txt")
                     if os.path.exists(stray):
