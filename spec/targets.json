@@ -3,20 +3,21 @@
   "allotments": {
     "clock_random_ui_rms": 0.008,
     "loop_dither_ui_pp": 0.02,
-    "note": "Every figure here is the lead's proposal. None is measured. Parcels M, F1, F2, F3 and F4 each report what they reach against their line, and a change here is a seam commit.",
+    "note": "Every figure here is the lead's proposal. None is measured. Parcels M, F1, F2, F3 and F4 each report what they reach against their line, and a change here is a seam commit. tx_stage_ui_pp is null: it has no value until the lead sets one.",
     "phase_spacing_ring_turn_pp": 0.0075,
     "phase_spacing_rotator_ui_pp": 0.02,
     "rotator_nonlinearity_turn_pp": 0.0075,
+    "sampler_input_noise_mv_rms_max": 20.0,
     "sampler_metastability_share_of_ber": 0.1,
     "sampler_random_ui_rms": 0.006,
     "sampler_smallest_input_mv_pp": 50.0,
     "sampler_window_ui_pp": 0.04,
     "standing": "allotted",
     "tracking_ui_peak": 0.04,
-    "tx_bounded_ui_pp": 0.1,
     "tx_duty_cycle_ui_pp": 0.02,
     "tx_eye_height_keep": 0.9,
-    "tx_random_ui_rms": 0.01
+    "tx_random_ui_rms": 0.01,
+    "tx_stage_ui_pp": null
   },
   "assumed": {
     "bond_inductance_nh": {
@@ -107,8 +108,32 @@
     "standing": "computed",
     "standing_note": "from one reading of one chip (FINDINGS 38), which is read once"
   },
+  "own_link_report": {
+    "2.5": {
+      "case": "6.0 dB, 1.016 pF",
+      "left_ui": 0.5258,
+      "note": "left_ui is before the stage's own allotment, which has no value yet",
+      "random_total_ui_at_ber": 0.199,
+      "receiver_bounded_ui": 0.1978,
+      "stage_counted": false,
+      "transmit_bounded_ui": 0.0774,
+      "used_ui": 0.4742
+    },
+    "5": {
+      "case": "6.0 dB, 1.016 pF",
+      "left_ui": 0.4507,
+      "note": "left_ui is before the stage's own allotment, which has no value yet",
+      "random_total_ui_at_ber": 0.199,
+      "receiver_bounded_ui": 0.2356,
+      "stage_counted": false,
+      "transmit_bounded_ui": 0.1147,
+      "used_ui": 0.5493
+    },
+    "about": "A report with no line (the lead's decision 5 of 2026-12-10): our own transmitter, at the case of the largest pad loss, straight into our own receiver with no channel, closed as the receive budget closes (bounded parts added, random parts in root-sum-square at the error ratio).",
+    "standing": "computed"
+  },
   "pad_model": {
-    "about": "PLAN D16. F3 must pass at the top of the capacitance range and reports the bottom.",
+    "about": "PLAN D16. F3's eye-width lines are worked out at each end of the capacitance range (the lead's decision 1 of 2026-12-10); before it F3 was held at the top and reported the bottom.",
     "bond_inductance_nh": {
       "standing": "assumed",
       "value": 1.0,
@@ -136,6 +161,7 @@
       "value": 50.0,
       "why": "Each side; 100 ohm differential."
     },
+    "topology": "Per side: an ideal source behind a resistance equal to the termination, the total capacitance (pad and protection) to ground at the die, the bond wire, the termination to ground. spec/pad.py solves it.",
     "total_capacitance_pf": [
       0.484,
       1.016
@@ -199,8 +225,11 @@
     },
     "F2": {
       "about": "F2's lines.",
+      "edge_sampler_note": "The edge sampler gets no metastability line: a late edge decision is a stale vote, not a bit error. Its rate is a report handed to the loop's model (M).",
       "input_passes_ghz": 3.0,
       "metastability_error_ratio": 1e-13,
+      "metastability_final_input_max_mv": 18.71,
+      "metastability_note": "The script's conversion of metastability_error_ratio to a circuit figure, not the gate's (the lead's decision 7 of 2026-12-10). A data sampler errs this way only when its input at the sampling instant is smaller than the smallest input it still resolves in the time allowed (its 'final input'). With the contract of smallest_input_mv_pp (an eye of 50 mV pp at 1e-12, so 25 mV either side) and a Gaussian tail of scale sampler_input_noise_mv_rms_max (20 mV, allotted) below it, the input is under the final input at a ratio of 1e-13 when final input <= 25 - (Q(1e-13) - Q(1e-12)) x 20 = 25 - 0.3143 x 20 = 18.71 mV. The line holds the largest final input the sampler shows within the resolve time to this figure.",
       "offset_note": "The trim range is the one read (FINDINGS 27). That three sigma of the spread must lie inside it is the lead's reading of 'inside the trim range'.",
       "offset_three_sigma_inside_mv": 45.0,
       "resolve_note": "half a lane clock period at 1.5 GHz",
@@ -208,38 +237,118 @@
       "rests_on": {
         "input_passes_ghz": "the plan's row for this parcel",
         "metastability_error_ratio": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it: a tenth of the bit error ratio",
+        "metastability_final_input_max_mv": "computed from metastability_error_ratio, the contract of smallest_input_mv_pp and the allotted noise scale sampler_input_noise_mv_rms_max (the lead's assumption, set large on purpose; the link model owes a bound on it); the conversion is the lead's decision 7 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
         "offset_three_sigma_inside_mv": "one design's trim range, confirmed (FINDINGS 27); that three sigma must lie inside it is the lead's reading",
         "resolve_within_ps": "the plan's row for this parcel: half a lane clock period at 1.5 GHz",
-        "smallest_input_mv_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it"
+        "smallest_input_mv_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it; what it is (the eye at the sampling instant at the link's error ratio) is the lead's decision 6 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)"
       },
-      "smallest_input_mv_pp": 50.0
+      "smallest_input_mv_pp": 50.0,
+      "smallest_input_note": "A contract (the lead's decision 6 of 2026-12-10): the differential eye at the sampler's input, at the sampling instant, at the link's bit error ratio (1e-12). The link model and the receive front end owe it; the sampler is held to it."
     },
     "F3": {
-      "about": "F3's lines. Height is the de-emphasised level at the smallest swing read, times what the pad network may keep.",
+      "about": "F3's lines. Height is the de-emphasised level at the smallest swing read, times what the pad network may keep. Width is worked out per rate, de-emphasis and end of the capacitance range.",
+      "absent_lines": {
+        "eye_width_at_ber_ui": "Absent until the lead sets tx_stage_ui_pp (the lead's decision 3 of 2026-12-10): the stage's own allotment waits on the protocols' transmit limits, which are being read, and on a circuit study at 5 Gb/s. When set, the line for each case of pad_loss_and_band_by_case is 1 - pad_loss_ui - edge_band_ui - tx_stage_ui_pp (and, at the error ratio, less 2 x Q x tx_random_ui_rms). A gate that needs this line stops, by name, for want of it.",
+        "eye_width_min_ui_simulated": "Absent until the lead sets tx_stage_ui_pp (the lead's decision 3 of 2026-12-10): the stage's own allotment waits on the protocols' transmit limits, which are being read, and on a circuit study at 5 Gb/s. When set, the line for each case of pad_loss_and_band_by_case is 1 - pad_loss_ui - edge_band_ui - tx_stage_ui_pp (and, at the error ratio, less 2 x Q x tx_random_ui_rms). A gate that needs this line stops, by name, for want of it."
+      },
       "applied_duty_cycle_ui_pp": 0.02,
-      "applied_phase_spacing_ui_pp": 0.05,
+      "applied_phase_spacing_ui_pp": {
+        "2.5": 0.035,
+        "5": 0.05
+      },
+      "capacitance_pf": [
+        0.484,
+        1.016
+      ],
       "deemphasis_db": [
         3.5,
         6.0
       ],
+      "edge_band_note": "tx_duty_cycle_ui_pp is a range: any clock's high time lies within 0.020 UI of half its period (0.010 either way). So every rising and falling edge that bounds a bit lies in a band of the rate's phase spacing plus this range (edge_band_ui_pp), whichever way a stage forms its windows. A gate that applies clock errors applies them to the edges, inside that band, and never adds them to a result. No gate yet holds the duty range: the output stage's gate draft applied +-0.020, which is twice it.",
+      "edge_band_ui_pp": {
+        "2.5": 0.055,
+        "5": 0.07
+      },
       "eye_height_min_mv": {
         "3.5 dB": 481.2,
         "6.0 dB": 360.9
       },
-      "eye_width_at_ber_ui": 0.7593,
-      "eye_width_min_ui_simulated": 0.9,
-      "eye_width_note": "A simulation shows only the bounded part, so the line a simulated eye is held to is 1 UI less the bounded allotment, with the phase-spacing and duty-cycle errors below applied. The width at the claim's bit error ratio takes the random allotment off as well; it is computed, not simulated.",
+      "eye_width_note": "A simulation shows only the bounded part. For each case the line a simulated eye is held to is 1 UI less the ideal source's loss to the pad network (spec/pad.py, solved exactly), less the edge band at that rate (the clock errors applied to the edges inside it, never added to a result), less the stage's own allotment tx_stage_ui_pp. The width at the claim's bit error ratio takes 2 x Q x tx_random_ui_rms off as well; it is computed, not simulated. The bounded total follows from the three parts and is no longer an input (the 0.100 allotted whole is withdrawn; see 'withdrawn').",
+      "pad_loss_and_band_by_case": {
+        "2.5": {
+          "3.5 dB": {
+            "0.484 pF": {
+              "edge_band_ui": 0.055,
+              "eye_width_at_ber_ui_with_an_ideal_stage": 0.7956,
+              "left_for_stage_under_withdrawn_allotment_ui": 0.0363,
+              "pad_loss_ui": 0.0087
+            },
+            "1.016 pF": {
+              "edge_band_ui": 0.055,
+              "eye_width_at_ber_ui_with_an_ideal_stage": 0.7907,
+              "left_for_stage_under_withdrawn_allotment_ui": 0.0314,
+              "pad_loss_ui": 0.0136
+            }
+          },
+          "6.0 dB": {
+            "0.484 pF": {
+              "edge_band_ui": 0.055,
+              "eye_width_at_ber_ui_with_an_ideal_stage": 0.7899,
+              "left_for_stage_under_withdrawn_allotment_ui": 0.0306,
+              "pad_loss_ui": 0.0144
+            },
+            "1.016 pF": {
+              "edge_band_ui": 0.055,
+              "eye_width_at_ber_ui_with_an_ideal_stage": 0.7819,
+              "left_for_stage_under_withdrawn_allotment_ui": 0.0226,
+              "pad_loss_ui": 0.0224
+            }
+          }
+        },
+        "5": {
+          "3.5 dB": {
+            "0.484 pF": {
+              "edge_band_ui": 0.07,
+              "eye_width_at_ber_ui_with_an_ideal_stage": 0.7719,
+              "left_for_stage_under_withdrawn_allotment_ui": 0.0126,
+              "pad_loss_ui": 0.0174
+            },
+            "1.016 pF": {
+              "edge_band_ui": 0.07,
+              "eye_width_at_ber_ui_with_an_ideal_stage": 0.7622,
+              "left_for_stage_under_withdrawn_allotment_ui": 0.0029,
+              "pad_loss_ui": 0.0271
+            }
+          },
+          "6.0 dB": {
+            "0.484 pF": {
+              "edge_band_ui": 0.07,
+              "eye_width_at_ber_ui_with_an_ideal_stage": 0.7605,
+              "left_for_stage_under_withdrawn_allotment_ui": 0.0012,
+              "pad_loss_ui": 0.0288
+            },
+            "1.016 pF": {
+              "edge_band_ui": 0.07,
+              "eye_width_at_ber_ui_with_an_ideal_stage": 0.7446,
+              "left_for_stage_under_withdrawn_allotment_ui": -0.0147,
+              "pad_loss_ui": 0.0447
+            }
+          }
+        }
+      },
       "rates_gbps": [
         2.5,
         5.0
       ],
       "rests_on": {
-        "applied_duty_cycle_ui_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
-        "applied_phase_spacing_ui_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "absent_lines": "the stage's allotment has no value, by the lead's decision 3 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
+        "applied_duty_cycle_ui_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it; read as a range (0.010 either way) by the lead's decision 2 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
+        "applied_phase_spacing_ui_pp": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it; the rate's own figure (rates.*.receiver.phase_spacing_ui_pp), where it was the D=1 figure at both rates before the lead's decision 2 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
+        "capacitance_pf": "pad_model.total_capacitance_pf: both ends carry a line, by the lead's decision 1 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
         "deemphasis_db": "the plan's row for this parcel",
+        "edge_band_ui_pp": "computed: the rate's phase_spacing_ui_pp (allotted) plus the duty-cycle range (allotted); one band for every edge that bounds a bit, by the lead's decision 2 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
         "eye_height_min_mv": "the smallest swing read (confirmed, FINDINGS table 2.3), de-emphasised, times an allotted share of 0.9",
-        "eye_width_at_ber_ui": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it; computed, not simulated",
-        "eye_width_min_ui_simulated": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it",
+        "pad_loss_and_band_by_case": "computed: pad_loss_ui by spec/pad.py (an ideal source into pad_model, solved exactly; held by tests to the study's and its verifier's figures), edge_band_ui as edge_band_ui_pp; reported. Worked per case by the lead's decision 1 of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) were seen (post-hoc; the owner's to overrule)",
         "rates_gbps": "the plan's row for this parcel",
         "swing_min_v_reported_against": "read, confirmed (FINDINGS table 2.3); reported, no pass",
         "transmit_clock_random_ps_rms_at_5g": "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it"
@@ -344,6 +453,10 @@
       },
       "wire_within_percent": 10.0
     }
+  },
+  "protocol_tx_eye_min_ui": {
+    "about": "The protocols' own transmit limits on the eye width at the bit error ratio, by protocol and rate (Gb/s), each with where it was read and its standing (the lead's decision 4 of 2026-12-10). When an entry exists the script stops, by name, if any case at that rate falls under it. Empty: none has been entered; entering one is the lead's.",
+    "limits": {}
   },
   "rates": {
     "1g25": {
@@ -818,6 +931,7 @@
       "value": 0.35
     }
   },
+  "receive_closure_note": "The receive closure above is not changed by the transmit budget (the lead's decision 5 of 2026-12-10): a receiver is held to the protocol's own test stimulus, which already stands for a compliant transmitter and channel. own_link_report shows our own transmitter into our own receiver with no channel, as a report with no line.",
   "spread": {
     "depth_ppm": 5300.0,
     "max_slope_ppm_per_us": 1250.0,
@@ -850,6 +964,12 @@
       ],
       "standing": "assumed",
       "why": "One interpolator's input on one ring phase, in units of one ring stage's own input capacitance. F1 must pass with four interpolators at the top of the range and reports the bottom. F4's real cell replaces this at the seam test (PLAN section 6, Order 4)."
+    }
+  },
+  "withdrawn": {
+    "tx_bounded_ui_pp": {
+      "value": 0.1,
+      "why": "Phase spacing, duty cycle and pad settling together, allotted whole, which gave an eye-width line of 0.9 UI at every rate, de-emphasis and pad capacitance. Never checked against the pad: at 5 Gb/s, 6 dB and the top capacitance an ideal source loses 0.0447 UI to the pad alone, and with the spacing (0.05) that is 0.0947 of the 0.100, leaving about 1 ps for a real stage (the lead's error). Withdrawn by the lead's decision 1 of 2026-12-10; the line is now worked out per case."
     }
   }
 }

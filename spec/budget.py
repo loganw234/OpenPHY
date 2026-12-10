@@ -16,6 +16,14 @@ The receiver's timing budget, per rate, in bit times (UI):
   (bounded parts added as they are, random parts as 2 x Q x their RMS, in
   root-sum-square with any random part that arrives) must stay below 1 UI.
 What is left is printed as 'left_ui'. A negative figure stops the script.
+
+The transmitter's eye-width line (the lead's decisions of 2026-12-10, after the study BQ and its verifier VBQ),
+for each rate of the first version, each de-emphasis and each end of the pad's capacitance range:
+  eye_width_min_ui_simulated = 1 - pad_loss - edge_band - tx_stage_ui_pp
+where pad_loss is what the pad network alone takes from an ideal source (spec/pad.py, solved exactly),
+edge_band is the band every clock edge that bounds a bit lies in (the rate's phase spacing plus the duty-cycle
+range), and tx_stage_ui_pp is the stage's own allotment, which has no value yet: until the lead sets it the
+transmit lines are written as absent, with the reason, and the script prints what each case leaves.
 """
 import io
 import json
@@ -26,6 +34,12 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 TARGETS = os.path.join(HERE, "targets.json")
 RATES = os.path.join(HERE, "rates.json")
+
+if __package__:
+    from . import pad
+else:                                   # run as a script with -I: the tree's root is not on the path
+    sys.path.insert(0, os.path.dirname(HERE))
+    from spec import pad
 
 # ---------------------------------------------------------------- the frame
 
@@ -103,16 +117,48 @@ ALLOT = {
     "clock_random_ui_rms": 0.008,             # ring, regulator and clock path (F1, F4)
     "sampler_random_ui_rms": 0.006,           # the sampler's noise seen as timing (F2)
     # Transmit side.
-    "tx_bounded_ui_pp": 0.100,                # phase spacing, duty cycle and pad settling together (F3)
-    "tx_duty_cycle_ui_pp": 0.020,             # the duty-cycle error F3 applies; inside tx_bounded_ui_pp
+    "tx_duty_cycle_ui_pp": 0.020,             # a RANGE: any clock's high time lies within 0.020 UI (0.010 either way)
+                                              # of half its period; part of every edge band (see DUTY_NOTE)
+    "tx_stage_ui_pp": None,                   # the output stage's own closure of the eye (F3). NO VALUE YET: the
+                                              # lead's, after the protocols' transmit limits and a circuit study
     "tx_random_ui_rms": 0.010,                # the transmit clock (round 2's loop; F1's ring inside it)
     "tx_eye_height_keep": 0.90,               # of the de-emphasised level, after the pad network (F3)
     # Sampler.
-    "sampler_smallest_input_mv_pp": 50.0,     # differential, at the sampler's input (F2)
+    "sampler_smallest_input_mv_pp": 50.0,     # the differential eye at the sampler's input at the sampling instant,
+                                              # at the link's bit error ratio (a contract; see F2's note)
     "sampler_metastability_share_of_ber": 0.1,
+    "sampler_input_noise_mv_rms_max": 20.0,   # the scale of the Gaussian tail below the smallest input: the lead's
+                                              # assumption, set large on purpose; the link model owes a bound on it
 }
 ALLOT_NOTE = ("Every figure here is the lead's proposal. None is measured. Parcels M, F1, F2, F3 and F4 "
-              "each report what they reach against their line, and a change here is a seam commit.")
+              "each report what they reach against their line, and a change here is a seam commit. "
+              "tx_stage_ui_pp is null: it has no value until the lead sets one.")
+
+# Withdrawn by the lead on 2026-12-10 after the study BQ and its verifier VBQ: kept only so the script can print
+# what it would have left the output stage. It is no longer an input to any line.
+WITHDRAWN = {
+    "tx_bounded_ui_pp": {
+        "value": 0.100,
+        "why": "Phase spacing, duty cycle and pad settling together, allotted whole, which gave an eye-width line of "
+               "0.9 UI at every rate, de-emphasis and pad capacitance. Never checked against the pad: at 5 Gb/s, "
+               "6 dB and the top capacitance an ideal source loses 0.0447 UI to the pad alone, and with the spacing "
+               "(0.05) that is 0.0947 of the 0.100, leaving about 1 ps for a real stage (the lead's error). Withdrawn "
+               "by the lead's decision 1 of 2026-12-10; the line is now worked out per case.",
+    },
+}
+
+DUTY_NOTE = ("tx_duty_cycle_ui_pp is a range: any clock's high time lies within 0.020 UI of half its period (0.010 "
+             "either way). So every rising and falling edge that bounds a bit lies in a band of the rate's phase "
+             "spacing plus this range (edge_band_ui_pp), whichever way a stage forms its windows. A gate that applies "
+             "clock errors applies them to the edges, inside that band, and never adds them to a result. No gate yet "
+             "holds the duty range: the output stage's gate draft applied +-0.020, which is twice it.")
+
+# The protocols' own transmit limits on the eye width at the error ratio, in UI: protocol -> rate ("%g" Gb/s) ->
+# {"value", "source", "standing"}. Empty: the protocols' limits are being read, and entering one is the lead's.
+PROTOCOL_TX_EYE_MIN_UI = {}
+
+LEAD_1210 = ("the lead's decision %d of 2026-12-10, made after the study's (BQ) figures and its verifier's (VBQ) "
+             "were seen (post-hoc; the owner's to overrule)")
 
 # ---------------------------------------------------------------- assumptions
 
@@ -152,6 +198,164 @@ ASSUMED = {
 
 def r(x, n=4):
     return round(x, n)
+
+
+# ---------------------------------------------------------------- the transmitter (F3)
+
+TX_RATES_GBPS = [2.5, 5.0]          # PLAN F3 row: the first version's rates
+TX_DEEMPHASIS_DB = [3.5, 6.0]       # PLAN F3 row
+
+ABSENT_WHY = ("Absent until the lead sets tx_stage_ui_pp (the lead's decision 3 of 2026-12-10): the stage's own allotment "
+              "waits on the protocols' transmit limits, which are being read, and on a circuit study at 5 Gb/s. When set, "
+              "the line for each case of pad_loss_and_band_by_case is 1 - pad_loss_ui - edge_band_ui - tx_stage_ui_pp (and, "
+              "at the error ratio, less 2 x Q x tx_random_ui_rms). A gate that needs this line stops, by name, for want of it.")
+
+
+def with_protocols(rates):
+    """Line rate in Gb/s -> the protocols spec/rates.json serves at it."""
+    return {x["line_rate_gbps"]: list(x["protocols"]) for x in rates}
+
+
+def check_protocol_table(protos_at):
+    for proto, by_rate in PROTOCOL_TX_EYE_MIN_UI.items():
+        if not isinstance(by_rate, dict):
+            raise SystemExit("protocol_tx_eye_min_ui: %s's entry must be a table keyed by rate" % proto)
+        for key, e in by_rate.items():
+            where = "protocol_tx_eye_min_ui: %s at %s Gb/s" % (proto, key)
+            try:
+                gbps = float(key)
+            except (TypeError, ValueError):
+                raise SystemExit("%s: the rate is not a number" % where)
+            if gbps not in TX_RATES_GBPS:
+                raise SystemExit("%s: not a rate the output stage is held at (%s)" % (where, TX_RATES_GBPS))
+            if proto not in protos_at.get(gbps, []):
+                raise SystemExit("%s: spec/rates.json does not serve %s at that rate" % (where, proto))
+            if not isinstance(e, dict) or set(e) != {"value", "source", "standing"}:
+                raise SystemExit("%s: an entry is value, source and standing, nothing else" % where)
+            v = e["value"]
+            if not isinstance(v, (int, float)) or isinstance(v, bool) or not 0 < v < 1:
+                raise SystemExit("%s: the value must be a width in UI between 0 and 1, not %r" % (where, v))
+            if not isinstance(e["source"], str) or not e["source"].strip():
+                raise SystemExit("%s: where the limit was read must be given" % where)
+
+
+def transmit(q, out_rates, caps, protos_at):
+    """F3's block, what its figures rest on, the per-case figures, and the own-link report."""
+    stage = ALLOT["tx_stage_ui_pp"]
+    if stage is not None and (not isinstance(stage, (int, float)) or isinstance(stage, bool) or not 0 <= stage < 1):
+        raise SystemExit("tx_stage_ui_pp must be null or a number of UI from 0 to below 1, not %r" % (stage,))
+    check_protocol_table(protos_at)
+    duty = ALLOT["tx_duty_cycle_ui_pp"]
+    tx_random_at_ber = 2.0 * q * ALLOT["tx_random_ui_rms"]
+    l_nh, r_ohm = ASSUMED["bond_inductance_nh"]["value"], ASSUMED["termination_ohm"]["value"]
+    by_rate = {e["line_rate_gbps"]: e for e in out_rates.values()}
+    spacing = {g: by_rate[g]["receiver"]["phase_spacing_ui_pp"] for g in TX_RATES_GBPS}
+    band = {g: spacing[g] + duty for g in TX_RATES_GBPS}
+
+    cases, sim_lines, ber_lines, worst = {}, {}, {}, {}
+    for g in TX_RATES_GBPS:
+        for db in TX_DEEMPHASIS_DB:
+            for c in caps:
+                loss = pad.pad_loss_ui(g, db, c, l_nh, r_ohm)
+                sim = 1.0 - loss - band[g] - (stage or 0.0)
+                at_ber = sim - tx_random_at_ber
+                e = {"pad_loss_ui": r(loss), "edge_band_ui": r(band[g]),
+                     "left_for_stage_under_withdrawn_allotment_ui": r(WITHDRAWN["tx_bounded_ui_pp"]["value"] - loss - band[g])}
+                if stage is None:
+                    e["eye_width_at_ber_ui_with_an_ideal_stage"] = r(at_ber)
+                elif not at_ber > 0:
+                    raise SystemExit("the transmit eye at %g Gb/s, %.1f dB, %.3f pF closes at the error ratio (%.4f UI)" % (g, db, c, at_ber))
+                else:
+                    sim_lines.setdefault("%g" % g, {}).setdefault("%.1f dB" % db, {})["%.3f pF" % c] = r(sim)
+                    ber_lines.setdefault("%g" % g, {}).setdefault("%.1f dB" % db, {})["%.3f pF" % c] = r(at_ber)
+                cases.setdefault("%g" % g, {}).setdefault("%.1f dB" % db, {})["%.3f pF" % c] = e
+                for proto in protos_at.get(g, []):
+                    lim = PROTOCOL_TX_EYE_MIN_UI.get(proto, {}).get("%g" % g)
+                    if lim is not None and at_ber < lim["value"]:
+                        raise SystemExit("protocol_tx_eye_min_ui: at %g Gb/s, %.1f dB, %.3f pF the eye width at the error ratio "
+                                         "is %.4f UI%s, under %s's transmit limit of %.4f UI (%s, %s)" % (
+                                             g, db, c, at_ber, " even with an ideal stage" if stage is None else "",
+                                             proto, lim["value"], lim["source"], lim["standing"]))
+                if g not in worst or loss > worst[g][0]:
+                    worst[g] = (loss, db, c)
+
+    rx_random = math.hypot(ALLOT["clock_random_ui_rms"], ALLOT["sampler_random_ui_rms"])
+    own_link = {"about": "A report with no line (the lead's decision 5 of 2026-12-10): our own transmitter, at the case of "
+                         "the largest pad loss, straight into our own receiver with no channel, closed as the receive "
+                         "budget closes (bounded parts added, random parts in root-sum-square at the error ratio).",
+                "standing": "computed"}
+    for g in TX_RATES_GBPS:
+        loss, db, c = worst[g]
+        tx_bounded = loss + band[g] + (stage or 0.0)
+        random_total = 2.0 * q * math.hypot(rx_random, ALLOT["tx_random_ui_rms"])
+        used = tx_bounded + by_rate[g]["receiver"]["bounded_total_ui"] + random_total
+        own_link["%g" % g] = {
+            "case": "%.1f dB, %.3f pF" % (db, c),
+            "transmit_bounded_ui": r(tx_bounded),
+            "receiver_bounded_ui": by_rate[g]["receiver"]["bounded_total_ui"],
+            "random_total_ui_at_ber": r(random_total),
+            "used_ui": r(used),
+            "left_ui": r(1.0 - used),
+            "stage_counted": stage is not None,
+            "note": "left_ui is before the stage's own allotment, which has no value yet" if stage is None
+                    else "the stage's own allotment is counted",
+        }
+
+    swing_min = READ["transmit_swing_v"]["range"][0]
+    block = {
+        "about": "F3's lines. Height is the de-emphasised level at the smallest swing read, times what the pad network may keep. "
+                 "Width is worked out per rate, de-emphasis and end of the capacitance range.",
+        "pad_loss_and_band_by_case": cases,
+        "capacitance_pf": [r(c, 3) for c in caps],
+        "edge_band_ui_pp": {"%g" % g: r(band[g]) for g in TX_RATES_GBPS},
+        "edge_band_note": DUTY_NOTE,
+        "applied_phase_spacing_ui_pp": {"%g" % g: r(spacing[g]) for g in TX_RATES_GBPS},
+        "applied_duty_cycle_ui_pp": duty,
+        "eye_width_note": "A simulation shows only the bounded part. For each case the line a simulated eye is held to is 1 UI less "
+                          "the ideal source's loss to the pad network (spec/pad.py, solved exactly), less the edge band at that "
+                          "rate (the clock errors applied to the edges inside it, never added to a result), less the stage's own "
+                          "allotment tx_stage_ui_pp. The width at the claim's bit error ratio takes 2 x Q x tx_random_ui_rms off as "
+                          "well; it is computed, not simulated. The bounded total follows from the three parts and is no longer "
+                          "an input (the 0.100 allotted whole is withdrawn; see 'withdrawn').",
+        "transmit_clock_random_ps_rms_at_5g": r(ALLOT["tx_random_ui_rms"] * 200.0, 2),
+        "transmit_clock_note": "PCI Express at 5 GT/s limits low-frequency jitter to %.1f ps RMS (read once, FINDINGS 2.4). "
+                               "The allotment is inside it." % READ["pcie_5g_low_frequency_jitter_ps_rms"]["value"],
+        "eye_height_min_mv": {
+            "%.1f dB" % de: r(1000.0 * swing_min * 10 ** (-de / 20.0) * ALLOT["tx_eye_height_keep"], 1)
+            for de in TX_DEEMPHASIS_DB
+        },
+        "rates_gbps": TX_RATES_GBPS,
+        "deemphasis_db": TX_DEEMPHASIS_DB,
+        "swing_min_v_reported_against": swing_min,
+    }
+    allot = "an allotment: the lead's proposal (see 'allotments'); nothing is measured behind it"
+    plan = "the plan's row for this parcel"
+    rests = {
+        "pad_loss_and_band_by_case": "computed: pad_loss_ui by spec/pad.py (an ideal source into pad_model, solved exactly; "
+                                     "held by tests to the study's and its verifier's figures), edge_band_ui as edge_band_ui_pp; "
+                                     "reported. Worked per case by " + LEAD_1210 % 1,
+        "capacitance_pf": "pad_model.total_capacitance_pf: both ends carry a line, by " + LEAD_1210 % 1,
+        "edge_band_ui_pp": "computed: the rate's phase_spacing_ui_pp (allotted) plus the duty-cycle range (allotted); one band for "
+                           "every edge that bounds a bit, by " + LEAD_1210 % 2,
+        "applied_phase_spacing_ui_pp": allot + "; the rate's own figure (rates.*.receiver.phase_spacing_ui_pp), where it was the "
+                                               "D=1 figure at both rates before " + LEAD_1210 % 2,
+        "applied_duty_cycle_ui_pp": allot + "; read as a range (0.010 either way) by " + LEAD_1210 % 2,
+        "transmit_clock_random_ps_rms_at_5g": allot,
+        "eye_height_min_mv": "the smallest swing read (confirmed, FINDINGS table 2.3), de-emphasised, times an allotted share of 0.9",
+        "rates_gbps": plan, "deemphasis_db": plan,
+        "swing_min_v_reported_against": "read, confirmed (FINDINGS table 2.3); reported, no pass",
+    }
+    if stage is None:
+        block["absent_lines"] = {"eye_width_min_ui_simulated": ABSENT_WHY, "eye_width_at_ber_ui": ABSENT_WHY}
+        rests["absent_lines"] = "the stage's allotment has no value, by " + LEAD_1210 % 3
+    else:
+        block["tx_stage_ui_pp"] = stage
+        block["eye_width_min_ui_simulated"] = sim_lines
+        block["eye_width_at_ber_ui"] = ber_lines
+        rests["tx_stage_ui_pp"] = allot + "; the stage's own closure, named by " + LEAD_1210 % 1
+        rests["eye_width_min_ui_simulated"] = "computed: 1 - pad_loss_ui - edge_band_ui - tx_stage_ui_pp, by " + LEAD_1210 % 1
+        rests["eye_width_at_ber_ui"] = "computed, not simulated: eye_width_min_ui_simulated less 2 x Q x tx_random_ui_rms"
+    return block, rests, cases, own_link
 
 
 def build():
@@ -247,49 +451,51 @@ def build():
         }
         out_rates[rate["id"]] = entry
 
-    swing_min = READ["transmit_swing_v"]["range"][0]
-    tx_width = 1.0 - (ALLOT["tx_bounded_ui_pp"] + 2.0 * q * ALLOT["tx_random_ui_rms"])
-    # The D=1 figure. F3 applies it at both of its rates, which overstates it at 2.5 Gb/s (D=2).
-    spacing = ALLOT["phase_spacing_ring_turn_pp"] * N_INTERLEAVE + ALLOT["phase_spacing_rotator_ui_pp"]
-    if spacing + ALLOT["tx_duty_cycle_ui_pp"] > ALLOT["tx_bounded_ui_pp"]:
-        raise SystemExit("the errors F3 applies are larger than the transmit side's bounded allotment")
-    output_stage = {
-        "about": "F3's lines. Height is the de-emphasised level at the smallest swing read, times what the pad network may keep.",
-        "eye_width_min_ui_simulated": r(1.0 - ALLOT["tx_bounded_ui_pp"]),
-        "eye_width_at_ber_ui": r(tx_width),
-        "eye_width_note": "A simulation shows only the bounded part, so the line a simulated eye is held to is 1 UI less the bounded "
-                          "allotment, with the phase-spacing and duty-cycle errors below applied. The width at the claim's bit error "
-                          "ratio takes the random allotment off as well; it is computed, not simulated.",
-        "applied_duty_cycle_ui_pp": ALLOT["tx_duty_cycle_ui_pp"],
-        "transmit_clock_random_ps_rms_at_5g": r(ALLOT["tx_random_ui_rms"] * 200.0, 2),
-        "transmit_clock_note": "PCI Express at 5 GT/s limits low-frequency jitter to %.1f ps RMS (read once, FINDINGS 2.4). "
-                               "The allotment is inside it." % READ["pcie_5g_low_frequency_jitter_ps_rms"]["value"],
-        "eye_height_min_mv": {
-            "%.1f dB" % de: r(1000.0 * swing_min * 10 ** (-de / 20.0) * ALLOT["tx_eye_height_keep"], 1)
-            for de in (3.5, 6.0)
-        },
-        "rates_gbps": [2.5, 5.0],
-        "deemphasis_db": [3.5, 6.0],
-        "applied_phase_spacing_ui_pp": r(spacing),
-        "swing_min_v_reported_against": swing_min,
-    }
+    pad_hi = READ["pad_capacitance_pf"]["range"][1] + ASSUMED["protection_capacitance_pf"]["value"]
+    pad_lo = READ["pad_capacitance_pf"]["range"][0] + ASSUMED["protection_capacitance_pf"]["value"]
+    output_stage, f3_rests_on, cases, own_link = transmit(q, out_rates, [pad_lo, pad_hi], with_protocols(rates))
 
     top_clock_ghz = 1.5      # PLAN F2 row: the lane clock at 6 Gb/s
+    meta_ratio = BER * ALLOT["sampler_metastability_share_of_ber"]
+    q_meta = q_of(meta_ratio)
+    half_input = 0.5 * ALLOT["sampler_smallest_input_mv_pp"]
+    final_input = half_input - (q_meta - q) * ALLOT["sampler_input_noise_mv_rms_max"]
+    if not final_input > 0:
+        raise SystemExit("the metastability line leaves the sampler no input to resolve (%.3f mV): the noise scale "
+                         "allotted is too large for the smallest input" % final_input)
     sampler = {
         "about": "F2's lines.",
         "smallest_input_mv_pp": ALLOT["sampler_smallest_input_mv_pp"],
+        "smallest_input_note": "A contract (the lead's decision 6 of 2026-12-10): the differential eye at the sampler's input, "
+                               "at the sampling instant, at the link's bit error ratio (%g). The link model and the receive "
+                               "front end owe it; the sampler is held to it." % BER,
         "resolve_within_ps": r(0.5 * 1000.0 / top_clock_ghz, 1),
         "resolve_note": "half a lane clock period at 1.5 GHz",
         "offset_three_sigma_inside_mv": READ["sampler_offset_trim_mv"]["value"],
         "offset_note": "The trim range is the one read (FINDINGS 27). That three sigma of the spread must lie inside it is the lead's reading of 'inside the trim range'.",
-        "metastability_error_ratio": BER * ALLOT["sampler_metastability_share_of_ber"],
+        "metastability_error_ratio": meta_ratio,
+        "metastability_final_input_max_mv": r(final_input, 2),
+        "metastability_note": "The script's conversion of metastability_error_ratio to a circuit figure, not the gate's (the lead's "
+                              "decision 7 of 2026-12-10). A data sampler errs this way only when its input at the sampling "
+                              "instant is smaller than the smallest input it still resolves in the time allowed (its 'final "
+                              "input'). With the contract of smallest_input_mv_pp (an eye of %g mV pp at %g, so %g mV either "
+                              "side) and a Gaussian tail of scale sampler_input_noise_mv_rms_max (%g mV, allotted) below it, "
+                              "the input is under the final input at a ratio of %g when final input <= %g - (Q(%g) - Q(%g)) x %g "
+                              "= %g - %.4f x %g = %.2f mV. The line holds the largest final input the sampler shows within "
+                              "the resolve time to this figure." % (
+                                  ALLOT["sampler_smallest_input_mv_pp"], BER, half_input, ALLOT["sampler_input_noise_mv_rms_max"],
+                                  meta_ratio, half_input, meta_ratio, BER, ALLOT["sampler_input_noise_mv_rms_max"],
+                                  half_input, q_meta - q, ALLOT["sampler_input_noise_mv_rms_max"], final_input),
+        "edge_sampler_note": "The edge sampler gets no metastability line: a late edge decision is a stale vote, not a bit error. "
+                             "Its rate is a report handed to the loop's model (M).",
         "input_passes_ghz": 3.0,
     }
 
-    pad_hi = READ["pad_capacitance_pf"]["range"][1] + ASSUMED["protection_capacitance_pf"]["value"]
-    pad_lo = READ["pad_capacitance_pf"]["range"][0] + ASSUMED["protection_capacitance_pf"]["value"]
     pad_model = {
-        "about": "PLAN D16. F3 must pass at the top of the capacitance range and reports the bottom.",
+        "about": "PLAN D16. F3's eye-width lines are worked out at each end of the capacitance range (the lead's decision 1 "
+                 "of 2026-12-10); before it F3 was held at the top and reported the bottom.",
+        "topology": "Per side: an ideal source behind a resistance equal to the termination, the total capacitance (pad and "
+                    "protection) to ground at the die, the bond wire, the termination to ground. spec/pad.py solves it.",
         "pad_capacitance_pf": READ["pad_capacitance_pf"],
         "protection_capacitance_pf": dict(ASSUMED["protection_capacitance_pf"], standing="assumed"),
         "bond_inductance_nh": dict(ASSUMED["bond_inductance_nh"], standing="assumed"),
@@ -410,17 +616,18 @@ def build():
             "covers_band_at_fast_corner_ghz": plan, "reported_lines_ghz": "as schematic_line_ghz; reported, no pass",
         },
         "F2": {
-            "smallest_input_mv_pp": allot, "resolve_within_ps": plan + ": half a lane clock period at 1.5 GHz",
+            "smallest_input_mv_pp": allot + "; what it is (the eye at the sampling instant at the link's error ratio) is "
+                                    + LEAD_1210 % 6,
+            "resolve_within_ps": plan + ": half a lane clock period at 1.5 GHz",
             "offset_three_sigma_inside_mv": "one design's trim range, confirmed (FINDINGS 27); that three sigma must lie inside it is the lead's reading",
-            "metastability_error_ratio": allot + ": a tenth of the bit error ratio", "input_passes_ghz": plan,
+            "metastability_error_ratio": allot + ": a tenth of the bit error ratio",
+            "metastability_final_input_max_mv": "computed from metastability_error_ratio, the contract of smallest_input_mv_pp and "
+                                                "the allotted noise scale sampler_input_noise_mv_rms_max (the lead's assumption, "
+                                                "set large on purpose; the link model owes a bound on it); the conversion is "
+                                                + LEAD_1210 % 7,
+            "input_passes_ghz": plan,
         },
-        "F3": {
-            "eye_width_min_ui_simulated": allot, "eye_width_at_ber_ui": allot + "; computed, not simulated",
-            "applied_duty_cycle_ui_pp": allot, "transmit_clock_random_ps_rms_at_5g": allot,
-            "eye_height_min_mv": "the smallest swing read (confirmed, FINDINGS table 2.3), de-emphasised, times an allotted share of 0.9",
-            "rates_gbps": plan, "deemphasis_db": plan, "applied_phase_spacing_ui_pp": allot,
-            "swing_min_v_reported_against": "read, confirmed (FINDINGS table 2.3); reported, no pass",
-        },
+        "F3": f3_rests_on,
         "F4": {
             "rotator_bits": plan + " and D6", "band_ghz": plan + " and D6", "dividers": plan + " and D6",
             "phase_spacing_ui_pp_at_each_divider": allot, "phase_spacing_ps_pp_at_fastest_rate": allot,
@@ -443,6 +650,19 @@ def build():
         "margin_d13": margin,
         "spread": SPREAD,
         "rates": out_rates,
+        "receive_closure_note": "The receive closure above is not changed by the transmit budget (the lead's decision 5 of "
+                                "2026-12-10): a receiver is held to the protocol's own test stimulus, which already stands for "
+                                "a compliant transmitter and channel. own_link_report shows our own transmitter into our own "
+                                "receiver with no channel, as a report with no line.",
+        "own_link_report": own_link,
+        "withdrawn": WITHDRAWN,
+        "protocol_tx_eye_min_ui": {
+            "about": "The protocols' own transmit limits on the eye width at the bit error ratio, by protocol and rate (Gb/s), "
+                     "each with where it was read and its standing (the lead's decision 4 of 2026-12-10). When an entry "
+                     "exists the script stops, by name, if any case at that rate falls under it. Empty: none has been "
+                     "entered; entering one is the lead's.",
+            "limits": PROTOCOL_TX_EYE_MIN_UI,
+        },
         "pad_model": pad_model,
         "channel": dict(ASSUMED["channel_loss_db_at_half_rate"], standing="assumed"),
         "stand_ins": {
@@ -491,6 +711,20 @@ def main(argv):
         print("%6.3f    %6.3f    %6.3f             %6.3f           %5.3f  %5.3f  [%s]" % (
             e["line_rate_gbps"], e["incoming"]["bounded_ui"], e["receiver"]["bounded_total_ui"],
             e["random_total_ui_at_ber"], e["used_ui"], e["left_ui"], e["incoming"]["standing"]))
+    f3 = b["pass_lines"]["F3"]
+    print("")
+    print("transmit (F3): pad loss of an ideal source, edge band, and what the withdrawn 0.100 would have left the stage")
+    print("rate   de-emph  C a side   pad loss  edge band  left under 0.100")
+    for g in TX_RATES_GBPS:
+        for db in TX_DEEMPHASIS_DB:
+            for c in f3["capacitance_pf"]:
+                e = f3["pad_loss_and_band_by_case"]["%g" % g]["%.1f dB" % db]["%.3f pF" % c]
+                print("%4g   %4.1f dB  %.3f pF   %.4f    %.4f     %+.4f" % (
+                    g, db, c, e["pad_loss_ui"], e["edge_band_ui"], e["left_for_stage_under_withdrawn_allotment_ui"]))
+    if "absent_lines" in f3:
+        print("the transmit eye-width lines are ABSENT: tx_stage_ui_pp has no value (the lead's to set)")
+    else:
+        print("tx_stage_ui_pp = %g UI; the transmit eye-width lines are written" % f3["tx_stage_ui_pp"])
     return 0
 
 
