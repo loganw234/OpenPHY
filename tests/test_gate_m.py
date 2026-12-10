@@ -1073,7 +1073,11 @@ class OwnChecks(unittest.TestCase):
         for key in keys:
             s = dict(self.setting)
             del s[key]
-            self.assertEqual(self.check.check_setting(s, self.targets, self.widths), ["the setting has no '%s'" % key])
+            try:
+                refused = self.check.check_setting(s, self.targets, self.widths)
+            except KeyError as e:          # (GM5: a key left out must be refused by name, not stop the check with an error)
+                self.fail("check_setting stopped on the missing key %s instead of refusing it" % e)
+            self.assertEqual(refused, ["the setting has no '%s'" % key])
             got, text = self.marks(self.check.check_3b, "3b", Reported(lambda cfg, x: 0.0), self.auth, self.lines, self.targets, s, self.widths)
             self.assertEqual(got, ["FAIL"], text)
         wrong = {"word_ui": 20.5, "update_ui": 0, "latency_words": -1, "dpc_steps_per_ui": "64", "phase_gain": float("inf"), "freq_gain": 0,

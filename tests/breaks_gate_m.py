@@ -127,10 +127,21 @@ BREAKS = [
      '''latency_words=own["latency_times"] * loop["config"]["latency_words"])''', '''latency_words=loop["config"]["latency_words"])'''),
     ("1c: the middle setting written in",
      '''    st = setting_named(auth, own["setting"])''', '''    st = loop["settings"][1]'''),
+    # (GM5: as first written, this break only added "or math.isnan(bw)", which unread() makes unreachable, and no
+    # test could catch it; the run of 2026-12-10 10:20 said NOT CAUGHT. It now makes 1c as it was before GM5 whole:
+    # the bandwidth not tested for being finite, and a bandwidth that is not a number taken for a miss.)
     ("1c: no crossing taken for a miss (as before GM5)",
-     '''transfer_bandwidth_within_percent"]
-    times''', '''transfer_bandwidth_within_percent"] or math.isnan(bw)
-    times'''),
+     '''[("the peaking", pk), ("the bandwidth", bw)]):
+        return
+    d_db = pk - st["peaking_db"]
+    d_bw = 100.0 * (bw / 1e6 / st["bandwidth_mhz"] - 1.0)
+    missed = abs(d_db) > lines["transfer_peaking_within_db"] or abs(d_bw) > lines["transfer_bandwidth_within_percent"]
+''', '''[("the peaking", pk)]):
+        return
+    d_db = pk - st["peaking_db"]
+    d_bw = 100.0 * (bw / 1e6 / st["bandwidth_mhz"] - 1.0)
+    missed = abs(d_db) > lines["transfer_peaking_within_db"] or abs(d_bw) > lines["transfer_bandwidth_within_percent"] or math.isnan(bw)
+'''),
     # --- 1b
     ("1b: Gaussian at twice the jitter (VD)",
      '''    sigma, dens = config["random_jitter_ui_rms"], config["transition_density"]''',
