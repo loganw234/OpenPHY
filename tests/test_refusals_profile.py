@@ -51,6 +51,12 @@ class Schema(unittest.TestCase):
             profile._check_schema({"type": 3}, {})
         self.assertIn("schema type not understood by the loader: 3", str(cm.exception))
 
+    def test_a_schema_type_that_cannot_be_a_key_is_refused_by_name_and_not_by_a_crash(self):
+        for bad in (["string", "null"], {"a": 1}, [[]]):
+            with self.assertRaises(profile.ProfileError) as cm:
+                profile._check_schema({"properties": {"a": {"type": bad}}}, {})
+            self.assertEqual(str(cm.exception), "schema.a: schema type not understood by the loader: %r" % (bad,))
+
     def test_additional_properties_that_is_not_true_false_or_a_schema(self):
         for extra in (3, "no", None, [1]):
             with self.assertRaisesRegex(profile.ProfileError, r"^schema: additionalProperties must be true, false or a schema$"):
