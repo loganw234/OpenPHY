@@ -474,7 +474,8 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         """Every Python process the gate starts (check.py, and toolworker.py which runs the tool's code) is started with -I -B: read
         from the text, each `[sys.executable` is followed by "-I", "-B"; and the environment check is started so (a stand-in run)."""
         import io as _io
-        texts = [g.__source__, _io.open(os.path.join(h.GATE, "toolworker.py"), encoding="utf-8").read()]
+        with _io.open(os.path.join(h.GATE, "toolworker.py"), encoding="utf-8") as f:
+            texts = [g.__source__, f.read()]
         starts = [t[m.end():m.end() + 12] for t in texts for m in re.finditer(r"\[sys\.executable, ", t)]
         ok = len(starts) >= 3 and all(x == '"-I", "-B", ' for x in starts)
         seen = []

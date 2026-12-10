@@ -295,10 +295,12 @@ this does.
   stand against it.
 - **The self-check reads all 8 entries**, counted or not (the code, `check_6_grid_resolving`; round 6's text said "the
   counted").
-- **sky130: the chain holds the mean of two arcs.** Its rising stage is slow and its falling stage fast against the Liberty
-  figure of each arc at the fixed point (WA6: falling stage -20.4 percent at typical, -27.9 at fast; the gate now prints each
-  arc against Liberty at every corner of every kit, as a report with no line, and the next kept run gives GA6's own figures).
-  Check 6 on sky130 is blind to anything that moves rise and fall in opposite directions while keeping their mean.
+- **sky130: the chain holds the mean of two arcs.** Against the Liberty figure of each arc at the fixed point, sky130's
+  rising stage is +13.9 percent at slow, +0.6 at typical and -3.6 at fast, and its falling stage -7.1, -20.4 and -27.9
+  (GA7's own figures, from the gate's per-arc report lines in `controls/pass_tool.txt`, which print each arc against
+  Liberty at every corner of every kit with no line; WA6 gave the same -20.4 and -27.9). The mean the line holds is
+  +3.7, -8.8 and -13.4. Check 6 on sky130 is blind to anything that moves rise and fall in opposite directions while
+  keeping their mean. (For the other kits the two arcs agree: SG13G2 +15.1 to +18.7, gf180mcu -39.9 to -42.9.)
 
 ## What the gate does not check
 
@@ -505,14 +507,14 @@ so one miss hides no other. The harness itself is tested (`harness_judges_a_brea
 expectation into `false`; some scenarios also turn "the gate fell over on this" into `false` (a list in `more_scenarios.build`);
 an exception from a break's text that is not a typing error and not in those scenarios is `raised`, not a catch. What it cannot
 tell: a break text with a typing error that surfaces as another exception inside one of those listed scenarios counts as a catch.
-The last full run: 326 of 326 caught, baseline 56 of 56, 0 skipped; 8 tests, OK, exit 0 (`controls/tests.txt`).
+The last full run: 345 of 345 caught, baseline 59 of 59, 0 skipped; 8 tests, OK, exit 0 (`controls/tests.txt`, GA7).
 
-Untested, by name: what `uncovered.py --lines` listed on this round's tree (39 lines: 18 in check.py, 2 in libref.py, 6 in
-gridpoint.py, 12 in toolworker.py, 1 in sim/chain.py; line numbers of the committed files), and what the tests cannot reach
+Untested, by name: what `uncovered.py --lines` listed on this round's tree (GA7, 39 lines: 21 in check.py, 2 in libref.py,
+3 in gridpoint.py, 12 in toolworker.py, 1 in sim/chain.py; line numbers of the committed files), and what the tests cannot reach
 without a simulator or a second process:
 
 - `check.py` lines 30 and 32, `gridpoint.py` line 29, `sim/chain.py` line 30 (the path set-up at import), `check.py` line
-  1223 (`sys.exit(guarded(...))`) and `toolworker.py` line 154 (`sys.exit(main(...))`): only a run of the file as a command
+  1288 (`sys.exit(guarded(...))`) and `toolworker.py` line 154 (`sys.exit(main(...))`): only a run of the file as a command
   reaches them; the exit code of `main` is tested (`verdict_line`).
 - `check.py` line 76: the return of `close_to_others` on a system that is not Linux (the tests run in the image).
 - `check.py` `confirm_pin_place`, lines 360 to 368: the five refusals of a quoted pin capacitance out of place (lines out
@@ -520,14 +522,16 @@ without a simulator or a second process:
 - `check.py` `check_1a` line 467: the worksheet's NAND pins that are not the second cell's input pins. Not reached.
 - `check.py` `write_profiles` lines 749, 761, 762: removing a stale stands-file before a profile command, and the guard
   around removing a written file. Not reached.
-- `check.py` `check_6_grid` line 977 (an arc with no entries) and line 994 (a corner with no entry counted: the line then
-  FAILs for a held kit by the count, which is tested; this text is not), and `check_6_grid_resolving` lines 1015 to 1017 (the
+- `check.py` `check_6_grid` line 1030 (an arc with no entries) and line 1047 (a corner with no entry counted: the line then
+  FAILs for a held kit by the count, which is tested; this text is not), and `check_6_grid_resolving` lines 1071 to 1073 (the
   neighbouring table cannot be read at an entry). Not reached.
+- `check.py` `check_6_arcs` lines 950 to 952: a kit's arcs that cannot be read from its Liberty file (a report either way).
+  Not reached.
 - `libref.py` line 47: `_unquote` is not called by anything (dead code in the gate's own reader); line 192: `grid_cell` on
   a template whose variables are neither order.
-- `gridpoint.py` lines 128 and 129 (`measure` taking `sim/spice.run` when given no runner: the tests give a stand-in; the
-  kept runs use the real one), line 156 (a bracket with no slew above the entry: the next load is doubled), lines 176 and
-  177 (an entry still not within 1 percent after the rounds allowed: named "not settled" and not counted).
+- `gridpoint.py` lines 131 and 132 (`measure` taking `sim/spice.run` when given no runner: the tests give a stand-in; the
+  kept runs use the real one). (Round 7's cases with no rounds after the sweep now reach the doubled load and the entry
+  "not settled", untested before.)
 - `toolworker.py` `Watch._hook`, lines 69 to 79: the audit hook that sees the tool open one of the gate's files. Scenario
   `watch_sees_what_it_must` and the kept run `controls/fail_reads_the_gate.txt` show what it finds; the trace does not
   see these lines run (an audit hook is called by the interpreter; why the trace misses it is not looked into here).
