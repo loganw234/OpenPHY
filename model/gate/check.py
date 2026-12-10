@@ -23,6 +23,7 @@ import subprocess
 import sys
 import threading
 import time
+import warnings
 
 import numpy as np
 
@@ -44,6 +45,42 @@ def say(mark, name, text):
         line = "%-7s %-3s %s" % (mark, name, text)
     print(shown(line))
     sys.stdout.flush()
+
+
+def warned(message, category, filename, lineno, file=None, line=None):
+    """A warning raised outside a check, as the gate prints it: through say(), never by Python's own printer
+    (which writes to stderr past the escaping, and with a line of the gate's source under it)."""
+    say(None, None, "        warning: %s: %s" % (category.__name__, message))
+
+
+def hear_warnings():
+    """Every warning the gate's process raises goes through say(). Inside a check it is also a line of the gate
+    (heard_in); this catches the rest."""
+    warnings.showwarning = warned
+
+
+def heard_in(name, fn, *args):
+    """Run one check, keeping the warnings its arithmetic raises (each kind once, with a count) and saying them as
+    lines of that check. A floating-point warning there comes of what the model returned (the gate's own
+    stimuli and figures raise none: the passing stub's runs show none) and means a measurement was taken on
+    numbers it cannot read, such as the logarithm of a gain of zero: it is a FAIL. Any other warning is
+    reported. Until 2026-12-10 numpy printed such a warning itself, past say(): the verifier WM3 found that."""
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        with np.errstate(divide="warn", over="warn", invalid="warn", under="ignore"):
+            fn(*args)
+    kinds = []
+    for w in seen:
+        key = (w.category.__name__, str(w.message), issubclass(w.category, RuntimeWarning))
+        if key not in kinds:
+            kinds.append(key)
+    for cat, text, arithmetic in kinds:
+        times = sum(1 for w in seen if (w.category.__name__, str(w.message)) == (cat, text))
+        if arithmetic:
+            say("FAIL", name, "the gate's arithmetic on what the model returned raised a %s, '%s' (%d time%s): a measurement of this check "
+                "was taken on numbers it cannot read, so its line says nothing" % (cat, text, times, "" if times == 1 else "s"))
+        else:
+            say("report", name, "a %s was raised in this check, '%s' (%d time%s)" % (cat, text, times, "" if times == 1 else "s"))
 
 
 def read_json(path):
@@ -312,19 +349,27 @@ def setting_named(auth, name):
 
 
 def steps_moved(y, upd, steps_per_ui):
-    """The most the recovered phase moves over any span of upd UI, in rotator steps: max over i of
-    |y[i + upd] - y[i]| times the steps per UI. A code that changes at most once in any upd UI moves the phase
-    by one update's change in each such span, wherever on the grid its updates fall."""
+    """The most the recovered phase moves over any span of upd UI, every move counted whatever its sign, in
+    rotator steps: max over i of the sum of |y[j + 1] - y[j]| for j from i to i + upd - 1, times the steps per
+    UI. A code that changes at most once in any upd UI makes one move in each such span, wherever on the grid
+    its updates fall, and the sum is that move; a code that changes more often is held to all its moves, so
+    one that steps up and back down inside a span is not taken for one that stood still. (Until 2026-12-10 this
+    was the net move |y[i + upd] - y[i]|, in which an up and a down cancelled: the verifier WM3 found that.)"""
     if y.size <= upd:
         return 0.0
-    return float(np.abs(y[upd:] - y[:-upd]).max()) * steps_per_ui
+    d = np.abs(np.diff(y))
+    m = d.size - upd + 1                     # the spans of upd moves
+    span = d[0:m].copy()
+    for k in range(1, upd):
+        span += d[k:k + m]
+    return float(span.max()) * steps_per_ui
 
 
 def step_line(moved, limit, upd, steps_per_ui, runs, auth, where):
     """The step limit's verdict and its words. moved is steps_moved's largest over the runs."""
     slack = auth["gate_choices"]["step_limit_slack_steps"]
     good = moved <= limit + slack
-    return good, ("the code's step limit: over any %d UI (one update) the recovered phase moved at most %.6f steps of 1/%g UI in the %d runs of this check%s; "
+    return good, ("the code's step limit: over any %d UI (one update) the recovered phase's moves, each counted whatever its sign, came to at most %.6f steps of 1/%g UI in the %d runs of this check%s; "
                   "the setting allows %g (max_steps_per_update), and %g of a step for the arithmetic"
                   % (upd, moved, steps_per_ui, runs, where, limit, slack))
 
@@ -568,11 +613,15 @@ def check_3b(model, auth, lines, targets, setting, widths):
         return
     sp = targets["spread"]
     ch = auth["gate_choices"]["check_3b"]
-    ui_ps = 1000.0 / targets["rates"]["5g0"]["line_rate_gbps"]      # 5 Gb/s: USB, the protocol the stimulus comes from
+    rate = targets["rates"][ch["rate"]]           # gate_choices.check_3b.rate: 5 Gb/s, USB, the protocol the stimulus comes from
+    ui_ps = 1000.0 / rate["line_rate_gbps"]
     ui_s = ui_ps * 1e-12
-    r5 = targets["rates"]["5g0"]["receiver"]
+    r5 = rate["receiver"]
     step = r5["rotator_step_ui"]
     line_sys = lines["tracking_error_ui_peak"]
+    # The two lines composed of the budget's allotments (README, "What the gate rests on"): the worst error is half
+    # the sum of the peak-to-peak allotments a tracking loop's error is made of (one rotator step, the tracking
+    # error both ways, the dither), and with the spread off the error may span one rotator step and the dither.
     line_worst = 0.5 * (step + 2 * lines["tracking_error_ui_peak"] + lines["loop_dither_ui_pp"])
     line_off = step + lines["loop_dither_ui_pp"]
     n = ch["ui_a_run"]
@@ -656,9 +705,11 @@ def check_3c(model, auth, lines, targets):
     """Control: a rotator that may move one step of 1/64 UI per 20-bit word holds 500 ppm and loses 5000."""
     c = lines["control_step_per_word"]
     own = auth["gate_choices"]["control_loop"]
+    # One step a word is the line's own (control_step_per_word: a rotator allowed one step of step_ui per word),
+    # so the code changes once a word and by one step at most; the loop it is tried in is gate_choices.control_loop.
     cfg = {"word_ui": c["word_ui"], "update_ui": c["word_ui"], "latency_words": own["latency_words"], "dpc_steps_per_ui": 1.0 / c["step_ui"],
-           "phase_gain": own["phase_gain"], "freq_gain": own["freq_gain"], "freq_limit_steps_per_word": None, "max_steps_per_update": 1,
-           "detector": {"kind": "bang-bang"}, "decimation": {"kind": "boxcar"},
+           "phase_gain": own["phase_gain"], "freq_gain": own["freq_gain"], "freq_limit_steps_per_word": own["freq_limit_steps_per_word"], "max_steps_per_update": 1,
+           "detector": own["detector"], "decimation": own["decimation"],
            "random_jitter_ui_rms": auth["paper_loop"]["config"]["random_jitter_ui_rms"], "transition_density": auth["gate_choices"]["transition_density"]}
     n = auth["gate_choices"]["check_3c"]["ui_a_run"]
     k = np.arange(n)
@@ -681,6 +732,7 @@ def check_3c(model, auth, lines, targets):
 
 
 def main(argv):
+    hear_warnings()
     ap = argparse.ArgumentParser(description="The gate of parcel M.")
     ap.add_argument("--model", default=os.path.join(ROOT, "model", "loop.py"))
     ap.add_argument("--setting", default=None)
@@ -715,23 +767,23 @@ def main(argv):
 def judge(model, only, auth, lines, targets, widths, setting_path, setting, readings):
     t0 = time.time()
     if "1a" in only:
-        check_1a(model, auth, lines)
+        heard_in("1a", check_1a, model, auth, lines)
     if "1b" in only:
-        check_1b(model, auth, lines, readings)
+        heard_in("1b", check_1b, model, auth, lines, readings)
     if "1c" in only:
-        check_1c(model, auth, lines)
+        heard_in("1c", check_1c, model, auth, lines)
     if "2" in only:
-        check_2(model, auth, lines)
+        heard_in("2", check_2, model, auth, lines)
     if "3a" in only:
-        check_3a(model, auth, lines)
+        heard_in("3a", check_3a, model, auth, lines)
     if "3b" in only:
         if setting is None:
             say("FAIL", "3b", "there is no setting at %s" % os.path.relpath(setting_path, ROOT).replace(os.sep, "/"))
         else:
             say(None, None, "        setting: %s" % os.path.relpath(setting_path, ROOT).replace(os.sep, "/"))
-            check_3b(model, auth, lines, targets, setting, widths)
+            heard_in("3b", check_3b, model, auth, lines, targets, setting, widths)
     if "3c" in only:
-        check_3c(model, auth, lines, targets)
+        heard_in("3c", check_3c, model, auth, lines, targets)
     fails = sum(1 for m, _ in LINES if m == "FAIL")
     nopass = sum(1 for m, _ in LINES if m == "NO PASS")
     passes = sum(1 for m, _ in LINES if m == "PASS")

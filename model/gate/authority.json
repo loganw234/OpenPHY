@@ -88,7 +88,14 @@
       "latency_words": 3,
       "phase_gain": 0.03,
       "freq_gain": 0.0015,
-      "note": "Check 3c: the loop the one-step-per-word rotator is tried in. Its gains were the passing stub's first setting's and are kept as they were."
+      "freq_limit_steps_per_word": null,
+      "detector": {
+        "kind": "bang-bang"
+      },
+      "decimation": {
+        "kind": "boxcar"
+      },
+      "note": "Check 3c: the loop the one-step-per-word rotator is tried in. Its gains were the passing stub's first setting's and are kept as they were. Its frequency register has no limit, its detector is bang-bang and its decimator a boxcar; until 2026-12-10 those three were written in check.py (the verifier WM3, its finding 6). That the code moves at most one step at each update, once a word, is not here: it is the line's own (spec/targets.json, pass_lines.M.control_step_per_word, a rotator allowed one step of step_ui per word)."
     },
     "lock_note": "Checks 2 and 3c. A loop holds lock if its worst error is under the first figure and has lost it if over the second. Between the two it has done neither, and a line that asks for either fails.",
     "transition_density": 0.5,
@@ -96,7 +103,7 @@
     "counted_from_share_of_run": 0.5,
     "counted_note": "Checks 2, 3a and 3c count only the part of each run from this share of its length on: the second half. The first half is left for the loop to settle from the gate's own start, where its registers and its phase are zero. Check 1a counts from transfer.settle_ui, 1b from its own settling time, 3b from check_3b.skip_periods. Until 2026-12-10 this was written in check.py as n // 2 (VD, F6).",
     "step_limit_slack_steps": 1e-06,
-    "step_limit_note": "Checks 3b and 3c, wherever the setting gives max_steps_per_update (not null): over any span of update_ui bit times the recovered phase may move by that many rotator steps (1/dpc_steps_per_ui UI each) and by this slack more. The slack is for the arithmetic only. A phase that is a code divided by the steps per UI is rounded to about 2^-52 of its size, so the difference of two such phases under 1e5 UI is off by about 1e-9 of a step at 64 steps a UI; a millionth of a step is well above that and far under any real step. The line itself is the setting's own word, not a pass line. Added on 2026-12-10, after the verifier VD found that the gate handed a model the limit and never held the phase to it.",
+    "step_limit_note": "Checks 3b and 3c, wherever the setting gives max_steps_per_update (not null): over any span of update_ui bit times the recovered phase's moves from one bit time to the next, each counted whatever its sign, may come to that many rotator steps (1/dpc_steps_per_ui UI each) and this slack more. Until 2026-12-10 the net move over the span was held instead, in which a move up and one down cancelled (the verifier WM3, its finding 4). The slack is for the arithmetic only. A phase that is a code divided by the steps per UI is rounded to about 2^-52 of its size, so each move between two such phases under 1e5 UI is off by about 1e-9 of a step at 64 steps a UI, and the sum of the moves of one update by that times the bit times in an update (2e-8 of a step for check 3c's 20); a millionth of a step is well above that and far under any real step. The line itself is the setting's own word, not a pass line. Added on 2026-12-10, after the verifier VD found that the gate handed a model the limit and never held the phase to it.",
     "transfer": {
       "from_hz": 250000.0,
       "to_hz": 4500000.0,
@@ -148,6 +155,8 @@
       "settings_note": "All three of the paper's settings. Until 2026-12-09 the first (frug=2^-12) was left out and nothing said why; it settles as the others do (the passing stub reads 0.05862 UI against a closed form of 0.05862)."
     },
     "check_3b": {
+      "rate": "5g0",
+      "rate_note": "The rate of spec/targets.json (rates) at which the setting is run: 5 Gb/s, the rate of USB, the protocol the stimulus comes from; its bit time, its rotator step and the receiver's own jitter are that rate's. Until 2026-12-10 it was written in check.py (the verifier WM3, its finding 6). The setting at any other rate is not checked (README).",
       "ui_a_run": 1000000,
       "seeds": [
         101,
