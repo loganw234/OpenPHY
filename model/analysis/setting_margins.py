@@ -2,7 +2,7 @@
 """Check 3b's lines for model/setting.json over many seeds, and for the setting with one of its demands on the
 rotator and the logic changed: the latency, the largest step per update, the update interval.
 
-    python -I model/analysis/setting_margins.py [--seeds 1-8] [--variants]
+    python -I model/analysis/setting_margins.py [--seeds 1-8] [--variants] [--setting FILE]
 
 The stimuli and the error measures are the gate's own (model/gate/check.py: spread_ppm, follow), imported, not
 copied; the gate runs one seed (3). For each seed and each of the gate's six cases (two jitters; spread off,
@@ -87,13 +87,14 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", default="1-8")
     ap.add_argument("--variants", action="store_true")
+    ap.add_argument("--setting", default="model/setting.json", help="another setting, e.g. model/gate/stubs/pass_setting.json")
     args = ap.parse_args(argv)
     targets = read("spec/targets.json")
-    setting = {k: v for k, v in read("model/setting.json").items() if k != "about"}
+    setting = {k: v for k, v in read(args.setting).items() if k != "about"}
     seeds = parse_seeds(args.seeds)
     count, (l_off, l_sys, l_worst) = evaluate(setting, targets, seeds, True)
     print("lines: spread off %.4f UI pp; repeating %.3f UI peak; worst %.4f UI ('!' marks a figure past its line)" % (l_off, l_sys, l_worst))
-    print("model/setting.json, seeds %s: %s" % (args.seeds, "; ".join("%s %d of %d" % (k, v[0], v[1]) for k, v in count.items())))
+    print("%s, seeds %s: %s" % (args.setting, args.seeds, "; ".join("%s %d of %d" % (k, v[0], v[1]) for k, v in count.items())))
     if args.variants:
         lat = setting["latency_words"]
         variants = [("latency %d words" % (lat + 1), {"latency_words": lat + 1}),

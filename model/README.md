@@ -5,12 +5,17 @@ the repository, with Python 3 and numpy:
 
 ```
 python -I model/gate/check.py                              # the lead's gate; its last line is the verdict
-python -I -m unittest discover -s model/tests -t . -q      # parcel M's tests (about 3 minutes)
+python -I -m unittest discover -s model/tests -t . -q      # parcel M's tests (about 5 minutes)
 python -I model/analysis/mutate.py                         # breaks the model on purpose; every break must be caught
 python -I model/analysis/compare_stub.py                   # this model against the lead's stub, call for call
 python -I model/analysis/lowfreq.py [--model]              # the low-frequency tolerance: bounds, linear model, model
 python -I model/analysis/setting_margins.py --variants     # check 3b's lines over many seeds, and what each demand costs
+python -I model/analysis/findings.py                       # the lead's findings 1, 2 and 4, re-measured
+python -I model/analysis/nonlinearity.py                   # what the rotator's nonlinearity leaves in the error
 ```
+
+The analysis scripts print figures; they pass or fail nothing (mutate.py aside, which fails if a break is
+missed). A figure quoted in parcel M's report is printed by one of them, by the gate or by a test.
 
 ## What the model is
 
