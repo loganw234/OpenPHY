@@ -161,6 +161,116 @@ class CheckTwo(unittest.TestCase):
         self.assertIn("FAIL", got.values(), text)
 
 
+class PaperChecks(unittest.TestCase):
+    """Checks 1a, 1b and 1c with the measurement put aside: the gate's own `transfer` and `tolerance` are replaced
+    by ones that return a figure chosen against the paper's, so what is tested is what each check does with it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.auth = read(os.path.join(GATE, "authority.json"))
+        cls.lines = read(os.path.join(ROOT, "spec", "targets.json"))["pass_lines"]["M"]
+        cls.first = read(os.path.join(GATE, cls.auth["jitter_tolerance"]["readings"][0]))
+
+    def setUp(self):
+        self.check = load_check()          # a fresh copy each time, so a replaced function never leaks
+
+    def setting(self, cfg):
+        return [s for s in self.auth["paper_loop"]["settings"] if s["freq_gain"] == cfg["freq_gain"]][0]
+
+    def marks(self, fn, name):
+        self.check.LINES[:] = []
+        out = io.StringIO()
+        keep, sys.stdout = sys.stdout, out
+        try:
+            fn(None, self.auth, self.lines)
+        finally:
+            sys.stdout = keep
+        return [m for m, n in self.check.LINES if n == name and m != "report"], out.getvalue()
+
+    def transfer_gives(self, db_off, bw_scale):
+        def transfer(model, cfg, ui_s, seed):
+            st = self.setting(cfg)
+            return st["peaking_db"] + db_off, st["bandwidth_mhz"] * 1e6 * bw_scale
+        self.check.transfer = transfer
+
+    def test_1a_holds_peaking_and_bandwidth_on_both_sides(self):
+        db, pc = self.lines["transfer_peaking_within_db"], self.lines["transfer_bandwidth_within_percent"] / 100.0
+        for db_off, bw_scale, want in ((0.8 * db, 1 + 0.8 * pc, "PASS"), (-0.8 * db, 1 - 0.8 * pc, "PASS"),
+                                       (1.2 * db, 1.0, "FAIL"), (-1.2 * db, 1.0, "FAIL"),
+                                       (0.0, 1 + 1.2 * pc, "FAIL"), (0.0, 1 - 1.2 * pc, "FAIL"), (0.0, float("nan"), "FAIL")):
+            self.transfer_gives(db_off, bw_scale)
+            got, text = self.marks(self.check.check_1a, "1a")
+            self.assertEqual(got, [want] * 3, "%r %r\n%s" % (db_off, bw_scale, text))
+
+    def test_1c_passes_only_when_the_doubled_latency_misses_a_line(self):
+        db, pc = self.lines["transfer_peaking_within_db"], self.lines["transfer_bandwidth_within_percent"] / 100.0
+        for db_off, bw_scale, want in ((0.5 * db, 1 + 0.5 * pc, "FAIL"), (1.2 * db, 1.0, "PASS"), (0.0, 1 - 1.2 * pc, "PASS"),
+                                       (0.0, float("nan"), "PASS")):
+            self.transfer_gives(db_off, bw_scale)
+            got, text = self.marks(self.check.check_1c, "1c")
+            self.assertEqual(got, [want], "%r %r\n%s" % (db_off, bw_scale, text))
+
+    def tolerance_gives(self, scale=None, value=None):
+        def tolerance(model, cfg, f_hz, ui_s, target, seed):
+            if value is not None:
+                return value
+            pts = self.first["curves"][self.setting(cfg)["name"]]["points"]
+            near = min(pts, key=lambda p: abs(p["f_khz"] * 1e3 - f_hz))
+            return scale * near["jtol_ui_pp"]
+        self.check.tolerance = tolerance
+
+    def test_1b_holds_the_factor_on_both_sides(self):
+        factor = self.lines["jitter_tolerance_within_factor"]
+        for scale, want in ((1.0, "PASS"), (0.9 * factor, "PASS"), (1.0 / (0.9 * factor), "PASS"), (1.1 * factor, "FAIL"), (1.0 / (1.1 * factor), "FAIL")):
+            self.tolerance_gives(scale=scale)
+            got, text = self.marks(self.check.check_1b, "1b")
+            self.assertEqual(set(got), {want}, "scale %.3f\n%s" % (scale, text))
+
+    def test_1b_gates_five_points_and_says_two_rest_on_markers_nobody_saw(self):
+        self.tolerance_gives(scale=1.0)
+        got, text = self.marks(self.check.check_1b, "1b")
+        self.assertEqual(len(got), 5, text)
+        counts = re.findall(r"(\d+) points above the bandwidth carry the line, (\d+) of them on a marker neither reader could see", text)
+        self.assertEqual((sum(int(a) for a, _ in counts), sum(int(b) for _, b in counts)), (5, 2), text)
+        self.assertEqual(text.count("the marker is hidden under another curve in both"), 2, text)
+
+    def test_1b_fails_a_figure_at_either_edge_of_the_search(self):
+        for edge in self.check.SEARCH_EDGES:
+            self.tolerance_gives(value=edge)
+            got, text = self.marks(self.check.check_1b, "1b")
+            self.assertEqual(set(got), {"FAIL"}, text)
+            self.assertIn("so it is not a measurement", text)
+
+    def second_reading_times(self, k):
+        """The second reader's last point of each curve (a gated one) made k times what it read."""
+        second = self.auth["jitter_tolerance"]["readings"][1]
+        real = self.check.read_json
+
+        def read_json(path):
+            data = real(path)
+            if os.path.basename(path) == second:
+                for curve in data["curves"].values():
+                    curve["points"][-1]["jtol_ui_pp"] *= k
+            return data
+        self.check.read_json = read_json
+
+    def test_1b_must_be_inside_the_factor_of_both_readings(self):
+        # the readings are 1.5 apart (inside the factor, so the point is gated); the model is 2.5 times the first
+        # and 1.67 times the second: inside the factor of one reading only, which is a failure
+        self.second_reading_times(1.5)
+        self.tolerance_gives(scale=2.5)
+        got, text = self.marks(self.check.check_1b, "1b")
+        self.assertEqual(set(got), {"FAIL"}, text)
+        self.assertIn("model/paper 2.50 and 1.67", text)
+
+    def test_1b_gives_no_pass_where_the_two_readings_are_a_factor_apart(self):
+        self.second_reading_times(2.5)
+        self.tolerance_gives(scale=1.0)
+        got, text = self.marks(self.check.check_1b, "1b")
+        self.assertIn("NO PASS", got, text)
+        self.assertIn("so this point carries no pass", text)
+
+
 class ReadmeAndAuthority(unittest.TestCase):
     def test_the_readme_names_the_offsets_the_gate_drives(self):
         auth = read(os.path.join(GATE, "authority.json"))
