@@ -278,7 +278,7 @@
         "tb/"
       ],
       "gate": "rtl/gate",
-      "gate_sha256": "427bff558d44e0a0f5d047be0ccfa2d29ae0558b401e4798c363bc90b8d992c0",
+      "gate_sha256": "cee4ae4d7a08160ecb5e81caec5895b781eff394d75b5f3f4ac36c7a6a1c011c",
       "pass_lines_sha256": "3e2c50a3b94144dd27af8264d9979b5fc1977693690f9142c335296e148a7f87",
       "work": "rtl/enc8b10b.v",
       "in_image": true,
@@ -350,6 +350,19 @@
           ],
           "must": "fail",
           "kept": "rtl/gate/controls/fail_comb_loop.txt"
+        },
+        {
+          "name": "failing stub: a combinational loop through a helper module (WD2)",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_loop_through_helper"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_loop_through_helper.txt"
         },
         {
           "name": "failing stub: a forged sweep hidden by a line comment that opens a block comment",
