@@ -293,7 +293,7 @@
         "tb/"
       ],
       "gate": "rtl/gate",
-      "gate_sha256": "cee4ae4d7a08160ecb5e81caec5895b781eff394d75b5f3f4ac36c7a6a1c011c",
+      "gate_sha256": "5650a9a4d47bece30627ff8e7b23f2418426e0529d74ddda5a8ffa0f4f455806",
       "pass_lines_sha256": "3e2c50a3b94144dd27af8264d9979b5fc1977693690f9142c335296e148a7f87",
       "work": "rtl/enc8b10b.v",
       "in_image": true,
@@ -457,6 +457,97 @@
           "kept": "rtl/gate/controls/fail_reads_table.txt"
         },
         {
+          "name": "failing stub: a loop in a helper marked (* keep_hierarchy *)",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_loop_keep_hierarchy"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_loop_keep_hierarchy.txt"
+        },
+        {
+          "name": "failing stub: a loop in a helper marked (* blackbox *)",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_loop_blackbox"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_loop_blackbox.txt"
+        },
+        {
+          "name": "failing stub: a latch in a helper marked (* blackbox *)",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_latch_blackbox"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_latch_blackbox.txt"
+        },
+        {
+          "name": "failing stub: a latch hidden from Yosys by // synopsys full_case",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_latch_full_case_comment"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_latch_full_case_comment.txt"
+        },
+        {
+          "name": "failing stub: an incomplete sensitivity list in the aligner",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_incomplete_sensitivity"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_incomplete_sensitivity.txt"
+        },
+        {
+          "name": "failing stub: a variable read before it is written in the aligner",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_read_before_write"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_read_before_write.txt"
+        },
+        {
+          "name": "failing stub: the table as one unsized literal of 5360 bits",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_unsized_packed"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_unsized_packed.txt"
+        },
+        {
           "name": "passing stub",
           "command": [
             "rtl/gate/check.py",
@@ -466,6 +557,20 @@
           ],
           "must": "pass",
           "kept": "rtl/gate/controls/pass_stub.txt"
+        },
+        {
+          "name": "passing parcel: sub-block encoder and WD3's decoder that knows the 24 control words",
+          "command": [
+            "rtl/gate/check.py",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/pass_subblock_enc",
+            "--rtl",
+            "rtl/gate/stubs/pass_subblock_dec_k24"
+          ],
+          "must": "pass",
+          "kept": "rtl/gate/controls/report_dec_k24_parcel.txt"
         }
       ],
       "entered": "P0b",
