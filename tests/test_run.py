@@ -344,7 +344,7 @@ class TheOneCommand(unittest.TestCase):
         code, out = self.c.run("--controls")
         self.assertEqual(code, 1)
         self.assertIn("control 'the one under test': the gate reached no verdict", out)
-        self.assertNotIn("failed, as it must", out)
+        self.assertNotIn("as it must", out)
 
     def test_a_control_whose_command_is_not_there_shows_nothing(self):
         self.control_copy(["model/gate/absent.py"], "fail")
