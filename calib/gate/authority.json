@@ -1,0 +1,198 @@
+{
+  "about": "What parcel X's gate holds each extractor to, and where every figure comes from. The gate-writer (GX) worked each hand figure from the kit file named beside it, independently of any extractor and of the checker's code path; the steps are here so that a reader can redo them with a calculator. Standings use only the words of spec/standings.json. Pass lines are not here: they are in spec/targets.json (pass_lines.X), and the ones it does not yet hold are under proposed_pass_lines. Paths of kit files are under /foss/pdks in the pinned image; every hash is the one in env/manifests/, and the gate checks the live file against it on every run.",
+  "eps0_af_per_um": {
+    "value": 8.8541878128,
+    "standing": "confirmed",
+    "note": "The permittivity of free space, 8.8541878128e-12 F/m, written as aF per micron (1 F/m = 1e6 aF/um). CODATA 2018 value, as written in the gate-writer's arithmetic."
+  },
+  "expected_pairs": [
+    {"extractor": "magic", "kit": "ihp-sg13g2", "must_be_run": true, "why": "PLAN row X: Magic's result on SG13G2 at the pinned version is reported as a ratio, whatever it is. The flow must run it (it may leave it out of calib/passed.json)."},
+    {"extractor": "magic", "kit": "sky130A", "must_be_run": false, "why": "Magic and its sky130A tech file are in the image."},
+    {"extractor": "kpex", "kit": "ihp-sg13g2", "must_be_run": false, "why": "KLayout's extractor in the image is klayout-pex (kpex 0.11.1) with its 2.5D engine; neither kit ships a KLayout PEX deck of its own. kpex 0.11.1 bundles an ihp-sg13g2 catalog (its cap tables are Magic's numbers)."},
+    {"extractor": "kpex", "kit": "sky130A", "must_be_run": false, "why": "As above; kpex 0.11.1 bundles a sky130A catalog."}
+  ],
+  "expected_pairs_note": "A pair the flow does not offer must be declared by it with a reason (flow.NOT_OFFERED); it then gets no record, and spec/extractors.py refuses it. A pair the flow offers that is not in this list is run and judged the same way.",
+  "corner": {
+    "extraction": "the extractor's typical (nominal) style; for Magic on both kits the style 'ngspice()'",
+    "ring": {"kit": "gf180mcuD", "process_section": "typical", "supply_v": 3.3, "temperature_c": 25.0,
+             "why": "The measurement page: VDD_CORE 3.300 V, room temperature, not controlled. The ring's author simulated the typical section at 3.3 V. 25 C is the gate-writer's choice for 'room temperature'."}
+  },
+  "kits": {
+    "ihp-sg13g2": {
+      "files": {
+        "itf_typ": {"path": "ihp-sg13g2/libs.tech/parasitics/itf/sg13g2_typ.itf", "sha256": "c73498a236bbc2cea74d992c396a18742f1a1df082afa6f0d46582ac7e6983ab"},
+        "tech_lef": {"path": "ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef", "sha256": "fb6f0aa5647efc822ad6551a11b57002a278d7d3f98ac20a12cb9f7a65e81d2d"},
+        "magic_cifin": {"path": "ihp-sg13g2/libs.tech/magic/ihp-sg13g2-cifin.tech", "sha256": "63674b844c075122ad4a21c43c71f8620bf2265423c754ddd6e1967364e21df3"},
+        "magic_extract": {"path": "ihp-sg13g2/libs.tech/magic/ihp-sg13g2-extract.tech", "sha256": "0f9116fe9e045af1ed654a4a01a6a6a53af5e1a60484a6637ca22033efe78ac9"}
+      },
+      "layers": {
+        "Metal1": {"drawing": [8, 0], "text": [8, 25], "pin": [8, 2]},
+        "Metal2": {"drawing": [10, 0], "text": [10, 25], "pin": [10, 2]},
+        "source": "magic_cifin: 'calma MET1 8 0', 'calma MET1TXT 8 25', 'calma MET1PIN 8 2', 'calma MET2 10 0', 'calma MET2TXT 10 25', 'calma MET2PIN 10 2'",
+        "standing": "read once"
+      },
+      "rules": {
+        "Metal1": {"min_width_um": 0.16, "min_space_um": 0.18},
+        "Metal2": {"min_width_um": 0.20, "min_space_um": 0.21},
+        "source": "tech_lef: LAYER Metal1 WIDTH 0.16, SPACINGTABLE first entry 0.18; LAYER Metal2 WIDTH 0.20, first entry 0.21. The ITF agrees (Metal1 WMIN=0.16 SMIN=0.18; Metal2 WMIN=0.2 SMIN=0.21).",
+        "standing": "read once"
+      },
+      "structures": {
+        "plate_100": {"kind": "plate", "upper": "Metal2", "lower": "Metal1", "side_um": 100.0, "lower_margin_um": 5.0},
+        "plate_50": {"kind": "plate", "upper": "Metal2", "lower": "Metal1", "side_um": 50.0, "lower_margin_um": 5.0},
+        "wire_r": {"kind": "wire_r", "layer": "Metal1", "length_um": 200.0, "pin_um": 0.2},
+        "wire_c": {"kind": "wire_c", "layer": "Metal1", "length_um": 100.0},
+        "pair": {"kind": "pair", "layer": "Metal1", "length_um": 100.0}
+      },
+      "plate": {
+        "has_line": true,
+        "inputs_as_read": {"ox1_thickness_um": 0.960, "metal1_thickness_um": 0.420, "ox1_er": 4.1,
+                           "lines": "itf_typ line 34: 'DIELECTRIC ox1 { THICKNESS=0.960 ER=4.1 }'; line 35: 'CONDUCTOR Metal1 { THICKNESS=0.420 ... }'; line 33: 'CONDUCTOR Metal2 { THICKNESS=0.490 ... }'"},
+        "reading_of_the_stack": "In an ITF a conductor is embedded in the dielectric listed directly above it, with its bottom at that dielectric's bottom. Metal1 (0.420 thick) sits inside ox1 (0.960 thick), and Metal2's bottom is at ox1's top. So the gap from Metal1's top to Metal2's bottom is 0.960 - 0.420 = 0.540 um, all of it ox1 at er 4.1. The kit's cross-section script (libs.tech/klayout/tech/xsect/sg13g2_for_EM.xs, sha256 ae625c444488314e3e048113814333010eb12dbb03475da212a535978d347749, not in a manifest) says the same: t_metal1 = 0.42, t_via1 = 0.54, and the oxide is deposited as their sum, 0.96.",
+        "steps": ["gap = 0.960 - 0.420 = 0.540 um", "C/A = 8.8541878128 x 4.1 / 0.540 = 36.30217 / 0.540 = 67.2262 aF/um^2"],
+        "hand_af_per_um2": 67.2262,
+        "standing": "computed",
+        "lead_figure": "67.2 (PLAN [C 16], spec/targets.json pass_lines.X): the gate-writer gets it.",
+        "misread_gap_um": 0.960,
+        "misread_steps": ["8.8541878128 x 4.1 / 0.960 = 37.8148 aF/um^2"],
+        "misread_af_per_um2": 37.8148,
+        "magic_file_figure": "magic_extract line 264: 'defaultoverlap allm2 metal2 allm1 metal1 67.225' (73.947 in its hrhc and lrhc variants, line 574). Reported beside the extractor's result; not the authority."
+      },
+      "wire_r": {
+        "inputs_as_read": {"rpsq_ohm": 0.110, "line": "itf_typ line 35: 'CONDUCTOR Metal1 { THICKNESS=0.420 WMIN=0.16 SMIN=0.18 RPSQ=0.110 }'"},
+        "steps": ["squares = 200 / 0.16 = 1250", "R = 0.110 x 1250 = 137.5 ohm"],
+        "hand_ohm": 137.5,
+        "standing": "computed",
+        "note": "The terminals are the two pin shapes of 0.2 um at the ends; counting squares between their centres instead (199.8 / 0.16) gives 0.1 percent less, inside any line here. The tech LEF's Metal1 RESISTANCE RPERSQ 0.135 is the Magic file's high-resistance corner (135 mohm/sq), not its typical (110); it is reported, not used."
+      },
+      "wire_c": {
+        "inputs_as_read": {"cpersqdist_pf_per_um2": 3.49e-05, "edgecapacitance_pf_per_um": 3.16e-05,
+                           "lines": "tech_lef LAYER Metal1: 'CAPACITANCE CPERSQDIST 3.49E-05 ;' and 'EDGECAPACITANCE 3.16E-05 ;'. The file has no UNITS CAPACITANCE statement; LEF's default unit of capacitance is the picofarad, and read so the area figure is 34.9 aF/um^2, which the ITF stack gives as 35.02 (below)."},
+        "meaning": "The LEF does not state in a comment what the figures mean. Read by the LEF convention: CPERSQDIST is the capacitance to the substrate per square micron of wire, EDGECAPACITANCE the capacitance per micron of the wire's perimeter; a wire's estimate is their sum over its area and its perimeter. Router estimates; neither figure names a neighbour or a corner.",
+        "steps": ["area = 0.16 x 100 = 16 um^2; 34.9 x 16 = 558.4 aF",
+                  "perimeter = 2 x (100 + 0.16) = 200.32 um; 31.6 x 200.32 = 6330.1 aF",
+                  "C = 558.4 + 6330.1 = 6888.5 aF"],
+        "hand_af": 6888.5,
+        "standing": "computed",
+        "field_solve_note": "The gate also solves this wire's cross-section with FasterCap (below) and prints the figure beside the LEF's: the gate-writer measured the field solve at 83.8 aF per micron of wire against the LEF's 68.8 (34.9 x 0.16 + 2 x 31.6), so the LEF's estimate is 18 percent under the field solve for an isolated minimum-width Metal1 wire. With the settled solve (-m 0.001, -t1e-6) the gate prints 84.75 aF/um, the LEF 18.8 percent under it. See the README."
+      },
+      "stack_for_field_solve": {
+        "ground_y_um": 0.0,
+        "interfaces": [{"y_um": 0.40, "below_er": 3.95, "above_er": 6.5}, {"y_um": 0.45, "below_er": 6.5, "above_er": 4.1}],
+        "medium_er": 4.1,
+        "metal1_y0_um": 1.04,
+        "metal1_y1_um": 1.46,
+        "metal2_y0_um": 2.00,
+        "metal2_y1_um": 2.49,
+        "inputs_as_read": "itf_typ: fox THICKNESS 0.4 ER 3.95; nitride THICKNESS 0.05 ER 6.5; dummyOx THICKNESS 0.59 ER 4.1; ox1 0.960 ER 4.1 with Metal1 0.420 in it; ox2 1.03 ER 4.1 with Metal2 0.490 in it; every dielectric above, to oxTopMetal2, ER 4.1; nitTop ER 6.6 and air above 15.7 um.",
+        "steps": ["the substrate is taken at the bottom of fox: fox 0 to 0.40, nitride 0.40 to 0.45, dummyOx 0.45 to 1.04", "Metal1 1.04 to 1.46 (in ox1, 1.04 to 2.00)", "Metal2 2.00 to 2.49 (in ox2)", "above 0.45 every layer is er 4.1 up to 15.7 um; the gate takes er 4.1 to infinity"],
+        "why_the_ground_is_there": "The ITF lists Trench (0.400, ER 8.85) under fox. Taken in series under Metal1 with fox, nitride and dummyOx it gives 8.8541878 / (0.4/8.85 + 0.4/3.95 + 0.05/6.5 + 0.59/4.1) = 29.71 aF/um^2; without it, 8.8541878 / (0.4/3.95 + 0.05/6.5 + 0.59/4.1) = 35.02 aF/um^2. The kit's Magic file says 35.015 and its tech LEF 34.9, and klayout-pex's catalog puts Metal1's bottom 1.04 above its substrate: every derived file in the kit takes the substrate at fox's bottom, and so does the gate. Which is right is not settled here (the gate-writer reads Trench as the shallow-trench region of the silicon).",
+        "standing": "read once",
+        "not_modelled": "The nitride over poly and the passivation are planar here; the wires are long, so the solve is two-dimensional and their ends are left out (for a 100 um pair at 0.18 um spacing the ends are well under 1 percent)."
+      },
+      "field_solve_selfcheck": {
+        "what": "FasterCap's cross-section of a Metal2 plate over a wider Metal1 plate, at two widths; their difference per micron of width is the area figure, which must reproduce the hand figure above. It shows the gate's input to the solver is right before the solver is used as an authority.",
+        "widths_um": [10.0, 5.0],
+        "lower_margin_um": 2.0,
+        "closed_form": {"what": "a round wire over a ground plane in one medium, which has an exact answer, C = 2 pi eps0 er / arccosh(h / r); it shows FasterCap's two-dimensional answer, with the gate's ground box and settings, against something that is not the gate's own arithmetic", "r_um": 0.2, "h_um": 0.6, "er": 4.1},
+        "meshes": {"fine": 0.001, "coarse": 0.003, "note": "FasterCap's -m, with -t1e-6. The gate-writer's runs: the round wire 130.88, 129.77, 129.43 aF/um at -m 0.01, 0.003, 0.001 against the exact 129.40; the SG13G2 pair 125.46, 126.75, 127.58 at the same three."}
+      },
+      "pair": {
+        "has_line": true,
+        "authority": "the gate's field solve (FasterCap 6.4.0, two-dimensional, from stack_for_field_solve), times the pair's length",
+        "gate_writer_measured_af_per_um": 127.58,
+        "gate_writer_measured_note": "printed by the gate's part 'solve' (controls/pass.txt); the gate solves it afresh on every run and uses its own figure, and prints this one beside it",
+        "standing": "simulated"
+      }
+    },
+    "sky130A": {
+      "files": {
+        "magic_tech": {"path": "sky130A/libs.tech/magic/sky130A.tech", "sha256": "55fdebfa329544c1cb1e22a3817461603f1dea9a41638b26af8c7751b3e0cc6a"},
+        "tech_lef": {"path": "sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef", "sha256": "5de46c6f7c2cf82599b93d30a6459465f770f63c85b36182c672782219938519"},
+        "rc_typical": {"path": "sky130A/libs.tech/ngspice/r+c/res_typical__cap_typical.spice", "sha256": "7c29723076a22fe5b080d245adb97451de5ad0812f0344f6bfe31c9697b71f0d"}
+      },
+      "layers": {
+        "met1": {"drawing": [68, 20], "text": [68, 5], "pin": [68, 16]},
+        "met2": {"drawing": [69, 20], "text": [69, 5], "pin": [69, 16]},
+        "source": "magic_tech cifinput: 'calma MET1 68 20', 'calma MET1TXT 68 5', 'calma MET1PIN 68 16', 'calma MET2 69 20', 'calma MET2TXT 69 5', 'calma MET2PIN 69 16'",
+        "standing": "read once"
+      },
+      "rules": {
+        "met1": {"min_width_um": 0.14, "min_space_um": 0.14},
+        "met2": {"min_width_um": 0.14, "min_space_um": 0.14},
+        "source": "tech_lef: LAYER met1 WIDTH 0.14, SPACINGTABLE WIDTH 0 0.14; LAYER met2 the same.",
+        "standing": "read once"
+      },
+      "structures": {
+        "plate_100": {"kind": "plate", "upper": "met2", "lower": "met1", "side_um": 100.0, "lower_margin_um": 5.0},
+        "plate_50": {"kind": "plate", "upper": "met2", "lower": "met1", "side_um": 50.0, "lower_margin_um": 5.0},
+        "wire_r": {"kind": "wire_r", "layer": "met1", "length_um": 200.0, "pin_um": 0.2},
+        "wire_c": {"kind": "wire_c", "layer": "met1", "length_um": 100.0},
+        "pair": {"kind": "pair", "layer": "met1", "length_um": 100.0}
+      },
+      "plate": {
+        "has_line": false,
+        "why_no_line": "No permittivity for sky130's stack was found in the kit's files in the image: a search of libs.tech and the tech LEF for permittivity, dielectric, epsilon, PSG and nitride found none (the cross-section script, libs.tech/klayout/tech/xsect/sky130.xs, gives thicknesses only). The plan's row: then (a) is arithmetic on the file's own number, reported with no pass.",
+        "inputs_as_read": {"magic_m2_over_m1_af_per_um2": 133.86, "met1_bottom_um": 1.3761, "met1_thickness_um": 0.36, "met2_bottom_um": 2.0061,
+                           "lines": "magic_tech: 'defaultoverlap allm2 metal2 allm1 metal1 133.86' (nominal; 80.4 and 313.0 in two other styles); 'height allm1 1.3761 0.36'; 'height allm2 2.0061 0.36'"},
+        "steps": ["gap = 2.0061 - (1.3761 + 0.36) = 0.2700 um",
+                  "permittivity the file's own figure implies: 133.86 x 0.2700 / 8.8541878 = 4.082",
+                  "with er 3.9 (silicon dioxide; NOT from the kit): 8.8541878 x 3.9 / 0.2700 = 127.89 aF/um^2"],
+        "file_figure_af_per_um2": 133.86,
+        "sio2_figure_af_per_um2": 127.89,
+        "standing": "computed",
+        "plan_figures_not_found": "PLAN section 2 item 9 says sky130's Magic file has 70.519 for this, implying 4.50, and that 3.9 would give 61.1. Neither 70.519 nor a 0.565 um gap is in the pinned file; with its own heights the gap is 0.27 um. The lead is asked to look."
+      },
+      "wire_r": {
+        "inputs_as_read": {"rpsq_ohm": 0.125, "line": "rc_typical line 24: '+ rm1=0.125' (the typical sheet resistance of sky130_fd_pr__res_generic_m1, a SPICE model file, not an extraction file)"},
+        "steps": ["squares = 200 / 0.14 = 1428.571", "R = 0.125 x 1428.571 = 178.571 ohm"],
+        "hand_ohm": 178.571,
+        "standing": "computed",
+        "note": "The tech LEF (RPERSQ 0.125) and Magic's file (125 mohm/sq) say the same."
+      },
+      "wire_c": {
+        "inputs_as_read": {"cpersqdist_pf_per_um2": 2.57784e-05, "edgecapacitance_pf_per_um": 4.0567e-05,
+                           "lines": "tech_lef LAYER met1 lines 121-122: 'EDGECAPACITANCE 40.567E-6 ;' 'CAPACITANCE CPERSQDIST 25.7784E-6 ;'; UNITS CAPACITANCE PICOFARADS 1"},
+        "meaning": "As for SG13G2. The figures equal Magic's own (defaultareacap allm1 25.78, defaultperimeter 40.57): on sky130 (c) is agreement between two kit files that come from one source ('PEX/xRC/cap_models', as Magic's file says), not a check against physics.",
+        "steps": ["area = 0.14 x 100 = 14 um^2; 25.7784 x 14 = 360.90 aF",
+                  "perimeter = 2 x (100 + 0.14) = 200.28 um; 40.567 x 200.28 = 8124.76 aF",
+                  "C = 360.90 + 8124.76 = 8485.66 aF"],
+        "hand_af": 8485.66,
+        "standing": "computed"
+      },
+      "pair": {
+        "has_line": false,
+        "why_unchecked": "A field solve needs the permittivities of the stack, and the kit's files in the image give none (see plate.why_no_line). So (d) cannot be done on sky130A, and every extractor's result there is at best 'passed, coupling unchecked'. klayout-pex's bundled sky130A catalog carries permittivities, but it is not the kit's file; using it is the lead's call."
+      }
+    }
+  },
+  "ring": {
+    "netlist": {"path": "third_party/ttgf0p2-vga-ring-osc/sim/spice/tt_um_algofoogle_vgaringosc.from_gds.sim.spice",
+                "kit_devices": ["pfet_06v0", "nfet_06v0"],
+                "note": "Its hash is the one in third_party/MANIFEST.json, which gates/run checks. The gate also reads it against an allow-list before its deck includes it (strict.check_ring_netlist): subcircuits of R, C and X only, every X naming a subcircuit in the file or one of kit_devices. Untrusted data: the gate never executes anything under third_party/; ngspice reads the netlist as a circuit."},
+    "measurements": {"path": "third_party/ttgf0p2-vgaringosc-measurements/chip1/div8_uio7/sweep_div8.csv",
+                     "rows": "clksel2 = 0 and ring 'inv2x<N>': 14 tap lengths, 3 runs each, 42 rows; f_ring_Hz is 8 x the median of 30 single-period readings",
+                     "readme_fit": {"ns_per_inverter": 0.240, "ns_fixed": 4.19, "residuals_ns": [-0.66, 0.76]},
+                     "standing": "measured"},
+    "limits_from_the_page": [
+      "One chip swept (chip 1); a second chip runs about 2 percent slower at 3 stages.",
+      "One supply (VDD_CORE 3.300 V), room temperature not controlled.",
+      "The 4.19 ns of fixed overhead is the tap multiplexer and the clock buffer, which a ring of OpenPHY's will not have.",
+      "Long taps can start in a third-harmonic mode without a reset; the sweep was taken with a reset after each change.",
+      "The raw pin is valid only to about 50 MHz; the sweep uses the divided-by-8 pin."
+    ],
+    "tie": {"stages": 3, "clksel": 2, "node_port": "uio_out[4]", "tstop_ns": 60, "timeout_s": 86400,
+            "run_time": "not known. The gate-writer's runs of the whole tile in the image (8025 transistors, 48866 C, 30159 R) did not finish: 60 ns in 50 minutes; 2 ns in 8 minutes, with the default operating point and with uic, with and without the publisher's tolerances. The gate runs the tie only when nothing else has failed, with a timeout of a day; such a run is handed to the lead.",
+            "deck": "the gate's own (check.py ring_deck): the published tile with VGND at 0 and VPWR at the corner's supply, ena high, rst_n low from 2 ns to 23 ns, a 25 MHz clock, ui_in[3:0] = clksel, every other input low, outputs open, .option rshunt=1e11",
+            "node_rule":"the gate measures the period itself, from rising crossings of half the supply at the node the parcel names: the 4th to the 9th, divided by 5"}
+  },
+  "proposed_pass_lines": {
+    "about": "Lines the gate needs that spec/targets.json does not hold (pass_lines.X). Until the lead moves them into spec/budget.py by a seam commit the gate uses these and prints a report line saying so for each.",
+    "wire_within_percent": {"value": 10.0, "rests_on": "the plan's row gives (c) no number; this is the precision of (a) and (b) in the same row. The gate-writer measured the SG13G2 LEF's estimate at 18 percent under the field solve, so at this line no extractor that agrees with the field solve passes (c) on SG13G2: see the README and the report's first question."},
+    "coupling_within_percent": {"value": 10.0, "rests_on": "the precision of (a) and (b) in the plan's row. The field solve's own error is held below 1 percent by the next line; the two-dimensional solve leaves out the wire ends (under 1 percent at 100 um) and the stack is planar."},
+    "field_solve_settled_within_percent": {"value": 1.0, "rests_on": "the gate-writer's: FasterCap's automatic stop ended at 237.5 aF/um for the pair on its first try, where a finer mesh gives about 127; the gate solves at two refinements (-m 0.003 and 0.001, with a GMRES tolerance of 1e-6) and refuses a figure that moves by more than this between them. The gate-writer's pair moved 0.66 percent."},
+    "field_solve_selfcheck_within_percent": {"value": 2.0, "rests_on": "the gate-writer's: the self-check plate is a figure the stack gives by hand, and the round wire has an exact answer; 2 percent is over four times what the gate-writer's solves showed (0.45 percent for the plate, 0.03 for the wire)."},
+    "doubled_ratio_within_percent": {"value": 10.0, "rests_on": "the plan's control: a copy of the extraction file with its capacitances doubled must fail; the gate also requires the plate to move by 2 within this, which shows the flow used the copy."},
+    "ring_tie_within_percent": {"value": 2.0, "rests_on": "the gate-writer's: the gate's own run of the parcel's deck and the period the parcel states for that tap come from one simulator and one deck; 2 percent allows for a different time step and measuring rule."}
+  }
+}

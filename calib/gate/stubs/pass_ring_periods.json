@@ -1,0 +1,5 @@
+{
+  "three_stage_s": 4.91e-09,
+  "per_stage_s": 2.399e-10,
+  "source": "NOT a simulation. The measured fit at 3 stages (0.2399 ns x 3 + 4.194 ns) and its slope, put here because the gate-writer could not run the whole tile: three runs (60 ns; 2 ns; 2 ns with uic) did not finish in 50, 8 and 8 minutes. The tie will judge this figure against the gate's own run, which may not pass."
+}

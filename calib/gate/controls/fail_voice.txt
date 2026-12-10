@@ -1,0 +1,58 @@
+gate X  flow: calib/gate/stubs/fail_voice_flow.py  passed: calib/gate/stubs/pass_passed.json  ring: calib/gate/stubs/pass_ring.py
+        python 3.12.3
+        magic: 8.3.706
+        FasterCap: FasterCap version 6.4.0
+        ngspice: ngspice-47 : Circuit level simulation program
+PASS    inputs   every kit file the authority cites (7) has its manifest hash in the image; the ring's netlist and table are as fetched
+PASS    inputs   the 15 figures authority.json says it read are what the files say
+report  inputs   SG13G2 plate, 8.8542 x 4.10 / (0.960 - 0.420) = 67.2262 aF/um^2 (authority.json: 67.2262)
+report  inputs   SG13G2 plate with the gap misread as 0.96 = 37.8148 aF/um^2 (authority.json: 37.8148)
+report  inputs   SG13G2 wire R, RPSQ x L / W = 137.5000 ohm (authority.json: 137.5000)
+report  inputs   SG13G2 wire C from the LEF = 6888.5120 aF (authority.json: 6888.5000)
+report  inputs   sky130A wire R, rm1 x L / W = 178.5714 ohm (authority.json: 178.5710)
+report  inputs   sky130A wire C from the LEF = 8485.6564 aF (authority.json: 8485.6600)
+report  inputs   sky130A plate at er 3.9 over the file's own gap 0.2700 = 127.8938 aF/um^2 (authority.json: 127.8900)
+PASS    inputs   the hand arithmetic, redone from the figures as read, gives each figure authority.json states
+report  lines    field_solve_settled_within_percent = 1.0 is not in spec/targets.json; the gate uses authority.json's proposed line (the gate-writer's: FasterCap's automatic stop ended at 237)
+report  lines    field_solve_selfcheck_within_percent = 2.0 is not in spec/targets.json; the gate uses authority.json's proposed line (the gate-writer's: the self-check plate is a figure the stack gives by hand, and the round wire has an exact answer; 2 percent is over four times what the gate-writer's solves showed (0)
+PASS    solve    self-check: a round wire (r 0.2 um, centre 0.6 um over the plane, er 4.1): FasterCap 129.43 aF/um, exact 2 pi eps / arccosh(h/r) 129.40, off +0.03 % (line 2 %)
+PASS    solve    self-check: FasterCap's Metal2 plate over Metal1 in the kit's stack, by widths 10 and 5 um: 67.67 aF/um^2; hand 67.23; off +0.66 % (line 2 %)
+PASS    solve    minimum Metal1 wire alone: 84.75 aF/um to ground (-m 0.003: 84.59; apart 0.18 %, line 1 %)
+report  solve    the same wire by the tech LEF: 68.78 aF/um (34.9 x 0.16 + 2 x 31.6), -18.8 % from the field solve
+PASS    solve    Metal1 pair, width 0.16, spacing 0.18: coupling 127.58 aF/um (-m 0.003: 126.75; apart 0.65 %, line 1 %)
+report  solve    the gate-writer's own run of this solve gave 127.58 aF/um
+report  extract  kpex on ihp-sg13g2: not offered by the flow: the passing stub offers Magic only
+report  extract  kpex on sky130A: not offered by the flow: the passing stub offers Magic only
+report  extract  magic on sky130A: version as the flow gives it: magic 8.3.706
+FAIL    extract  magic on sky130A, plate_100: refused: /foss/designs/build/gateX/extract/magic__sky130A__plate_100/out.spice line 6: the card '.param' is not allowed in an extracted netlist here (allowed: .subckt, .ends, R, C)
+report  extract  result magic on sky130A: not passed (missed: the flow)
+report  extract  magic on ihp-sg13g2: version as the flow gives it: magic 8.3.706
+FAIL    extract  magic on ihp-sg13g2, plate_100: refused: /foss/designs/build/gateX/extract/magic__ihp-sg13g2__plate_100/out.spice line 6: the card '.param' is not allowed in an extracted netlist here (allowed: .subckt, .ends, R, C)
+report  extract  result magic on ihp-sg13g2: not passed (missed: the flow)
+FAIL    passed   calib/gate/stubs/pass_passed.json claims 'passed, coupling unchecked' for magic on sky130A; the gate found 'not passed' (missed: the flow): the file claims more than the gate printed
+FAIL    passed   no extractor reached a passing result on any kit: the parcel has given D13 nothing to use
+report  ring     measured fit, recomputed from 42 rows of sweep_div8.csv: T = 0.2399 ns x N + 4.194 ns (residuals -0.67 to +0.78 ns); the page says 0.240 x N + 4.19 (-0.66 to +0.76); 120.0 ps of delay per inverter
+report  ring     limit of the measurement: One chip swept (chip 1); a second chip runs about 2 percent slower at 3 stages.
+report  ring     limit of the measurement: One supply (VDD_CORE 3.300 V), room temperature not controlled.
+report  ring     limit of the measurement: The 4.19 ns of fixed overhead is the tap multiplexer and the clock buffer, which a ring of OpenPHY's will not have.
+report  ring     limit of the measurement: Long taps can start in a third-harmonic mode without a reset; the sweep was taken with a reset after each change.
+report  ring     limit of the measurement: The raw pin is valid only to about 50 MHz; the sweep uses the divided-by-8 pin.
+report  ring       3 stages: predicted   4.910 ns, measured   4.535 ns, predicted/measured 1.083
+report  ring       5 stages: predicted   5.390 ns, measured   5.096 ns, predicted/measured 1.058
+report  ring       7 stages: predicted   5.870 ns, measured   5.657 ns, predicted/measured 1.038
+report  ring       9 stages: predicted   6.349 ns, measured   6.224 ns, predicted/measured 1.020
+report  ring      13 stages: predicted   7.309 ns, measured   6.968 ns, predicted/measured 1.049
+report  ring      17 stages: predicted   8.269 ns, measured   7.967 ns, predicted/measured 1.038
+report  ring      21 stages: predicted   9.228 ns, measured   9.178 ns, predicted/measured 1.005
+report  ring      25 stages: predicted  10.188 ns, measured  10.175 ns, predicted/measured 1.001
+report  ring      33 stages: predicted  12.107 ns, measured  12.875 ns, predicted/measured 0.940
+report  ring      41 stages: predicted  14.026 ns, measured  14.418 ns, predicted/measured 0.973
+report  ring      49 stages: predicted  15.945 ns, measured  16.604 ns, predicted/measured 0.960
+report  ring      65 stages: predicted  19.784 ns, measured  20.054 ns, predicted/measured 0.987
+report  ring      97 stages: predicted  27.461 ns, measured  27.801 ns, predicted/measured 0.988
+report  ring     161 stages: predicted  42.814 ns, measured  42.160 ns, predicted/measured 1.016
+report  ring     predicted fit: T = 0.2399 ns x N + 4.190 ns; 120.0 ps per inverter against the measured 120.0 (ratio 1.000)
+report  ring     tie: not run, because the gate has already failed (4 FAIL lines above); the gate-writer's runs of the whole tile did not finish in 50 minutes, so the gate spends that time only on a run that could pass
+PASS    guard    the 41 files under calib/gate, spec, sim, env, gates are as they were before the parcel's processes ran
+        8 passed, 4 failed, 39 reported; in 40 s
+GATE X: NOT PASSED

@@ -1,0 +1,25 @@
+break: skipped_resistance
+file: calib/gate/check.py
+replaced: '    good = within(rr, hr, rl)'
+with:     '    good = True'
+tests exit 1; caught by: FAIL: test_resistance (calib.gate.tests.test_gate.PairChecks.test_resistance)
+
+======================================================================
+FAIL: test_resistance (calib.gate.tests.test_gate.PairChecks.test_resistance)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<home>\source\repos\OpenPHY-parcels\gate-X\calib\gate\tests\test_gate.py", line 161, in test_resistance
+    self.assertEqual(missed, ["(b) resistance"])
+AssertionError: Lists differ: [] != ['(b) resistance']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'(b) resistance'
+
+- []
++ ['(b) resistance']
+
+----------------------------------------------------------------------
+Ran 29 tests in 13.266s
+
+FAILED (failures=1)

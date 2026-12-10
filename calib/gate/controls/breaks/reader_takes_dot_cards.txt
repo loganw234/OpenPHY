@@ -1,0 +1,31 @@
+break: reader_takes_dot_cards
+file: calib/gate/strict.py
+replaced: '            if not s or s.startswith("*"):\n                continue\n            cards.append((n, s))'
+with:     '            if not s or s.startswith("*") or (s.startswith(".") and not s.lower().startswith((".subckt", ".ends"))):\n                continue          # the break: unknown dot-cards passed over as if they were comments\n            cards.append((n, s))'
+tests exit 1; caught by: FAIL: test_refusals (calib.gate.tests.test_gate.Netlists.test_refusals); FAIL: test_extra_cards_refused (calib.gate.tests.test_gate.PairChecks.test_extra_cards_refused)
+
+======================================================================
+FAIL: test_refusals (calib.gate.tests.test_gate.Netlists.test_refusals)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<home>\source\repos\OpenPHY-parcels\gate-X\calib\gate\tests\test_gate.py", line 235, in test_refusals
+    with self.assertRaises(strict.Refused, msg=why):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised : a .meas card
+
+======================================================================
+FAIL: test_extra_cards_refused (calib.gate.tests.test_gate.PairChecks.test_extra_cards_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<home>\source\repos\OpenPHY-parcels\gate-X\calib\gate\tests\test_gate.py", line 200, in test_extra_cards_refused
+    self.assertEqual(result, "not passed")
+AssertionError: 'passed' != 'not passed'
+- passed
++ not passed
+? ++++
+
+
+----------------------------------------------------------------------
+Ran 29 tests in 13.481s
+
+FAILED (failures=2)

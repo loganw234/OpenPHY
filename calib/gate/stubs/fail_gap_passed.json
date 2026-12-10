@@ -1,0 +1,4 @@
+{"results": [
+  {"extractor": "stub-gap", "kit": "ihp-sg13g2", "result": "passed", "version": "stub-gap 1", "evidence": "the must-fail stub fail_gap_flow.py"},
+  {"extractor": "magic", "kit": "sky130A", "result": "passed, coupling unchecked", "version": "magic 8.3.706", "evidence": "calib/gate/controls/pass.txt"}
+]}
