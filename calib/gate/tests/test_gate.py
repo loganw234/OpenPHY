@@ -1719,12 +1719,14 @@ class Causes(unittest.TestCase):
         f = fails(lines)
         self.assertEqual(len(f), 1, f)
         self.assertTrue(f[0].startswith("fake on ihp-sg13g2 control: wire_r, its capacitance 0.0 aF: the figure before is 0, not above zero and finite"), f[0])
+        self.assertEqual((result, gate_fail), ("not passed", 1))     # the line is not only printed: the pair fails
 
     def test_no_capacitance_after(self):
         result, missed, gate_fail, lines = call(self, quiet, run_fake, no_rc_on_copy=True)
         f = fails(lines)
         self.assertEqual(len(f), 1, f)
         self.assertTrue(f[0].startswith("fake on ihp-sg13g2 control: wire_r, its capacitance 0.0 aF: the figure with the changed copies is 0, not above zero and finite"), f[0])
+        self.assertEqual((result, gate_fail), ("not passed", 1))
 
     def test_the_flow_failing_in_the_control(self):
         result, missed, gate_fail, lines = call(self, quiet, run_fake, fail_on_copy=True)
@@ -1784,6 +1786,7 @@ class PerArea(unittest.TestCase):
         self.assertEqual(len(f), 1, f)
         self.assertTrue(f[0].startswith("fake on ihp-sg13g2 control: plate per area -"), f[0])
         self.assertIn(": the figure with the changed copies is -", f[0])
+        self.assertEqual((result, gate_fail), ("not passed", 1))
 
     def test_squares_with_the_changed_copies(self):
         result, missed, gate_fail, lines = call(self, quiet, run_fake, s2_copy_mult=10.0)
@@ -1791,6 +1794,7 @@ class PerArea(unittest.TestCase):
         self.assertEqual(len(f), 1, f)
         self.assertTrue(f[0].startswith("fake on ihp-sg13g2 control: Metal1 square to the substrate per area -"), f[0])
         self.assertIn(": the figure with the changed copies is -", f[0])
+        self.assertEqual((result, gate_fail), ("not passed", 1))
 
 
 class WX6Breaks(unittest.TestCase):
