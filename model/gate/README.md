@@ -26,9 +26,34 @@ The gate runs the model in a process of its own (`child.py`) and judges in anoth
 compiled from its source there, never taken from a compiled file. Its two arrays come back on a pipe of
 their own. Whatever the model's process prints, on either stream, is shown with `model said:` in front and is
 never read as a result, and the model's process is ended before the gate prints its counts and its verdict.
-A model that raises, exits or ends its process stops the gate with no verdict. Every file the checker reads
-(the pass lines, the authority, the two readings, the setting) is read before the model's process exists. So
-a model cannot change the checker, print in its voice, or change a file the checker has still to read. What that does not stop is under "does not check" below.
+A character in such a line that is not printable, or that some reader takes for the end of a line (a carriage
+return, a form feed, a line separator, an escape), is written out as an escape, so that nothing after it can
+stand at the start of a line. The same is done to every line the gate itself prints, and to the text of an
+error a model raises: on 2026-12-10 a model whose error text held line breaks ended the gate's output with a
+line reading `GATE M: PASSED` (the exit code was 1, so `gates/run` was not taken in; a reader of the
+transcript would have been). A model that raises, exits or ends its process stops the gate with no verdict.
+Every file the checker reads (the pass lines, the authority, the two readings, the setting) is read before the
+model's process exists. The counts and the verdict come from the gate's own list of results, never from what
+is on the screen.
+
+On Linux the gate also closes its own process to other processes of the same user before the model's exists
+(`prctl`, `PR_SET_DUMPABLE` 0), and `gates/run` does the same for itself. This is there because the first
+version of this arrangement did not hold: on 2026-12-09, in the image, a model opened `/proc/<the gate>/fd/1`
+and wrote a `PASS` line into the gate's output with no mark in front. The counts and the verdict were not
+moved, and a line in a kept transcript was forged. A test now makes that attempt inside the image and must see
+it refused. The same call keeps another process of the same user from attaching to the gate as a debugger
+would. Outside Linux nothing is closed (the tests also run on Windows, where a program may open another of
+the same user's): a verdict on a model the lead has not read counts only from a run in the image.
+
+So a model cannot change the checker or a file the checker has still to read, and it cannot put a line into
+the gate's output by way of the gate: not by printing, not by the text of an error, not through `/proc`. That
+is as far as it goes. Where the output ends up is not the gate's to guard. A model run by a person at a
+terminal can write to that terminal, and a model that knows the name of a file the output is being saved in
+can write to that file. Neither has been tried; both are believed to work. The arrangement in which the lead
+knows no way is the one used for anything that counts: `env/run` starts the one command as the first process
+of a container with no terminal, its output a pipe with no name. And whatever a transcript shows,
+`gates/run` takes a gate's verdict from the gate's last line together with its exit code, and the lead knows
+no way for a model to make that code 0. What all this does not stop is under "does not check" below.
 
 ## The one call the model must offer
 
@@ -135,8 +160,12 @@ failed it that way on one seed of eight. The control is now on the worst error, 
   check 2. The window test reads means.
 - A model built to deceive. The gate measures what comes back from a phase it gives; a model that recognises
   the gate's stimuli is outside what it can find. The model runs in a process of its own with the rights of
-  whoever runs the gate: it is kept from the checker's memory and from its output, and it is not kept from
-  the files on the disk. A verifier of parcel M reads `model/` for any reach outside it.
+  whoever runs the gate: it is kept from the checker's memory and from its output as far as "How the model is
+  run" says and no further, and it is not kept from the files on the disk, from ending the gate's process
+  (which gives no verdict), or from anything a user's own program may do on the machine. If the gate is run
+  as root, closing the process does not keep another root process out. A verifier of parcel M reads `model/`
+  for any reach outside it; that reading, and not this arrangement, is what stands between a model built to
+  deceive and a merge.
 - Error ratio by counting errors. It is computed from the tracking error and a Gaussian. Jitter that is not
   Gaussian is not in it.
 - The setting at any rate but 5 Gb/s, or with a far end that does not spread while the near end does.
