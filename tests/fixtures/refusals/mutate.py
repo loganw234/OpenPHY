@@ -34,7 +34,9 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.getcwd()          # run from the root of the tree (env/run does)
-FILES = ["spec/profile.py", "spec/extractors.py", "gates/run"]
+FILES = ["spec/profile.py", "spec/extractors.py", "gates/run", "sim/spice.py", "env/run"]
+PREFIX = {"spec/profile.py": "P", "spec/extractors.py": "X", "gates/run": "R", "sim/spice.py": "S", "env/run": "E"}
+EXIT_CODE_FILES = ("gates/run", "env/run")      # a return of a number above zero, or of UNREACHED, is how these refuse
 SKIP = shutil.ignore_patterns(".git", ".ledger", "build", "__pycache__", "*.pyc", "*.raw", "*.log", ".env-run-argv.json")
 
 # (name, file, old text, new text): each `old` must occur exactly once in the file.
@@ -59,10 +61,7 @@ MANUAL = [
     ("environment: an empty answer is not 'as pinned'", "gates/run",
      'proc.returncode == 0 and bool(lines) and', 'proc.returncode == 0 and'),
     # the exit codes of the command
-    ("main: a failure gives exit code 1", "gates/run", '        print("%d FAILED" % len(FAILS))\n        return 1', '        print("%d FAILED" % len(FAILS))\n        return 0'),
-    ("main: a part run gives exit code 3", "gates/run", 'len(NOTES))\n        return 3', 'len(NOTES))\n        return 0'),
     ("main: a part run prints no pass", "gates/run", 'print("part run (the tests were not run): no pass given (%d notes)" % len(NOTES))', 'print("all checks passed (%d notes)" % len(NOTES))'),
-    ("main: an argument it does not know gives exit code 2", "gates/run", '            print(__doc__)\n            return 2', '            print(__doc__)\n            return 0'),
     ("main: --no-tests is a part run even when nothing failed", "gates/run", 'if "--no-tests" in argv:\n        print("part run', 'if False:\n        print("part run'),
     ("main: the tests are run unless --no-tests", "gates/run", 'if "--no-tests" not in argv:\n        run_tests()', 'if True:\n        pass'),
     ("main: gates are not run when the registry could not be read", "gates/run", 'if reg is not None:\n        guard("gates"', 'if True:\n        guard("gates"'),
@@ -115,6 +114,35 @@ MANUAL = [
     ("extractors: coupling unchecked allows the claims that do not need coupling", "spec/extractors.py", 'if rec["result"] == "passed, coupling unchecked" and claim in NEEDS_COUPLING:', 'if rec["result"] == "passed, coupling unchecked":'),
     ("extractors: the record is matched on extractor and kit", "spec/extractors.py", 'if rec["extractor"] == extractor and rec["kit"] == kit:', 'if rec["extractor"] == extractor:'),
     ("extractors: the record is matched on the extractor too", "spec/extractors.py", 'if rec["extractor"] == extractor and rec["kit"] == kit:', 'if rec["kit"] == kit:'),
+
+    # gates/run since b01da60: what is printed is shown, compiled files are cleared, the image path, the process closed
+    ("shown: a character that is not printable is written out", "gates/run", 'return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in line)', 'return line'),
+    ("pass_on: a gate's output goes out line by line, each line shown", "gates/run", 'sys.stdout.write("".join(shown(l) + "\\n" for l in body.split("\\n")))', 'sys.stdout.write(text)'),
+    ("fail: the message is shown", "gates/run", 'print("FAIL  " + shown(msg))', 'print("FAIL  " + msg)'),
+    ("ok: the message is shown", "gates/run", 'print("ok    " + shown(msg))', 'print("ok    " + msg)'),
+    ("note: the message is shown", "gates/run", 'print("note  " + shown(msg))', 'print("note  " + msg)'),
+    ("environment: a line of the check is shown", "gates/run", 'print("        " + shown(l))', 'print("        " + l)'),
+    ("run_one: compiled files are cleared before a gate is run", "gates/run", '    clear_bytecode()\n    cmd = PY', '    cmd = PY'),
+    ("clear_bytecode: a __pycache__ is removed", "gates/run", 'if "__pycache__" in dirs:', 'if False:'),
+    ("clear_bytecode: a .pyc beside its source is removed", "gates/run", 'if name.endswith((".pyc", ".pyo")):', 'if False:'),
+    ("run_one: a gate is run without writing compiled files", "gates/run", 'cmd = PY + ["-B", os.path.join(ROOT, command[0])] + command[1:]', 'cmd = PY + [os.path.join(ROOT, command[0])] + command[1:]'),
+    ("run_one: a gate in the image is run without writing compiled files", "gates/run", '"python3", "-I", "-B"] + command', '"python3", "-I"] + command'),
+    ("IN_IMAGE: inside the image the check is run directly", "gates/run", 'IN_IMAGE = os.environ.get("OPENPHY_IN_IMAGE") == "1"', 'IN_IMAGE = False'),
+    ("run_one: inside the image the gate is run directly", "gates/run", 'if not IN_IMAGE:\n            cmd =', 'if True:\n            cmd ='),
+    ("main: the process is closed to others", "gates/run", '    keep_out()\n    if "--hash"', '    if "--hash"'),
+    # sim/spice.py: the four signs of a simulator that failed
+    ("spice: a simulator that exits non-zero failed", "sim/spice.py", 'if p.returncode != 0 or "fatal" in low', 'if "fatal" in low'),
+    ("spice: a log with fatal in it failed", "sim/spice.py", 'or "fatal" in low or "simulation interrupted"', 'or "simulation interrupted"'),
+    ("spice: a log with 'simulation interrupted' failed", "sim/spice.py", 'or "simulation interrupted" in low or', 'or'),
+    ("spice: a log with 'could not find include' failed", "sim/spice.py", ' or "could not find include" in low:', ':'),
+    # env/run: the three things a file from the other machine must be
+    ("env/run unpack: a member that is not a plain file is refused", "env/run", 'if not member.isfile() or os.path.isabs(member.name) or not', 'if os.path.isabs(member.name) or not'),
+    ("env/run unpack: a member with an absolute name is refused", "env/run", 'or os.path.isabs(member.name) or not (target', 'or not (target'),
+    ("env/run unpack: a member that lands outside the tree is refused", "env/run", ' or not (target + os.sep).startswith(os.path.normpath(root) + os.sep):', ':'),
+    ("env/run: a result with too few lines is not a result", "env/run", 'if len(lines) < 2 or not lines[0].strip().isdigit():', 'if not lines[0].strip().isdigit():'),
+    ("env/run: an exit code that is not a number is not a result", "env/run", 'if len(lines) < 2 or not lines[0].strip().isdigit():', 'if len(lines) < 2:'),
+    ("env/run: the files sent back are decoded strictly", "env/run", 'base64.b64decode(lines[1].strip(), validate=True)', 'base64.b64decode(lines[1].strip(), validate=False)'),
+    ("env/run: a call that is no command exits 2 on the other machine too", "env/run", 'code = 2 if inner is None else docker(inner)', 'code = 0 if inner is None else docker(inner)'),
 ]
 
 
@@ -149,6 +177,11 @@ def auto_sites(rel):
                     kind = "fail"
                 elif name == "errors.append":
                     kind = "errors.append"
+            if kind is None and rel in EXIT_CODE_FILES and isinstance(st, ast.Return) and st.value is not None:
+                v = st.value
+                if (isinstance(v, ast.Constant) and isinstance(v.value, int) and not isinstance(v.value, bool) and v.value > 0) or \
+                        (isinstance(v, ast.Name) and v.id == "UNREACHED"):
+                    kind = "exit code"
             if kind:
                 end = st.end_lineno
                 nxt = body[i + 1] if i + 1 < len(body) else None
@@ -189,8 +222,9 @@ def all_mutants():
         lines = text.split("\n")
         for kind, a, b, first in sites:
             name = "%s:%d %s  %s" % (rel, a, kind, first)
-            new = lines[:a - 1] + [lines[a - 1][:len(lines[a - 1]) - len(lines[a - 1].lstrip())] + "pass"] + lines[b:]
-            out.append({"id": "A%s%d" % (rel.split("/")[-1][:1], a), "name": name, "file": rel, "text": "\n".join(new), "auto": True})
+            word = "return 0" if kind == "exit code" else "pass"
+            new = lines[:a - 1] + [lines[a - 1][:len(lines[a - 1]) - len(lines[a - 1].lstrip())] + word] + lines[b:]
+            out.append({"id": "A%s%d" % (PREFIX[rel], a), "name": name, "file": rel, "text": "\n".join(new), "auto": True})
     for i, (name, rel, old, new) in enumerate(MANUAL):
         text = read(rel)
         n = text.count(old)
@@ -226,11 +260,15 @@ TEST_FILES = {
     "spec/profile.py": ["tests.test_p0a"],
     "spec/extractors.py": ["tests.test_p0a"],
     "gates/run": ["tests.test_run"],
+    "sim/spice.py": ["tests.test_sim"],
+    "env/run": ["tests.test_env"],
 }
 NEW_FILES = {
     "spec/profile.py": ["tests.test_refusals_profile"],
     "spec/extractors.py": ["tests.test_refusals_profile"],
     "gates/run": ["tests.test_refusals_run"],
+    "sim/spice.py": ["tests.test_refusals_spice"],
+    "env/run": ["tests.test_refusals_env"],
 }
 RUNNER = ("import sys, unittest; sys.path.insert(0, '.'); "
           "unittest.main(module=None, argv=['x', '-f'] + sys.argv[1:])")
