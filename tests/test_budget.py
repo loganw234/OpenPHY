@@ -576,18 +576,47 @@ class TransmitBudget(unittest.TestCase):
         self.assertIn("need not probe 2 to 5 MHz", lq["about"])
         self.assertNotIn("0.48", lq["about"])
 
+    LIMIT_PHRASES = {
+        "allotments_unmeasured": "nothing behind any of them is measured",
+        "de_emphasis_shift": "three of the four limits at 5 Gb/s",
+        "stressed_eye_5g": "rests on an inference",
+        "ssc_residual": "75 ps residual at 33 kHz",
+        "behavioural_clock_and_package": "behavioural package",
+        "gaussian_tails": "taken as Gaussian",
+        "edge_band_conservative": "conservative",
+        "adjacent_edge_unmeasured": "nobody has measured it",
+        "crosstalk_not_held": "no line holds crosstalk",
+        "pins_or_pad": "pins or the die pad",
+        "pad_model": "assumed bond and termination",
+        "channel_isi": "must fit in left_ui",
+        "loop_unknown": "tracking is one allotment",
+        "usb_far_end": "cannot be checked by this budget alone",
+        "separate_clock": "Common clock only",
+        "unread_protocols": "SATA's 0.52 stands in",
+        "test_duration": "No duration",
+        "return_loss": "Return loss has no figure",
+        "generator_de_emphasis": "generator's de-emphasis",
+        "channel_minimum": "'<' as a minimum is an inference",
+        "stressed_eye_2g5": "rests on an inference too",
+        "supply_tone_stimulus": "nothing between the listed frequencies is tried",
+        "common_mode_at_pins": "held by no line",
+        "common_mode_in_sums": "only through the sampler's own lines",
+        "width_at_1e12": "not the width's definition",
+        "random_independent": "assumes they are independent",
+        "channel_with_temperature": "temperature and humidity",
+        "ring_measurement": "not argued",
+    }
+
     def test_the_limits_of_this_budget_are_stated(self):
+        """Every limit of LIMITS (but 'about' and 'standing') is held by a phrase of its sentence in targets.json, and
+        the test fails when LIMITS gains a key it has no phrase for or loses one it has."""
+        t = targets()
+        held = t["limits_of_this_budget"]
+        self.assertEqual(set(held) - {"about", "standing"}, set(self.LIMIT_PHRASES))
+        for key, phrase in self.LIMIT_PHRASES.items():
+            with self.subTest(limit=key):
+                self.assertIn(phrase, held[key])
         want = {
-            ("limits_of_this_budget", "de_emphasis_shift"): "three of the four limits at 5 Gb/s",
-            ("limits_of_this_budget", "stressed_eye_5g"): "rests on an inference",
-            ("limits_of_this_budget", "gaussian_tails"): "taken as Gaussian",
-            ("limits_of_this_budget", "crosstalk_not_held"): "no line holds crosstalk",
-            ("limits_of_this_budget", "allotments_unmeasured"): "nothing behind any of them is measured",
-            ("limits_of_this_budget", "channel_isi"): "must fit in left_ui",
-            ("limits_of_this_budget", "separate_clock"): "Common clock only",
-            ("limits_of_this_budget", "edge_band_conservative"): "conservative",
-            ("limits_of_this_budget", "loop_unknown"): "tracking is one allotment",
-            ("limits_of_this_budget", "test_duration"): "No duration",
             ("protocol_tx_limits", "data_dependent_inference"): "infer that it is",
             ("pass_lines", "F3", "eye_with_shift_counted_head"): "IF THE INFERENCE IS WRONG",
             ("pass_lines", "F3", "tx_stage_uncorrelated_note"): "holds nothing about crosstalk",
@@ -596,7 +625,6 @@ class TransmitBudget(unittest.TestCase):
             ("loop_bandwidth_question", "about"): "Not known",
             ("assumed", "incoming_where_unread_ui", "why"): "No receiver jitter figure was read for DisplayPort",
         }
-        t = targets()
         for path, phrase in want.items():
             with self.subTest(path=path):
                 v = t
@@ -669,7 +697,17 @@ class TransmitBudget(unittest.TestCase):
         self.assertEqual(r5["by_protocol"]["USB"]["left_ui"], 0.3435)
         self.assertEqual(r5["by_protocol"]["PCI Express"]["incoming"]["standing"], "assumed")
         self.assertIn("An inference", r5["by_protocol"]["PCI Express"]["incoming"]["source"])
-        self.assertEqual(r25["by_protocol"]["PCI Express"]["incoming"]["standing"], "confirmed")
+        self.assertEqual(r25["by_protocol"]["PCI Express"]["incoming"]["standing"], "assumed")
+        self.assertIn(budget.RX_ST_INFERENCE_2G5, r25["incoming"]["source"])
+        for words in ("a total at 1e-12", "same behavioural clock recovery", "no further tone", "33 kHz tone"):
+            self.assertIn(words, budget.RX_ST_INFERENCE_2G5)
+        for rid in ("2g5", "5g0"):
+            self.assertEqual(self.t["rates"][rid]["left_note"], budget.RX_MARK)
+            self.assertEqual(rs["per_rate_and_protocol"]["%g" % self.t["rates"][rid]["line_rate_gbps"]]["left_note"], budget.RX_MARK)
+        self.assertEqual(self.t["rates"]["5g0"]["incoming"]["standing"], "assumed")
+        self.assertAlmostEqual(self.t["rates"]["5g0"]["incoming"]["bounded_ui"] + self.t["rates"]["5g0"]["receiver"]["bounded_total_ui"]
+                               + self.t["rates"]["5g0"]["random_total_ui_at_ber"], self.t["rates"]["5g0"]["used_ui"], places=3)
+        self.assertIn("has no amplitude in the text", rs["ssc_residual_5g"]["note"])
         self.assertEqual(r25["by_protocol"]["PCI Express"]["incoming"]["bounded_ui"], 0.6)
         self.assertAlmostEqual(r5["by_protocol"]["PCI Express"]["incoming"]["bounded_ui"], 0.68 - 2 * self.q * 0.017, places=4)
         rd = rs["pcie_5g_readings"]
@@ -769,15 +807,25 @@ class TransmitBudget(unittest.TestCase):
         self.assertNotIn("placeholder", json.dumps(self.t))
         self.assertIn("Q(1e-12)", rests["tx_stage_uncorrelated_ui_pp_line"])
         self.assertTrue(rests["tx_adjacent_edge_random_ps_rms"].startswith("assumed: "))
-        self.assertIn("all 32 combinations", self.f3["tx_stage_data_dependent_note"])
+        self.assertIn("all 256 combinations", self.f3["tx_stage_data_dependent_note"])
+        self.assertIn("each of the four clocks' duty", self.f3["tx_stage_data_dependent_note"])
+        self.assertEqual(self.f3["clock_error_combinations"], {"all": 256, "with_one_phase_as_reference": 128})
         self.assertIn("does not pass", self.f3["tx_stage_data_dependent_note"])
         note = self.f3["tx_stage_uncorrelated_note"]
-        for words in ("2 Q times", "assumed.tx_stage_supply_tone", "holds nothing about crosstalk", "would pass wrongly"):
+        for words in ("2 Q times", "assumed.tx_stage_supply_tone", "holds nothing about crosstalk", "pass wrongly",
+                      "at least 8 phases", "No mean is taken out", "no blind spot", "10 kHz to 20 GHz", "1e4 crossings",
+                      "conservative against the specification's method", "fewer than 8 phases"):
             self.assertIn(words, note)
         self.assertEqual(budget.ASSUMED["tx_stage_supply_tone"]["standing"], "assumed")
         self.assertEqual(budget.ASSUMED["tx_stage_supply_tone"]["value"]["supply_share_pp"], 0.02)
 
     def test_every_key_that_leans_on_the_inference_carries_its_mark(self):
+        """Holds the mechanism, not hand-written words: build() appends INFERENCE_MARK to every key on INFERENCE_KEYS,
+        and this test holds that the keys carrying the mark in F1 and F3 are exactly that list (a key on the list
+        without the mark fails, and so does a key with the mark that is not on the list)."""
+        carrying = {(pa, k) for pa in ("F1", "F3") for k, v in self.t["pass_lines"][pa]["rests_on"].items()
+                    if budget.INFERENCE_MARK in v}
+        self.assertEqual(carrying, {(pa, k) for pa, keys in budget.INFERENCE_KEYS.items() for k in keys})
         for parcel, keys in budget.INFERENCE_KEYS.items():
             for key in keys:
                 with self.subTest(parcel=parcel, key=key):

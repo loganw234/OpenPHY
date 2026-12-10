@@ -386,7 +386,9 @@ class Budget(unittest.TestCase):
         self.assertAlmostEqual(self.t["rates"]["3g125"]["incoming"]["bounded_ui"], 0.35)   # XAUI, FINDINGS 2.4
         self.assertAlmostEqual(self.t["rates"]["1g5"]["incoming"]["bounded_ui"], 0.37)     # SATA
         self.assertAlmostEqual(self.t["rates"]["6g0"]["incoming"]["bounded_ui"], 0.52)
-        self.assertAlmostEqual(self.t["rates"]["5g0"]["incoming"]["bounded_ui"], 0.2)      # USB: 40 ps in 200
+        # PCI Express sets 5g0's margin (the lead's SB5 G2): 0.68 - 2 Q x 3.4/200 of its stressed eye, reading (i);
+        # USB's 0.2 (40 ps in 200) stays in rates.5g0.by_protocol.USB
+        self.assertAlmostEqual(self.t["rates"]["5g0"]["incoming"]["bounded_ui"], 0.4408)
 
     def test_every_pass_line_says_what_it_rests_on(self):
         for parcel, held in self.t["pass_lines"].items():
