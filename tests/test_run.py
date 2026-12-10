@@ -1423,7 +1423,14 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
                "        first.append(p)\n"
                "        open(os.path.join(p, 'late.pyc'), 'w').close()\n"
                "    return real(p, *a, **k)\n"
-               "os.rmdir = appears\n")
+               "os.rmdir = appears\n"
+               "real_clear = run.clear_bytecode\n"
+               "def clear_and_look():\n"
+               "    n = real_clear()\n"
+               "    print('after a clearing the directory is %s' % ('there' if os.path.exists(os.path.join(ROOT, 'tests', "
+               "'blocked', '__pycache__')) else 'gone'))\n"
+               "    return n\n"
+               "run.clear_bytecode = clear_and_look\n")
 
     def test_a_file_that_appears_while_its_directory_is_removed_is_removed_on_the_next_try(self):
         """No race: the first rmdir of the directory first writes a file into it. The retry empties it again and
@@ -1431,6 +1438,8 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         self.fake_controls()
         self.c.write("tests/blocked/__pycache__/x.pyc", "x")
         code, out = self.driven(self.APPEARS, "--no-tests", "--controls=M")
+        self.assertIn("after a clearing the directory is gone", out)
+        self.assertNotIn("after a clearing the directory is there", out)       # not even after the first clearing
         self.assertFalse(os.path.exists(self.c.path("tests/blocked/__pycache__")), out)
         self.assertNotIn("FAIL", out)
         self.assertEqual(code, 3, out)
