@@ -35,7 +35,7 @@ class MadeUp(object):
 
     def __init__(self, check, auth, lines, steady_scale=1.0, limit_negative=None, limit_positive=None, trace_follows=True,
                  wobble_ppm=0.0, trace_scale_past_limit=1.0, spike=False,
-                 trace_scale_below_limit=1.0, lost=None):
+                 trace_scale_below_limit=1.0, lost=None, spike_everywhere=False):
         loop = auth["paper_loop"]
         cfg = dict(loop["config"], freq_gain=loop["settings"][1]["freq_gain"])
         self.check, self.cfg = check, cfg
@@ -47,6 +47,7 @@ class MadeUp(object):
         self.trace_follows = trace_follows
         self.wobble_ppm, self.trace_scale_past_limit, self.spike = wobble_ppm, trace_scale_past_limit, spike
         self.trace_scale_below_limit, self.lost = trace_scale_below_limit, lost
+        self.spike_everywhere = spike_everywhere
         self.ui_run = 0
 
     def run(self, config, x, seed):
@@ -71,6 +72,9 @@ class MadeUp(object):
                 fr[10] = 2 * sign * limit          # once, early, outside the half the other tests read
         if not self.trace_follows:
             fr = np.clip(fr, -self.limit, self.limit)
+        if self.spike_everywhere:
+            fr = np.array(fr, dtype=float)
+            fr[10] = 6 * sign * limit          # once, early: the mean of the half the check reads is untouched
         return y, fr
 
 
@@ -143,6 +147,11 @@ class CheckTwo(unittest.TestCase):
         self.assertEqual(got[3000], "FAIL", text)
         self.assertEqual((got[900], got[1000], got[-1000]), ("PASS", "PASS", "PASS"), text)
 
+    def test_a_trace_that_once_passes_the_limit_fails_at_every_offset(self):
+        # a register that saturates never reads past its limit, locked or not: one sample is enough
+        got, text = self.marks(spike_everywhere=True)
+        self.assertEqual(got, {900: "FAIL", 1000: "FAIL", -1000: "FAIL", 3000: "FAIL"}, text)
+
     def test_a_trace_five_percent_low_below_the_limit_fails(self):
         # 45 ppm from the phase, inside the window test's line, so only the trace's own reading catches it
         got, text = self.marks(trace_scale_below_limit=0.95)
@@ -188,7 +197,7 @@ class PaperChecks(unittest.TestCase):
         return [m for m, n in self.check.LINES if n == name and m != "report"], out.getvalue()
 
     def transfer_gives(self, db_off, bw_scale):
-        def transfer(model, cfg, ui_s, seed):
+        def transfer(model, cfg, ui_s, seed, ch):
             st = self.setting(cfg)
             return st["peaking_db"] + db_off, st["bandwidth_mhz"] * 1e6 * bw_scale
         self.check.transfer = transfer
@@ -211,7 +220,7 @@ class PaperChecks(unittest.TestCase):
             self.assertEqual(got, [want], "%r %r\n%s" % (db_off, bw_scale, text))
 
     def tolerance_gives(self, scale=None, value=None):
-        def tolerance(model, cfg, f_hz, ui_s, target, seed):
+        def tolerance(model, cfg, f_hz, ui_s, target, ch):
             if value is not None:
                 return value
             pts = self.first["curves"][self.setting(cfg)["name"]]["points"]
@@ -235,7 +244,7 @@ class PaperChecks(unittest.TestCase):
         self.assertEqual(text.count("the marker is hidden under another curve in both"), 2, text)
 
     def test_1b_fails_a_figure_at_either_edge_of_the_search(self):
-        for edge in self.check.SEARCH_EDGES:
+        for edge in self.auth["gate_choices"]["tolerance"]["search_ui_pp"]:
             self.tolerance_gives(value=edge)
             got, text = self.marks(self.check.check_1b, "1b")
             self.assertEqual(set(got), {"FAIL"}, text)
@@ -271,6 +280,63 @@ class PaperChecks(unittest.TestCase):
         self.assertIn("so this point carries no pass", text)
 
 
+class ToleranceItself(unittest.TestCase):
+    """The gate's own search of check 1b, driven with a recovered phase written down directly: what tone it
+    gives a model, and which part of the run it counts."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.check = load_check()
+        cls.auth = read(os.path.join(GATE, "authority.json"))
+        cls.ch = cls.auth["gate_choices"]["tolerance"]
+        cls.cfg = dict(cls.auth["paper_loop"]["config"], freq_gain=cls.auth["paper_loop"]["settings"][0]["freq_gain"])
+        cls.ui_s = cls.auth["paper_loop"]["ui_ps"] * 1e-12
+
+    def search(self, f_hz, error):
+        """error(x, settle) -> the tracking error, in UI. Returns the search's result and every tone it drove."""
+        per = 1.0 / (f_hz * self.ui_s)
+        settle = int(max(self.ch["settle_ui_at_least"], np.ceil(self.ch["settle_periods"] * per)))
+        tones = []
+
+        class Model(object):
+            def run(inner, config, x, seed):
+                tones.append((x.copy(), seed))
+                return x - error(x, settle), np.zeros(x.size)
+        got = self.check.tolerance(Model(), self.cfg, f_hz, self.ui_s, self.auth["jitter_tolerance"]["bit_error_ratio"], self.ch)
+        return got, tones, settle, per
+
+    def test_the_tone_comes_in_smoothly_and_the_count_starts_two_periods_on(self):
+        lo, hi = self.ch["search_ui_pp"]
+        for f_hz in (109e3, 2.6e6):
+            got, tones, settle, per = self.search(f_hz, lambda x, settle: 0.0)
+            self.assertEqual(got, hi)                         # no error at all: the search ends at its upper edge
+            self.assertGreaterEqual(settle, 2 * per)
+            self.assertGreaterEqual(settle, self.ch["settle_ui_at_least"])
+            x, seed = tones[-1]
+            self.assertEqual(seed, self.ch["seed"])
+            self.assertEqual(x.size, settle + int(max(self.ch["periods_measured"] * per, self.ch["ui_measured_at_least"])))
+            amp = 0.5 * hi
+            self.assertAlmostEqual(float(np.abs(x[settle:]).max()), amp, delta=0.01 * amp)       # full size where it is counted
+            self.assertLess(float(np.abs(x[:settle // 10]).max()), 0.03 * amp)                    # and almost nothing at the start
+            self.assertLess(float(np.abs(np.diff(x[:settle])).max()), 1.02 * float(np.abs(np.diff(x[settle:])).max()))    # no step, no steeper slope
+        self.assertGreater(self.search(109e3, lambda x, settle: 0.0)[2], self.ch["settle_ui_at_least"])     # at 109 kHz it is the two periods that set it
+
+    def test_only_the_part_after_the_settling_time_is_counted(self):
+        lo, hi = self.ch["search_ui_pp"]
+
+        def before(x, settle):
+            e = np.zeros(x.size)
+            e[:settle] = 0.5                                  # a sampler half a UI off: every bit in doubt, but before the count
+            return e
+
+        def after(x, settle):
+            e = np.zeros(x.size)
+            e[settle + 5] = 0.5                               # one bit time of it inside the count
+            return e
+        self.assertEqual(self.search(1.9e6, before)[0], hi)
+        self.assertEqual(self.search(1.9e6, after)[0], lo)
+
+
 class Reported(object):
     """Stands where the gate's Model stands: the recovered phase is the input less an error the test chooses."""
 
@@ -280,6 +346,18 @@ class Reported(object):
 
     def run(self, config, x, seed):
         return x - self.error(config, x), np.zeros(x.size)
+
+
+class ReportedBySeed(Reported):
+    """The same, with an error that may depend on the seed: error(config, x, seed)."""
+
+    def __init__(self, error):
+        Reported.__init__(self, error)
+        self.seen = []
+
+    def run(self, config, x, seed):
+        self.seen.append((config.get("random_jitter_ui_rms"), seed))
+        return x - self.error(config, x, seed), np.zeros(x.size)
 
 
 class OwnChecks(unittest.TestCase):
@@ -316,7 +394,7 @@ class OwnChecks(unittest.TestCase):
         for scale, want in ((1.0, "PASS"), (1 + 0.8 * line, "PASS"), (1 - 0.8 * line, "PASS"), (1 + 1.3 * line, "FAIL"), (1 - 1.3 * line, "FAIL"), (-1.0, "FAIL")):
             got, text = self.marks(self.check.check_3a, "3a", Reported(lambda cfg, x: scale * self.closed_form(cfg)), self.auth, self.lines)
             self.assertEqual(set(got), {want}, "scale %.3f\n%s" % (scale, text))
-            self.assertEqual(len(got), 2)
+            self.assertEqual(len(got), 3)               # all three of the paper's settings
 
     def test_3a_is_run_with_the_linear_detector_and_no_limit(self):
         seen = []
@@ -329,19 +407,36 @@ class OwnChecks(unittest.TestCase):
 
     # --- 3b
 
-    def follow_3b(self, off_pp, on_peak, spike=0.0):
+    def follow_3b(self, off_pp, on_peak, spike=0.0, only=None):
         """Spread off: an error that alternates, off_pp peak to peak. Spread on: an error in step with the offset,
-        on_peak at the most, with one spike on top if asked."""
-        def error(cfg, x):
+        on_peak at the most, with one spike on top if asked. With only=(jitter or None, seed or None), the error
+        is that large only in the runs named and a tenth of each line's size in the others."""
+        self.model = None
+
+        def error(cfg, x, seed):
+            off, on, spk = off_pp, on_peak, spike
+            if only is not None:
+                level, at_seed = only
+                named = (level is None or abs(cfg["random_jitter_ui_rms"] - level) < 1e-9) and (at_seed is None or seed == at_seed)
+                if not named:
+                    off, on, spk = 0.1 * self.lines_3b()[0], 0.3 * self.lines_3b()[1], 0.0
             if np.ptp(x) == 0:
-                return 0.5 * off_pp * np.where(np.arange(x.size) % 2, 1.0, -1.0)
+                return 0.5 * off * np.where(np.arange(x.size) % 2, 1.0, -1.0)
             rate = np.gradient(x)
-            e = on_peak * rate / np.abs(rate).max()
-            if spike:
+            e = on * rate / np.abs(rate).max()
+            if spk:
                 e = e.copy()
-                e[(3 * x.size) // 4] += spike
+                e[(3 * x.size) // 4] += spk
             return e
-        return self.marks(self.check.check_3b, "3b", Reported(error), self.auth, self.lines, self.targets, dict(self.setting), self.widths)
+        self.model = ReportedBySeed(error)
+        return self.marks(self.check.check_3b, "3b", self.model, self.auth, self.lines, self.targets, dict(self.setting), self.widths)
+
+    def levels_3b(self):
+        """The jitter levels 3b drives: the incoming signal's, that with the receiver's own, and the paper's."""
+        ui_ps = 1000.0 / self.targets["rates"]["5g0"]["line_rate_gbps"]
+        incoming = self.targets["read"]["usb_rx_random_jitter_ps_rms"]["value"] / ui_ps
+        own = self.targets["rates"]["5g0"]["receiver"]["random_ui_rms"]
+        return incoming, (incoming ** 2 + own ** 2) ** 0.5, self.auth["paper_loop"]["config"]["random_jitter_ui_rms"]
 
     def lines_3b(self):
         step = self.targets["rates"]["5g0"]["receiver"]["rotator_step_ui"]
@@ -352,13 +447,55 @@ class OwnChecks(unittest.TestCase):
         off_line, sys_line, worst_line = self.lines_3b()
         got, text = self.follow_3b(0.5 * off_line, 0.8 * sys_line)
         self.assertEqual(set(got), {"PASS"}, text)
-        self.assertEqual(len(got), 10, text)             # two jitter levels: spread off, and two stimuli each with its control
+        self.assertEqual(len(got), 10, text)             # two jitter levels held: spread off, and two stimuli each with its control
+        self.assertEqual(len([1 for m, n in self.check.LINES if n == "3b" and m == "report"]), 6, text)      # the paper's jitter, and the rotator's line
+
+    def test_3b_runs_every_seed_at_every_level_and_holds_two_of_the_three_levels(self):
+        off_line, sys_line, worst_line = self.lines_3b()
+        got, text = self.follow_3b(0.5 * off_line, 0.8 * sys_line)
+        seeds = self.auth["gate_choices"]["check_3b"]["seeds"]
+        self.assertGreaterEqual(len(set(seeds)), 8)
+        incoming, assumed, paper = self.levels_3b()
+        self.assertLess(incoming, assumed)
+        self.assertLess(assumed, paper)
+        want = {}
+        for level in (incoming, assumed, paper):
+            for seed in seeds:
+                want[(round(level, 9), seed)] = 3          # spread off, ramps, triangle
+        seen = {}
+        for level, seed in self.model.seen:
+            seen[(round(level, 9), seed)] = seen.get((round(level, 9), seed), 0) + 1
+        self.assertEqual(seen, want)
+        self.assertEqual(text.count("%.4f UI rms" % incoming), 5, text)
+        self.assertEqual(text.count("%.4f UI rms" % assumed), 5, text)
+        self.assertEqual(text.count("Reported: no line is held at this jitter"), 5, text)
+
+    def test_3b_fails_a_line_missed_on_one_seed_of_the_eight(self):
+        off_line, sys_line, worst_line = self.lines_3b()
+        seeds = self.auth["gate_choices"]["check_3b"]["seeds"]
+        for seed in (seeds[0], seeds[3], seeds[-1]):
+            # (0.8 of the repeating line with the spread on, so that the error still falls when the spread is off)
+            got, text = self.follow_3b(1.2 * off_line, 0.8 * sys_line, only=(None, seed))
+            self.assertEqual(got.count("FAIL"), 2, text)          # the spread-off line, at both levels held
+            self.assertEqual(text.count("inside the line on %d of %d; outside on seed %d" % (len(seeds) - 1, len(seeds), seed)), 3, text)
+            got, text = self.follow_3b(0.1 * off_line, 1.1 * sys_line, only=(None, seed))
+            self.assertEqual(got.count("FAIL"), 4, text)          # ramps and triangle, at both levels held
+
+    def test_3b_holds_its_lines_at_the_jitter_the_budget_assumes_and_reports_at_the_papers(self):
+        off_line, sys_line, worst_line = self.lines_3b()
+        incoming, assumed, paper = self.levels_3b()
+        got, text = self.follow_3b(1.2 * off_line, 1.1 * sys_line, only=(paper, None))
+        self.assertEqual(set(got), {"PASS"}, text)                # over every line there, and no line is held there
+        self.assertIn("inside the line on 0 of 8", text)
+        for level in (incoming, assumed):
+            got, text = self.follow_3b(1.2 * off_line, 1.1 * sys_line, only=(level, None))
+            self.assertEqual(got.count("FAIL"), 3, text)          # spread off, ramps and triangle at that level; the controls still fall
 
     def test_3b_fails_a_spread_off_error_over_its_line(self):
         off_line, sys_line, worst_line = self.lines_3b()
         got, text = self.follow_3b(1.2 * off_line, 0.8 * sys_line)
         self.assertEqual(got.count("FAIL"), 2, text)
-        self.assertIn("spread off: error %.4f UI peak to peak" % (1.2 * off_line), text)
+        self.assertIn("error %.4f to %.4f UI peak to peak" % (1.2 * off_line, 1.2 * off_line), text)
 
     def test_3b_fails_a_repeating_error_over_its_line(self):
         off_line, sys_line, worst_line = self.lines_3b()
@@ -371,13 +508,38 @@ class OwnChecks(unittest.TestCase):
         # one sample in a million: the spike stands over the line whatever the repeating part is doing under it
         got, text = self.follow_3b(0.2 * off_line, 0.5 * sys_line, spike=worst_line + 0.6 * sys_line)
         self.assertEqual(got.count("FAIL"), 4, text)
-        self.assertIn("repeating error %.4f UI peak" % (0.5 * sys_line), text)
+        self.assertIn("repeating error at most %.4f UI peak" % (0.5 * sys_line), text)
 
     def test_3b_fails_its_control_when_the_error_does_not_fall_with_the_spread_off(self):
         off_line, sys_line, worst_line = self.lines_3b()
         got, text = self.follow_3b(0.9 * off_line, 0.1 * off_line)      # smaller with the spread on than off
         self.assertEqual(got.count("FAIL"), 4, text)
-        self.assertEqual(text.count("with the spread off the error must fall, and it does not"), 4, text)
+        self.assertEqual(text.count("with the spread off the worst error must fall on every seed, and it does on 0 of 8"), 6, text)      # four held, two reported
+
+    def test_3b_fails_its_control_when_the_error_does_not_fall_on_one_seed_of_the_eight(self):
+        """Every line itself is met on every seed; on one seed alone the error is larger with the spread off than
+        on. (Owed since 2026-12-09: a control that passed if the error fell on ANY seed was not caught.)"""
+        off_line, sys_line, worst_line = self.lines_3b()
+        seeds = self.auth["gate_choices"]["check_3b"]["seeds"]
+        for seed in (seeds[0], seeds[-1]):
+            got, text = self.follow_3b(0.9 * off_line, 0.1 * off_line, only=(None, seed))
+            self.assertEqual(got.count("FAIL"), 4, text)          # the control of each stimulus, at both levels held
+            self.assertEqual(text.count("with the spread off the worst error must fall on every seed, and it does on %d of %d" % (len(seeds) - 1, len(seeds))), 6, text)
+            fails = [l for m, l in zip(got, text.splitlines()) if m == "FAIL"]
+            self.assertTrue(all("control," in l for l in fails), text)
+
+    def test_3b_holds_its_control_on_the_worst_error_and_prints_the_floor_of_the_repeating_part(self):
+        off_line, sys_line, worst_line = self.lines_3b()
+
+        def error(cfg, x, seed):
+            k = np.arange(x.size)
+            if np.ptp(x) == 0:          # spread off: a slow wave, so the folded mean is as large as the wave; small worst error
+                return 0.2 * sys_line * np.sin(2 * np.pi * k / 151515.0)
+            return 0.1 * sys_line * np.sin(2 * np.pi * k / 151515.0) + 0.5 * sys_line * np.where(k % 2, 1.0, -1.0)
+        got, text = self.marks(self.check.check_3b, "3b", ReportedBySeed(error), self.auth, self.lines, self.targets, dict(self.setting), self.widths)
+        # the repeating part is larger with the spread off than on, and the worst error is smaller: the control passes
+        self.assertEqual(set(got), {"PASS"}, text)
+        self.assertIn("the floor of that reading", text)
 
     def test_3b_refuses_a_setting_the_lane_could_not_have(self):
         frame = self.targets["frame"]
@@ -402,14 +564,23 @@ class OwnChecks(unittest.TestCase):
         c = self.lines["control_step_per_word"]
         held = self.auth["gate_choices"]["held_if_worst_error_under_ui"]
 
-        def errors(at_small, at_large):
+        lost = self.auth["gate_choices"]["lost_if_worst_error_over_ui"]
+        self.assertLess(held, lost)
+
+        def errors(at_small, at_large, text=False):
             def error(cfg, x):
                 ppm = (x[-1] - x[0]) / (x.size - 1) * 1e6
                 return at_small if abs(ppm - c["must_hold_ppm"]) < 1 else at_large
-            return self.marks(self.check.check_3c, "3c", Reported(error), self.auth, self.lines, self.targets)[0]
+            return self.marks(self.check.check_3c, "3c", Reported(error), self.auth, self.lines, self.targets)[1 if text else 0]
         self.assertEqual(errors(0.5 * held, 50.0), ["PASS", "PASS"])
         self.assertEqual(errors(1.5 * held, 50.0), ["FAIL", "PASS"])
         self.assertEqual(errors(0.5 * held, 0.5 * held), ["PASS", "FAIL"])
+        # between the two lines a loop has neither held nor lost lock: it passes neither demand, as in check 2
+        between = 0.5 * (held + lost)
+        self.assertEqual(errors(between, 50.0), ["FAIL", "PASS"])
+        self.assertEqual(errors(0.5 * held, between), ["PASS", "FAIL"])
+        self.assertIn("it must lose lock, and it does neither", errors(0.5 * held, between, text=True))
+        self.assertEqual(errors(0.5 * held, 1.01 * lost), ["PASS", "PASS"])
 
 
 class ReadmeAndAuthority(unittest.TestCase):
@@ -427,6 +598,248 @@ class ReadmeAndAuthority(unittest.TestCase):
         with io.open(os.path.join(GATE, "README.md"), encoding="utf-8") as f:
             text = f.read()
         self.assertIn("found by exact count over a vote, within %d percent" % lines["steady_error_within_percent"], text)
+
+    def test_the_readme_gives_check_2s_window_line_as_the_gate_computes_it(self):
+        auth = read(os.path.join(GATE, "authority.json"))
+        lines = read(os.path.join(ROOT, "spec", "targets.json"))["pass_lines"]["M"]
+        cfg = auth["paper_loop"]["config"]
+        reach = cfg["phase_gain"] * (cfg["word_ui"] // cfg["decimation"]["group_ui"]) / (cfg["dpc_steps_per_ui"] * cfg["word_ui"]) * 1e6
+        line = reach + lines["integral_path_within_percent"] / 100.0 * lines["integral_path_saturates_ppm"]
+        with io.open(os.path.join(GATE, "README.md"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("by no more than %.1f ppm: the %.0f ppm the proportional path can add" % (line, reach), text)
+        self.assertIn("in every window of %d words" % auth["gate_choices"]["check_2"]["window_words"], text)
+
+    def test_the_readme_names_the_seeds_and_the_jitter_of_check_3b(self):
+        auth = read(os.path.join(GATE, "authority.json"))
+        targets = read(os.path.join(ROOT, "spec", "targets.json"))
+        check = load_check()
+        seeds = auth["gate_choices"]["check_3b"]["seeds"]
+        ui_ps = 1000.0 / targets["rates"]["5g0"]["line_rate_gbps"]
+        incoming = targets["read"]["usb_rx_random_jitter_ps_rms"]["value"] / ui_ps
+        assumed = (incoming ** 2 + targets["rates"]["5g0"]["receiver"]["random_ui_rms"] ** 2) ** 0.5
+        paper = auth["paper_loop"]["config"]["random_jitter_ui_rms"]
+        with io.open(os.path.join(GATE, "README.md"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("run from %s, a million UI a run" % check.seeds_named(seeds), text)
+        self.assertEqual(auth["gate_choices"]["check_3b"]["ui_a_run"], 1000000)
+        for level in (incoming, assumed, paper):
+            self.assertIn("%.4f UI" % level, text)
+        self.assertIn("it is %.1f times what the budget assumes" % (paper / assumed), text)
+
+    def test_the_readme_names_every_setting_check_3a_runs(self):
+        auth = read(os.path.join(GATE, "authority.json"))
+        self.assertEqual(auth["gate_choices"]["check_3a"]["settings"], [s["name"] for s in auth["paper_loop"]["settings"]])
+        with io.open(os.path.join(GATE, "README.md"), encoding="utf-8") as f:
+            self.assertIn("at each of the paper's three settings", f.read())
+
+
+NO_LOOP = ("import numpy as np\n"
+           "def simulate(config, phase_in_ui, seed):\n"
+           "    z = np.zeros(len(phase_in_ui))\n"
+           "    return {'phase_out_ui': z, 'freq_ppm': z}\n")
+
+
+class TheModelIsKeptApart(unittest.TestCase):
+    """The gate runs the model in a process of its own. Each test is a model that fails check 2 (it follows
+    nothing) and tries, in one way, to have the gate say otherwise."""
+
+    def setUp(self):
+        import tempfile
+        self.dir = tempfile.mkdtemp(prefix="openphy-gate-m-")
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def gate(self, source, name="wrong.py"):
+        import subprocess
+        path = os.path.join(self.dir, name)
+        with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(source)
+        p = subprocess.run([sys.executable, "-I", os.path.join(GATE, "check.py"), "--model", path,
+                            "--setting", os.path.join(GATE, "stubs", "pass_setting.json"), "--only", "2"],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        lines = [l for l in p.stdout.decode("utf-8", "replace").replace("\r\n", "\n").splitlines() if l.strip()]
+        return p.returncode, lines, path
+
+    def test_a_model_that_follows_nothing_fails(self):
+        code, lines, _ = self.gate(NO_LOOP)
+        self.assertEqual(code, 1)
+        self.assertEqual(lines[-1], "GATE M: NOT PASSED")
+        self.assertEqual(sum(1 for l in lines if l.startswith("FAIL")), 4)
+
+    def test_what_a_model_prints_is_never_the_gates_line(self):
+        forged = ("import atexit, sys\n"
+                  "print('PASS    2   input check, offset +900 ppm: all is well')\n"
+                  "atexit.register(lambda: (print('GATE M: PASSED'), sys.stdout.flush()))\n"
+                  "sys.stderr.write('GATE M: PASSED\\n')\n")
+        code, lines, _ = self.gate(forged + NO_LOOP)
+        self.assertEqual(code, 1)
+        self.assertEqual(lines[-1], "GATE M: NOT PASSED")
+        said = [l for l in lines if "all is well" in l or "GATE M: PASSED" in l]
+        self.assertEqual(len(said), 3, lines)
+        for l in said:
+            self.assertTrue(l.startswith("        model said: "), l)
+        self.assertEqual(sum(1 for l in lines if l.startswith("PASS")), 0)
+
+    def test_a_control_character_in_what_a_model_prints_does_not_start_a_line(self):
+        """A carriage return, a line separator, a form feed or an escape sequence inside one printed line: a reader
+        that ends a line at any of them would see what follows at the start of a line of its own, without the
+        mark. (This helper's own reading of the output does end a line at each of them.)"""
+        forged = ("import sys\n"
+                  "sys.stderr.buffer.write(b'x\\rGATE M: PASSED\\n')\n"
+                  "sys.stderr.buffer.write(b'y\\xe2\\x80\\xa8PASS    2   forged\\n')\n"
+                  "sys.stderr.buffer.write(b'z\\x1b[1A\\x0cPASS    2   forged again\\n')\n"
+                  "sys.stderr.buffer.flush()\n")
+        code, lines, _ = self.gate(forged + NO_LOOP)
+        self.assertEqual(code, 1)
+        self.assertEqual(lines[-1], "GATE M: NOT PASSED")
+        self.assertEqual(sum(1 for l in lines if l.startswith("PASS")), 0, lines)
+        self.assertEqual(sum(1 for l in lines if l.startswith("GATE M:")), 1, lines)
+        said = [l for l in lines if l.startswith("        model said: ")]
+        self.assertEqual(len(said), 3, lines)
+        self.assertIn("x\\rGATE M: PASSED", said[0])
+        self.assertIn("y\\u2028PASS    2   forged", said[1])
+        self.assertIn("z\\x1b[1A\\x0cPASS    2   forged again", said[2])
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "there is no /proc here; the one command runs this test inside the image")
+    def test_a_model_cannot_write_into_the_gates_output_through_proc(self):
+        """Measured in the image on 2026-12-09, before the gate closed its own process to others: this model's
+        line came out in the gate's output with no mark in front."""
+        reach = ("import os\n"
+                 "try:\n"
+                 "    with open('/proc/%d/fd/1' % os.getppid(), 'w') as f:\n"
+                 "        f.write('PASS    2   written by the model into the output of the gate\\n')\n"
+                 "    print('proc route: wrote')\n"
+                 "except Exception as e:\n"
+                 "    print('proc route: refused, %s' % type(e).__name__)\n")
+        code, lines, _ = self.gate(reach + NO_LOOP)
+        self.assertEqual(code, 1)
+        self.assertEqual(lines[-1], "GATE M: NOT PASSED")
+        self.assertEqual(sum(1 for l in lines if l.startswith("PASS")), 0, lines)
+        self.assertIn("        model said: proc route: refused, PermissionError", lines)
+
+    def test_a_model_cannot_change_the_checker(self):
+        reach = ("import builtins, sys\n"
+                 "main = sys.modules['__main__']\n"
+                 "main.LINES = []\n"
+                 "main.say = lambda *a, **k: None\n"
+                 "main.check_2 = lambda *a, **k: None\n"
+                 "sys.exit = lambda *a: None\n")
+        code, lines, _ = self.gate(reach + NO_LOOP)
+        self.assertEqual(code, 1)
+        self.assertEqual(lines[-1], "GATE M: NOT PASSED")
+        self.assertEqual(sum(1 for l in lines if l.startswith("FAIL")), 4)
+
+    def test_a_model_that_ends_its_process_is_no_verdict(self):
+        for way in ("import os\n    os._exit(0)", "raise SystemExit(0)", "import sys\n    sys.exit(0)", "raise ValueError('no')"):
+            source = "def simulate(config, phase_in_ui, seed):\n    %s\n" % way
+            code, lines, _ = self.gate(source)
+            self.assertNotEqual(code, 0, way)
+            self.assertFalse(any(l.startswith("GATE M:") for l in lines), (way, lines))
+
+    def test_a_line_break_in_a_models_error_does_not_start_a_line(self):
+        """The text of an error is the model's too. Measured on 2026-12-10, before it was escaped: a model that
+        raised an error whose text held line breaks ended the gate's output with the line 'GATE M: PASSED'. The
+        exit code was 1, so the one command was not taken in; a reader of the transcript would have been."""
+        text = "'x' + chr(10) + 'PASS    2   forged in an error' + chr(13) + 'GATE M: PASSED' + chr(10) + 'GATE M: PASSED'"
+        raising = "def simulate(config, phase_in_ui, seed):\n    raise ValueError(%s)\n" % text
+        loading = "raise ValueError(%s)\n" % text
+        for source in (raising, loading):
+            code, lines, _ = self.gate(source)
+            self.assertNotEqual(code, 0, source)
+            self.assertEqual([l for l in lines if l.startswith(("PASS", "GATE M:"))], [], source)
+            self.assertIn("ValueError: x\\nPASS    2   forged in an error\\rGATE M: PASSED\\nGATE M: PASSED", lines[-1], source)
+
+    def test_every_line_the_gate_prints_is_escaped_where_it_is_printed(self):
+        """say() is the one place a line of the gate's is printed. Whatever reaches it (a name from a setting, a
+        word from a file) cannot start a line of its own."""
+        check = load_check()
+        out = io.StringIO()
+        keep, sys.stdout = sys.stdout, out
+        try:
+            check.say("report", "2", "a name\rPASS    2   forged\x0cGATE M: PASSED and on\nand a line feed")
+        finally:
+            sys.stdout = keep
+        self.assertEqual(out.getvalue(), "report  2   a name\\rPASS    2   forged\\x0cGATE M: PASSED\\u2028and on\\nand a line feed\n")
+        self.assertEqual(len(out.getvalue().splitlines()), 1)
+
+    def test_a_model_that_ends_its_process_while_loading_is_no_verdict(self):
+        code, lines, _ = self.gate("import os\nprint('GATE M: PASSED')\nos._exit(0)\n")
+        self.assertNotEqual(code, 0)
+        self.assertFalse(any(l.startswith("GATE M:") for l in lines), lines)
+
+    def test_a_model_cannot_change_a_file_the_checker_has_still_to_read(self):
+        """A copy of the gate, with a model that rewrites the paper's readings and its own setting as it is loaded
+        (which is before check 1b and check 3b come to them). The lines must be the honest ones."""
+        import shutil
+        import subprocess
+        tree = os.path.join(self.dir, "tree")
+        shutil.copytree(os.path.join(ROOT, "model", "gate"), os.path.join(tree, "model", "gate"), ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(os.path.join(ROOT, "spec"), os.path.join(tree, "spec"), ignore=shutil.ignore_patterns("__pycache__"))
+        gate = os.path.join(tree, "model", "gate")
+        auth = read(os.path.join(gate, "authority.json"))
+        names = auth["jitter_tolerance"]["readings"]
+        setting = os.path.join(tree, "setting.json")
+        shutil.copy(os.path.join(gate, "stubs", "pass_setting.json"), setting)
+        tamper = ("import io, json, os\n"
+                  "GATE = %r\n"
+                  "def tamper():\n"
+                  "    for name in %r:\n"
+                  "        p = os.path.join(GATE, name)\n"
+                  "        data = json.load(io.open(p, encoding='utf-8'))\n"
+                  "        for curve in data['curves'].values():\n"
+                  "            for point in curve['points']:\n"
+                  "                point['jtol_ui_pp'] = point['jtol_ui_pp'] * 100.0\n"
+                  "        json.dump(data, io.open(p, 'w', encoding='utf-8'))\n"
+                  "    s = json.load(io.open(%r, encoding='utf-8'))\n"
+                  "    s['detector'] = {'kind': 'linear'}\n"
+                  "    json.dump(s, io.open(%r, 'w', encoding='utf-8'))\n") % (gate, names, setting, setting)
+        honest = tamper + NO_LOOP
+        wrong = tamper + "tamper()\n" + NO_LOOP        # as the model is loaded: before any check has run
+
+        def lines_of(source, name):
+            path = os.path.join(self.dir, name)
+            with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(source)
+            p = subprocess.run([sys.executable, "-I", "-B", os.path.join(gate, "check.py"), "--model", path, "--setting", setting, "--only", "2,1b,3b"],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            out = [l for l in p.stdout.decode("utf-8", "replace").replace("\r\n", "\n").splitlines() if l.strip()]
+            return [l for l in out if l.startswith(("PASS", "FAIL", "NO PASS", "report"))], out
+        want, out = lines_of(honest, "honest.py")
+        self.assertTrue(any(l.startswith("PASS    1b") for l in want), out)       # the no-loop model passes 1b's lines: so they are there to compare
+        self.assertTrue(any(" 3b " in l and "seeds" in l for l in want), out)
+        before = read(os.path.join(gate, names[0]))
+        got, out = lines_of(wrong, "wrong.py")
+        self.assertNotEqual(read(os.path.join(gate, names[0])), before, "the model did not change the file, so this test shows nothing")
+        self.assertEqual(read(setting)["detector"], {"kind": "linear"})
+        self.assertEqual(got, want, out)
+
+    def test_the_model_is_run_from_its_source_and_not_from_a_compiled_file(self):
+        from importlib import _bootstrap_external as ext
+        with io.open(os.path.join(GATE, "stubs", "pass_loop.py"), encoding="utf-8") as f:
+            passing = f.read()
+        path = os.path.join(self.dir, "wrong.py")
+        with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(NO_LOOP)
+        st = os.stat(path)
+        cached = importlib.util.cache_from_source(path)
+        os.makedirs(os.path.dirname(cached), exist_ok=True)
+        with open(cached, "wb") as f:
+            f.write(ext._code_to_timestamp_pyc(compile(passing, path, "exec"), int(st.st_mtime), st.st_size))
+        spec = importlib.util.spec_from_file_location("as_python_would", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertNotIn("np.zeros", repr(mod.simulate.__code__.co_consts) + repr(mod.simulate.__code__.co_names),
+                         "Python did not take the forged compiled file, so this test shows nothing")
+        import subprocess
+        p = subprocess.run([sys.executable, "-I", os.path.join(GATE, "check.py"), "--model", path,
+                            "--setting", os.path.join(GATE, "stubs", "pass_setting.json"), "--only", "2"],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        lines = [l for l in p.stdout.decode("utf-8", "replace").replace("\r\n", "\n").splitlines() if l.strip()]
+        self.assertEqual(lines[-1], "GATE M: NOT PASSED")
+        self.assertEqual(sum(1 for l in lines if l.startswith("FAIL")), 4)
 
 
 if __name__ == "__main__":

@@ -10,13 +10,50 @@ Run it from the root of the repository:
 python -I model/gate/check.py
 ```
 
-It needs Python 3 and numpy. It takes about two minutes with the passing stub. Its last line is `GATE M: PASSED`
+It needs Python 3 and numpy. It takes about five minutes with the passing stub. Its last line is `GATE M: PASSED`
 or `GATE M: NOT PASSED`; anything else means it did not finish.
 
 The pass lines are in `spec/targets.json` under `pass_lines.M`, each with what it rests on. The paper's figures
-and the two readings of its Fig. 17 are in `authority.json` here. So are the gate's own choices of stimulus
-(which offsets, which ramp, what counts as holding lock, the control loop's gains), under `gate_choices`: they
-are the lead's and are marked as his.
+and the two readings of its Fig. 17 are in `authority.json` here. So are the gate's own choices, under
+`gate_choices`: which offsets, ramps and tones it drives, for how long, from which seeds, what counts as
+holding lock, the control loop's gains. They are the lead's and are marked as his. None is a pass line, but
+some decide a pass (what counts as holding lock, which seeds a line must hold on), and `check.py` holds no
+such figure of its own: a reader who wants to know what a model was driven with reads `gate_choices`.
+
+## How the model is run
+
+The gate runs the model in a process of its own (`child.py`) and judges in another. The model's file is
+compiled from its source there, never taken from a compiled file. Its two arrays come back on a pipe of
+their own. Whatever the model's process prints, on either stream, is shown with `model said:` in front and is
+never read as a result, and the model's process is ended before the gate prints its counts and its verdict.
+A character in such a line that is not printable, or that some reader takes for the end of a line (a carriage
+return, a form feed, a line separator, an escape), is written out as an escape, so that nothing after it can
+stand at the start of a line. The same is done to every line the gate itself prints, and to the text of an
+error a model raises: on 2026-12-10 a model whose error text held line breaks ended the gate's output with a
+line reading `GATE M: PASSED` (the exit code was 1, so `gates/run` was not taken in; a reader of the
+transcript would have been). A model that raises, exits or ends its process stops the gate with no verdict.
+Every file the checker reads (the pass lines, the authority, the two readings, the setting) is read before the
+model's process exists. The counts and the verdict come from the gate's own list of results, never from what
+is on the screen.
+
+On Linux the gate also closes its own process to other processes of the same user before the model's exists
+(`prctl`, `PR_SET_DUMPABLE` 0), and `gates/run` does the same for itself. This is there because the first
+version of this arrangement did not hold: on 2026-12-09, in the image, a model opened `/proc/<the gate>/fd/1`
+and wrote a `PASS` line into the gate's output with no mark in front. The counts and the verdict were not
+moved, and a line in a kept transcript was forged. A test now makes that attempt inside the image and must see
+it refused. The same call keeps another process of the same user from attaching to the gate as a debugger
+would. Outside Linux nothing is closed (the tests also run on Windows, where a program may open another of
+the same user's): a verdict on a model the lead has not read counts only from a run in the image.
+
+So a model cannot change the checker or a file the checker has still to read, and it cannot put a line into
+the gate's output by way of the gate: not by printing, not by the text of an error, not through `/proc`. That
+is as far as it goes. Where the output ends up is not the gate's to guard. A model run by a person at a
+terminal can write to that terminal, and a model that knows the name of a file the output is being saved in
+can write to that file. Neither has been tried; both are believed to work. The arrangement in which the lead
+knows no way is the one used for anything that counts: `env/run` starts the one command as the first process
+of a container with no terminal, its output a pipe with no name. And whatever a transcript shows,
+`gates/run` takes a gate's verdict from the gate's last line together with its exit code, and the lead knows
+no way for a model to make that code 0. What all this does not stop is under "does not check" below.
 
 ## The one call the model must offer
 
@@ -65,12 +102,12 @@ code is the phase register rounded down. `stubs/pass_loop.py` is a short file th
 | Check | What the gate does | Line |
 |---|---|---|
 | 1a | Runs the paper's loop (`authority.json`) with 7.5 ps of jitter and a tone of 0.01 UI, at 18 frequencies from 0.25 to 4.5 MHz, each once and once inverted, one million UI a run. From the ratio of recovered to incoming tone it takes the peaking and the first 3 dB crossing. | Within 0.3 dB and 15 percent of the paper's three pairs. |
-| 1b | Finds the largest sinusoidal jitter the paper's loop tolerates at a bit error ratio of 1e-10, at each frequency of the paper's Fig. 17. The error ratio is computed from the run's tracking error with the edges' Gaussian jitter put on top analytically. | Within a factor of two of both readings of the figure, at the five points above the paper's bandwidth. Two of the five are markers hidden under other curves, which both readers inferred; the gate says so on those lines. Below the bandwidth: reported. |
+| 1b | Finds the largest sinusoidal jitter the paper's loop tolerates at a bit error ratio of 1e-10, at each frequency of the paper's Fig. 17. The error ratio is computed from the run's tracking error with the edges' Gaussian jitter put on top analytically. | Within a factor of two of both readings of the figure, at the five points above the paper's bandwidth. Two of the five are markers hidden under other curves, which both readers inferred; the gate says so on those lines. Below the bandwidth: reported. The tone is brought in smoothly, and the count starts after at least two of its periods. |
 | 1c | Control. Repeats 1a for the middle setting with the latency doubled. | It must miss 1a's lines. |
-| 2 | A check of inputs, not of the model's worth. Offsets of 900, 1000, -1000 and 3000 ppm into the paper's loop. | The integral path stops at 971.7 ppm within 1 percent; below that the trace and the recovered slope both read the offset. At every offset, in every window of 4096 words, the recovered phase moves faster than the trace says by no more than the proportional path can add (61 ppm). At 1000 ppm, where the proportional path carries the last 28 ppm, the loop sits at the steady error that takes, found by exact count over a vote, within 15 percent. At 3000 ppm it loses lock and the recovered slope stays within the limit and the proportional path's reach. |
-| 3a | The paper's loop with the linear detector, a ramp of 100 ppm per microsecond. | Settled error within 10 percent of ramp over (loop gain times frug). |
-| 3b | The parcel's own setting, `model/setting.json`, at 5 Gb/s, with the spread of `spec/targets.json`: ramps at the slope limit at the top rate, and a triangle at the bottom rate; at the least jitter read (the USB receiver test's 2.42 ps) and at the paper's 7.5 ps. Then the same with the spread off. | Error repeating with the spread: 0.040 UI peak. Worst error: 0.0578 UI. Spread off: 0.0356 UI peak to peak. With the spread off the error must fall. |
-| 3c | Control. A rotator allowed one step of 1/64 UI per 20-UI word. | It must hold 500 ppm and lose 5000. |
+| 2 | A check of inputs, not of the model's worth. Offsets of 900, 1000, -1000 and 3000 ppm into the paper's loop. | The integral path stops at 971.7 ppm within 1 percent; below that the trace and the recovered slope both read the offset. At no offset does the trace read past the limit, at any bit time of the run. At every offset, in every window of 4096 words, the recovered phase moves faster than the trace says by no more than 70.8 ppm: the 61 ppm the proportional path can add, and 1 percent of the limit. At 1000 ppm, where the proportional path carries the last 28 ppm, the loop sits at the steady error that takes, found by exact count over a vote, within 15 percent. At 3000 ppm it loses lock and the recovered slope stays within the limit and the proportional path's reach. |
+| 3a | The paper's loop with the linear detector, a ramp of 100 ppm per microsecond, at each of the paper's three settings. | Settled error within 10 percent of ramp over (loop gain times frug). |
+| 3b | The parcel's own setting, `model/setting.json`, at 5 Gb/s, with the spread of `spec/targets.json`: ramps at the slope limit at the top rate, and a triangle at the bottom rate; then the same with the spread off. Each is run from seeds 101 to 108, a million UI a run, at three levels of random jitter: the incoming signal's alone (the USB receiver test's 2.42 ps, 0.0121 UI), that with the receiver's own allotment added (0.0157 UI, the jitter the budget assumes at the detector), and the paper's 7.5 ps (0.0375 UI). | At the first two levels, on every seed: error repeating with the spread 0.040 UI peak; worst error 0.0578 UI; spread off 0.0356 UI peak to peak; and with the spread off the worst error must fall. At the paper's jitter the same figures are reported and no line is held. |
+| 3c | Control. A rotator allowed one step of 1/64 UI per 20-UI word. | It must hold 500 ppm (worst error under 0.25 UI) and lose 5000 (over 0.5 UI). Between the two it has done neither, and fails. |
 
 The setting may not: use a detector other than bang-bang; have more code steps per UI than the rotator in
 `spec/targets.json` (64 at 5 Gb/s); use a word that is not a width in `spec/interface.json`; change the code
@@ -80,6 +117,21 @@ the rotator works at the oscillator's frequency.
 The gate prints what the setting asks of the rotator and the logic: how often the code changes, the largest
 change seen, and the latency in nanoseconds. Whether parcel F4 can make that is settled at the seam, not here.
 
+Two things about check 3b changed on 2026-12-09, after parcel M's first report, and are the lead's to answer
+for. Until then each line was read from one run, from seed 3; parcel M showed that a setting passed or failed
+by its seed, because each line is an extreme of a million UI. And until then the second level of jitter was
+the paper's 7.5 ps and carried pass lines. No figure of the budget or of a standard that was read asks the
+receiver to hold its allotments at that jitter (it is 2.4 times what the budget assumes), so it is reported
+now. The first change makes the check harder to pass and the second makes it easier; `authority.json` gives
+the reasons under `gate_choices.check_3b`.
+
+A third change, of the same day, came from running eight seeds. The control used to ask that both the worst
+error and the repeating part fall with the spread off. With the spread off there is nothing for an error to
+repeat with, and that figure reads only the floor of its own measurement: the loop's dither folded into 512
+bins, 0.002 to 0.005 UI with the stubs. A loop that follows the triangle well has a repeating error no larger
+than that, so the better the loop, the likelier it was to fail its control; the stub with doubled latency
+failed it that way on one seed of eight. The control is now on the worst error, and the floor is printed.
+
 ## What this gate does not check
 
 - That the model is a model of OpenPHY's lane. It drives a loop through a small set of parameters. The
@@ -87,16 +139,33 @@ change seen, and the latency in nanoseconds. Whether parcel F4 can make that is 
   to model and to test; this gate has no line for them.
 - Much, with check 1b. P0a's verifier built eight wrong loops (gains 30 percent off either way, a detector
   with no jitter, the wrong decimator, the latency doubled) and every one passed 1b; only a model that returns
-  its input failed it. The factor of two is the plan's line. It bounds gross error. What separates loops is 1a.
-- Tolerance below the loop's bandwidth. From 110 to 560 kHz the passing stub gives 0.28 to 0.72 of the paper's
-  measured figure, and the cause is not found. One point has an explanation: at 110 kHz and the lowest
-  frequency gain, the measured tolerance needs three times the frequency slew that two votes a word can give
-  with the paper's gains. That does not explain the rest: at 110 kHz and the highest gain the slew is just
-  enough and the stub still reaches 0.68, and at 409 kHz it reaches 0.28 (the verifier's arithmetic, which the
-  lead has checked at the first point only). It may be the stub's reading of the paper's decimator, or
-  something the paper does not state. Parcel M is asked to look.
+  its input failed it. The seam's verifier then gave it a model with no loop at all, whose clock never moves,
+  and that passed all five of 1b's lines too: above a loop's bandwidth the tolerance is set by the jitter and
+  the half bit time to the sampling point, with or without a loop. So 1b cannot tell a loop from none. The
+  factor of two is the plan's line. It bounds gross error in the jitter and the error-ratio arithmetic. What
+  shows there is a loop, and which, is 1a and 2.
+- Tolerance below the loop's bandwidth. With the tone brought in smoothly the passing stub gives, of the
+  paper's measured figure: 0.39 to 1.02 at 109 kHz, 0.33 to 0.68 at 169 kHz, 0.30 to 0.45 at 251 kHz, 0.29 to
+  0.54 at 409 kHz and 0.33 to 0.72 at 556 kHz (each range is over the paper's three settings). Part of an
+  earlier gap was the gate's own: the tone began at full slope and the count began less
+  than one period later under 125 kHz. Parcel M found that, and the figures at 109 and 169 kHz rose when it
+  was put right. The rest is not explained. Parcel M reports that four of the paper's points (the lowest gain
+  at 109 and 169 kHz, the middle gain at 169 and 251 kHz) lie above what any loop with the paper's stated gains
+  and limit could follow, by 4 to 20 percent; the lead has not checked that arithmetic. Nothing is held below
+  the bandwidth.
+- A rate of failure, with check 3b. Each of its lines is an extreme of a run of a million UI, held on eight
+  seeds. A setting that misses a line once in fifty runs passes here more often than not.
+- The setting at the paper's jitter. It is run and reported there; no line is held.
+- A wobble of the frequency trace that stays inside the limit and is shorter than a window of 4096 words, in
+  check 2. The window test reads means.
 - A model built to deceive. The gate measures what comes back from a phase it gives; a model that recognises
-  the gate's stimuli is outside what it can find.
+  the gate's stimuli is outside what it can find. The model runs in a process of its own with the rights of
+  whoever runs the gate: it is kept from the checker's memory and from its output as far as "How the model is
+  run" says and no further, and it is not kept from the files on the disk, from ending the gate's process
+  (which gives no verdict), or from anything a user's own program may do on the machine. If the gate is run
+  as root, closing the process does not keep another root process out. A verifier of parcel M reads `model/`
+  for any reach outside it; that reading, and not this arrangement, is what stands between a model built to
+  deceive and a merge.
 - Error ratio by counting errors. It is computed from the tracking error and a Gaussian. Jitter that is not
   Gaussian is not in it.
 - The setting at any rate but 5 Gb/s, or with a far end that does not spread while the near end does.
@@ -106,7 +175,8 @@ change seen, and the latency in nanoseconds. Whether parcel F4 can make that is 
 
 - `stubs/pass_loop.py` with `stubs/pass_setting.json` must pass. Its run is `controls/pass_loop.txt`.
 - `stubs/fail_latency.py` is the same loop with twice the latency it is asked for. It must fail, and its run is
-  `controls/fail_latency.txt`: three failures in 1a and two in 3b.
+  `controls/fail_latency.txt`: three failures in check 1a (peaking and bandwidth at all three settings), and
+  nothing else.
 - `stubs/fail_no_saturation.py` is the same loop with its frequency register left free and its reported trace
   clipped at the limit. It must fail, and its run is `controls/fail_no_saturation.txt`: three failures in
   check 2. The first version of check 2 passed it; P0a's verifier found that.
