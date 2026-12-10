@@ -31,6 +31,7 @@ if mode == "nomark":
 if mode == "good":
     out.write(b"before\\n")
 body = {"no code": b"", "not a number": b"abc\\n" + packed + b"\\n", "damaged": b"0\\n***not base64***\\n",
+        "stray": b"0\\n" + packed[:8] + b"*" + packed[8:] + b"\\n",
         "good": b"3\\n" + packed + b"\\nafter\\n"}[mode if mode != "one line" else "no code"]
 if mode == "one line":
     body = b"0"
@@ -95,6 +96,11 @@ class Env(unittest.TestCase):
         self.assertEqual(code, 4)
         self.assertIn("env/run: the files sent back from 'other' are damaged; nothing was brought back.", out)
         self.assertEqual(os.listdir(self.tree), ["a.txt"])
+
+    def test_a_stray_character_in_otherwise_good_files_makes_them_damaged(self):
+        code, out = self.on_host("stray")
+        self.assertEqual(code, 4)
+        self.assertIn("the files sent back from 'other' are damaged; nothing was brought back.", out)
 
     def test_a_good_result_gives_the_remote_exit_code_and_what_it_said(self):
         code, out = self.on_host("good")
@@ -191,6 +197,16 @@ class Env(unittest.TestCase):
         text, into = self.unpack(make)
         self.assertEqual(text, "env/run: refused '../into-beside/x.txt' from the other machine: not a plain file inside the tree")
         self.assertFalse(os.path.exists(os.path.join(self.base, "into-beside")))
+
+    def test_a_file_with_an_absolute_name_is_refused_though_the_name_points_into_the_tree(self):
+        name = os.path.join(self.base, "into", "x.txt")
+
+        def make(tar):
+            info = tarfile.TarInfo(name)
+            info.size = 1
+            tar.addfile(info, io.BytesIO(b"x"))
+        text, _ = self.unpack(make)
+        self.assertEqual(text, "env/run: refused '%s' from the other machine: not a plain file inside the tree" % name)
 
     def test_a_file_that_is_in_order_is_unpacked(self):
         buf = io.BytesIO()
