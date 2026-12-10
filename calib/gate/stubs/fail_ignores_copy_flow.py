@@ -2,7 +2,7 @@
 
 It is the passing stub in every way but one: handed replace.json, it extracts with the kit's own file anyway. Its
 figures are Magic's, so (a) to (d) pass; the gate must fail it for its changed-file control (every structure
-extracted again does not move by the factor), and for passed.json's claims, which the gate then does not find.
+extracted again does not move by its kinds' factors), and for passed.json's claims, which the gate then does not find.
 """
 import os
 import sys
