@@ -67,13 +67,13 @@
       "fig17_lead.json",
       "fig17_reader2.json"
     ],
-    "readings_standing": "Read from the page image twice, independently: by the lead and by a second reader (a Sonnet agent given the page and nothing of the lead's). On the 30 markers both could see they agree within 1 percent. The three crosses of frug=2^-12 at 1.3, 1.9 and 2.6 MHz are hidden under the other curves in both readings (flagged unclear in both files); there the lead took the middle of the merged lines and the second reader the lower line, and they differ by 0.2, 3.3 and 2.6 percent. The verifier of P0a read the gated points a third time and agrees with the second reader on the hidden ones (about 0.468 UI).",
+    "readings_standing": "Read from the page image twice, independently: by the lead and by a second reader (a Sonnet agent given the page and nothing of the lead's). Of the 33 markers, both could see 29, and on those they agree within 1 percent (0.93 at most). Four are flagged unclear in both files. Three are the crosses of frug=2^-12 at 1.3, 1.9 and 2.6 MHz, hidden under the other curves; there the lead took the middle of the merged lines and the second reader the lower line, and they differ by 0.2, 3.3 and 2.6 percent. The fourth is the marker of frug=2^-11 at 556 kHz, hidden between two others; the readings differ by 0.6 percent there, and it is below the bandwidth, so no line rests on it. (Until 2026-12-09 this text said 30 seen and three hidden; the verifier of the seam counted the flags.) The verifier of P0a read the gated points a third time and agrees with the second reader on the hidden ones (about 0.468 UI).",
     "gated": "only points above the paper's calculated bandwidth for that setting: five in all, of which two (frug=2^-12 at 1.9 and 2.6 MHz) rest on markers neither reader could see. The gate says so on those lines.",
     "below_bandwidth": "reported, with no pass line. The paper says its linear model disagrees with the measurement there.",
     "power": "This check is the plan's and it is weak. The verifier of P0a built eight wrong loops (gains 30 percent off either way, no jitter in the detector, the wrong decimation, the latency doubled) and all passed it; only a model that returns its input failed. It bounds gross error and nothing more. What separates loops is check 1a."
   },
   "gate_choices": {
-    "about": "The gate's own choices of stimulus. They are the lead's, they are not figures from the paper or the plan, and no pass line is among them: those are in spec/targets.json.",
+    "about": "The gate's own choices: what it drives a model with, for how long, from which seeds, and how it reads a run (what worst error counts as holding lock, for one). They are the lead's; they are not figures from the paper or the plan. The lines a model is held to are not here: those are in spec/targets.json. A choice here can still decide a pass, which is one reason this file is inside the gate's hash.",
     "offsets_ppm": [
       900.0,
       1000.0,
@@ -88,7 +88,75 @@
       "latency_words": 3,
       "phase_gain": 0.03,
       "freq_gain": 0.0015,
-      "note": "Check 3c: the loop the one-step-per-word rotator is tried in. The gains are the passing setting's."
+      "note": "Check 3c: the loop the one-step-per-word rotator is tried in. Its gains were the passing stub's first setting's and are kept as they were."
+    },
+    "lock_note": "Checks 2 and 3c. A loop holds lock if its worst error is under the first figure and has lost it if over the second. Between the two it has done neither, and a line that asks for either fails.",
+    "transfer": {
+      "from_hz": 250000.0,
+      "to_hz": 4500000.0,
+      "points": 18,
+      "tone_ui_peak": 0.01,
+      "ui_a_run": 1000000,
+      "settle_ui": 40000,
+      "seed_1a": {
+        "first": 100,
+        "per_setting": 1000
+      },
+      "seed_1c": 5100,
+      "note": "Checks 1a and 1c. Each point is run once with the tone and once with it inverted, from the seed given plus the point's index. The settling time is two periods of the lowest tone."
+    },
+    "tolerance": {
+      "search_ui_pp": [
+        0.02,
+        20.0
+      ],
+      "halvings": 14,
+      "settle_ui_at_least": 40000,
+      "settle_periods": 2,
+      "periods_measured": 12,
+      "ui_measured_at_least": 200000,
+      "seed": 7,
+      "histogram_bins": 4000,
+      "note": "Check 1b. The tone is brought in over the settling time (a raised cosine from nothing to full size), and the settling time is at least two of its periods. Until 2026-12-09 the tone began at full slope and the count began 40000 UI later, which is less than one period under 125 kHz, so the lowest points counted the gate's own start. Parcel M found that."
+    },
+    "check_2": {
+      "ui_a_run": 1500000,
+      "seed": 5,
+      "window_words": 4096
+    },
+    "check_3a": {
+      "ui_a_run": 400000,
+      "seed": 1,
+      "settings": [
+        "frug=2^-12",
+        "frug=2^-11",
+        "frug=2^-10"
+      ],
+      "settings_note": "All three of the paper's settings. Until 2026-12-09 the first (frug=2^-12) was left out and nothing said why; it settles as the others do (the passing stub reads 0.05862 UI against a closed form of 0.05862)."
+    },
+    "check_3b": {
+      "ui_a_run": 1000000,
+      "seeds": [
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108
+      ],
+      "seeds_note": "Every line of 3b must hold on every one of these seeds. Until 2026-12-09 the gate ran one seed (3), and parcel M showed that a setting passed or failed 3b by its seed: each line is an extreme of one run of a million UI. Parcel M's report used seeds 1 to 8 and 11 to 26; these eight were chosen as ones no parcel had run. Eight runs do not make an extreme a rate: a setting that misses a line once in fifty runs passes here more often than not.",
+      "still_phase_steps": 0.3,
+      "skip_periods": 2,
+      "bins": 512,
+      "jitter_held": "Lines are held at two levels of random jitter on the edges, as the detector sees them: the incoming signal's alone (read.usb_rx_random_jitter_ps_rms of spec/targets.json), and that with the receiver's own allotment (rates.5g0.receiver.random_ui_rms) added in quadrature. The second is the jitter the budget itself assumes at the detector.",
+      "jitter_reported": "The same runs are made at the paper's jitter (paper_loop.config.random_jitter_ui_rms, 7.5 ps) and reported with no line. Until 2026-12-09 that level carried pass lines, at one seed. No figure of the budget or of a standard that was read asks the receiver to keep its allotments at that jitter: it is the paper's chip's, and it is in checks 1a to 2 because the paper's own curves were calculated with it. The lead made this change after parcel M's report, knowing that M's setting misses the dither line there on some seeds; it is the lead's to answer for and it is put to the verifier as such.",
+      "control_note": "The control (with the spread off the error must fall) is on the worst error. Until 2026-12-09 it also asked the repeating part to fall. With the spread off that part reads only the floor of its own measurement, 0.002 to 0.005 UI with the stubs, and a loop that follows the triangle well repeats no more than that, so a better loop was likelier to fail. The floor is printed on the control's line."
+    },
+    "check_3c": {
+      "ui_a_run": 600000,
+      "seed": 9
     }
   }
 }
