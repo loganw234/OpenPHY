@@ -242,6 +242,280 @@ def _line(text, pos):
     return text.count("\n", 0, pos) + 1
 
 
+def comments(text):
+    """The comments of the text as (start, body), read left to right as strip_comments reads them."""
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        two = text[i:i + 2]
+        if two == "//":
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append((i, text[i + 2:j]))
+            i = j
+        elif two == "/*":
+            j = text.find("*/", i + 2)
+            out.append((i, text[i + 2:n if j < 0 else j]))
+            i = n if j < 0 else j + 2
+        else:
+            i += 1
+    return out
+
+
+# Where Yosys 0.71 reads less than, or other than, what Icarus runs (tests/tool_differences.py, controls/tool_differences.txt):
+# an attribute (keep_hierarchy, blackbox, whitebox, nolatches, full_case: Icarus ignores them all), and a comment whose
+# first word is synopsys or synthesis (Yosys's legacy hot comments: translate_off drops code, full_case drops a latch).
+_ATTRIBUTE = re.compile(r"\(\*(?!\s*\))")              # (* that is not the (*) of a sensitivity list
+_HOT_COMMENT = re.compile(r"[ \t]*(synopsys|synthesis)(?![A-Za-z0-9_])", re.I)
+
+
+def attribute_and_hot_comment_findings(body, code):
+    """N1's rules on what the two tools read differently: no attribute in the code, and no comment whose first word is
+    synopsys or synthesis (in any case: Yosys reads only the lower-case word, the rule refuses more)."""
+    finds = []
+    for m in _ATTRIBUTE.finditer(code):
+        finds.append("line %d: an attribute, (* (none is allowed: Yosys acts on attributes such as keep_hierarchy, blackbox, whitebox, nolatches and full_case, Icarus ignores them)" % _line(code, m.start()))
+    for p, c in comments(body):
+        m = _HOT_COMMENT.match(c)
+        if m:
+            finds.append("line %d: a comment whose first word is %s (Yosys reads such a comment as a command, translate_off or full_case, Icarus does not)" % (_line(body, p), m.group(1)))
+    return finds
+
+
+# ---- combinational always blocks: what the simulator holds and the synthesis does not --------------------------------
+_TOKEN = re.compile(r"""\s*(?:
+      (?P<num>(?:\d[\d_]*)?\s*'[sS]?[bBoOdDhH]\s*[0-9a-fA-FxXzZ?_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d[\d_]*)?)
+    | (?P<id>[A-Za-z_][A-Za-z0-9_$]*|\$[A-Za-z0-9_$]+)
+    | (?P<op>===|!==|<<<|>>>|<=|>=|==|!=|&&|\|\||<<|>>|\+:|-:|\*\*|~&|~\||~\^|\^~|[^\s])
+    )""", re.X)
+_KEYWORDS = frozenset("""always and assign automatic begin buf case casex casez default defparam disable edge else end
+endcase endfunction endgenerate endmodule endtask for force forever fork function generate genvar if initial inout input
+integer join localparam macromodule module negedge or output parameter posedge real reg release repeat signed task time
+tri unsigned while wire""".split())
+
+
+def _tokens(code):
+    out = []
+    pos = 0
+    n = len(code)
+    while pos < n:
+        m = _TOKEN.match(code, pos)
+        if not m or m.end() == pos:
+            break
+        kind = "num" if m.group("num") else "id" if m.group("id") else "op"
+        out.append((kind, m.group(kind), _line(code, m.start(kind))))
+        pos = m.end()
+    return out
+
+
+class _Block(object):
+    """One statement of an always block, read for what it reads and writes, in order."""
+
+    def __init__(self, toks, i, names_not_signals):
+        self.t, self.i, self.skip = toks, i, names_not_signals
+        self.events = []        # ("r" or "w", name, line) in the order of the text
+
+    def peek(self, k=0):
+        j = self.i + k
+        return self.t[j] if j < len(self.t) else ("eof", "", 0)
+
+    def take(self):
+        tok = self.peek()
+        self.i += 1
+        return tok
+
+    def expr_until(self, stops):
+        """Read an expression up to one of stops at depth 0 (not taken); its names are reads."""
+        depth = 0
+        while True:
+            kind, v, ln = self.peek()
+            if kind == "eof":
+                return
+            if depth == 0 and kind == "op" and v in stops:
+                return
+            if kind == "id" and v in stops and depth == 0:
+                return
+            self.take()
+            if kind == "op" and v in "([{":
+                depth += 1
+            elif kind == "op" and v in ")]}":
+                depth -= 1
+            elif kind == "id" and v not in _KEYWORDS and not v.startswith("$") and v not in self.skip:
+                if self.peek()[1] == "(" and self.peek()[0] == "op":
+                    continue                    # a function's name
+                self.events.append(("r", v, ln))
+
+    def lvalue(self):
+        """The target of an assignment: its name is written, its indices are read."""
+        kind, v, ln = self.peek()
+        if v == "{":
+            self.take()
+            while self.peek()[1] not in ("}", "") :
+                self.lvalue()
+                if self.peek()[1] == ",":
+                    self.take()
+            self.take()
+            return
+        self.take()
+        name = v
+        reads_from = len(self.events)
+        while self.peek()[1] == "[":
+            self.take()
+            self.expr_until(("]",))
+            self.take()
+        if kind == "id":
+            self.events.insert(reads_from, ("w_pending", name, ln))
+
+    def statement(self):
+        kind, v, ln = self.peek()
+        if kind == "eof":
+            return
+        if v == "begin":
+            self.take()
+            if self.peek()[1] == ":":
+                self.take(); self.take()
+            while self.peek()[1] not in ("end", ""):
+                self.statement()
+            self.take()
+        elif v == "if":
+            self.take(); self.take()                        # if (
+            self.expr_until((")",)); self.take()
+            self.statement()
+            if self.peek()[1] == "else":
+                self.take()
+                self.statement()
+        elif v in ("case", "casez", "casex"):
+            self.take(); self.take()
+            self.expr_until((")",)); self.take()
+            while self.peek()[1] not in ("endcase", ""):
+                if self.peek()[1] == "default":
+                    self.take()
+                    if self.peek()[1] == ":":
+                        self.take()
+                else:
+                    while True:
+                        self.expr_until((":", ","))
+                        if self.take()[1] == ":":
+                            break
+                self.statement()
+            self.take()
+        elif v in ("for",):
+            self.take(); self.take()
+            self.assignment(";"); self.take()
+            self.expr_until((";",)); self.take()
+            self.assignment(")"); self.take()
+            self.statement()
+        elif v in ("while", "repeat"):
+            self.take(); self.take()
+            self.expr_until((")",)); self.take()
+            self.statement()
+        elif v == ";":
+            self.take()
+        else:
+            self.assignment(";")
+            if self.peek()[1] == ";":
+                self.take()
+
+    def assignment(self, end):
+        start = len(self.events)
+        self.lvalue()
+        if self.peek()[1] in ("=", "<="):
+            self.take()
+        self.expr_until((end,))
+        # the write happens after the right-hand side is read
+        pend = [e for e in self.events[start:] if e[0] == "w_pending"]
+        self.events[start:] = [e for e in self.events[start:] if e[0] != "w_pending"] + [("w", e[1], e[2]) for e in pend]
+
+
+def combinational_findings(code):
+    """N1's rules on the always blocks that are not clocked (always @*, @(*), or @(list) with no posedge or negedge),
+    where Icarus holds state the synthesis does not have (tests/tool_differences.py): an explicit list must name every
+    signal the block reads and does not write; and no variable the block writes may be read before the block first
+    writes it."""
+    toks = _tokens(code)
+    names = [v for k, v, _ in toks]
+    skip = set()
+    for j, (k, v, _) in enumerate(toks):          # parameters, localparams, genvars and functions are not signals
+        if v in ("parameter", "localparam", "genvar"):
+            q = j + 1
+            while q < len(toks) and toks[q][1] not in (";", ")"):
+                if toks[q][0] == "id" and toks[q][1] not in _KEYWORDS and (q + 1 < len(toks) and toks[q + 1][1] in ("=", ",", ";", ")")):
+                    if toks[q + 1][1] == "=" or v == "genvar":
+                        skip.add(toks[q][1])
+                if toks[q][1] == "=":
+                    depth = 0
+                    q += 1
+                    while q < len(toks) and not (depth == 0 and toks[q][1] in (",", ";", ")")):
+                        depth += toks[q][1] in "([{" and toks[q][0] == "op"
+                        depth -= toks[q][1] in ")]}" and toks[q][0] == "op"
+                        q += 1
+                    continue
+                q += 1
+        if v == "function":
+            q = j + 1
+            while q < len(toks) and (toks[q][1] in _KEYWORDS or toks[q][1] == "[" or toks[q][0] == "num" or toks[q][1] in (":", "]", "-", "+")):
+                q += 1
+            if q < len(toks):
+                skip.add(toks[q][1])
+    finds = []
+    j = 0
+    while j < len(toks):
+        if names[j] != "always" or j + 1 >= len(toks) or names[j + 1] != "@":
+            j += 1
+            continue
+        line = toks[j][2]
+        q = j + 2
+        listed = None
+        if names[q] == "*":
+            q += 1
+        elif names[q] == "(":
+            depth, r = 0, q
+            while r < len(toks):
+                depth += names[r] == "("
+                depth -= names[r] == ")"
+                r += 1
+                if depth == 0:
+                    break
+            inner = names[q + 1:r - 1]
+            if inner in (["*"],):
+                listed = None
+            elif "posedge" in inner or "negedge" in inner:
+                j = r
+                continue
+            else:
+                listed = set(v for v in inner if re.match(r"[A-Za-z_]", v) and v not in _KEYWORDS)
+            q = r
+        else:
+            j += 1
+            continue
+        b = _Block(toks, q, skip)
+        try:
+            b.statement()
+        except IndexError:
+            pass
+        written = set(e[1] for e in b.events if e[0] == "w")
+        seen_w = set()
+        early = []
+        for e in b.events:
+            if e[0] == "w":
+                seen_w.add(e[1])
+            elif e[1] in written and e[1] not in seen_w and e[1] not in early:
+                early.append(e[1])
+        if early:
+            finds.append("line %d: a combinational always block reads %s before it writes %s (the simulator holds the old value, the synthesis does not)" % (
+                line, ", ".join(early[:4]), "it" if len(early) == 1 else "them"))
+        if listed is not None:
+            missing = []
+            for e in b.events:
+                if e[0] == "r" and e[1] not in written and e[1] not in listed and e[1] not in missing:
+                    missing.append(e[1])
+            if missing:
+                finds.append("line %d: the sensitivity list leaves out %s, which the block reads (the simulator holds the output until a listed signal changes, the synthesis does not; write always @*)" % (
+                    line, ", ".join(missing[:4])))
+        j = max(b.i, j + 1)
+    return finds
+
+
 def scan_source_bytes(data, stub, allowed_names):
     """The rules of N1 on one file's bytes, comments and all, so that no difference between a scan's reading of comments
     and the compiler's can matter. Returns (findings, text) where text is the file with comments removed and a stub's
@@ -283,6 +557,8 @@ def scan_source_bytes(data, stub, allowed_names):
         number = k < p and code[p - 1].isdigit() and code[p + 1:p + 2].isdigit() and not (k > 0 and (code[k - 1] in _NAMECH or code[k - 1] == "'"))
         if not (port or number):
             finds.append("line %d: a dot that is not in a named port connection or a number: %s" % (_line(code, p), code[max(0, p - 10):p + 12].replace("\n", " ").strip()))
+    finds += attribute_and_hot_comment_findings(body, code)
+    finds += combinational_findings(code)
     return finds, code
 
 

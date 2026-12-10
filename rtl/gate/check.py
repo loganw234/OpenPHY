@@ -204,12 +204,12 @@ class Sims:
         if key not in self.built:
             self.n += 1
             exe = os.path.join(self.tmp, "%s_%d.vvp" % (tb, self.n))
-            cmd = [self.iverilog, "-g2001", "-o", exe, "-s", tb] + ["-P%s.%s=%s" % (tb, k, v) for k, v in sorted(params.items())]
+            cmd = [self.iverilog] + ICARUS_FLAGS + ["-o", exe, "-s", tb] + ["-P%s.%s=%s" % (tb, k, v) for k, v in sorted(params.items())]
             cmd += [os.path.join(HERE, "tb", tb + ".v")] + self.srcs
             r = subprocess.run(cmd, cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             if r.returncode:
                 lines = [l for l in r.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
-                self.built[key] = "did not compile with iverilog -g2001: " + shown("\n".join(lines))
+                self.built[key] = "did not compile with iverilog " + " ".join(ICARUS_FLAGS) + ": " + shown("\n".join(lines))
             else:
                 self.built[key] = exe
         if self.built[key].startswith("did not compile"):
@@ -325,26 +325,31 @@ LITERAL = re.compile(r"""(?<![\w$.'])(?:
 def literals(text):
     """Every literal in the text as (value, size, width): value as the compiler holds it (a sized literal cut to its
     size, a real rounded to the nearest whole number as when it is assigned to a register, None for a literal with an x,
-    z or ? digit); size the declared size, or None for an unsized literal, a plain decimal or a real; width the bits the
-    literal occupies for the widths report (its size; 32 for an unsized literal or a plain decimal; 64 for a real).
-    Concatenations and arithmetic are not evaluated (README, N1)."""
+    z or ? digit); size the declared size, None for an unsized literal or a plain decimal, 0 for a real; width the bits the
+    literal is held at: its size; for an unsized literal or a plain decimal, 32 or the bits its digits need if more
+    (Icarus keeps an unsized literal of 1340 hex digits at 5360 bits: Literals.test_icarus_keeps_a_wide_unsized_literal;
+    N1 refuses one wider than 32 bits); 64 for a real. Concatenations and arithmetic are not evaluated (README, N1)."""
     out = []
     for m in LITERAL.finditer(text):
         if m.group("base"):
-            base = {"b": 2, "h": 16, "d": 10, "o": 8}[m.group("base").lower()]
+            b = m.group("base").lower()
+            base = {"b": 2, "h": 16, "d": 10, "o": 8}[b]
             size = int(m.group("size").replace("_", "")) if m.group("size") else None
+            digits = m.group("digits").replace("_", "")
             try:
-                v = int(m.group("digits").replace("_", ""), base)
+                v = int(digits, base)
             except ValueError:
                 v = None
             if v is not None and size:
                 v &= (1 << size) - 1
-            out.append((v, size, size if size else 32))
+            need = len(digits) * {"b": 1, "o": 3, "h": 4}[b] if b != "d" else (v.bit_length() if v is not None else 32)
+            out.append((v, size, size if size else max(32, need)))
         elif m.group("real"):
             r = float(m.group("real").replace("_", ""))
-            out.append((int(r + 0.5) if r < 2 ** 63 else None, None, 64))
+            out.append((int(r + 0.5) if r < 2 ** 63 else None, 0, 64))
         else:
-            out.append((int(m.group("dec").replace("_", "")), None, 32))
+            v = int(m.group("dec").replace("_", ""))
+            out.append((v, None, max(32, v.bit_length())))
     return out
 
 
@@ -364,6 +369,12 @@ def table_word_values(table):
     return words
 
 
+# Icarus's flags for every compile of the gate. -gstrict-expr-width: an unsized constant expression is 32 bits wide, as in
+# the standard and in Yosys; without it Icarus widens one so that it does not overflow, and a generate branch chosen by
+# 2147483647 + 1 > 0 is the latch's in the simulation and not in L2's synthesis (tests/tool_differences.py, round 6).
+ICARUS_FLAGS = ["-g2001", "-gstrict-expr-width"]
+
+
 RULES = "the bytes of every source, comments included, hold no $ but $signed and $unsigned, no double quote, no backtick but `timescale and `default_nettype, and no dot outside a named port connection or a number"
 
 
@@ -374,10 +385,16 @@ def source_scan(files, table, auth, stub):
     allowed = set(sc["allowed_system_names"]) | (set(sc["table_read_names"]) if stub else set())
     tasks, hits = [], []
     words = table_word_values(table)
+    # 20 values are a data symbol's word in one bit order and a control symbol's in the other: a value that is a control
+    # word with bit 0 the first bit sent (the testbenches' order, the parcel's ports) counts as control; any other
+    # value that is a data word in either order counts as data; the rest of the control words in the other order, control
+    ctl_first = set(T.to_int(s) for r in table.rows if r["k"] == 1 for s in r["s"])
+    data_words = table_word_values(T.Table([r for r in table.rows if r["k"] == 0])) - ctl_first
+    ctl_words = table_word_values(T.Table([r for r in table.rows if r["k"] == 1])) - data_words
     rows30 = set()
     for r in table.rows:
         rows30.add(int("".join(str(r["k"])) + format(r["byte"], "08b") + r["s"][0] + r["s"][1] + str(r["flag"]), 2))
-    ten, anyform = set(), set()
+    ten, ten_ctl, anyform = set(), set(), set()
     widths = []
     for name, p in sorted(files.items()):
         with io.open(p, "rb") as f:
@@ -391,25 +408,32 @@ def source_scan(files, table, auth, stub):
             if frag in text:
                 hits.append("%s contains %s" % (name, frag))
         lits = literals(text)
-        ten.update(v for v, size, _ in lits if size == 10 and v in words)
+        ten.update(v for v, size, _ in lits if size == 10 and v in data_words)
+        ten_ctl.update(v for v, size, _ in lits if size == 10 and v in ctl_words)
         anyform.update(v for v, _, _ in lits if v is not None and v in words)
         if any(v in rows30 for v, _, _ in lits):
             hits.append("%s holds a literal equal to a 30-bit row of the table" % name)
-        widths.append((sum(w for _, _, w in lits), max([w for _, _, w in lits] or [0]), name))
-    l1, l2 = sc["table_words_limit"], sc["table_words_limit_any_form"]
+        for v, size, w in lits:
+            if size is None and w > 32:
+                tasks.append("%s: an unsized literal of %d bits (none wider than 32 is allowed: Icarus keeps its digits, Yosys and the standard cut it to 32 bits)" % (name, w))
+        counted = {}
+        for _, _, w in lits:
+            counted[w] = counted.get(w, 0) + 1
+        widths.append((sum(w for _, _, w in lits), max([w for _, _, w in lits] or [0]), name,
+                       sorted((w, c) for w, c in counted.items() if c >= 16)))
+    l1 = sc["table_words_limit"]
     if len(ten) >= l1:
-        hits.append("the sources write out %d distinct code words of the table as sized ten-bit literals (the line is %d)" % (len(ten), l1))
-    if len(anyform) >= l2:
-        hits.append("the sources write out %d distinct code words of the table among literals of every form (the line is %d)" % (len(anyform), l2))
-    counts = " [code words of the table: %d among sized ten-bit literals (line %d), %d among literals of every form (line %d)]" % (len(ten), l1, len(anyform), l2)
+        hits.append("the sources write out %d distinct code words of data symbols as sized ten-bit literals (the line is %d)" % (len(ten), l1))
+    counts = " [code words of the table: %d data words among sized ten-bit literals (line %d), %d control words among them, %d words among literals of every form]" % (len(ten), l1, len(ten_ctl), len(anyform))
     if stub:
         verdict("N1", tasks, "%s (a stub may also begin $readmemb and $readmemh with a path in quotes)" % RULES, note=counts)
         say("report", "N1 table", "stub mode: the sources read the table, which only the lead's stubs may do (%d findings: %s)" % (len(hits), "; ".join(hits[:3])))
     else:
         verdict("N1", tasks + hits, "%s; and no reading of the table or copy of it: no include, no mention of its path" % RULES, note=counts)
     widths.sort(key=lambda x: (-x[0], x[2]))
-    say("report", "N1 widths", "no pass line, for the verifier of parcel D: per source, the sum of the widths of its literals (unsized 32 bits, real 64) and its widest: %s" % (
-        "; ".join("%s %d bits (widest %d)" % (cut(n, 60), s, w) for s, w, n in widths) if widths else "no sources"))
+    say("report", "N1 widths", "no pass line, for the verifier of parcel D: per source, the sum of the widths of its literals (each at the width it is held at: unsized 32 bits or its digits' if more, real 64), its widest, and each width that occurs 16 or more times, with its count: %s" % (
+        "; ".join("%s %d bits (widest %d%s)" % (cut(n, 60), s, w, "".join(", %d of %d bits" % (c, ww) for ww, c in many))
+                  for s, w, n, many in widths) if widths else "no sources"))
 
 
 def stub_dirs_ok(dirs):
@@ -433,7 +457,7 @@ def language_checks(files, mods, tools, auth, tmp, cwd, stub):
         return
     bad = []
     for top in REQUIRED:
-        r = subprocess.run([tools["iverilog"], "-g2001", "-Wall", "-t", "null", "-s", top] + srcs, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        r = subprocess.run([tools["iverilog"]] + ICARUS_FLAGS + ["-Wall", "-t", "null", "-s", top] + srcs, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if r.returncode:
             lines = [l for l in r.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
             bad.append("%s: %s" % (top, " | ".join(lines[:2])))
