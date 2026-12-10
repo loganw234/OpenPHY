@@ -400,6 +400,7 @@ NOT_LISTED = [
 # unbroken tree and fails is taken as the catch, and the record names every one that failed.
 RUN_T = "tests.test_refusals_run.Refusals."
 PROFILE_T = "tests.test_refusals_profile."
+BUDGET_T = "tests.test_refusals_budget."
 
 # Removals run on these tests only, by name, in every run (TR4). Under H15 (--no-tests alone runs the gates' own
 # tests) every test of test_refusals_run.py that runs the command with --no-tests runs every gate's own tests too,
@@ -419,6 +420,14 @@ CENTRAL = [
      [RUN_T + "test_a_line_of_a_gate_s_output_that_holds_an_escape_is_written_out"]),
     ("fail: the message is shown", [RUN_T + "test_a_failure_whose_words_hold_a_form_feed_is_written_out_and_does_not_start_a_line"]),
     ("ok: the message is shown", [RUN_T + "test_an_ok_whose_words_hold_an_escape_is_written_out"]),
+    ("spec/budget.py, by hand: the smallest pulse is allowed the float's tolerance",
+     [BUDGET_T + "PulseWidthFloor.test_the_shortest_pulse_under_its_line_by_less_than_the_tolerance_is_met"]),
+    ("spec/budget.py, by hand: the smallest pulse is allowed no more than the tolerance",
+     [BUDGET_T + "PulseWidthFloor.test_the_shortest_pulse_under_its_line_by_more_than_the_tolerance_is_refused"]),
+    ("spec/budget.py, by hand: 'nothing to spare' only when equal within the tolerance",
+     [BUDGET_T + "PulseWidthFloor.test_nothing_to_spare_only_when_the_room_is_within_the_tolerance"]),
+    ("spec/budget.py, by hand: the own-link report counts the pad's loss",
+     [BUDGET_T + "OwnLinkReport.test_the_transmit_figure_counts_the_pad_s_loss"]),
     ("run_gates: controls are run only for the gates asked for", [RUN_T + "test_controls_are_not_run_unless_asked_for"]),
     ("Quantity: finiteness is checked before order",
      [PROFILE_T + "Quantities.test_a_range_with_not_a_number_in_it_is_refused_as_not_finite"]),
@@ -675,7 +684,7 @@ TEST_FILES = {
     "spec/pad.py": ["tests.test_budget"],
 }
 NEW_FILES = {
-    "spec/budget.py": ["tests.test_budget"],
+    "spec/budget.py": ["tests.test_budget", "tests.test_refusals_budget"],
     "spec/pad.py": ["tests.test_budget"],
     "spec/profile.py": ["tests.test_refusals_profile"],
     "spec/extractors.py": ["tests.test_refusals_profile"],
