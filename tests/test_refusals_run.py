@@ -789,6 +789,7 @@ class Refusals(unittest.TestCase):
     def test_a_pycache_and_a_compiled_file_beside_its_source_are_gone_after_a_gate_has_been_run(self):
         self.gate_copy()
         self.c.write("model/__pycache__/loop.cpython-312.pyc", "x")
+        self.c.write("tests/stray.py", "")  # (OC4) beside its source: a bare one is now refused, not cleared
         self.c.write("tests/stray.pyc", "x")
         self.c.write("model/gate/stubs/__pycache__/s.pyo", "x")
         code, out = self.c.run("--no-tests")
@@ -797,10 +798,17 @@ class Refusals(unittest.TestCase):
         self.assertFalse(os.path.exists(self.c.path("model/gate/stubs/__pycache__")), "the directory is left")
         self.assertFalse(os.path.exists(self.c.path("tests/stray.pyc")), "a compiled file beside its source is left")
 
-    def test_a_compiled_file_is_not_cleared_when_no_gate_is_run(self):
+    def test_a_compiled_file_is_cleared_before_anything_is_run_even_when_no_gate_is_run(self):
+        # (OC4) was: not cleared when no gate is run. The fourth round clears before anything runs (D1c), and a
+        # compiled file with no source of its name is refused there by name.
+        self.c.write("tests/stray.py", "")
         self.c.write("tests/stray.pyc", "x")
-        self.c.run("--no-tests")
-        self.assertTrue(os.path.exists(self.c.path("tests/stray.pyc")))
+        self.c.write("tests/bare.pyc", "x")
+        code, out = self.c.run("--no-tests")
+        self.assertFalse(os.path.exists(self.c.path("tests/stray.pyc")))
+        self.assertNotEqual(code, 0)
+        self.assertIn("FAIL  before anything was run: Python would load these in place of a source", out)
+        self.assertIn("tests/bare.pyc (a compiled file outside a __pycache__", out)
 
     def test_a_source_file_named_for_a_compiled_one_is_left_alone(self):
         self.gate_copy()
