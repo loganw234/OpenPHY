@@ -139,13 +139,15 @@ class Quantity(object):
             raise ProfileError("%s: needs exactly one of 'value' and 'range'" % where)
         if has_range:
             lo, hi = data["range"]
-            if not lo <= hi:
-                raise ProfileError("%s: range runs high to low (%r, %r)" % (where, lo, hi))
             self._lo, self._hi = float(lo), float(hi)
         else:
             self._lo = self._hi = float(data["value"])
+        # finiteness before order: a NaN compares false with everything, so an order check first would call a
+        # range with a NaN in it one that runs high to low, and never reach this
         if not (math.isfinite(self._lo) and math.isfinite(self._hi)):
             raise ProfileError("%s: is not a finite number" % where)
+        if has_range and not self._lo <= self._hi:
+            raise ProfileError("%s: range runs high to low (%r, %r)" % (where, lo, hi))
         self.is_range = has_range
 
     def lo(self):

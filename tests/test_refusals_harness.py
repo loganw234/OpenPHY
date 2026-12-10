@@ -94,6 +94,8 @@ class Runner(unittest.TestCase):
         self.assertEqual(sorted(set(results)), [("FAIL", A), ("FAIL", C), ("ok", B)], out)
         self.assertEqual(m.failing(results), [A, C])
         self.assertFalse(os.path.exists(os.path.join(d, "tree.marks.txt")))
+        left = [p for p, dirs, files in os.walk(d) if "__pycache__" in dirs or any(f.endswith(".pyc") for f in files)]
+        self.assertEqual(left, [], "the runner left compiled files (it runs with -I -B)")
 
 
 def fake(i, text, central=()):
@@ -174,13 +176,63 @@ class Run(unittest.TestCase):
         self.stand_in({"X1": (1, [("FAIL", A)])})
         code, text, printed = self.run_it([fake(1, "X1")], "--workers", "1")
         lines = text.splitlines()
-        self.assertTrue(lines[0].startswith("date: 20"), lines[0])
+        self.assertRegex(lines[0], r"^date: 20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ \(UTC\)$")
         self.assertTrue(lines[1].startswith("machine: "), lines[1])
         self.assertEqual(lines[2].split()[:2], ["tree:", "sha256"])
         self.assertEqual(lines[2].split()[2], self.m.tree_hash())
         self.assertIn("tests/test_refusals_harness.py", lines[2])
         self.assertTrue(lines[3].startswith("chosen: 1 removals: Z1"), lines[3])
         self.assertTrue(lines[4].startswith("CLEAN     spec/pad.py"), lines[4])
+
+    def test_an_unbroken_tree_whose_test_names_change_between_two_runs_stops_the_run(self):
+        self.stand_in({"X1": (1, [("FAIL", A)])})
+        cleans = []
+
+        def run_tests(tree, modules, timeout):
+            self.calls.append((os.path.basename(tree), tuple(modules)))
+            if os.path.basename(tree) == "clean":
+                cleans.append(1)
+                return 0, "", 0.0, [("ok", A), ("ok", "tests.test_x.T.test_b (path='/tmp/tmp%d')" % len(cleans))]
+            return 1, "", 0.0, [("FAIL", A)]
+        self.m.run_tests = run_tests
+        code, text, printed = self.run_it([fake(1, "X1")], "--workers", "1")
+        self.assertEqual(code, 4, printed)
+        self.assertIn("the two unbroken runs name different tests", text)
+        self.assertNotIn("Z1  made-up", text)
+        self.assertEqual([t for t, m in self.calls if t != "clean"], [])
+
+    def test_a_removal_in_limited_runs_only_the_tests_named_for_it_and_its_line_says_so(self):
+        self.stand_in({"X1": (1, [("FAIL", A)]), "X2": (1, [("FAIL", A)])})
+        self.m.LIMITED = {"made-up removal 1": [A]}
+        code, text, printed = self.run_it([fake(1, "X1"), fake(2, "X2")], "--workers", "1")
+        self.assertEqual(code, 0, printed)
+        ran = [mods for tree, mods in self.calls if tree != "clean"]
+        self.assertEqual(sorted(ran), sorted([(A,), tuple(self.m.TEST_FILES["spec/pad.py"] + [x for x in self.m.NEW_FILES["spec/pad.py"] if x not in self.m.TEST_FILES["spec/pad.py"]])]), self.calls)
+        self.assertIn("CAUGHT    Z1  made-up removal 1   failing 1: %s" % A, text)
+        self.assertRegex(text, r"CAUGHT    Z1  .*; LIMITED to 1 tests by name  \(0 s\)")
+        self.assertNotRegex(text, r"Z2 .*LIMITED")
+
+    def test_the_record_says_whether_it_was_made_in_a_container_of_the_pinned_image_and_names_the_image(self):
+        import json
+        with io.open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+            image = json.load(f)["image"]
+        for inside, want in (("1", "container %s, in the pinned image %s:%s@%s" % ("%s", image["name"], image["tag"], image["digest"])),
+                             (None, "%s (not in the pinned image)")):
+            before = os.environ.get("OPENPHY_IN_IMAGE")
+            if inside is None:
+                os.environ.pop("OPENPHY_IN_IMAGE", None)
+            else:
+                os.environ["OPENPHY_IN_IMAGE"] = inside
+            try:
+                self.stand_in({"X1": (1, [("FAIL", A)])})
+                code, text, printed = self.run_it([fake(1, "X1")], "--workers", "1")
+            finally:
+                if before is None:
+                    os.environ.pop("OPENPHY_IN_IMAGE", None)
+                else:
+                    os.environ["OPENPHY_IN_IMAGE"] = before
+            host = os.environ.get("COMPUTERNAME") or os.uname().nodename
+            self.assertTrue(text.splitlines()[1].startswith("machine: " + want % host + "; python "), text.splitlines()[1])
 
     def test_the_unbroken_run_includes_the_harness_s_own_tests_and_their_names_are_kept(self):
         self.stand_in({"X1": (1, [("FAIL", C)])})

@@ -63,7 +63,7 @@ class Env(unittest.TestCase):
         return code, buf.getvalue().decode("utf-8")
 
     def on_host(self, mode, argv=("--", "echo", "x")):
-        env = {"FAKE_MODE": mode, "OPENPHY_ENV_SSH": json.dumps([sys.executable, "-I", self.fake])}
+        env = {"FAKE_MODE": mode, "OPENPHY_ENV_SSH": json.dumps([sys.executable, "-I", "-B", self.fake])}
         with mock.patch.object(self.mod, "ROOT", self.tree), mock.patch.dict(os.environ, env):
             return self.called(self.mod.on_host, "other", list(argv))
 

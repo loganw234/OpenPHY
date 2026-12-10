@@ -33,10 +33,13 @@ Removing a refusal: the statement is replaced by `pass` (an exit code by `return
 replaces one text that occurs exactly once. Two removals whose texts are the same (by hand or automatic), or a
 removal that changes nothing, are refused by `list` and by `run`, both named: a run would count one thing twice.
 
-What a run does. The unbroken tree is run first, the same way every removal is (below), on the tests of every file
-that has a removal in the run and on tests/test_refusals_harness.py; every test must pass, and the names of the
-tests that passed are kept. Then each removal is made in a private copy of the tree and the tests that bear on its
-file are run there, to the end (no -f): every test that fails or errors is recorded by its name (each test's
+What a run does. The unbroken tree is run first, twice, the same way every removal is (below), on the tests of every
+file that has a removal in the run and on tests/test_refusals_harness.py; every test must pass both times, the two
+runs must name the same tests (a name that changes between runs, such as a temporary path in a subtest's name,
+would read as a catch under every removal), and the names of the tests that passed are kept. Then each removal is
+made in a private copy of the tree and the tests that bear on its file are run there (a removal in LIMITED: only the
+tests named there, and its line says so), to the end (no -f), by `python -I -B`, so no compiled file is written in
+the copy: every test that fails or errors is recorded by its name (each test's
 result is written by the runner to a file of its own, so nothing a test prints can pass for a result) and written
 to --out. The word for a removal is:
   CAUGHT    at least one test that passed on the unbroken tree failed or errored; and, if the removal is in CENTRAL,
@@ -51,7 +54,8 @@ to --out. The word for a removal is:
   NOT RUN   it was chosen and no worker was left to run it
   NOT APPLIED  a hand-written removal whose text is not found exactly once
 Every removal chosen for a run is in the total, whatever its word, and the last line's total is checked against
-the number chosen. --out begins with the date, the machine, the tree's hash (TREE_FILES: the files removed from,
+the number chosen. --out begins with the date (in UTC, and it says so), the machine (in a container of the pinned
+image, it says so and names the image env/kits.json pins), the tree's hash (TREE_FILES: the files removed from,
 the tests run, this file) and the unbroken run's lines, and ends with the line "N of M caught". The exit code is 0
 only when every removal chosen was CAUGHT; 2 when the run was refused before anything ran; 4 when the unbroken
 tree does not pass; 1 otherwise.
@@ -60,6 +64,7 @@ import ast
 import datetime
 import hashlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -169,6 +174,12 @@ MANUAL = [
     ("rates: a bad divider is not also computed with", "gates/run", 'bad += 1\n            continue\n        if abs(n * r["f_osc_ghz"]', 'bad += 1\n        if abs(n * r["f_osc_ghz"]'),
     ("registry: a parcel with no gate is not also hashed", "gates/run", 'bad += 1\n            continue\n        now = gate_hash(g)', 'bad += 1\n        now = gate_hash(g)'),
     ("loader: a duplicate entry is refused by the object hook", "spec/profile.py", 'object_pairs_hook=_no_duplicates', 'object_pairs_hook=dict'),
+    # TR4 (F8): the order put back before finiteness, as it stood before 2026-12-10
+    ("Quantity: finiteness is checked before order", "spec/profile.py",
+     '            lo, hi = data["range"]\n            self._lo, self._hi = float(lo), float(hi)\n',
+     '            lo, hi = data["range"]\n            if not lo <= hi:\n'
+     '                raise ProfileError("%s: range runs high to low (%r, %r)" % (where, lo, hi))\n'
+     '            self._lo, self._hi = float(lo), float(hi)\n'),
     ("loader: NaN and Infinity are refused by the constant hook", "spec/profile.py", 'parse_constant=_no_constant, ', ''),
     ("loader: the schema is checked before the data", "spec/profile.py", '    _check_schema(schema, defs)\n    errors = []', '    errors = []'),
     # (TR3: six entries were taken out here, each an `if` whose only body is a raise set to False, which does what
@@ -220,6 +231,16 @@ MANUAL = [
     ("run_gate_tests: inside the image a gate's own tests are run directly", "gates/run",
      'if not IN_IMAGE:\n                cmd = PY + [os.path.join(ROOT, "env", "run"), "--", "python3", "-I"] + args',
      'if True:\n                cmd = PY + [os.path.join(ROOT, "env", "run"), "--", "python3", "-I"] + args'),
+    # TR4, 2026-12-10: the one command's third round (OC3, 4f3df7b); its fail() and raise lines are listed by the
+    # syntax tree, and these are the refusals in it that are not a fail() or a raise
+    ("--jobs: a number followed by a newline is refused", "gates/run",
+     'if not re.match(r"\\A[1-9][0-9]{0,3}\\Z", value):', 'if not re.match(r"\\A[1-9][0-9]{0,3}$", value):'),
+    ("--jobs: more than 9999 is refused", "gates/run",
+     '(value.startswith("0") or int(value) > 9999) and int(value) > 0', 'value.startswith("0") and int(value) > 0'),
+    ("--jobs: a leading zero is refused", "gates/run",
+     '(value.startswith("0") or int(value) > 9999) and int(value) > 0', 'int(value) > 9999 and int(value) > 0'),
+    ("check_controls: every control's entry is checked in every run", "gates/run",
+     'bad = 0\n    for i, c in enumerate(p.get("controls", [])):', 'bad = 0\n    for i, c in enumerate([]):'),
     # sim/spice.py: the four signs of a simulator that failed
     ("spice: a simulator that exits non-zero failed", "sim/spice.py", 'if p.returncode != 0 or "fatal" in low', 'if "fatal" in low'),
     ("spice: a log with fatal in it failed", "sim/spice.py", 'or "fatal" in low or "simulation interrupted"', 'or "simulation interrupted"'),
@@ -377,7 +398,50 @@ NOT_LISTED = [
 # unbroken tree and fails is taken as the catch, and the record names every one that failed.
 RUN_T = "tests.test_refusals_run.Refusals."
 PROFILE_T = "tests.test_refusals_profile."
+
+# Removals run on these tests only, by name, in every run (TR4). Under H15 (--no-tests alone runs the gates' own
+# tests) every test of test_refusals_run.py that runs the command with --no-tests runs every gate's own tests too,
+# and the module does not end in 1800 s; so that removal runs the three tests of which runs run the gates' own
+# tests. What it costs: under that removal no other test is run, so a second effect of it (on another test) is not
+# seen; its line in the record says "LIMITED". The tests named are among those the unbroken run must pass.
+LIMITED = {
+    "main: --no-tests alone does not run the gates' own tests": [
+        RUN_T + "test_a_whole_run_runs_the_gates_own_tests",
+        RUN_T + "test_a_run_with_no_tests_alone_does_not_run_the_gates_own_tests",
+        RUN_T + "test_a_run_with_no_tests_and_gate_tests_runs_the_gates_own_tests"],
+}
+ONE_T = "tests.test_run.TheOneCommand."
+SOME_T = "tests.test_run.SomeGatesAndManyAtOnce."
 CENTRAL = [
+    ("pass_on: a gate's output goes out line by line, each line shown",
+     [RUN_T + "test_a_line_of_a_gate_s_output_that_holds_an_escape_is_written_out"]),
+    ("fail: the message is shown", [RUN_T + "test_a_failure_whose_words_hold_a_form_feed_is_written_out_and_does_not_start_a_line"]),
+    ("ok: the message is shown", [RUN_T + "test_an_ok_whose_words_hold_an_escape_is_written_out"]),
+    ("Quantity: finiteness is checked before order",
+     [PROFILE_T + "Quantities.test_a_range_with_not_a_number_in_it_is_refused_as_not_finite"]),
+    # TR4: the one command's third round (OC3): its writer's tests where one catches the removal, else TR4's
+    ("compiled files could not be cleared: %s",
+     [ONE_T + "test_a_compiled_file_that_cannot_be_removed_is_a_failure_by_name_and_no_control_runs_after_it"]),
+    ("own tests were not run: its directory %s is not there at its turn",
+     [SOME_T + "test_a_gate_whose_directory_goes_after_the_registry_check_is_a_failure_by_name"]),
+    ("is not there at its turn, so its controls were not run",
+     [SOME_T + "test_a_gate_whose_directory_goes_after_the_registry_check_is_a_failure_by_name"]),
+    ("is not there at its turn, so it was not run",
+     [SOME_T + "test_a_gate_whose_directory_goes_after_the_registry_check_is_a_failure_by_name"]),
+    ('fail("%s has no name"', [ONE_T + "test_a_controls_entry_is_checked_in_a_plain_run"]),
+    ("which does not exist\" % (what, a)", [ONE_T + "test_a_controls_entry_is_checked_in_a_plain_run"]),
+    ("must is %r; it is 'pass' or 'fail'", [ONE_T + "test_a_controls_entry_is_checked_in_a_plain_run"]),
+    ("its kept run (%s) does not exist", [ONE_T + "test_a_controls_entry_is_checked_in_a_plain_run"]),
+    ("does not end with %r, the verdict a control", [ONE_T + "test_a_controls_entry_is_checked_in_a_plain_run"]),
+    ("check_controls: every control's entry is checked in every run", [ONE_T + "test_a_controls_entry_is_checked_in_a_plain_run"]),
+    ("its command is not a list of words", [RUN_T + "test_a_control_whose_command_is_not_a_list_of_words_is_named_in_a_plain_run"]),
+    # "the entry is not an object" (check_controls) has no test: a control that is not an object stops the registry
+    # check at gates/run's musts line (c.get on a non-object) before check_controls is reached; a finding for the lead
+    ("raise Refused(\"--jobs '%s': %s\" % (value", [SOME_T + "test_a_number_of_jobs_that_is_not_one_or_more_is_refused"]),
+    ("--jobs: a number followed by a newline is refused", [SOME_T + "test_a_number_of_jobs_that_is_not_one_or_more_is_refused"]),
+    ("--jobs: more than 9999 is refused", [SOME_T + "test_a_number_of_jobs_that_is_not_one_or_more_is_refused"]),
+    ("--jobs: a leading zero is refused", [SOME_T + "test_a_number_of_jobs_that_is_not_one_or_more_is_refused"]),
+    ('raise Refused("--hash prints the hashes and runs no gate', [SOME_T + "test_hash_with_controls_is_refused_and_prints_nothing_else"]),
     ("run_one: 'not passed' needs a non-zero exit code",
      [RUN_T + "test_a_gate_that_prints_not_passed_and_exits_zero_reaches_no_verdict"]),
     ("run_one: 'passed' needs a zero exit code",
@@ -557,6 +621,9 @@ def list_refusals(muts):
         lines.append("SAME TEXT  %s and %s (%s): the two removals make the same file; one must go or be mended" % (a, b, rel))
     for match, n in central_unmatched(muts):
         lines.append("CENTRAL  %r is found in %d removals' names, not one" % (match, n))
+    for name in LIMITED:
+        if sum(1 for m in muts if m["name"] == name) > 1:
+            lines.append("LIMITED  %r is the name of more than one removal" % name)
     return lines
 
 
@@ -585,7 +652,8 @@ def cmd_list():
     for what, why in NOT_LISTED:
         print("NOT LISTED %s: %s" % (what, why))
     print("== automatic by file:", total, " manual not applying:", len(bad))
-    refused = list_refusals(muts)
+    refused = list_refusals(muts) + ["LIMITED  %r is the name of no removal" % name for name in LIMITED
+                                     if not any(m["name"] == name for m in muts)]
     for line in refused:
         print(line)
     print("== %d removals, %d distinct texts, %d central; %s" % (
@@ -659,6 +727,22 @@ def tree_hash():
         with open(os.path.join(ROOT, *rel.split("/")), "rb") as f:
             h.update(f.read() + b"\0")
     return h.hexdigest()
+
+
+def machine():
+    """Where a run is made, for its record. env/run sets OPENPHY_IN_IMAGE=1 inside the container it starts; the
+    host name there is the container's own id, so the line says it is a container and names the image env/kits.json
+    pins (which env/run runs by its digest). Elsewhere: the host's name and that it is not the image."""
+    host = os.environ.get("COMPUTERNAME") or os.uname().nodename
+    if os.environ.get("OPENPHY_IN_IMAGE") != "1":
+        return "%s (not in the pinned image)" % host
+    try:
+        with io.open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+            image = json.load(f)["image"]
+        named = "%s:%s@%s" % (image["name"], image["tag"], image["digest"])
+    except (OSError, ValueError, KeyError) as exc:
+        named = "(env/kits.json does not name it: %s)" % exc
+    return "container %s, in the pinned image %s" % (host, named)
 
 
 def tree_of(path):
@@ -835,6 +919,7 @@ def cmd_run(argv):
     chosen = len(muts)
     not_applied = [m for m in muts if m["text"] is None]
     muts = [m for m in muts if m["text"] is not None]
+    by_id = dict((m["id"], m) for m in muts)
     files = [f for f in FILES if any(m["file"] == f for m in muts)]
     if names:
         runs = names
@@ -875,9 +960,12 @@ def cmd_run(argv):
 
     def mods_for(rel, mid=None):
         """The existing tests, then the new (all); a removal the existing tests did not catch runs the new first.
-        With --names, those tests and no others, whatever the file (a part run, and its record says so)."""
+        With --names, those tests and no others, whatever the file (a part run, and its record says so). A
+        removal in LIMITED runs only the tests LIMITED names for it (its line in the record says so)."""
         if names:
             return names
+        if mid is not None and by_id[mid]["name"] in LIMITED:
+            return list(LIMITED[by_id[mid]["name"]])
         if which == "new":
             return NEW_FILES[rel]
         if which == "existing":
@@ -886,10 +974,10 @@ def cmd_run(argv):
             return list(dict.fromkeys(NEW_FILES[rel] + TEST_FILES[rel]))
         return list(dict.fromkeys(TEST_FILES[rel] + NEW_FILES[rel]))
 
-    emit("date: %s" % datetime.datetime.now().astimezone().isoformat(timespec="seconds"))
-    emit("machine: %s; in the pinned image: %s; python %s; tests: %s; workers %d; weakened: %s" % (
-        os.environ.get("COMPUTERNAME") or os.uname().nodename, "yes" if os.environ.get("OPENPHY_IN_IMAGE") == "1" else "no",
-        sys.version.split()[0], "only the tests named (a part run): " + ",".join(names) if names else which, workers, ",".join(WEAKEN) or "no"))
+    emit("date: %s" % datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ (UTC)"))
+    emit("machine: %s; python %s; tests: %s; workers %d; weakened: %s" % (
+        machine(), sys.version.split()[0], "only the tests named (a part run): " + ",".join(names) if names else which,
+        workers, ",".join(WEAKEN) or "no"))
     emit("tree: sha256 %s of %s" % (here, " ".join(tree_files())))
     emit("chosen: %d removals: %s" % (chosen, " ".join(m["id"] for m in not_applied + muts)))
 
@@ -900,14 +988,24 @@ def cmd_run(argv):
     t = os.path.join(base, "clean")
     copy_tree(t)
     groups = [(rel, mods_for(rel)) for rel in files] + [("the harness", [HARNESS_TESTS])]
+    # Twice (TR4): a test whose name changes between two runs (a temporary path in a subtest's name) would read
+    # as "passed on the unbroken tree, failing now" under every removal. The two runs' names must be the same.
     for rel, mods in groups:
-        code, out, secs, res = run_tests(t, mods, timeout)
-        bad = failing(res)
-        good = [x for w, x in res if w == "ok"]
-        emit("%-9s %-18s unbroken tree, tests %s: %d passed; %s  (%d s)" % (
-            "CLEAN" if code == 0 and not bad and good else "NOT CLEAN", rel, " ".join(mods), len(good), summarize(code, out, res), secs))
-        if code != 0 or bad or not good:
-            emit(out[-3000:])
+        names_seen = []
+        for once in ("first", "second"):
+            code, out, secs, res = run_tests(t, mods, timeout)
+            bad = failing(res)
+            good = [x for w, x in res if w == "ok"]
+            emit("%-9s %-18s unbroken tree (%s run), tests %s: %d passed; %s  (%d s)" % (
+                "CLEAN" if code == 0 and not bad and good else "NOT CLEAN", rel, once, " ".join(mods), len(good),
+                summarize(code, out, res), secs))
+            if code != 0 or bad or not good:
+                emit(out[-3000:])
+                return finish(4)
+            names_seen.append(sorted(x for w, x in res))
+        if names_seen[0] != names_seen[1]:
+            only = sorted(set(names_seen[0]) ^ set(names_seen[1]))
+            emit("NOT CLEAN %-18s the two unbroken runs name different tests: %s" % (rel, ", ".join(only[:10])))
             return finish(4)
         clean.update(good)
     for m in muts:
@@ -943,8 +1041,10 @@ def cmd_run(argv):
                 word = verdict(code, res, clean, m["central"])
                 with io.open(path, "w", encoding="utf-8", newline="") as f:
                     f.write(read(m["file"]))
-                line = "%-9s %s  %s   %s%s  (%d s)" % (word, m["id"], m["name"], summarize(code, out, res),
-                                                       "; CENTRAL: " + ", ".join(m["central"]) if m["central"] else "", secs)
+                line = "%-9s %s  %s   %s%s%s  (%d s)" % (word, m["id"], m["name"], summarize(code, out, res),
+                                                         "; CENTRAL: " + ", ".join(m["central"]) if m["central"] else "",
+                                                         "; LIMITED to %d tests by name" % len(LIMITED[m["name"]])
+                                                         if m["name"] in LIMITED and not names else "", secs)
             except BaseException as exc:
                 emit("%-9s %s  %s   worker %d raised %s: %s; the worker stops" % ("DIED", m["id"], m["name"], n, type(exc).__name__, exc))
                 with lock:

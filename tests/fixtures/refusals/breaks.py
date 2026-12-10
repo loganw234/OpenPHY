@@ -110,6 +110,24 @@ BREAKS = [
     ("B24 a run that would start gates/run's tests needs no word for it",
      'if "gates/run" in files and "--with-gates-run" not in argv:', 'if False:',
      [T + "Guards.test_a_run_that_would_start_gates_runs_tests_must_say_so"]),
+    # TR4
+    ("B29 the unbroken run is made once, or its two runs' names are not compared",
+     '        if names_seen[0] != names_seen[1]:', '        if False:',
+     [T + "Run.test_an_unbroken_tree_whose_test_names_change_between_two_runs_stops_the_run"]),
+    ("B28 the runner is started without -B",
+     'p = subprocess.run([sys.executable, "-I", "-B", "-c", RUNNER, marks] + modules',
+     'p = subprocess.run([sys.executable, "-I", "-c", RUNNER, marks] + modules',
+     [T + "Runner.test_every_test_runs_to_the_end_and_each_result_is_taken_from_its_own_file"]),
+    ("B25 the record's date is in the machine's own time zone",
+     'datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ (UTC)")',
+     'datetime.datetime.now().astimezone().isoformat(timespec="seconds")',
+     [T + "Run.test_the_record_begins_with_the_date_the_machine_the_tree_and_the_unbroken_run"]),
+    ("B26 the record's machine line does not say it is a container or name the image",
+     '    return "container %s, in the pinned image %s" % (host, named)', '    return host',
+     [T + "Run.test_the_record_says_whether_it_was_made_in_a_container_of_the_pinned_image_and_names_the_image"]),
+    ("B27 a removal in LIMITED runs every test of its file",
+     '        if mid is not None and by_id[mid]["name"] in LIMITED:', '        if False:',
+     [T + "Run.test_a_removal_in_limited_runs_only_the_tests_named_for_it_and_its_line_says_so"]),
 ]
 
 RUNNER = r'''
