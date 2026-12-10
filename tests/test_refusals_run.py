@@ -198,10 +198,16 @@ class Refusals(unittest.TestCase):
                      "--controls", absent=["control 'c-pass': the kept run tests/kept_1.txt is what the gate prints now"])
 
     def test_controls_are_not_run_unless_asked_for(self):
+        # (TR4) The control that must fail runs a gate that passes, so a run of it would be a failure; its kept run
+        # ends with the verdict its must calls for, as the registry check (the one command's third round) demands
+        # of every control in every run. A plain run checks the entry ("registry: parcel M, control ...") and runs
+        # no control: no control's own line ("gate M, control ...") and no failure.
         self.gate_copy(controls=(("passed", "fail"), ("passed", "pass")))
+        self.c.write("tests/kept_0.txt", "".join(l + "\n" for l in MODES["notpassed"][0]))
         code, out = self.c.run("--no-tests")
-        self.assertNotIn("control 'c-fail'", out)
+        self.assertNotIn("gate M, control", out)
         self.assertNotIn("FAIL", out)
+        self.assertEqual(code, 3, out)
 
     def test_a_registry_that_cannot_be_read_stops_the_gates_being_run(self):
         self.gate_copy()
@@ -226,7 +232,11 @@ class Refusals(unittest.TestCase):
     def test_an_argument_it_does_not_know_gives_exit_code_2_and_the_usage(self):
         code, out = self.c.run("--nonsense")
         self.assertEqual(code, 2, out)
-        self.assertIn("python -I gates/run [--controls] [--hash] [--no-tests]", out)
+        # (TR4) the usage as the one command's third round writes it, its three forms
+        for form in ("python -I gates/run [--no-tests] [--gate-tests]",
+                     "python -I gates/run --controls[=ID[,ID...]] [--jobs N] [--no-tests] [--gate-tests]",
+                     "python -I gates/run --hash"):
+            self.assertIn(form, out)
         self.assertNotIn("ok    ", out)
 
     def test_a_part_run_with_a_failure_is_a_failure_and_not_a_part_run(self):
@@ -426,7 +436,7 @@ class Refusals(unittest.TestCase):
                       "    sys.exit(1)\n"
                       "open('gate-was-run.txt', 'w').write('x')\n"
                       "cmd = a[a.index('--') + 1:]\n"
-                      "sys.exit(subprocess.call([sys.executable, '-I'] + cmd[3:]))\n")
+                      "sys.exit(subprocess.call([sys.executable, '-I', '-B'] + cmd[3:]))\n")
         self.refuses("FAIL  environment: not as pinned, or it could not be reached (env/run --check); no gate that needs the image was run",
                      absent=["gate M passes", "environment: as pinned"])
         self.assertFalse(os.path.exists(self.c.path("gate-was-run.txt")), "the gate was run")
@@ -440,7 +450,7 @@ class Refusals(unittest.TestCase):
                                 "    print('ENVIRONMENT: as pinned')\n"
                                 "    sys.exit(0)\n"
                                 "cmd = a[a.index('--') + 1:]\n"
-                                "sys.exit(subprocess.call([sys.executable, '-I'] + cmd[2:]))\n")
+                                "sys.exit(subprocess.call([sys.executable, '-I', '-B'] + cmd[3:]))\n")
         reg = self.c.json("gates/parcels.json")
         reg["registered"][0]["in_image"] = True
         self.c.put_json("gates/parcels.json", reg)
@@ -777,12 +787,46 @@ class Refusals(unittest.TestCase):
                                 "    print('ENVIRONMENT: as pinned')\n"
                                 "    sys.exit(0)\n"
                                 "cmd = a[a.index('--') + 1:]\n"
-                                "sys.exit(subprocess.call([sys.executable, '-I'] + cmd[2:]))\n")
+                                "sys.exit(subprocess.call([sys.executable, '-I', '-B'] + cmd[3:]))\n")
         self.reg(lambda r: r["registered"][0].update(in_image=True))
         code, out = self.c.run("--no-tests")
         self.assertIn("        image  a\\x1b[2Kb\n", out.replace("\r\n", "\n"))
         self.assertNotIn("\x1b", out)
         self.assertIn("gate M passes", out)
+
+    # (TR4) a gate's line, a FAIL and an ok are shown as the note and the environment's line are
+
+    def test_a_line_of_a_gate_s_output_that_holds_an_escape_is_written_out(self):
+        self.gate_copy()
+        self.c.write("tests/fake_gate.py", "import sys\nprint('PASS  a\\x1b[2Kb')\nprint('GATE M: PASSED')\nsys.exit(0)\n")
+        code, out = self.c.run("--no-tests")
+        self.assertIn("\nPASS  a\\x1b[2Kb\n", out.replace("\r\n", "\n"))
+        self.assertNotIn("\x1b", out)
+        self.assertIn("gate M passes", out)
+
+    def test_a_failure_whose_words_hold_a_form_feed_is_written_out_and_does_not_start_a_line(self):
+        self.c.write("zzz/a\x0cb.txt", "x\n")
+        out = self.refuses("FAIL  registry: zzz/a\\x0cb.txt is under no parcel's directories and not the lead's")
+        self.assertNotIn("\x0c", out)
+
+    def test_an_ok_whose_words_hold_an_escape_is_written_out(self):
+        reg = self.gate_copy()
+        reg["registered"][0]["controls"][1]["name"] = "c-\x1b[2Kpass"
+        self.c.put_json("gates/parcels.json", reg)
+        code, out = self.c.run("--no-tests", "--controls=M")
+        self.assertIn("ok    gate M, control 'c-\\x1b[2Kpass': passed, as it must\n", out.replace("\r\n", "\n"))
+        self.assertNotIn("\x1b", out)
+
+    # (TR4) the one command's third round: a control's entry is checked in a plain run, here its command
+
+    def test_a_control_whose_command_is_not_a_list_of_words_is_named_in_a_plain_run(self):
+        reg = self.gate_copy()
+        for bad in ("tests/fake_gate.py passed", [], ["tests/fake_gate.py", 3]):
+            reg["registered"][0]["controls"][1]["command"] = bad
+            self.c.put_json("gates/parcels.json", reg)
+            out = self.refuses("FAIL  registry: parcel M, control 'c-pass': its command is not a list of words",
+                               absent="ok    registry")
+            self.assertNotIn("gate M, control", out)
 
     # --- compiled files are cleared before a gate is run
 

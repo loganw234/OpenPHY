@@ -175,12 +175,12 @@ class Quantities(unittest.TestCase):
         with self.assertRaisesRegex(profile.ProfileError, r"^here: is not a finite number$"):
             profile.Quantity(quantity(range=[1.0, float("inf")]), "here")
 
-    def test_a_range_with_not_a_number_in_it_is_refused_as_running_high_to_low(self):
-        # (TR3) What holds a range with NaN in it is the order check, at either end: NaN compares false with
-        # anything, so `lo <= hi` is false. The finiteness check after it is never reached for a range with NaN in
-        # it (a finding for the lead, not a test to delete); it is reached for an infinite end and for a value.
-        for r in ([float("nan"), 1.0], [1.0, float("nan")]):
-            with self.assertRaisesRegex(profile.ProfileError, r"^here: range runs high to low \(.*nan.*\)$"):
+    def test_a_range_with_not_a_number_in_it_is_refused_as_not_finite(self):
+        # (TR4, F8) Finiteness is checked before order: NaN compares false with anything, so with the order check
+        # first a range with NaN in it, at either end, was refused as running high to low and the finiteness check
+        # was never reached for it. With the order put back first, this test fails.
+        for r in ([float("nan"), 1.0], [1.0, float("nan")], [float("nan"), float("nan")]):
+            with self.assertRaisesRegex(profile.ProfileError, r"^here: is not a finite number$"):
                 profile.Quantity(quantity(range=r), "here")
 
     def test_neither_a_value_nor_a_range_and_both(self):
