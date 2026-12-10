@@ -2,7 +2,10 @@
 
 **APPROVED by the owner, 2026-12-09.** His words are at the end of section 1, and his answers are entered at
 O3, O4 and O9 in section 5 and in section 10. The paragraph below is the header draft 7 carried when he read
-it; apart from those entries the text is as he approved it.
+it. Apart from those entries, his two answers of 2026-12-10 entered in section 5 (each headed as added after
+approval), the lead's notes of that day (in italics inside square brackets, each beginning "The lead's
+note") and section 12, which the lead added after approval and the owner has not read, the text is as he
+approved it.
 
 **DRAFT 7, 2026-12-09. Not approved.** Three reviewers, told to refute it, read this plan three times. The
 design reviewer would not approve draft 1, would approve draft 2 with changes, and approved draft 3 with five
@@ -403,7 +406,9 @@ re-checked before the lane tapes out.
 8 or 5 to 16 MHz at 5 GT/s, from one garbled copy. Whether they bind the transmit PLL or describe filters
 applied to the reference is an open disagreement, and the standard is unread. [F table 2.3, section 11] It
 stands or falls by the standard, which cannot be read from here. Separately, a bang-bang receiver loop's
-bandwidth moves with input jitter. [F 21]
+bandwidth moves with input jitter. [F 21] *[The lead's note, 2026-12-10: the standard has since been read from
+a copy the owner gave. D14's sentences before "Separately" are replaced by amendment A1 in section 12; they
+are left as they were approved.]*
 
 **D15.** The open simulators cannot yet give a loop's jitter directly. [F 5] OpenPHY needs its own jitter
 estimate, and it is not trusted until it reproduces a published silicon figure within a factor of two.
@@ -625,6 +630,9 @@ Where the plan's prose and one of these files differ, the file wins.
   bit error ratio each claim is made at (1e-12 unless stated); USB's eye heights (180 and 145 mV at 1e-6,
   confirmed); the transmit swing (0.8 to 1.2 V) and the de-emphasis levels; and, for 2.5 Gb/s PCI Express and
   for DisplayPort, where no jitter figure was read, an assumption marked as one. [J: PV2P-4; F table 2.3]
+  *[The lead's note, 2026-12-10: in this item the sentence that begins "It starts from" and the sentence that
+  begins "It also carries" are replaced by amendment A2 in section 12, written after the USB and PCI Express
+  specifications were read. They are left as they were approved.]*
   The same file holds the band, N, D13's margin, the spread stimulus (5300 ppm, 30 to 33 kHz, 1250 ppm per
   microsecond), the assumed pad and channel figures, and every pass line in the round. It also holds what
   two stand-ins need, so that the ring and the rotator need not wait for each other: an assumed load for one
@@ -682,11 +690,11 @@ files.
 |---|---|---|---|---|
 | **M. Loop and link model** | A time-step model of the receiver's loop and rotator, and of a transmitter, channel and pad | `model/` | (1) The gate itself drives the parcel's time-step model, with Table II's parameters, 7.5 ps of Gaussian jitter and a small sinusoidal jitter swept in frequency, and measures the paper's three pairs: peaking within 0.3 dB, bandwidth within 15 percent. A closed form in `model/` does not count. [R: PV2P-2] The jitter is what gives a bang-bang detector a gain; the brief also asks for a linear detector mode, for diagnosis. [R: PV3 pass 3, 2.1] Authority: the paper's calculated curves, which the lead's closed form meets within 0.04 dB and 5.1 percent. [C 12] Also in (1), from the start: the model's jitter tolerance is within a factor of two of the paper's measured one (its Fig. 17) above the loop's bandwidth. [R: PV2P-2] The lead and a second reader read that figure from the page image in P0a, before M's brief goes out, and the gate holds both readings. The model must pass against both; if the readings differ by more than the factor of two, the check is reported and carries no pass. (2) The integral path alone saturates at 972 ppm. That is a check of inputs and is named as one. (3) A linear loop's steady error under a frequency ramp matches its closed form. [C 13] It is then driven with the spread stimulus in the targets file and held to the tracking error the budget allots | Doubling the loop's latency must fail (1): it gives 2.62 dB where the paper has 2 [C 12]. One 1/64 step per 20-bit word must lose lock at 5000 ppm and hold at 500 (its limit is 781 ppm [C 4]). With the spread off the tracking error must fall |
 | **A. Process profile** | A tool that reads a kit's timing, layer and device files and writes its profile | `tools/profile/`, `profiles/` | (1) For each kit, three table lookups worked by hand by the lead from the pinned file: the tool agrees within 0.1 percent, and refuses a lookup outside the table by name. T6's delays are reported beside the tool's; T6 recorded no file hashes, so they are not the pass line. (2) One gate chain simulated in SPICE per kit is within 15 percent of the profile's delay. Outside that the gate fails and the lead decides, in the ledger. Authority: the hand arithmetic, and the simulator | Doubling the named delay table of the named inverter at the named corner must double that figure. A table whose axes are in the other order, with values that differ across the diagonal, must still read right |
-| **D. Adapter skeleton** | 8b/10b coding, comma alignment, pattern generator and checker, in plain Verilog | `rtl/`, `tb/` | Every code word against the published table of section 2, item 10, which the encoder does not read. The checker counts none for none injected and k for k. Authority: the published table | A wrong entry in the encoder's table must fail. An error the checker is told to drop must show as a miscount |
+| **D. Adapter skeleton** | 8b/10b coding, comma alignment, pattern generator and checker, in plain Verilog | `rtl/`, `tb/` | Every code word against the published table of section 2, item 10, which the encoder does not read. The checker counts none for none injected and k for k. Authority: the published table *[The lead's note, 2026-12-10: two lines are added by amendment A6 in section 12.]* | A wrong entry in the encoder's table must fail. An error the checker is told to drop must show as a miscount |
 | **X. Extraction and one ring** | A check of each extractor; then the gf180mcu ring predicted from its public extracted netlist | `calib/` | Per extractor, on SG13G2 and sky130. (a) A plate, within 10 percent of the hand figure, with the reading of the stack written in the brief (67.2 aF per square micron for SG13G2's Metal2 over Metal1 [C 16]). On sky130 the brief must name a permittivity from the kit's documentation; if none is found, (a) there is arithmetic on the file's own number and is reported with no pass. (b) A long thin wire's resistance, within 10 percent of sheet resistance times squares. (c) A minimum-width wire, against the area and edge figures in the kit's technology LEF, which both kits publish. (d) A coupled pair at minimum spacing, against a field solver. The image's tool list has one, FasterCap 6.4.0. [R: PV3 pass 3, 5.3, read on the main branch; L: the lead read the same entry at the 2026.11 tag] The tool that writes its input from a layout (klayout-pex) documents sky130 only, and PV3 found no SG13G2 setup for it [R: PV3 pass 3, 5.3]; the lead did not find it in the tag's tool list [L]. So the input may have to be built by hand. Where (d) cannot be done the result is "passed, coupling unchecked", which D13 bars from ring, rotator and clock-wiring claims. [R: PV2R-8, PV2P-1, PV3 pass 3, 5.4] Then the ring: the predicted period against the measured fit of 0.240 ns per inverter plus 4.19 ns, which is about 120 ps of delay per stage. That part has no pass line | The check run with the gap misread as 0.96 um (37.8) must fail. A copy of the extraction file with its capacitances doubled must fail. Magic's result on SG13G2 at the pinned version is reported as a ratio; the "100x" of 2026 is tested, not assumed |
-| **F1. Ring** | A four-stage differential ring with eight phases, as a generator from the profile | `cells/ring/` | On SG13G2 at the slow corner, schematic, loaded by four of the assumed interpolator loads: at one or more of D12's supply options it reaches D13's schematic line for 1.25 GHz (1.92 GHz), and the others are reported [R: PV2P-1]; its control covers the band at the fast corner too; the spacing of its eight phases under mismatch is inside the budget. Reported: its reach against the lines for 1.62 GHz and 625 MHz; its lowest frequency at the fast corner and its gain at 625 MHz and 1.25 GHz; its supply sensitivity; a phase-noise estimate, marked experimental. The frequency predicted from the profile's gate delay is written down before the run. The same generator's sky130 result is reported. Authority: the kit's models | Doubling each stage's load must lower the frequency by the amount predicted. Swapping the process section must change the result |
-| **F2. Sampler** | A clocked comparator, as a generator | `cells/sampler/` | At the slow corner: resolves the smallest input in the targets file within half a lane clock period at 1.5 GHz; its offset spread is inside the trim range the targets file gives [F 27]; its regeneration time constant meets the error rate the budget allots; its input passes 3 GHz. Noise is reported with no pass line, since the open simulators' noise analysis is experimental [F 5] | An input below the stated smallest must fail. A stub with half the regeneration gain must fail |
-| **F3. Output stage** | The 4-to-1 last stage and a driver into 50 ohm and D16's pad model | `cells/txstage/` | At the slow corner, eye height and width at 2.5 and 5 Gb/s meet the targets file, with the phase-spacing and duty-cycle error the budget allots applied, and with de-emphasis of 3.5 and 6 dB. Reported: the swing against the 0.8 V minimum read for PCI Express and USB, the idle common mode, and return loss, for which no figure was read | Three times the pad capacitance must close the 5 Gb/s eye by the amount a hand model, written first, predicts |
+| **F1. Ring** | A four-stage differential ring with eight phases, as a generator from the profile | `cells/ring/` | On SG13G2 at the slow corner, schematic, loaded by four of the assumed interpolator loads: at one or more of D12's supply options it reaches D13's schematic line for 1.25 GHz (1.92 GHz), and the others are reported [R: PV2P-1]; its control covers the band at the fast corner too; the spacing of its eight phases under mismatch is inside the budget. Reported: its reach against the lines for 1.62 GHz and 625 MHz; its lowest frequency at the fast corner and its gain at 625 MHz and 1.25 GHz; its supply sensitivity; a phase-noise estimate, marked experimental. The frequency predicted from the profile's gate delay is written down before the run. The same generator's sky130 result is reported. Authority: the kit's models *[The lead's note, 2026-12-10: one line is added by amendment A3 in section 12.]* | Doubling each stage's load must lower the frequency by the amount predicted. Swapping the process section must change the result |
+| **F2. Sampler** | A clocked comparator, as a generator | `cells/sampler/` | At the slow corner: resolves the smallest input in the targets file within half a lane clock period at 1.5 GHz; its offset spread is inside the trim range the targets file gives [F 27]; its regeneration time constant meets the error rate the budget allots; its input passes 3 GHz. Noise is reported with no pass line, since the open simulators' noise analysis is experimental [F 5] *[The lead's note, 2026-12-10: one condition is added by amendment A4 in section 12.]* | An input below the stated smallest must fail. A stub with half the regeneration gain must fail |
+| **F3. Output stage** | The 4-to-1 last stage and a driver into 50 ohm and D16's pad model | `cells/txstage/` | At the slow corner, eye height and width at 2.5 and 5 Gb/s meet the targets file, with the phase-spacing and duty-cycle error the budget allots applied, and with de-emphasis of 3.5 and 6 dB. Reported: the swing against the 0.8 V minimum read for PCI Express and USB, the idle common mode, and return loss, for which no figure was read *[The lead's note, 2026-12-10: this cell is replaced by amendment A5 in section 12; it is left as it was approved.]* | Three times the pad capacitance must close the 5 Gb/s eye by the amount a hand model, written first, predicts |
 | **F4. Rotator and dividers** | Eight rotated phases from the ring's eight, an 8-bit code, and the dividers for D of 1, 2 and 4 | `cells/rotator/` | At the slow corner, schematic, from 1.25 to 1.62 GHz, fed by the ideal eight-phase source: steps are monotonic; no code change makes a runt pulse; phase spacing at each D, and the nonlinearity over a full turn, are inside the budget; the dividers come out of reset in the named state every time, and two lanes start together. Reported: the same at 625 MHz; the fastest code-update rate and the largest step per update that make no runt. [J: PV2R-1, PV2P-3] Under a 5300 ppm offset at 1.25 GHz the nonlinearity repeats at 6.6 MHz [C 14]; a loop of about 2 MHz does not remove that, and it shows as deterministic jitter. [J: PV2P-3] | A stub that changes code mid-edge without retiming must show the runt the gate looks for. A divider released one cycle late must be caught as a swap of phases |
 
 *Left to the briefs, by PV3's list.* [R: PV3 pass 3, 4.1 and 5] Each parcel's files, one by one. Which reader A uses for
@@ -880,3 +888,106 @@ TimeSheet. Item 5 waits on O1.
   11), which rest on keys in the ledger that no reviewer saw. The last changes, in draft 7. And one judgement
   with no silicon behind it: that the 1.92 GHz schematic line is probably out of reach with the regulator fed
   from the core. If it is, the ring's gate will have been shown able to pass only at a lower line.
+  *[The lead's note, 2026-12-10: of the standards named in this item, USB 3.2 and PCI Express (the Base
+  Specification, Revision 6.0) have since been read from copies the owner gave; SATA has not. See section
+  12.]*
+
+## 12. Amendments after approval
+
+The owner approved this plan on 2026-12-09. The lead wrote this section afterwards, and the owner has not
+read it. It is here so that the plan does not contradict the targets file that round 1's gates are written
+to. Each amendment says what it replaces, what it rests on and whose decision it is. Every approved sentence
+stands where it was, with a note that points here. `spec/budget.py` writes `spec/targets.json`, and that file
+holds the figures: where this section and that file differ, the gates read the file, and the difference is a
+fault of this section.
+
+**What happened after approval.** On 2026-12-10 the owner answered two questions, both entered in section 5:
+the first rate ("Try for 5Gb/s, accepting 2.5 if unable") and the sampler's clock ("Hold to 6 if able,
+settling with 5 if unable"). He also gave the lead two specifications: USB 3.2, and the PCI Express Base
+Specification, Revision 6.0. Each was read by one agent, and its figures were checked on the document by a
+second agent told to refute the first. The readings are in the ledger. Neither document is in this
+repository, and no extract of either: only a figure, its unit and where it stands are cited. No other
+standard has been read. SATA's and XAUI's figures stand as the findings hold them, each read once.
+
+**A1. PCI Express's transmit-PLL figures.** *Replaces D14's sentences before "Separately".*
+PCI Express's transmit-PLL figures are read from the Base Specification, Revision 6.0 (Table 8-6, two
+readers): 1.5 to 22 MHz with at most 3 dB of peaking at 2.5 GT/s; 8 to 16 MHz with 3 dB, or 5 to 16 MHz with
+1 dB, at 5.0 GT/s. They bind the transmit PLL. No gate of round 1 holds a PLL, so they are recorded for
+round 2.
+
+**A2. What the budget starts from and what it holds the transmitter to.** *Replaces, in section 6's item on
+`spec/budget.py`, the sentence that begins "It starts from" and the sentence that begins "It also carries".
+The sentence between them, on what the budget divides the figures among, stands.*
+It starts from the figures the findings and the specifications hold, each with its standing: USB's receiver
+test (2.42 ps of random jitter and 40 ps at 50 MHz, confirmed); PCI Express's stressed eye from Revision 6.0
+(Table 8-10): at 2.5 GT/s a width of 0.40 UI that the 100 MHz tone is stated to reach, read as a total at
+1e-12 seen against a first-order 1.5 MHz clock recovery (an inference); at 5.0 GT/s 0.32 UI with 3.4 ps of
+random jitter, read as a total at 1e-12 with the random jitter inside it (an inference); SATA's 0.37 and 0.52
+of a bit and XAUI's 0.35 of a bit (each read once). [F table 2.3, F 2.4; PCI Express Base 6.0, Tables 8-6 and
+8-10] The receive side is worked per protocol: a rate's margin is the smallest over the protocols it serves.
+The transmit side is held to PCI Express's own limits (Table 8-6), common clock only in the first version:
+the transmitter's bounded parts add to 0.110 UI (0.100 for the edge band and the output stage's
+data-dependent closure, which the simulated eye is held to, and 0.010 for the stage's jitter that is not
+data-dependent); the swing is 0.8 to 1.0 V differential (0.4 to 1.0 V low swing), where the approved sentence
+had 0.8 to 1.2 V; the de-emphasis is 3.5 dB within 2.5 to 4.5 dB at both rates and 6 dB within 4.5 to 7.5 dB
+at 5.0 GT/s. It also carries the bit error ratio each claim is made at (1e-12 unless stated); USB's eye
+heights (180 and 145 mV at 1e-6, confirmed); and, for DisplayPort and 1000BASE-X, where no receiver figure
+was read, an assumption marked as one.
+
+*The lead's decisions in A2, each the owner's to overrule:* working the receive side per protocol; common
+clock only in the first version; the split of 0.110 UI into 0.100 and 0.010; holding the transmitter's swing
+and de-emphasis to PCI Express's windows; counting the shift that de-emphasis gives the crossings as
+data-dependent jitter, which is an inference from the specification's words. If that inference is wrong, the
+targets file says what follows: at 5 Gb/s the transmitter fails the pulse-width total limit in 8 of its 8
+cases, the pulse-width deterministic limit in 7 and the uncorrelated total limit in 4; at 2.5 Gb/s it passes.
+
+*What is open in A2 and is the owner's.* Every receive-side margin for PCI Express rests on an inference
+about how the stressed eye's width is to be read. On the reading taken, 0.0461 UI is left at 5 Gb/s and
+0.0615 UI at 2.5 Gb/s. On the two other readings of the 5.0 GT/s figures that the budget works, the receive
+side does not close: 0.0563 UI short on one, 0.1931 UI short on the other. USB at 5 Gb/s leaves 0.3435 UI. Two
+verifiers recomputed these sums with their own arithmetic and agree with them; neither could say which
+reading is right, and no circuit has been simulated against any of them. This bears on the owner's answer on
+the rate. The lead has not taken it as a showing that 5 Gb/s is out of reach.
+
+**A3. The ring's jitter between neighbouring edges.** *Adds one line to the pass text of F1's row.*
+The RMS random jitter between neighbouring edges is within the targets file's line: 0.569 ps at 5 Gb/s. The
+line is what PCI Express's pulse-width total limit at 5.0 GT/s leaves the ring with the clock's edge band
+fully used and the output stage's part at its allotment; the allotment is the lead's. The band and the number
+of cycles it is measured over (10 kHz to 2.5 GHz and at least 1e5 cycles in the targets file) are assumed,
+and the gate's writer is asked to argue them. *Open:* D15 says the open simulators cannot yet give a loop's
+jitter directly, and F1's row reports the ring's phase noise as experimental. So whether this line can be
+held as a pass line in round 1, or only reported, is not settled. The gate's first draft holds no jitter
+check.
+
+**A4. The sampler under PCI Express's common-mode tone.** *Adds one condition to the pass text of F2's row.*
+The sampler meets its lines (the smallest input, the resolve time, the offset and the metastability line)
+with PCI Express's common-mode tone on its inputs: 150 mVpp at 120 MHz, at the stressed eye's differential
+height (175 mVpp at 2.5 Gb/s, 100 mVpp at 5). [PCI Express Base 6.0, Table 8-10] Holding the sampler to it is
+the lead's decision. The tone is defined at the receiver's pins; how much of it reaches the sampler from
+there is not modelled, and the budget states that as a limit.
+
+**A5. The output stage.** *Replaces the pass text of F3's row. The row's control stands.*
+At the slow corner, at 2.5 and 5 Gb/s and de-emphasis of 3.5 and 6 dB: the simulated eye width meets the
+targets file's line (1 UI less the pad's loss less 0.100), with the clock errors at their worst, each of the
+four phases and each of the four clocks' duty at either end of its range (256 combinations, 128 with one
+phase as the reference, or a subset the gate shows from its circuit to hold the worst case); the stage's
+jitter that is not data-dependent is within 0.010 UI, measured as each supply tone's displacement against a
+clean run at eight or more phases of the tone, no mean taken out, plus 2Q times its own noise from 10 kHz to
+20 GHz; eye height meets the targets file. Reported: the swing against PCI Express's 0.8 to 1.0 V, the AC
+common mode against 150 and 100 mVpp, the idle common mode, and return loss, for which no figure was read.
+
+*The lead's decisions in A5, each the owner's to overrule:* the supply tones (2 percent of the supply peak to
+peak at 1, 10 and 100 MHz and at half the bit rate, with no supply network modelled; assumed); the way the
+jitter that is not data-dependent is measured; that a gate may apply a subset of the clock-error combinations
+if it shows from its circuit that the subset holds the worst case. No line of the budget judges that
+showing: a verifier of the gate must.
+
+**A6. Two lines of gate D that its row does not give.** *Adds to the pass text of D's row.*
+The aligner locks to a comma within 4 words, and the pattern checker synchronises within 8 words. The plan
+gives no figure for either. Both are the lead's decision on the gate writer's proposal, the owner's to
+overrule.
+
+**What has and has not been checked.** The budget's figures repeated here were recomputed by two verifiers
+told to refute them, on copies in which the lead had planted errors; each found every planted error, and
+their arithmetic agrees with the targets file. The limits of the budget itself are listed in the targets
+file under `limits_of_this_budget`. No verifier had read this section when it was written.
