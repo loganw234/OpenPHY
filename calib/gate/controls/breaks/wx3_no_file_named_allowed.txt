@@ -1,0 +1,32 @@
+break: wx3_no_file_named_allowed
+file: calib/gate/check.py
+replaced: '        if not files:\n            raise doubling.CannotDouble'
+with:     '        if False:\n            raise doubling.CannotDouble'
+tests (-f) exit 1; Ran 10 tests in 25.301s; caught by: calib.gate.tests.test_gate.ChangedFileControl.test_no_extraction_file_named
+
+test_figures_from_one_extraction (calib.gate.tests.test_gate.Arithmetic.test_figures_from_one_extraction) ... ok
+test_per_area_of_the_metal1_squares (calib.gate.tests.test_gate.Arithmetic.test_per_area_of_the_metal1_squares) ... ok
+test_per_area_removes_the_edge (calib.gate.tests.test_gate.Arithmetic.test_per_area_removes_the_edge) ... ok
+test_total_counts_every_capacitance_on_the_net (calib.gate.tests.test_gate.Arithmetic.test_total_counts_every_capacitance_on_the_net) ... ok
+test_each_capacitance_must_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_each_capacitance_must_follow_the_file) ... ok
+test_each_structure_held_to_its_own_kind (calib.gate.tests.test_gate.ChangedFileControl.test_each_structure_held_to_its_own_kind) ... ok
+test_expected_ratio_printed (calib.gate.tests.test_gate.ChangedFileControl.test_expected_ratio_printed) ... ok
+test_flow_that_ignores_the_changed_copy (calib.gate.tests.test_gate.ChangedFileControl.test_flow_that_ignores_the_changed_copy) ... ok
+test_mean_of_the_kinds (calib.gate.tests.test_gate.ChangedFileControl.test_mean_of_the_kinds)
+Each kind's factor read off the copy, every capacitance times their mean. ... ok
+test_no_extraction_file_named (calib.gate.tests.test_gate.ChangedFileControl.test_no_extraction_file_named)
+WX3's break wx3_no_file_named_allowed: a flow that names no extraction file is a FAIL by name. ... FAIL
+
+======================================================================
+FAIL: test_no_extraction_file_named (calib.gate.tests.test_gate.ChangedFileControl.test_no_extraction_file_named)
+WX3's break wx3_no_file_named_allowed: a flow that names no extraction file is a FAIL by name.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/gx_breaks_v7545qks/tree/calib/gate/tests/test_gate.py", line 621, in test_no_extraction_file_named
+    self.assertEqual(gate_fail, 1)
+AssertionError: 6 != 1
+
+----------------------------------------------------------------------
+Ran 10 tests in 25.301s
+
+FAILED (failures=1)

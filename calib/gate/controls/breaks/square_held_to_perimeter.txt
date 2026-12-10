@@ -1,0 +1,25 @@
+break: square_held_to_perimeter
+file: calib/gate/check.py
+replaced: 'sa, sd, factors["area"],'
+with:     'sa, sd, factors["perimeter"],'
+tests (-f) exit 1; Ran 5 tests in 1.179s; caught by: calib.gate.tests.test_gate.ChangedFileControl.test_each_capacitance_must_follow_the_file
+
+test_figures_from_one_extraction (calib.gate.tests.test_gate.Arithmetic.test_figures_from_one_extraction) ... ok
+test_per_area_of_the_metal1_squares (calib.gate.tests.test_gate.Arithmetic.test_per_area_of_the_metal1_squares) ... ok
+test_per_area_removes_the_edge (calib.gate.tests.test_gate.Arithmetic.test_per_area_removes_the_edge) ... ok
+test_total_counts_every_capacitance_on_the_net (calib.gate.tests.test_gate.Arithmetic.test_total_counts_every_capacitance_on_the_net) ... ok
+test_each_capacitance_must_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_each_capacitance_must_follow_the_file) ... 
+  test_each_capacitance_must_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_each_capacitance_must_follow_the_file) (figure='c1') ... FAIL
+
+======================================================================
+FAIL: test_each_capacitance_must_follow_the_file (calib.gate.tests.test_gate.ChangedFileControl.test_each_capacitance_must_follow_the_file) (figure='c1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/gx_breaks_v7545qks/tree2/calib/gate/tests/test_gate.py", line 531, in test_each_capacitance_must_follow_the_file
+    self.assertEqual(gate_fail, 1, self.control_fails(lines))
+AssertionError: 2 != 1 : ["fake on ihp-sg13g2 control: plate per area 67.23 aF/um^2, 1.000 times before (the overlap kind's 2.97: must be that within 10 %)", "fake on ihp-sg13g2 control: Metal1 square to the substrate per area 165.55 aF/um^2, 4.730 times before (the area kind's 4.73: must be that within 10 %)"]
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.179s
+
+FAILED (failures=1)
