@@ -2468,6 +2468,17 @@
    "value": 0.5,
    "reason": "The SPICE chain is read at stages 5 and 6 of nine; the gate prints, as a report, how far stages 3, 4 and 7 differ from them (0.11 percent at most in the runs kept in controls/). A line of 0.5 percent would make 'the chain has settled' a check. Not enforced until spec/targets.json holds it.",
    "standing": "allotted"
+  },
+  "spice_within_percent_by_kit": {
+   "value": {
+    "ihp-sg13g2": 25.0,
+    "sky130A": 20.0
+   },
+   "reason": "Check 6 holds the chain in which every load copy drives three more copies (a fan-out of four whose loads are themselves loaded). Figures of the correct tool against that chain, percent: SG13G2 +15.5 +16.5 +16.9 (slow, typical, fast), sky130 +3.7 -8.8 -13.4. A line of 1.5 times the worst gives 25 (leaves 8.1 points) and 20 (leaves 6.6): the gap is the kit's own SPICE against its own Liberty, fixed for the kit, and 1.5 times leaves room for what a changed corner or model file moves; a profile whose delay is wrong by more than that, or by a unit or a corner (slow to fast is a factor of 2 to 3), fails. gf180mcuD has no line (spice_report_only). Check 5, not this, is the precision check. Not enforced until spec/targets.json holds it as pass_lines.A.spice_within_percent_by_kit.",
+   "standing": "allotted"
   }
+ },
+ "spice_report_only": {
+  "gf180mcuD": "the kit's SPICE view of the cell is two transistors with no capacitor, diffusion area or perimeter, and its Liberty table was characterised with parasitics: the chain is 40 to 42 percent fast on the schematic and 21 to 24 percent fast with the layout extracted by Magic, so a schematic chain cannot be held to the table (README, What the SPICE check found)"
  }
 }

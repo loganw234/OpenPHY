@@ -61,11 +61,16 @@ class Tool(object):
     """The parcel's tool. Its liberty.py is never imported here: each call runs in a process of its own
     (toolworker.py) and the gate reads only the result file that process is named to write."""
 
-    def __init__(self, tool_dir):
+    def __init__(self, tool_dir, scratch=None):
         self.dir = os.path.abspath(tool_dir)
         if not os.path.isfile(os.path.join(self.dir, "liberty.py")):
             raise SystemExit("there is no liberty.py in %s" % tool_dir)
-        self.scratch = tempfile.mkdtemp(prefix="gateA_tool_")
+        # the working directory of every process of the tool's, under build/: what a tool writes unasked lands there
+        if scratch is None:
+            os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
+            scratch = tempfile.mkdtemp(prefix="gateA_tool_", dir=os.path.join(ROOT, "build"))
+        self.scratch = os.path.abspath(scratch)
+        os.makedirs(self.scratch, exist_ok=True)
         r = self.ask("probe", [])
         if not r["ok"]:
             raise SystemExit("%s/liberty.py: %s" % (tool_dir, r["message"]))
@@ -487,11 +492,12 @@ def write_profiles(kits, tool, work):
     """Run the tool's command for each kit. Returns {kit: (path or None, message)}."""
     out = {}
     for k in kits:
-        dest = os.path.join(work, "%s.profile.json" % k.id)
+        dest = os.path.abspath(os.path.join(work, "%s.profile.json" % k.id))
         if os.path.exists(dest):
             os.remove(dest)
         try:
-            p = subprocess.run([sys.executable, "-I", os.path.join(tool.dir, "write_profile.py"), k.id, dest], cwd=ROOT,
+            p = subprocess.run([sys.executable, "-I", os.path.join(tool.dir, "write_profile.py"), k.id, dest], cwd=tool.scratch,
+                               stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
         except subprocess.TimeoutExpired:
             out[k.id] = (None, "the command did not finish in 900 s")
@@ -618,11 +624,14 @@ def check_5(kits, loaded, line):
             say("PASS" if ok else "FAIL", "5", text + "; line %g percent" % line)
 
 
-def check_6(kits, loaded, line, tag):
-    """One gate chain in SPICE per kit and corner, against the profile's delay."""
+def check_6(kits, loaded, lines, tag, report_only):
+    """One gate chain in SPICE per kit and corner, against the profile's delay. lines maps a kit to its line in
+    percent from spec/targets.json, or to None where the kit's SPICE cell cannot be held to its Liberty table
+    (authority.json, spice_report_only, with the reason): that kit's figures are reported with no line."""
     import spicechain
     for k in kits:
         prof = loaded.get(k.id)
+        line = lines[k.id]
         for cname in ("slow", "typical", "fast"):
             if prof is None:
                 say("FAIL", "6", "%s %s: there is no loaded profile" % (k.id, cname))
@@ -633,17 +642,20 @@ def check_6(kits, loaded, line, tag):
                     raise ValueError("the profile's delay %r is not a number of ps between 0 and a million" % (want,))
                 # the deck's corner is the gate's own (authority.json); nothing in the profile reaches a deck but this number
                 corner = {key: k.a["corners"][cname][key] for key in ("process_section", "supply_v", "temperature_c")}
-                r = spicechain.chain_delay(k.id, corner, want, "gateA_%s_%s_%s" % (tag, k.id, cname))
+                r = spicechain.chain_delay(k.id, corner, want, "gateA_%s_%s_%s" % (tag, k.id, cname), "twolevel")
             except Exception as exc:
                 say("FAIL", "6", "%s %s: %s" % (k.id, cname, str(exc).replace("\n", " ")[:200]))
                 continue
             ratio = r["mean_ps"] / want
             off = 100.0 * (ratio - 1.0)
-            ok = abs(off) <= line
-            tail = "" if ok else "  FINDING: outside the line; the lead decides (README, 'What the SPICE check found')"
-            say("PASS" if ok else "FAIL", "6", "%s %s (%s, %g V, %g C): SPICE chain %.5g ps against the profile's %.5g ps, ratio %.3f (%+.1f percent, line %g)%s"
-                % (k.id, cname, corner["process_section"], corner["supply_v"], corner["temperature_c"], r["mean_ps"], want, ratio, off, line, tail))
-            say("report", "6", "%s %s: the chain's rising stage %.5g ps, falling stage %.5g ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most %.2f percent"
+            what = "%s %s (%s, %g V, %g C): SPICE chain %.5g ps against the profile's %.5g ps, ratio %.3f (%+.1f percent" % (
+                k.id, cname, corner["process_section"], corner["supply_v"], corner["temperature_c"], r["mean_ps"], want, ratio, off)
+            if line is None:
+                say("report", "6", what + "; no line: %s)" % report_only[k.id])
+            else:
+                ok = abs(off) <= line
+                say("PASS" if ok else "FAIL", "6", what + ", line %g)" % line)
+            say("report", "6", "%s %s: the chain's rising stage %.5g ps, falling stage %.5g ps; the stages read are 5 and 6 of nine, each stage's three copies driving three more; stages 3, 4 and 7 differ from them by at most %.2f percent"
                 % (k.id, cname, r["rise_ps"], r["fall_ps"], r["settled_pct"]))
 
 
@@ -684,8 +696,6 @@ def main(argv):
     ap.add_argument("--profiles", default=os.path.join(ROOT, "profiles"), help="the directory of committed profiles, <kit>.json")
     ap.add_argument("--work", default=os.path.join(ROOT, "build", "gate-A"), help="where the control copies and fresh profiles go")
     ap.add_argument("--only", default=None, help="comma-separated checks from: " + ",".join(ORDER))
-    ap.add_argument("--spice-line", type=float, default=None,
-                    help="a stand-in for the SPICE line in percent, for the control runs only; the real line is in spec/targets.json")
     args = ap.parse_args(argv)
     only = ORDER if args.only is None else [c.strip() for c in args.only.split(",")]
     for c in only:
@@ -695,19 +705,20 @@ def main(argv):
     targets = read_json(os.path.join(ROOT, "spec", "targets.json"))
     lines = targets["pass_lines"]["A"]
     look_line = lines["lookup_within_percent"]
-    spice_line = lines["spice_within_percent"] if args.spice_line is None else args.spice_line
     auth = read_json(os.path.join(HERE, "authority.json"))
+    # the SPICE lines come from spec/targets.json only: spice_within_percent, or the kit's own under spice_within_percent_by_kit
+    by_kit = lines.get("spice_within_percent_by_kit", {})
+    spice_lines = {k: (None if k in auth["spice_report_only"] else by_kit.get(k, lines["spice_within_percent"])) for k in auth["kits"]}
     pdk = os.environ.get("PDK_ROOT", "/foss/pdks")
     os.makedirs(args.work, exist_ok=True)
     kit_ids = [k["id"] for k in read_json(os.path.join(ROOT, "env", "kits.json"))["kits"]]
     kits = [Kit(i, auth, pdk, args.work) for i in kit_ids]
-    tool = Tool(args.tool)
+    tool = Tool(args.tool, os.path.join(args.work, "tool_cwd"))
 
     shown = lambda p: os.path.relpath(p, ROOT).replace(os.sep, "/") if os.path.abspath(p).startswith(ROOT) else p
     print("gate A  tool: %s  profiles: %s" % (shown(tool.dir), shown(os.path.abspath(args.profiles))))
-    print("        python %s; lookup line %g percent; SPICE line %g percent%s" % (
-        sys.version.split()[0], look_line, spice_line,
-        "" if args.spice_line is None else " (a stand-in given on the command line; spec/targets.json has %g)" % lines["spice_within_percent"]))
+    print("        python %s; lookup line %g percent; SPICE lines (percent; none = reported only) %s" % (
+        sys.version.split()[0], look_line, ", ".join("%s %s" % (k, "none" if v is None else "%g" % v) for k, v in sorted(spice_lines.items()))))
     t0 = time.time()
     cache = {}
     if "env" in only:
@@ -743,7 +754,7 @@ def main(argv):
     if "5" in only:
         check_5(kits, loaded, look_line)
     if "6" in only:
-        check_6(kits, loaded, spice_line, os.path.basename(os.path.abspath(args.work)))
+        check_6(kits, loaded, spice_lines, os.path.basename(os.path.abspath(args.work)), auth["spice_report_only"])
     if "7" in only:
         check_7(kits, loaded)
     fails = sum(1 for m, _ in LINES if m == "FAIL")

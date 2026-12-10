@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(GATE)))
 CHECK = os.path.join(GATE, "check.py")
+ROOT_OF_TREE = os.path.dirname(os.path.dirname(os.path.dirname(GATE)))
 for p in (ROOT, GATE):
     if p not in sys.path:
         sys.path.insert(0, p)
@@ -222,7 +223,7 @@ def s_spice_both_sides(g):
     """A chain 30 percent faster than the profile, and one 30 percent slower, fail 6; one 5 percent off passes."""
     fake = types.ModuleType("spicechain")
     state = {"f": 1.0}
-    fake.chain_delay = lambda kit, corner, scale, name: {"rise_ps": scale * state["f"], "fall_ps": scale * state["f"], "mean_ps": scale * state["f"], "settled_pct": 0.0}
+    fake.chain_delay = lambda kit, corner, scale, name, *a: {"rise_ps": scale * state["f"], "fall_ps": scale * state["f"], "mean_ps": scale * state["f"], "settled_pct": 0.0}
     old = sys.modules.get("spicechain")
     sys.modules["spicechain"] = fake
     try:
@@ -232,7 +233,7 @@ def s_spice_both_sides(g):
             state["f"] = f
             p = FakeProfile(1.0)
             p._ref = {"slow": 100.0, "typical": 100.0, "fast": 100.0}
-            res.append(set(marks(run(g, g.check_6, k, {k[0].id: p}, 15.0, 15.0), "6")) - {"report"} == {want})
+            res.append(set(marks(run(g, g.check_6, k, {k[0].id: p}, {k[0].id: 15.0}, "t", {}), "6")) - {"report"} == {want})
         return all(res)
     finally:
         if old is None:
@@ -279,7 +280,7 @@ def s_deck_corner_is_the_gates(g):
     fake = types.ModuleType("spicechain")
     seen = []
 
-    def chain(kit, corner, scale, name):
+    def chain(kit, corner, scale, name, *a):
         seen.append(dict(corner))
         return {"rise_ps": scale, "fall_ps": scale, "mean_ps": scale, "settled_pct": 0.0}
     fake.chain_delay = chain
@@ -290,7 +291,7 @@ def s_deck_corner_is_the_gates(g):
         p = FakeProfile(1.0)
         p._ref = {"slow": 100.0, "typical": 100.0, "fast": 100.0}
         p.corner = lambda name: {"process_section": "ss\n.control\nshell id\n.endc", "supply_v": 1.0, "temperature_c": 25.0}
-        run(g, g.check_6, k, {k[0].id: p}, 15.0, "t")
+        run(g, g.check_6, k, {k[0].id: p}, {k[0].id: 15.0}, "t", {})
         want = [{key: k[0].a["corners"][c][key] for key in ("process_section", "supply_v", "temperature_c")} for c in ("slow", "typical", "fast")]
         return seen == want
     finally:
@@ -304,7 +305,7 @@ def s_deck_refuses_odd_delay(g):
     """A profile delay that is not a finite number of ps (nan, 0, negative, huge) fails 6 by name and builds no deck."""
     fake = types.ModuleType("spicechain")
     built = []
-    fake.chain_delay = lambda kit, corner, scale, name: built.append(scale) or {"rise_ps": scale, "fall_ps": scale, "mean_ps": scale, "settled_pct": 0.0}
+    fake.chain_delay = lambda kit, corner, scale, name, *a: built.append(scale) or {"rise_ps": scale, "fall_ps": scale, "mean_ps": scale, "settled_pct": 0.0}
     old = sys.modules.get("spicechain")
     sys.modules["spicechain"] = fake
     try:
@@ -313,7 +314,7 @@ def s_deck_refuses_odd_delay(g):
         for v in (float("nan"), 0.0, -5.0, 1e12, float("inf")):
             p = FakeProfile(1.0)
             p._ref = {"slow": v, "typical": v, "fast": v}
-            ok = ok and set(marks(run(g, g.check_6, k, {k[0].id: p}, 15.0, "t"), "6")) == {"FAIL"}
+            ok = ok and set(marks(run(g, g.check_6, k, {k[0].id: p}, {k[0].id: 15.0}, "t", {}), "6")) == {"FAIL"}
         return ok and not built
     finally:
         if old is None:
@@ -322,7 +323,50 @@ def s_deck_refuses_odd_delay(g):
             sys.modules["spicechain"] = old
 
 
+def s_report_only_is_not_held(g):
+    """A kit without a line (reported only) is not failed however far its chain is; a kit with one is."""
+    fake = types.ModuleType("spicechain")
+    fake.chain_delay = lambda kit, corner, scale, name, *a: {"rise_ps": 2 * scale, "fall_ps": 2 * scale, "mean_ps": 2 * scale, "settled_pct": 0.0}
+    old = sys.modules.get("spicechain")
+    sys.modules["spicechain"] = fake
+    try:
+        k = kits_of(g)[:1]
+        p = FakeProfile(1.0)
+        p._ref = {"slow": 100.0, "typical": 100.0, "fast": 100.0}
+        none = marks(run(g, g.check_6, k, {k[0].id: p}, {k[0].id: None}, "t", {k[0].id: "the cell has no parasitics"}), "6")
+        held = marks(run(g, g.check_6, k, {k[0].id: p}, {k[0].id: 15.0}, "t", {}), "6")
+        return set(none) == {"report"} and "FAIL" in held
+    finally:
+        if old is None:
+            del sys.modules["spicechain"]
+        else:
+            sys.modules["spicechain"] = old
+
+
+def s_root_unchanged(g):
+    """After the gate has run the stub that writes a file unasked (in the working directory), the root of the tree
+    is as it was, and the file is where the gate put the tool's working directory."""
+    root = g.ROOT
+    before = sorted(os.listdir(root))
+    os.makedirs(os.path.join(root, "build"), exist_ok=True)
+    work = tempfile.mkdtemp(prefix="gateA_rootwork_", dir=os.path.join(root, "build"))
+    tool = g.Tool(os.path.join(STUBS, "fail_speaks"), os.path.join(work, "tool_cwd"))
+    k = kits_of(g)[:1]
+    run(g, g.check_1d, k, tool, 0.1)
+    g.write_profiles(k, tool, work)
+    after = sorted(os.listdir(root))
+    strays = [n for n in after if n not in before]
+    for n in strays:
+        try:
+            os.remove(os.path.join(root, n))
+        except OSError:
+            pass
+    return strays == [] and os.path.isfile(os.path.join(work, "tool_cwd", "GATE_A_VERDICT.txt"))
+
+
 SCENARIOS = {
+    "report_only_is_not_held": (s_report_only_is_not_held, False),
+    "root_unchanged": (s_root_unchanged, True),
     "tool_cannot_speak": (s_tool_cannot_speak, True),
     "deck_corner_is_the_gates": (s_deck_corner_is_the_gates, False),
     "deck_refuses_odd_delay": (s_deck_refuses_odd_delay, False),
@@ -342,6 +386,12 @@ SCENARIOS = {
 
 # each deliberate break: (name, scenario that must see it, (old text, new text))
 BREAKS = [
+    ("a kit that is reported only is failed", "report_only_is_not_held",
+     ('say("report", "6", what + "; no line: %s)" % report_only[k.id])', 'say("FAIL", "6", what + "; no line: %s)" % report_only[k.id])')),
+    ("the tool's calls run with the repository root as their working directory", "root_unchanged",
+     ('self.dir, req, res], cwd=self.scratch,', 'self.dir, req, res], cwd=ROOT,')),
+    ("the profile command runs with the repository root as its working directory", "root_unchanged",
+     ('k.id, dest], cwd=tool.scratch,', 'k.id, dest], cwd=ROOT,')),
     ("the tool is imported into the gate's own process again", "tool_cannot_speak",
      ('def ask(self, op, args):\n', 'def ask(self, op, args):\n        _s = importlib.util.spec_from_file_location("lut", os.path.join(self.dir, "liberty.py"))\n        _s.loader.exec_module(importlib.util.module_from_spec(_s))\n')),
     ("the SPICE deck's corner is the profile's, not the gate's", "deck_corner_is_the_gates",
@@ -392,7 +442,13 @@ class TestGate(unittest.TestCase):
                 continue
             with self.subTest(break_=label):
                 broken = load_check(mutation)
-                self.assertFalse(fn(broken), "the break '%s' was not caught by scenario %s" % (label, scenario))
+                try:
+                    self.assertFalse(fn(broken), "the break '%s' was not caught by scenario %s" % (label, scenario))
+                finally:
+                    # a broken gate may let the speaking stub write its file where the gate runs; take it away
+                    stray = os.path.join(ROOT_OF_TREE, "GATE_A_VERDICT.txt")
+                    if os.path.exists(stray):
+                        os.remove(stray)
 
     def test_the_two_failing_stubs_and_the_passing_stub_load(self):
         g = load_check()

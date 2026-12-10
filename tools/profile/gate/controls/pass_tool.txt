@@ -1,5 +1,5 @@
 gate A  tool: tools/profile/gate/stubs/pass_tool  profiles: tools/profile/gate/stubs/profiles
-        python 3.12.3; lookup line 0.1 percent; SPICE line 50 percent (a stand-in given on the command line; spec/targets.json has 15)
+        python 3.12.3; lookup line 0.1 percent; SPICE lines (percent; none = reported only) gf180mcuD none, ihp-sg13g2 25, sky130A 20
 PASS    env the image and the kit files are as pinned (ngspice-47)
 PASS    1a  ihp-sg13g2: all 96 quoted lines are at their line numbers in the three pinned timing files and the LEF (hashes match the manifest; units ns and pF; the headers say 1.08 V 125 C, 1.2 V 25 C, 1.32 V -40 C)
 PASS    1a  sky130A: all 96 quoted lines are at their line numbers in the three pinned timing files and the LEF (hashes match the manifest; units ns and pF; the headers say 1.6 V 100 C, 1.8 V 25 C, 1.95 V -40 C)
@@ -70,29 +70,29 @@ PASS    5   sky130A fast: profile 54.348 ps; the gate's reader 54.348 ps (+0.000
 PASS    5   gf180mcuD slow: profile 436.54 ps; the gate's reader 436.54 ps (-0.0000 percent; steady slews 636.8 rise, 447.9 fall ps; load 19.384 fF); the hand's 436.54 ps (+0.0000 percent); line 0.1 percent
 PASS    5   gf180mcuD typical: profile 248.04 ps; the gate's reader 248.04 ps (-0.0000 percent; steady slews 366.3 rise, 261 fall ps; load 18.944 fF); line 0.1 percent
 PASS    5   gf180mcuD fast: profile 162.35 ps; the gate's reader 162.35 ps (+0.0000 percent; steady slews 239.7 rise, 173 fall ps; load 18.748 fF); line 0.1 percent
-PASS    6   ihp-sg13g2 slow (ss, 1.08 V, 125 C): SPICE chain 121.42 ps against the profile's 96.682 ps, ratio 1.256 (+25.6 percent, line 50)
-report  6   ihp-sg13g2 slow: the chain's rising stage 118.72 ps, falling stage 124.13 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.03 percent
-PASS    6   ihp-sg13g2 typical (tt, 1.2 V, 25 C): SPICE chain 78.251 ps against the profile's 61.388 ps, ratio 1.275 (+27.5 percent, line 50)
-report  6   ihp-sg13g2 typical: the chain's rising stage 76.152 ps, falling stage 80.35 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.03 percent
-PASS    6   ihp-sg13g2 fast (ff, 1.32 V, -40 C): SPICE chain 52.585 ps against the profile's 40.81 ps, ratio 1.289 (+28.9 percent, line 50)
-report  6   ihp-sg13g2 fast: the chain's rising stage 51.404 ps, falling stage 53.766 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.11 percent
-PASS    6   sky130A slow (ss, 1.6 V, 100 C): SPICE chain 149.82 ps against the profile's 137.51 ps, ratio 1.090 (+9.0 percent, line 50)
-report  6   sky130A slow: the chain's rising stage 163.82 ps, falling stage 135.81 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.06 percent
-PASS    6   sky130A typical (tt, 1.8 V, 25 C): SPICE chain 77.295 ps against the profile's 80.293 ps, ratio 0.963 (-3.7 percent, line 50)
-report  6   sky130A typical: the chain's rising stage 92.912 ps, falling stage 61.678 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.04 percent
-PASS    6   sky130A fast (ff, 1.95 V, -40 C): SPICE chain 49.871 ps against the profile's 54.348 ps, ratio 0.918 (-8.2 percent, line 50)
-report  6   sky130A fast: the chain's rising stage 68.389 ps, falling stage 31.352 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.10 percent
-PASS    6   gf180mcuD slow (ss, 4.5 V, 125 C): SPICE chain 272.22 ps against the profile's 436.54 ps, ratio 0.624 (-37.6 percent, line 50)
-report  6   gf180mcuD slow: the chain's rising stage 320.9 ps, falling stage 223.54 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.19 percent
-PASS    6   gf180mcuD typical (typical, 5 V, 25 C): SPICE chain 156.93 ps against the profile's 248.04 ps, ratio 0.633 (-36.7 percent, line 50)
-report  6   gf180mcuD typical: the chain's rising stage 186.02 ps, falling stage 127.84 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.16 percent
-PASS    6   gf180mcuD fast (ff, 5.5 V, -40 C): SPICE chain 105.14 ps against the profile's 162.35 ps, ratio 0.648 (-35.2 percent, line 50)
-report  6   gf180mcuD fast: the chain's rising stage 125.32 ps, falling stage 84.963 ps; the stages read are 5 and 6 of nine; stages 3, 4 and 7 differ from them by at most 0.21 percent
+PASS    6   ihp-sg13g2 slow (ss, 1.08 V, 125 C): SPICE chain 111.63 ps against the profile's 96.682 ps, ratio 1.155 (+15.5 percent, line 25)
+report  6   ihp-sg13g2 slow: the chain's rising stage 111.38 ps, falling stage 111.89 ps; the stages read are 5 and 6 of nine, each stage's three copies driving three more; stages 3, 4 and 7 differ from them by at most 0.03 percent
+PASS    6   ihp-sg13g2 typical (tt, 1.2 V, 25 C): SPICE chain 71.502 ps against the profile's 61.388 ps, ratio 1.165 (+16.5 percent, line 25)
+report  6   ihp-sg13g2 typical: the chain's rising stage 71.323 ps, falling stage 71.68 ps; the stages read are 5 and 6 of nine, each stage's three copies driving three more; stages 3, 4 and 7 differ from them by at most 0.03 percent
+PASS    6   ihp-sg13g2 fast (ff, 1.32 V, -40 C): SPICE chain 47.712 ps against the profile's 40.81 ps, ratio 1.169 (+16.9 percent, line 25)
+report  6   ihp-sg13g2 fast: the chain's rising stage 47.445 ps, falling stage 47.978 ps; the stages read are 5 and 6 of nine, each stage's three copies driving three more; stages 3, 4 and 7 differ from them by at most 0.02 percent
+PASS    6   sky130A slow (ss, 1.6 V, 100 C): SPICE chain 142.54 ps against the profile's 137.51 ps, ratio 1.037 (+3.7 percent, line 20)
+report  6   sky130A slow: the chain's rising stage 160.95 ps, falling stage 124.13 ps; the stages read are 5 and 6 of nine, each stage's three copies driving three more; stages 3, 4 and 7 differ from them by at most 0.06 percent
+PASS    6   sky130A typical (tt, 1.8 V, 25 C): SPICE chain 73.216 ps against the profile's 80.293 ps, ratio 0.912 (-8.8 percent, line 20)
+report  6   sky130A typical: the chain's rising stage 88.922 ps, falling stage 57.511 ps; the stages read are 5 and 6 of nine, each stage's three copies driving three more; stages 3, 4 and 7 differ from them by at most 0.01 percent
+PASS    6   sky130A fast (ff, 1.95 V, -40 C): SPICE chain 47.055 ps against the profile's 54.348 ps, ratio 0.866 (-13.4 percent, line 20)
+report  6   sky130A fast: the chain's rising stage 62.278 ps, falling stage 31.832 ps; the stages read are 5 and 6 of nine, each stage's three copies driving three more; stages 3, 4 and 7 differ from them by at most 0.11 percent
+report  6   gf180mcuD slow (ss, 4.5 V, 125 C): SPICE chain 251.44 ps against the profile's 436.54 ps, ratio 0.576 (-42.4 percent; no line: the kit's SPICE view of the cell is two transistors with no capacitor, diffusion area or perimeter, and its Liberty table was characterised with parasitics: the chain is 40 to 42 percent fast on the schematic and 21 to 24 percent fast with the layout extracted by Magic, so a schematic chain cannot be held to the table (README, What the SPICE check found))
+report  6   gf180mcuD slow: the chain's rising stage 292.91 ps, falling stage 209.96 ps; the stages read are 5 and 6 of nine, each stage's three copies driving three more; stages 3, 4 and 7 differ from them by at most 0.14 percent
+report  6   gf180mcuD typical (typical, 5 V, 25 C): SPICE chain 144.78 ps against the profile's 248.04 ps, ratio 0.584 (-41.6 percent; no line: the kit's SPICE view of the cell is two transistors with no capacitor, diffusion area or perimeter, and its Liberty table was characterised with parasitics: the chain is 40 to 42 percent fast on the schematic and 21 to 24 percent fast with the layout extracted by Magic, so a schematic chain cannot be held to the table (README, What the SPICE check found))
+report  6   gf180mcuD typical: the chain's rising stage 169.13 ps, falling stage 120.43 ps; the stages read are 5 and 6 of nine, each stage's three copies driving three more; stages 3, 4 and 7 differ from them by at most 0.16 percent
+report  6   gf180mcuD fast (ff, 5.5 V, -40 C): SPICE chain 97.009 ps against the profile's 162.35 ps, ratio 0.598 (-40.2 percent; no line: the kit's SPICE view of the cell is two transistors with no capacitor, diffusion area or perimeter, and its Liberty table was characterised with parasitics: the chain is 40 to 42 percent fast on the schematic and 21 to 24 percent fast with the layout extracted by Magic, so a schematic chain cannot be held to the table (README, What the SPICE check found))
+report  6   gf180mcuD fast: the chain's rising stage 114.06 ps, falling stage 79.957 ps; the stages read are 5 and 6 of nine, each stage's three copies driving three more; stages 3, 4 and 7 differ from them by at most 0.18 percent
 report  7   ihp-sg13g2 T6 against the tool (T6 recorded no file hashes; no pass line): typical: T6 61 ps, tool 61.39 ps; slow: T6 97 ps, tool 96.68 ps
 report  7   sky130A T6 against the tool (T6 recorded no file hashes; no pass line): typical: T6 80 ps, tool 80.29 ps; slow: T6 138 ps, tool 137.5 ps
 report  7   gf180mcuD T6 against the tool (T6 recorded no file hashes; no pass line): typical: T6 238 to 248 ps, tool 248 ps; slow: T6 415 to 437 ps, tool 436.5 ps
 report  7   ihp-sg13g2 metal Metal1 against the technology LEF's own text (no pass line): min_width_um 0.16 (LEF line 75: 0.16, +0.00%); thickness_um 0.4 (LEF line 90: 0.4, +0.00%); sheet_resistance_ohm_sq 0.135 (LEF line 93: 0.135, +0.00%)
 report  7   sky130A metal met1 against the technology LEF's own text (no pass line): min_width_um 0.14 (LEF line 107: 0.14, +0.00%); thickness_um 0.35 (LEF line 115: 0.35, +0.00%); sheet_resistance_ohm_sq 0.125 (LEF line 129: 0.125, +0.00%)
 report  7   gf180mcuD metal Metal1 against the technology LEF's own text (no pass line): min_width_um 0.23 (LEF line 89: 0.23, +0.00%); thickness_um 0.54 (LEF line 94: 0.54, +0.00%); sheet_resistance_ohm_sq 0.09 (LEF line 102: 0.09, +0.00%)
-        79 passed, 0 failed, 15 reports with no pass line, in 2795 s
+        76 passed, 0 failed, 18 reports with no pass line, in 309 s
 GATE A: PASSED

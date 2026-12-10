@@ -21,19 +21,37 @@ from sim import kits, spice   # noqa: E402
 
 STAGES = 9
 # The harness's own line, never a parcel's: ngspice in the image takes about seven cores a process unless told one
-# thread, and the figures are the same (GF4 measured both). `run` makes the .tran and the .meas cards above.
-CONTROL = [".control", "set num_threads=1", "run", ".endc"]
+# thread (GF4 measured both). No `run` here: under `ngspice -b` a `run` in the block makes the analysis and every
+# .meas happen twice (GF2), and sim/spice.py would keep the last of the two without a word.
+CONTROL = [".control", "set num_threads=1", ".endc"]
 
 
-def body(kit, scale_ps):
-    """The deck body. scale_ps is a rough gate delay; it sets the input edge and the step."""
+VARIANTS = ("plain", "loaded", "tapered", "twolevel")
+
+
+def body(kit, scale_ps, variant="plain", cload_ff=None, prelude=()):
+    """The deck body. scale_ps is a rough gate delay; it sets the input edge and the step.
+
+    plain: each stage drives the next and three copies that drive nothing (what check 6 holds).
+    loaded: as plain, and each copy's output carries a lumped capacitor of cload_ff (the check's experiment).
+    tapered: stage k is 4**k of the inverter (the instance's m=), each stage driving only the next.
+    twolevel: as plain, and each copy drives three more copies that drive nothing.
+    """
     scale = float(scale_ps)
-    lines = ["Vdd vdd 0 {vdd}", "Vss vss 0 0",
+    lines = list(prelude) + ["Vdd vdd 0 {vdd}", "Vss vss 0 0",
              "Vin n0 0 pwl(0 0 %.4gp 0 %.4gp {vdd})" % (4 * scale, 5 * scale)]
     for i in range(STAGES):
-        lines.append(kits.inverter(kit, "d%d" % i, "n%d" % i, "n%d" % (i + 1), "vdd", "vss"))
+        mult = (" m=%d" % 4 ** i) if variant == "tapered" else ""
+        lines.append(kits.inverter(kit, "d%d" % i, "n%d" % i, "n%d" % (i + 1), "vdd", "vss") + mult)
+        if variant == "tapered":
+            continue
         for j in range(3):
             lines.append(kits.inverter(kit, "l%d_%d" % (i, j), "n%d" % (i + 1), "x%d_%d" % (i, j), "vdd", "vss"))
+            if variant == "loaded":
+                lines.append("Cx%d_%d x%d_%d 0 %.6gf" % (i, j, i, j, cload_ff))
+            elif variant == "twolevel":
+                for q in range(3):
+                    lines.append(kits.inverter(kit, "m%d_%d_%d" % (i, j, q), "x%d_%d" % (i, j), "y%d_%d_%d" % (i, j, q), "vdd", "vss"))
     lines.append(".tran %.4gp %.4gp" % (scale / 40.0, 4 * scale + 3 * STAGES * scale))
     # n0 rises, so n1 falls, n2 rises, n3 falls, ... : the first falling edge of an odd node is that stage's
     # output falling; the first rising edge of an even node is that stage's output rising.
@@ -46,9 +64,9 @@ def body(kit, scale_ps):
     return "\n".join(lines)
 
 
-def chain_delay(kit, corner, scale_ps, name):
+def chain_delay(kit, corner, scale_ps, name, variant="plain", cload_ff=None, prelude=(), cells=True):
     """Stages 5 (output rises) and 6 (output falls) of nine are read; stages 3, 4 and 7 show whether the slews have settled."""
-    r = spice.run(kit, corner, body(kit, scale_ps), name, need=["t%d" % k for k in range(1, STAGES)])
+    r = spice.run(kit, corner, body(kit, scale_ps, variant, cload_ff, prelude), name, cells=cells, need=["t%d" % k for k in range(1, STAGES)])
     d = {k: r.measures["t%d" % k] * 1e12 for k in range(1, STAGES)}
     # stage 5: its input falls and its output rises; stage 6: the output falls. 3, 4 and 7 are the same stages earlier and later.
     rise, fall = d[5], d[6]
