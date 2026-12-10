@@ -112,8 +112,8 @@
         "profiles/"
       ],
       "gate": "tools/profile/gate",
-      "gate_sha256": "943e4a7b80d5ad3f7b15aad88432da23c737a956da013b98f577a8c967e4293c",
-      "pass_lines_sha256": "84f3df39f2c59dae228490a7ac63e7ab7451c193a0ca13e3d2609c111eb48ed9",
+      "gate_sha256": "96d60a573138092e459dcc66f9930c60b0d0d0ccf9de80f2af5aec5bb67d557e",
+      "pass_lines_sha256": "399cdafe12aef4089ffedfdedfe40dddf60e976f8574cf44b9ce69b8d3db9fe6",
       "work": "tools/profile/liberty.py",
       "in_image": true,
       "command": [
@@ -245,7 +245,7 @@
       ],
       "gate": "calib/gate",
       "gate_sha256": "f6466500c773f3818099fe5d66be4615cfd8be9a1e9770b8d308617dd29b437d",
-      "pass_lines_sha256": "0a52db799495595c51d12d0cc6c953f0ebf5a55305f32400bb17a30d41085a40",
+      "pass_lines_sha256": "0cdc07c7c7ef705b25bf92aa94cc6a2936cbb89a9e6211d37e84ba3d7b28cbc2",
       "work": "calib/flow.py",
       "in_image": true,
       "command": [
@@ -427,7 +427,7 @@
         "tb/"
       ],
       "gate": "rtl/gate",
-      "gate_sha256": "5650a9a4d47bece30627ff8e7b23f2418426e0529d74ddda5a8ffa0f4f455806",
+      "gate_sha256": "b6f7c84332401bf6db0339564c3f84ee7a19e31f64ca3cbcfa9ee14179706d75",
       "pass_lines_sha256": "55068ad5ce66ea8b2b7e4490cc01de6b010431f398cdbe0c59ea85fc9a9ccfca",
       "work": "rtl/enc8b10b.v",
       "in_image": true,
@@ -643,30 +643,56 @@
           "kept": "rtl/gate/controls/fail_latch_full_case_comment.txt"
         },
         {
-          "name": "failing stub: an incomplete sensitivity list in the aligner",
+          "name": "failing stub: the aligner reads a bit before its branch writes it, so the netlist differs (WD4)",
           "command": [
             "rtl/gate/check.py",
             "--stub",
             "--rtl",
             "rtl/gate/stubs/pass",
             "--rtl",
-            "rtl/gate/stubs/fail_incomplete_sensitivity"
+            "rtl/gate/stubs/fail_order_of_execution"
           ],
           "must": "fail",
-          "kept": "rtl/gate/controls/fail_incomplete_sensitivity.txt"
+          "kept": "rtl/gate/controls/fail_order_of_execution.txt"
         },
         {
-          "name": "failing stub: a variable read before it is written in the aligner",
+          "name": "failing stub: a block with no clock, its signal named as another module's localparam (WD4)",
           "command": [
             "rtl/gate/check.py",
             "--stub",
             "--rtl",
             "rtl/gate/stubs/pass",
             "--rtl",
-            "rtl/gate/stubs/fail_read_before_write"
+            "rtl/gate/stubs/fail_name_from_another_module"
           ],
           "must": "fail",
-          "kept": "rtl/gate/controls/fail_read_before_write.txt"
+          "kept": "rtl/gate/controls/fail_name_from_another_module.txt"
+        },
+        {
+          "name": "failing stub: a function reads the module's signal under always @* (WD4)",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_function_reads_signal"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_function_reads_signal.txt"
+        },
+        {
+          "name": "failing stub: a latch hidden from Yosys by a block comment, a newline, then synopsys full_case (WD4)",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_hot_comment_newline"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_hot_comment_newline.txt"
         },
         {
           "name": "failing stub: the table as one unsized literal of 5360 bits",

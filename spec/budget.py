@@ -1452,7 +1452,10 @@ def build():
                                       "points (gate A's README); a kit not named here is held to its chain, as the plan says. "
                                       "Measured by gate A on 2026-12-10 (GA6, in env/run): SG13G2 at its grid points is within 4.8 "
                                       "percent of its table at every corner (19 of 24 entries counted; the 5 not counted are at the "
-                                      "18.6 ps slew entry, faster than the driver makes with nothing added).",
+                                      "18.6 ps slew entry, faster than the reference inverter makes as a driver with nothing "
+                                      "added). So the 15 percent line now bounds grid-point differences whose own spread is -3.2 to "
+                                      "+4.8 percent (8.0 points, worst 4.8): the room is 10.2 points above and 11.8 below at the "
+                                      "tightest corner (gate A's README, What check 6 cannot see).",
               "chain_within_percent": "the lead's assumption of 2026-12-10 (the owner's to overrule): the room between two honest "
                                       "decks of the same chain in the same simulator, set before any parcel's figure was seen. "
                                       "Two such decks: the verifier's separate deck of SG13G2's chain gave 111.64 ps at slow and "
@@ -1463,10 +1466,11 @@ def build():
                                    "SPICE view of the cell has no parasitics and its Liberty table was characterised with them; the "
                                    "chain is 40 to 42 percent fast on the schematic and 21 to 24 percent fast with the layout "
                                    "extracted by Magic, so the plan's 15 would fail every correct tool there. The plan's row says "
-                                   "the gate fails and the lead decides, in the ledger; this is that decision. By PLAN section 9 a "
+                                   "the gate fails and the lead decides, in the ledger; this is that decision. By PLAN section 6 a "
                                    "kit whose SPICE check does not pass for a reason the lead cannot name is not yet shown to be "
-                                   "described well enough to choose from: that holds for this kit. It no longer holds for "
-                                   "ihp-sg13g2, whose 15.5 to 16.9 percent has a shown cause (spice_against_by_kit)"},
+                                   "described well enough to choose from: that holds for this kit. (ihp-sg13g2, named here until "
+                                   "2026-12-10, is no longer: the cause of its chain's 15.5 to 16.9 percent was found, and it is "
+                                   "held at its table's grid points, spice_against_by_kit.)"},
         "D": {"codes": plan + ": 256 data and 12 control code words", "disparities": plan,
               "comma_lock_words": "assumed by the lead on gate D's proposal (the plan gives no figure for the time to lock): "
                                   "four is room for a registered aligner with a stage or two of pipeline; the lead's "
@@ -1508,8 +1512,12 @@ def build():
                                               "within this; the long wire's resistance must stay within this of unchanged. The "
                                               "plate is no longer held to miss (a) on the copy: that check could not fail (verifier "
                                               "WX3) and was taken out. Not held by the wire lines: a flow that moves wires by the "
-                                              "perimeter kind's factor alone meets them at every draw and is caught by the square "
-                                              "and the side (the writer's report). That the two copies' ratio is the sideoverlap "
+                                              "perimeter kind's factor alone meets them at every draw (the writer's report) and, if it "
+                                              "answers the squares, the side, the plate and the pair as it should, meets every other "
+                                              "line too: no line of this gate catches it (the verifier WX6's arithmetic over 100000 "
+                                              "draws a kit, not yet repeated by the writer; until 2026-12-10 this file said the "
+                                              "square and the side catch it, which holds only for a flow that moves the squares by "
+                                              "that factor as well). That the two copies' ratio is the sideoverlap "
                                               "kind's factor rests on the extractor's behaviour at seven probed seeds, not on a "
                                               "reading of its source"},
         "F1": {

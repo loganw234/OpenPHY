@@ -11,11 +11,13 @@ PASS   T7        the table equals the standard's 5b/6b and 3b/4b construction fo
 PASS   T8        268 code words (256 data, 12 control) at 2 disparities, as the lines [codes 268, spec/targets.json] [disparities 2, spec/targets.json]
 PASS   T9        from every pair of code words: longest run 5, largest running digital sum 3, as the lines [max_run_length 5, spec/targets.json] [max_running_sum 3, spec/targets.json]
 report T10       a comma pattern at a position that is not a code word's start occurs in 56 pairs of code words, all with K28.7 first
-FAIL   N1        dec8b10b.v: line 21: $readmemb (a $ may begin only $signed, $unsigned, and not inside a name); dec8b10b.v: line 21: a double quote (none is allowed); dec8b10b.v: line 21: a double quote (none is allowed) (and 13 more) [code words of the table: 0 data words among sized ten-bit literals (line 16), 0 control words among them, 2 words among literals of every form]
-report N1 widths no pass line, for the verifier of parcel D: per source, the sum of the widths of its literals (each at the width it is held at: unsized 32 bits or its digits' if more, real 64), its widest, and each width that occurs 16 or more times, with its count: dec8b10b.v 2447 bits (widest 32, 76 of 32 bits); enc8b10b.v 1708 bits (widest 32, 53 of 32 bits); prbs_chk.v 1140 bits (widest 32, 35 of 32 bits); comma_align.v 768 bits (widest 32, 23 of 32 bits); prbs_gen.v 577 bits (widest 32, 18 of 32 bits)
+FAIL   N1        enc8b10b.v: line 15: $readmemb (a $ may begin only $signed, $unsigned, and not inside a name); enc8b10b.v: line 15: a double quote (none is allowed); enc8b10b.v: line 15: a double quote (none is allowed) (and 5 more) [code words of the table: 0 data words among sized ten-bit literals (line 16), 0 control words among them, 2 words among literals of every form]
+report N1 notes  no pass line (round 7: L3 judges what the netlist does): blocks with no clock where Icarus may hold state the synthesis does not, read in the order of the text: none
+report N1 widths no pass line, for the verifier of parcel D: per source, the sum of the widths of its literals (each at the width it is held at: unsized 32 bits or its digits' if more, real 64), its widest, and each width that occurs 16 or more times, with its count: dec8b10b.v 1499 bits (widest 32, 31 of 1 bits, 33 of 2 bits, 31 of 3 bits, 30 of 4 bits, 51 of 5 bits, 49 of 6 bits, 20 of 32 bits); enc8b10b.v 1312 bits (widest 32, 40 of 32 bits); prbs_chk.v 1140 bits (widest 32, 35 of 32 bits); comma_align.v 768 bits (widest 32, 23 of 32 bits); prbs_gen.v 577 bits (widest 32, 18 of 32 bits)
 PASS   L0        the five modules enc8b10b, dec8b10b, comma_align, prbs_gen, prbs_chk are each defined once, each in the file of its name, among 5 files
 PASS   L1        every module elaborates with iverilog -g2001 (Verilog-2001, no SystemVerilog)
 PASS   L2        Yosys 0.71 reads and synthesises 17 configurations (all five modules at W of 10/20/40, ORDER of 7/31): no latch, check -assert clean on the flattened design, no refused construct 
+not run L3        not judged: N1 refuses the sources, so the gate does not simulate their netlists (the verdict is already NOT PASSED, and a netlist of refused sources tells the parcel nothing it can act on before it mends N1; the lead's decision of 2026-12-10, README L3)
 PASS   E1        all 536 (symbol, disparity) pairs of the table give its code word and the right next disparity (268 data and control at RD-, same at RD+)
 PASS   E2        the 488 control inputs that are not one of the 12 control symbols are flagged by k_err, and none of the 536 valid ones is
 PASS   D1        536 (word, disparity) pairs valid at their disparity decode to the table's byte and control flag with both error flags 0
@@ -69,5 +71,5 @@ PASS   R2 5g0    5.000 Gb/s, 20-bit words (250.000 MHz): 64 words encode to the 
 PASS   R2 5g4    5.400 Gb/s, 40-bit words (135.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 19, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
 PASS   R2 6g0    6.000 Gb/s, 40-bit words (150.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 26, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
 PASS   G1        the testbenches, the table and the parcel's sources are what they were when the gate read them
-       65 passed, 1 failed, 4 reports in 88 s
+       65 passed, 1 failed, 5 reports, 1 not run in 116 s
 GATE D: NOT PASSED

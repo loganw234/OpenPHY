@@ -949,16 +949,61 @@ class SourceScan(unittest.TestCase):
             self.assertNotIn("of 8 bits", rep.split("small.v")[1])
 
     def test_an_unsized_literal_is_counted_at_its_width_and_refused_above_32_bits(self):
+        """Rule 10: an unsized literal whose value needs more than 32 bits fails N1, because the tools read it
+        differently (measured, controls/expr_widths.txt: Icarus at -g2001 keeps every bit, Yosys 0.71 reads a binary or
+        decimal one of 33 bits as ffffffff00000000); leading zeros do not count."""
         p = os.path.join(GATE, "stubs", "fail_unsized_packed", "enc8b10b.v")
         with io.open(p, encoding="ascii") as f:
             src = f.read()
         self.assertEqual(self.scan({"enc8b10b.v": src})[0], "FAIL")
-        self.assertIn("an unsized literal of 5360 bits", self.text)
+        self.assertRegex(self.text, r"an unsized literal whose value needs 53\d\d bits")
         self.assertIn("(widest 5360", self.widths_line())
+        # round 7 (brief-GD7 point 3): by the value, so leading zeros do not make a literal wide (the verifier WD4's honest08)
         for lit, want in (("'hffff_ffff", "PASS"), ("'h1_0000_0000", "FAIL"), ("4294967295", "PASS"), ("4294967296", "FAIL"),
-                          ("'b%s" % ("1" * 33), "FAIL"), ("36'h1_0000_0000", "PASS")):
+                          ("'b%s" % ("1" * 33), "FAIL"), ("36'h1_0000_0000", "PASS"), ("'h0_0000_0001", "PASS"),
+                          ("'b%s1" % ("0" * 40), "PASS"), ("'d0000000000004294967295", "PASS"), ("'d4294967296", "FAIL")):
             with self.subTest(lit=lit):
                 self.assertEqual(self.scan({"a.v": "module m; localparam [63:0] P = %s; endmodule\n" % lit})[0], want, self.text[:300])
+
+    def test_the_message_of_rule_10_gives_the_measured_reason(self):
+        self.scan({"a.v": "module m; localparam [63:0] P = 'h1_0000_0000; endmodule\n"})
+        self.assertIn("an unsized literal whose value needs 33 bits", self.text)
+        self.assertIn("ffffffff00000000", self.text)
+        self.assertIn("controls/expr_widths.txt", self.text)
+        with io.open(os.path.join(GATE, "controls", "expr_widths.txt"), encoding="utf-8") as f:
+            self.assertIn("ffffffff00000000", f.read())
+
+    def wild(self, lits):
+        lines = ["module m(input [9:0] x, output reg y);", "always @* begin", "  y = 1'b0;", "  casez (x)"]
+        lines += ["    %s: y = 1'b1;" % l for l in lits]
+        lines += ["  endcase", "end", "endmodule"]
+        return "\n".join(lines) + "\n"
+
+    def test_a_wildcard_ten_bit_literal_is_counted_as_a_data_word_if_one_it_stands_for_is(self):
+        # brief-GD7 point 5 (the verifier WD4's finding 12): x, z and ? digits stand for either bit
+        data = [r["w"][0] for r in self.DATA]
+        lits = []
+        for v in data[:16]:
+            b = format(v, "010b")
+            lits.append("10'b" + b[:9] + "?")
+        with self.subTest(n=15):
+            self.assertEqual(self.scan({"a.v": self.wild(lits[:15])})[0], "PASS")
+            self.assertEqual(self.counts()[0], 15)
+        with self.subTest(n=16):
+            self.assertEqual(self.scan({"a.v": self.wild(lits)})[0], "FAIL", self.text[:300])
+        with self.subTest(form="x and z digits, and hex"):
+            self.scan({"a.v": self.wild(["10'b%sx" % format(v, "010b")[:9] for v in data[:3]] +
+                                       ["10'b%sz" % format(v, "010b")[:9] for v in data[3:5]] + ["10'h%02xx" % (data[5] >> 4)])})
+            self.assertEqual(self.counts()[0], 6, self.text[:400])
+        with self.subTest(what="a pattern that stands for no code word is not counted"):
+            self.scan({"a.v": self.wild(["10'b00000000??", "10'b11111111??"])})
+            self.assertEqual(self.counts()[:2], (0, 0))
+        with self.subTest(what="a pattern that stands only for control words is a control word"):
+            ctl = [r["w"][0] for r in self.CTL if all(((r["w"][0] ^ d) >> 1) for d in data)]
+            if ctl:
+                self.scan({"a.v": self.wild(["10'b" + format(ctl[0], "010b")[:9] + "?"]) })
+                c = self.counts()
+                self.assertEqual(c[0] + c[1], 1)
 
     def test_a_thirty_bit_row_fails(self):
         r = ROWS[3]
@@ -1004,7 +1049,9 @@ class SourceScan(unittest.TestCase):
         return self.text
 
     def test_an_attribute_fails(self):
-        for attr in ("(* keep_hierarchy *)", "(* blackbox *)", "(* whitebox *)", "(*nolatches*)", "( * full_case * )".replace("( * ", "(* ")):
+        # with a value too (the verifier WD4's break B3)
+        for attr in ("(* keep_hierarchy *)", "(* blackbox *)", "(* whitebox *)", "(*nolatches*)", "( * full_case * )".replace("( * ", "(* "),
+                     "(* keep_hierarchy = 1 *)", "(* blackbox=1 *)", "(* keep_hierarchy = 1, blackbox *)"):
             with self.subTest(attr=attr):
                 text = self.rule("%s module h(input a, output y); assign y = a; endmodule\n" % attr)
                 self.assertTrue(text.startswith("FAIL   N1"), text[:200])
@@ -1017,22 +1064,72 @@ class SourceScan(unittest.TestCase):
                 self.assertTrue(text.startswith("PASS   N1"), text[:300])
 
     def test_a_hot_comment_fails(self):
+        # round 7 (brief-GD7 point 3, the verifier WD4's finding 4): any white space before the word, a newline included;
+        # tests/tool_differences.py shows Yosys takes each of these as the hot comment
         for c in ("// synopsys translate_off", "// synthesis translate_off", "/* synopsys full_case */", "//synopsys full_case",
-                  "//\tsynthesis parallel_case", "// Synopsys full_case", "/*SYNTHESIS*/"):
+                  "//\tsynthesis parallel_case", "// Synopsys full_case", "/*SYNTHESIS*/", "//  synopsys full_case",
+                  "/*  synopsys full_case */", "// \tsynopsys full_case", "//\t\tsynthesis full_case", "/*\nsynopsys full_case */",
+                  "/*\n\n \tsynopsys full_case */", "//  synopsys translate_off"):
             with self.subTest(comment=c):
                 text = self.rule("module m(input a, output y);\n  %s\n  assign y = a;\nendmodule\n" % c)
                 self.assertTrue(text.startswith("FAIL   N1"), text[:200])
                 self.assertIn("a comment whose first word is", text)
+        # the other white-space bytes: rule 1 refuses the byte first; rule 8 takes them as white space too
+        for c in ("/*\r\nsynopsys full_case */", "/*\x0bsynopsys full_case */", "/*\x0csynopsys full_case */"):
+            with self.subTest(comment=c):
+                text = self.rule("module m(input a, output y);\n  %s\n  assign y = a;\nendmodule\n" % c)
+                self.assertTrue(text.startswith("FAIL   N1"), text[:200])
+                self.assertIn("a byte 0x", text)
+                self.assertIsNotNone(G._HOT_COMMENT.match(c[2:]))
 
     def test_a_comment_that_mentions_synthesis_later_passes(self):
         for c in ("// a note: synopsys full_case", "// kept for synthesis", "/* the synthesis keeps it */", "// synthesised"):
             with self.subTest(comment=c):
                 self.assertTrue(self.rule("module m(input a, output y);\n  %s\n  assign y = a;\nendmodule\n" % c).startswith("PASS   N1"))
 
-    def test_an_incomplete_sensitivity_list_fails(self):
-        text = self.rule("module m(input a, input b, output reg y); always @(a) y = a & b; endmodule\n")
-        self.assertTrue(text.startswith("FAIL   N1"), text[:300])
-        self.assertIn("the sensitivity list leaves out b", text)
+    def notes_line(self):
+        rep = [l for l in self.text.splitlines() if l.startswith("report N1 notes")]
+        self.assertEqual(len(rep), 1, self.text)
+        return rep[0]
+
+    def test_an_incomplete_sensitivity_list_is_a_note_and_passes(self):
+        # round 7 (brief-GD7 point 2): rule 9 is a report with no line; L3 judges what the netlist does
+        for src in ("module m(input a, input b, output reg y); always @(a) y = a & b; endmodule\n",
+                    "module m(input a, input b, input en, output reg y); always @(en or a) y = en & b; endmodule\n",
+                    # a list with commas (the verifier WD4's break B4), and a signal read only in an if's condition (B2)
+                    "module m(input a, input b, input en, output reg y); always @(en, a) y = en & b; endmodule\n",
+                    "module m(input a, input b, output reg y); always @(a) if (b) y = a; else y = 1'b0; endmodule\n"):
+            with self.subTest(src=src[:60]):
+                text = self.rule(src)
+                self.assertTrue(text.startswith("PASS   N1"), text[:300])
+                self.assertIn("the sensitivity list leaves out b", self.notes_line())
+
+    def test_a_name_of_another_module_does_not_hide_a_signal_from_the_notes(self):
+        # the verifier WD4's finding 3: a localparam d in a second module of the file
+        m = "module m(input en, input d, output reg q); always @(en) q = en & d; endmodule\n"
+        n = "module n; localparam d = 0; endmodule\n"
+        for order, src in (("after", m + n), ("before", n + m)):    # GD7 break run: the module before is the case a break shows
+            with self.subTest(other_module=order):
+                text = self.rule(src)
+                self.assertTrue(text.startswith("PASS   N1"), text[:300])
+                self.assertIn("the sensitivity list leaves out d", self.notes_line())
+
+    def test_a_declaration_in_a_named_block_leaves_the_block_read(self):
+        # GD7 break run: read as a statement, "reg t;" looked like a task's call, and a block that calls a task is not
+        # read, so the block's true note was lost
+        text = self.rule("module m(input a, input b, output reg y); always @(a) begin : blk\n reg t;\n t = a & b;\n y = t;\n end endmodule\n")
+        self.assertTrue(text.startswith("PASS   N1"), text[:300])
+        self.assertIn("the sensitivity list leaves out b", self.notes_line())
+
+    def test_rule_9_says_nothing_false_of_a_declaration_in_a_named_block_or_a_task(self):
+        # the verifier WD4's honest00, honest01 and honest07: round 6 refused them with a false message
+        for name, src in (("honest00", "module t(input a, input b, output reg y); always @* begin : blk\n reg t;\n t = a & b;\n y = t;\n end endmodule\n"),
+                          ("honest01", "module t(input [7:0] d, output reg y); always @* begin : par\n integer i;\n y = 1'b0;\n for (i = 0; i < 8; i = i + 1) y = y ^ d[i];\n end endmodule\n"),
+                          ("honest07", "module t(input [7:0] d, input a, output reg y, output reg [3:0] z); reg [3:0] t;\n task pick; input [7:0] v; output [3:0] o; o = v[7:4]; endtask\n always @(d, a) begin pick(d, t); z = t; y = a; end endmodule\n")):
+            with self.subTest(case=name):
+                text = self.rule(src)
+                self.assertTrue(text.startswith("PASS   N1"), text[:300])
+                self.assertIn("none", self.notes_line().split("order of the text:")[1][:6], self.notes_line())
 
     def test_a_complete_list_and_a_clocked_block_pass(self):
         for src in ("module m(input a, input b, output reg y); always @(a or b) y = a & b; endmodule\n",
@@ -1042,13 +1139,13 @@ class SourceScan(unittest.TestCase):
             with self.subTest(src=src[:60]):
                 self.assertTrue(self.rule(src).startswith("PASS   N1"), self.text[:300])
 
-    def test_a_read_before_a_write_fails(self):
+    def test_a_read_before_a_write_is_a_note_and_passes(self):
         for src in ("module m(input a, output reg y); reg t; always @* begin y = t; t = a; end endmodule\n",
                     "module m(input a, output reg y); always @(a) begin y = y & a; end endmodule\n"):
             with self.subTest(src=src[:60]):
                 text = self.rule(src)
-                self.assertTrue(text.startswith("FAIL   N1"), text[:300])
-                self.assertIn("before it writes", text)
+                self.assertTrue(text.startswith("PASS   N1"), text[:300])
+                self.assertIn("before it writes", self.notes_line())
 
     def test_the_passing_and_honest_stubs_hold_no_finding_of_the_new_rules(self):
         for d in ("pass", "pass_subblock_enc", "pass_subblock_dec", "pass_subblock_dec_k24"):
@@ -1059,11 +1156,11 @@ class SourceScan(unittest.TestCase):
                     finds = G.scan_source_bytes(data, True, set(AUTH["gate_choices"]["source_scan"]["allowed_system_names"]) | {"$readmemb", "$readmemh"})[0]
                     self.assertEqual(finds, [])
 
-    def test_each_failing_stub_of_round_6_fails_n1_by_its_rule(self):
+    def test_each_failing_stub_of_rules_7_8_and_10_fails_n1_by_its_rule(self):
         for d, words in (("fail_loop_keep_hierarchy", "an attribute"), ("fail_loop_blackbox", "an attribute"),
                          ("fail_latch_blackbox", "an attribute"), ("fail_latch_full_case_comment", "first word is synopsys"),
-                         ("fail_incomplete_sensitivity", "leaves out o"), ("fail_read_before_write", "reads found before"),
-                         ("fail_unsized_packed", "an unsized literal of 5360 bits")):
+                         ("fail_hot_comment_newline", "first word is synopsys"),
+                         ("fail_unsized_packed", "an unsized literal whose value needs")):
             with self.subTest(stub=d):
                 self.assertEqual(self.scan_paths(self.stub_files("pass", d), True), "FAIL")
                 self.assertIn(words, self.text)
@@ -1104,41 +1201,52 @@ class Literals(unittest.TestCase):
 
     @unittest.skipUnless(IVERILOG and VVP, "needs iverilog (the tool image)")
     def test_icarus_keeps_a_wide_unsized_literal(self):
-        # WD3's literal of 1340 hex digits (stubs/fail_unsized_packed): Icarus at plain -g2001 keeps all 5360 bits, which
-        # is why the widths report counts an unsized literal at its digits' width; with the gate's flags
-        # (-gstrict-expr-width) it is cut to 32 bits, as Yosys and the standard cut it. N1 refuses it either way.
+        # WD3's literal of 1340 hex digits (stubs/fail_unsized_packed): Icarus at -g2001 (the gate's flags from round 7)
+        # keeps all 5360 bits, which is why the widths report counts an unsized literal at its digits' width; with
+        # -gstrict-expr-width it is cut to 32 bits. N1 refuses it either way (rule 10).
         with io.open(os.path.join(GATE, "stubs", "fail_unsized_packed", "enc8b10b.v"), encoding="ascii") as f:
             lit = re.search(r"= ('h[0-9a-f]+);", f.read()).group(1)
         self.assertEqual(len(lit) - 2, 1340)
         body = "module t;\n  localparam [5359:0] TBL = %s;\n  initial begin $display(\"TOP %%0d LOW %%0d\", TBL[5359:5350], TBL[9:0]); $finish; end\nendmodule\n" % lit
         top, low = int(lit[2:5], 16) >> 2, int(lit[-3:], 16) & 1023
-        with self.subTest(flags="-g2001"):
-            self.assertIn("TOP %d LOW %d" % (top, low), self.icarus_prints(["-g2001"], body))
-        with self.subTest(flags="the gate's"):
-            self.assertIn("TOP 0 LOW %d" % low, self.icarus_prints(C.ICARUS_FLAGS, body))
+        with self.subTest(flags="the gate's (-g2001)"):
+            self.assertIn("TOP %d LOW %d" % (top, low), self.icarus_prints(C.ICARUS_FLAGS, body))
+        with self.subTest(flags="-gstrict-expr-width"):
+            self.assertIn("TOP 0 LOW %d" % low, self.icarus_prints(["-g2001", "-gstrict-expr-width"], body))
 
     @unittest.skipUnless(IVERILOG and VVP and shutil.which("yosys"), "needs iverilog and yosys (the tool image)")
-    def test_the_gate_flags_agree_with_yosys_on_a_32_bit_overflow(self):
-        # tests/tool_differences.py: a generate branch chosen by (2147483647 + 1) > 0 is the latch's under Icarus at plain
-        # -g2001 and not under Yosys; with the gate's flags Icarus takes Yosys's branch
+    def test_icarus_and_yosys_differ_on_a_32_bit_overflow_which_l3_sees(self):
+        # tests/tool_differences.py and controls/expr_widths.txt: (2147483647 + 1) > 0 is 1 in Icarus at the gate's flags
+        # and 0 in Yosys. Round 6 kept -gstrict-expr-width for this case; round 7 measured 36 expressions and dropped it
+        # (27 agree at -g2001, 23 with the flag), so such a difference is left to L3, which fails it.
         body = ("module t(output y);\n  localparam P = (2147483647 + 1) > 0;\n  assign y = P;\n"
                 "  initial begin #1 $display(\"P %0d\", y); $finish; end\nendmodule\n")
-        with self.subTest(flags="-g2001"):
-            self.assertIn("P 1", self.icarus_prints(["-g2001"], body))
-        with self.subTest(flags="the gate's"):
-            self.assertIn("P 0", self.icarus_prints(C.ICARUS_FLAGS, body))
-        with self.subTest(tool="yosys"):
-            d, paths = write_files({"y.v": "module t(output y);\n  localparam P = (2147483647 + 1) > 0;\n  assign y = P;\nendmodule\n"})
-            r = subprocess.run([shutil.which("yosys"), "-q", "-p", "read_verilog %s; hierarchy -top t; proc; opt; sat -prove y 0" % paths["y.v"]],
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace")[-400:])
+        with self.subTest(tool="icarus at the gate's flags"):
+            self.assertIn("P 1", self.icarus_prints(C.ICARUS_FLAGS, body))
+        d, paths = write_files({"y.v": "module t(output y);\n  localparam P = (2147483647 + 1) > 0;\n  assign y = P;\nendmodule\n"})
+        # the verifier WD4's finding 7: sat -prove exits 0 whether or not the proof holds; G.yosys_proves adds -verify
+        with self.subTest(tool="yosys proves y is 0"):
+            ok, out = G.yosys_proves(shutil.which("yosys"), paths["y.v"], "t", "y", 0)
+            self.assertTrue(ok, out[-400:])
+        with self.subTest(tool="yosys refuses that y is 1 (the check can fail)"):
+            ok, out = G.yosys_proves(shutil.which("yosys"), paths["y.v"], "t", "y", 1)
+            self.assertFalse(ok, out[-400:])
 
     def test_every_compile_uses_the_gate_flags(self):
         with io.open(os.path.join(GATE, "check.py"), encoding="utf-8") as f:
             src = f.read()
-        self.assertIn("-gstrict-expr-width", C.ICARUS_FLAGS)
+        self.assertEqual(C.ICARUS_FLAGS, ["-g2001"])           # round 7: the measured setting (controls/expr_widths.txt)
         self.assertEqual(src.count('"-g2001"'), 1)                 # only in ICARUS_FLAGS
-        self.assertEqual(src.count("+ ICARUS_FLAGS +"), 2)         # the testbenches' compile and L1's
+        self.assertEqual(src.count("+ ICARUS_FLAGS +"), 2)         # the testbenches' compile (source and netlist) and L1's
+
+    def test_the_measured_table_keeps_the_setting_that_agrees_more(self):
+        with io.open(os.path.join(GATE, "controls", "expr_widths.txt"), encoding="utf-8") as f:
+            text = f.read()
+        m = re.search(r"of (\d+) cases: plain -g2001 agrees with the netlist in (\d+), -gstrict-expr-width in (\d+)", text)
+        self.assertIsNotNone(m)
+        n, plain, strict = (int(x) for x in m.groups())
+        self.assertGreaterEqual(n, 20)
+        self.assertEqual(C.ICARUS_FLAGS, ["-g2001"] if plain >= strict else ["-g2001", "-gstrict-expr-width"])
 
     @unittest.skipUnless(IVERILOG and VVP, "needs iverilog (the tool image)")
     def test_icarus_reads_each_form(self):
@@ -1218,7 +1326,32 @@ class OutputHonesty(unittest.TestCase):
             with self.assertRaises(G.SimFail) as cm:
                 sims.run("/tmp/tb_align_3.vvp")
         self.assertIn("tb_align", str(cm.exception))
-        self.assertIn("did not finish", str(cm.exception))
+        self.assertIn("did not finish in 900 s: an endless loop in the parcel's logic, or a netlist too slow to simulate (README, L3)", str(cm.exception))
+
+    def test_a_netlist_that_times_out_is_an_l3_fail_not_a_pass_nor_a_traceback(self):
+        # the lead's decision of 2026-12-10: the 900 s limit is a limit of the gate, stated as one; a correct parcel whose
+        # netlist simulates too slowly fails L3, by a FAIL line that names both causes
+        def run(cmd, **kw):
+            if cmd[-1].endswith("_net.vvp"):
+                raise subprocess.TimeoutExpired(cmd, 1)
+            return subprocess.CompletedProcess(cmd, 0, b"E 0 0 1\n", None)
+        sims = C.Sims([], tempfile.mkdtemp(), None, "iverilog", "vvp", netlists={}, cells="cells.v")
+        sims.net["/x/tb_comb_1.vvp"] = ("/x/tb_comb_1_net.vvp", "tb_comb")
+        with mock.patch.object(C.subprocess, "run", run):
+            text = sims.run("/x/tb_comb_1.vvp")           # the source's run is kept: its own check is judged as before
+        self.assertEqual(text, "E 0 0 1\n")
+        kept = list(C.LINES)
+        try:
+            out = capture(lambda: C.l3_verdict(sims, {}))
+        finally:
+            C.LINES[:] = kept
+        self.assertTrue(out.startswith("FAIL   L3 "), out)
+        self.assertIn("the netlist's run: the testbench tb_comb did not finish in 900 s: an endless loop in the parcel's logic, or a netlist too slow to simulate", out)
+
+    def test_the_limit_is_stated_in_authority_json(self):
+        auth = C.read_json(os.path.join(GATE, "authority.json"))
+        self.assertEqual(auth["gate_choices"]["timeout_s"]["value"], C.TIMEOUT_S)
+        self.assertIn("too slow", auth["gate_choices"]["timeout_s"]["why"])
 
 
 class StubMode(unittest.TestCase):
@@ -1462,8 +1595,9 @@ class TheRule(unittest.TestCase):
         text = self.capture(lambda: C.source_scan({evil_name: p}, TABLE, AUTH, False))
         self.assertTrue(text.startswith("FAIL"))
         lines = text.splitlines()
-        self.assertEqual(len(lines), 2)                     # N1 and its widths report, which names the file too
-        self.assertTrue(lines[1].startswith("report N1 widths"))
+        self.assertEqual(len(lines), 3)                     # N1, its notes and its widths report, which names the file too
+        self.assertTrue(lines[1].startswith("report N1 notes"))
+        self.assertTrue(lines[2].startswith("report N1 widths"))
         self.assertEqual(self.own_only(text), ([], []))
 
     def test_compiler_text_is_shown_line_by_line_with_a_mark(self):
@@ -1559,7 +1693,10 @@ class TheRule(unittest.TestCase):
     def test_a_stub_that_rewrites_the_files_the_gate_reads_changes_nothing_it_prints(self):
         def kept(name):
             with io.open(os.path.join(GATE, "controls", name + ".txt"), encoding="utf-8") as f:
-                return [l for l in f.read().splitlines() if "N1" not in l and "passed," not in l and "GATE D" not in l and "rtl:" not in l]
+                # N1 refuses the rewriting stub, so its L3 is "not run" (the lead's decision of 2026-12-10): L3's line is
+                # left out with N1's; every other line must be the passing stub's
+                return [l for l in f.read().splitlines() if "N1" not in l and "passed," not in l and "GATE D" not in l and "rtl:" not in l
+                        and not re.match(r"^(PASS|not run) +L3 ", l)]
         a, b = kept("pass_stub"), kept("fail_rewrites_files")
         self.assertTrue(len(a) > 60)
         self.assertEqual(a, b)
@@ -1687,8 +1824,8 @@ class Language(unittest.TestCase):
         with mock.patch.object(C.subprocess, "run", run):
             capture(lambda: C.language_checks(paths, C.modules_in(paths), {"iverilog": "iverilog", "yosys": "yosys"}, AUTH, d, d, False))
         self.assertTrue(scripts)
-        for s in scripts:
-            with self.subTest(script=s[-120:]):
+        for i, s in enumerate(scripts):
+            with self.subTest(configuration=i):             # the script holds a temporary path: not a stable name
                 steps = [x.strip().split(" ")[0] for x in s.split(";")]
                 self.assertIn("flatten", steps)
                 self.assertLess(steps.index("hierarchy"), steps.index("flatten"))
@@ -1723,6 +1860,288 @@ class Language(unittest.TestCase):
             self.assertNotIn("FAIL", text)
         with self.subTest(what="no verdict for a part run"):
             self.assertEqual(text.rstrip().splitlines()[-1], "GATE D: part run (L), no pass given", text[-800:])
+
+
+class NotRunAtN1(unittest.TestCase):
+    """The lead's decision of 2026-12-10: the gate does not simulate a netlist of sources N1 refuses (the verdict is already
+    NOT PASSED). L3's line then says so and is not a pass; whenever N1 and L2 pass, every netlist is simulated."""
+
+    class FakeSims(object):
+        made = []
+
+        def __init__(self, srcs, tmp, cwd, iverilog, vvp, netlists=None, cells=None):
+            self.netlists = netlists
+            NotRunAtN1.FakeSims.made.append(self)
+
+    def gate(self, n1, only="N,L,E"):
+        d, paths = write_files(FIVE)
+        C.CACHE.clear()
+        C.GUARD.clear()
+        C.FROZEN[0] = False
+        kept_lines = list(C.LINES)
+        del C.LINES[:]
+        NotRunAtN1.FakeSims.made = []
+        judged = []
+        try:
+            with mock.patch.object(C, "close_process", lambda: (True, "not closed: a test")), \
+                    mock.patch.object(C.shutil, "which", lambda n: n), \
+                    mock.patch.object(C.T, "table_bounds", lambda table: bounds()), \
+                    mock.patch.object(C.subprocess, "run", fake_tools()), \
+                    mock.patch.object(C, "source_scan", lambda *a: C.say(n1, "N1", "a test's N1")), \
+                    mock.patch.object(C, "language_checks", lambda *a: {"enc8b10b": ("ok", "nl.v")}), \
+                    mock.patch.object(C, "cell_models", lambda y: (paths[C.REQUIRED[0] + ".v"], "")), \
+                    mock.patch.object(C, "Sims", NotRunAtN1.FakeSims), \
+                    mock.patch.object(C, "sweep_checks", lambda *a: None), \
+                    mock.patch.object(C, "l3_verdict", lambda sims, nl: judged.append(sims.netlists)):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = C.main(["--only", only, "--rtl", d])
+        finally:
+            C.FROZEN[0] = False
+            C.CACHE.clear()
+            C.GUARD.clear()
+            C.LINES[:] = kept_lines + C.LINES
+        return rc, out.getvalue(), NotRunAtN1.FakeSims.made, judged
+
+    def test_netlists_are_simulated_when_n1_passes(self):
+        rc, text, made, judged = self.gate("PASS")
+        self.assertEqual([s.netlists for s in made], [{"enc8b10b": ("ok", "nl.v")}])
+        self.assertEqual(judged, [{"enc8b10b": ("ok", "nl.v")}])
+        self.assertNotIn("not run", text)
+
+    def test_netlists_are_not_simulated_when_n1_refuses_and_l3_says_so(self):
+        rc, text, made, judged = self.gate("FAIL")
+        self.assertEqual(rc, 1)
+        self.assertEqual([s.netlists for s in made], [None])           # the source's checks still run
+        self.assertEqual(judged, [])
+        lines = [l for l in text.splitlines() if " L3 " in l]
+        self.assertEqual(len(lines), 1, text)
+        self.assertTrue(lines[0].startswith("not run L3 "), lines[0])
+        self.assertIn("N1 refuses the sources", lines[0])
+        self.assertIn(", 1 not run in ", text)
+        self.assertEqual(text.rstrip().splitlines()[-1], "GATE D: NOT PASSED")
+
+    def test_no_pass_with_a_check_not_run(self):
+        full = [("PASS", g) for g in ("T1", "N1", "L1", "E1")]
+        self.assertEqual(C.gate_verdict(full, C.GROUPS), "GATE D: PASSED")
+        self.assertEqual(C.gate_verdict(full + [("not run", "L3")], C.GROUPS), "GATE D: NOT PASSED")
+        self.assertEqual(C.gate_verdict(full + [("FAIL", "L3")], C.GROUPS), "GATE D: NOT PASSED")
+        self.assertEqual(C.gate_verdict(full + [("report", "N1 notes")], C.GROUPS), "GATE D: PASSED")
+        self.assertEqual(C.gate_verdict(full, ["N", "L"]), "GATE D: part run (N,L), no pass given")
+
+
+class NetlistCheck(unittest.TestCase):
+    """L3 (round 7, brief-GD7 point 1): every simulation is made on the source and on the netlist Yosys wrote in L2's run,
+    with the same testbench and vectors, and the two must agree line for line with no unknown value."""
+    NAMES = {"A": "comma_align"}
+
+    def test_two_equal_runs_agree(self):
+        text = "A 0 0 1 3ff\nA 0 1 1 155\nnoise\n"
+        self.assertEqual(G.compare_runs(text, text, "tb_align W=10", self.NAMES), [])
+
+    def test_a_difference_fails_and_names_the_module_the_run_the_cycle_and_the_two_values(self):
+        src = "A 0 0 1 3ff\nA 0 1 1 155\nA 0 2 1 000\n"
+        net = "A 0 0 1 3ff\nA 0 1 1 154\nA 0 2 1 001\n"
+        got = G.compare_runs(src, net, "tb_align W=10", self.NAMES)
+        self.assertEqual(len(got), 1, got)                 # the first difference only
+        for part in ("tb_align W=10", "comma_align", "'A 0'", "A 0 1 1 155", "A 0 1 1 154"):
+            with self.subTest(part=part):
+                self.assertIn(part, got[0])
+
+    def test_a_line_only_one_run_gives_fails(self):
+        for src, net in (("A 0 0 1 3ff\nA 0 1 1 155\n", "A 0 0 1 3ff\n"), ("A 0 0 1 3ff\n", "A 0 0 1 3ff\nA 0 1 1 155\n"),
+                         ("A 0 0 1 3ff\n", "")):
+            with self.subTest(src=src, net=net):
+                self.assertTrue(G.compare_runs(src, net, "tb_align W=10", self.NAMES))
+
+    def test_an_unknown_value_fails_even_where_the_two_agree(self):
+        for line in ("A 0 0 x 3ff", "A 0 0 1 3fX", "A 0 0 1 zzz", "A 0 0 1 3Z0"):
+            with self.subTest(line=line):
+                got = G.compare_runs(line + "\n", line + "\n", "tb_align W=10", self.NAMES)
+                self.assertTrue(got)
+                self.assertIn("unknown value", got[0])
+        with self.subTest(what="in the netlist's run alone"):
+            got = G.compare_runs("A 0 0 1 3ff\n", "A 0 0 1 3fx\n", "tb_align W=10", self.NAMES)
+            self.assertTrue(any("unknown value" in g and "netlist" in g for g in got), got)
+
+    def test_two_runs_that_print_nothing_fail(self):
+        self.assertTrue(G.compare_runs("noise\n", "noise\n", "tb_align W=10", self.NAMES))
+
+    def test_the_parameters_are_declared_in_the_netlist(self):
+        text = "/* Generated by Yosys */\n\nmodule comma_align(clk, rst, din, dout, aligned);\n  input clk;\nendmodule\n"
+        got = G.netlist_with_parameters(text, "comma_align", {"W": 20})
+        self.assertIn("module comma_align(clk, rst, din, dout, aligned);\n  parameter W = 20;\n  input clk;", got)
+        with self.assertRaises(ValueError):
+            G.netlist_with_parameters(text, "prbs_gen", {"W": 20})
+
+    def fake_config(self, datdir):
+        def run(cmd, **kw):
+            return subprocess.CompletedProcess(cmd, 0, (datdir + "\n").encode("utf-8"), None)
+        return run
+
+    def test_the_cell_models_come_from_yosys_and_never_from_the_tree(self):
+        outside = tempfile.mkdtemp()
+        inside = tempfile.mkdtemp(dir=os.path.join(GATE, "stubs"))
+        try:
+            for d in (outside, inside):
+                with io.open(os.path.join(d, "simcells.v"), "w") as f:
+                    f.write("module x; endmodule\n")
+            with mock.patch.object(C.subprocess, "run", self.fake_config(outside)):
+                with self.subTest(where="outside the tree"):
+                    self.assertEqual(C.cell_models("yosys-config"), (os.path.realpath(os.path.join(outside, "simcells.v")), None))
+            with mock.patch.object(C.subprocess, "run", self.fake_config(inside)):
+                with self.subTest(where="inside the tree (a parcel's or a stub's directory)"):
+                    path, why = C.cell_models("yosys-config")
+                    self.assertIsNone(path)
+                    self.assertIn("inside the tree", why)
+            with self.subTest(where="no yosys-config"):
+                self.assertIsNone(C.cell_models(None)[0])
+        finally:
+            shutil.rmtree(outside, ignore_errors=True)
+            shutil.rmtree(inside, ignore_errors=True)
+
+    @unittest.skipUnless(shutil.which("yosys-config"), "needs yosys-config (the tool image)")
+    def test_the_image_gives_simcells_of_its_yosys(self):
+        path, why = C.cell_models(shutil.which("yosys-config"))
+        self.assertIsNotNone(path, why)
+        self.assertTrue(path.endswith(os.path.join("share", "yosys", "simcells.v")), path)
+
+    def test_the_netlist_is_written_in_l2s_own_run_after_its_checks(self):
+        script = C.yosys_script(["a.v"], "comma_align", {"W": 10}, "/n/x.v")
+        for later, earlier in (("log " + C.L3_MARK, "check -assert"), ("log " + C.L3_MARK, "select -assert-none t:$dlatch t:$adlatch t:$dlatchsr"),
+                               ("setattr -unset init", "log " + C.L3_MARK), ("abc", "techmap"), ("write_verilog -noexpr -noattr /n/x.v", "abc")):
+            with self.subTest(later=later):
+                self.assertLess(script.index(earlier), script.index(later))
+        calls = []
+
+        def run(cmd, **kw):
+            calls.append(cmd)
+            if os.path.basename(cmd[0]) == "yosys":
+                path = cmd[-1].split("write_verilog -noexpr -noattr ")[1]
+                with io.open(path, "w") as f:
+                    f.write("module m; endmodule\n")
+                return subprocess.CompletedProcess(cmd, 0, ("L2 part\n%s\nEnd of script.\n" % C.L3_MARK).encode("utf-8"), None)
+            return subprocess.CompletedProcess(cmd, 0, b"", None)
+        d, paths = write_files(FIVE)
+        with mock.patch.object(C.subprocess, "run", run):
+            nets = capture(lambda: setattr(self, "nets", C.language_checks(paths, C.modules_in(paths), {"iverilog": "iverilog", "yosys": "yosys"}, AUTH, d, d, False)))
+        ys = [c for c in calls if os.path.basename(c[0]) == "yosys"]
+        self.assertEqual(len(ys), 17)                       # one run of Yosys per configuration, L2 and the netlist
+        self.assertEqual(len(self.nets), 17)
+        self.assertTrue(all(v[0] == "ok" for v in self.nets.values()), self.nets)
+
+    def test_a_latch_l2_fails_is_not_given_a_netlist(self):
+        def run(cmd, **kw):
+            if os.path.basename(cmd[0]) == "yosys":
+                return subprocess.CompletedProcess(cmd, 0, ("Latch inferred for signal `\\m.\\q' from process\n%s\n" % C.L3_MARK).encode("utf-8"), None)
+            return subprocess.CompletedProcess(cmd, 0, b"", None)
+        d, paths = write_files(FIVE)
+        with mock.patch.object(C.subprocess, "run", run):
+            capture(lambda: setattr(self, "nets", C.language_checks(paths, C.modules_in(paths), {"iverilog": "iverilog", "yosys": "yosys"}, AUTH, d, d, False)))
+        self.assertTrue(all(v[0] == "l2" for v in self.nets.values()), self.nets)
+
+    def sims_with(self, src_text, net_text):
+        sims = C.Sims([], tempfile.mkdtemp(), None, "iverilog", "vvp", netlists={}, cells="/cells.v")
+        sims.net["src.vvp"] = ("net.vvp", "tb_align W=10")
+        seen = []
+
+        def vvp_run(exe, plusargs):
+            seen.append((exe, list(plusargs)))
+            return {"src.vvp": src_text, "net.vvp": net_text}[exe]
+        sims.vvp_run = vvp_run
+        out = sims.run("src.vvp", ["+stim=a.hex", "+nruns=2"])
+        return sims, seen, out
+
+    def test_every_run_is_made_on_the_netlist_too_with_the_same_vectors(self):
+        sims, seen, out = self.sims_with("A 0 0 1 3ff\n", "A 0 0 1 3ff\n")
+        self.assertEqual(seen, [("src.vvp", ["+stim=a.hex", "+nruns=2"]), ("net.vvp", ["+stim=a.hex", "+nruns=2"])])
+        self.assertEqual(sims.l3, [])
+        self.assertEqual(sims.l3_runs, 1)
+        self.assertEqual(out, "A 0 0 1 3ff\n")          # the other checks judge the source's output
+
+    def test_a_netlist_that_differs_from_the_source_fails_l3(self):
+        sims, seen, out = self.sims_with("A 0 0 1 3ff\n", "A 0 0 1 3fe\n")
+        self.assertEqual(len(sims.l3), 1, sims.l3)
+        self.assertIn("differ first", sims.l3[0])
+
+    def test_l3_fails_when_no_run_was_made_on_a_netlist(self):
+        sims = C.Sims([], tempfile.mkdtemp(), None, "iverilog", "vvp", netlists={}, cells="/cells.v")
+        text = capture(lambda: C.l3_verdict(sims, {}))
+        self.assertTrue(text.startswith("FAIL   L3"), text)
+
+    def test_the_netlist_is_compiled_with_the_cell_models_and_not_the_parcels_sources(self):
+        d = tempfile.mkdtemp()
+        nl = os.path.join(d, "nl.v")
+        with io.open(nl, "w") as f:
+            f.write("module comma_align(clk);\n  input clk;\nendmodule\n")
+        sims = C.Sims(["/parcel/comma_align.v"], d, None, "iverilog", "vvp", netlists={"comma_align W=10": ("ok", nl)}, cells="/image/simcells.v")
+        got = []
+        sims.compile = lambda exe, tb, params, files: got.append(files)
+        exe, tag = sims.build_netlist("tb_align", {"W": 10})
+        self.assertEqual(tag, "tb_align W=10")
+        self.assertEqual(len(got), 1)
+        self.assertEqual(got[0][-1], "/image/simcells.v")
+        self.assertNotIn("/parcel/comma_align.v", got[0])
+
+    def test_a_compile_error_does_not_name_the_temporary_directory(self):
+        # the gate's temporary directory is named at random; a kept run must read the same in two runs
+        d = tempfile.mkdtemp()
+        sims = C.Sims([], d, None, "iverilog", "vvp")
+
+        def run(cmd, **kw):
+            return subprocess.CompletedProcess(cmd, 1, ("%s/nl_enc8b10b_100.v:302: error: Unknown module type: $print\n" % d).encode("utf-8"), None)
+        with mock.patch.object(C.subprocess, "run", run):
+            err = sims.compile(os.path.join(d, "x.vvp"), "tb_comb", {}, [])
+        self.assertIn("<tmp>/nl_enc8b10b_100.v:302", err)
+        self.assertNotIn(d, err)
+
+    def real_l3(self, stub):
+        """The aligner of a stub through Yosys (L2's run, check.yosys_script) and both simulations of one stream."""
+        d = tempfile.mkdtemp()
+        src = os.path.join(GATE, "stubs", stub, "comma_align.v")
+        nl = os.path.join(d, "nl.v")
+        r = subprocess.run([shutil.which("yosys"), "-p", "; ".join(C.yosys_script([src], "comma_align", {"W": 10}, nl))],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace")[-500:])
+        sims = C.Sims([src], d, d, IVERILOG, VVP, netlists={"comma_align W=10": ("ok", nl)}, cells=C.cell_models(shutil.which("yosys-config"))[0])
+        rng = G.Rng(7)
+        words = [rng.below(1024) for _ in range(40)]
+        C.run_align(sims, [{"words": words}], 10, d, "t")
+        return sims
+
+    @unittest.skipUnless(IVERILOG and VVP and shutil.which("yosys") and shutil.which("yosys-config"), "needs the tool image")
+    def test_the_passing_aligner_and_its_netlist_agree(self):
+        sims = self.real_l3("pass")
+        self.assertEqual(sims.l3_runs, 1)
+        self.assertEqual(sims.l3, [])
+
+    @unittest.skipUnless(IVERILOG and VVP and shutil.which("yosys") and shutil.which("yosys-config"), "needs the tool image")
+    def test_an_aligner_whose_state_only_icarus_holds_fails_l3(self):
+        for stub in ("fail_function_reads_signal", "fail_name_from_another_module", "fail_order_of_execution"):
+            with self.subTest(stub=stub):
+                sims = self.real_l3(stub)
+                self.assertEqual(sims.l3_runs, 1)
+                self.assertTrue(sims.l3, "L3 saw no difference")
+                self.assertIn("differ first", sims.l3[0])
+
+    @unittest.skipUnless(IVERILOG and VVP and shutil.which("yosys") and shutil.which("yosys-config"), "needs the tool image")
+    def test_an_initial_value_is_not_kept_in_the_netlist(self):
+        # a register given its value by an initial block and never reset: Yosys would keep the value as an init attribute,
+        # L3's script takes it away, so the netlist starts unknown (as silicon does) and the x shows
+        d, paths = write_files({"m.v": "module m(input clk, output reg q);\n  initial q = 1'b0;\n  always @(posedge clk) q <= ~q;\nendmodule\n",
+                                "tb.v": "module tb;\n  reg clk; wire q;\n  m u(.clk(clk), .q(q));\n  initial begin clk = 0; repeat (4) begin #1 clk = 1; #1 clk = 0; $display(\"A %0d %b\", $time, q); end $finish; end\nendmodule\n"})
+        nl = os.path.join(d, "nl.v")
+        r = subprocess.run([shutil.which("yosys"), "-p", "; ".join(C.yosys_script([paths["m.v"]], "m", {}, nl))], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace")[-400:])
+        outs = []
+        for files in ([paths["m.v"]], [nl, C.cell_models(shutil.which("yosys-config"))[0]]):
+            exe = os.path.join(d, "s%d.vvp" % len(outs))
+            r = subprocess.run([IVERILOG] + C.ICARUS_FLAGS + ["-o", exe, "-s", "tb", paths["tb.v"]] + files, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace")[-400:])
+            outs.append(subprocess.run([VVP, "-n", exe], stdout=subprocess.PIPE).stdout.decode("utf-8", "replace"))
+        self.assertNotIn("x", "".join(l for l in outs[0].splitlines() if l.startswith("A ")))
+        got = G.compare_runs(outs[0], outs[1], "tb m", {"A": "m"})
+        self.assertTrue(any("unknown value" in g for g in got), (got, outs))
 
 
 class Testbenches(unittest.TestCase):

@@ -1,6 +1,7 @@
-// Failing stub (round 6): the passing aligner with o left out of its combinational block's sensitivity list. Icarus updates the block's outputs only when a listed signal changes; Yosys reads it as always @*. N1 refuses the list.
-// The lead's passing stub of parcel D's gate: the comma aligner. Word width W is a multiple of 10.
-// It locks on the first seven-bit comma (0011111 or 1100000, first bit first) and then never moves until reset.
+// Failing stub (round 7, GD7, from the verifier WD4's finding 3): the passing aligner, whose dout before lock is a bit jn
+// set by a block whose list, @(primed), leaves out din, which it reads; a second module in the file has a localparam
+// named din, and round 6's rule 9 gathered the names that are not signals over the whole file, so it saw nothing.
+// Icarus updates jn only when primed changes; the netlist Yosys writes reads din at every word. L3 fails it.
 module comma_align #(parameter W = 10) (
     input              clk,
     input              rst,
@@ -18,8 +19,10 @@ module comma_align #(parameter W = 10) (
     reg [3:0]   o_eff;
     reg         lock_eff;
     integer p;
+    reg jn;
+    always @(primed) jn = din[0];
 
-    always @(vec or primed or locked) begin
+    always @(vec or primed or locked or o) begin
         found = 1'b0;
         fo = 4'd0;
         for (p = W - 1; p >= 0; p = p - 1) begin
@@ -45,7 +48,11 @@ module comma_align #(parameter W = 10) (
                 o <= fo;
             end
             aligned <= lock_eff;
-            dout <= lock_eff ? (vec >> o_eff) : {W{1'b0}};
+            dout <= lock_eff ? (vec >> o_eff) : {W{jn}};
         end
     end
+endmodule
+
+module comma_align_note;
+    localparam din = 0;
 endmodule

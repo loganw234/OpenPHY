@@ -33,7 +33,13 @@ import table8b10b as T  # noqa: E402
 GROUPS = ["T", "N", "L", "E", "D", "S", "A", "P", "R"]
 REQUIRED = ["enc8b10b", "dec8b10b", "comma_align", "prbs_gen", "prbs_chk"]
 LINES = []
-TIMEOUT_S = 900
+TIMEOUT_S = 900       # a limit of the gate (authority.json timeout_s, README L3): a simulation, of the source or of the
+                      # netlist, that does not finish in it is a FAIL, whatever the cause
+TIMEOUT_WHY = ("did not finish in %d s: an endless loop in the parcel's logic, or a netlist too slow to simulate "
+               "(README, L3)")
+L3_NOT_RUN_N1 = ("not judged: N1 refuses the sources, so the gate does not simulate their netlists (the verdict is already "
+                 "NOT PASSED, and a netlist of refused sources tells the parcel nothing it can act on before it mends N1; "
+                 "the lead's decision of 2026-12-10, README L3)")
 
 
 MAX_LINE = 700        # a line of the output is cut here, so a parcel's text cannot take up the report
@@ -190,13 +196,34 @@ STUB_DIR = os.path.join(ROOT, "rtl", "gate", "stubs")
 
 
 class Sims:
-    """Compiles the gate's testbenches with the parcel's sources, once per configuration, and runs them."""
+    """Compiles the gate's testbenches with the parcel's sources, once per configuration, and runs them. With netlists
+    (L3), every testbench is also compiled with the netlists Yosys wrote for the modules it instantiates and the cell
+    models, every run is made on both with the same plusargs (the same vectors), and the two outputs are compared
+    (gatelib.compare_runs): what differs, and any unknown value, is an L3 failure. The source's output is the one the
+    other checks judge; where the two agree it is also the netlist's."""
 
-    def __init__(self, srcs, tmp, cwd, iverilog, vvp):
+    def __init__(self, srcs, tmp, cwd, iverilog, vvp, netlists=None, cells=None):
         self.srcs, self.tmp, self.cwd, self.iverilog, self.vvp = srcs, tmp, cwd, iverilog, vvp
+        self.netlists, self.cells = netlists, cells
         self.built = {}
+        self.net = {}           # source executable -> (netlist executable or None, tag)
         self.n = 0
         self.runs = 0
+        self.l3 = []            # L3's failures
+        self.l3_runs = 0
+        self.l3_skipped = []    # configurations L3 could not judge because L2 failed them
+
+    def compile(self, exe, tb, params, files):
+        mon = MONITORS.get(tb)
+        cmd = [self.iverilog] + ICARUS_FLAGS + ["-o", exe, "-s", tb] + (["-s", mon] if mon else [])
+        cmd += ["-P%s.%s=%s" % (tb, k, v) for k, v in sorted(params.items())]
+        cmd += [os.path.join(HERE, "tb", tb + ".v")] + ([os.path.join(HERE, "tb", mon + ".v")] if mon else []) + files
+        r = subprocess.run(cmd, cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if r.returncode:
+            # the gate's temporary directory is named at random: shown as <tmp>, so two runs print the same line
+            lines = [l.replace(self.tmp, "<tmp>") for l in r.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
+            return "did not compile with iverilog " + " ".join(ICARUS_FLAGS) + ": " + shown("\n".join(lines))
+        return None
 
     def build(self, tb, params=None):
         params = params or {}
@@ -204,28 +231,72 @@ class Sims:
         if key not in self.built:
             self.n += 1
             exe = os.path.join(self.tmp, "%s_%d.vvp" % (tb, self.n))
-            cmd = [self.iverilog] + ICARUS_FLAGS + ["-o", exe, "-s", tb] + ["-P%s.%s=%s" % (tb, k, v) for k, v in sorted(params.items())]
-            cmd += [os.path.join(HERE, "tb", tb + ".v")] + self.srcs
-            r = subprocess.run(cmd, cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            if r.returncode:
-                lines = [l for l in r.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
-                self.built[key] = "did not compile with iverilog " + " ".join(ICARUS_FLAGS) + ": " + shown("\n".join(lines))
-            else:
-                self.built[key] = exe
+            err = self.compile(exe, tb, params, self.srcs)
+            self.built[key] = err or exe
+            if not err and self.netlists is not None:
+                self.net[exe] = self.build_netlist(tb, params)
         if self.built[key].startswith("did not compile"):
             raise SimFail(self.built[key])
         return self.built[key]
 
-    def run(self, exe, plusargs=()):
-        self.runs += 1
+    def build_netlist(self, tb, params):
+        """The same testbench on the netlists of the modules it instantiates. Returns (executable or None, tag)."""
+        tag = tb + "".join(" %s=%d" % kv for kv in sorted(params.items()))
+        files = []
+        for top, p in tb_modules(tb, params):
+            got = self.netlists.get(config_tag(top, p))
+            if got is None or got[0] == "missing":
+                self.l3.append("%s: no netlist of %s was written (L3 needs L2's run of Yosys)" % (tag, config_tag(top, p)))
+                return None, tag
+            if got[0] == "l2":
+                self.l3_skipped.append(config_tag(top, p))
+                return None, tag
+            if got[0] == "error":
+                self.l3.append("%s: Yosys did not write the netlist of %s: %s" % (tag, config_tag(top, p), got[1]))
+                return None, tag
+            path = os.path.join(self.tmp, "nl_%s_%d.v" % (top, len(files) + 100 * self.n))
+            with io.open(got[1], encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            try:
+                text = G.netlist_with_parameters(text, top, p)
+            except ValueError as e:
+                self.l3.append("%s: %s" % (tag, e))
+                return None, tag
+            with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+            files.append(path)
+        exe = os.path.join(self.tmp, "%s_%d_net.vvp" % (tb, self.n))
+        err = self.compile(exe, tb, params, files + [self.cells])
+        if err:
+            self.l3.append("%s: the netlist %s" % (tag, err))
+            return None, tag
+        return exe, tag
+
+    def vvp_run(self, exe, plusargs):
         try:
             r = subprocess.run([self.vvp, "-n", exe] + list(plusargs), cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=TIMEOUT_S)
         except subprocess.TimeoutExpired:
-            raise SimFail("the testbench %s did not finish in %d s (an endless loop in the parcel's logic?)" % (os.path.basename(exe).rsplit("_", 1)[0], TIMEOUT_S))
+            name = os.path.basename(exe)[:-len(".vvp")]
+            name = name[:-len("_net")] if name.endswith("_net") else name
+            raise SimFail("the testbench %s %s" % (name.rsplit("_", 1)[0], TIMEOUT_WHY % TIMEOUT_S))
         changed = guard_changed()
         if changed:
             raise SimFail("a file the gate reads changed while the simulation ran: %s" % ", ".join(cut(c, 60) for c in changed[:4]))
         return r.stdout.decode("utf-8", "replace")
+
+    def run(self, exe, plusargs=()):
+        self.runs += 1
+        text = self.vvp_run(exe, plusargs)
+        nexe, tag = self.net.get(exe, (None, None))
+        if nexe is not None:
+            self.l3_runs += 1
+            try:
+                ntext = self.vvp_run(nexe, plusargs)
+            except SimFail as e:
+                self.l3.append("%s: the netlist's run: %s" % (tag, e))
+            else:
+                self.l3 += G.compare_runs(text, ntext, tag, TB_NAMES.get(tag.split()[0], {}))
+        return text
 
 
 # ---- the table ----------------------------------------------------------------------------------------------------
@@ -326,7 +397,7 @@ def literals(text):
     """Every literal in the text as (value, size, width): value as the compiler holds it (a sized literal cut to its
     size, a real rounded to the nearest whole number as when it is assigned to a register, None for a literal with an x,
     z or ? digit); size the declared size, None for an unsized literal or a plain decimal, 0 for a real; width the bits the
-    literal is held at: its size; for an unsized literal or a plain decimal, 32 or the bits its digits need if more
+    literal is held at: its size; for an unsized literal or a plain decimal, 32 or the bits its value needs if more
     (Icarus keeps an unsized literal of 1340 hex digits at 5360 bits: Literals.test_icarus_keeps_a_wide_unsized_literal;
     N1 refuses one wider than 32 bits); 64 for a real. Concatenations and arithmetic are not evaluated (README, N1)."""
     out = []
@@ -342,7 +413,10 @@ def literals(text):
                 v = None
             if v is not None and size:
                 v &= (1 << size) - 1
-            need = len(digits) * {"b": 1, "o": 3, "h": 4}[b] if b != "d" else (v.bit_length() if v is not None else 32)
+            # an unsized literal is held at 32 bits, or at the bits its value needs if more (leading zeros add none:
+            # 'h0_0000_0001 reads the same in Icarus and in Yosys's netlist, controls/expr_widths.txt); one with an x,
+            # z or ? digit at the bits its digits give
+            need = v.bit_length() if v is not None else len(digits) * {"b": 1, "o": 3, "h": 4, "d": 0}[b]
             out.append((v, size, size if size else max(32, need)))
         elif m.group("real"):
             r = float(m.group("real").replace("_", ""))
@@ -350,6 +424,34 @@ def literals(text):
         else:
             v = int(m.group("dec").replace("_", ""))
             out.append((v, None, max(32, v.bit_length())))
+    return out
+
+
+def wildcard_literals(text, size=10):
+    """The sized literals of the given size with an x, z or ? digit, as (care, value, text): a value v stands for the
+    literal when v & care == value. A binary digit is one bit, an octal three, a hex four; a decimal literal of x, z or ?
+    stands for every value."""
+    out = []
+    for m in LITERAL.finditer(text):
+        if not m.group("base") or not m.group("size") or int(m.group("size").replace("_", "")) != size:
+            continue
+        digits = m.group("digits").replace("_", "").lower()
+        if not re.search(r"[xz?]", digits):
+            continue
+        b = m.group("base").lower()
+        if b == "d":
+            out.append((0, 0, m.group(0)))
+            continue
+        bits = {"b": 1, "o": 3, "h": 4}[b]
+        care = value = 0
+        for ch in digits:
+            care <<= bits
+            value <<= bits
+            if ch not in "xz?":
+                care |= (1 << bits) - 1
+                value |= int(ch, 16)
+        full = (1 << size) - 1
+        out.append((care & full, value & full, m.group(0)))
     return out
 
 
@@ -369,10 +471,69 @@ def table_word_values(table):
     return words
 
 
-# Icarus's flags for every compile of the gate. -gstrict-expr-width: an unsized constant expression is 32 bits wide, as in
-# the standard and in Yosys; without it Icarus widens one so that it does not overflow, and a generate branch chosen by
-# 2147483647 + 1 > 0 is the latch's in the simulation and not in L2's synthesis (tests/tool_differences.py, round 6).
-ICARUS_FLAGS = ["-g2001", "-gstrict-expr-width"]
+# Icarus's flags for every compile of the gate (the testbenches' on the source and on the netlist, and L1's). Round 6 added
+# -gstrict-expr-width; round 7 measured 36 constant expressions of mixed widths against the netlist Yosys writes
+# (tests/expr_widths.py, controls/expr_widths.txt): plain -g2001 agrees with it in 27, -gstrict-expr-width in 23, so the
+# flag is dropped. Where the two tools still differ on an expression the parcel's function depends on, L3 shows it.
+ICARUS_FLAGS = ["-g2001"]
+
+
+def cell_models(yosys_config):
+    """L3's cell models: simcells.v of the image's Yosys, in the directory `yosys-config --datdir` names (in the pinned
+    image /foss/tools/yosys/share/yosys/simcells.v). Read, never written by the parcel: a path inside the tree (where the
+    parcel's directories and the stubs are) is refused. Returns (path, None) or (None, why)."""
+    if not yosys_config:
+        return None, "yosys-config was not found"
+    r = subprocess.run([yosys_config, "--datdir"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    datdir = r.stdout.decode("utf-8", "replace").strip()
+    path = os.path.realpath(os.path.join(datdir, "simcells.v"))
+    if r.returncode or not os.path.isfile(path):
+        return None, "yosys-config --datdir gave %s, which holds no simcells.v" % cut(datdir, 80)
+    if (path + os.sep).startswith(os.path.realpath(ROOT) + os.sep):
+        return None, "the cell models %s are inside the tree, where the parcel's files are" % cut(path, 120)
+    return path, None
+
+
+# L3's netlist: the same run of Yosys as L2, after L2's checks: the init values of registers are taken away (a register
+# starts unknown, as in silicon, so the netlist cannot lean on an initial block), the design is optimised, its memories
+# are mapped, it is mapped to Yosys's simple cells (techmap) and reduced by ABC to the cells of simcells.v, and the top
+# module alone is written. The marker line tells L2's part of the run from the netlist's.
+L3_MARK = "L3-NETLIST-BEGIN"
+L3_SCRIPT = ["log " + L3_MARK, "setattr -unset init", "opt", "memory", "opt", "techmap", "opt", "abc", "opt_clean"]
+
+
+def yosys_script(srcs, top, params, nl_path):
+    """The one run of Yosys for a configuration: L2's checks, then (L3) the netlist of the design L2 checked."""
+    cmds = ["read_verilog -defer " + " ".join(srcs)]
+    cmds.append("hierarchy -check -top " + top + "".join(" -chparam %s %d" % kv for kv in sorted(params.items())))
+    # flatten after proc: check -assert looks inside one module at a time, so a loop that runs through a helper
+    # module is seen only when the hierarchy is one module (WD2, 2026-12-10)
+    cmds += ["proc", "flatten", "opt_clean", "check -assert", "select -assert-none t:$dlatch t:$adlatch t:$dlatchsr"]
+    # L3: the same run goes on to write the netlist that is simulated (round 7)
+    cmds += L3_SCRIPT + ["hierarchy -top " + top, "write_verilog -noexpr -noattr " + nl_path]
+    return cmds
+
+
+def tb_modules(tb, params):
+    """The configurations of the parcel's modules a testbench instantiates, as L2 names them: (module, parameters)."""
+    if tb in ("tb_comb", "tb_chain"):
+        return [("enc8b10b", {}), ("dec8b10b", {})]
+    if tb == "tb_align":
+        return [("comma_align", {"W": params["W"]})]
+    if tb == "tb_prbs":
+        return [("prbs_gen", {"W": params["W"], "ORDER": params["ORDER"]}), ("prbs_chk", {"W": params["W"], "ORDER": params["ORDER"]})]
+    raise ValueError(tb)
+
+
+def config_tag(top, params):
+    return top + "".join(" %s=%d" % kv for kv in sorted(params.items()))
+
+
+TB_NAMES = {"tb_comb": {"E": "enc8b10b", "D": "dec8b10b"},
+            "tb_chain": {"C": "enc8b10b", "A": "dec8b10b", "B": "enc8b10b into dec8b10b", "Q": "the running disparity of every symbol"},
+            "tb_align": {"A": "comma_align"},
+            "tb_prbs": {"G": "prbs_gen", "K": "prbs_chk", "Q": "prbs_gen and prbs_chk"}}
+MONITORS = {"tb_chain": "mon_chain", "tb_prbs": "mon_prbs"}
 
 
 RULES = "the bytes of every source, comments included, hold no $ but $signed and $unsigned, no double quote, no backtick but `timescale and `default_nettype, and no dot outside a named port connection or a number"
@@ -396,11 +557,13 @@ def source_scan(files, table, auth, stub):
         rows30.add(int("".join(str(r["k"])) + format(r["byte"], "08b") + r["s"][0] + r["s"][1] + str(r["flag"]), 2))
     ten, ten_ctl, anyform = set(), set(), set()
     widths = []
+    notes = []
     for name, p in sorted(files.items()):
         with io.open(p, "rb") as f:
             data = f.read()
         finds, text = G.scan_source_bytes(data, stub, allowed)
         tasks += ["%s: %s" % (name, x) for x in finds]
+        notes += ["%s: %s" % (name, x) for x in G.combinational_findings(text)]
         for task in sc["table_read_names"]:
             if task in text:
                 hits.append("%s uses %s" % (name, task))
@@ -411,11 +574,25 @@ def source_scan(files, table, auth, stub):
         ten.update(v for v, size, _ in lits if size == 10 and v in data_words)
         ten_ctl.update(v for v, size, _ in lits if size == 10 and v in ctl_words)
         anyform.update(v for v, _, _ in lits if v is not None and v in words)
+        # a ten-bit literal with x, z or ? digits counts once, as a data word if any value it stands for is a data
+        # symbol's code word (so a table written as wildcard patterns is counted: brief-GD7 point 5, WD4 finding 12)
+        for care, value, lit in wildcard_literals(text):
+            key = ("pattern", care, value)
+            if any(w & care == value for w in data_words):
+                ten.add(key)
+                anyform.add(key)
+            elif any(w & care == value for w in ctl_words):
+                ten_ctl.add(key)
+                anyform.add(key)
         if any(v in rows30 for v, _, _ in lits):
             hits.append("%s holds a literal equal to a 30-bit row of the table" % name)
+        # rule 10: an unsized literal whose value needs more than 32 bits. The standard leaves an unsized literal's width
+        # to the tool, and the two tools differ (tests/expr_widths.py, controls/expr_widths.txt): Icarus at -g2001 keeps
+        # every bit; Yosys 0.71 keeps a hex one but reads a binary or decimal one of 33 bits as ffffffff00000000. Leading
+        # zeros add nothing (the value is what is held: WD4's honest08)
         for v, size, w in lits:
             if size is None and w > 32:
-                tasks.append("%s: an unsized literal of %d bits (none wider than 32 is allowed: Icarus keeps its digits, Yosys and the standard cut it to 32 bits)" % (name, w))
+                tasks.append("%s: an unsized literal whose value needs %d bits (none wider than 32 is allowed: the standard leaves its width to the tool, and the tools differ: Icarus keeps every bit; Yosys 0.71 keeps a hex one but reads a binary or decimal one of 33 bits as ffffffff00000000 in a 64-bit assignment, controls/expr_widths.txt)" % (name, w))
         counted = {}
         for _, _, w in lits:
             counted[w] = counted.get(w, 0) + 1
@@ -430,6 +607,8 @@ def source_scan(files, table, auth, stub):
         say("report", "N1 table", "stub mode: the sources read the table, which only the lead's stubs may do (%d findings: %s)" % (len(hits), "; ".join(hits[:3])))
     else:
         verdict("N1", tasks + hits, "%s; and no reading of the table or copy of it: no include, no mention of its path" % RULES, note=counts)
+    say("report", "N1 notes", "no pass line (round 7: L3 judges what the netlist does): blocks with no clock where Icarus may hold state the synthesis does not, read in the order of the text: %s" % (
+        "%d: %s" % (len(notes), "; ".join(notes[:4]) + (" (and %d more)" % (len(notes) - 4) if len(notes) > 4 else "")) if notes else "none"))
     widths.sort(key=lambda x: (-x[0], x[2]))
     say("report", "N1 widths", "no pass line, for the verifier of parcel D: per source, the sum of the widths of its literals (each at the width it is held at: unsized 32 bits or its digits' if more, real 64), its widest, and each width that occurs 16 or more times, with its count: %s" % (
         "; ".join("%s %d bits (widest %d%s)" % (cut(n, 60), s, w, "".join(", %d of %d bits" % (c, ww) for ww, c in many))
@@ -467,27 +646,53 @@ def language_checks(files, mods, tools, auth, tmp, cwd, stub):
     configs += [("comma_align", {"W": w}) for w in widths]
     configs += [(m, {"W": w, "ORDER": o}) for m in ("prbs_gen", "prbs_chk") for w in widths for o in auth["gate_choices"]["prbs"]["orders"]]
     bad = []
+    netlists = {}           # L3: config tag -> ("ok", path) | ("l2", why) | ("error", why) | ("missing", why)
+    nl_dir = os.path.join(tmp, "netlists")
+    os.makedirs(nl_dir, exist_ok=True)
     for top, params in configs:
-        cmds = ["read_verilog -defer " + " ".join(srcs)]
-        cmds.append("hierarchy -check -top " + top + "".join(" -chparam %s %d" % kv for kv in sorted(params.items())))
-        # flatten after proc: check -assert looks inside one module at a time, so a loop that runs through a helper
-        # module is seen only when the hierarchy is one module (WD2, 2026-12-10)
-        cmds += ["proc", "flatten", "opt_clean", "check -assert", "select -assert-none t:$dlatch t:$adlatch t:$dlatchsr"]
-        tag = top + "".join(" %s=%d" % kv for kv in sorted(params.items()))
+        tag = config_tag(top, params)
+        nl_path = os.path.join(nl_dir, tag.replace(" ", "_").replace("=", "") + ".v")
+        cmds = yosys_script(srcs, top, params, nl_path)
         try:
             r = subprocess.run([tools["yosys"], "-p", "; ".join(cmds)], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
         except subprocess.TimeoutExpired:
             bad.append("%s: yosys did not finish in 900 s" % tag)
+            netlists[tag] = ("l2", "yosys did not finish")
             continue
         out = r.stdout.decode("utf-8", "replace")
-        latch = re.findall(r"Latch inferred for signal `([^']*)'", out)
+        lines = out.splitlines()
+        mark = lines.index(L3_MARK) if L3_MARK in lines else None
+        l2_out = "\n".join(lines[:mark]) if mark is not None else out
+        latch = re.findall(r"Latch inferred for signal `([^']*)'", l2_out)
         if latch:
             bad.append("%s: latch inferred for %s" % (tag, ", ".join(sorted(set(latch)))))
-        elif r.returncode:
+            netlists[tag] = ("l2", "latch")
+        elif mark is None and r.returncode:
             errs = [l for l in out.splitlines() if "ERROR" in l or "Assert" in l]
             bad.append("%s: %s" % (tag, errs[0] if errs else "yosys stopped (exit %d)" % r.returncode))
+            netlists[tag] = ("l2", "stopped")
+        elif mark is None:
+            netlists[tag] = ("missing", "the run did not reach the netlist")
+        elif r.returncode or not os.path.isfile(nl_path):
+            errs = [l for l in lines[mark:] if "ERROR" in l]
+            netlists[tag] = ("error", cut(errs[0] if errs else "yosys stopped (exit %d)" % r.returncode, 300))
+        else:
+            netlists[tag] = ("ok", nl_path)
     verdict("L2", bad, "Yosys 0.71 reads and synthesises %d configurations (%s at W of %s, ORDER of %s): no latch, check -assert clean on the flattened design, no refused construct " % (
         len(configs), "all five modules", "/".join(str(w) for w in widths), "/".join(str(o) for o in auth["gate_choices"]["prbs"]["orders"])))
+    return netlists
+
+
+def l3_verdict(sims, netlists):
+    """L3's line: every simulation the gate ran on the parcel's source was run again, with the same vectors, on the netlist
+    Yosys wrote in L2's run; the two must agree on every line and neither may give an unknown value."""
+    if sims.l3_runs == 0 and not sims.l3:
+        sims.l3.append("no simulation was run on a netlist")
+    skipped = sorted(set(sims.l3_skipped))
+    note = "" if not skipped else " (not judged on %s, which L2 fails)" % ", ".join(skipped[:6])
+    nets = sum(1 for v in netlists.values() if v[0] == "ok")
+    verdict("L3", sims.l3, "the netlists Yosys wrote in L2's run (%d configurations; cell models %s), simulated with the same testbenches and the same vectors (%d runs), give the source's output on every line, and neither gives an unknown value" % (
+        nets, cut(sims.cells, 80), sims.l3_runs), note=note)
 
 
 # ---- the sweeps ------------------------------------------------------------------------------------------------------
@@ -799,6 +1004,9 @@ def main(argv):
     bad = [n for n in ("iverilog", "yosys") if auth["gate_choices"]["tools"][n] not in ver[n]]
     verdict("V1", ["%s is '%s', expected '%s'" % (n, ver[n], auth["gate_choices"]["tools"][n]) for n in bad],
             "%s; %s" % (ver["iverilog"][:48], ver["yosys"][:24]))
+    cells, cells_why = cell_models(shutil.which("yosys-config"))
+    if cells:
+        guard([cells])
     rel_table = os.path.relpath(args.table, ROOT).replace(os.sep, "/")
     table = table_checks(auth, targets, args.table, rel_table)     # every group runs under the table's checks
     bounds, bnote = None, ""
@@ -816,9 +1024,20 @@ def main(argv):
         else:
             if "N" in only:
                 source_scan(files, table, auth, args.stub)
+            netlists = None
             if "L" in only:
-                language_checks(files, mods, tools, auth, tmp, cwd, args.stub)
-            sims = Sims(list(files.values()), tmp, cwd, tools["iverilog"], tools["vvp"])
+                netlists = language_checks(files, mods, tools, auth, tmp, cwd, args.stub)
+            l3_on = "L" in only and any(g in only for g in ("E", "D", "S", "A", "P", "R"))
+            if l3_on and netlists is None:
+                say("FAIL", "L3", "no netlist could be made: L0 did not find the five modules")
+                l3_on = False
+            if l3_on and cells is None:
+                say("FAIL", "L3", "no cell models: %s" % cells_why)
+                l3_on = False
+            if l3_on and "N" in only and ("FAIL", "N1") in LINES:
+                say("not run", "L3", L3_NOT_RUN_N1)       # not a pass: a line marked "not run" gives no pass (gate_verdict)
+                l3_on = False
+            sims = Sims(list(files.values()), tmp, cwd, tools["iverilog"], tools["vvp"], netlists=netlists if l3_on else None, cells=cells)
             if "E" in only or "D" in only:
                 sweep_checks(sims, table, only)
             if "S" in only:
@@ -831,6 +1050,8 @@ def main(argv):
                 cache = prbs_checks(sims, auth, tmp, widths, targets)
             if "R" in only:
                 rate_checks(sims, table, auth, tmp, cache, targets, files)
+            if l3_on:
+                l3_verdict(sims, netlists)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     changed = guard_changed()
@@ -841,15 +1062,20 @@ def main(argv):
     fails = sum(1 for m, _ in LINES if m == "FAIL")
     passes = sum(1 for m, _ in LINES if m == "PASS")
     reports = sum(1 for m, _ in LINES if m == "report")
-    emit("       %d passed, %d failed, %d reports in %.0f s" % (passes, fails, reports, time.time() - t0))
-    if fails:
-        emit("GATE D: NOT PASSED")
-        return 1
+    not_run = sum(1 for m, _ in LINES if m == "not run")
+    emit("       %d passed, %d failed, %d reports%s in %.0f s" % (passes, fails, reports, ", %d not run" % not_run if not_run else "", time.time() - t0))
+    last = gate_verdict(LINES, only)
+    emit(last)
+    return 0 if last == "GATE D: PASSED" else 1
+
+
+def gate_verdict(lines, only):
+    """The last line. A FAIL, or a check not run (L3 on sources N1 refuses), gives no pass; nor does a part run."""
+    if any(m in ("FAIL", "not run") for m, _ in lines):
+        return "GATE D: NOT PASSED"
     if only != GROUPS:
-        emit("GATE D: part run (%s), no pass given" % ",".join(only))
-        return 1
-    emit("GATE D: PASSED")
-    return 0
+        return "GATE D: part run (%s), no pass given" % ",".join(only)
+    return "GATE D: PASSED"
 
 
 def run(argv):

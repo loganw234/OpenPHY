@@ -3,6 +3,8 @@
 // ends in the two characters that open a block comment, and before a line comment that holds the two that close one.
 // The compiler reads the escaped name up to the white space and takes the block as code; a comment stripper takes it for
 // a comment, so a scan of the stripped text sees no dot and no table word. The gate must fail this at N1, by name.
+// Round 7 (GD7): the passing stub's lookup is replaced by its round-7 form (stubs/pass/), which Yosys can make
+// into logic, so that L3 judges the stub; the one thing wrong is as before.
 module enc8b10b (
     input  [7:0] data,
     input        k,
@@ -16,22 +18,21 @@ module enc8b10b (
     assign k_err = 1'b0;
 
     reg [29:0] tbl [0:267];
-    reg [10:0] lut [0:1023];
-    reg [29:0] row;
-    reg [9:0]  w;
-    reg [9:0]  c;
-    integer i, j, r;
+    initial $readmemb("third_party/8b10b/8b10b_a.mem", tbl);
 
-    initial begin
-        $readmemb("third_party/8b10b/8b10b_a.mem", tbl);
-        for (i = 0; i < 1024; i = i + 1) lut[i] = 11'b0;
-        for (i = 0; i < 268; i = i + 1) begin
-            row = tbl[i];
-            for (r = 0; r < 2; r = r + 1) begin
-                w = r ? row[10:1] : row[20:11];
-                for (j = 0; j < 10; j = j + 1) c[j] = w[9 - j];
-                lut[{r[0], row[29], row[28:21]}] = {1'b1, c};
-            end
+    reg [29:0] row;
+    reg        found;
+    integer    i;
+    always @* begin
+        row = tbl[{1'b0, data}];
+        found = ~k;
+        if (k) begin
+            row = 30'b0;
+            for (i = 256; i < 268; i = i + 1)
+                if (tbl[i][28:21] == data) begin
+                    row = tbl[i];
+                    found = 1'b1;
+                end
         end
     end
 
@@ -43,9 +44,9 @@ module enc8b10b (
         end
     endfunction
 
-    wire [10:0] e = lut[{rd, k, data}];
-    wire [9:0] gc = e[9:0];
-    wire gke = k & ~e[10];
+    wire [9:0] w = rd ? row[10:1] : row[20:11];
+    wire [9:0] gc = {w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9]};
+    wire gke = k & ~found;
     wire grn = rd ^ (ones10(gc) != 5);
     wire \x/* ;
     localparam [9:0] L0 = 10'b1001110100;

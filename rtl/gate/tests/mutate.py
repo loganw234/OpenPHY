@@ -89,7 +89,7 @@ MUTATIONS = [
     ("WD12: a line with extra fields is accepted", "gatelib.py", "if len(tok) != ncols:", "if len(tok) < ncols:"),
     ("WD13: aligned may fall after lock", "gatelib.py", "    drop = [t for t in range(first, n) if samples[t][0] != 1]", "    drop = []"),
     ("WD14: the PRBS words' bit order reversed", "gatelib.py", "v |= bits[t * width + j] << j", "v |= bits[t * width + j] << (width - 1 - j)"),
-    ("WD15 and finding 2: L2 ignores a Yosys exit of 1", "check.py", "        elif r.returncode:\n", "        elif r.returncode > 1:\n"),
+    ("WD15 and finding 2: L2 ignores a Yosys exit of 1", "check.py", "        elif mark is None and r.returncode:\n", "        elif mark is None and r.returncode > 1:\n"),
     ("finding 4: the sync line judged one word late", "gatelib.py", "r[2] > sync_words:", "r[2] > sync_words + 1:"),
     # this round's own mends
     ("finding 10: the table (and so L) is loaded only for some groups", "check.py", "    table = table_checks(auth, targets, args.table, rel_table)", '    table = table_checks(auth, targets, args.table, rel_table) if "T" in only or any(g in only for g in "NESADPR") else None'),
@@ -124,11 +124,48 @@ MUTATIONS = [
     ("WD3 finding 7: the (*) of a sensitivity list is refused as an attribute", "gatelib.py", '_ATTRIBUTE = re.compile(r"\\(\\*(?!\\s*\\))")', '_ATTRIBUTE = re.compile(r"\\(\\*")'),
     ("GD6 item 4: a hot comment is allowed", "gatelib.py", "        m = _HOT_COMMENT.match(c)\n", "        m = None\n"),
     ("GD6 item 4: a hot comment is read in lower case only", "gatelib.py", '(?![A-Za-z0-9_])", re.I)', '(?![A-Za-z0-9_])")'),
-    ("GD6 item 4: the combinational blocks are not read", "gatelib.py", "    finds += combinational_findings(code)\n", ""),
-    ("GD6 item 4: an incomplete sensitivity list is allowed", "gatelib.py", "            if missing:\n", "            if False:\n"),
-    ("GD6 item 4: a read before a write is allowed", "gatelib.py", "        if early:\n", "        if False:\n"),
-    ("GD6 item 4: Icarus widens unsized expressions (no -gstrict-expr-width)", "check.py", 'ICARUS_FLAGS = ["-g2001", "-gstrict-expr-width"]', 'ICARUS_FLAGS = ["-g2001"]'),
+    # round 7: rule 9 is a report with no line (brief-GD7 point 2)
+    ("GD7 point 2: the combinational blocks are not read for the notes", "check.py", '        notes += ["%s: %s" % (name, x) for x in G.combinational_findings(text)]\n', ""),
+    ("GD7 point 2: an incomplete sensitivity list is not noted", "gatelib.py", "            if missing:\n", "            if False:\n"),
+    ("GD7 point 2: a read before a write is not noted", "gatelib.py", "        if early:\n", "        if False:\n"),
+    ("GD7 point 2: the notes fail N1 (rule 9 as a refusal, round 6)", "check.py", '        notes += ["%s: %s" % (name, x) for x in G.combinational_findings(text)]\n', '        tasks += ["%s: %s" % (name, x) for x in G.combinational_findings(text)]\n'),
+    ("GD7 point 2: a declaration in a named block is read as a read (WD4 honest00, honest01)", "gatelib.py", '        elif v in ("reg", "integer", "real", "realtime", "time", "wire", "signed"):\n', "        elif False:\n"),
+    ("GD7 point 2: a block that calls a task is read (WD4 honest07)", "gatelib.py", "        if b.calls_task:\n", "        if False:\n"),
+    ("GD7 point 2: the names that are not signals are gathered over the whole file (WD4 finding 3)", "gatelib.py", "        if j < first:\n            continue\n", "        if False:\n            continue\n"),
+    ("WD4 B2: rule 9 does not read an if's condition", "gatelib.py", '# if (\n            self.expr_until((")",)); self.take()\n', '# if (\n            while self.take()[1] != ")":\n                pass\n'),
+    ("WD4 B4: rule 9 skips any list with a comma", "gatelib.py", '            elif "posedge" in inner or "negedge" in inner:\n', '            elif "posedge" in inner or "negedge" in inner or "," in inner:\n'),
+    # rules 7, 8 and 10, mended (brief-GD7 point 3)
+    ("WD4 B3: rule 7 lets an attribute with a value through", "gatelib.py", '_ATTRIBUTE = re.compile(r"\\(\\*(?!\\s*\\))")', '_ATTRIBUTE = re.compile(r"\\(\\*(?![^)]*=)(?!\\s*\\))")'),
+    ("GD7 point 3: rule 8 takes only spaces and tabs before the word (round 6)", "gatelib.py", "[ \\t\\n\\r\\v\\f]*(synopsys|synthesis)", "[ \\t]*(synopsys|synthesis)"),
+    ("WD4 B1: an unsized 'd literal is held at 32 bits whatever its value", "check.py", "            out.append((v, size, size if size else max(32, need)))\n", '            out.append((v, size, size if size else (32 if b == "d" else max(32, need))))\n'),
+    ("GD7 point 3: rule 10 counts an unsized literal's leading zeros", "check.py", "            need = v.bit_length() if v is not None else", '            need = max(v.bit_length(), len(digits) * {"b": 1, "o": 3, "h": 4, "d": 0}[b]) if v is not None else'),
+    ("GD7 point 3: rule 10's message does not give the measured reason", "check.py", "reads a binary or decimal one of 33 bits as ffffffff00000000 in a 64-bit assignment", "differs"),
+    # N1's count of wildcard literals (brief-GD7 point 5)
+    ("GD7 point 5: a ten-bit literal with x, z or ? digits is not counted", "check.py", "        for care, value, lit in wildcard_literals(text):\n", "        for care, value, lit in []:\n"),
+    ("GD7 point 5: a wildcard literal counts only as a control word", "check.py", "            if any(w & care == value for w in data_words):\n", "            if False:\n"),
+    # the strict-width flag, measured (brief-GD7 point 4)
+    ("GD7 point 4: Icarus runs with -gstrict-expr-width, the setting that agrees with Yosys less", "check.py", 'ICARUS_FLAGS = ["-g2001"]', 'ICARUS_FLAGS = ["-g2001", "-gstrict-expr-width"]'),
     ("GD6 item 4: L1 compiles without the gate's flags", "check.py", '[tools["iverilog"]] + ICARUS_FLAGS + ["-Wall"', '[tools["iverilog"], "-g2001"] + ["-Wall"'),
+    # the test that could not fail (brief-GD7 point 6, WD4 finding 7)
+    ("GD7 point 6: Yosys's proof is asked without -verify (it exits 0 when the proof fails)", "gatelib.py", "sat -prove %s %d -verify", "sat -prove %s %d"),
+    # L3 (brief-GD7 point 8)
+    ("GD7 L3: the netlist's run is skipped", "check.py", "        if nexe is not None:\n            self.l3_runs += 1\n", "        if False:\n            self.l3_runs += 1\n"),
+    ("GD7 L3: the source is compared with itself", "check.py", "                ntext = self.vvp_run(nexe, plusargs)\n", "                ntext = text\n"),
+    ("GD7 L3: a difference is printed and not failed", "gatelib.py", '                out.append("%s: the source and the netlist differ first at', '                print("%s: the source and the netlist differ first at'),
+    ("GD7 L3: an unknown value is taken as a match", "gatelib.py", "                if _UNKNOWN.search(ln[1:]):\n", "                if False:\n"),
+    ("GD7 L3: the cell models may come from the parcel's directory (inside the tree)", "check.py", "    if (path + os.sep).startswith(os.path.realpath(ROOT) + os.sep):\n", "    if False:\n"),
+    ("GD7 L3: the netlist is compiled with the parcel's sources, not the cell models", "check.py", "        err = self.compile(exe, tb, params, files + [self.cells])\n", "        err = self.compile(exe, tb, params, files + self.srcs)\n"),
+    ("GD7 L3: the registers' initial values are kept in the netlist", "check.py", '"setattr -unset init", ', ""),
+    ("GD7 L3: L3 passes when no run was made on a netlist", "check.py", "    if sims.l3_runs == 0 and not sims.l3:\n", "    if False:\n"),
+    ("GD7 L3: the netlist is made in a second run of Yosys, not after L2's checks", "check.py", '    cmds += L3_SCRIPT + ["hierarchy -top " + top, "write_verilog -noexpr -noattr " + nl_path]\n', '    cmds = cmds[:2] + L3_SCRIPT + ["hierarchy -top " + top, "write_verilog -noexpr -noattr " + nl_path]\n'),
+    ("GD7 lead 10:15: netlists are not simulated even when N1 passes", "check.py", 'if l3_on and "N" in only and ("FAIL", "N1") in LINES:', 'if l3_on and "N" in only:'),
+    ("GD7 lead 10:15: netlists are still simulated when N1 refuses", "check.py", 'if l3_on and "N" in only and ("FAIL", "N1") in LINES:', 'if False:'),
+    ("GD7 lead 10:15: a check not run gives a pass", "check.py", 'if any(m in ("FAIL", "not run") for m, _ in lines):', 'if any(m in ("FAIL",) for m, _ in lines):'),
+    ("GD7 lead 10:15: the line for L3 not run is marked report", "check.py", 'say("not run", "L3", L3_NOT_RUN_N1)', 'say("report", "L3", L3_NOT_RUN_N1)'),
+    ("GD7 lead 10:15: the time-out message names only an endless loop", "check.py", "did not finish in %d s: an endless loop in the parcel's logic, or a netlist too slow to simulate ", "did not finish in %d s: an endless loop in the parcel's logic? "),
+    ("GD7 lead 10:15: a netlist's time-out is not counted against L3", "check.py", 'self.l3.append("%s: the netlist\'s run: %s" % (tag, e))', "pass"),
+    ("GD7: a compile error names the gate's temporary directory (kept runs differ between runs)", "check.py", 'l.replace(self.tmp, "<tmp>") for l in', "l for l in"),
+    ("GD7 L3: a latch L2 fails is still given a netlist", "check.py", '            netlists[tag] = ("l2", "latch")\n', '            netlists[tag] = ("ok", nl_path)\n'),
 ]
 
 

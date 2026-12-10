@@ -114,7 +114,8 @@ def build(h, S, B, scenario, brk, patched, runr, has):
     def fake_measure(spec):
         """A stand-in for gridpoint.measure: the real eight entries of the corner's file, with SPICE at table x (1 + off/100) and
         reached as spec[(corner process section, index)] says (default: reached, +5 percent)."""
-        def measure(kit, corner, lib, inv, name):
+        def measure(kit, corner, lib, inv, name, rules=None):
+            spec.setdefault("seen", {})[corner["process_section"]] = lib.path
             if spec.get("raise"):
                 raise RuntimeError("the simulator failed")
             es = gp().entries(lib, inv)
@@ -125,8 +126,13 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             return es
         return measure
 
-    def grid_lines(g, kit, against, spec, line=15.0):
-        return h.run(g, g.check_6_grid, [kit], {kit.id: against}, line, "t", fake_measure(spec))
+    def rules_with(g, **change):
+        r = g.grid_rules(h.AUTH)
+        r.update(change)
+        return r
+
+    def grid_lines(g, kit, against, spec, line=15.0, rules=None):
+        return h.run(g, g.check_6_grid, [kit], {kit.id: against}, line, "t", fake_measure(spec), g.CORNERS, rules)
 
     def corner_marks(lines):
         if any(m == "FELL" for m, _, _ in lines):
@@ -159,18 +165,30 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         ok = ok and set(corner_marks(grid_lines(g, kit, "grid_points", {"raise": True}))) == {"FAIL"}
         ok = ok and set(corner_marks(grid_lines(g, kit, "chain", {"raise": True}))) == {"report"}
         ok = ok and len(corner_marks(grid_lines(g, kit, "chain", {"raise": True}))) == 3
+        # the first counted entry is held like the others (round 7, WA6's break 1)
+        ok = ok and corner_marks(grid_lines(g, kit, "grid_points", {(ss, 0): (-16.0, True)})) == ["FAIL", "PASS", "PASS"]
+        # each corner's entries are read from that corner's own file (WA6's break 4, in the gate's code)
+        spec = {}
+        grid_lines(g, kit, "grid_points", spec)
+        ok = ok and all(spec["seen"].get(kit.a["corners"][c]["process_section"]) == kit.path(c) for c in ("slow", "typical", "fast"))
+        # at_least_counted is authority.json's: four counted pass at 4 and fail at 5
+        ok = ok and corner_marks(grid_lines(g, kit, "grid_points", four, rules=rules_with(g, at_least_counted=5))) == ["FAIL", "PASS", "PASS"]
+        ok = ok and has(grid_lines(g, kit, "grid_points", four, rules=rules_with(g, at_least_counted=5)), "6", "FAIL", "FEWER THAN 5")
         return ok
 
     for label, old, new in (
             ("the grid comparison is one-sided", 'all(abs(e["off_pct"]) <= line for e in counted)', 'all(e["off_pct"] <= line for e in counted)'),
             ("the grid comparison takes a line of the code's", 'all(abs(e["off_pct"]) <= line for e in counted)', 'all(abs(e["off_pct"]) <= 20.0 for e in counted)'),
-            ("three counted entries are enough", 'ok = len(counted) >= 4 and', 'ok = len(counted) >= 3 and'),
+            ("three counted entries are enough", 'ok = len(counted) >= least and', 'ok = len(counted) >= 3 and'),
+            ("the count's floor is the code's, not authority.json's", 'least = rules["at_least_counted"]', 'least = 4'),
+            ("the first counted entry is never held", 'all(abs(e["off_pct"]) <= line for e in counted)', 'all(abs(e["off_pct"]) <= line for e in counted[1:])'),
+            ("every corner's grid points are read from the typical file", 'libs = {c: libref.Lib(k.path(c)) for c in CORNERS}', 'libs = {c: libref.Lib(k.path("typical")) for c in CORNERS}'),
             ("an entry not reached is counted", 'counted = [e for e in res if e["reached"]]', 'counted = list(res)'),
             ("no kit is held at the grid points", 'held = against[k.id] == "grid_points"', 'held = False'),
             ("a kit held to the chain is held at the grid points too", 'held = against[k.id] == "grid_points"', 'held = against[k.id] is not None'),
             ("a failed simulation is only reported", 'say("FAIL" if held else "report", "6", "%s %s at the table\'s grid points: %s"',
              'say("report", "6", "%s %s at the table\'s grid points: %s"'),
-            ("the grid part's verdict is ignored", 'say("PASS" if ok else "FAIL", "6", text + "; line %g, at least 4 counted', 'say("PASS", "6", text + "; line %g, at least 4 counted'),
+            ("the grid part's verdict is ignored", 'say("PASS" if ok else "FAIL", "6", text + "; line %g, at least %d counted', 'say("PASS", "6", text + "; line %g, at least %d counted'),
     ):
         brk(label, "grid_points_are_held", old, new)
 
@@ -197,10 +215,21 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         sgot = dict(got, slow=gp().entries(libs["typical"], kit.inv))
         ok = ok and len(nopass(h.run(g, g.check_6_grid_resolving, kit, swapped, sgot, 15.0, True))) == 1
         ok = ok and nopass(h.run(g, g.check_6_grid_resolving, kit, swapped, sgot, 15.0, False)) == []
-        return ok and len(nopass(h.run(g, g.check_6_grid_resolving, kit, libs, {}, 15.0, True))) == 1
+        ok = ok and len(nopass(h.run(g, g.check_6_grid_resolving, kit, libs, {}, 15.0, True))) == 1
+        # each corner in turn holds the neighbour's entries: only the pair that reads that corner sees it (WA6's break 3)
+        for c, other in (("slow", "typical"), ("typical", "fast"), ("fast", "typical")):
+            bad = dict(got)
+            bad[c] = gp().entries(libs[other], kit.inv)
+            ok = ok and len(nopass(h.run(g, g.check_6_grid_resolving, kit, libs, bad, 15.0, True))) == 1
+        # the margin is authority.json's: just over lo / 15 makes the fine case NO PASS
+        ok = ok and len(nopass(h.run(g, g.check_6_grid_resolving, kit, libs, got, 15.0, True, 1.01 * lo / 15.0))) == 1
+        return ok and nopass(h.run(g, g.check_6_grid_resolving, kit, libs, got, 15.0, True, 1.0)) == []
 
     for label, old, new, target in (
-            ("the grid self-check never says NO PASS", 'if held and not abs(dv) > line:', 'if False:', "check.py"),
+            ("the grid self-check never says NO PASS", 'if held and not abs(dv) > margin * line:', 'if False:', "check.py"),
+            ("the self-check's margin is the code's", 'if held and not abs(dv) > margin * line:', 'if held and not abs(dv) > line:', "check.py"),
+            ("the self-check drops typical's entries", '    for here, there in (("slow", "typical"), ("typical", "slow"), ("typical", "fast"), ("fast", "typical")):\n        if here not in got:',
+             '    for here, there in (("slow", "typical"), ("typical", "slow"), ("fast", "typical")):\n        if here not in got:', "check.py"),
             ("the grid self-check takes the largest difference", 'if best is None or abs(dv) < abs(best[0]):', 'if best is None or abs(dv) > abs(best[0]):', "check.py"),
             ("the grid self-check reads a corner against itself", 'for here, there in (("slow", "typical"), ("typical", "slow"), ("typical", "fast"), ("fast", "typical")):\n        if here not in got:',
              'for here, there in (("slow", "slow"), ("typical", "typical"), ("fast", "fast")):\n        if here not in got:', "check.py"),
@@ -246,6 +275,7 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         reached, SPICE against the entry exactly, in at most the decks allowed."""
         G = gp()
         L = lr()
+        RULES = g.grid_rules(h.AUTH)
         kit = [x for x in h.kits_of(g) if x.id == "ihp-sg13g2"][0]
         lib = L.Lib(kit.path("slow"))
         inv = kit.inv
@@ -270,6 +300,12 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         body, need = G.deck("ihp-sg13g2", th, [(es[0], 2.0), (es[4], 0.0)])
         lines = body.split("\n")
         ok = ok and need == ["si0", "dg0", "si1", "dg1"] and lines[-3:] == [".control", "set num_threads=1", ".endc"]
+        # the time step is the finest of the pairs' (WA6's break 2): two pairs whose own steps differ
+        fine = min(min(e["slew_ps"], abs(e["table_ps"])) for e in (es[0], es[3])) / 50.0
+        coarse = max(min(e["slew_ps"], abs(e["table_ps"])) for e in (es[0], es[3])) / 50.0
+        tran = [l for l in G.deck("ihp-sg13g2", th, [(es[0], 0.0), (es[3], 0.0)])[0].split("\n") if l.startswith(".tran ")]
+        ok = ok and coarse > 2.0 * fine
+        ok = ok and len(tran) == 1 and abs(float(tran[0].split()[1].rstrip("p")) / fine - 1.0) < 1e-3
         ok = ok and ".meas tran si0 trig v(a0) val='0.7*vdd' fall=1 targ v(a0) val='0.3*vdd' fall=1" in lines
         ok = ok and ".meas tran si1 trig v(a1) val='0.1*vdd' rise=1 targ v(a1) val='0.9*vdd' rise=1" in lines
         ok = ok and ".meas tran dg0 trig v(a0) val='0.55*vdd' fall=1 targ v(y0) val='0.4*vdd' rise=1" in lines
@@ -293,25 +329,46 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         with patched(lib, thresholds=lambda: {"input_threshold_pct_rise": 50.0, "input_threshold_pct_fall": 50.0, "output_threshold_pct_rise": 50.0,
                                                "output_threshold_pct_fall": 50.0, "slew_lower_threshold_pct_rise": 20.0, "slew_lower_threshold_pct_fall": 20.0,
                                                "slew_upper_threshold_pct_rise": 80.0, "slew_upper_threshold_pct_fall": 80.0, "slew_derate_from_library": 1.0}):
-            res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run(state))
+            res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run(state), rules=RULES)
         fast = [r for r in res if r["slew_ps"] < 30.0]
         slow = [r for r in res if r["slew_ps"] >= 30.0]
         ok = ok and len(fast) == 4 and len(slow) == 4
         ok = ok and all(r["reached"] is False and r["c_drv_ff"] == 0.0 and r["unsettled"] is False for r in fast)
         ok = ok and all(r["reached"] is True and abs(r["tune_pct"]) <= 1.0 and r["c_drv_ff"] > 0.0 for r in slow)
         ok = ok and all(abs(r["off_pct"] - 3.0) < 1e-6 for r in res)
-        ok = ok and 1 < state["decks"] <= 1 + G.ROUNDS and res[0]["decks"] == state["decks"]
+        ok = ok and 1 < state["decks"] <= 1 + RULES["rounds"] and res[0]["decks"] == state["decks"]
         # a driver whose edge is 3 percent slower than every entry whatever its load: nothing is within 1 percent, nothing reached
         flat = {"bodies": [], "span": 0.6, "derate": 1.0, "entries": es, "flat": 1.03}
         with patched(lib, thresholds=lambda: {"input_threshold_pct_rise": 50.0, "input_threshold_pct_fall": 50.0, "output_threshold_pct_rise": 50.0,
                                                "output_threshold_pct_fall": 50.0, "slew_lower_threshold_pct_rise": 20.0, "slew_lower_threshold_pct_fall": 20.0,
                                                "slew_upper_threshold_pct_rise": 80.0, "slew_upper_threshold_pct_fall": 80.0, "slew_derate_from_library": 1.0}):
-            res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run(flat))
-        ok = ok and all(r["reached"] is False for r in res)
-        return ok and len(G.SWEEP) >= 3 and G.SWEEP[0] == 0.0
+            res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run(flat), rules=RULES)
+            ok = ok and all(r["reached"] is False for r in res)
+            # authority.json's tolerance decides it: at 5 percent the same driver reaches every entry
+            res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run(dict(flat, bodies=[])), rules=dict(RULES, tune_within_percent=5.0))
+            ok = ok and all(r["reached"] is True for r in res)
+            # rounds: with none after the sweep some slow entry is not settled, and an unsettled entry is not counted (WA6's break 5)
+            res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run({"bodies": [], "span": 0.6, "derate": 1.0, "entries": es}), rules=dict(RULES, rounds=0))
+            slow0 = [r for r in res if r["slew_ps"] >= 30.0]
+            ok = ok and any(r["unsettled"] for r in slow0) and all(r["reached"] is False for r in slow0 if r["unsettled"])
+            # sweep: two tiny loads and no rounds reach nothing slow; the authority's sweep and rounds reached all four (above)
+            res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run({"bodies": [], "span": 0.6, "derate": 1.0, "entries": es}), rules=dict(RULES, rounds=0, sweep=[0.0, 0.001]))
+            ok = ok and all(r["reached"] is False for r in res if r["slew_ps"] >= 30.0)
+            try:
+                G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run(dict(flat, bodies=[])))
+                ok = False
+            except ValueError:
+                pass
+        return ok
 
     for label, old, new in (
-            ("the tuning takes an input 5 percent off its entry", 'TUNE_WITHIN = 1.0 ', 'TUNE_WITHIN = 5.0 '),
+            ("the tuning's tolerance is the code's", 'if abs(best[1] / target - 1.0) * 100.0 <= tune_within:', 'if abs(best[1] / target - 1.0) * 100.0 <= 5.0:'),
+            ("the rounds are the code's", 'for rnd in range(rounds):', 'for rnd in range(6):'),
+            ("the sweep is the code's", 'pairs = [(es[i], guess[i] * f) for i in range(len(es)) for f in sweep]', 'pairs = [(es[i], guess[i] * f) for i in range(len(es)) for f in (0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0)]'),
+            ("measure runs without the gate's rules", 'raise ValueError("gridpoint.measure needs the gate', 'return [] or ValueError("gridpoint.measure needs the gate'),
+            ("the grid deck's time step is the coarsest of its pairs", 'step = s if step is None else min(step, s)', 'step = s if step is None else max(step, s)'),
+            ("unsettled entries are counted", 'r.update(reached=False, c_drv_ff=best[0], slew_in_ps=best[1], spice_ps=best[2], unsettled=True)',
+             'r.update(reached=True, c_drv_ff=best[0], slew_in_ps=best[1], spice_ps=best[2], unsettled=True)'),
             ("an entry the driver cannot reach is said to be reached", 'if t[0][0] == 0.0 and t[0][1] > target:', 'if False:'),
             ("the measured transition is not divided by the derate", ' * 1e12 / th["slew_derate_from_library"], ', ' * 1e12, '),
             ("the driver's ramp ignores the derate", 'full = e["slew_ps"] * th["slew_derate_from_library"] / span', 'full = e["slew_ps"] / span'),
@@ -322,7 +379,6 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             ("a rising output is taken at the rising input's slew", 's_in = sf if arc == "rise" else sr', 's_in = sr if arc == "rise" else sf'),
             ("SPICE is compared in percent of itself", '/ abs(e["table_ps"])\n', '/ abs(r["spice_ps"])\n'),
             ("the delay is not the entry's table", 'for arc, table, _tr in ARCS:', 'for arc, table, _tr in reversed(ARCS):'),
-            ("the sweep never tries the driver alone", 'SWEEP = (0.0, ', 'SWEEP = (0.1, '),
     ):
         brk(label, "grid_entries_and_tuning", old, new, "gridpoint.py")
 
@@ -410,3 +466,106 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             sys.dont_write_bytecode = saved
 
     brk("the gate writes compiled files", "gate_writes_no_compiled_file", 'sys.dont_write_bytecode = True\n', 'sys.dont_write_bytecode = False\n')
+
+    # ------------------------------------------------------------------ round 7: every Python child with -I -B
+    @scenario("every_python_child_is_isolated")
+    @judged
+    def s_children(g):
+        """Every Python process the gate starts (check.py, and toolworker.py which runs the tool's code) is started with -I -B: read
+        from the text, each `[sys.executable` is followed by "-I", "-B"; and the environment check is started so (a stand-in run)."""
+        import io as _io
+        with _io.open(os.path.join(h.GATE, "toolworker.py"), encoding="utf-8") as f:
+            texts = [g.__source__, f.read()]
+        starts = [t[m.end():m.end() + 12] for t in texts for m in re.finditer(r"\[sys\.executable, ", t)]
+        ok = len(starts) >= 3 and all(x == '"-I", "-B", ' for x in starts)
+        seen = []
+
+        class Done(object):
+            returncode = 0
+            stdout = b"ENVIRONMENT: as pinned\n"
+        with patched(g.subprocess, run=lambda cmd, *a, **k: (seen.append(list(cmd)), Done())[1]):
+            runr(g, g.check_env)
+        return ok and len(seen) == 1 and seen[0][1:3] == ["-I", "-B"]
+
+    brk("the environment check runs without -B", "every_python_child_is_isolated",
+        '[sys.executable, "-I", "-B", os.path.join(ROOT, "env", "inside.py"), "check"]', '[sys.executable, "-I", os.path.join(ROOT, "env", "inside.py"), "check"]')
+
+    # ------------------------------------------------------------------ round 7: each arc of the chain against Liberty, a report
+    @scenario("chain_arcs_are_reported")
+    @judged
+    def s_arcs(g):
+        """Each arc of the chain is printed against its own Liberty figure at the fixed point, as a report with no line, whatever
+        the difference: the rising stage against cell_rise(s_f, L), the falling against cell_fall(s_r, L)."""
+        L = lr()
+        ok = True
+        for kit in h.kits_of(g):
+            lib = L.Lib(kit.path("typical"))
+            inv = kit.inv
+            _d, sr, sf, load = lib.fixed_point_fo4(inv["cell"], inv["input_pin"], inv["output_pin"])
+            rise = 1000.0 * lib.lookup_ns(inv["cell"], inv["output_pin"], inv["input_pin"], "cell_rise", sf / 1000.0, load / 1000.0)
+            fall = 1000.0 * lib.lookup_ns(inv["cell"], inv["output_pin"], inv["input_pin"], "cell_fall", sr / 1000.0, load / 1000.0)
+            r = {"rise_ps": rise * 1.5, "fall_ps": fall * 0.7}
+            _ret, lines = runr(g, g.check_6_arcs, kit, "typical", r)
+            mine = [(m, t) for m, n, t in lines if n == "6"]
+            ok = ok and len(mine) == 1 and mine[0][0] == "report" and "(+50.0 percent)" in mine[0][1] and "(-30.0 percent)" in mine[0][1]
+        return ok
+
+    for label, old, new in (
+            ("the rising arc is read against cell_fall", '"cell_rise", sf / 1000.0, load / 1000.0)\n        fall', '"cell_fall", sf / 1000.0, load / 1000.0)\n        fall'),
+            ("the falling arc is taken at the falling slew", '"cell_fall", sr / 1000.0, load / 1000.0)', '"cell_fall", sf / 1000.0, load / 1000.0)'),
+            ("the arcs carry a line", 'say("report", "6", "%s %s: each arc against Liberty', 'say("FAIL", "6", "%s %s: each arc against Liberty'),
+    ):
+        brk(label, "chain_arcs_are_reported", old, new)
+
+    # ------------------------------------------------------------------ round 7: the gate's own values, from authority.json
+    @scenario("grid_rules_from_authority")
+    @judged
+    def s_rules(g):
+        """The values that decide the grid-point part are read from authority.json's grid_points, each with its reason and who decided
+        it; a file without grid_points, without any one of them, without its reason or decider, or with a value the code cannot use
+        is refused; main refuses such a file before anything runs."""
+        r = g.grid_rules(h.AUTH)
+        ok = r == {k: h.AUTH["grid_points"][k]["value"] for k in g.GRID_RULES} and set(g.GRID_RULES) == {
+            "at_least_counted", "tune_within_percent", "self_check_margin", "rounds", "sweep"}
+
+        def refused(mutate):
+            a = copy.deepcopy(h.AUTH)
+            mutate(a)
+            try:
+                g.grid_rules(a)
+            except ValueError:
+                return True
+            return False
+        ok = ok and refused(lambda a: a.pop("grid_points"))
+        for key in g.GRID_RULES:
+            ok = ok and refused(lambda a: a["grid_points"].pop(key))
+            ok = ok and refused(lambda a: a["grid_points"][key].pop("reason"))
+            ok = ok and refused(lambda a: a["grid_points"][key].pop("decided_by"))
+            ok = ok and refused(lambda a: a["grid_points"][key].pop("value"))
+        for key, bad in (("at_least_counted", 0), ("at_least_counted", 9), ("at_least_counted", 4.5), ("tune_within_percent", 0),
+                         ("self_check_margin", -1), ("rounds", -1), ("sweep", [0.5, 1.0]), ("sweep", [0.0, 2.0, 1.0]), ("sweep", [0.0])):
+            ok = ok and refused(lambda a: a["grid_points"][key].update(value=bad))
+        real_read = g.read_json
+
+        def read(path):
+            d = real_read(path)
+            if path.endswith("authority.json"):
+                d = copy.deepcopy(d)
+                d.pop("grid_points")
+            return d
+        def went_on(*a, **k):
+            raise RuntimeError("the gate went on past its rules")
+        with patched(g, read_json=read, freeze=went_on):
+            code, lines = runr(g, g.main, ["--only", "1b", "--work", os.path.join(h.ROOT, "build", "gateA_rules_test")])
+        return ok and code == 1 and has(lines, "run", "FAIL", "grid_points")
+
+    for label, old, new in (
+            ("a rule's reason is not required", 'or not e.get("reason") or not e.get("decided_by")', 'or not e.get("decided_by")'),
+            ("a rule's decider is not required", ' or not e.get("decided_by"):', ':'),
+            ("a file without grid_points is taken", 'raise ValueError("authority.json has no grid_points', 'return {} or ValueError("authority.json has no grid_points'),
+            ("a floor of 0 counted entries is taken", 'and 1 <= out["at_least_counted"] <= 8', 'and 0 <= out["at_least_counted"] <= 8'),
+            ("a sweep that does not start at 0 is taken", ' and sw[0] == 0 and', ' and'),
+            ("main goes on without the rules", '        say("FAIL", "run", str(exc))\n        emit("GATE A: NOT PASSED")\n        return 1\n    pdk',
+             '        rules = None\n    pdk'),
+    ):
+        brk(label, "grid_rules_from_authority", old, new)

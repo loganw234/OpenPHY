@@ -1031,7 +1031,9 @@ with 3 dB, or 5 to 16 MHz with 1 dB, at 5.0 GT/s.
   reference clock and not on a circuit of ours in this round; the lane-to-lane skew
   (`lane_to_lane_skew_max_ns`), since the first version is one lane; and the AC coupling capacitance
   (`ac_coupling_nf`), which the output stage must drive and its gate may report. Of that block only the AC
-  common mode (`ac_common_mode_max_mv_pp`) is held as a line (A5).
+  common mode (`ac_common_mode_max_mv_pp`) is held as a line (A5): 150 mVpp at 2.5 GT/s and 100 mVpp at
+  5.0 GT/s, over 0.03 to 500 MHz with no de-embedding. The 5.0 GT/s figure is VRP's, where RP gave 150: it
+  is the one cell of Table 8-6 on which the two readers did not agree (above).
 
 The approved D14 left open whether these figures bind the transmit PLL or describe filters applied to the
 reference. On RP's reading the lead takes them to bind the transmit PLL. That is the lead's decision, the
@@ -1191,6 +1193,24 @@ computes both from the published table (its check T9) and holds the table and th
 file's 268 code words (256 data and 12 control) and 2 disparities are the row's own. The verifier WL3
 recomputed the 268 rows, the run of 5 and the sum of 3 from the published table (WL3-report, line 219).
 
+Since the gate's seventh round (2026-12-10) gate D also holds a line that neither the row nor the targets file
+gives; it is the gate's own, its check L3. Every simulation the gate makes on the parcel's source it makes
+again, with the same vectors, on the netlist Yosys 0.71 writes for the same modules, and the two must print
+the same lines with no unknown value in either. Two limits come with it, both the lead's decisions of
+2026-12-10 on the gate writer's measurements, the owner's to overrule (`rtl/gate/authority.json`, under
+gate_choices: timeout_s and l3_not_run_at_n1). A simulation that does not finish in 900 s fails, so a correct
+design whose netlist simulates too slowly fails; the gate's writer measured 47 s for the passing stub's
+longest netlist simulation. And where the gate's rule N1 refuses the sources, their netlists are not
+simulated: L3's line is then marked not run, and a line not run gives no pass. L3 does not show that another
+synthesis tool's netlist would agree with Yosys's, nor timing. This is the gate writer's final report (GD7-final-report).
+A verifier (WD7, 2026-12-10) has since read L3 and measured that simulation at 55 to 59 s on three runs, on a
+machine loaded at 11 to 12.5 on its 12 processors: about 15 times room under the limit, where the gate's
+authority file states 19 times from the writer's 47 s. It found as well that L3 sees a difference between
+source and netlist only where the difference changes a printed line: a checker with an unsized literal of 32
+bits, which Icarus and Yosys read differently and the gate's rule 10 lets through, passed the whole gate
+with a netlist that is not its source (WD7-report, findings 1 to 3). An eighth round of the gate is to refuse
+such literals; no verifier has read that round yet.
+
 **A7. Pass lines of the targets file that do not rest on the approved row alone.** *Adds to the rows of M, A,
 X, D, F1, F2 and F3, and names F4's allotments.* Each line below is listed by its key under `pass_lines`. Its reason stands in the
 file, in that key's `rests_on` words; the words here only say what kind of line it is, whose it is, and
@@ -1208,8 +1228,8 @@ words.
 | M | `steady_error_within_percent` | The lead's tolerance, its check added after P0a's review. |
 | M | `tracking_error_ui_peak`, `loop_dither_ui_pp` | Allotments, the lead's; nothing measured behind them. |
 | A | `chain_within_percent` | The lead's assumption: the room between two honest decks of the same chain in the same simulator, set before any parcel's figure was seen. |
-| A | `spice_against_by_kit` | The lead's decision, made after the cause of SG13G2's chain reading over its Liberty figure was shown: that kit's SPICE is held to its Liberty table at the table's grid points, not on its chain. The comparison was chosen after results were seen (post-hoc); the line it is held to is the plan's. Its grid-point check counted 19 of 24 entries (GA6-report, line 16). What that leaves out: the plan's 15 now bounds a quantity whose own spread gate A's verifier puts at about 5, not the chain's 15 to 17 (WA6-report, line 133); and at the slow corner exactly the least number of entries is counted, so one more entry out of reach there fails that corner (GA6-report, line 42). |
-| A | `spice_report_only` | The lead's decision, made after gate A's figures were seen (post-hoc): gf180mcuD's SPICE chain is reported with no line. The file says that, by the plan, a kit whose SPICE check does not pass for a reason the lead cannot name is not yet shown to be described well enough to choose from, and that this holds for gf180mcuD. That bears on O2's choice of kit and on "What round 1 answers". The file cites the plan's section 9 for that rule; the rule is in section 6. |
+| A | `spice_against_by_kit` | The lead's decision, made after the cause of SG13G2's chain reading over its Liberty figure was shown: that kit's SPICE is held to its Liberty table at the table's grid points, not on its chain. The comparison was chosen after results were seen (post-hoc); the line it is held to is the plan's. Its grid-point check counted 19 of 24 entries (GA6-report, line 16). What that leaves out: the plan's 15 now bounds a quantity whose own spread gate A's verifier puts at about 5, not the chain's 15 to 17 (WA6-report, line 133); and at the slow corner exactly the least number of entries is counted, so one more entry out of reach there fails that corner (GA6-report, line 42). Since the gate's seventh round (2026-12-10): the targets file gives that spread as -3.2 to +4.8 percent, the gate writer's figures; five values that decide the grid-point part (the least number of entries counted, which is 4; the tuning tolerance; the self-check's margin; the rounds; the sweep) are the gate's own, in `tools/profile/gate/authority.json`, covered by the gate's hash and not by the pass-line hash; and on sky130A, where the chain is still the check, the gate now reports each arc apart: in the gate's kept passing run the rising stage reads +13.9, +0.6 and -3.6 percent against its Liberty figure at the slow, typical and fast corners and the falling stage -7.1, -20.4 and -27.9, while the chain's line holds only the two together, so that line cannot see what trades rise against fall. These are the gate writer's final report and kept run (GA7-final-report, sections 3 to 5); no verifier has read the seventh round yet. |
+| A | `spice_report_only` | The lead's decision, made after gate A's figures were seen (post-hoc): gf180mcuD's SPICE chain is reported with no line. The file says that, by the plan, a kit whose SPICE check does not pass for a reason the lead cannot name is not yet shown to be described well enough to choose from, and that this holds for gf180mcuD. That bears on O2's choice of kit and on "What round 1 answers". The file cited the plan's section 9 for that rule until 2026-12-10; the rule is in section 6, and the file now says section 6. |
 | X | `wire_against_by_kit` | A departure from the row's (c), the lead's decision, made after gate X's figures were seen (post-hoc): on SG13G2 the minimum-width wire is held to the gate's field solve and not to the technology LEF, whose figure is reported beside it with no line. |
 | X | `doubled_ratio_within_percent` | The row's control ("doubled") with a factor drawn for each kind of capacitance figure in each run (five kinds; 2.25 to 6.00, any two in a ratio of at least 5/4) in place of 2, and for the side structure a second copy with the sideoverlap kind at 1: the lead's decisions after the verifiers WX, WX2 and WX3, with the range and the ratio the gate's writer's, kept after the wrong flows' margins were computed over the draws (GX6-final-report, "Departures the lead took"). The plate is no longer held to miss (a) on the copy: that check could not fail and was taken out. What the words themselves say is not held: wires moved by the perimeter kind's factor alone meet the wire lines, and the two copies' ratio rests on seven probed seeds. No verifier has read the gate's sixth round. |
 | X | `wire_against`, `sg13g2_metal2_over_metal1_af_um2` | The row's: the first for a kit not named in `wire_against_by_kit`; the second's figure computed by the lead from the kit's stack and checked once ([C 16]). |
@@ -1339,7 +1359,9 @@ states are named there too.
   (`tracking_allotted_ui_pp`); for the second reading of the 5.0 GT/s eye to close, the tracking error would
   have to stay within 0.0237 UI pp (`tracking_for_reading_ii_to_close_ui_pp`), and gate M's pass lines do not
   move. Nothing of the 33 kHz tone is counted beyond the residual. The residual taken as a sinusoid and the
-  loop as first order at 2 MHz are assumed.
+  loop as first order at 2 MHz are assumed. The receiver's test applies one 33 kHz tone at 2.5 and at
+  5.0 GT/s; RP2 found no amplitude for it in the text, and that the 75 ps residual is that tone's amplitude
+  at 5.0 GT/s is VRP's inference.
 - `own_link_report` and `receive_closure_note`: our own transmitter, at the case of the largest pad loss,
   straight into our own receiver with no channel, is a report with no line (the lead's decision 5 of
   2026-12-10, as the file names it). The receiver is held only to the protocol's own test stimulus, which stands for a

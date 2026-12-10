@@ -28,9 +28,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-TUNE_WITHIN = 1.0           # percent: the brief's "within 1 percent" for the transition at the driven input
-ROUNDS = 6                  # decks after the first sweep, at most
-SWEEP = (0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0)     # multiples of the first guess of C_drv; 0 is always tried
+# The values that decide the tuning (the tolerance on the driven input's transition, the rounds allowed, the sweep of
+# C_drv) are not here: they are the gate's own lines in authority.json (grid_points), read by check.grid_rules and
+# handed to measure() as rules. measure() refuses to run without them.
 ARCS = (("rise", "cell_rise", "rise_transition"), ("fall", "cell_fall", "fall_transition"))
 
 
@@ -121,17 +121,20 @@ def simulate(kit, corner, th, pairs, name, run):
     return [(r.measures["si%d" % n] * 1e12 / th["slew_derate_from_library"], r.measures["dg%d" % n] * 1e12) for n in range(len(pairs))]
 
 
-def measure(kit, corner, lib, inv, name, run=None):
+def measure(kit, corner, lib, inv, name, run=None, rules=None):
     """The eight entries of one corner, each with: reached (bool), c_drv_ff, slew_in_ps (measured, in the table's terms),
     tune_pct (its distance from the entry, percent), spice_ps, off_pct (SPICE against the entry, percent), and decks."""
+    if rules is None:
+        raise ValueError("gridpoint.measure needs the gate's rules (authority.json grid_points)")
+    tune_within, rounds, sweep = rules["tune_within_percent"], rules["rounds"], tuple(rules["sweep"])
     if run is None:
         from sim import spice
         run = spice.run
     th = lib.thresholds()
     es = entries(lib, inv)
     guess = [first_guess(lib, inv, e) for e in es]
-    owner = [i for i in range(len(es)) for _ in SWEEP]
-    pairs = [(es[i], guess[i] * f) for i in range(len(es)) for f in SWEEP]
+    owner = [i for i in range(len(es)) for _ in sweep]
+    pairs = [(es[i], guess[i] * f) for i in range(len(es)) for f in sweep]
     got = simulate(kit, corner, th, pairs, "%s_sweep" % name, run)
     decks = 1
     tried = [[] for _ in es]           # per entry: (c_drv, slew_in, delay)
@@ -143,7 +146,7 @@ def measure(kit, corner, lib, inv, name, run=None):
         t = sorted(tried[i])
         target = es[i]["slew_ps"]
         best = min(t, key=lambda x: abs(x[1] / target - 1.0))
-        if abs(best[1] / target - 1.0) * 100.0 <= TUNE_WITHIN:
+        if abs(best[1] / target - 1.0) * 100.0 <= tune_within:
             done[i] = {"reached": True, "c_drv_ff": best[0], "slew_in_ps": best[1], "spice_ps": best[2]}
             return None
         if t[0][0] == 0.0 and t[0][1] > target:
@@ -159,7 +162,7 @@ def measure(kit, corner, lib, inv, name, run=None):
         return lo[0] + u * (hi[0] - lo[0])
 
     nxt = [settle(i) for i in range(len(es))]
-    for rnd in range(ROUNDS):
+    for rnd in range(rounds):
         todo = [i for i in range(len(es)) if done[i] is None]
         if not todo:
             break

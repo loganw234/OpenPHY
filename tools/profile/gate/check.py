@@ -415,7 +415,7 @@ def re_add(r):
 # ------------------------------------------------------------------ checks
 
 def check_env():
-    p = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "env", "inside.py"), "check"], cwd=ROOT,
+    p = subprocess.run([sys.executable, "-I", "-B", os.path.join(ROOT, "env", "inside.py"), "check"], cwd=ROOT,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     out = p.stdout.decode("utf-8", "replace").strip().splitlines()
     last = out[-1].strip() if out else ""
@@ -930,9 +930,28 @@ def check_6(kits, loaded, lines, tag, report_only, chain_line=None):
                 say("PASS" if ok else "FAIL", "6", what + ", line %g)" % line)
             say("report", "6", "%s %s: the chain's rising stage %.5g ps, falling stage %.5g ps; the stages read are 5 and 6 of nine, each stage's three copies driving three more; stages 3, 4 and 7 differ from them by at most %.2f percent"
                 % (k.id, cname, r["rise_ps"], r["fall_ps"], r["settled_pct"]))
+            check_6_arcs(k, cname, r)
             if chain_line is not None:
                 check_6_chain_delay(k, prof, cname, r["mean_ps"], chain_line)
         check_6_resolving(k, chains, line)
+
+
+def check_6_arcs(k, cname, r):
+    """Each arc of the chain against its own Liberty figure at the fixed point (the gate's reader): the rising stage against
+    cell_rise(s_f, L), the falling stage against cell_fall(s_r, L). A report with no line: the chain's line holds the mean of
+    the two, so a kit whose arcs are off in opposite directions (sky130) is blind there to anything that trades rise against
+    fall (README)."""
+    try:
+        inv = k.inv
+        lib = libref.Lib(k.path(cname))
+        _d, sr, sf, load = lib.fixed_point_fo4(inv["cell"], inv["input_pin"], inv["output_pin"])
+        rise = 1000.0 * lib.lookup_ns(inv["cell"], inv["output_pin"], inv["input_pin"], "cell_rise", sf / 1000.0, load / 1000.0)
+        fall = 1000.0 * lib.lookup_ns(inv["cell"], inv["output_pin"], inv["input_pin"], "cell_fall", sr / 1000.0, load / 1000.0)
+    except Exception as exc:
+        say("report", "6", "%s %s: the arcs against Liberty could not be read: %s" % (k.id, cname, str(exc)[:120]))
+        return
+    say("report", "6", "%s %s: each arc against Liberty at the fixed point (no line): rising output %.5g ps against cell_rise %.5g ps (%+.1f percent); falling output %.5g ps against cell_fall %.5g ps (%+.1f percent)"
+        % (k.id, cname, r["rise_ps"], rise, pct(r["rise_ps"], rise), r["fall_ps"], fall, pct(r["fall_ps"], fall)))
 
 
 def check_6_chain_delay(k, prof, cname, chain_ps, line):
@@ -950,13 +969,47 @@ def check_6_chain_delay(k, prof, cname, chain_ps, line):
         % (k.id, cname, got, chain_ps, off, line))
 
 
-def check_6_grid(kits, against, line, tag, measure=None, corners=CORNERS):
+GRID_RULES = ("at_least_counted", "tune_within_percent", "self_check_margin", "rounds", "sweep")
+
+
+def grid_rules(auth):
+    """The gate's own values that decide the grid-point part of check 6, from authority.json's grid_points: each a value
+    with its reason and who decided it. They are covered by the gate's hash, not by the pass-line hash. A file without
+    them, or with one that is not what the code can use, is refused (ValueError)."""
+    g = auth.get("grid_points")
+    if not isinstance(g, dict):
+        raise ValueError("authority.json has no grid_points (the values that decide check 6's grid-point part)")
+    out = {}
+    for key in GRID_RULES:
+        e = g.get(key)
+        if not isinstance(e, dict) or "value" not in e or not e.get("reason") or not e.get("decided_by"):
+            raise ValueError("authority.json grid_points.%s is not a value with its reason and who decided it" % key)
+        out[key] = e["value"]
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    if not (isinstance(out["at_least_counted"], int) and not isinstance(out["at_least_counted"], bool) and 1 <= out["at_least_counted"] <= 8):
+        raise ValueError("authority.json grid_points.at_least_counted is not a whole number from 1 to 8")
+    if not (num(out["tune_within_percent"]) and out["tune_within_percent"] > 0):
+        raise ValueError("authority.json grid_points.tune_within_percent is not a number above 0")
+    if not (num(out["self_check_margin"]) and out["self_check_margin"] > 0):
+        raise ValueError("authority.json grid_points.self_check_margin is not a number above 0")
+    if not (isinstance(out["rounds"], int) and not isinstance(out["rounds"], bool) and 0 <= out["rounds"] <= 50):
+        raise ValueError("authority.json grid_points.rounds is not a whole number from 0 to 50")
+    sw = out["sweep"]
+    if not (isinstance(sw, list) and len(sw) >= 2 and all(num(x) and x >= 0 for x in sw) and sw[0] == 0 and sw == sorted(sw)):
+        raise ValueError("authority.json grid_points.sweep is not a rising list of multiples starting at 0")
+    return out
+
+
+def check_6_grid(kits, against, line, tag, measure=None, corners=CORNERS, rules=None):
     """The grid-point part of check 6 (gridpoint.py): at each corner, the eight table entries around the fixed point,
     each simulated with a driver-made input edge and an ideal load, against the entry itself. against maps a kit to
     'grid_points' (held: every counted entry within line, at least four counted at each corner, and the neighbour
     self-check), 'chain' or None (printed as reports, no line)."""
     import gridpoint
     measure = measure or gridpoint.measure
+    if rules is None:
+        rules = grid_rules(read_json(os.path.join(HERE, "authority.json")))
+    least = rules["at_least_counted"]
     for k in kits:
         held = against[k.id] == "grid_points"
         inv = k.inv
@@ -966,7 +1019,7 @@ def check_6_grid(kits, against, line, tag, measure=None, corners=CORNERS):
         for cname in corners:
             corner = {key: k.a["corners"][cname][key] for key in ("process_section", "supply_v", "temperature_c")}
             try:
-                res = measure(k.id, corner, libs[cname], inv, "gateA_grid_%s_%s_%s" % (tag, k.id, cname))
+                res = measure(k.id, corner, libs[cname], inv, "gateA_grid_%s_%s_%s" % (tag, k.id, cname), rules=rules)
             except Exception as exc:
                 say("FAIL" if held else "report", "6", "%s %s at the table's grid points: %s" % (k.id, cname, str(exc).replace("\n", " ")[:200]))
                 continue
@@ -993,19 +1046,22 @@ def check_6_grid(kits, against, line, tag, measure=None, corners=CORNERS):
             else:
                 text = "%s %s at the table's grid points: no entry counted (%s)" % (k.id, cname, ", ".join(gone))
             if held:
-                ok = len(counted) >= 4 and all(abs(e["off_pct"]) <= line for e in counted)
-                say("PASS" if ok else "FAIL", "6", text + "; line %g, at least 4 counted%s" % (line, "" if len(counted) >= 4 else ": FEWER THAN 4 COUNTED"))
+                ok = len(counted) >= least and all(abs(e["off_pct"]) <= line for e in counted)
+                say("PASS" if ok else "FAIL", "6", text + "; line %g, at least %d counted%s" % (line, least, "" if len(counted) >= least else ": FEWER THAN %d COUNTED" % least))
             else:
                 say("report", "6", text + "; no line (%s)" % ("this kit's SPICE is held to the chain" if against[k.id] == "chain" else "this kit is reported only"))
-        say("report", "6", "%s: the grid-point part took %.0f s" % (k.id, time.time() - t0))
-        check_6_grid_resolving(k, libs, got, line, held)
+        # the time ends the line as " in N s", the one form gates/run masks (a kept run is compared with a fresh one)
+        say("report", "6", "%s: the grid-point part ran in %.0f s" % (k.id, time.time() - t0))
+        check_6_grid_resolving(k, libs, got, line, held, rules["self_check_margin"])
 
 
-def check_6_grid_resolving(k, libs, got, line, held):
+def check_6_grid_resolving(k, libs, got, line, held, margin=None):
     """At the entries of each corner, the same table of the neighbouring corner's file against this corner's: the smallest
     difference over the four pairs of neighbouring corners must be more than the line, or the line cannot tell a corner
     from its neighbour (NO PASS, for a kit held at the grid points; a report for the others)."""
     import gridpoint
+    if margin is None:
+        margin = grid_rules(read_json(os.path.join(HERE, "authority.json")))["self_check_margin"]
     best = None
     for here, there in (("slow", "typical"), ("typical", "slow"), ("typical", "fast"), ("fast", "typical")):
         if here not in got:
@@ -1025,8 +1081,8 @@ def check_6_grid_resolving(k, libs, got, line, held):
     dv, here, there, e = best
     say("report", "6", "%s: at the grid points, the smallest difference of a neighbouring corner's table is %+.1f percent (the %s file's %s at %.4g ps, %.4g fF against the %s file's entry); the line is %g percent"
         % (k.id, dv, there, e["table"], e["slew_ps"], e["load_ff"], here, line))
-    if held and not abs(dv) > line:
-        say("FAIL", "6", "%s: NO PASS: the line of %g percent cannot tell a corner's table from its neighbour's at the grid points (smallest difference %.1f percent)" % (k.id, line, abs(dv)))
+    if held and not abs(dv) > margin * line:
+        say("FAIL", "6", "%s: NO PASS: the line of %g percent cannot tell a corner's table from its neighbour's at the grid points (smallest difference %.1f percent; it must be over %g times the line)" % (k.id, line, abs(dv), margin))
 
 
 def neighbour_effect(k, chains):
@@ -1136,6 +1192,13 @@ def main(argv):
     for k in kit_ids:
         if against[k] == "grid_points":
             why[k] = GRID_WHY
+    # the gate's own values for the grid-point part (authority.json grid_points), read before anything runs
+    try:
+        rules = grid_rules(auth)
+    except ValueError as exc:
+        say("FAIL", "run", str(exc))
+        emit("GATE A: NOT PASSED")
+        return 1
     pdk = os.environ.get("PDK_ROOT", "/foss/pdks")
     os.makedirs(args.work, exist_ok=True)
     kits = [Kit(i, auth, pdk, args.work) for i in kit_ids]
@@ -1149,8 +1212,10 @@ def main(argv):
 
     shown = lambda p: os.path.relpath(p, ROOT).replace(os.sep, "/") if os.path.abspath(p).startswith(ROOT) else p
     emit("gate A  tool: %s  profiles: %s" % (shown(os.path.abspath(args.tool)), shown(os.path.abspath(args.profiles))))
-    emit("        python %s; lookup line %g percent; SPICE line %g percent, held to (none = reported only) %s; chain_delay_ps line %g percent" % (
-        sys.version.split()[0], look_line, spice_line, ", ".join("%s %s" % (k, "none" if v is None else v) for k, v in sorted(against.items())), chain_line))
+    # the interpreter alone on its line: gates/run masks a line that begins "python " whole, so nothing else goes on it
+    emit("        python %s" % sys.version.split()[0])
+    emit("        lookup line %g percent; SPICE line %g percent, held to (none = reported only) %s; chain_delay_ps line %g percent" % (
+        look_line, spice_line, ", ".join("%s %s" % (k, "none" if v is None else v) for k, v in sorted(against.items())), chain_line))
     t0 = time.time()
     cache = {}
     if "env" in only:
@@ -1187,7 +1252,7 @@ def main(argv):
         check_5(kits, loaded, look_line)
     if "6" in only:
         check_6(kits, loaded, spice_lines, os.path.basename(os.path.abspath(args.work)), why, chain_line)
-        check_6_grid(kits, against, spice_line, os.path.basename(os.path.abspath(args.work)))
+        check_6_grid(kits, against, spice_line, os.path.basename(os.path.abspath(args.work)), rules=rules)
     if "7" in only:
         check_7(kits, loaded)
     check_independence(tool)

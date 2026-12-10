@@ -47,7 +47,12 @@ seen). The preamble (the plan's text before section 1) is not searched for notes
 decision followed something without the word "after" (for example "following" or "once") is not seen by
 check 3. Sentences are split at ". ", "? " or "! " before a capital letter, a backtick, an asterisk or a
 bracket; a table row is one unit. A note in a bracketed form that opens neither "*[" nor "[The lead", and
-says neither "lead's note" nor "lead note", is not seen by check 5. It does not hold spec/targets.json to spec/budget.py: tests/test_budget.py
+says neither "lead's note" nor "lead note", is not seen by check 5. Check 1's rule for the line after the owner's
+last word looks only for a line that begins ">": a line that goes on with the quotation without that mark is
+not seen, and neither are words that follow the closing mark on the answer's own line. Check 5 holds a note's
+date to be a real calendar date and no more: any real date passes, whenever the note was written. Two
+amendment headings with the same number are not seen (the verifier WL6's findings, 2026-12-10).
+It does not hold spec/targets.json to spec/budget.py: tests/test_budget.py
 does, and this test reads the file as it stands.
 """
 import datetime
@@ -408,6 +413,7 @@ class PlanAmendments(unittest.TestCase):
                 yield parcel, key, words
 
     def test_1_the_owners_later_answers_are_quoted_exactly_and_whole(self):
+        self.assertEqual(len(OPENINGS), len(ANSWERS), "an opening without its answer, or an answer without its opening")
         for opening, answer in zip(OPENINGS, ANSWERS):
             whole = re.compile(words_pattern(answer) + r"(?=$|\n|[\"\u201d)\]])")
             places = [m.start() for m in re.finditer(words_pattern(opening), self.plan)]

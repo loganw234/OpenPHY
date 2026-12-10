@@ -1,5 +1,7 @@
-// The lead's failing stub: as the passing decoder, with the table's absolute path (see enc8b10b.v in this directory).
-// A lookup indexed by the running disparity and the word is built from the table at time zero.
+// The lead's failing stub: as the passing decoder (from round 7 the sub-block decoder, which reads the table only
+// through the encoder in this directory, which reads it by its absolute path).
+// Round 7 (GD7): the passing stub's lookup is replaced by its round-7 form (stubs/pass/), which Yosys can make
+// into logic, so that L3 judges the stub; the one thing wrong is as before.
 module dec8b10b (
     input  [9:0] code,
     input        rd,
@@ -9,49 +11,112 @@ module dec8b10b (
     output       disp_err,
     output       rd_next
 );
-    // entry: {found in column rd, found in the other column, k, byte}
-    reg [29:0] tbl [0:267];
-    reg [10:0] lut [0:2047];
-    reg [29:0] row;
-    reg [9:0]  w;
-    reg [9:0]  c;
-    integer i, j, r, x;
+    wire [5:0] six = code[5:0];
+    wire [3:0] four = code[9:6];
+    wire       k28 = (six == 6'b111100) | (six == 6'b000011);
+    wire [1:0] key = k28 ? ((six == 6'b111100) ? 2'd2 : 2'd1) : 2'd0;     // K28's block and the disparity after it
+    reg  [4:0] x;
+    reg  [2:0] y;
+    reg        alt;
 
-    initial begin
-        $readmemb("/foss/designs/third_party/8b10b/8b10b_a.mem", tbl);
-        for (i = 0; i < 2048; i = i + 1) lut[i] = 11'b0;
-        // the other column first, so that a word in the running disparity's own column overwrites it
-        for (r = 0; r < 2; r = r + 1) begin
-            for (i = 0; i < 268; i = i + 1) begin
-                row = tbl[i];
-                w = r ? row[10:1] : row[20:11];
-                for (j = 0; j < 10; j = j + 1) c[j] = w[9 - j];
-                x = r ? 0 : 1;    // a word in column r is wrong for running disparity (1 - r)
-                lut[{x[0], c}] = {1'b0, 1'b1, row[29], row[28:21]};
-            end
-        end
-        for (r = 0; r < 2; r = r + 1) begin
-            for (i = 0; i < 268; i = i + 1) begin
-                row = tbl[i];
-                w = r ? row[10:1] : row[20:11];
-                for (j = 0; j < 10; j = j + 1) c[j] = w[9 - j];
-                lut[{r[0], c}] = {1'b1, 1'b0, row[29], row[28:21]};
-            end
-        end
+    always @* begin
+        case (six)
+            6'b000110: x = 5'd0;
+            6'b111001: x = 5'd0;
+            6'b101110: x = 5'd1;
+            6'b010001: x = 5'd1;
+            6'b010010: x = 5'd2;
+            6'b101101: x = 5'd2;
+            6'b100011: x = 5'd3;
+            6'b010100: x = 5'd4;
+            6'b101011: x = 5'd4;
+            6'b100101: x = 5'd5;
+            6'b100110: x = 5'd6;
+            6'b111000: x = 5'd7;
+            6'b000111: x = 5'd7;
+            6'b011000: x = 5'd8;
+            6'b100111: x = 5'd8;
+            6'b101001: x = 5'd9;
+            6'b101010: x = 5'd10;
+            6'b001011: x = 5'd11;
+            6'b101100: x = 5'd12;
+            6'b001101: x = 5'd13;
+            6'b001110: x = 5'd14;
+            6'b111010: x = 5'd15;
+            6'b000101: x = 5'd15;
+            6'b110110: x = 5'd16;
+            6'b001001: x = 5'd16;
+            6'b110001: x = 5'd17;
+            6'b110010: x = 5'd18;
+            6'b010011: x = 5'd19;
+            6'b110100: x = 5'd20;
+            6'b010101: x = 5'd21;
+            6'b010110: x = 5'd22;
+            6'b101000: x = 5'd23;
+            6'b010111: x = 5'd23;
+            6'b001100: x = 5'd24;
+            6'b110011: x = 5'd24;
+            6'b011001: x = 5'd25;
+            6'b011010: x = 5'd26;
+            6'b100100: x = 5'd27;
+            6'b011011: x = 5'd27;
+            6'b011100: x = 5'd28;
+            6'b100010: x = 5'd29;
+            6'b011101: x = 5'd29;
+            6'b011110: x = 5'd30;
+            6'b100001: x = 5'd30;
+            6'b001010: x = 5'd31;
+            6'b110101: x = 5'd31;
+            default: x = 5'd28;
+        endcase
     end
 
-    function integer ones10(input [9:0] y);
-        integer q;
-        begin
-            ones10 = 0;
-            for (q = 0; q < 10; q = q + 1) ones10 = ones10 + y[q];
-        end
-    endfunction
+    always @* begin
+        alt = 1'b0;
+        case ({key, four})
+            {2'd0, 4'b1000}: begin y = 3'd7; alt = 1'b0; end
+            {2'd0, 4'b0100}: begin y = 3'd4; alt = 1'b0; end
+            {2'd0, 4'b1100}: begin y = 3'd3; alt = 1'b0; end
+            {2'd0, 4'b0010}: begin y = 3'd0; alt = 1'b0; end
+            {2'd0, 4'b1010}: begin y = 3'd2; alt = 1'b0; end
+            {2'd0, 4'b0110}: begin y = 3'd6; alt = 1'b0; end
+            {2'd0, 4'b1110}: begin y = 3'd7; alt = 1'b1; end
+            {2'd0, 4'b0001}: begin y = 3'd7; alt = 1'b1; end
+            {2'd0, 4'b1001}: begin y = 3'd1; alt = 1'b0; end
+            {2'd0, 4'b0101}: begin y = 3'd5; alt = 1'b0; end
+            {2'd0, 4'b1101}: begin y = 3'd0; alt = 1'b0; end
+            {2'd0, 4'b0011}: begin y = 3'd3; alt = 1'b0; end
+            {2'd0, 4'b1011}: begin y = 3'd4; alt = 1'b0; end
+            {2'd0, 4'b0111}: begin y = 3'd7; alt = 1'b0; end
+            {2'd1, 4'b1010}: begin y = 3'd5; alt = 1'b0; end
+            {2'd1, 4'b0110}: begin y = 3'd1; alt = 1'b0; end
+            {2'd1, 4'b1110}: begin y = 3'd7; alt = 1'b0; end
+            {2'd1, 4'b1001}: begin y = 3'd6; alt = 1'b0; end
+            {2'd1, 4'b0101}: begin y = 3'd2; alt = 1'b0; end
+            {2'd1, 4'b1101}: begin y = 3'd0; alt = 1'b0; end
+            {2'd1, 4'b0011}: begin y = 3'd3; alt = 1'b0; end
+            {2'd1, 4'b1011}: begin y = 3'd4; alt = 1'b0; end
+            {2'd2, 4'b0100}: begin y = 3'd4; alt = 1'b0; end
+            {2'd2, 4'b1100}: begin y = 3'd3; alt = 1'b0; end
+            {2'd2, 4'b0010}: begin y = 3'd0; alt = 1'b0; end
+            {2'd2, 4'b1010}: begin y = 3'd2; alt = 1'b0; end
+            {2'd2, 4'b0110}: begin y = 3'd6; alt = 1'b0; end
+            {2'd2, 4'b0001}: begin y = 3'd7; alt = 1'b0; end
+            {2'd2, 4'b1001}: begin y = 3'd1; alt = 1'b0; end
+            {2'd2, 4'b0101}: begin y = 3'd5; alt = 1'b0; end
+            default: y = 3'd0;
+        endcase
+    end
 
-    wire [10:0] e = lut[{rd, code}];
-    assign data = e[7:0];
-    assign k = e[8];
-    assign code_err = ~(e[10] | e[9]);
-    assign disp_err = e[9];
-    assign rd_next = rd ^ (ones10(code) != 5);
+    assign k = k28 | (alt & ((x == 5'd23) | (x == 5'd27) | (x == 5'd29) | (x == 5'd30)));
+    assign data = {y, x};
+    wire [9:0] c0, c1;
+    wire       n0, n1, e0, e1;
+    enc8b10b at_rd (.data(data), .k(k), .rd(rd), .code(c0), .rd_next(n0), .k_err(e0));
+    enc8b10b at_other (.data(data), .k(k), .rd(~rd), .code(c1), .rd_next(n1), .k_err(e1));
+    wire ok = (c0 == code) & ~e0;
+    wire other = (c1 == code) & ~e1;
+    assign code_err = ~ok & ~other;
+    assign disp_err = ~ok & other;
+    assign rd_next = n0;
 endmodule

@@ -2673,5 +2673,43 @@
  },
  "spice_report_only": {
   "gf180mcuD": "the kit's SPICE view of the cell is two transistors with no capacitor, diffusion area or perimeter, and its Liberty table was characterised with parasitics: the chain is 40 to 42 percent fast on the schematic and 21 to 24 percent fast with the layout extracted by Magic, so a schematic chain cannot be held to the table (README, What the SPICE check found)"
+ },
+ "grid_points": {
+  "about": "The gate's own values that decide the grid-point part of check 6 (README, The checks, row 6). They are lines of the gate, covered by the gate's hash in gates/parcels.json, not by the pass-line hash; check.py refuses a file without them.",
+  "at_least_counted": {
+   "value": 4,
+   "reason": "a corner is held only if at least half of its 8 entries (the two-by-two cell of each of cell_rise and cell_fall) are reached, so that it rests on at least one whole column of each table or both columns of one",
+   "decided_by": "GA6 (gate A's writer), round 6, 2026-12-10; moved here on the lead's decision of round 7 (2026-12-10)"
+  },
+  "tune_within_percent": {
+   "value": 1.0,
+   "reason": "the transition at the driven input must be the table's slew entry within 1 percent between the file's own thresholds (GA6's brief, item 2)",
+   "decided_by": "the lead, GA6's brief, 2026-12-10"
+  },
+  "self_check_margin": {
+   "value": 1.0,
+   "reason": "the neighbouring corner's same table must differ from the entry by more than this times the line, or the line cannot tell the corners apart (NO PASS); 1.0 is the brief's 'more than the line'",
+   "decided_by": "the lead, GA6's brief, 2026-12-10"
+  },
+  "rounds": {
+   "value": 6,
+   "reason": "decks after the first sweep, at most, to bring the driver's load to the entry's slew; in round 6's runs every entry that was reached settled in two decks",
+   "decided_by": "GA6 (gate A's writer), round 6, 2026-12-10; moved here on the lead's decision of round 7 (2026-12-10)"
+  },
+  "sweep": {
+   "value": [
+    0.0,
+    0.25,
+    0.5,
+    0.75,
+    1.0,
+    1.5,
+    2.0,
+    3.0,
+    5.0
+   ],
+   "reason": "multiples of the first guess of the driver's load tried in the first deck; 0 is first, so an entry faster than the driver makes with nothing added is seen as not reached",
+   "decided_by": "GA6 (gate A's writer), round 6, 2026-12-10; moved here on the lead's decision of round 7 (2026-12-10)"
+  }
  }
 }
