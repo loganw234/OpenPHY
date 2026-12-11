@@ -5,7 +5,7 @@ Each test here breaks one thing in a copy of the tree, runs the command there, a
 words, and for what must NOT be printed beside it (an ok for the check that failed, a pass, a control that "did
 as it must"). The command is run with --no-tests unless the test is about the tests themselves.
 
-The gates in these tests are made-up ones of a few lines (tests/fake_gate.py in the copy), so a run takes
+The gates in these tests are made-up ones of a few lines (a script under each gate's directory in the copy), so a run takes
 seconds and does not depend on parcel M's work; none of them needs the image unless the test says so (the registry
 says parcel M's does, and the copy drops that). Test names say what is wrong in the tree. A few tests are controls
 that hold that what is in order is not refused (the made-up gates alone, a test vector that is there, a kit with
@@ -55,9 +55,47 @@ class Tree(Copy):
 
     def __init__(self):
         Copy.__init__(self, skip=SKIP)
+        self.rehash = False
+
+    def hashes_follow_the_gates(self):
+        """From now on, before each run of the command, each registered gate's hash in the registry is made the
+        hash of its files as they are (TR6: since the one command's fifth round, R3, a control's script and kept
+        run must be files under its gate's directory, and so under its hash; tests/test_run.py does the same for
+        its own copies, with --hash). A test about a gate's files changing does not call this."""
+        self.rehash = True
+
+    def env(self):
+        env = dict(os.environ)
+        env.pop("OPENPHY_IN_IMAGE", None)      # the command as run outside the image, wherever these tests run
+        env["OPENPHY_NO_DOCKER"] = "1"         # no test here may start a container or reach another machine
+        env.pop("OPENPHY_ENV_HOST", None)
+        return env
+
+    def register_hashes(self):
+        p = subprocess.run([sys.executable, "-I", "-B", self.path("gates/run"), "--hash"], stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, cwd=self.root, env=self.env())
+        if p.returncode != 0:
+            return                             # a registry --hash cannot read: the run that follows names it
+        hashes = dict(l.split() for l in p.stdout.decode("utf-8").splitlines() if len(l.split()) == 2)
+        reg = self.json("gates/parcels.json")
+        changed = False
+        for q in reg.get("registered", []):
+            if isinstance(q, dict) and q.get("id") in hashes and q.get("gate_sha256") != hashes[q["id"]]:
+                q["gate_sha256"] = hashes[q["id"]]
+                changed = True
+        if changed:
+            self.put_json("gates/parcels.json", reg)
 
     def run(self, *args, **more):
-        return Copy.run(self, *args, with_tests=True, **more)
+        """The command on exactly these arguments, by `python -I -B` (TR6: no longer through Copy.run, whose child
+        has no -B, and which adds --no-tests of its own)."""
+        if self.rehash and "--hash" not in args:
+            self.register_hashes()
+        env = self.env()
+        env.update(more.get("env", {}))
+        p = subprocess.run([sys.executable, "-I", "-B", self.path("gates/run")] + list(args),
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.root, env=env)
+        return p.returncode, p.stdout.decode("utf-8", "replace")
 
 
 class Refusals(unittest.TestCase):
@@ -85,35 +123,63 @@ class Refusals(unittest.TestCase):
         return out
 
     def gate_copy(self, gate="passed", controls=(("notpassed", "fail"), ("passed", "pass")), work=True):
-        """Parcel M's gate and controls made into made-up ones that reach their verdict in a second, with kept runs."""
-        self.c.write("tests/fake_gate.py", FAKE_GATE)
+        """Parcel M's gate and controls made into made-up ones that reach their verdict in a second, with kept runs.
+        (TR6) Each made-up script and kept run is a file under its gate's own directory, as the one command's fifth
+        round (R3) demands before anything runs, and the registry's hashes follow the gates' files from then on.
+        self.fake is M's made-up script and self.kept(i) its control i's kept run, as the registry names them."""
+        g = self.c.json("gates/parcels.json")["registered"][0]["gate"].rstrip("/")
+        self.fake = g + "/fake_gate.py"
+        self.kept = lambda i: "%s/kept_%d.txt" % (g, i)
+        self.c.write(self.fake, FAKE_GATE)
         if work:
             self.c.write("model/loop.py", "# stands for the parcel's work\n")
         reg = self.c.json("gates/parcels.json")
         m = reg["registered"][0]
         m.pop("in_image", None)         # the registry now says M needs the image; a test that wants that says so
-        m["command"] = ["tests/fake_gate.py", gate]
+        m["command"] = [self.fake, gate]
         m["controls"] = []
         for i, (mode, must) in enumerate(controls):
-            kept = "tests/kept_%d.txt" % i
-            self.c.write(kept, "".join(l + "\n" for l in MODES[mode][0]))
-            m["controls"].append({"name": "c-" + must, "command": ["tests/fake_gate.py", mode], "must": must, "kept": kept})
+            self.c.write(self.kept(i), "".join(l + "\n" for l in MODES[mode][0]))
+            m["controls"].append({"name": "c-" + must, "command": [self.fake, mode], "must": must, "kept": self.kept(i)})
         # Every other registered gate is made a made-up one too, with controls that do as they must and need no
         # image: these tests are about parcel M's gate, and a run with --controls runs every gate's controls.
         # Their controls have names of their own, so that a line about them is never taken for one about M's.
         for p in reg["registered"][1:]:
             said = {"pass": p["verdicts"]["passed"], "fail": p["verdicts"]["not_passed"]}
-            rel = "tests/fake_gate_%s.py" % p["id"]
+            rel = "%s/fake_gate_%s.py" % (p["gate"].rstrip("/"), p["id"])
             self.c.write(rel, "import sys\nsaid = %r\nprint(said[sys.argv[1]])\nsys.exit(0 if sys.argv[1] == 'pass' else 1)\n" % (said,))
             p.pop("in_image", None)
             p["command"] = [rel, "pass"]
             p["controls"] = []
             for must in ("fail", "pass"):
-                kept = "tests/kept_%s_%s.txt" % (p["id"], must)
+                kept = "%s/kept_%s_%s.txt" % (p["gate"].rstrip("/"), p["id"], must)
                 self.c.write(kept, said[must] + "\n")
                 p["controls"].append({"name": "other-" + must, "command": [rel, must], "must": must, "kept": kept})
         self.c.put_json("gates/parcels.json", reg)
+        self.c.hashes_follow_the_gates()
         return reg
+
+    # --- (TR6) the copy's command, and its hashes
+
+    def test_the_command_is_run_as_given_by_python_with_dash_i_dash_b(self):
+        with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 7, b"said\n")) as run:
+            self.assertEqual(self.c.run("--no-tests", "--controls"), (7, "said\n"))
+        argv = run.call_args[0][0]
+        self.assertEqual(argv, [sys.executable, "-I", "-B", self.c.path("gates/run"), "--no-tests", "--controls"])
+        self.assertEqual(run.call_args[1]["env"]["OPENPHY_NO_DOCKER"], "1")
+        self.assertNotIn("OPENPHY_ENV_HOST", run.call_args[1]["env"])
+
+    def test_the_made_up_gates_files_are_under_their_gates_and_registered_with_their_hashes(self):
+        reg = self.gate_copy()
+        for p in reg["registered"]:
+            g = p["gate"].rstrip("/") + "/"
+            words = [p["command"][0]] + [x for c in p["controls"] for x in (c["command"][0], c["kept"])]
+            self.assertEqual([w for w in words if not w.startswith(g)], [], p["id"])
+        code, out = self.c.run("--no-tests")
+        hashes = dict(l.split() for l in self.c.run("--hash")[1].splitlines() if len(l.split()) == 2)
+        self.assertEqual({p["id"]: p["gate_sha256"] for p in self.c.json("gates/parcels.json")["registered"]}, hashes)
+        self.assertNotIn("before anything was run", out)
+        self.assertNotIn("has changed", out)
 
     # --- the made-up gates are themselves clean
 
@@ -186,16 +252,33 @@ class Refusals(unittest.TestCase):
                                        "control 'c-fail': it must fail and it did not"])
 
     def test_a_control_with_no_kept_run_is_not_also_compared_with_one(self):
-        self.gate_copy()
-        os.remove(self.c.path("tests/kept_0.txt"))
-        self.refuses("FAIL  gate M, control 'c-fail': there is no kept run (tests/kept_0.txt)", "--controls",
+        # (TR6) A kept run missing before the run is refused before anything runs since the fifth round (R3: the
+        # next test). Here it is there when the run starts and the control itself removes it while it runs, so
+        # the run reaches the comparison with no kept run.
+        reg = self.gate_copy()
+        script = self.fake.replace("fake_gate.py", "removes_its_kept_run.py")
+        self.c.write(script, "import os, sys\nos.remove(%r)\nprint('BAD   x 1.25')\nprint('GATE M: NOT PASSED')\nsys.exit(1)\n"
+                     % self.kept(0))
+        reg["registered"][0]["controls"][0]["command"] = [script]
+        self.c.put_json("gates/parcels.json", reg)
+        self.refuses("FAIL  gate M, control 'c-fail': there is no kept run (%s)" % self.kept(0), "--controls",
                      absent=["control 'c-fail': the kept run"])
+        self.assertFalse(os.path.exists(self.c.path(self.kept(0))))
+
+    def test_a_control_whose_kept_run_is_missing_is_refused_before_anything_runs(self):
+        # (TR6) what the test before held until the fifth round
+        self.gate_copy()
+        os.remove(self.c.path(self.kept(0)))
+        out = self.refuses("FAIL  before anything was run: registry: parcel M, control 'c-fail': its kept run (%s) is not a "
+                           "regular file under the gate's directory" % self.kept(0), "--controls",
+                           absent=["gate M, control", "gate M passes", "ok    registry"])
+        self.assertTrue(out.rstrip().endswith("FAILED"), out)
 
     def test_a_control_whose_kept_run_differs_names_the_kept_run_and_the_line(self):
         self.gate_copy()
-        self.c.write("tests/kept_1.txt", "PASS  x 9.99\nGATE M: PASSED\n")
-        self.refuses("FAIL  gate M, control 'c-pass': the kept run tests/kept_1.txt is not what the gate prints now (first difference at line 1)",
-                     "--controls", absent=["control 'c-pass': the kept run tests/kept_1.txt is what the gate prints now"])
+        self.c.write(self.kept(1), "PASS  x 9.99\nGATE M: PASSED\n")
+        self.refuses("FAIL  gate M, control 'c-pass': the kept run %s is not what the gate prints now (first difference at line 1)" % self.kept(1),
+                     "--controls", absent=["control 'c-pass': the kept run %s is what the gate prints now" % self.kept(1)])
 
     def test_controls_are_not_run_unless_asked_for(self):
         # (TR4) The control that must fail runs a gate that passes, so a run of it would be a failure; its kept run
@@ -203,7 +286,7 @@ class Refusals(unittest.TestCase):
         # of every control in every run. A plain run checks the entry ("registry: parcel M, control ...") and runs
         # no control: no control's own line ("gate M, control ...") and no failure.
         self.gate_copy(controls=(("passed", "fail"), ("passed", "pass")))
-        self.c.write("tests/kept_0.txt", "".join(l + "\n" for l in MODES["notpassed"][0]))
+        self.c.write(self.kept(0), "".join(l + "\n" for l in MODES["notpassed"][0]))
         code, out = self.c.run("--no-tests")
         self.assertNotIn("gate M, control", out)
         self.assertNotIn("FAIL", out)
@@ -798,7 +881,7 @@ class Refusals(unittest.TestCase):
 
     def test_a_line_of_a_gate_s_output_that_holds_an_escape_is_written_out(self):
         self.gate_copy()
-        self.c.write("tests/fake_gate.py", "import sys\nprint('PASS  a\\x1b[2Kb')\nprint('GATE M: PASSED')\nsys.exit(0)\n")
+        self.c.write(self.fake, "import sys\nprint('PASS  a\\x1b[2Kb')\nprint('GATE M: PASSED')\nsys.exit(0)\n")
         code, out = self.c.run("--no-tests")
         self.assertIn("\nPASS  a\\x1b[2Kb\n", out.replace("\r\n", "\n"))
         self.assertNotIn("\x1b", out)
@@ -821,20 +904,25 @@ class Refusals(unittest.TestCase):
 
     def test_a_control_whose_command_is_not_a_list_of_words_is_named_in_a_plain_run(self):
         reg = self.gate_copy()
-        for bad in ("tests/fake_gate.py passed", [], ["tests/fake_gate.py", 3]):
+        # (TR6) since the fifth round (R3) it is named before anything runs, and nothing runs
+        for bad in (self.fake + " passed", [], [self.fake, 3]):
             reg["registered"][0]["controls"][1]["command"] = bad
             self.c.put_json("gates/parcels.json", reg)
-            out = self.refuses("FAIL  registry: parcel M, control 'c-pass': its command is not a list of words",
-                               absent="ok    registry")
+            out = self.refuses("FAIL  before anything was run: registry: parcel M, control 'c-pass': its command is not a list of words",
+                               absent=["ok    registry", "gate M passes"])
             self.assertNotIn("gate M, control", out)
 
     # --- compiled files are cleared before a gate is run
 
-    def test_a_pycache_and_a_compiled_file_beside_its_source_are_gone_after_a_gate_has_been_run(self):
+    def test_a_pycache_beside_a_source_and_one_beside_none_are_gone_after_a_gate_has_been_run(self):
+        # (TR6, WOC4's finding 15: the name said "a compiled file beside its source", which the test no longer
+        # planted.) What it plants: model/__pycache__ holding the compiled file of model/loop.py, which is there,
+        # and a __pycache__ under the gate whose file has no source. (OC4) tests/stray.pyc was taken out: since the
+        # fourth round a .pyc outside a __pycache__ is refused, beside its source or not, and the run does not
+        # pass; the next test holds that it is removed and named.
         self.gate_copy()
+        self.assertTrue(os.path.isfile(self.c.path("model/loop.py")))
         self.c.write("model/__pycache__/loop.cpython-312.pyc", "x")
-        # (OC4) tests/stray.pyc taken out: since the fourth round a .pyc outside a __pycache__ is refused, beside
-        # its source or not (README), and the run does not pass; the next test holds that it is removed and named.
         self.c.write("model/gate/stubs/__pycache__/s.pyo", "x")
         code, out = self.c.run("--no-tests")
         self.assertIn("gate M passes", out)

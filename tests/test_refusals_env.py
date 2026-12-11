@@ -13,6 +13,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import warnings
 from unittest import mock
 
 from tests.test_env import load_run
@@ -54,10 +55,22 @@ class Env(unittest.TestCase):
             f.write(FAKE)
 
     def called(self, fn, *args):
-        """What fn printed (bytes) and what it returned."""
+        """What fn printed (bytes) and what it returned.
+
+        (TR6) A warning raised while fn runs is printed on stderr, as Python prints one, and never into what fn
+        printed. In the whole of tests/ gate M's check.main has by then been run in this process
+        (tests/test_gate_m.py, main_with) and has left warnings.showwarning as its own printer, which writes to
+        stdout; an object some earlier test left open (a pipe of env/run's on_host, until TR5) was collected at
+        whatever moment the collector ran, and its ResourceWarning was then printed into this text. When the
+        collector runs depends on what ran before and on the machine, so the test failed in a whole run and not
+        alone. The warning is not silenced: it goes where Python sends it."""
         buf = io.BytesIO()
         out = io.TextIOWrapper(buf, encoding="utf-8", newline="\n", write_through=True)
-        with contextlib.redirect_stdout(out):
+
+        def to_stderr(message, category, filename, lineno, file=None, line=None):
+            sys.stderr.write(warnings.formatwarning(message, category, filename, lineno, line))
+        with warnings.catch_warnings(), contextlib.redirect_stdout(out):
+            warnings.showwarning = to_stderr
             code = fn(*args)
             out.flush()
         text = buf.getvalue().decode("utf-8")
@@ -128,6 +141,25 @@ class Env(unittest.TestCase):
         self.assertTrue(out.startswith("before\n"), out)
         self.assertTrue(out.endswith("after\n"), out)
         self.assertNotIn("env-run-", out)
+
+    def test_a_warning_raised_while_env_run_speaks_goes_to_stderr_and_not_into_what_it_said(self):
+        # (TR6) as in a whole run: a printer that writes warnings to stdout (gate M's) is in place
+        def gate_m_printer(message, category, filename, lineno, file=None, line=None):
+            sys.stdout.write("        warning: %s: %s\n" % (category.__name__, message))
+
+        def speaks():
+            print("before")
+            warnings.warn("unclosed file <_io.BufferedReader name=6>", ResourceWarning)
+            print("after")
+            return 3
+        err = io.StringIO()
+        with warnings.catch_warnings(), contextlib.redirect_stderr(err):
+            warnings.simplefilter("always")
+            warnings.showwarning = gate_m_printer
+            code, out = self.called(speaks)
+            self.assertIs(warnings.showwarning, gate_m_printer)     # put back as it was after the call
+        self.assertEqual((code, out), (3, "before\nafter\n"))
+        self.assertIn("ResourceWarning: unclosed file <_io.BufferedReader name=6>", err.getvalue())
 
     def test_a_call_that_is_no_command_is_usage_and_exit_code_2_before_anything_is_sent(self):
         code, out = self.on_host("good", argv=("--nonsense",))

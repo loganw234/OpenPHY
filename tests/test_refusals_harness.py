@@ -563,6 +563,24 @@ class TheList(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(self.m.cmd_list(), 0)
 
+    def test_every_test_central_and_limited_name_is_a_test_in_the_tree(self):
+        # (TR6) the one command's fifth round renamed and removed tests; a CENTRAL or LIMITED test that is gone
+        # would be "not among those that passed" only in a run, after its minutes. Read here from the sources.
+        import ast
+        defined = set()
+        for name in os.listdir(os.path.join(ROOT, "tests")):
+            if name.startswith("test_") and name.endswith(".py"):
+                with io.open(os.path.join(ROOT, "tests", name), encoding="utf-8") as f:
+                    body = ast.parse(f.read()).body
+                for node in body:
+                    if isinstance(node, ast.ClassDef):
+                        defined.update("tests.%s.%s.%s" % (name[:-3], node.name, f.name) for f in node.body
+                                       if isinstance(f, ast.FunctionDef) and f.name.startswith("test"))
+        named = sorted(set(t for sub, tests in self.m.CENTRAL for t in tests)
+                       | set(t for tests in self.m.LIMITED.values() for t in tests))
+        self.assertGreater(len(named), 40)
+        self.assertEqual([t for t in named if t not in defined], [])
+
 
 class Guards(unittest.TestCase):
     """A run that is not asked for exactly starts nothing (SB, 2026-12-10: a 'run --help' once started gates/run's tests)."""

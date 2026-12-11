@@ -198,6 +198,15 @@ BREAKS = [
      '                here_c = tuple(t for t in m["central"] if covered(t, mods))',
      '                here_c = tuple(m["central"])',
      [T + "Run.test_a_central_test_of_a_module_the_run_does_not_run_is_named_and_not_asked_for"], "assert"),
+    # TR6: the list against the one command's fifth round
+    ("B37 a CENTRAL entry names a test the fifth round removed",
+     '("its command names %s, which is not a file inside the tree", [ONE_T + "test_a_controls_entry_is_checked_in_a_plain_run"]),',
+     '("its command names %s, which is not a file inside the tree", [SOME_T + "test_a_control_whose_script_is_outside_the_tree_is_not_run_and_the_run_does_not_pass"]),',
+     [T + "TheList.test_every_test_central_and_limited_name_is_a_test_in_the_tree"], "assert"),
+    ("B38 a re-quoted entry quotes the fourth round's text again",
+     """     'if name.endswith((".pyc", ".pyo")) and not os.path.islink(os.path.join(base, name)):', 'if False:'),""",
+     """     'if name.endswith((".pyc", ".pyo")):', 'if False:'),""",
+     [T + "TheList.test_the_list_as_it_stands_has_no_text_twice_no_entry_that_does_not_apply_and_each_central_entry_once"], "assert"),
 ]
 
 RUNNER = r'''
@@ -212,13 +221,46 @@ class R(unittest.TextTestResult):
         super().addSubTest(t, s, e)
         if e is not None:
             print('BROKE', 'FAIL' if issubclass(e[0], t.failureException) else 'ERROR', t.id(), flush=True)
-unittest.main(module=None, argv=['x', 'tests.test_refusals_harness'], testRunner=unittest.TextTestRunner(resultclass=R, stream=sys.stderr))
+unittest.main(module=None, argv=['x'] + (sys.argv[1:] or ['tests.test_refusals_harness']), testRunner=unittest.TextTestRunner(resultclass=R, stream=sys.stderr))
 '''
 
+# (TR6) Breaks of the refusal tests themselves, outside mutate.py: (name, file, old, new, the tests that must fail an
+# assertion). Only the tests named are run, on the unbroken copy first (they must pass there) and under each break.
+R = "tests.test_refusals_run.Refusals."
+E = "tests.test_refusals_env.Env."
+OTHER = [
+    ("F1 the made-up gates' files are kept under tests/ again", "tests/test_refusals_run.py",
+     '        g = self.c.json("gates/parcels.json")["registered"][0]["gate"].rstrip("/")\n', '        g = "tests"\n',
+     [R + "test_the_made_up_gates_alone_give_no_failure",
+      R + "test_the_made_up_gates_files_are_under_their_gates_and_registered_with_their_hashes"]),
+    ("F2 the registry's hashes do not follow the made-up gates' files", "tests/test_refusals_run.py",
+     '        self.c.hashes_follow_the_gates()\n        return reg\n', '        return reg\n',
+     [R + "test_the_made_up_gates_alone_give_no_failure",
+      R + "test_the_made_up_gates_files_are_under_their_gates_and_registered_with_their_hashes"]),
+    ("F3 the hashes are taken once, not before each run", "tests/test_refusals_run.py",
+     '        if self.rehash and "--hash" not in args:\n', '        if False:\n',
+     [R + "test_the_made_up_gates_files_are_under_their_gates_and_registered_with_their_hashes",
+      R + "test_a_control_whose_kept_run_differs_names_the_kept_run_and_the_line"]),
+    ("F4 the copy's command is run without -B", "tests/test_refusals_run.py",
+     '        p = subprocess.run([sys.executable, "-I", "-B", self.path("gates/run")] + list(args),',
+     '        p = subprocess.run([sys.executable, "-I", self.path("gates/run")] + list(args),',
+     [R + "test_the_command_is_run_as_given_by_python_with_dash_i_dash_b"]),
+    ("F5 the control meant to lose its kept run while it runs does not", "tests/test_refusals_run.py",
+     '"import os, sys\\nos.remove(%r)\\nprint(', '"import os, sys\\nos.path.exists(%r)\\nprint(',
+     [R + "test_a_control_with_no_kept_run_is_not_also_compared_with_one"]),
+    ("F6 a warning raised while env/run speaks is printed by whatever printer is in place", "tests/test_refusals_env.py",
+     '            warnings.showwarning = to_stderr\n', '            pass\n',
+     [E + "test_a_warning_raised_while_env_run_speaks_goes_to_stderr_and_not_into_what_it_said"]),
+    ("F7 the printer is not put back after the call", "tests/test_refusals_env.py",
+     '        with warnings.catch_warnings(), contextlib.redirect_stdout(out):\n',
+     '        with contextlib.redirect_stdout(out):\n',
+     [E + "test_a_warning_raised_while_env_run_speaks_goes_to_stderr_and_not_into_what_it_said"]),
+]
 
-def run(tree):
+
+def run(tree, tests=()):
     """(exit code, the tests that failed or errored, the tests that failed an assertion, the runner's last lines)."""
-    p = subprocess.run([sys.executable, "-I", "-B", "-c", RUNNER], cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    p = subprocess.run([sys.executable, "-I", "-B", "-c", RUNNER] + list(tests), cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     marks = [l.split(None, 2)[1:] for l in p.stdout.decode("utf-8", "replace").splitlines() if l.startswith("BROKE ")]
     failed = sorted(set(t.strip() for w, t in marks))
     asserted = sorted(set(t.strip() for w, t in marks if w == "FAIL"))
@@ -256,9 +298,34 @@ def main():
                                                        + ", ".join(t.replace(T, "") for t in missing) if missing else ""), flush=True)
     with io.open(path, "w", encoding="utf-8", newline="") as f:
         f.write(unbroken)
+    named = sorted(set(t for b in OTHER for t in b[4]))
+    code, failed, asserted, tail = run(tree, named)
+    print("UNBROKEN  the tests OTHER names: exit %d, failing %s [%s]" % (code, failed or "-", tail), flush=True)
+    if code != 0:
+        shutil.rmtree(base, ignore_errors=True)
+        return 4
+    for name, rel, old, new, must in OTHER:
+        p = os.path.join(tree, *rel.split("/"))
+        with io.open(p, encoding="utf-8", newline="") as f:
+            text = f.read()
+        if text.count(old) != 1:
+            print("NOT APPLIED  %s: the text occurs %d times in %s" % (name, text.count(old), rel), flush=True)
+            continue
+        with io.open(p, "w", encoding="utf-8", newline="") as f:
+            f.write(text.replace(old, new))
+        code, failed, asserted, tail = run(tree, must)
+        with io.open(p, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        missing = [t for t in must if t not in asserted]
+        word = "CAUGHT" if not missing and code != 0 else "MISSED"
+        caught += word == "CAUGHT"
+        print("%-7s %s  [%s]\n        failing: %s%s" % (word, name, tail, ", ".join(failed) or "-",
+                                                       "\n        named and not failing an assertion: " + ", ".join(missing)
+                                                       if missing else ""), flush=True)
     shutil.rmtree(base, ignore_errors=True)
-    print("%d of %d breaks caught by the tests named for them" % (caught, len(BREAKS)))
-    return 0 if caught == len(BREAKS) else 1
+    total = len(BREAKS) + len(OTHER)
+    print("%d of %d breaks caught by the tests named for them" % (caught, total))
+    return 0 if caught == total else 1
 
 
 if __name__ == "__main__":
