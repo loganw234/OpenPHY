@@ -471,6 +471,27 @@ class Apart(unittest.TestCase):
         for deck, want in cases:
             self.assertEqual(spice.written_by(deck), want, deck)
 
+    def test_a_file_is_written_as_a_new_file_never_through_what_was_there(self):
+        """SP1d: write_new and copy_new, which run() uses for every file it writes (the new directory is fresh and
+        the kept one emptied first, so run() alone cannot show this): a link at the name is replaced, its target is
+        left as it was."""
+        target = self.place.p("file")
+        for how in ("write_new", "copy_new"):
+            at = self.place.p("tree/" + how)
+            os.symlink(target, at)
+            if how == "write_new":
+                spice.write_new(at, "new text\n")
+            else:
+                src = self.place.p("tree/src")
+                with open(src, "w") as f:
+                    f.write("new text\n")
+                spice.copy_new(src, at)
+            self.assertFalse(os.path.islink(at), how)
+            with open(at) as f:
+                self.assertEqual(f.read(), "new text\n", how)
+            with open(target) as f:
+                self.assertEqual(f.read(), "not a directory\n", how)
+
     def test_a_kit_whose_start_up_file_was_not_read_at_load_is_refused_and_the_file_is_not_read_now(self):
         """SP1d (WSP1's finding 3): no fallback to the file as it is at the run."""
         with open(self.place.p("init"), "w") as f:
