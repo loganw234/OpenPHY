@@ -2142,7 +2142,9 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             self.assertNotEqual(hashes["M"], registered["M"], rel)
             self.assertEqual(hashes["A"], registered["A"], rel)
             os.remove(self.c.path(rel))
+        shutil.rmtree(self.c.path("model/gate/.git"))        # OC7, A: R1 refuses a .git below the top, empty or not
         code, out = self.c.run("--hash")
+        self.assertEqual(code, 0, out)
         self.assertEqual(dict(l.split() for l in out.splitlines() if len(l.split()) == 2)["M"], registered["M"])
 
     # --- OC4 D1: the judge reads no compiled file
