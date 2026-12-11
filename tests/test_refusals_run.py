@@ -772,6 +772,21 @@ class Refusals(unittest.TestCase):
         self.c.write("zzz/a.txt", "x\n")
         self.refuses("FAIL  registry: zzz/a.txt is under no parcel's directories and not the lead's")
 
+    def test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name(self):
+        """TR8 (OC7, A and C): the copy's top .gitignore (copied with the tree; only .git is left out of a copy) is read
+        in three shapes only, 'name/', '/name/' and '*.ending'. A rule of any other shape is the one failure, by name,
+        and nothing after the tree's list is checked. One case for each way out of the two patterns: a '!', a path
+        with a '/' inside, a '*' not at the front of an ending, a '**' path, a '?'."""
+        base = self.c.read(".gitignore")
+        for rule in ("!zz.txt", "docs/zz/", "zz*.txt", "**/zz/", "z?/"):
+            with self.subTest(rule=rule):
+                self.c.write(".gitignore", base + rule + "\n")
+                out = self.refuses("FAIL  the tree's list: .gitignore has the rule '%s', which is not one this command "
+                                   "reads ('name/', '/name/' or '*.ending'), so the tree is not listed" % rule,
+                                   absent=("ok    line endings", "ok    spec/rates.json"))
+                self.assertTrue(out.rstrip("\n").endswith("\n\n1 FAILED"), out)
+        self.c.write(".gitignore", base)
+
     # --- the registry
 
     def reg(self, change):

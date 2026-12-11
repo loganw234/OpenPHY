@@ -1,5 +1,6 @@
-"""The removal harness: list every refusal in the files of FILES (seven: spec/profile.py, spec/extractors.py,
-gates/run, sim/spice.py, env/run, spec/budget.py, spec/pad.py), and remove each one in turn.
+"""The removal harness: list every refusal in the files of FILES (eight: spec/profile.py, spec/extractors.py,
+gates/run, sim/spice.py, env/run, spec/budget.py, spec/pad.py and, since TR8, env/inside.py), and remove each one
+in turn.
 
     python -I -B tests/fixtures/refusals/mutate.py list       # the list, with counts, the cross-check (printed, never refused: README 25), and what is refused
     python -I -B tests/fixtures/refusals/mutate.py run  --tests existing|all|new [--workers 3] [--only SUBSTRING or ID]
@@ -32,7 +33,8 @@ What is listed. A refusal is found by reading the syntax tree, not by text searc
   errors.append(...)  the loader's list of what is wrong     (spec/profile.py)
   return N, N > 0     an exit code that refuses, and return UNREACHED, in a function whose result is the exit code
                       (EXIT_CODE_FUNCTIONS: gates/run's main; env/run's main, on_host and docker; spec/budget.py's
-                      main, whose --check returns 1); a `return N` in any other function is not taken (README
+                      main, whose --check returns 1; since TR8 env/inside.py's main, whose check returns 1 when
+                      the image is not as pinned); a `return N` in any other function is not taken (README
                       item 21 lists those returns, each with its reason)
 and then the ones that are not a call, a raise or an exit code, written out by hand in MANUAL below: a condition of
 a verdict, a branch that withholds an ok, a check that must come before what it guards, a figure. Beside MANUAL,
@@ -95,16 +97,19 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.getcwd()          # run from the root of the tree (env/run does)
-FILES = ["spec/profile.py", "spec/extractors.py", "gates/run", "sim/spice.py", "env/run", "spec/budget.py", "spec/pad.py"]
+FILES = ["spec/profile.py", "spec/extractors.py", "gates/run", "sim/spice.py", "env/run", "spec/budget.py", "spec/pad.py",
+         "env/inside.py"]
 PREFIX = {"spec/profile.py": "P", "spec/extractors.py": "X", "gates/run": "R", "sim/spice.py": "S", "env/run": "E",
-          "spec/budget.py": "B", "spec/pad.py": "N"}
-EXIT_CODE_FILES = ("gates/run", "env/run", "spec/budget.py")      # a return of a number above zero, or of UNREACHED, is how these refuse
+          "spec/budget.py": "B", "spec/pad.py": "N", "env/inside.py": "I"}
+EXIT_CODE_FILES = ("gates/run", "env/run", "spec/budget.py", "env/inside.py")      # a return of a number above zero, or of UNREACHED, is how these refuse
 # ... but only in a function whose result is the exit code (TR5: WTR4's finding 3; gates/run's remove_quietly returns
 # 1 as a count of what it removed, which nothing reads, and three such removals were listed and could not be caught).
 # gates/run: sys.exit(main(...)); env/run: sys.exit(main(...)), and main returns what on_host and docker return;
 # (TR7: WTR6's finding 5) spec/budget.py: sys.exit(main(sys.argv[1:])), its --check returning 1 when the file is
 # missing or differs.
-EXIT_CODE_FUNCTIONS = {"gates/run": ("main",), "env/run": ("main", "on_host", "docker"), "spec/budget.py": ("main",)}
+# (TR8) env/inside.py: sys.exit(main(sys.argv[1:])), its check returning 1 when the image is not as pinned.
+EXIT_CODE_FUNCTIONS = {"gates/run": ("main",), "env/run": ("main", "on_host", "docker"), "spec/budget.py": ("main",),
+                       "env/inside.py": ("main",)}
 SKIP = shutil.ignore_patterns(".git", ".ledger", "build", "__pycache__", "*.pyc", "*.raw", "*.log", ".env-run-argv.json")
 
 # (name, file, old text, new text): each `old` must occur exactly once in the file.
@@ -254,7 +259,8 @@ MANUAL = [
      '        if not IN_IMAGE:\n            args = [os.path.join(ROOT, "env", "run"), "--"] + image_python() + command',
      '        if True:\n            args = [os.path.join(ROOT, "env", "run"), "--"] + image_python() + command'),
     ("main: the process is closed to others", "gates/run",
-     '    keep_out()\n    note_the_git()', '    note_the_git()'),
+     "    keep_out()\n    try:\n        selected = selected_ids(selection)",
+     "    try:\n        selected = selected_ids(selection)"),
     # TR3, 2026-12-10: places the verifier (WTR) found that the list did not hold
     ("registry: a parent listed after its child overlaps", "gates/run",
      'if a.startswith(b) or b.startswith(a):', 'if b.startswith(a):'),
@@ -503,7 +509,8 @@ MANUAL = [
     # "it is not a regular file"). In control_set the change runs no more and no less: a script that is not there
     # is then refused there too (control_set lets only "it does not exist" through).
     ("path_in_tree: a path that is not there is refused", "gates/run",
-     '        return "it does not exist"\n    if not (stat.S_ISREG(mode)', '        return None\n    if not (stat.S_ISREG(mode)'),
+     '        return "it does not exist"\n    except (OSError, ValueError) as exc:',
+     '        return None\n    except (OSError, ValueError) as exc:'),
     # L490, condition. none found (no test makes a link).
     ("path_in_tree: a link is refused", "gates/run", 'mode = os.lstat(full).st_mode', 'mode = os.stat(full).st_mode'),
     # L490, condition. Caught by: T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate (case 8, model/gate as
@@ -971,7 +978,7 @@ MANUAL = [
     # L1024, condition (a loosening widened: every .git passed over). Caught by:
     # S.test_a_git_directory_below_the_top_is_walked_and_cleared_like_any_other.
     ("clear_bytecode: only the tree's own top-level .git is passed over", "gates/run",
-     'if os.path.normcase(base) == os.path.normcase(ROOT):\n            for top', 'if True:\n            for top'),
+     "        if at_top:\n            for top", "        if True:\n            for top"),
     # L1006, condition (a loosening widened: third_party2/ taken as under third_party/). Caught by:
     # S.test_an_as_fetched_directory_is_compared_by_whole_components.
     ("under_component: an as-fetched directory is compared by whole components", "gates/run",
@@ -1196,19 +1203,26 @@ MANUAL = [
 
     # --- OC6 N: git is asked only outside the image, of the .git there at the start, with core.fsmonitor off
     # L269, condition. Caught by: P.test_git_is_asked_only_outside_the_image_of_the_git_there_at_the_start (IN_IMAGE).
-    ("tree_files: git is not asked inside the image", "gates/run",
-     'if IN_IMAGE or GIT_AT_START[0] is None:', 'if GIT_AT_START[0] is None:'),
+    # (TR8) gone: 'tree_files: git is not asked inside the image'. tree_files no longer runs git anywhere (OC7, C): it is
+    # `return walked_files()` (L280); GIT_AT_START, note_the_git and the IN_IMAGE test are gone. Now: the walk itself,
+    # everywhere: walked_files (L283-297) with the top .gitignore's three rule shapes only (ignore_rules, L179-201). Held
+    # by P.test_every_listing_is_the_walk_and_hides_only_what_the_top_gitignore_says (IN_IMAGE False, a .git at the top,
+    # git's stand-in never asked).
     # L269, condition. Caught by: P.test_git_is_asked_only_outside_the_image_of_the_git_there_at_the_start (its first
     # case: no .git at the start or now, so (None == None) and git is asked).
-    ("tree_files: git is not asked where there was no .git when the run began", "gates/run",
-     'if IN_IMAGE or GIT_AT_START[0] is None:', 'if IN_IMAGE:'),
+    # (TR8) gone: 'tree_files: git is not asked where there was no .git when the run began'. as above: no git, so no .git
+    # at the start to compare with. Now: walked_files, the same in every case; the .git at the top is passed over by name
+    # (L291, L293), one below the top is listed (NEW 'walked_files: ...') and named by R1 (NEW 'clear_bytecode: a .git
+    # below the tree's top is named (R1)').
     # L279, flag. Caught by: P.test_git_is_asked_only_outside_the_image_of_the_git_there_at_the_start (asked[0][:3]).
-    ("tree_files: git ls-files is asked with core.fsmonitor off", "gates/run",
-     '["git", "-c", "core.fsmonitor=false", "-C", ROOT, "ls-files"', '["git", "-C", ROOT, "ls-files"'),
+    # (TR8) gone: 'tree_files: git ls-files is asked with core.fsmonitor off'. no git ls-files is run, so no setting of
+    # git's configuration can name a program to run. Now: nothing needs to: the listing starts no program (walked_files).
+    # Held by P.test_every_listing_is_the_walk_... (asked == []).
     # L281, flag. none found: the P test's stand-in for git raises on the first call (ls-files), so rev-parse is
     # never asked there.
-    ("tree_files: git rev-parse is asked with core.fsmonitor off", "gates/run",
-     '["git", "-c", "core.fsmonitor=false", "-C", ROOT, "rev-parse"', '["git", "-C", ROOT, "rev-parse"'),
+    # (TR8) gone: 'tree_files: git rev-parse is asked with core.fsmonitor off'. no git rev-parse is run (the check that
+    # the tree is not inside another repository went with it). Now: nothing needs to: the listing starts no program, and
+    # the walk lists the tree from ROOT whatever repository it is in.
 
     # --- OC6 L: the gate's hash frames each path and each file's bytes by their lengths
     # L336, other (the fifth round's NUL framing put back). Caught by:
@@ -1427,6 +1441,462 @@ MANUAL = [
     # L1625, an ok withheld. none found by reading (no test was read for an end-of-run failure beside its ok line).
     ("checked_again: no ok at the end of the run beside a failure said there", "gates/run",
      '    if len(FAILS) == before:\n        ok("at the end of the run:', '    if True:\n        ok("at the end of the run:'),
+    # TR8: the one command's seventh round (OC7: git never run, the top .gitignore's three rule shapes,
+    # a .git below the top, registry strings no name can be, the guarded list, the comparison after the
+    # start's checks) and the simulator path after its merge and mends (SP1c, SP1d: env/run's pinned PATH and
+    # PYTHONPATH, env/inside.py's faults, sim/spice.py's simulator, environment, directories and start-up
+    # file), seam a0c5959, surveyed by hand. env/inside.py is in FILES since this round; its older refusals are
+    # listed here too. Each comment names the line, the form and the tests expected to catch it (prefixes as
+    # in the survey: T, S, P tests.test_run; E, PP, OC, IC, IP, IW tests.test_env; SM, AP, CW tests.test_sim),
+    # or 'none found' with why.
+    # ================= gates/run (OC7) =================
+    # --- A, C: the listing is the walk, with the top .gitignore's three rule shapes only
+    # L175, other. Caught by: P.test_every_listing_is_the_walk_and_hides_only_what_the_top_gitignore_says ('a/b/',
+    # 'zz*/', '**/zz/', 'zz\x/' read as directories, not refused).
+    ("ignore_rules: a directory rule names one directory, with no '/', '*', '?', '[', ']', '!' or backslash in it", "gates/run",
+     r'IGNORE_DIRECTORY = re.compile(r"\A/?([^/*?\[\]!\\]+)/\Z")', r'IGNORE_DIRECTORY = re.compile(r"\A/?(.+)/\Z")'),
+    # L176, other. Caught by: P.test_every_listing_is_the_walk_... ('*.py[co]' read as an ending).
+    ("ignore_rules: an ending rule is '*.' and an ending with no '/', '*', '?', '[', ']', '!' or backslash", "gates/run",
+     r'IGNORE_ENDING = re.compile(r"\A\*(\.[^/*?\[\]!\\]+)\Z")', r'IGNORE_ENDING = re.compile(r"\A\*(\..+)\Z")'),
+    # L194, condition. Caught by: P.test_every_listing_is_the_walk_... ('./' and '../' passed over, not refused).
+    ("ignore_rules: a directory rule of '.' or '..' is a failure by name", "gates/run",
+     'if directory and directory.group(1) not in (".", ".."):', 'if directory:'),
+    # L195, other. A 'name/' rule then leaves out every directory of that name, not only the top's. Caught by:
+    # P.test_every_listing_is_the_walk_... (sim/zz_dir/a.txt and sim/zz_top/a.txt not listed).
+    ("ignore_rules: a directory rule leaves a directory out at the tree's top only", "gates/run",
+     "dirs_top.add(directory.group(1))", "dirs_any.add(directory.group(1))"),
+    # L291, condition. Caught by: P.test_every_listing_is_the_walk_... (sim/.git/zz.py not listed),
+    # P.test_every_walk_fails_by_name_on_a_directory_it_cannot_list (sim/.git/zz_hid not walked by the tree's list;
+    # not root).
+    ("walked_files: only the top's own .git directory is passed over", "gates/run",
+     'not (at_top and (d in dirs_top or d == ".git"))', 'not (d == ".git" or (at_top and d in dirs_top))'),
+    # L293, condition. Caught by: P.test_every_listing_is_the_walk_... (a worktree's .git file at sim/.git not listed).
+    ("walked_files: only the top's own .git file is passed over", "gates/run",
+     'if at_top and name == ".git":', 'if name == ".git":'),
+    # L1200, other. Caught by: S.test_a_git_below_the_top_is_a_failure_by_name_and_the_top_one_is_passed_over,
+    # P.test_every_listing_is_the_walk_... (clear_bytecode raises nothing), P.test_every_walk_fails_by_name_on_a_directory_it_cannot_list
+    # (its other side for sim/.git/zz_hid expects the .git named; not root).
+    ("clear_bytecode: a .git below the tree's top is named (R1)", "gates/run",
+     "why = \"a .git below the tree's top; only the tree's own .git, at its top, is passed over, and nothing in this tree has another\"",
+     "pass"),
+
+    # --- B: whatever string the registry gives, a fault by name and never a crash
+    # L584, return. Then lstat raises ValueError and the words are "it cannot be looked at (embedded null byte)".
+    # Caught by: P.test_a_registry_string_no_file_can_have_is_a_fault_by_name_never_a_crash.
+    ("path_in_tree: a path with a NUL is refused as such", "gates/run",
+     "        return \"it holds a NUL, which no file's name can\"\n", "        pass\n"),
+    # L589, return. Then lstat raises UnicodeEncodeError and the words are "it cannot be looked at (...)". Caught by:
+    # P.test_a_registry_string_no_file_can_have_is_a_fault_by_name_never_a_crash (Linux: on Windows fsencode passes
+    # a lone surrogate).
+    ("path_in_tree: a path with a lone surrogate is refused as such", "gates/run",
+     "        return \"it holds a character that no file's name here can (a lone surrogate)\"\n", "        pass\n"),
+    # L594, other. A name too long then leaves registry_faults as OSError. Caught by:
+    # P.test_a_registry_string_no_file_can_have_is_a_fault_by_name_never_a_crash ('a' * 5000).
+    ("path_in_tree: a path that cannot be looked at is a fault by name, not a crash", "gates/run",
+     '    except (OSError, ValueError) as exc:\n        return "it cannot be looked at',
+     '    except () as exc:\n        return "it cannot be looked at'),
+
+    # --- TR7's two claims: the list under a guard, a comparison after the start's checks
+    # L1805, call. Caught by: T.test_a_listing_that_fails_after_the_first_clearing_is_a_fail_line_not_a_traceback.
+    ("main: the tree's list is taken under a guard, so a listing that fails is a FAIL line", "gates/run",
+     "files = guard(\"the tree's list\", tree_files)", "files = tree_files()"),
+    # L1820, call. The file is then named "after the lead's tests". Caught by:
+    # T.test_a_file_the_start_checks_children_write_is_named_after_them.
+    ("main: the tree is compared after the start's checks", "gates/run",
+     "    tree_unchanged(\"after the start's checks (the frame's and the budget's children)\")\n", "    pass\n"),
+
+    # ================= env/run (SP1c, SP1d) =================
+    # L107, TIED. Popen([]) then raises IndexError: a traceback and exit 1. Caught by:
+    # E.test_no_command_at_all_gives_127_and_says_so (Linux).
+    ("TIED: an empty command is refused with 127 before anything is started", "env/run",
+     "    sys.exit(127)\n", "    pass\n"),
+    # L135, condition. Caught by: PP.test_what_is_not_a_list_of_absolute_plain_directories_is_refused ('/' and
+    # ('/usr/bin',) taken character by character and as a tuple).
+    ("pinned_list: what is not a list is not a pinned list", "env/run",
+     "if not isinstance(value, list) or not value:", "if not value:"),
+    # L135, condition. Caught by: PP.test_what_is_not_a_list_... ([]),
+    # PP.test_docker_refuses_when_env_kits_json_pins_no_pythonpath_and_starts_nothing ([]),
+    # PP.test_docker_refuses_when_env_kits_json_pins_no_path_and_starts_nothing ([]).
+    ("pinned_list: an empty list is not a pinned list", "env/run",
+     "if not isinstance(value, list) or not value:", "if not isinstance(value, list):"),
+    # L138, condition. [None] then raises AttributeError. Caught by: PP.test_what_is_not_a_list_... ([None]).
+    ("pinned_list: an entry that is not a string is refused", "env/run",
+     '(not isinstance(d, str) or not d.startswith("/")', '(not d.startswith("/")'),
+    # L138, condition. Caught by: PP.test_what_is_not_a_list_... (['usr/bin'], [''], ['/usr/bin', 'bin']),
+    # PP.test_docker_refuses_when_env_kits_json_pins_no_pythonpath_and_starts_nothing (['lib']),
+    # PP.test_docker_refuses_when_env_kits_json_pins_no_path_and_starts_nothing (['bin']).
+    ("pinned_list: an entry that is not absolute is refused", "env/run",
+     'or not d.startswith("/") or any(', "or any("),
+    # L138, condition. Caught by: PP.test_what_is_not_a_list_... ('/a:/b', '/a b', '/a;b', "/a'b", '/a"b', '/a$b').
+    ("pinned_list: an entry with a character outside PATH_SAFE is refused", "env/run",
+     " or any(ch not in PATH_SAFE for ch in d)", ""),
+    # L138-139, condition. Caught by: PP.test_what_is_not_a_list_... ('/a/../b', '/..').
+    ("pinned_list: an entry with a '..' part is refused", "env/run",
+     '\n                or ".." in d.split("/"))', ")"),
+    # L156, condition. docker() refuses a bad path itself first (L229-231), so only the function's own test sees it.
+    # Caught by: PP.test_what_is_not_a_list_... (in_image_script(bad, GOOD) is not None).
+    ("in_image_script: no script without a pinned PATH", "env/run",
+     "if p is None or pp is None:", "if pp is None:"),
+    # L156, condition. Caught by: PP.test_what_is_not_a_list_...,
+    # PP.test_docker_refuses_when_env_kits_json_pins_no_pythonpath_and_starts_nothing
+    # (the stand-in for Docker is started).
+    ("in_image_script: no script without a pinned PYTHONPATH", "env/run",
+     "if p is None or pp is None:", "if p is None:"),
+    # L158, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry,
+    # OC.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends (the -lc text),
+    # E.test_the_entrys_python3_the_command_and_what_it_starts_are_found_on_the_pinned_list_only (Linux).
+    ("in_image_script: PATH is set to the pinned list", "env/run",
+     '("PATH=%s; export PATH; ', '(": %s; '),
+    # L158, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry, OC.test_through_the_stand_ins_...,
+    # E.test_a_python_the_command_starts_finds_no_module_site_file_or_compiled_file_put_in_the_images_places (Linux).
+    ("in_image_script: PYTHONPATH is set to the pinned list", "env/run",
+     "PYTHONPATH=%s; export PYTHONPATH; ", ": %s; "),
+    # L158, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry, OC.test_through_the_stand_ins_...,
+    # E.test_a_python_the_command_starts_finds_no_module_site_file_or_compiled_file_put_in_the_images_places (the
+    # .pth runs and leaves pth-ran; Linux).
+    ("in_image_script: PYTHONNOUSERSITE=1 is set", "env/run",
+     "PYTHONNOUSERSITE=1; export PYTHONNOUSERSITE; ", ""),
+    # L159, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry, OC.test_through_the_stand_ins_...,
+    # E.test_a_python_the_command_starts_finds_no_module_site_file_or_compiled_file_put_in_the_images_places
+    # (dont_write_bytecode 0; Linux).
+    ("in_image_script: PYTHONDONTWRITEBYTECODE=1 is set", "env/run",
+     "PYTHONDONTWRITEBYTECODE=1; export PYTHONDONTWRITEBYTECODE; ", ""),
+    # L159, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry, OC.test_through_the_stand_ins_...,
+    # E.test_a_python_the_command_starts_finds_no_module_site_file_or_compiled_file_put_in_the_images_places
+    # (the prefix seen; Linux).
+    ("in_image_script: PYTHONPYCACHEPREFIX is taken away", "env/run",
+     "unset PYTHONPYCACHEPREFIX; ", ""),
+    # L243, other. The container then starts with the login shell's PATH and Python. Caught by:
+    # OC.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends.
+    ("docker: the container's shell is given the pinned script, not the bare entry", "env/run",
+     '"-lc", script,', '"-lc", ENTRY,'),
+
+    # ================= sim/spice.py (SP1, SP1b-d) =================
+    # --- can_write and writer_of
+    # L95, other. Caught by: CW.test_a_directory_of_the_users_own_at_mode_555_can_be_written_by_its_owner.
+    ("can_write: what the user owns can be written (sim/spice.py)", "sim/spice.py",
+     "    return os.access(path, os.W_OK) or os.stat(path).st_uid == os.geteuid()",
+     "    return os.access(path, os.W_OK)"),
+    # L95, other. Caught by: CW.test_a_directory_of_another_users_that_the_access_check_allows_can_be_written (/tmp).
+    ("can_write: what the access check allows can be written (sim/spice.py)", "sim/spice.py",
+     "    return os.access(path, os.W_OK) or os.stat(path).st_uid == os.geteuid()",
+     "    return os.stat(path).st_uid == os.geteuid()"),
+    # L102, other. Caught by: SM.test_an_earlier_entry_that_is_a_link_to_a_writable_directory_is_refused.
+    ("writer_of: a path is looked at as resolved too (sim/spice.py)", "sim/spice.py",
+     "for p in (os.path.abspath(path), os.path.realpath(path)):", "for p in (os.path.abspath(path),):"),
+    # L102, other. Caught by: SM.test_the_simulator_found_by_way_of_a_link_in_a_writable_directory_is_refused.
+    ("writer_of: a path is looked at as written too (sim/spice.py)", "sim/spice.py",
+     "for p in (os.path.abspath(path), os.path.realpath(path)):", "for p in (os.path.realpath(path),):"),
+    # L109, other. Caught by: SM.test_an_earlier_entry_not_writable_under_a_directory_that_is_is_refused,
+    # SM.test_an_ld_library_path_entry_writable_or_relative_is_refused_and_one_that_is_not_is_allowed (rwe/sub,
+    # rwe/new), CW.test_a_path_not_there_under_a_writable_directory_can_be_made.
+    ("writer_of: the directories above a path are looked at (sim/spice.py)", "sim/spice.py",
+     "            p = up\n", "            break\n"),
+    # --- find: the simulator found once, at load
+    # L122, condition. Caught by: SM.test_a_relative_entry_is_not_searched_though_the_simulator_is_there.
+    ("find: a relative PATH entry is not searched", "sim/spice.py",
+     "if d and os.path.isabs(d) and os.path.isfile(f)", "if d and os.path.isfile(f)"),
+    # L122, condition. Caught by: SM.test_a_directory_named_so_is_passed_over.
+    ("find: only a file is taken for the simulator", "sim/spice.py",
+     "os.path.isfile(f) and os.access(f, os.X_OK)", "os.access(f, os.X_OK)"),
+    # L122, condition. Caught by: SM.test_a_file_named_so_that_cannot_be_run_is_passed_over.
+    ("find: only a file the user may run is taken for the simulator", "sim/spice.py",
+     " and os.access(f, os.X_OK):\n            return os.path.realpath(f)", ":\n            return os.path.realpath(f)"),
+    # L123, other. The simulator is then held and started by the name it was found by, a link a parcel's process
+    # could replace. Caught by: SM.test_the_simulator_found_by_way_of_a_link_in_a_writable_directory_is_refused
+    # (the words name rwe/linkro/ngspice, not ro/ngspice).
+    ("find: the simulator is taken by its real path", "sim/spice.py",
+     "return os.path.realpath(f), entries, i", "return f, entries, i"),
+    # --- entry_fault: what an entry ahead of the simulator's (and the child's PATH) may not be
+    # L130, return. Caught by: SM.test_an_earlier_entry_that_is_empty_or_relative_is_refused.
+    ("entry_fault: an entry that is empty or relative is a fault", "sim/spice.py",
+     '        return "%r is not absolute" % d\n', "        pass\n"),
+    # L132, return. Caught by: SM.test_found_in_a_later_entry_while_an_earlier_one_does_not_exist_is_refused,
+    # SM.test_an_earlier_entry_that_is_not_a_directory_is_refused, SM.test_the_childs_path_keeps_only_entries_that_exist_and_cannot_be_written.
+    ("entry_fault: an entry that is not a directory, or not there, is a fault", "sim/spice.py",
+     '        return "%s %s" % (d, "is not a directory" if os.path.exists(d) else "does not exist")\n', "        pass\n"),
+    # L135, return. Caught by: SM.test_an_earlier_entry_that_is_writable_is_refused,
+    # SM.test_an_earlier_entry_not_writable_under_a_directory_that_is_is_refused,
+    # SM.test_an_earlier_entry_that_is_a_link_to_a_writable_directory_is_refused,
+    # SM.test_the_childs_path_keeps_only_entries_that_exist_and_cannot_be_written.
+    ("entry_fault: an entry the user can write or make is a fault", "sim/spice.py",
+     '        return "%s can be written by this user (%s)" % (d, "the entry itself" if w == d else w)\n', "        pass\n"),
+    # --- simulator()
+    # L161, other. Caught by: SM.test_the_simulator_found_by_way_of_a_link_in_a_writable_directory_is_refused.
+    ("simulator: the name it was found by is held too, not only the file it resolves to", "sim/spice.py",
+     " or writer_of(os.path.join(entries[at], NAME))", ""),
+    # L172, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name.
+    ("simulator: LD_AUDIT set is refused", "sim/spice.py",
+     'k in ("LD_AUDIT", "GCONV_PATH")', 'k in ("GCONV_PATH",)'),
+    # L172, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name.
+    ("simulator: GCONV_PATH set is refused", "sim/spice.py",
+     'k in ("LD_AUDIT", "GCONV_PATH")', 'k in ("LD_AUDIT",)'),
+    # L172, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name
+    # (SPICE_LIB_DIR, SPICE_SCRIPTS).
+    ("simulator: a SPICE_ variable set is refused", "sim/spice.py",
+     'k.startswith(("SPICE_", "NGSPICE_"))', 'k.startswith(("NGSPICE_",))'),
+    # L172, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name
+    # (NGSPICE_INPUT_DIR).
+    ("simulator: an NGSPICE_ variable set is refused", "sim/spice.py",
+     'k.startswith(("SPICE_", "NGSPICE_"))', 'k.startswith(("SPICE_",))'),
+    # L181, other. Caught by: SM.test_the_childs_path_keeps_only_entries_that_exist_and_cannot_be_written.
+    ("simulator: the child's PATH keeps only the entries with no fault", "sim/spice.py",
+     "PATH=os.pathsep.join(kept))", "PATH=os.pathsep.join(entries))"),
+    # --- write_new, copy_new: a file written as a new file
+    # L188, flag. none found: write_new removes what is at the name just before (L186-187); only a link put there
+    # between the removal and the open needs O_EXCL and O_NOFOLLOW (Apart's test of write_new puts its link there
+    # before the call).
+    ("write_new: the file is made new, never opened through what is there (O_EXCL, O_NOFOLLOW)", "sim/spice.py",
+     'os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | ',
+     "os.open(path, os.O_WRONLY | os.O_CREAT | "),
+    # L195, flag. none found: run() copies a file only after isfile and not islink (L347); only a link put in its
+    # place between that look and the open needs it.
+    ("copy_new: what is copied is not followed if it is a link (O_NOFOLLOW)", "sim/spice.py",
+     'fd = os.open(src, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | ', "fd = os.open(src, os.O_RDONLY | "),
+    # L200, flag. none found: as write_new's (the removal at L198-199 comes just before).
+    ("copy_new: the copy is made new, never written through what is there (O_EXCL, O_NOFOLLOW)", "sim/spice.py",
+     'os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | ',
+     "os.open(dst, os.O_WRONLY | os.O_CREAT | "),
+    # --- written_by: the files a deck may leave
+    # L218, other. Caught by: AP.test_the_lines_of_a_deck_that_write_a_file_name_it_member_by_member ('* wrdata c'),
+    # AP.test_a_file_the_deck_does_not_account_for_after_the_run_is_refused_and_one_it_names_is_kept ('* wrdata out.txt').
+    ("written_by: only a line that begins with wrdata, write or wrs2p writes a file", "sim/spice.py",
+     r'WRITES = re.compile(r"^\s*(wrdata', r'WRITES = re.compile(r"(wrdata'),
+    # L218, other. Caught by: AP.test_the_lines_of_a_deck_that_write_... ('writer x'),
+    # AP.test_a_file_the_deck_does_not_account_for_... ('writer x' then allows rawspice.raw).
+    ("written_by: a word that only begins so writes no file", "sim/spice.py",
+     r"(wrdata|write|wrs2p)\b(?:", r"(wrdata|write|wrs2p)(?:"),
+    # L218, other. Caught by: AP.test_the_lines_of_a_deck_that_write_... ('write\nfoo bar' then names foo).
+    ("written_by: the name is on the same line as the word", "sim/spice.py",
+     r"(?:[ \t]+(\S+))?", r"(?:\s+(\S+))?"),
+    # L228, condition. Caught by: AP.test_the_lines_of_a_deck_that_write_... ('wrdata ../up', 'wrdata /abs/x').
+    ("written_by: only a plain name is a file the deck writes", "sim/spice.py",
+     'if f and f == os.path.basename(f) and f not in (".", ".."):', 'if f and f not in (".", ".."):'),
+    # L228, condition. Caught by: AP.test_the_lines_of_a_deck_that_write_... ('wrdata .').
+    ("written_by: '.' and '..' are no file the deck writes", "sim/spice.py",
+     'if f and f == os.path.basename(f) and f not in (".", ".."):', "if f and f == os.path.basename(f):"),
+    # --- strays: the new directory listed whole
+    # L242, other. Caught by: AP.test_anything_found_in_the_new_directory_before_the_start_is_refused_and_nothing_is_started
+    # ('a link': a link to a regular file is then "a file this call did not write").
+    ("strays: a link is looked at as a link, not followed", "sim/spice.py",
+     "        st = os.lstat(path)\n", "        st = os.stat(path)\n"),
+    # L246, other. Caught by: AP.test_anything_found_... ('a directory'), AP.test_a_file_the_deck_does_not_account_for_... ('8/d').
+    ("strays: a directory this call did not make is named", "sim/spice.py",
+     '                found.append((rel, "a directory this call did not make"))\n', "                pass\n"),
+    # L248, other. Caught by: AP.test_anything_found_... ('a directory opened up').
+    ("strays: a directory not of mode 700 is named", "sim/spice.py",
+     '                found.append((rel or ".", "a directory of mode %o, not 700" % stat.S_IMODE(mode)))\n',
+     "                pass\n"),
+    # L250, other. Caught by: AP.test_anything_found_... ('owned by another user': ". (a directory owned by uid").
+    ("strays: a directory owned by another user is named", "sim/spice.py",
+     '                found.append((rel or ".", "a directory owned by uid %d" % st.st_uid))\n', "                pass\n"),
+    # L252, other. Nothing below the new directory's top is then looked at. Caught by: AP.test_anything_found_...
+    # (each case below the top), AP.test_a_file_the_deck_does_not_account_for_... (8/extra.lib, 8/d, 8/out.txt).
+    ("strays: every level of the new directory is looked at", "sim/spice.py",
+     "                look(os.path.join(path, n), os.path.join(rel, n) if rel else n)\n", "                pass\n"),
+    # L255, other. Caught by: AP.test_anything_found_... ('a file', 'a file at the top'),
+    # AP.test_a_file_the_deck_does_not_account_for_... (extra.lib, out.txt named only in a comment, rawspice.raw).
+    ("strays: a file this call did not write is named", "sim/spice.py",
+     '                found.append((rel, "a file this call did not write"))\n', "                pass\n"),
+    # L257, other. Caught by: AP.test_anything_found_... ('a second link to the deck').
+    ("strays: a file with more than one link is named", "sim/spice.py",
+     '                found.append((rel, "a file with %d links" % st.st_nlink))\n', "                pass\n"),
+    # L259, other. Caught by: AP.test_anything_found_... ('owned by another user': "8/deck.spice (a file owned by uid").
+    ("strays: a file owned by another user is named", "sim/spice.py",
+     '                found.append((rel, "a file owned by uid %d" % st.st_uid))\n', "                pass\n"),
+    # L264, other. Caught by: AP.test_anything_found_... ('a link', 'a FIFO', 'a socket', 'a device').
+    ("strays: what is neither a file nor a directory is named", "sim/spice.py",
+     "            found.append((rel, kind))\n", "            pass\n"),
+    # L261, words. Caught by: AP.test_anything_found_... ('a link': "not a file or a directory").
+    ("strays: a link is named as one", "sim/spice.py",
+     '("a link" if stat.S_ISLNK(mode) else ', "("),
+    # L261, words. Caught by: AP.test_anything_found_... ('a FIFO').
+    ("strays: a FIFO is named as one", "sim/spice.py",
+     ' "a FIFO" if stat.S_ISFIFO(mode) else', ""),
+    # L262, words. Caught by: AP.test_anything_found_... ('a socket').
+    ("strays: a socket is named as one", "sim/spice.py",
+     '"a socket" if stat.S_ISSOCK(mode) else ', ""),
+    # L262, words. Caught by: AP.test_anything_found_... ('a device': a FIFO seen as a character device).
+    ("strays: a device is named as one", "sim/spice.py",
+     ' "a device" if (stat.S_ISCHR(mode) or stat.S_ISBLK(mode)) else', ""),
+    # L268, other. none found: no test takes the deck or the start-up file (or a level) away, before the start or
+    # during the run.
+    ("strays: a directory or a file this call made that is missing is named", "sim/spice.py",
+     '            found.append((rel, "missing"))\n', "            pass\n"),
+    # --- kept_in: build/sim/<name> made new, nothing followed
+    # L278, condition. Caught by: AP.test_a_link_at_build_is_removed_never_followed,
+    # AP.test_what_comes_back_under_build_sim_replaces_a_planted_link_and_a_planted_file (build/sim a link).
+    ("kept_in: a link at build/ or build/sim/ is removed, never followed", "sim/spice.py",
+     "if os.path.islink(d) or (os.path.lexists(d) and not os.path.isdir(d)):",
+     "if os.path.lexists(d) and not os.path.isdir(d):"),
+    # L282, condition. shutil.rmtree then raises on the link. Caught by:
+    # AP.test_what_comes_back_under_build_sim_replaces_a_planted_link_and_a_planted_file.
+    ("kept_in: a link where the run's directory goes is removed, never followed", "sim/spice.py",
+     "if os.path.islink(keep) or (os.path.lexists(keep) and not os.path.isdir(keep)):",
+     "if os.path.lexists(keep) and not os.path.isdir(keep):"),
+    # --- run()
+    # L312, other. Caught by: SM.test_what_the_simulator_is_started_with_and_where (the file as it is now is read);
+    # and, the file being absent in AP's place, every AP test that reaches the run: AP.test_a_file_planted_at_the_old_places_is_not_read,
+    # AP.test_the_working_directory_..., AP.test_two_calls_..., AP.test_anything_found_..., AP.test_a_new_directory_inside_the_tree_...,
+    # AP.test_a_file_the_deck_does_not_account_for_..., AP.test_a_link_at_build_..., AP.test_what_comes_back_...
+    ("run: the start-up file is the copy taken when the module was loaded", "sim/spice.py",
+     "init = INITS[init_path]", 'init = io.open(init_path, encoding="utf-8").read()'),
+    # L320, other. The simulator then runs in the new directory itself, and a name going up leaves it. Caught by:
+    # AP.test_the_working_directory_the_decks_and_the_start_up_files_are_one_new_directory_of_mode_700,
+    # AP.test_a_file_planted_at_the_old_places_is_not_read (looked for outside the new directory),
+    # AP.test_anything_found_in_the_new_directory_before_the_start_is_refused_and_nothing_is_started (the words).
+    ("run: the simulator runs DEPTH levels below its new directory", "sim/spice.py",
+     "for i in range(1, DEPTH + 1):", "for i in range(1, 1):"),
+    # L334, other. Caught by: SM.test_what_the_simulator_is_started_with_and_where (argv[0]).
+    ("run: the simulator is started by the absolute path found at load", "sim/spice.py",
+     '[program, "-b", "deck.spice"]', '[NAME, "-b", "deck.spice"]'),
+    # L343, other. Caught by: AP.test_a_file_the_deck_does_not_account_for_after_the_run_is_refused_and_one_it_names_is_kept
+    # (deck.spice and .spiceinit changed).
+    ("run: a deck or start-up file changed during the run is named", "sim/spice.py",
+     '                        bad.append((rel, "changed since this call wrote it"))\n', "                        pass\n"),
+    # L358, other. none found: kept_in made the directory new just before; only a link put there between the two
+    # needs it.
+    ("run: the log is written as a new file", "sim/spice.py",
+     'write_new(os.path.join(work, "log.txt"), log)', 'io.open(os.path.join(work, "log.txt"), "w", encoding="utf-8").write(log)'),
+
+    # ================= env/inside.py (SP1, SP1d): the refusals these rounds added =================
+    # L49, other. Caught by: IW.test_a_directory_of_the_users_own_at_mode_555_can_be_written_by_its_owner.
+    ("can_write: what the user owns can be written (env/inside.py)", "env/inside.py",
+     "    return os.access(path, os.W_OK) or os.stat(path).st_uid == os.geteuid()",
+     "    return os.access(path, os.W_OK)"),
+    # L49, other. Caught by: IW.test_a_directory_of_another_users_that_the_access_check_allows_can_be_written.
+    ("can_write: what the access check allows can be written (env/inside.py)", "env/inside.py",
+     "    return os.access(path, os.W_OK) or os.stat(path).st_uid == os.geteuid()",
+     "    return os.stat(path).st_uid == os.geteuid()"),
+    # L56, other. Caught by: IC.test_each_kind_of_entry_that_could_hold_a_program_of_a_parcels_is_named ('linke').
+    ("writer_of: a path is looked at as resolved too (env/inside.py)", "env/inside.py",
+     "for p in (os.path.abspath(path), os.path.realpath(path)):", "for p in (os.path.abspath(path),):"),
+    # L56, other. none found: no test of env/inside.py has a link in a writable directory to one that is not (the
+    # case SM has for sim/spice.py); every path IC, IP and IW give is its own real path.
+    ("writer_of: a path is looked at as written too (env/inside.py)", "env/inside.py",
+     "for p in (os.path.abspath(path), os.path.realpath(path)):", "for p in (os.path.realpath(path),):"),
+    # L63, other. Caught by: IC.test_each_kind_of_entry_... ('rwe/sub'), IP.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named
+    # (rw/new), IP.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library (rw/new),
+    # IW.test_a_path_not_there_under_a_writable_directory_can_be_made.
+    ("writer_of: the directories above a path are looked at (env/inside.py)", "env/inside.py",
+     "            p = up\n", "            break\n"),
+    # L74, return. "" is then the entry '' and named in other words. Caught by: IC.test_each_kind_of_entry_...
+    ("path_faults: an empty PATH is a fault", "env/inside.py",
+     '        return ["the PATH is empty"]\n', "        pass\n"),
+    # L77, other. The if/elif chain then stops there: an empty or relative entry is no fault at all. Caught by:
+    # IC.test_each_kind_of_entry_... ('' and 'bin').
+    ("path_faults: an entry that is empty or relative is a fault", "env/inside.py",
+     '            faults.append("PATH entry %r is not an absolute directory (an empty or relative entry is the working directory)" % d)\n',
+     "            pass\n"),
+    # L79, other. The chain stops there too: an entry not there is no fault. Caught by:
+    # IC.test_each_kind_of_entry_... ('absent'),
+    # IC.test_a_tool_found_in_a_later_entry_while_an_earlier_one_could_be_made_fails_the_check_before_any_tool,
+    # IP.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named (rw/new).
+    ("path_faults: an entry that is not there is a fault", "env/inside.py",
+     '            faults.append("PATH entry %s does not exist" % d)\n', "            pass\n"),
+    # L81, other. Caught by: IC.test_each_kind_of_entry_... ('file').
+    ("path_faults: an entry that is not a directory is a fault", "env/inside.py",
+     '            faults.append("PATH entry %s is not a directory" % d)\n', "            pass\n"),
+    # L85, other. Caught by: IC.test_each_kind_of_entry_... ('rw', 'rwe/sub', 'linke'),
+    # IP.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named (rw).
+    ("path_faults: an entry the user can write or make is a fault", "env/inside.py",
+     '                faults.append("PATH entry %s can be written by this user (%s)" % (d, "the entry itself" if w == d else w))\n',
+     "                pass\n"),
+    # L105, other. Caught by: IP.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named.
+    ("python_faults: PYTHONPATH not set is a fault", "env/inside.py",
+     '        faults.append("PYTHONPATH is not set (env/run sets the list env/kits.json pins)")\n', "        pass\n"),
+    # L107, other. Caught by: IP.test_each_setting_... (rw, rw/new).
+    ("python_faults: each PYTHONPATH entry is held as a PATH entry is", "env/inside.py",
+     '        faults += ["PYTHONPATH" + f[len("PATH"):] if f.startswith("PATH") else "PYTHONPATH: " + f for f in path_faults(value)]\n',
+     "        pass\n"),
+    # L109, other. Caught by: IP.test_each_setting_...
+    ("python_faults: PYTHONNOUSERSITE not 1 is a fault", "env/inside.py",
+     "        faults.append(\"PYTHONNOUSERSITE is not 1, so the user's site directory is on the path\")\n", "        pass\n"),
+    # L111, other. Caught by: IP.test_each_setting_...
+    ("python_faults: PYTHONDONTWRITEBYTECODE not 1 is a fault", "env/inside.py",
+     '        faults.append("PYTHONDONTWRITEBYTECODE is not 1")\n', "        pass\n"),
+    # L113, other. Caught by: IP.test_each_setting_...
+    ("python_faults: PYTHONPYCACHEPREFIX set is a fault", "env/inside.py",
+     '        faults.append("PYTHONPYCACHEPREFIX is set (%s): compiled files would be read from there" % environ["PYTHONPYCACHEPREFIX"])\n',
+     "        pass\n"),
+    # L120, return. Caught by: IP.test_a_python_that_cannot_say_its_path_is_a_fault.
+    ("python_faults: a Python that cannot say its search path is a fault", "env/inside.py",
+     'return faults + ["%s could not say its search path (%s)" % (python, exc)]', "return faults"),
+    # L122, other. Caught by: IP.test_each_setting_... (PYTHONNOUSERSITE unset).
+    ("python_faults: a Python with the user's site on is a fault", "env/inside.py",
+     "        faults.append(\"%s has the user's site directory on (site.ENABLE_USER_SITE)\" % python)\n", "        pass\n"),
+    # L124, other. Caught by: IP.test_each_setting_... (PYTHONPYCACHEPREFIX set).
+    ("python_faults: a Python with a compiled-file prefix is a fault", "env/inside.py",
+     '        faults.append("%s reads compiled files from %s (sys.pycache_prefix)" % (python, prefix))\n', "        pass\n"),
+    # L126, other. Caught by: IP.test_each_setting_... (PYTHONDONTWRITEBYTECODE unset).
+    ("python_faults: a Python that writes compiled files is a fault", "env/inside.py",
+     '        faults.append("%s writes compiled files (sys.flags.dont_write_bytecode is off)" % python)\n', "        pass\n"),
+    # L130, other. Caught by: IP.test_a_relative_search_path_entry_is_a_fault_only_when_it_names_something_in_the_working_directory
+    # (the image: skipped where this Python's search path has no relative entry).
+    ("python_faults: a relative search path entry that names something in the working directory is a fault", "env/inside.py",
+     '                faults.append("%s search path entry %r is not absolute and names %s, which would be searched" % (python, entry, os.path.join(cwd, entry)))\n',
+     "                pass\n"),
+    # L134, other. Caught by: IP.test_each_setting_... (rw, rw/new).
+    ("python_faults: a search path entry the user can write or make is a fault", "env/inside.py",
+     '            faults.append("%s search path entry %s can be written or created by this user (%s)" % (python, entry, w))\n',
+     "            pass\n"),
+    # L141, member. Caught by: IP.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library.
+    ("loader_faults: LD_PRELOAD set is a fault", "env/inside.py",
+     'for k in ("LD_PRELOAD", "LD_AUDIT")', 'for k in ("LD_AUDIT",)'),
+    # L141, member. Caught by: IP.test_what_the_loader_is_told_...
+    ("loader_faults: LD_AUDIT set is a fault", "env/inside.py",
+     'for k in ("LD_PRELOAD", "LD_AUDIT")', 'for k in ("LD_PRELOAD",)'),
+    # L145, other. Caught by: IP.test_what_the_loader_is_told_... ('' and 'lib').
+    ("loader_faults: an LD_LIBRARY_PATH entry that is empty or relative is a fault", "env/inside.py",
+     '            faults.append("LD_LIBRARY_PATH entry %r is not absolute (an empty or relative entry is the working directory)" % d)\n',
+     "            pass\n"),
+    # L149, other. Caught by: IP.test_what_the_loader_is_told_... (rw, rw/new).
+    ("loader_faults: an LD_LIBRARY_PATH entry the user can write or make is a fault", "env/inside.py",
+     '                faults.append("LD_LIBRARY_PATH entry %s can be written or created by this user (%s)" % (d, w))\n',
+     "                pass\n"),
+    # L157, condition. none found: no test puts a directory of a tool's name on the PATH it gives find_tool (SM has
+    # the case for sim/spice.py's find).
+    ("find_tool: only a file is taken for a tool", "env/inside.py",
+     "if os.path.isfile(f) and os.access(f, os.X_OK):", "if os.access(f, os.X_OK):"),
+    # L157, condition. Caught by: IC.test_a_tool_is_found_in_the_first_entry_that_has_it_runnable_and_is_refused_if_writable,
+    # IC.test_a_tool_is_started_by_the_absolute_path_found (ro2/tool, not runnable, taken first).
+    ("find_tool: only a file the user may run is taken for a tool", "env/inside.py",
+     "if os.path.isfile(f) and os.access(f, os.X_OK):", "if os.path.isfile(f):"),
+    # L160, return. Caught by: IC.test_a_tool_is_found_in_the_first_entry_that_has_it_runnable_and_is_refused_if_writable.
+    ("find_tool: a tool the user can write is refused", "env/inside.py",
+     '                return None, "is refused: %s can be written by this user (%s)" % (f, "the file itself" if w in (f, os.path.realpath(f)) else w)\n',
+     "                pass\n"),
+    # L171, other. Caught by: IC.test_a_tool_is_started_by_the_absolute_path_found.
+    ("tool_lines: a tool is started by the absolute path found", "env/inside.py",
+     "[path] + VERSION_COMMANDS[tool][1:]", "VERSION_COMMANDS[tool]"),
+    # L224, other. none found: IC's test of main replaces find_tool with one that always finds python3.
+    ("main: no python3 on the PATH is a fault of the Python", "env/inside.py",
+     'if python else ["python3 %s" % why]', "if python else []"),
+    # L236, other. Caught by: IC.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check
+    # ("NOT AS PINNED (1)" in place of (3)).
+    ("main: the Python's faults are counted", "env/inside.py",
+     "bad += len(faults) + len(lfaults)", "bad += len(lfaults)"),
+    # L236, other. Caught by: IC.test_a_fault_of_python_or_of_the_loader_... ("(2)" in place of (3)).
+    ("main: the loader's faults are counted", "env/inside.py",
+     "bad += len(faults) + len(lfaults)", "bad += len(faults)"),
+
+    # ================= env/inside.py: refusals from before these rounds, in no entry until the file joins =====
+    # L214, other. none found: IC's test of main gives the image's tag as env/kits.json's; no test gives another.
+    ("main: an image whose version is not the one pinned fails the check", "env/inside.py",
+     'image["tag"]))\n        bad += 1\n', 'image["tag"]))\n        pass\n'),
+    # L240, other. none found: IC's test of main gives no tools; the PATH test returns before any tool.
+    ("main: a tool not found or refused fails the check", "env/inside.py",
+     'print("FAIL   tool %s %s" % (tool, text))\n            bad += 1\n',
+     'print("FAIL   tool %s %s" % (tool, text))\n            pass\n'),
+    # L247, other. none found: IC's test of main gives no kits.
+    ("main: a kit not in the image fails the check", "env/inside.py",
+     '(kit["id"], base))\n            bad += 1\n', '(kit["id"], base))\n            pass\n'),
+    # L261, other. none found: as the kit's.
+    ("main: a kit with no manifest fails the check", "env/inside.py",
+     '(kit["id"], kit["manifest"]))\n            bad += 1\n', '(kit["id"], kit["manifest"]))\n            pass\n'),
+    # L274, other. none found: as the kit's.
+    ("main: a kit whose files differ from their manifest fails the check", "env/inside.py",
+     "            bad += 1\n    if bad:", "            pass\n    if bad:"),
 ]
 
 # Places a reader may take for a refusal that are not in the list, and why (TR3, 2026-12-10). The verifier's seven
@@ -1657,7 +2127,7 @@ def auto_sites(rel):
                     visit(sub, inner)
             for h in getattr(st, "handlers", []):
                 visit(h.body, inner)
-            for case in getattr(st, "cases", []):        # match (TR5: WTR4's L3; none of the seven files has one now)
+            for case in getattr(st, "cases", []):        # match (TR5: WTR4's L3; none of the eight files has one now)
                 visit(case.body, inner)
 
     visit(tree.body)
@@ -1818,6 +2288,7 @@ TEST_FILES = {
     "gates/run": ["tests.test_run"],
     "sim/spice.py": ["tests.test_sim"],
     "env/run": ["tests.test_env"],
+    "env/inside.py": ["tests.test_env"],
     "spec/budget.py": ["tests.test_p0a", "tests.test_budget"],
     "spec/pad.py": ["tests.test_budget"],
 }
@@ -1829,6 +2300,7 @@ NEW_FILES = {
     "gates/run": ["tests.test_refusals_run"],
     "sim/spice.py": ["tests.test_refusals_spice"],
     "env/run": ["tests.test_refusals_env"],
+    "env/inside.py": ["tests.test_refusals_env"],
 }
 HARNESS_TESTS = "tests.test_refusals_harness"      # run on the unbroken tree with the rest, never on a removal
 

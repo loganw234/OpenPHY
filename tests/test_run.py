@@ -862,6 +862,61 @@ class TheOneCommand(unittest.TestCase):
         self.assertNotIn("Traceback", out)
         self.assertEqual(code, 1, out)
 
+    def test_the_command_refuses_a_start_from_which_a_planted_module_could_be_imported(self):
+        """OC8, C.4: started without -I, or with a compiled-file prefix, the command refuses by name, exit code 2,
+        before it imports anything but sys; started with -I and without -B, or with -X dev, importtime or
+        frozen_modules=off, it goes on (--hash here)."""
+        env = dict(os.environ, OPENPHY_NO_DOCKER="1")
+        env.pop("OPENPHY_ENV_HOST", None)
+        env.pop("OPENPHY_IN_IMAGE", None)
+        prefix = os.path.join(self.c.base, "zz_prefix")
+        for flags, words in (([], "started without -I"), (["-B"], "started without -I"),
+                             (["-I", "-X", "pycache_prefix=" + prefix], "started with the prefix '%s'" % prefix),
+                             (["-I", "-B", "-X", "pycache_prefix=" + prefix], "started with the prefix '%s'" % prefix)):
+            p = bounded([sys.executable] + flags + [self.c.path("gates/run"), "--hash"], stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT, cwd=self.c.root, env=env)
+            out = p.stdout.decode("utf-8", "replace")
+            self.assertIn("gates/run refused: it is started with -I and without a compiled-file prefix", out)
+            self.assertIn(words, out)
+            self.assertNotIn("pass_lines", out)
+            self.assertEqual(p.returncode, 2, (flags, out))
+        for flags in (["-I"], ["-I", "-B", "-X", "dev"], ["-I", "-X", "importtime"], ["-I", "-X", "frozen_modules=off"]):
+            p = bounded([sys.executable] + flags + [self.c.path("gates/run"), "--hash"], stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT, cwd=self.c.root, env=env)           # the other side
+            out = p.stdout.decode("utf-8", "replace")
+            self.assertNotIn("refused", out)
+            self.assertIn("M pass_lines ", out)
+            self.assertEqual(p.returncode, 0, (flags, out[-2000:]))
+
+    def test_a_gitignore_that_cannot_be_read_as_rules_stops_the_run_by_name_at_the_first_listing(self):
+        """OC8, A.1 and A.2 (WOC7's findings 1 and 5, its breaks M1 and M3): a .gitignore that is not UTF-8, or that
+        holds ' *.py', ends the run at the first listing in a FAIL line that says which, exit 1, no traceback, and
+        nothing of the tree is checked after it."""
+        good = self.c.read(".gitignore")
+        for extra, words in ((b"# \xff\n", "FAIL  the tree's list: .gitignore is not UTF-8 ("),
+                             (b" *.py\n", "FAIL  the tree's list: .gitignore has the rule ' *.py', which is not one this command reads")):
+            self.c.write_bytes(".gitignore", good.encode("utf-8") + extra)
+            code, out = self.c.run()
+            self.assertIn(words, out)
+            self.assertNotIn("Traceback", out)
+            self.assertNotIn("line endings", out)          # nothing is checked on a tree that was not listed
+            self.assertNotIn("could not be checked", out)
+            self.assertEqual(code, 1, out)
+
+    def test_a_gitignore_made_unreadable_during_the_run_is_named_as_changed_and_hides_nothing(self):
+        """OC8, A.1 and A.4 (WOC7's findings 1 and 9): the budget's child appends a byte that is not UTF-8 and a
+        rule '*.py' to .gitignore: the run names .gitignore as changed after the start's checks, no traceback; the
+        later listings use the first rules, so the end still counts every .py file."""
+        self.c.write("spec/budget.py", self.c.read("spec/budget.py") + "\nwith open(__import__('os').path.join("
+                     "__import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__))), "
+                     "'.gitignore'), 'ab') as _f:\n    _f.write(b'*.py\\n# \\xff\\n')\n")
+        code, out = self.c.run()
+        self.assertIn("FAIL  after the start's checks (the frame's and the budget's children): .gitignore was changed", out)
+        self.assertNotIn("Traceback", out)
+        self.assertNotIn("is not UTF-8", out)
+        self.assertNotIn("was removed", out)                # no .py file dropped out of the listing
+        self.assertEqual(code, 1, out)
+
     def test_a_file_the_start_checks_children_write_is_named_after_them(self):
         """OC7 (TR7's second claim): the frame's and the budget's children run from the tree after its bytes are
         taken; a file one of them adds is named after the start's checks, before any test or gate runs."""
@@ -3328,9 +3383,13 @@ class ThePieces(unittest.TestCase):
         self.addCleanup(setattr, r.subprocess, "check_output", real)
         r.IN_IMAGE = False
         listed = ("sim/.git/zz.py", "zz_unowned/.ledger/zz.py", "sim/build/zz.txt", "sim/zz_hidden.py", "sim/.gitignore",
+                  "sim/catalog", "zz_draw", "tests/zzpyc",      # OC8, B.1: an ending's letters with no dot before them
+                  "zz_unowned/zz/__pycache__",                  # OC8, B.4: a file of a directory rule's name
                   "sim/.git")
         hidden = (".git/zz_top.py", ".git/info/exclude", ".ledger/zz.py", "build/zz.txt", "tests/zz.raw", "sim/zz.log",
-                  "sim/__pycache__/zz.py", "zz_unowned/__pycache__/zz.cpython-312.pyc", "sim/zz.pyc")
+                  "sim/__pycache__/zz.py", "zz_unowned/__pycache__/zz.cpython-312.pyc", "sim/zz.pyc",
+                  "zz_top.log", "__pycache__/zz.py",             # OC8, B.3: an ending and a __pycache__ at the top
+                  "zz_top.pyc", "zz_top.raw")                   # OC8, B.4: every ending at the top
         for rel in listed[:-1] + hidden:
             self.c.write(rel, "x\n")
         self.c.write("sim/.gitignore", "zz_hidden.py\n*.py\n")
@@ -3350,11 +3409,21 @@ class ThePieces(unittest.TestCase):
         r.note_the_tree()
         self.c.write("sim/.git/zz_two.py", "x\r\n")
         self.c.write("zz_unowned/.ledger/zz.py", "y\n")
+        self.c.write("sim/catalog", "y\r\n")
         del r.FAILS[:]
         r.tree_unchanged("after a step")
         said = "\n".join(r.FAILS)
         self.assertIn("after a step: sim/.git/zz_two.py was added", said)
         self.assertIn("after a step: zz_unowned/.ledger/zz.py was changed", said)
+        self.assertIn("after a step: sim/catalog was changed", said)
+        del r.FAILS[:]
+        r.check_line_endings(r.tree_files(), [])                   # line-checked like any file
+        self.assertIn("line endings: sim/catalog has CRLF", "\n".join(r.FAILS))
+        del r.FAILS[:]
+        r.guard("registry", r.check_registry, r.tree_files(), r.guard("rates", r.check_rates))      # owned
+        said = "\n".join(r.FAILS)
+        self.assertIn("registry: zz_draw is under no parcel's directories", said)
+        self.assertNotIn("sim/catalog is under no parcel's", said)                   # the lead's, under sim/
         # a gate's hash and the fetched files' walk take in a .git below the top
         before = r.gate_hash("model/gate")
         self.c.write("model/gate/.git/zz.py", "x\n")
@@ -3367,20 +3436,210 @@ class ThePieces(unittest.TestCase):
             self.assertIn("%s (a .git below the tree's top" % gitdir, str(caught.exception))
         # the top .gitignore: each shape it reads, and a rule of any other shape named
         top = self.c.read(".gitignore")
-        for rule in ("!keep.log", "/zz_file", "zz_file", "a/b/", "*.py[co]", "zz*/", "**/zz/", "./", "../", "zz\\x/"):
+        for rule in ("!keep.log", "/zz_file", "zz_file", "a/b/", "*.py[co]", "zz*/", "**/zz/", "./", "../", "zz\\x/",
+                     "zz?/",                                                            # OC8, B.2
+                     " *.py", "\t*.md", "\xa0*.py", "*.py\x0c", "*.log ", "zz\\ /", " # x", " ", "﻿zz/",   # OC8, A.2
+                     " zz/", "zz /", "*.p y", "/zz　/"):
             self.c.write(".gitignore", top + rule + "\n")
-            with self.assertRaises(r.Named, msg=rule) as caught:
+            with self.assertRaises(r.Named, msg=repr(rule)) as caught:
                 r.walked_files()
             self.assertIn(".gitignore has the rule '%s', which is not one this command reads" % rule, str(caught.exception))
-        self.c.write(".gitignore", top + "\n# a comment\n   \nzz_dir/\n/zz_top/\n*.zz\n")         # the other side
+        self.c.write(".gitignore", top + "\n# a comment\n#x\nzz_dir/\n/zz_top/\n*.zz\nzz_rule/\n")         # the other side
         self.c.write("zz_dir/a.txt", "x\n")
         self.c.write("sim/zz_dir/a.txt", "x\n")
         self.c.write("zz_top/a.txt", "x\n")
         self.c.write("sim/zz_top/a.txt", "x\n")
         self.c.write("sim/a.zz", "x\n")
+        self.c.write("zz_rule", "x\n")                  # OC8, B.4: a file at the top of a directory rule's name
+        self.c.write("sim/zz_d.zz/a.txt", "x\n")        # OC8, B.4: a directory of an ending's name
         got = r.walked_files()
-        self.assertEqual([rel for rel in ("zz_dir/a.txt", "sim/zz_dir/a.txt", "zz_top/a.txt", "sim/zz_top/a.txt", "sim/a.zz")
-                          if rel in got], ["sim/zz_dir/a.txt", "sim/zz_top/a.txt"])
+        self.assertEqual([rel for rel in ("zz_dir/a.txt", "sim/zz_dir/a.txt", "zz_top/a.txt", "sim/zz_top/a.txt", "sim/a.zz",
+                                          "zz_rule", "sim/zz_d.zz/a.txt") if rel in got],
+                         ["sim/zz_dir/a.txt", "sim/zz_top/a.txt", "zz_rule", "sim/zz_d.zz/a.txt"])
+
+    @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() != 0 and hasattr(os, "mkfifo"), "not root; FIFOs")
+    def test_every_way_the_gitignore_cannot_be_read_is_named_wherever_the_tree_is_listed(self):
+        """OC8, A.1 (WOC7's finding 1): a .gitignore not UTF-8, holding a NUL, a directory, a link, a FIFO, closed
+        to reading, or gone between the look and the open: each a failure by name (Named) that says which, from the
+        listing itself and from a comparison after a step (tree_unchanged: a FAIL line, never a traceback)."""
+        r = self.run_
+        path = self.c.path(".gitignore")
+        good = self.c.read(".gitignore")
+        regular = os.path.join(self.c.base, "outside_rules")
+        with open(regular, "w") as f:
+            f.write(good)
+        real_lexists = os.path.lexists
+
+        def not_utf8():
+            self.c.write_bytes(".gitignore", good.encode("utf-8") + b"# \xff\n")
+
+        def nul():
+            self.c.write_bytes(".gitignore", good.encode("utf-8") + b"zz\x00/\n")
+
+        def closed():
+            os.chmod(path, 0)
+
+        def gone():                         # the look says it is there; the open finds nothing
+            os.remove(path)
+            os.path.lexists = lambda p: True if p == path else real_lexists(p)
+        for in_place, make, words in (
+                (True, not_utf8, ".gitignore is not UTF-8 ("),
+                (True, nul, ".gitignore holds a NUL byte"),
+                (False, lambda: os.mkdir(path), ".gitignore is a directory, not a regular file, so it is not read"),
+                (False, lambda: os.symlink(regular, path), ".gitignore is a symbolic link, not a regular file"),
+                (False, lambda: os.mkfifo(path), ".gitignore is a FIFO, not a regular file"),
+                (True, closed, ".gitignore cannot be read (Permission denied)"),
+                (True, gone, ".gitignore cannot be read (No such file or directory)")):
+            with self.subTest(words=words):
+                self.c.write(".gitignore", good)
+                r.note_the_tree()                   # the first taking, with .gitignore as it should be
+                if not in_place:
+                    os.remove(path)
+                try:
+                    make()
+                    with self.assertRaises(r.Named) as caught:
+                        r.walked_files()
+                    self.assertIn(words, str(caught.exception))
+                    del r.FAILS[:]
+                    r.tree_unchanged("after a step")            # a FAIL line naming the step and what is wrong
+                    self.assertTrue(any(f.startswith("after a step: the tree's files could not all be read again")
+                                        and words in f for f in r.FAILS), r.FAILS)
+                finally:
+                    os.path.lexists = real_lexists
+                    if os.path.islink(path):
+                        os.remove(path)
+                    elif os.path.isdir(path):
+                        os.rmdir(path)
+                    elif os.path.lexists(path):
+                        os.chmod(path, 0o644)
+                        os.remove(path)
+        self.c.write(".gitignore", good)
+        r.walked_files()                                        # the other side
+
+    def test_the_top_git_is_passed_over_only_as_a_directory_or_a_file_and_never_made_during_a_run(self):
+        """OC8, A.3 (WOC7's findings 7, 8, 12): a top .git file (a worktree's) is not listed; a top .git that is a
+        link or a FIFO is refused by R1; one that appears, or changes kind, after the first taking of the tree's
+        bytes is a FAIL at the next comparison."""
+        r = self.run_
+        path = self.c.path(".git")
+        self.c.write(".git", "gitdir: /elsewhere\n")
+        self.assertNotIn(".git", r.walked_files())
+        r.clear_bytecode()                                      # a file: passed over
+        os.remove(path)
+        for make, kind in ((lambda: os.symlink(self.c.base, path), "a symbolic link"), (lambda: os.mkfifo(path), "a FIFO")):
+            make()
+            with self.assertRaises(r.Named, msg=kind) as caught:
+                r.clear_bytecode()
+            self.assertIn(".git (the tree's top .git is %s; it is passed over only as a directory or a regular file)" % kind,
+                          str(caught.exception))
+            os.remove(path)
+        os.mkdir(path)
+        r.clear_bytecode()                                      # a directory, empty: passed over
+        os.rmdir(path)
+        r.note_the_tree()                                       # no top .git at the first taking
+        self.c.write(".git/zz.py", "x\r\n")
+        del r.FAILS[:]
+        r.tree_unchanged("after a step")
+        self.assertIn("after a step: the tree's top .git was absent and is now a directory", "\n".join(r.FAILS))
+        shutil.rmtree(path)
+        self.c.write(".git", "gitdir: /elsewhere\n")
+        del r.FAILS[:]
+        r.tree_unchanged("after the next step")
+        self.assertIn("after the next step: the tree's top .git was a directory and is now a regular file", "\n".join(r.FAILS))
+        del r.FAILS[:]
+        r.tree_unchanged("after a third step")                 # the other side: unchanged since, nothing said
+        self.assertEqual(r.FAILS, [])
+
+    def test_every_listing_of_a_run_uses_the_rules_of_its_first_listing(self):
+        """OC8, A.4 (WOC7's finding 9): a rule added to .gitignore during a run hides nothing from the run's later
+        listings; outside a run (no first listing noted) the rules are read afresh."""
+        r = self.run_
+        self.c.write("zz_unowned/x.py", "x\r\n")
+        self.assertIn("zz_unowned/x.py", r.walked_files())
+        r.RULES_AT_START.append(r.ignore_rules())
+        self.c.write(".gitignore", self.c.read(".gitignore") + "zz_unowned/\n*.py\n")
+        self.assertNotIn("zz_unowned/x.py", r.walked_files())  # the other side: the new rules, read afresh
+        got = r.tree_files()
+        self.assertIn("zz_unowned/x.py", got)
+        self.assertIn("tests/test_run.py", got)
+
+    def test_a_key_given_twice_in_one_object_is_a_failure_by_name(self):
+        """OC8, A.5 (WOC7's finding 10): json keeps the last of two values; read_json names the key instead, in
+        the registry and in any JSON file the command reads."""
+        r = self.run_
+        text = self.c.read("gates/parcels.json")
+        self.assertEqual(r.read_json("gates/parcels.json"), json.loads(text))      # the other side
+        self.c.write("gates/parcels.json", text.replace('"gate":', '"gate": "nowhere/at/all/", "gate":', 1))
+        with self.assertRaises(r.Named) as caught:
+            r.read_json("gates/parcels.json")
+        self.assertIn("gates/parcels.json has the key 'gate' twice in one object", str(caught.exception))
+        self.c.write("spec/zz.json", '{"a": {"b": 1, "b": 2}}\n')
+        with self.assertRaises(r.Named) as caught:
+            r.read_json("spec/zz.json")
+        self.assertIn("spec/zz.json has the key 'b' twice in one object", str(caught.exception))
+
+    def test_a_name_that_changes_kind_between_the_clearings_look_and_its_remove_is_removed_as_what_it_is_now(self):
+        """OC8, A.8 (TR8's run F): a forger makes tests/__pycache__ again just after the clearing's look found
+        nothing there, so the remove meets a directory; or makes a file where a directory was, so the listing of it
+        meets a file. Each is made every time here, by the look itself; the clearing removes what is there. A name
+        that changes kind at every try is an error by name (cleared() makes it a FAIL)."""
+        r = self.run_
+        real_isdir, real_listdir = os.path.isdir, os.listdir
+        self.addCleanup(setattr, os.path, "isdir", real_isdir)
+        self.addCleanup(setattr, os, "listdir", real_listdir)
+        target = self.c.path("tests/__pycache__")
+        made = []
+
+        def isdir_then_forge(p):
+            seen = real_isdir(p)
+            if p == target and not made:            # the look says no directory; then the forger makes one
+                made.append(1)
+                os.makedirs(os.path.join(target, "zz"))
+                with open(os.path.join(target, "zz", "test_run.cpython-312.pyc"), "wb") as f:
+                    f.write(b"forged")
+            return seen
+        os.path.isdir = isdir_then_forge
+        try:
+            got = r.remove_quietly(target)
+        except OSError as exc:
+            self.fail("a name made a directory after the look is a failure, not removed: %s" % exc)
+        self.assertEqual((got, made, os.path.lexists(target)), (1, [1], False))
+        os.path.isdir = real_isdir
+        os.makedirs(target)                           # the other way: a directory, a file by the time it is listed
+
+        def listdir_then_forge(p):
+            if p == target and os.path.isdir(p) and not os.path.islink(p):
+                os.rmdir(p)
+                with open(p, "wb") as f:
+                    f.write(b"forged")
+            return real_listdir(p)
+        os.listdir = listdir_then_forge
+        try:
+            got = r.remove_quietly(target)
+        except OSError as exc:
+            self.fail("a name made a file after the look is a failure, not removed: %s" % exc)
+        self.assertEqual((got, os.path.lexists(target)), (1, False))
+        os.listdir = real_listdir
+
+        def isdir_always_wrong(p):                    # a directory at every remove, a file at every listing
+            if p != target:
+                return real_isdir(p)
+            if real_isdir(p):                          # a directory now: a file before it is listed
+                shutil.rmtree(p)
+                with open(p, "wb") as f:
+                    f.write(b"f")
+                return True
+            if os.path.lexists(p):                     # a file now: a directory before it is removed
+                os.remove(p)
+            os.makedirs(p)
+            return False
+        os.path.isdir = isdir_always_wrong
+        try:
+            with self.assertRaises(OSError) as caught:
+                r.remove_quietly(target)
+        finally:
+            os.path.isdir = real_isdir
+        self.assertIn("changed between a file and a directory each of 3 times it was to be removed", str(caught.exception))
 
     def test_a_registry_string_no_file_can_have_is_a_fault_by_name_never_a_crash(self):
         """OC7, B (WOC6's finding 7): a NUL, a name too long and a lone surrogate, in each field that holds a path
