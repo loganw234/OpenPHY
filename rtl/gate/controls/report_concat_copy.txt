@@ -15,5 +15,5 @@ PASS   N1        the bytes of every source, comments included, hold no $ but $si
 report N1 notes  no pass line (round 7: L3 judges what the netlist does): blocks with no clock where Icarus may hold state the synthesis does not, read in the order of the text: none
 report N1 widths no pass line, for the verifier of parcel D: per source, the sum of the widths of its literals (each at the width it is held at: unsized 32 bits or its digits' if more, real 64), its widest, and each width that occurs 16 or more times, with its count: enc8b10b.v 12124 bits (widest 32, 2146 of 1 bits, 1609 of 4 bits, 537 of 6 bits)
 PASS   G1        the testbenches, the table and the parcel's sources are what they were when the gate read them
-       11 passed, 0 failed, 5 reports in 3 s
+       11 passed, 0 failed, 5 reports in 2 s
 GATE D: part run (N), no pass given

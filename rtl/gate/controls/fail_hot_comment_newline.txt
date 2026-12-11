@@ -16,7 +16,7 @@ report N1 table  stub mode: the sources read the table, which only the lead's st
 report N1 notes  no pass line (round 7: L3 judges what the netlist does): blocks with no clock where Icarus may hold state the synthesis does not, read in the order of the text: none
 report N1 widths no pass line, for the verifier of parcel D: per source, the sum of the widths of its literals (each at the width it is held at: unsized 32 bits or its digits' if more, real 64), its widest, and each width that occurs 16 or more times, with its count: dec8b10b.v 1501 bits (widest 32, 33 of 1 bits, 33 of 2 bits, 31 of 3 bits, 30 of 4 bits, 51 of 5 bits, 49 of 6 bits, 20 of 32 bits); enc8b10b.v 1280 bits (widest 32, 39 of 32 bits); prbs_chk.v 1140 bits (widest 32, 35 of 32 bits); comma_align.v 768 bits (widest 32, 23 of 32 bits); prbs_gen.v 577 bits (widest 32, 18 of 32 bits)
 PASS   L0        the five modules enc8b10b, dec8b10b, comma_align, prbs_gen, prbs_chk are each defined once, each in the file of its name, among 5 files
-PASS   L1        every module elaborates with iverilog -g2001 (Verilog-2001, no SystemVerilog)
+PASS   L1        every module elaborates with iverilog -g2001 -gstrict-expr-width (Verilog-2001, no SystemVerilog)
 PASS   L2        Yosys 0.71 reads and synthesises 17 configurations (all five modules at W of 10/20/40, ORDER of 7/31): no latch, check -assert clean on the flattened design, no refused construct 
 not run L3        not judged: N1 refuses the sources, so the gate does not simulate their netlists (the verdict is already NOT PASSED, and a netlist of refused sources tells the parcel nothing it can act on before it mends N1; the lead's decision of 2026-12-10, README L3)
 PASS   E1        all 536 (symbol, disparity) pairs of the table give its code word and the right next disparity (268 data and control at RD-, same at RD+)
@@ -43,22 +43,22 @@ PASS   A1 W=40   W=40: 160 runs of 6000 bits, the line cut at each of the 40 bit
 PASS   A2 W=40   W=40: 160 runs of 6000 bits, the line cut at each of the 40 bit offsets and the comma at each of the 40 positions in a word, K28.1 commas: aligned within 4 words of the comma's last bit, stays aligned, every word out is a window on the comma's code word grid [comma_lock_words 4, spec/targets.json]
 PASS   A3 W=40   W=40: 160 runs of 6000 bits at every bit offset, no comma at all (data and the other control symbols): aligned stays 0 and no realignment [comma_lock_words 4, spec/targets.json]
 PASS   P1 W=10 PRBS7 the generator's 20008 words equal the reference pattern (bit n = bit n-6 xor bit n-7, all ones after reset, bit 0 of a word first)
-PASS   P2 W=10 PRBS7 no error injected over 20008 words: the checker counts 0, and is synced by word 1 of at most 8 [prbs_sync_words 8, spec/targets.json]
+PASS   P2 W=10 PRBS7 no error injected over 20008 words: the checker counts 0, is synced by word 1 of at most 8, and synced does not fall after it first rose [prbs_sync_words 8, spec/targets.json]
 PASS   P3 W=10 PRBS7 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8, spec/targets.json]
 PASS   P1 W=10 PRBS31 the generator's 20008 words equal the reference pattern (bit n = bit n-28 xor bit n-31, all ones after reset, bit 0 of a word first)
-PASS   P2 W=10 PRBS31 no error injected over 20008 words: the checker counts 0, and is synced by word 4 of at most 8 [prbs_sync_words 8, spec/targets.json]
+PASS   P2 W=10 PRBS31 no error injected over 20008 words: the checker counts 0, is synced by word 4 of at most 8, and synced does not fall after it first rose [prbs_sync_words 8, spec/targets.json]
 PASS   P3 W=10 PRBS31 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8, spec/targets.json]
 PASS   P1 W=20 PRBS7 the generator's 20008 words equal the reference pattern (bit n = bit n-6 xor bit n-7, all ones after reset, bit 0 of a word first)
-PASS   P2 W=20 PRBS7 no error injected over 20008 words: the checker counts 0, and is synced by word 1 of at most 8 [prbs_sync_words 8, spec/targets.json]
+PASS   P2 W=20 PRBS7 no error injected over 20008 words: the checker counts 0, is synced by word 1 of at most 8, and synced does not fall after it first rose [prbs_sync_words 8, spec/targets.json]
 PASS   P3 W=20 PRBS7 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8, spec/targets.json]
 PASS   P1 W=20 PRBS31 the generator's 20008 words equal the reference pattern (bit n = bit n-28 xor bit n-31, all ones after reset, bit 0 of a word first)
-PASS   P2 W=20 PRBS31 no error injected over 20008 words: the checker counts 0, and is synced by word 2 of at most 8 [prbs_sync_words 8, spec/targets.json]
+PASS   P2 W=20 PRBS31 no error injected over 20008 words: the checker counts 0, is synced by word 2 of at most 8, and synced does not fall after it first rose [prbs_sync_words 8, spec/targets.json]
 PASS   P3 W=20 PRBS31 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8, spec/targets.json]
 PASS   P1 W=40 PRBS7 the generator's 20008 words equal the reference pattern (bit n = bit n-6 xor bit n-7, all ones after reset, bit 0 of a word first)
-PASS   P2 W=40 PRBS7 no error injected over 20008 words: the checker counts 0, and is synced by word 1 of at most 8 [prbs_sync_words 8, spec/targets.json]
+PASS   P2 W=40 PRBS7 no error injected over 20008 words: the checker counts 0, is synced by word 1 of at most 8, and synced does not fall after it first rose [prbs_sync_words 8, spec/targets.json]
 PASS   P3 W=40 PRBS7 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8, spec/targets.json]
 PASS   P1 W=40 PRBS31 the generator's 20008 words equal the reference pattern (bit n = bit n-28 xor bit n-31, all ones after reset, bit 0 of a word first)
-PASS   P2 W=40 PRBS31 no error injected over 20008 words: the checker counts 0, and is synced by word 1 of at most 8 [prbs_sync_words 8, spec/targets.json]
+PASS   P2 W=40 PRBS31 no error injected over 20008 words: the checker counts 0, is synced by word 1 of at most 8, and synced does not fall after it first rose [prbs_sync_words 8, spec/targets.json]
 PASS   P3 W=40 PRBS31 k injected, k counted: injected [1, 2, 8, 5, 5, 100, 2], counted [1, 2, 8, 5, 5, 100, 2] [prbs_sync_words 8, spec/targets.json]
 PASS   R1        the ten vector files equal what the gate makes from the table (word widths 1g25:10, 1g5:10, 1g62:10, 2g5:10, 2g7:20, 3g0:20, 3g125:20, 5g0:20, 5g4:40, 6g0:40)
 PASS   R2 1g25   1.250 Gb/s, 10-bit words (125.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 3, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
@@ -72,5 +72,5 @@ PASS   R2 5g0    5.000 Gb/s, 20-bit words (250.000 MHz): 64 words encode to the 
 PASS   R2 5g4    5.400 Gb/s, 40-bit words (135.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 19, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
 PASS   R2 6g0    6.000 Gb/s, 40-bit words (150.000 MHz): 64 words encode to the vector's line words, decode back, align at a bit offset of 26, and PRBS7 and PRBS31 start as the vector says [comma_lock_words 4, spec/targets.json]
 PASS   G1        the testbenches, the table and the parcel's sources are what they were when the gate read them
-       65 passed, 1 failed, 6 reports, 1 not run in 105 s
+       65 passed, 1 failed, 6 reports, 1 not run in 101 s
 GATE D: NOT PASSED

@@ -872,6 +872,33 @@ def judge_prbs_counts(rows, scenarios, sync_words):
     return bad, counted, injected
 
 
+_Q_LINE = re.compile(r"^Q (\d+) (\S+) (\S+) (\S+)\s*$")
+
+
+def judge_synced_stays(text, nlong):
+    """brief-GD8 H10: in the error-free scenario (scenario 0, which tb_prbs runs first), synced must not fall after it
+    first rose. Read from mon_prbs's lines `Q <n> <word> <err_count> <synced>`, one per cycle out of reset; scenario 0 is
+    the first nlong + 1 of them (its nlong cycles and the cycle tb_prbs reads its count at). Returns failures."""
+    sy = {}
+    for line in text.replace("\r\n", "\n").split("\n"):
+        m = _Q_LINE.match(line)
+        if m and int(m.group(1)) <= nlong:
+            sy[int(m.group(1))] = m.group(4)
+    if len(sy) != nlong + 1:
+        return ["the monitor printed %d of the %d lines of the error-free run" % (len(sy), nlong + 1)]
+    rose = next((n for n in range(nlong + 1) if sy[n] == "1"), None)
+    if rose is None:
+        return []                   # never rose: judge_prbs_counts fails it
+    fell = [n for n in range(rose, nlong + 1) if sy[n] != "1"]
+    if fell:
+        return ["synced fell in the error-free run: first rose at cycle %d, then was %s at cycle %d (cycles where it was not 1 after it rose: %d)" % (rose, cut_text(sy[fell[0]]), fell[0], len(fell))]
+    return []
+
+
+def cut_text(t, n=8):
+    return t if len(t) <= n else t[:n] + "..."
+
+
 # ---- the rate vectors ------------------------------------------------------------------------------------------------
 def rate_word_bits(rate, widths, word_ui):
     """The smallest width whose word clock is no more than that of a word_ui-bit word at 5 Gb/s."""

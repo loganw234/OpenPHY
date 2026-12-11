@@ -31,6 +31,15 @@ import table8b10b as T  # noqa: E402
 import check as C  # noqa: E402
 
 
+# brief-GD8 H11: every temporary directory the tests make is under this one, which tearDownModule removes, so a run of the
+# tests leaves nothing in the temporary folder (Hygiene.test_the_tests_leave_nothing_behind)
+_TMP = tempfile.mkdtemp(prefix="gateD_tests_")
+
+
+def tearDownModule():
+    shutil.rmtree(_TMP, ignore_errors=True)
+
+
 def jload(path):
     with io.open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -70,7 +79,7 @@ def capture(fn):
 
 
 def write_files(files):
-    d = tempfile.mkdtemp()
+    d = tempfile.mkdtemp(dir=_TMP)
     paths = {}
     for name, text in files.items():
         p = os.path.join(d, name)
@@ -949,29 +958,28 @@ class SourceScan(unittest.TestCase):
             self.assertNotIn("of 8 bits", rep.split("small.v")[1])
 
     def test_an_unsized_literal_is_counted_at_its_width_and_refused_above_32_bits(self):
-        """Rule 10: an unsized literal whose value needs more than 32 bits fails N1, because the tools read it
-        differently (measured, controls/expr_widths.txt: Icarus at -g2001 keeps every bit, Yosys 0.71 reads a binary or
-        decimal one of 33 bits as ffffffff00000000); leading zeros do not count."""
+        """Rule 10 (round 8: from 2^31, Round8.test_rule_10_refuses_an_unsized_literal_from_2_31): an unsized literal
+        whose value needs more than 31 bits fails N1, because the tools read it differently (controls/literal_forms.txt);
+        leading zeros do not count."""
         p = os.path.join(GATE, "stubs", "fail_unsized_packed", "enc8b10b.v")
         with io.open(p, encoding="ascii") as f:
             src = f.read()
         self.assertEqual(self.scan({"enc8b10b.v": src})[0], "FAIL")
-        self.assertRegex(self.text, r"an unsized literal whose value needs 53\d\d bits")
+        self.assertRegex(self.text, r"the unsized literal 'he845\S* needs 53\d\d bits: give it a size")
         self.assertIn("(widest 5360", self.widths_line())
         # round 7 (brief-GD7 point 3): by the value, so leading zeros do not make a literal wide (the verifier WD4's honest08)
-        for lit, want in (("'hffff_ffff", "PASS"), ("'h1_0000_0000", "FAIL"), ("4294967295", "PASS"), ("4294967296", "FAIL"),
+        for lit, want in (("'h7fff_ffff", "PASS"), ("'h1_0000_0000", "FAIL"), ("2147483647", "PASS"), ("4294967296", "FAIL"),
                           ("'b%s" % ("1" * 33), "FAIL"), ("36'h1_0000_0000", "PASS"), ("'h0_0000_0001", "PASS"),
-                          ("'b%s1" % ("0" * 40), "PASS"), ("'d0000000000004294967295", "PASS"), ("'d4294967296", "FAIL")):
+                          ("'b%s1" % ("0" * 40), "PASS"), ("'d0000000000002147483647", "PASS"), ("'d4294967296", "FAIL")):
             with self.subTest(lit=lit):
                 self.assertEqual(self.scan({"a.v": "module m; localparam [63:0] P = %s; endmodule\n" % lit})[0], want, self.text[:300])
 
     def test_the_message_of_rule_10_gives_the_measured_reason(self):
-        self.scan({"a.v": "module m; localparam [63:0] P = 'h1_0000_0000; endmodule\n"})
-        self.assertIn("an unsized literal whose value needs 33 bits", self.text)
-        self.assertIn("ffffffff00000000", self.text)
-        self.assertIn("controls/expr_widths.txt", self.text)
-        with io.open(os.path.join(GATE, "controls", "expr_widths.txt"), encoding="utf-8") as f:
-            self.assertIn("ffffffff00000000", f.read())
+        self.scan({"a.v": "module m(input [32:0] s, output y); assign y = s > 'hFFFF_FFFF; endmodule\n"})
+        self.assertIn("the unsized literal 'hFFFF_FFFF needs 32 bits: give it a size", self.text)
+        self.assertIn("controls/literal_forms.txt", self.text)
+        with io.open(os.path.join(GATE, "controls", "literal_forms.txt"), encoding="utf-8") as f:
+            self.assertRegex(f.read(), r"2\^32-1 +'hFFFFFFFF +\| a48")
 
     def wild(self, lits):
         lines = ["module m(input [9:0] x, output reg y);", "always @* begin", "  y = 1'b0;", "  casez (x)"]
@@ -1160,7 +1168,7 @@ class SourceScan(unittest.TestCase):
         for d, words in (("fail_loop_keep_hierarchy", "an attribute"), ("fail_loop_blackbox", "an attribute"),
                          ("fail_latch_blackbox", "an attribute"), ("fail_latch_full_case_comment", "first word is synopsys"),
                          ("fail_hot_comment_newline", "first word is synopsys"),
-                         ("fail_unsized_packed", "an unsized literal whose value needs")):
+                         ("fail_unsized_packed", "needs 5360 bits: give it a size")):
             with self.subTest(stub=d):
                 self.assertEqual(self.scan_paths(self.stub_files("pass", d), True), "FAIL")
                 self.assertIn(words, self.text)
@@ -1200,53 +1208,77 @@ class Literals(unittest.TestCase):
         return subprocess.run([VVP, "-n", exe], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode("utf-8", "replace")
 
     @unittest.skipUnless(IVERILOG and VVP, "needs iverilog (the tool image)")
-    def test_icarus_keeps_a_wide_unsized_literal(self):
-        # WD3's literal of 1340 hex digits (stubs/fail_unsized_packed): Icarus at -g2001 (the gate's flags from round 7)
-        # keeps all 5360 bits, which is why the widths report counts an unsized literal at its digits' width; with
-        # -gstrict-expr-width it is cut to 32 bits. N1 refuses it either way (rule 10).
+    def test_icarus_keeps_a_wide_unsized_literal_only_without_the_strict_flag(self):
+        # WD3's literal of 1340 hex digits (stubs/fail_unsized_packed): Icarus at plain -g2001 keeps all 5360 bits, which
+        # is why the widths report counts an unsized literal at its digits' width; with -gstrict-expr-width (the gate's
+        # flags from round 8) it is cut to 32 bits. N1 refuses it either way (rule 10).
         with io.open(os.path.join(GATE, "stubs", "fail_unsized_packed", "enc8b10b.v"), encoding="ascii") as f:
             lit = re.search(r"= ('h[0-9a-f]+);", f.read()).group(1)
         self.assertEqual(len(lit) - 2, 1340)
         body = "module t;\n  localparam [5359:0] TBL = %s;\n  initial begin $display(\"TOP %%0d LOW %%0d\", TBL[5359:5350], TBL[9:0]); $finish; end\nendmodule\n" % lit
         top, low = int(lit[2:5], 16) >> 2, int(lit[-3:], 16) & 1023
-        with self.subTest(flags="the gate's (-g2001)"):
-            self.assertIn("TOP %d LOW %d" % (top, low), self.icarus_prints(C.ICARUS_FLAGS, body))
-        with self.subTest(flags="-gstrict-expr-width"):
-            self.assertIn("TOP 0 LOW %d" % low, self.icarus_prints(["-g2001", "-gstrict-expr-width"], body))
+        with self.subTest(flags="-g2001"):
+            self.assertIn("TOP %d LOW %d" % (top, low), self.icarus_prints(["-g2001"], body))
+        with self.subTest(flags="the gate's (-g2001 -gstrict-expr-width)"):
+            self.assertIn("TOP 0 LOW %d" % low, self.icarus_prints(C.ICARUS_FLAGS, body))
 
     @unittest.skipUnless(IVERILOG and VVP and shutil.which("yosys"), "needs iverilog and yosys (the tool image)")
-    def test_icarus_and_yosys_differ_on_a_32_bit_overflow_which_l3_sees(self):
-        # tests/tool_differences.py and controls/expr_widths.txt: (2147483647 + 1) > 0 is 1 in Icarus at the gate's flags
-        # and 0 in Yosys. Round 6 kept -gstrict-expr-width for this case; round 7 measured 36 expressions and dropped it
-        # (27 agree at -g2001, 23 with the flag), so such a difference is left to L3, which fails it.
-        body = ("module t(output y);\n  localparam P = (2147483647 + 1) > 0;\n  assign y = P;\n"
-                "  initial begin #1 $display(\"P %0d\", y); $finish; end\nendmodule\n")
+    def test_icarus_and_yosys_differ_on_an_unsized_one_shifted_by_32(self):
+        # controls/expr_widths.txt, the one counted row where the gate's flags (round 8: -gstrict-expr-width) differ from
+        # Yosys: ('h0_0000_0001 << 32) != 0 is 0 in Icarus and 1 in Yosys. N1 lets it through; L3 sees such a difference
+        # only where it changes a printed line (README, N1 rule 10 and "Icarus's flags").
+        expr = "('h0_0000_0001 << 32) != 0"
+        body = ("module t(output y);\n  localparam P = %s;\n  assign y = P;\n"
+                "  initial begin #1 $display(\"P %%0d\", y); $finish; end\nendmodule\n" % expr)
         with self.subTest(tool="icarus at the gate's flags"):
-            self.assertIn("P 1", self.icarus_prints(C.ICARUS_FLAGS, body))
-        d, paths = write_files({"y.v": "module t(output y);\n  localparam P = (2147483647 + 1) > 0;\n  assign y = P;\nendmodule\n"})
+            self.assertIn("P 0", self.icarus_prints(C.ICARUS_FLAGS, body))
+        d, paths = write_files({"y.v": "module t(output y);\n  localparam P = %s;\n  assign y = P;\nendmodule\n" % expr})
         # the verifier WD4's finding 7: sat -prove exits 0 whether or not the proof holds; G.yosys_proves adds -verify
-        with self.subTest(tool="yosys proves y is 0"):
-            ok, out = G.yosys_proves(shutil.which("yosys"), paths["y.v"], "t", "y", 0)
-            self.assertTrue(ok, out[-400:])
-        with self.subTest(tool="yosys refuses that y is 1 (the check can fail)"):
+        with self.subTest(tool="yosys proves y is 1"):
             ok, out = G.yosys_proves(shutil.which("yosys"), paths["y.v"], "t", "y", 1)
+            self.assertTrue(ok, out[-400:])
+        with self.subTest(tool="yosys refuses that y is 0 (the check can fail)"):
+            ok, out = G.yosys_proves(shutil.which("yosys"), paths["y.v"], "t", "y", 0)
             self.assertFalse(ok, out[-400:])
 
     def test_every_compile_uses_the_gate_flags(self):
         with io.open(os.path.join(GATE, "check.py"), encoding="utf-8") as f:
             src = f.read()
-        self.assertEqual(C.ICARUS_FLAGS, ["-g2001"])           # round 7: the measured setting (controls/expr_widths.txt)
+        self.assertEqual(C.ICARUS_FLAGS, ["-g2001", "-gstrict-expr-width"])     # round 8: the measured setting (controls/expr_widths.txt)
         self.assertEqual(src.count('"-g2001"'), 1)                 # only in ICARUS_FLAGS
         self.assertEqual(src.count("+ ICARUS_FLAGS +"), 2)         # the testbenches' compile (source and netlist) and L1's
 
     def test_the_measured_table_keeps_the_setting_that_agrees_more(self):
         with io.open(os.path.join(GATE, "controls", "expr_widths.txt"), encoding="utf-8") as f:
             text = f.read()
-        m = re.search(r"of (\d+) cases: plain -g2001 agrees with the netlist in (\d+), -gstrict-expr-width in (\d+)", text)
+        m = re.search(r"of the (\d+) it lets through: plain -g2001 agrees with the netlist in (\d+), -gstrict-expr-width in (\d+)", text)
         self.assertIsNotNone(m)
         n, plain, strict = (int(x) for x in m.groups())
-        self.assertGreaterEqual(n, 20)
-        self.assertEqual(C.ICARUS_FLAGS, ["-g2001"] if plain >= strict else ["-g2001", "-gstrict-expr-width"])
+        self.assertGreaterEqual(n, 36)
+        # brief-GD8 H2: the setting that agrees more, and the strict one if equal
+        self.assertEqual(C.ICARUS_FLAGS, ["-g2001"] if plain > strict else ["-g2001", "-gstrict-expr-width"])
+
+    def test_no_counted_row_of_the_width_table_uses_a_literal_n1_refuses(self):
+        with io.open(os.path.join(GATE, "controls", "expr_widths.txt"), encoding="utf-8") as f:
+            rows = [l for l in f.read().splitlines() if l.count(" | ") == 4 and not l.startswith("expression")]
+        self.assertGreaterEqual(len(rows), 50)
+        for l in rows:
+            expr = l.split(" | ")[0].strip()
+            with self.subTest(expr=expr):
+                self.assertEqual(bool(C.wide_unsized_literals(expr)), "[N1 refuses it, not counted]" in l)
+
+    def test_each_counted_row_where_the_kept_setting_differs_is_named_in_the_readme(self):
+        key = "strict" if "-gstrict-expr-width" in C.ICARUS_FLAGS else "plain"
+        with io.open(os.path.join(GATE, "controls", "expr_widths.txt"), encoding="utf-8") as f:
+            rows = [l for l in f.read().splitlines() if l.count(" | ") == 4 and not l.startswith("expression") and "N1 refuses" not in l]
+        with io.open(os.path.join(GATE, "README.md"), encoding="utf-8") as f:
+            readme = f.read()
+        readme = readme[readme.index("**Icarus's flags**"):readme.index("Rules 7, 8 and 10 come from")]    # the flags' paragraph
+        differ = [l.split(" | ")[0].strip() for l in rows if key not in l.split(" | ")[4]]
+        self.assertTrue(differ)
+        for expr in differ:
+            with self.subTest(expr=expr):
+                self.assertIn("`%s`" % expr.rstrip(" ?").strip(), readme)
 
     @unittest.skipUnless(IVERILOG and VVP, "needs iverilog (the tool image)")
     def test_icarus_reads_each_form(self):
@@ -1321,7 +1353,7 @@ class OutputHonesty(unittest.TestCase):
     def test_a_timeout_is_a_failure_that_names_the_testbench(self):
         def boom(*a, **k):
             raise subprocess.TimeoutExpired(a[0], 1)
-        sims = C.Sims([], tempfile.mkdtemp(), None, "iverilog", "vvp")
+        sims = C.Sims([], tempfile.mkdtemp(dir=_TMP), None, "iverilog", "vvp")
         with mock.patch.object(C.subprocess, "run", boom):
             with self.assertRaises(G.SimFail) as cm:
                 sims.run("/tmp/tb_align_3.vvp")
@@ -1335,7 +1367,7 @@ class OutputHonesty(unittest.TestCase):
             if cmd[-1].endswith("_net.vvp"):
                 raise subprocess.TimeoutExpired(cmd, 1)
             return subprocess.CompletedProcess(cmd, 0, b"E 0 0 1\n", None)
-        sims = C.Sims([], tempfile.mkdtemp(), None, "iverilog", "vvp", netlists={}, cells="cells.v")
+        sims = C.Sims([], tempfile.mkdtemp(dir=_TMP), None, "iverilog", "vvp", netlists={}, cells="cells.v")
         sims.net["/x/tb_comb_1.vvp"] = ("/x/tb_comb_1_net.vvp", "tb_comb")
         with mock.patch.object(C.subprocess, "run", run):
             text = sims.run("/x/tb_comb_1.vvp")           # the source's run is kept: its own check is judged as before
@@ -1348,10 +1380,47 @@ class OutputHonesty(unittest.TestCase):
         self.assertTrue(out.startswith("FAIL   L3 "), out)
         self.assertIn("the netlist's run: the testbench tb_comb did not finish in 900 s: an endless loop in the parcel's logic, or a netlist too slow to simulate", out)
 
-    def test_the_limit_is_stated_in_authority_json(self):
-        auth = C.read_json(os.path.join(GATE, "authority.json"))
-        self.assertEqual(auth["gate_choices"]["timeout_s"]["value"], C.TIMEOUT_S)
-        self.assertIn("too slow", auth["gate_choices"]["timeout_s"]["why"])
+    def test_the_limits_are_read_from_authority_json(self):
+        held = AUTH["gate_choices"]["time_limits_s"]
+        self.assertEqual(C.LIMITS, {k: held[k] for k in ("simulation_s", "compile_s", "yosys_s")})
+        self.assertEqual(C.load_limits(), C.LIMITS)
+        # and they are read, not typed: another authority.json gives other limits (a break that types them is caught)
+        d = tempfile.mkdtemp(dir=_TMP)
+        other = json.loads(json.dumps(AUTH))
+        other["gate_choices"]["time_limits_s"].update({"simulation_s": 11, "compile_s": 12, "yosys_s": 13})
+        with io.open(os.path.join(d, "authority.json"), "w", encoding="utf-8") as f:
+            json.dump(other, f)
+        self.assertEqual(C.load_limits(os.path.join(d, "authority.json")), {"simulation_s": 11, "compile_s": 12, "yosys_s": 13})
+        self.assertIn("too slow", held["why"])
+        self.assertIn("15 times room", held["why"])               # WD7's measurement, beside GD7's 19 times
+        self.assertIn("19 times room", held["why"])
+
+    def test_each_limit_is_the_one_used(self):
+        # brief-GD8 H5: the code reads the limits, it does not type them
+        seen = []
+
+        def run(cmd, **kw):
+            seen.append((os.path.basename(cmd[0]), kw.get("timeout")))
+            raise subprocess.TimeoutExpired(cmd, kw.get("timeout") or 1)
+        d, paths = write_files(FIVE)
+        kept = list(C.LINES)
+        try:
+            with mock.patch.dict(C.LIMITS, {"simulation_s": 7, "compile_s": 8, "yosys_s": 9}), mock.patch.object(C.subprocess, "run", run):
+                sims = C.Sims([], d, None, "iverilog", "vvp")
+                with self.subTest(what="a compile"):
+                    self.assertIn("did not finish in 8 s", sims.compile(os.path.join(d, "x.vvp"), "tb_comb", {}, []))
+                with self.subTest(what="a simulation"):
+                    with self.assertRaises(G.SimFail) as cm:
+                        sims.run(os.path.join(d, "tb_comb_1.vvp"))
+                    self.assertIn("did not finish in 7 s", str(cm.exception))
+                out = capture(lambda: C.language_checks(paths, C.modules_in(paths), {"iverilog": "iverilog", "yosys": "yosys"}, AUTH, d, d, False))
+        finally:
+            C.LINES[:] = kept
+        with self.subTest(what="L1's compile"):
+            self.assertRegex(out, r"FAIL   L1 .*the compile did not finish in 8 s")
+        with self.subTest(what="Yosys"):
+            self.assertRegex(out, r"FAIL   L2 .*yosys did not finish in 9 s")
+        self.assertEqual(sorted(set(seen)), [("iverilog", 8), ("vvp", 7), ("yosys", 9)])
 
 
 class StubMode(unittest.TestCase):
@@ -1390,14 +1459,14 @@ class PassLines(unittest.TestCase):
         self.assertEqual(set(C.PASS_LINES), {"codes", "disparities", "comma_lock_words", "prbs_sync_words", "max_run_length", "max_running_sum"})
 
     def test_all_present_passes_silently(self):
-        full = {n: 1 for n in C.PASS_LINES}
+        full = dict({n: 1 for n in C.PASS_LINES}, rests_on={n: "a reason" for n in C.PASS_LINES})
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertTrue(C.check_pass_lines({"pass_lines": {"D": full}}))
         self.assertEqual(out.getvalue(), "")
 
     def test_a_missing_line_stops_the_gate_by_name(self):
-        full = {n: 1 for n in C.PASS_LINES}
+        full = dict({n: 1 for n in C.PASS_LINES}, rests_on={n: "a reason" for n in C.PASS_LINES})
         for name in C.PASS_LINES:
             with self.subTest(line=name):
                 held = dict(full)
@@ -1409,7 +1478,7 @@ class PassLines(unittest.TestCase):
                 self.assertIn(name, out.getvalue())
 
     def test_a_line_that_is_a_string_stops_the_gate(self):
-        held = {n: 1 for n in C.PASS_LINES}
+        held = dict({n: 1 for n in C.PASS_LINES}, rests_on={n: "a reason" for n in C.PASS_LINES})
         held["max_run_length"] = "5"
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertFalse(C.check_pass_lines({"pass_lines": {"D": held}}))
@@ -1417,7 +1486,7 @@ class PassLines(unittest.TestCase):
     def test_a_line_that_is_a_boolean_stops_the_gate(self):
         for name in C.PASS_LINES:
             with self.subTest(line=name):
-                held = {n: 1 for n in C.PASS_LINES}
+                held = dict({n: 1 for n in C.PASS_LINES}, rests_on={n: "a reason" for n in C.PASS_LINES})
                 held[name] = True
                 with contextlib.redirect_stdout(io.StringIO()):
                     self.assertFalse(C.check_pass_lines({"pass_lines": {"D": held}}))
@@ -1587,7 +1656,7 @@ class TheRule(unittest.TestCase):
         self.assertLess(len(text), C.MAX_LINE + 10)
 
     def test_a_parcel_file_name_cannot_make_a_line_in_the_source_scan(self):
-        d = tempfile.mkdtemp()
+        d = tempfile.mkdtemp(dir=_TMP)
         p = os.path.join(d, "a.v")
         with io.open(p, "w", newline="\n") as f:
             f.write("module m; initial $display(1); endmodule\n")
@@ -1643,13 +1712,13 @@ class TheRule(unittest.TestCase):
             "sys.path.insert(0, %r)\n"
             "import check as C\n"
             "def try_open():\n"
-            "    r = subprocess.run([sys.executable, '-I', '-c', 'import sys\\ntry:\\n    open(\"/proc/%%s/fd/1\" %% sys.argv[1], \"w\").close()\\n    print(\"OPENED\")\\nexcept PermissionError:\\n    print(\"PERMISSION\")', str(os.getpid())], stdout=subprocess.PIPE)\n"
+            "    r = subprocess.run([sys.executable, '-I', '-B', '-c', 'import sys\\ntry:\\n    open(\"/proc/%%s/fd/1\" %% sys.argv[1], \"w\").close()\\n    print(\"OPENED\")\\nexcept PermissionError:\\n    print(\"PERMISSION\")', str(os.getpid())], stdout=subprocess.PIPE)\n"
             "    return r.stdout.decode().strip()\n"
             "before = try_open()\n"
             "ok, text = C.close_process()\n"
             "after = try_open()\n"
             "print(before, ok, after)\n" % GATE)
-        r = subprocess.run([sys.executable, "-I", "-B", "-c", script], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=tempfile.mkdtemp())
+        r = subprocess.run([sys.executable, "-I", "-B", "-c", script], stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=tempfile.mkdtemp(dir=_TMP))
         out = r.stdout.decode().split()
         self.assertEqual(out[1:], ["True", "PERMISSION"], (out, r.stderr.decode()[-300:]))
         # when the process could be reached before, the closing is what shuts it; as root without the capability it is not
@@ -1670,7 +1739,7 @@ class TheRule(unittest.TestCase):
 
     # ---- (a) ----
     def test_what_the_gate_rests_on_is_read_before_and_not_after(self):
-        d = tempfile.mkdtemp()
+        d = tempfile.mkdtemp(dir=_TMP)
         p = os.path.join(d, "x.json")
         with io.open(p, "w") as f:
             f.write('{"a": 1}')
@@ -1707,7 +1776,7 @@ class TheRule(unittest.TestCase):
                 self.assertIn(name, src)
 
     def test_a_changed_testbench_or_source_is_found_after_a_run(self):
-        d = tempfile.mkdtemp()
+        d = tempfile.mkdtemp(dir=_TMP)
         p = os.path.join(d, "tb_x.v")
         with io.open(p, "w") as f:
             f.write("module x; endmodule\n")
@@ -1721,9 +1790,13 @@ class TheRule(unittest.TestCase):
             with self.subTest(what="changed"):
                 self.assertEqual(C.guard_changed(), ["tb_x.v"])
             with self.subTest(what="a run fails on it"):
-                sims = C.Sims([], d, None, "true", sys.executable)
-                with self.assertRaises(G.SimFail):
-                    sims.run(os.path.join(d, "none.vvp"))
+                # what this holds: when a simulation returns, a guarded file that changed meanwhile fails the run. Round 7
+                # used sys.executable as vvp (it exits at once on "-n"); GD8 H11: a stand-in that returns at once, by name
+                sims = C.Sims([], d, None, "iverilog", "vvp")
+                with mock.patch.object(C.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, b"", None)):
+                    with self.assertRaises(G.SimFail) as cm:
+                        sims.run(os.path.join(d, "none.vvp"))
+                self.assertIn("changed while the simulation ran", str(cm.exception))
         finally:
             C.GUARD.clear()
 
@@ -1862,6 +1935,247 @@ class Language(unittest.TestCase):
             self.assertEqual(text.rstrip().splitlines()[-1], "GATE D: part run (L), no pass given", text[-800:])
 
 
+class Round8(unittest.TestCase):
+    """brief-GD8 H1, H3, H6, H7, H10: each holds a decision, and each has a break of tests/mutate.py it catches."""
+
+    def scan_one(self, src):
+        return SourceScan.scan(self, {"a.v": src})
+
+    # ---- H1 ----
+    def test_the_widths_report_holds_an_unsized_literal_at_its_value(self):
+        # WD4's B1: the widths report counts an unsized literal at its value's bits when they pass 32, in every base
+        for lit, want in (("'d%d" % 2 ** 40, 41), ("%d" % 2 ** 40, 41), ("'h1_0000_0000", 33), ("'d5", 32), ("'b%s" % ("1" * 40), 40)):
+            with self.subTest(lit=lit):
+                got = [w for _, _, w in C.literals(" %s;" % lit)]
+                self.assertEqual(got, [want])
+
+    def test_rule_10_refuses_an_unsized_literal_from_2_31(self):
+        cases = [("'h7FFF_FFFF", "PASS"), ("2147483647", "PASS"), ("'sd2147483647", "PASS"), ("'o17777777777", "PASS"),
+                 ("'b" + "1" * 31, "PASS"), ("32'hFFFF_FFFF", "PASS"), ("33'h1_0000_0000", "PASS"),
+                 ("'h0000_0000_7FFF_FFFF", "PASS"), ("'hx", "PASS"), ("'dx", "PASS"),
+                 ("'h8000_0000", "FAIL"), ("'sh8000_0000", "FAIL"), ("'hFFFF_FFFF", "FAIL"), ("'d4294967295", "FAIL"),
+                 ("4294967295", "FAIL"), ("2147483648", "FAIL"), ("'o37777777777", "FAIL"), ("'o20000000000", "FAIL"),
+                 ("'b" + "1" * 32, "FAIL"), ("'sb1" + "0" * 31, "FAIL"), ("'hxxxx_xxxx", "FAIL")]
+        for lit, want in cases:
+            with self.subTest(lit=lit):
+                self.assertEqual(self.scan_one("module m; localparam [63:0] P = %s; endmodule\n" % lit)[0], want, SourceScan.text[:300])
+
+    def test_the_kept_literal_table_bears_out_the_edge(self):
+        with io.open(os.path.join(GATE, "controls", "literal_forms.txt"), encoding="utf-8") as f:
+            rows = [re.match(r"^(2\^\S+)\s+(\S+)\s+\|\s*(.*?)\s*\|\s*(.*?)\s*$", l) for l in f.read().splitlines()]
+        rows = [m.groups() for m in rows if m]
+        self.assertEqual(len(rows), 36)
+        for v, lit, plain, strict in rows:
+            with self.subTest(lit=lit):
+                self.assertEqual(bool(C.wide_unsized_literals(lit)), v != "2^31-1")       # N1 refuses all but 2^31-1
+                if v == "2^31-1":
+                    self.assertEqual((plain, strict), ("-", "-"))                       # which reads the same everywhere
+        self.assertTrue(any(s != "-" for v, l, p, s in rows if v == "2^31"))          # and 2^31 does not
+
+    def test_the_saturating_checker_stub_fails_n1_by_rule_10_only(self):
+        with io.open(os.path.join(GATE, "stubs", "fail_saturate_unsized", "prbs_chk.v"), encoding="ascii") as f:
+            src = f.read()
+        lines = SourceScan.scan_all(self, {"prbs_chk.v": src})
+        self.assertEqual([x for x in lines if x[1] == "N1"], [("FAIL", "N1")])
+        n1 = [l for l in SourceScan.text.splitlines() if l.startswith("FAIL   N1")][0]
+        self.assertIn("the unsized literal 'hFFFF_FFFF needs 32 bits: give it a size", n1)
+        self.assertEqual(n1.count("give it a size"), 1)
+
+    def test_the_text_says_l3_sees_a_tool_difference_only_on_a_printed_line(self):
+        for name in ("README.md", "check.py"):
+            with io.open(os.path.join(GATE, name), encoding="utf-8") as f:
+                text = re.sub(r"\s+#?\s*", " ", f.read())
+            with self.subTest(file=name):
+                self.assertIn("only where it changes a line the testbenches print on the gate's vectors", text)
+                self.assertNotIn("an expression the parcel's output differs between the source and the netlist, and L3 fails it", text)
+
+    def readme(self):
+        with io.open(os.path.join(GATE, "README.md"), encoding="utf-8") as f:
+            return re.sub(r"\s+", " ", f.read())
+
+    def test_an_output_not_judged_must_still_be_0_or_1_and_agree(self):
+        # brief-GD8 H4: the README says one thing of such outputs, the stricter, in each place
+        text = self.readme()
+        self.assertIn("This holds for an output whose value is not judged too", text)
+        self.assertEqual(text.count("must be 0 or 1 and the same in both runs (L3)"), 1)
+        self.assertEqual(text.count("must still be 0 or 1 and the same in both runs (L3)"), 1)
+        self.assertIn("each must still be 0 or 1 and the same in both runs, L3", text)
+        self.assertNotIn("are not looked at", text)
+        self.assertNotIn("is not looked at", text)
+
+    def test_the_limits_round_8_states(self):
+        # brief-GD8 H9 and H10: each limit in a sentence of its own
+        text = self.readme()
+        for sentence in ("The cell models carry an unknown further than the source does.",
+                         "This errs toward a FAIL, never a pass",
+                         "The encoder and decoder sweeps never give an x or z input.",
+                         "One clock and one reset.",
+                         "L3 sees a difference between the tools only where it changes a printed line on the gate's vectors.",
+                         "The compile limit.",
+                         "P2 holds it in the error-free run only",
+                         "Names the gate keeps:"):
+            with self.subTest(sentence=sentence):
+                self.assertIn(sentence, text)
+        self.assertNotIn("so the gate cannot see a fall", text)
+
+    # ---- H3: the guards of L3 that WD7's breaks B3, B5, B6, B8, B9, B10 and B11 took out ----
+    def test_b3_a_difference_on_a_monitor_line_fails(self):
+        a = "Q 0 7f 00000000 0\nQ 1 3f 00000000 1\n"
+        b = "Q 0 7f 00000000 0\nQ 1 3f 00000000 0\n"
+        out = G.compare_runs(a, b, "tb_prbs W=10 ORDER=7", C.TB_NAMES["tb_prbs"])
+        self.assertTrue(any("differ first at 'Q 1'" in x for x in out), out)
+        for tb, names in C.TB_NAMES.items():
+            for letter in names:
+                with self.subTest(tb=tb, letter=letter):
+                    self.assertIn(letter, G.L3_LETTERS)
+
+    def test_b5_the_aligner_gets_the_netlist_of_its_own_width(self):
+        d = tempfile.mkdtemp(dir=_TMP)
+        nl = {}
+        for w in (10, 20, 40):
+            p = os.path.join(d, "a%d.v" % w)
+            with io.open(p, "w") as f:
+                f.write("W%d" % w)
+            nl[C.config_tag("comma_align", {"W": w})] = ("ok", p)
+        seen = []
+        sims = C.Sims([], d, None, "iverilog", "vvp", netlists=nl, cells="/cells.v")
+        with mock.patch.object(G, "netlist_with_parameters", lambda text, top, p: seen.append((text, dict(p))) or text), \
+                mock.patch.object(C.Sims, "compile", lambda *a: None):
+            for w in (10, 20, 40):
+                sims.build_netlist("tb_align", {"W": w})
+        self.assertEqual(seen, [("W10", {"W": 10}), ("W20", {"W": 20}), ("W40", {"W": 40})])
+
+    def test_b6_b10_a_netlist_not_written_is_an_l3_failure(self):
+        for what, nl in (("not in the list", {C.config_tag("dec8b10b", {}): ("ok", "/x.v")}),
+                         ("missing", {C.config_tag("enc8b10b", {}): ("missing", "the run did not reach the netlist"),
+                                      C.config_tag("dec8b10b", {}): ("ok", "/x.v")})):
+            with self.subTest(netlist=what):
+                sims = C.Sims([], tempfile.mkdtemp(dir=_TMP), None, "iverilog", "vvp", netlists=nl, cells="/cells.v")
+                exe, tag = sims.build_netlist("tb_comb", {})
+                self.assertIsNone(exe)
+                self.assertTrue(any("no netlist of enc8b10b was written" in x for x in sims.l3), sims.l3)
+
+    def test_b8_a_yosys_datdir_with_no_simcells_is_refused(self):
+        d = tempfile.mkdtemp(dir=_TMP)
+        with mock.patch.object(C.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, (d + "\n").encode("utf-8"), None)):
+            path, why = C.cell_models("yosys-config")
+        self.assertIsNone(path)
+        self.assertIn("holds no simcells.v", why)
+
+    def test_b9_a_decimal_ten_bit_literal_of_x_digits_stands_for_every_word(self):
+        self.assertEqual(C.wildcard_literals("module m; wire [9:0] a = 10'dx; endmodule"), [(0, 0, "10'dx")])
+        SourceScan.scan(self, {"a.v": "module m(input [9:0] x, output reg y); always @* casez (x) 10'd?: y = 1'b1; default: y = 1'b0; endcase endmodule\n"})
+        self.assertEqual(SourceScan.counts(SourceScan)[0], 1)
+
+    def test_b11_each_monitor_is_compiled_with_its_testbench(self):
+        self.assertEqual(C.MONITORS, {"tb_chain": "mon_chain", "tb_prbs": "mon_prbs"})
+        for tb, mon in (("tb_chain", "mon_chain"), ("tb_prbs", "mon_prbs")):
+            cmds = []
+            with mock.patch.object(C.subprocess, "run", lambda cmd, **kw: cmds.append(cmd) or subprocess.CompletedProcess(cmd, 0, b"", None)):
+                C.Sims([], tempfile.mkdtemp(dir=_TMP), None, "iverilog", "vvp").compile("x.vvp", tb, {"W": 10, "ORDER": 7}, [])
+            with self.subTest(tb=tb):
+                self.assertIn(mon, cmds[0])
+                self.assertTrue(any(c.endswith(os.path.join("tb", mon + ".v")) for c in cmds[0]), cmds[0])
+
+    # ---- H6: pass_lines.D read whole ----
+    def pass_lines(self, change):
+        t = json.loads(json.dumps(TARGETS))
+        change(t["pass_lines"]["D"])
+        kept = list(C.LINES)
+        try:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                ok = C.check_pass_lines(t, AUTH["gate_choices"]["pass_line_ranges"])
+        finally:
+            C.LINES[:] = kept
+        return ok, out.getvalue()
+
+    def test_pass_lines_are_read_whole(self):
+        ok, text = self.pass_lines(lambda d: None)
+        self.assertTrue(ok, text)
+        cases = [("an unknown key", lambda d: d.__setitem__("codez", 268), "a key the gate does not know: codez"),
+                 ("-1", lambda d: d.__setitem__("comma_lock_words", -1), "comma_lock_words is -1, outside 1 to 32"),
+                 ("10^9", lambda d: d.__setitem__("prbs_sync_words", 10 ** 9), "prbs_sync_words is 1000000000, outside 1 to 15"),
+                 ("no rests_on", lambda d: d.pop("rests_on"), "has no rests_on"),
+                 ("a reason missing", lambda d: d["rests_on"].pop("codes"), "rests_on gives no reason for codes"),
+                 ("an empty reason", lambda d: d["rests_on"].__setitem__("disparities", " "), "rests_on gives no reason for disparities"),
+                 ("a reason for no line", lambda d: d["rests_on"].__setitem__("codez", "x"), "rests_on has a key the gate does not know: codez"),
+                 ("a float", lambda d: d.__setitem__("codes", 268.0), "has no whole number codes"),
+                 ("a boolean", lambda d: d.__setitem__("disparities", True), "has no whole number disparities")]
+        for name, change, want in cases:
+            with self.subTest(case=name):
+                ok, text = self.pass_lines(change)
+                self.assertFalse(ok)
+                self.assertIn(want, text)
+                self.assertTrue(text.startswith("FAIL   P0 "), text)
+
+    def test_each_range_gives_its_reason(self):
+        ranges = AUTH["gate_choices"]["pass_line_ranges"]
+        for n in C.PASS_LINES:
+            with self.subTest(line=n):
+                self.assertLessEqual(ranges[n]["min"], TARGETS["pass_lines"]["D"][n])
+                self.assertLessEqual(TARGETS["pass_lines"]["D"][n], ranges[n]["max"])
+                self.assertTrue(ranges[n]["why"].strip())
+
+    # ---- H7: the gate's own module names ----
+    def test_the_gate_s_module_names_are_its_benches_and_monitors(self):
+        names = set()
+        for n in os.listdir(os.path.join(GATE, "tb")):
+            if n.endswith(".v"):
+                with io.open(os.path.join(GATE, "tb", n), encoding="utf-8") as f:
+                    names |= set(C.MODULE_DECL.findall(C.strip_comments(f.read())))
+        self.assertEqual(sorted(names), sorted(C.GATE_MODULES))
+
+    def test_a_parcel_module_with_a_name_of_the_gate_s_fails_n1_by_name(self):
+        for name in C.GATE_MODULES:
+            with self.subTest(name=name):
+                self.assertEqual(self.scan_one("module %s(input a, output y); assign y = a; endmodule\n" % name)[0], "FAIL")
+                self.assertIn("a module named %s, which is a name of the gate's own" % name, SourceScan.text)
+        self.assertEqual(self.scan_one("module mon_chainx(input a, output y); assign y = a; endmodule\n")[0], "PASS")
+
+    # ---- H10: synced does not fall in the error-free run ----
+    def q_text(self, sy):
+        return "".join("Q %d 7f 00000000 %s\n" % (i, v) for i, v in enumerate(sy))
+
+    def test_synced_may_not_fall_after_it_first_rose(self):
+        n = 6
+        cases = [("rises and stays", "0011111", []), ("never rises", "0000000", []),
+                 ("falls for a cycle", "0011011", ["first rose at cycle 2, then was 0 at cycle 4"]),
+                 ("x after rising", "001111x", ["then was x at cycle 6"]),
+                 ("a line missing", "001111", ["printed 6 of the 7 lines"])]
+        for name, sy, want in cases:
+            with self.subTest(case=name):
+                got = G.judge_synced_stays(self.q_text(sy) + "Q 7 00 00000000 0\n", n)     # line 7 is the next scenario's
+                self.assertEqual(len(got), len(want), got)
+                for w, g in zip(want, got):
+                    self.assertIn(w, g)
+
+    def test_p2_fails_a_checker_whose_synced_falls(self):
+        ch = AUTH["gate_choices"]["prbs"]
+        nlong = ch["long_run_words"] + ch["flush_words"]
+        nsc = len(G.prbs_scenarios(10, ch, G.Rng(1)))
+        sy = ["0"] + ["1"] * nlong
+        sy[100] = "0"
+        text = "".join("G %d 0\n" % t for t in range(nlong)) + "".join("K %d 0 0 1\n" % k for k in range(nsc)) + self.q_text(sy)
+
+        class FakeSims(object):
+            def build(self, tb, params=None):
+                return "x.vvp"
+
+            def run(self, exe, plusargs=()):
+                return text
+        kept = list(C.LINES)
+        try:
+            out = capture(lambda: C.prbs_checks(FakeSims(), AUTH, tempfile.mkdtemp(dir=_TMP), [10], TARGETS))
+        finally:
+            C.LINES[:] = kept
+        p2 = [l for l in out.splitlines() if " P2 " in l]
+        self.assertEqual(len(p2), len(ch["orders"]))
+        for l in p2:
+            self.assertTrue(l.startswith("FAIL   P2 "), l)
+            self.assertIn("synced fell in the error-free run: first rose at cycle 1, then was 0 at cycle 100", l)
+
+
 class NotRunAtN1(unittest.TestCase):
     """The lead's decision of 2026-12-10: the gate does not simulate a netlist of sources N1 refuses (the verdict is already
     NOT PASSED). L3's line then says so and is not a pass; whenever N1 and L2 pass, every netlist is simulated."""
@@ -1980,7 +2294,7 @@ class NetlistCheck(unittest.TestCase):
         return run
 
     def test_the_cell_models_come_from_yosys_and_never_from_the_tree(self):
-        outside = tempfile.mkdtemp()
+        outside = tempfile.mkdtemp(dir=_TMP)
         inside = tempfile.mkdtemp(dir=os.path.join(GATE, "stubs"))
         try:
             for d in (outside, inside):
@@ -1998,6 +2312,7 @@ class NetlistCheck(unittest.TestCase):
                 self.assertIsNone(C.cell_models(None)[0])
         finally:
             shutil.rmtree(outside, ignore_errors=True)
+            shutil.rmtree(inside, ignore_errors=True)       # GD8: it was left in stubs/, a stray file in the tree
             shutil.rmtree(inside, ignore_errors=True)
 
     @unittest.skipUnless(shutil.which("yosys-config"), "needs yosys-config (the tool image)")
@@ -2041,7 +2356,7 @@ class NetlistCheck(unittest.TestCase):
         self.assertTrue(all(v[0] == "l2" for v in self.nets.values()), self.nets)
 
     def sims_with(self, src_text, net_text):
-        sims = C.Sims([], tempfile.mkdtemp(), None, "iverilog", "vvp", netlists={}, cells="/cells.v")
+        sims = C.Sims([], tempfile.mkdtemp(dir=_TMP), None, "iverilog", "vvp", netlists={}, cells="/cells.v")
         sims.net["src.vvp"] = ("net.vvp", "tb_align W=10")
         seen = []
 
@@ -2065,12 +2380,12 @@ class NetlistCheck(unittest.TestCase):
         self.assertIn("differ first", sims.l3[0])
 
     def test_l3_fails_when_no_run_was_made_on_a_netlist(self):
-        sims = C.Sims([], tempfile.mkdtemp(), None, "iverilog", "vvp", netlists={}, cells="/cells.v")
+        sims = C.Sims([], tempfile.mkdtemp(dir=_TMP), None, "iverilog", "vvp", netlists={}, cells="/cells.v")
         text = capture(lambda: C.l3_verdict(sims, {}))
         self.assertTrue(text.startswith("FAIL   L3"), text)
 
     def test_the_netlist_is_compiled_with_the_cell_models_and_not_the_parcels_sources(self):
-        d = tempfile.mkdtemp()
+        d = tempfile.mkdtemp(dir=_TMP)
         nl = os.path.join(d, "nl.v")
         with io.open(nl, "w") as f:
             f.write("module comma_align(clk);\n  input clk;\nendmodule\n")
@@ -2085,7 +2400,7 @@ class NetlistCheck(unittest.TestCase):
 
     def test_a_compile_error_does_not_name_the_temporary_directory(self):
         # the gate's temporary directory is named at random; a kept run must read the same in two runs
-        d = tempfile.mkdtemp()
+        d = tempfile.mkdtemp(dir=_TMP)
         sims = C.Sims([], d, None, "iverilog", "vvp")
 
         def run(cmd, **kw):
@@ -2097,7 +2412,7 @@ class NetlistCheck(unittest.TestCase):
 
     def real_l3(self, stub):
         """The aligner of a stub through Yosys (L2's run, check.yosys_script) and both simulations of one stream."""
-        d = tempfile.mkdtemp()
+        d = tempfile.mkdtemp(dir=_TMP)
         src = os.path.join(GATE, "stubs", stub, "comma_align.v")
         nl = os.path.join(d, "nl.v")
         r = subprocess.run([shutil.which("yosys"), "-p", "; ".join(C.yosys_script([src], "comma_align", {"W": 10}, nl))],
@@ -2158,6 +2473,33 @@ class Testbenches(unittest.TestCase):
                 self.assertEqual(re.findall(r"(?<![\w$])(?:task|function)(?![\w$])", code), [])
 
 
+class Hygiene(unittest.TestCase):
+    """brief-GD8 H8 and H11."""
+
+    def test_the_count_of_names_does_not_move_with_the_files(self):
+        # the one test that walked the tree made a subtest per file; it makes none now
+        calls = []
+
+        class R(unittest.TestResult):
+            def addSubTest(self, test, subtest, outcome):
+                calls.append(subtest)
+                super().addSubTest(test, subtest, outcome)
+        r = R()
+        Authority("test_files_are_lf").run(r)      # the case alone: a suite's run would end the module (tearDownModule)
+        self.assertEqual((r.testsRun, len(r.failures), len(r.errors), calls), (1, 0, 0, []))
+
+    def test_the_tests_leave_nothing_behind(self):
+        # a run of tests that make temporary directories, in a child with a temporary folder of its own: nothing is left
+        d = tempfile.mkdtemp(dir=_TMP)
+        env = dict(os.environ, TMPDIR=d)
+        r = subprocess.run([sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", os.path.join("rtl", "gate", "tests"), "-t", ".", "-q",
+                            "-k", "test_b5_the_aligner_gets_the_netlist_of_its_own_width",
+                            "-k", "test_rule_10_refuses_an_unsized_literal_from_2_31"],
+                           cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace")[-600:])
+        self.assertEqual(os.listdir(d), [])
+
+
 class Authority(unittest.TestCase):
     def test_no_pass_line_is_a_constant_in_the_code(self):
         targets = jload(os.path.join(ROOT, "spec", "targets.json"))
@@ -2202,13 +2544,16 @@ class Authority(unittest.TestCase):
         walk(AUTH)
 
     def test_files_are_lf(self):
+        # one assertion over every file, not a subtest per file: the count of test names must not move with the files
+        # present (brief-GD8 H8; Hygiene.test_the_count_of_names_does_not_move_with_the_files)
+        bad = []
         for d, _, files in os.walk(GATE):
             for f in files:
                 if f.endswith((".py", ".v", ".json", ".md", ".txt")):
-                    with self.subTest(file=os.path.relpath(os.path.join(d, f), GATE)):
-                        with open(os.path.join(d, f), "rb") as fh:
-                            data = fh.read()
-                        self.assertNotIn(b"\r", data, f)
+                    with open(os.path.join(d, f), "rb") as fh:
+                        if b"\r" in fh.read():
+                            bad.append(os.path.relpath(os.path.join(d, f), GATE))
+        self.assertEqual(bad, [])
 
 
 if __name__ == "__main__":
