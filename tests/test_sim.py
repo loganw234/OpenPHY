@@ -624,7 +624,8 @@ class Apart(unittest.TestCase):
 
     def test_every_kit_has_a_pin_for_its_start_up_file(self):
         """SP1e: env/kits.json pins a sha256 for the start-up file of each kit sim/kits.py knows."""
-        pins = spice.init_pins()
+        with mock.patch.object(spice, "ROOT", os.path.dirname(os.path.dirname(os.path.abspath(spice.__file__)))):
+            pins = spice.init_pins()                  # the tree's env/kits.json (this class points ROOT elsewhere)
         self.assertEqual(sorted(pins), sorted(spice.kits.KITS))
         for kit, pin in pins.items():
             self.assertRegex(pin or "", r"^[0-9a-f]{64}$", kit)
