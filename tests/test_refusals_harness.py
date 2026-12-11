@@ -609,7 +609,11 @@ class TheList(unittest.TestCase):
             by_file.setdefault(x["file"], []).append(x)
         self.assertEqual(sorted(by_file), sorted(eight))
         inside = by_file["env/inside.py"]
-        self.assertEqual(sorted(x["id"] for x in inside if x["auto"]), ["AI193", "AI221", "AI277"])
+        # (TR9) by kind, not by line: the lines move with every round of env/inside.py (AI193, AI221 and AI277 at
+        # a0c5959): main's two codes and manifest_of's raise, and since SP1e probe_faults' raise
+        autos = [x["name"].split(" ", 1)[1].strip() for x in inside if x["auto"]]
+        self.assertEqual(sorted(a.split("  ")[0] for a in autos), ["exit code", "exit code", "raise", "raise"], autos)
+        self.assertTrue(any(a.startswith('raise  raise SystemExit("kit %s: the pattern') for a in autos), autos)
         self.assertGreaterEqual(len([x for x in inside if not x["auto"]]), 30)
 
     def test_two_removals_of_one_name_are_refused(self):
