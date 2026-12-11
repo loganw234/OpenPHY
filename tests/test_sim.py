@@ -395,9 +395,10 @@ class Apart(unittest.TestCase):
                 self.assertEqual(stand.calls, [])
         with self.subTest("owned by another user"):                # seen as another user would see them
             stand = Stand()
-            with mock.patch.object(os, "geteuid", return_value=os.geteuid() + 1):
-                self.refused(stand, ["the simulator was not started", ". (a directory owned by uid %d)" % os.geteuid(),
-                                     "8/deck.spice (a file owned by uid %d)" % os.geteuid()])
+            me = os.geteuid()
+            with mock.patch.object(os, "geteuid", return_value=me + 1):
+                self.refused(stand, ["the simulator was not started", ". (a directory owned by uid %d)" % me,
+                                     "8/deck.spice (a file owned by uid %d)" % me])
             self.assertEqual(stand.calls, [])
 
     def test_a_new_directory_inside_the_tree_is_refused_and_nothing_is_started(self):
@@ -412,8 +413,10 @@ class Apart(unittest.TestCase):
             return lambda cwd: open(os.path.join(cwd, name), "w").close()
         self.refused(Stand(then=put("extra.lib")), ["neither this call nor the deck accounts for", "8/extra.lib (a file this call did not write)"])
         self.refused(Stand(then=lambda cwd: os.mkdir(os.path.join(cwd, "d"))), ["8/d (a directory this call did not make)"])
-        self.refused(Stand(then=lambda cwd: open(os.path.join(cwd, "deck.spice"), "a").write("* more\n")),
-                     ["8/deck.spice (changed since this call wrote it)"])
+        def more(cwd):
+            with open(os.path.join(cwd, "deck.spice"), "a") as f:
+                f.write("* more\n")
+        self.refused(Stand(then=more), ["8/deck.spice (changed since this call wrote it)"])
         r = self.ran(Stand(then=put("out.txt")), body="* b\n.control\nwrdata out.txt v(a)\n.endc")
         self.assertIn("out.txt", os.listdir(r.workdir))
         self.refused(Stand(then=put("out.txt")), ["8/out.txt (a file this call did not write)"], body="* b\n* wrdata out.txt v(a)")

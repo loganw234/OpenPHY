@@ -218,7 +218,12 @@ it (an owner can change the mode). As root everything can be written, so as root
 
 - A process of a parcel's that is still alive while the gate goes on. Running as the same user, it can rewrite the
   deck or the start-up file between `sim/spice.py`'s writing and the simulator's reading of them, and any other
-  file the gate writes and reads back. Stopping such processes is each gate's.
+  file the gate writes and reads back. Stopping such processes is each gate's. For the simulator's new directory
+  (below): such a process can list `/tmp`, find it, and write into it whatever its mode, since it runs as the same
+  user. The listing before the start refuses what it put there by then; the listing after the end refuses what it
+  left there and a change to the deck or the start-up file; neither sees a file it put there and took away again
+  between the two listings, which the simulator may have read. It can also rewrite the copy under `build/sim/`
+  after `run()` returns (no caller in the tree reads files there; `Result.workdir` names it).
 - A gate that loads `sim/spice.py` after a parcel's process has run: the checks above still refuse a simulator or a
   `PATH` the parcel could have made, but a start-up file the parcel changed in the home before the load (one kit's,
   sky130A's, is `/headless/.spiceinit`, mode 666) would be the one taken. A kit whose start-up file could not be
@@ -235,17 +240,34 @@ it (an owner can change the mode). As root everything can be written, so as root
 - The tree itself, under `/foss/designs`, which a parcel's process can write: a gate that starts a Python child
   on a file of the tree after such a process runs that file as it is then. Holding a gate's files to what was
   registered is the gate's and `gates/run`'s (hashes, the clearing), not this.
-- **Open, not mended:** the files a kit names as relative. The kits' files the deck reads are root's, but they
-  name further model files by relative names (`cap_cmomf.lib`, `../../libs.ref/...`), and ngspice looks for each in
-  places a parcel's process can make before it finds the kit's own: SP1's runs in the image saw it look in the
-  run's work directory under `build/sim/` (19 names for ihp-sg13g2, 97 for sky130A, 1 for gf180mcuD), elsewhere
-  under `build/` (61, sky130A) and at the tree's top (`libs.ref/`, `libs.tech/`: 178, sky130A). A file put at one
-  of those places by a parcel's process (the work directory's name is the run's name and the deck's hash, which a
-  parcel can work out) is read in place of the kit's: with one planted at each, the run failed and its log held the
-  planted text (ihp-sg13g2, sky130A). Starting the simulator in its own directory, or giving it the deck on its
-  input, did not change where it looked. Until this is mended, a gate must not simulate after a parcel's process
-  has had the chance to write the tree, or must first clear `build/` and the tree's `libs.ref/` and `libs.tech/`
-  (and anything else the kits name: the list above is what three small decks looked for, not every deck's).
+- **The files a kit names by relative name: mended in `sim/spice.py`, within these limits.** The kits' files the
+  deck reads are root's, but they name further model files by relative names (`cap_cmomf.lib`,
+  `../../../../libs.ref/...`), and ngspice-47 in the image looks for each, before the kit's own, in its working
+  directory, in the deck's directory and in the start-up file's directory (`SPICE_USERINIT_DIR`), and up to four
+  levels above them (sky130A); one trace with each of the three moved alone showed each followed. Until SP1b all
+  three were the run's directory under `build/sim/`, whose name (the run's name and the deck's hash) a parcel can
+  work out, so a file a parcel's process put there or in the tree above it was read in place of the kit's. Now each
+  `run()` makes a new directory (`tempfile.mkdtemp`, prefix `openphy-sim-`, mode 700, refused if inside the tree)
+  and runs the simulator 8 levels below it (each level mode 700; the deepest a kit was seen to go is 4, the margin
+  is 4 more), with the deck, the start-up file, the working directory and `SPICE_USERINIT_DIR` there. Directly
+  before the start the new directory is listed whole: anything but what the call made (real directories of mode
+  700 and two regular files with one link, all the user's) is refused by name and the simulator is not started.
+  Directly after it ends it is listed again: a file the call did not write and the deck does not name in a line
+  that writes one (`wrdata`, `write`, `wrs2p`), or a deck or start-up file changed since, is refused by name. The
+  deck, the start-up file, the files the deck wrote and the log are then copied as new files into
+  `build/sim/<name>-<hash>`, which the call empties or makes first (a link or a file there, or at `build/` or
+  `build/sim/`, is removed, never followed), and the new directory is removed (also on a refusal; a run killed
+  outright leaves it, mode 700, in the temporary directory). Tests: `tests/test_sim.py` `Apart` (a stand-in
+  simulator that looks for six relative names, up to 8 levels up, from each of the three directories) and
+  `ApartInTheImage` (the real simulator, files planted where it used to run). In the image, for the three kits'
+  decks and a deck of standard cells each, every name looked for was under the new directory or in a place this
+  user can neither write nor make, but for `/tmp` itself and the simulator's own scratch file in it, the home's
+  `.ngspice_history` and `.terminfo` (below), and the process's own `/proc/self/statm`; none was under the tree.
+  Files planted at every place the old way looked, before and after the
+  gate's process loads `sim.spice`, and under `/tmp` and the home, did not change the figure. Not covered: a
+  process of a parcel's still alive while the simulator runs (first item above); a kit whose relative names go up
+  more than 8 levels (they would leave the new directory for `/tmp` and above); a kit that names a file by an
+  absolute path a parcel's process can write; any machine but the pinned image.
 - The kits' own files (found under `PDK_ROOT`, which root owns; `env/inside.py check` holds them to their
   manifests) and the simulator's own libraries and code models (under `/foss/tools`, root's). The simulator also
   looks in the home for `.ngspice_history` and `.terminfo` (absent in the image, and makeable), and makes its own
