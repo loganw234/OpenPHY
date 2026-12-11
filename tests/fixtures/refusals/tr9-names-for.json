@@ -37,6 +37,12 @@
    "tests.test_run.ThePieces.test_every_walk_fails_by_name_on_a_directory_it_cannot_list"
   ]
  },
+ "clear_bytecode: a top .git that is neither a directory nor a regular file is named (R1)": {
+  "sha256": "2f55dadcc7b6aec9d4d638a671789c5fddb30af26aa09edbe2f076e7094113f5",
+  "tests": [
+   "tests.test_run.ThePieces.test_the_top_git_is_passed_over_only_as_a_directory_or_a_file_and_never_made_during_a_run"
+  ]
+ },
  "clear_bytecode: only the tree's own top-level .git is passed over": {
   "sha256": "68a19c9d234b11212ddc5a34f5b0da9dc5b414a9600a7f0f5f4b4b4aa79f97d4",
   "tests": [
@@ -111,14 +117,47 @@
    "tests.test_env.InsideCheck.test_a_tool_is_started_by_the_absolute_path_found"
   ]
  },
- "gates/run:1809 exit code  return 1": {
-  "sha256": "069d3b5bb7dca8e04046f503bc6d77b04f9c9a8b3a4d049daf94600c6bb25bdc",
+ "gates/run:1315 raise  raise OSError(errno.EISDIR, \"changed between a file and a directory each of %d times it wa": {
+  "sha256": "b0c7ca73d616d5810ad6b1feeac083fce212e9bb6590f62926509b22fb065004",
+  "tests": [
+   "tests.test_run.ThePieces.test_a_name_that_changes_kind_between_the_clearings_look_and_its_remove_is_removed_as_what_it_is_now"
+  ]
+ },
+ "gates/run:1661 fail  fail(\"%s: the tree's top .git was %s and is now %s; no step of a run makes, removes or cha": {
+  "sha256": "f3778976610161f7de4b44b078a3aa90edb0ed0349e493b3a6a226f3b3f7e499",
+  "tests": [
+   "tests.test_run.ThePieces.test_the_top_git_is_passed_over_only_as_a_directory_or_a_file_and_never_made_during_a_run"
+  ]
+ },
+ "gates/run:175 raise  raise Named(\"%s has the key '%s' twice in one object; a key is given once\" % (rel, key))": {
+  "sha256": "9e77c65d89e3b2aa15f4d84772ca202fd4718b1b3f56c91e44e4fdad7489b16e",
+  "tests": [
+   "tests.test_run.ThePieces.test_a_key_given_twice_in_one_object_is_a_failure_by_name"
+  ]
+ },
+ "gates/run:1897 exit code  return 1": {
+  "sha256": "661ae6506cf0a40a08ad9c84e6ac184150471dbbce315a9825e501b427b3f44e",
   "tests": [
    "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name"
   ]
  },
- "gates/run:199 raise  raise Named(\".gitignore has the rule '%s', which is not one this command reads ('name/', '": {
-  "sha256": "9dd1f79a193ed6830dfb993bc59c1703ba2cf8d3b6a84a029da8c82733f7e867",
+ "gates/run:217 raise  raise Named(\".gitignore is not UTF-8 (%s), so the tree is not listed\" % exc)": {
+  "sha256": "5f7846fb7413aaf73a5bace63b15c1e4acec156ab5059ebcb06369aec793ff2c",
+  "tests": [
+   "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name",
+   "tests.test_run.TheOneCommand.test_a_gitignore_that_cannot_be_read_as_rules_stops_the_run_by_name_at_the_first_listing",
+   "tests.test_run.ThePieces.test_every_way_the_gitignore_cannot_be_read_is_named_wherever_the_tree_is_listed"
+  ]
+ },
+ "gates/run:224 raise  raise Named(\".gitignore holds a NUL byte, so the tree is not listed\")": {
+  "sha256": "a88eb98e88680047ec732cf402ed2b36aa20faba298e1aa55882c454bda316b4",
+  "tests": [
+   "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name",
+   "tests.test_run.ThePieces.test_every_way_the_gitignore_cannot_be_read_is_named_wherever_the_tree_is_listed"
+  ]
+ },
+ "gates/run:236 raise  raise Named(\".gitignore has the rule '%s', which is not one this command reads ('name/', '": {
+  "sha256": "b4fa4efcc76804f9c90052e0e91abc035cbadfb53e6873466e54d495d757f7b7",
   "tests": [
    "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name"
   ]
@@ -256,16 +295,30 @@
    "tests.test_run.TheOneCommand.test_what_runs_under_the_one_command_cannot_write_into_its_output_through_proc"
   ]
  },
+ "main: the rules of the first listing are read under a guard, so a .gitignore that cannot be read is a FAIL line": {
+  "sha256": "82b589b92ce87b3fbf8503d5747bcf564437771a48d6e26b108637aa66b14cc1",
+  "tests": [
+   "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name",
+   "tests.test_run.TheOneCommand.test_a_gitignore_that_cannot_be_read_as_rules_stops_the_run_by_name_at_the_first_listing",
+   "tests.test_run.TheOneCommand.test_a_listing_that_fails_after_the_first_clearing_is_a_fail_line_not_a_traceback"
+  ]
+ },
+ "main: the rules of the run's first listing are kept for every later listing": {
+  "sha256": "de1fa7baaa90b2f8287d479335a99759ffa062dd617f1423bb6f4475130df219",
+  "tests": [
+   "tests.test_run.TheOneCommand.test_a_gitignore_made_unreadable_during_the_run_is_named_as_changed_and_hides_nothing"
+  ]
+ },
  "main: the tree is compared after the start's checks": {
   "sha256": "13672fdcec5868bb4eb401925b12301a45a3a26011029747e98247de6e4de518",
   "tests": [
    "tests.test_run.TheOneCommand.test_a_file_the_start_checks_children_write_is_named_after_them"
   ]
  },
- "main: the tree's list is taken under a guard, so a listing that fails is a FAIL line": {
-  "sha256": "be4c50df7f6d839b7d961e40dff969742e8eb424dac5071e9eeb9d8820649d8b",
+ "note_the_tree: the top .git's kind is noted when the tree's bytes are first taken": {
+  "sha256": "3f71fd2ac6f77e32fff153c2ecce0481dc33f25adf9bb5910da0a5c135962d50",
   "tests": [
-   "tests.test_run.TheOneCommand.test_a_listing_that_fails_after_the_first_clearing_is_a_fail_line_not_a_traceback"
+   "tests.test_run.ThePieces.test_the_top_git_is_passed_over_only_as_a_directory_or_a_file_and_never_made_during_a_run"
   ]
  },
  "path_faults: an empty PATH is a fault": {
@@ -431,6 +484,37 @@
    "tests.test_env.InsidePython.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named"
   ]
  },
+ "read_json: a JSON file is read only as a regular file": {
+  "sha256": "df34aec99b9002566cf47aedd93ace5736de0185fdf647d882cc7ef6c3ed1625",
+  "tests": [
+   "tests.test_run.ThePieces.test_no_file_but_a_regular_one_is_ever_opened"
+  ]
+ },
+ "read_json: a key given twice in one object is refused": {
+  "sha256": "05b5a7be959208ce321c4ee42a43a263a711ec5f3f808e48f5330bf1f8c499f6",
+  "tests": [
+   "tests.test_run.ThePieces.test_a_key_given_twice_in_one_object_is_a_failure_by_name"
+  ]
+ },
+ "read_rule: a rule's name with white space or a character not printable is refused": {
+  "sha256": "198cef106f2caa4d47e55c8f192c211db5b5527dfe3cce103b899ea42b72e177",
+  "tests": [
+   "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name",
+   "tests.test_run.ThePieces.test_every_listing_is_the_walk_and_hides_only_what_the_top_gitignore_says"
+  ]
+ },
+ "remove_quietly: a name made a directory since the look is removed as one": {
+  "sha256": "7803cec917efddd842f8d0e4061b6ac915a74ab57b234925b98d2bfe6422115d",
+  "tests": [
+   "tests.test_run.ThePieces.test_a_name_that_changes_kind_between_the_clearings_look_and_its_remove_is_removed_as_what_it_is_now"
+  ]
+ },
+ "remove_quietly: a name made a file since the look is removed as one": {
+  "sha256": "b8b42c41b19cc52adc17da8b2398b369d4407e443390b447d32c676f7ab94b5c",
+  "tests": [
+   "tests.test_run.ThePieces.test_a_name_that_changes_kind_between_the_clearings_look_and_its_remove_is_removed_as_what_it_is_now"
+  ]
+ },
  "run: a deck or start-up file changed during the run is named": {
   "sha256": "7059557effee7c8f5ffc58dda46004af90f7f242fab7073221b46677ab9cd65a",
   "tests": [
@@ -499,6 +583,24 @@
   "sha256": "1ca9ddf3904e90276b041f84ad393f592266cf1dbcad8224551451c4283c22e4",
   "tests": [
    "tests.test_sim.Simulator.test_the_simulator_found_by_way_of_a_link_in_a_writable_directory_is_refused"
+  ]
+ },
+ "start: a refused start ends there, with exit code 2": {
+  "sha256": "6ba1da110210979df8e6a8c853072b32f264821710972b43fc108ce33a9f9b6e",
+  "tests": [
+   "tests.test_run.TheOneCommand.test_the_command_refuses_a_start_from_which_a_planted_module_could_be_imported"
+  ]
+ },
+ "start: a start with a compiled-file prefix is refused": {
+  "sha256": "ef7b428f2165ebfc4153fe9b58e75cd1a9eb22394756492a08ad85f69f0df8ce",
+  "tests": [
+   "tests.test_run.TheOneCommand.test_the_command_refuses_a_start_from_which_a_planted_module_could_be_imported"
+  ]
+ },
+ "start: a start without -I is refused": {
+  "sha256": "fcf7de86066054f1580530d46c9c51fadb84cfa6f50bdf1091ee2f041207c961",
+  "tests": [
+   "tests.test_run.TheOneCommand.test_the_command_refuses_a_start_from_which_a_planted_module_could_be_imported"
   ]
  },
  "strays: a FIFO is named as one": {
@@ -586,6 +688,13 @@
   "sha256": "0d1aca1efe3d3a864811ba87923a9ce10affbcb20e2c2a9c7320babc02057f0d",
   "tests": [
    "tests.test_env.InsideCheck.test_a_tool_is_started_by_the_absolute_path_found"
+  ]
+ },
+ "tree_files: every listing of a run uses the rules of its first listing": {
+  "sha256": "9f69e70c84b6d2357342a50428585677edbd7a79c33efe7fa62af59f5ea8902e",
+  "tests": [
+   "tests.test_run.TheOneCommand.test_a_gitignore_made_unreadable_during_the_run_is_named_as_changed_and_hides_nothing",
+   "tests.test_run.ThePieces.test_every_listing_of_a_run_uses_the_rules_of_its_first_listing"
   ]
  },
  "walked_files: only the top's own .git directory is passed over": {

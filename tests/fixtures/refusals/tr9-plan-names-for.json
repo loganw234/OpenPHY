@@ -67,6 +67,12 @@
    "tests.test_run.ThePieces.test_every_walk_fails_by_name_on_a_directory_it_cannot_list"
   ]
  },
+ "clear_bytecode: a top .git that is neither a directory nor a regular file is named (R1)": {
+  "sha256": "2f55dadcc7b6aec9d4d638a671789c5fddb30af26aa09edbe2f076e7094113f5",
+  "tests": [
+   "tests.test_run.ThePieces.test_the_top_git_is_passed_over_only_as_a_directory_or_a_file_and_never_made_during_a_run"
+  ]
+ },
  "clear_bytecode: only the tree's own top-level .git is passed over": {
   "sha256": "68a19c9d234b11212ddc5a34f5b0da9dc5b414a9600a7f0f5f4b4b4aa79f97d4",
   "tests": [
@@ -159,129 +165,162 @@
    "tests.test_env.InsideCheck.test_a_tool_is_started_by_the_absolute_path_found"
   ]
  },
- "gates/run:1015 fail  fail(\"environment: not as pinned, or it could not be reached (%s); no gate that needs the ": {
-  "sha256": "ee5c22cf0fc3cffdb66558e3ae45df86224905899fb3413d8251b429cad5ee20",
+ "gates/run:1056 fail  fail(\"environment: not as pinned, or it could not be reached (%s); no gate that needs the ": {
+  "sha256": "0acf56d379eb2624a0f2062921f6ad2143f477825a2cc3be32d115adacbee504",
   "tests": [
    "tests.test_refusals_run.Refusals.test_an_environment_check_that_says_nothing_and_exits_zero_is_not_as_pinned"
   ]
  },
- "gates/run:1245 raise  raise Named(\"compiled files could not be cleared: %s: %s\" % (exc.filename, exc.strerror or": {
-  "sha256": "abd4c78fb0495af16dc7cb20c00df57f386c8dae47fbff78c3ba4c864bc22c45",
+ "gates/run:1291 raise  raise Named(\"compiled files could not be cleared: %s: %s\" % (exc.filename, exc.strerror or": {
+  "sha256": "e83f1b83921b0b5b4f1a00d8a0693bbc5b9296f5659b94c1327fb8d0aff826e2",
   "tests": [
    "tests.test_run.SomeGatesAndManyAtOnce.test_a_compiled_file_that_cannot_be_removed_is_a_failure_by_name_and_no_control_runs_after_it"
   ]
  },
- "gates/run:1383 fail  fail(\"gate %s: its directory %s is not there %s, so %s\" % (p[\"id\"], p[\"gate\"], step, then)": {
-  "sha256": "535d120e70b93d0076754a38b86de7eba7352b1189732bc863e15a7595786c78",
+ "gates/run:1315 raise  raise OSError(errno.EISDIR, \"changed between a file and a directory each of %d times it wa": {
+  "sha256": "b0c7ca73d616d5810ad6b1feeac083fce212e9bb6590f62926509b22fb065004",
+  "tests": [
+   "tests.test_run.ThePieces.test_a_name_that_changes_kind_between_the_clearings_look_and_its_remove_is_removed_as_what_it_is_now"
+  ]
+ },
+ "gates/run:1445 fail  fail(\"gate %s: its directory %s is not there %s, so %s\" % (p[\"id\"], p[\"gate\"], step, then)": {
+  "sha256": "5bc899455293265fd8991ce530b334826c77fd4485a86efa95032bb53f4c1ca5",
   "tests": [
    "tests.test_run.SomeGatesAndManyAtOnce.test_a_gate_whose_directory_goes_after_the_registry_check_is_a_failure_by_name"
   ]
  },
- "gates/run:1422 fail  fail(\"gate %s: its directory %s is not there at its turn, so its controls were not run\" % ": {
-  "sha256": "49391d11ff84c9b157d852cadba5bc39063ac7bcbc23fe697a6c9e01fc5eb7f7",
+ "gates/run:1484 fail  fail(\"gate %s: its directory %s is not there at its turn, so its controls were not run\" % ": {
+  "sha256": "1a8f1f915c9d3329d936f18c942971a443f26f7857e05821ee9dfe59c3628662",
   "tests": [
    "tests.test_run.SomeGatesAndManyAtOnce.test_a_gate_whose_directory_goes_after_the_registry_check_is_a_failure_by_name"
   ]
  },
- "gates/run:1441 fail  fail(\"gate %s, control '%s': it must %s and it did not\" % (p[\"id\"], c[\"name\"], c[\"must\"]))": {
-  "sha256": "cd7a27045decede7a8b52c65acdb664a52b7b3ea6e4f2917a7588c91a48ebe7e",
+ "gates/run:1503 fail  fail(\"gate %s, control '%s': it must %s and it did not\" % (p[\"id\"], c[\"name\"], c[\"must\"]))": {
+  "sha256": "88970100ec6e3dee3798d15ee8e38b386ffbb3904ba5ab84fb0982bc9a3e2278",
   "tests": [
    "tests.test_refusals_run.Refusals.test_a_control_that_must_fail_and_passes",
    "tests.test_refusals_run.Refusals.test_a_control_that_must_pass_and_does_not"
   ]
  },
- "gates/run:1520 fail  fail(\"gate %s: its directory %s is not there at its turn, so it was not run\" % (p[\"id\"], p": {
-  "sha256": "7093517b877886c760adb496e4fe3ed63976e33c5c2a123b6fbf1cc06e04363b",
+ "gates/run:1582 fail  fail(\"gate %s: its directory %s is not there at its turn, so it was not run\" % (p[\"id\"], p": {
+  "sha256": "eb98d57689baf399ca22f9d36fb765234bac2c30be424d45be9bd42f1406b2d5",
   "tests": [
    "tests.test_run.SomeGatesAndManyAtOnce.test_a_gate_whose_directory_goes_after_the_registry_check_is_a_failure_by_name"
   ]
  },
- "gates/run:1531 fail  fail(\"gate %s reached no verdict (it stopped or crashed)\" % p[\"id\"])": {
-  "sha256": "3c82c94c7d79a6c8d410210d712caee4a74a83ca676532a31ea6b4b1e3568264",
+ "gates/run:1593 fail  fail(\"gate %s reached no verdict (it stopped or crashed)\" % p[\"id\"])": {
+  "sha256": "6b5fb2644d587c43536806f78a9fd3d69fb55819e79e37c49219a6df3ba2122a",
   "tests": [
    "tests.test_refusals_run.Refusals.test_a_gate_that_stops_with_no_last_line_of_its_own_reaches_no_verdict"
   ]
  },
- "gates/run:1675 raise  raise Refused(\"--jobs '%s': %s\" % (value, \"a number with a leading zero is refused; write ": {
-  "sha256": "0454284015d03fb9739661d2db62552853525262f23f4bd08ed6ccdeff3779f0",
+ "gates/run:1661 fail  fail(\"%s: the tree's top .git was %s and is now %s; no step of a run makes, removes or cha": {
+  "sha256": "f3778976610161f7de4b44b078a3aa90edb0ed0349e493b3a6a226f3b3f7e499",
+  "tests": [
+   "tests.test_run.ThePieces.test_the_top_git_is_passed_over_only_as_a_directory_or_a_file_and_never_made_during_a_run"
+  ]
+ },
+ "gates/run:175 raise  raise Named(\"%s has the key '%s' twice in one object; a key is given once\" % (rel, key))": {
+  "sha256": "9e77c65d89e3b2aa15f4d84772ca202fd4718b1b3f56c91e44e4fdad7489b16e",
+  "tests": [
+   "tests.test_run.ThePieces.test_a_key_given_twice_in_one_object_is_a_failure_by_name"
+  ]
+ },
+ "gates/run:1759 raise  raise Refused(\"--jobs '%s': %s\" % (value, \"a number with a leading zero is refused; write ": {
+  "sha256": "3275c2ed6d4e109990314abc933a79adcd4c1d0f6d2b07bc32fdb55d0d6b618d",
   "tests": [
    "tests.test_run.SomeGatesAndManyAtOnce.test_a_number_of_jobs_that_is_not_one_or_more_is_refused"
   ]
  },
- "gates/run:1685 raise  raise Refused(\"--hash prints the hashes and runs no gate, so --controls has nothing to run": {
-  "sha256": "cc17e0a95cfc9e194f6f7a6957c435fb2c37666cfae07a89daef98b84c855987",
+ "gates/run:1769 raise  raise Refused(\"--hash prints the hashes and runs no gate, so --controls has nothing to run": {
+  "sha256": "304f64be3617e24cfc55edf3fa3e5336b05048006b7bd9274e9930907c2d410c",
   "tests": [
    "tests.test_run.SomeGatesAndManyAtOnce.test_hash_with_controls_is_refused_and_prints_nothing_else"
   ]
  },
- "gates/run:1809 exit code  return 1": {
-  "sha256": "069d3b5bb7dca8e04046f503bc6d77b04f9c9a8b3a4d049daf94600c6bb25bdc",
+ "gates/run:1897 exit code  return 1": {
+  "sha256": "661ae6506cf0a40a08ad9c84e6ac184150471dbbce315a9825e501b427b3f44e",
   "tests": [
    "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name"
   ]
  },
- "gates/run:199 raise  raise Named(\".gitignore has the rule '%s', which is not one this command reads ('name/', '": {
-  "sha256": "9dd1f79a193ed6830dfb993bc59c1703ba2cf8d3b6a84a029da8c82733f7e867",
+ "gates/run:217 raise  raise Named(\".gitignore is not UTF-8 (%s), so the tree is not listed\" % exc)": {
+  "sha256": "5f7846fb7413aaf73a5bace63b15c1e4acec156ab5059ebcb06369aec793ff2c",
+  "tests": [
+   "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name",
+   "tests.test_run.TheOneCommand.test_a_gitignore_that_cannot_be_read_as_rules_stops_the_run_by_name_at_the_first_listing",
+   "tests.test_run.ThePieces.test_every_way_the_gitignore_cannot_be_read_is_named_wherever_the_tree_is_listed"
+  ]
+ },
+ "gates/run:224 raise  raise Named(\".gitignore holds a NUL byte, so the tree is not listed\")": {
+  "sha256": "a88eb98e88680047ec732cf402ed2b36aa20faba298e1aa55882c454bda316b4",
+  "tests": [
+   "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name",
+   "tests.test_run.ThePieces.test_every_way_the_gitignore_cannot_be_read_is_named_wherever_the_tree_is_listed"
+  ]
+ },
+ "gates/run:236 raise  raise Named(\".gitignore has the rule '%s', which is not one this command reads ('name/', '": {
+  "sha256": "b4fa4efcc76804f9c90052e0e91abc035cbadfb53e6873466e54d495d757f7b7",
   "tests": [
    "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name"
   ]
  },
- "gates/run:399 fail  fail(\"as fetched: %s is not the file that was fetched (its hash is not the one in %sMANIFE": {
-  "sha256": "94107b8fd5de813329b8f55ea183892d9a784e376cc55414c48cc55f98d61007",
+ "gates/run:440 fail  fail(\"as fetched: %s is not the file that was fetched (its hash is not the one in %sMANIFE": {
+  "sha256": "a1b86c0f099a2e787850b701a6642217b9a4228d54ae6590477277ce9b362f9c",
   "tests": [
    "tests.test_refusals_run.Refusals.test_a_changed_fetched_file_is_not_followed_by_an_ok_for_the_fetched_files"
   ]
  },
- "gates/run:682 fail  fail(\"%s has no name (a name that is blank once stripped is none)\" % what)": {
-  "sha256": "72de6c3f7acb1fa52c800bfab2f34e7ddc8152ef5b97f2ca72b6a242f2da8735",
+ "gates/run:723 fail  fail(\"%s has no name (a name that is blank once stripped is none)\" % what)": {
+  "sha256": "836fd35dc1d60d9c3c64b406be026798b9ca1c7d970c922d5e44ce29b6accc25",
   "tests": [
    "tests.test_run.TheOneCommand.test_a_controls_entry_is_checked_in_a_plain_run"
   ]
  },
- "gates/run:691 fail  fail(\"%s: must is %r; it is 'pass' or 'fail'\" % (what, must))": {
-  "sha256": "bce8eb6d986692f315e492dcbe0b80bc1baef3fbc9d2148e15ee2633022ff48e",
+ "gates/run:732 fail  fail(\"%s: must is %r; it is 'pass' or 'fail'\" % (what, must))": {
+  "sha256": "bcec6d93d5806779a75e71b2708f371e0648163532761326d21c367c149c2069",
   "tests": [
    "tests.test_run.TheOneCommand.test_a_controls_entry_is_checked_in_a_plain_run"
   ]
  },
- "gates/run:707 fail  fail(\"%s: its kept run %s does not end with %r, the verdict a control that must %s ends wi": {
-  "sha256": "996c7acdeed30b62cd361f1918b1ca574c40c6ca7c732edc66bde76e82bf151b",
+ "gates/run:748 fail  fail(\"%s: its kept run %s does not end with %r, the verdict a control that must %s ends wi": {
+  "sha256": "0b9ea932b62d8db5d354b05b138ebb0c6f07560d07f1ac01615d5854b695b79e",
   "tests": [
    "tests.test_run.TheOneCommand.test_a_controls_entry_is_checked_in_a_plain_run"
   ]
  },
- "gates/run:751 fail  fail(\"registry: parcel %s's gate has changed (now %s); a gate changes only by a seam commi": {
-  "sha256": "2ebbaa72031ef79f438097550b016c04b7765bea9aadd096c0db7d169f0ef387",
+ "gates/run:792 fail  fail(\"registry: parcel %s's gate has changed (now %s); a gate changes only by a seam commi": {
+  "sha256": "5b2031b446f5b4e02ea3e4500aa399c9a39f79970ccec22e6b114d5a8ae97d9f",
   "tests": [
    "tests.test_refusals_run.Refusals.test_a_gate_that_changed_is_not_followed_by_an_ok_for_the_registry"
   ]
  },
- "gates/run:756 fail  fail(\"registry: parcel %s's pass lines in spec/targets.json are not the ones its gate was ": {
-  "sha256": "a7aa6154814d705d3001a8b04624f6867279119f14f06181a86317f93d52ff2f",
+ "gates/run:797 fail  fail(\"registry: parcel %s's pass lines in spec/targets.json are not the ones its gate was ": {
+  "sha256": "ed1de3c1351fe6201df9eb0f0226cbde69e816d682475a5b8f0a85b9bc85ae90",
   "tests": [
    "tests.test_refusals_run.Refusals.test_a_pass_line_changed_is_not_followed_by_an_ok_for_the_registry"
   ]
  },
- "gates/run:909 fail  fail(\"%s: no test ran, which shows nothing\" % what)": {
-  "sha256": "772e4f301c662f9e94591da027312895591f1e0f3268fec68298a7922cabc8f7",
+ "gates/run:950 fail  fail(\"%s: no test ran, which shows nothing\" % what)": {
+  "sha256": "dab23979d90be4c17d6268d167f4e0b53b15dc1c545d45e826df716410d92a61",
   "tests": [
    "tests.test_refusals_run.Refusals.test_the_lead_s_tests_whose_last_count_is_none_are_not_a_pass_though_ok_follows"
   ]
  },
- "gates/run:911 fail  fail(\"%s did not get as far as their count\" % what)": {
-  "sha256": "e07bd36ce826dfbe613f61246592394d257ae1e315195059eb7dffceb80473d3",
+ "gates/run:952 fail  fail(\"%s did not get as far as their count\" % what)": {
+  "sha256": "27800b9a1a90a8d60107b73e9f5a2e80b4a32c167d4190f06a71f84a9ea05ea7",
   "tests": [
    "tests.test_refusals_run.Refusals.test_the_lead_s_tests_that_stop_before_their_count_are_not_counted"
   ]
  },
- "gates/run:913 fail  fail(\"%s do not pass\" % what)": {
-  "sha256": "d268abfe498c888b2bb8b22eded373525c1f6594913c73e7ab1cf3c5d2a47850",
+ "gates/run:954 fail  fail(\"%s do not pass\" % what)": {
+  "sha256": "0f08215000803db17781a035cd905913cb09950fbc01213fbdc8bfe103b0355e",
   "tests": [
    "tests.test_refusals_run.Refusals.test_the_lead_s_tests_fail"
   ]
  },
- "gates/run:954 fail  fail(\"gate %s's own tests (%s) were not run: they need the image\" % (p[\"id\"], rel))": {
-  "sha256": "2c0bf7d1a3d7e412e29b41b3601fe39158971acc97646ba588c86cb57eed682e",
+ "gates/run:995 fail  fail(\"gate %s's own tests (%s) were not run: they need the image\" % (p[\"id\"], rel))": {
+  "sha256": "f79e226328b3265a18ed6d68906cbbd0766655eee932ab06b41b0793bb8142f4",
   "tests": [
    "tests.test_refusals_run.Refusals.test_a_gate_s_own_tests_that_need_the_image_are_named_as_not_run_when_the_environment_is_not_as_pinned"
   ]
@@ -419,16 +458,30 @@
    "tests.test_run.TheOneCommand.test_what_runs_under_the_one_command_cannot_write_into_its_output_through_proc"
   ]
  },
+ "main: the rules of the first listing are read under a guard, so a .gitignore that cannot be read is a FAIL line": {
+  "sha256": "82b589b92ce87b3fbf8503d5747bcf564437771a48d6e26b108637aa66b14cc1",
+  "tests": [
+   "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name",
+   "tests.test_run.TheOneCommand.test_a_gitignore_that_cannot_be_read_as_rules_stops_the_run_by_name_at_the_first_listing",
+   "tests.test_run.TheOneCommand.test_a_listing_that_fails_after_the_first_clearing_is_a_fail_line_not_a_traceback"
+  ]
+ },
+ "main: the rules of the run's first listing are kept for every later listing": {
+  "sha256": "de1fa7baaa90b2f8287d479335a99759ffa062dd617f1423bb6f4475130df219",
+  "tests": [
+   "tests.test_run.TheOneCommand.test_a_gitignore_made_unreadable_during_the_run_is_named_as_changed_and_hides_nothing"
+  ]
+ },
  "main: the tree is compared after the start's checks": {
   "sha256": "13672fdcec5868bb4eb401925b12301a45a3a26011029747e98247de6e4de518",
   "tests": [
    "tests.test_run.TheOneCommand.test_a_file_the_start_checks_children_write_is_named_after_them"
   ]
  },
- "main: the tree's list is taken under a guard, so a listing that fails is a FAIL line": {
-  "sha256": "be4c50df7f6d839b7d961e40dff969742e8eb424dac5071e9eeb9d8820649d8b",
+ "note_the_tree: the top .git's kind is noted when the tree's bytes are first taken": {
+  "sha256": "3f71fd2ac6f77e32fff153c2ecce0481dc33f25adf9bb5910da0a5c135962d50",
   "tests": [
-   "tests.test_run.TheOneCommand.test_a_listing_that_fails_after_the_first_clearing_is_a_fail_line_not_a_traceback"
+   "tests.test_run.ThePieces.test_the_top_git_is_passed_over_only_as_a_directory_or_a_file_and_never_made_during_a_run"
   ]
  },
  "ok: the message is shown": {
@@ -606,10 +659,41 @@
    "tests.test_env.InsidePython.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named"
   ]
  },
+ "read_json: a JSON file is read only as a regular file": {
+  "sha256": "df34aec99b9002566cf47aedd93ace5736de0185fdf647d882cc7ef6c3ed1625",
+  "tests": [
+   "tests.test_run.ThePieces.test_no_file_but_a_regular_one_is_ever_opened"
+  ]
+ },
+ "read_json: a key given twice in one object is refused": {
+  "sha256": "05b5a7be959208ce321c4ee42a43a263a711ec5f3f808e48f5330bf1f8c499f6",
+  "tests": [
+   "tests.test_run.ThePieces.test_a_key_given_twice_in_one_object_is_a_failure_by_name"
+  ]
+ },
+ "read_rule: a rule's name with white space or a character not printable is refused": {
+  "sha256": "198cef106f2caa4d47e55c8f192c211db5b5527dfe3cce103b899ea42b72e177",
+  "tests": [
+   "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name",
+   "tests.test_run.ThePieces.test_every_listing_is_the_walk_and_hides_only_what_the_top_gitignore_says"
+  ]
+ },
  "registry_faults: a kept run not under its gate is a fault (CENTRAL: 'its kept run (%s) is not a file inside the tree')": {
   "sha256": "aabfff415ba255a823cded57cbf74ace7aa296e5b31373c385f998dcd3eb616c",
   "tests": [
    "tests.test_run.TheOneCommand.test_a_controls_entry_is_checked_in_a_plain_run"
+  ]
+ },
+ "remove_quietly: a name made a directory since the look is removed as one": {
+  "sha256": "7803cec917efddd842f8d0e4061b6ac915a74ab57b234925b98d2bfe6422115d",
+  "tests": [
+   "tests.test_run.ThePieces.test_a_name_that_changes_kind_between_the_clearings_look_and_its_remove_is_removed_as_what_it_is_now"
+  ]
+ },
+ "remove_quietly: a name made a file since the look is removed as one": {
+  "sha256": "b8b42c41b19cc52adc17da8b2398b369d4407e443390b447d32c676f7ab94b5c",
+  "tests": [
+   "tests.test_run.ThePieces.test_a_name_that_changes_kind_between_the_clearings_look_and_its_remove_is_removed_as_what_it_is_now"
   ]
  },
  "run: a deck or start-up file changed during the run is named": {
@@ -827,6 +911,24 @@
    "tests.test_refusals_profile.Keywords.test_a_number_above_the_maximum"
   ]
  },
+ "start: a refused start ends there, with exit code 2": {
+  "sha256": "6ba1da110210979df8e6a8c853072b32f264821710972b43fc108ce33a9f9b6e",
+  "tests": [
+   "tests.test_run.TheOneCommand.test_the_command_refuses_a_start_from_which_a_planted_module_could_be_imported"
+  ]
+ },
+ "start: a start with a compiled-file prefix is refused": {
+  "sha256": "ef7b428f2165ebfc4153fe9b58e75cd1a9eb22394756492a08ad85f69f0df8ce",
+  "tests": [
+   "tests.test_run.TheOneCommand.test_the_command_refuses_a_start_from_which_a_planted_module_could_be_imported"
+  ]
+ },
+ "start: a start without -I is refused": {
+  "sha256": "fcf7de86066054f1580530d46c9c51fadb84cfa6f50bdf1091ee2f041207c961",
+  "tests": [
+   "tests.test_run.TheOneCommand.test_the_command_refuses_a_start_from_which_a_planted_module_could_be_imported"
+  ]
+ },
  "strays: a FIFO is named as one": {
   "sha256": "d072050ed5fc59f0cd590a812aac4e7c284dae6a1beb30f7cd6d7648ff33c0d3",
   "tests": [
@@ -924,6 +1026,13 @@
   "sha256": "0d1aca1efe3d3a864811ba87923a9ce10affbcb20e2c2a9c7320babc02057f0d",
   "tests": [
    "tests.test_env.InsideCheck.test_a_tool_is_started_by_the_absolute_path_found"
+  ]
+ },
+ "tree_files: every listing of a run uses the rules of its first listing": {
+  "sha256": "9f69e70c84b6d2357342a50428585677edbd7a79c33efe7fa62af59f5ea8902e",
+  "tests": [
+   "tests.test_run.TheOneCommand.test_a_gitignore_made_unreadable_during_the_run_is_named_as_changed_and_hides_nothing",
+   "tests.test_run.ThePieces.test_every_listing_of_a_run_uses_the_rules_of_its_first_listing"
   ]
  },
  "walked_files: only the top's own .git directory is passed over": {
