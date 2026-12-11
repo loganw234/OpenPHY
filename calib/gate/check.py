@@ -1581,6 +1581,7 @@ def main(argv):
     and the verdict NOT PASSED, never on Python's traceback, whose last line could be any text."""
     if SELF_CHECK:
         catch_ending_signals()      # the gate's own process only (a test that imports check is not ended so)
+        become_subreaper()          # the same (GX10, B.2): a test's process has children of its own that are no flow's
     try:
         if LOAD_FAILS:
             for why in LOAD_FAILS:
@@ -1765,7 +1766,7 @@ def run(argv):
         print("GATE X: NOT PASSED")
         return 1
     print("        the gate's own process is %s to the parcel's processes (/proc/<gate>; what is above the gate is the caller's to close)" % ("closed" if closed else "NOT closed (not Linux: a host run, not the gate)"))
-    reaper = become_subreaper()
+    reaper = bool(SUBREAPER)          # made in main, in the gate's own process only (not in a test that imports check)
     print("        the gate's own process is %s" % ("the reaper of what its flows leave: a process that leaves the session is still found below it" if reaper else
                                                     "NOT the reaper of what its flows leave (not Linux, or prctl refused): a process that leaves the session and whose parent ends is not found"))
     placed = path_faults() + find_programs()     # before any process of the parcel's, and before any program is started
