@@ -49,7 +49,7 @@ tests hold both (`NotRunAtN1`).
 
 **The time limits are limits of the gate** (the lead's decisions of 2026-12-10, GD7 and brief-GD8 H5; `authority.json`
 `gate_choices.time_limits_s`, which `main` reads, `LIMITS`, with the gate's other settings before the first run; round 9:
-a limit that is absent or not a whole number of seconds of 1 or more stops the gate at `C2` by name, "Settings"). Each simulation, of the source or of the netlist, has 900 s; each compile by iverilog (L1's and the
+a limit that is absent or not a whole number of seconds from 1 to `most_s` stops the gate at `C2` by name, "Settings"). Each simulation, of the source or of the netlist, has 900 s; each compile by iverilog (L1's and the
 testbenches', of the source or of the netlist) 300 s; each run of Yosys (L2's, which writes L3's netlist) 900 s. A compile
 or a run of Yosys that does not finish fails its check's line and names the limit and where it is held. One that does not finish fails its check (a netlist's, L3)
 with "did not finish in 900 s: an endless loop in the parcel's logic, or a netlist too slow to simulate (README, L3)",
@@ -159,18 +159,28 @@ table` in stub mode. T6 and T10. None of them fails the gate.
   known until N1 passes.
 - **A process that leaves its group escapes the gate's kill.** Every tool the gate starts runs in a session, and so a
   process group, of its own (`check.tool_run`, round 9); at its limit, and when it ends, the whole group is killed and
-  waited for, and on every way out of the gate (a verdict, a refusal, a crash, SIGTERM, SIGINT or SIGHUP) every group
-  still live is killed. A process that made a session or group of its own would not be killed with it. Measured in the
+  waited for, and on every way out of the gate (a verdict, a refusal, a crash, or a signal the gate catches: "The rule
+  (a)(b)(c)", (d)) every group still live is killed. A process that made a session or group of its own would not be
+  killed with it. Measured in the
   image (GD9, 2026-12-10): iverilog on a source that hangs it runs `sh -c ivlpp | ivl` and `ivl`, both in its group;
   Yosys and vvp on a hanging source run as one process; after the group's kill none of them was left. Read with
   `objdump -T`: iverilog imports `system`, yosys-abc `fork`, `execvp`, `popen` and `system`, vvp none of these, and none
   of the four imports `setsid`, `setpgid`, `setpgrp` or `daemon` (yosys is not read so: `objdump` refused it). A gate
   killed outright (SIGKILL, which no process can catch) kills nothing: a tool running then runs on in its own group
-  until it ends or its group is killed by whoever killed the gate, which must then kill the groups as well. The gate's
+  until it ends or its group is killed by whoever killed the gate, which must then kill the groups as well. **The same
+  holds for SIGSEGV, SIGBUS, SIGILL and SIGFPE**, which the gate does not catch (round 10: a fault of its own process
+  raises them, and a handler that returned would meet the fault again without end): sent to the gate, each ends it at
+  once and leaves a running tool's group running. SIGPIPE and SIGXFSZ do not end the gate (Python ignores them from its
+  start). **A group that has not ended 10 s after its kill is left**: `end_group` waits at most 10 s for the group's
+  processes to go (a process in an uninterruptible wait, state D, can outlast SIGKILL), then goes on without a word, and
+  such a process runs on after the gate. **Off Linux there is no wait**: the wait reads `/proc`, so on another POSIX
+  system the group is killed and not waited for, and on a system without process groups (not POSIX) only the tool's own
+  process is killed, at its limit, and nothing is killed when it ends or on the way out. The gate's
   `close_process()` changes nothing here: `PR_SET_DUMPABLE` governs `/proc/<gate>` and a debugger's attach, not the
   gate's right to signal the processes it started (the same user), and a child's own setting is reset when it starts its
   program.
-- **The whole run has no limit of its own.** Each step has its limit (section 1); counted, not run, a source that takes
+- **The whole run has no limit of its own.** Each step has its limit (section 1; round 10: the version checks too,
+  `iverilog -V`, `yosys -V` and `yosys-config --datdir`, each under `compile_s`, 300 s); counted, not run, a source that takes
   every step to its limit holds the gate for at most 5 compiles of L1 and 2 x 42 of the testbenches (the 42 simulations
   of a run on the source, each needing at most one compile, and as many on the netlist) at 300 s, 17 runs of Yosys (L2's
   configurations) and 2 x 42 simulations at 900 s: 89 x 300 s + 101 x 900 s = 117,600 s, about 33 hours. The cheapest hang is shorter: a
@@ -191,8 +201,27 @@ table` in stub mode. T6 and T10. None of them fails the gate.
   name (rules 5 and 6), an attribute or a hot comment (rules 7 and 8), and N1 refuses each. Not covered: a way to a file
   that a tool itself opens on a name the parcel gives (iverilog's `-o` and Yosys's commands are the gate's own), a fault
   of a tool, and anything the rules above do not name. What a tool says about the parcel's files reaches the output only
-  inside a FAIL line, escaped and cut ("The rule (a)(b)(c)", (b)); measured in round 9 with a name of 1243 characters
+  inside a FAIL line, escaped and cut ("The rule (a)(b)(c)", (b)); measured in round 9 with a name of 1241 characters
   (below, History: round 9).
+- **What the gate runs as its own code** (round 10, brief-GD10 G). The gate's process loads Python's own modules from
+  the image's Python directories, and its own two, `rtl/gate/gatelib.py` and `rtl/gate/table8b10b.py`, from their files
+  by path (`check.own_module`, compiled from the source, no cached bytecode read); it adds nothing to `sys.path`, so no
+  place in the tree is searched for a module. Run as a program it first looks at `sys.path`: a place inside the tree or a
+  relative one (Python without `-I` puts `rtl/gate/` there) stops it with one line, `FAIL   G3        the import path
+  holds ...`, and no verdict (exit 2), before it imports anything Python has not already loaded. The gate starts no
+  Python process. The files of `rtl/gate/` the gate loads, `check.py`, `gatelib.py`, `table8b10b.py`, and those it reads
+  (`authority.json`, `tb/`, `vectors/`, `stubs/`), are the gate's: a parcel's merge request may not change or add a file
+  under `rtl/gate/`, and the registry's hash of the gate is what holds that. **Not covered:** what Python loads before
+  the gate's first line: started without `-I`, Python reads `sitecustomize` and `usercustomize` from its path at its own
+  start; `python3 -I -B` (the README's command, and `gates/run`'s) does not. The image's Python directories are not
+  writable by the user the gate runs as (measured, round 10). The tests and the measurement scripts of `tests/` put
+  `rtl/gate/` on their path: they are run on the gate's own tree, not on a parcel's. **Not the gate's to close**
+  (round 10, measured): `/foss/tools/bin/yosys` is a bash script that starts `$TOOLS/yosys/bin/yosys` (`$TOOLS` from the
+  image's environment), and `yosys-config` starts `bash` through `/usr/bin/env`, so by PATH, whose first directory,
+  `/headless/.local/bin`, does not exist and could be made by the user the gate runs as (`/headless` is writable). The
+  gate starts `yosys-config` once, before any tool is given a file of the parcel's, and the parcel's processes can
+  open no file (rules 2 to 8), so within one run of the gate nothing of the parcel's is there first; a container in
+  which something else ran before the gate is the runner's to answer for.
 - **Before synced first rises, P2 takes any value** on the monitor's line: `gatelib.judge_synced_stays` starts at the
   first 1. An x or z there fails L3 instead (an unknown on any printed line, in either run: `gatelib.compare_runs`), where
   L3 runs: not where N1 refuses the sources or L2 fails the configuration. A cycle given twice or out of order is refused
@@ -200,8 +229,11 @@ table` in stub mode. T6 and T10. None of them fails the gate.
 - **Rule 11 compares names exactly**, as Verilog does: `Tb_comb` is another name and compiles beside `tb_comb` without a
   clash. A parcel's two modules of one name are L0's failure; a name of `simcells.v`'s cells begins with `$` and cannot
   be written (rule 2). No other clash of names was found.
-- **The breaks are the harness's own.** The tests are held against the breaks of `tests/mutate.py` (179); a fault that no
-  break is like may pass the tests. The verifiers' breaks are added as they are found (round 9: eight of WD8's).
+- **The breaks are the harness's own.** The tests are held against the breaks of `tests/mutate.py` (219); a fault that no
+  break is like may pass the tests. The verifiers' breaks are added as they are found (round 9: 14 named for WD8's
+  findings, 11 for 10 of its W-numbers, 2 for its H10 and 1 for its L16; round 10: the nine of WD9's that no test
+  caught, o1, o2, o4, s1, s2, s3, q1, q3 and j2). A break is caught only by a test's own assertion: one that only makes a
+  test error, time out or vanish is counted apart (round 10, "The tests of the gate").
 - **Eight scenarios.** P runs the error-free run and the seven of P3 (the table under "Checks"); other patterns of errors
   are not tried.
 - A stale state that only Icarus holds and that no printed output shows (above), and the rest of "What this gate does
@@ -334,9 +366,12 @@ comments and the compiler's can matter. The rules, each a failure by name with t
    `'hFFFF_FFFF` as all ones in a 64-bit assignment, and builds `(sum33 > 'hFFFF_FFFF)` as the constant 0 (the verifier
    WD7's a10; `stubs/fail_saturate_unsized/`). Leading zeros do not count (`'h0_0000_0001` is 1 in both tools: the
    verifier WD4's honest08); for a literal of x, z or ? digits its digits' bits count: a binary digit one bit, an octal
-   three, a hex four, a decimal none (`Round9.test_rule_10_counts_unknown_digits_in_every_base`, each base at 31 bits or
-   under and over). The edge, 31 bits, is `authority.json` `gate_choices.rule_10.max_bits`, with its reason (round 9;
-   absent or not a whole number of 1 or more, the gate stops at `C2`). The FAIL line names the literal and
+   three, a hex four, a decimal none (`Round9.test_rule_10_counts_unknown_digits_in_every_base`: binary at 31 and 32
+   bits; octal at 30 and 33 and hex at 28 and 32, the digit counts nearest the edge on each side, since three and four
+   do not divide 31; a decimal x; with x, z and ?, signed and not; `Round10.test_c10_rule_10_upper_case_letters_and_the_exact_edge`:
+   upper-case base letters and X and Z digits, and known digits exactly at the edge in octal, hex, binary and decimal:
+   2^31-1, 31 bits, taken; 2^31, 32 bits, refused). The edge, 31 bits, is `authority.json` `gate_choices.rule_10.max_bits`, with its reason (round 9;
+   absent or not a whole number from 1 to `most_bits`, 31, the gate stops at `C2`). The FAIL line names the literal and
    says to give it a size. Icarus at plain `-g2001` keeps every bit of a wide one (1340 hex digits are 5360 bits); at the
    gate's flags it is cut to 32 (`Literals.test_icarus_keeps_a_wide_unsized_literal_only_without_the_strict_flag`).
    Rule 10 does not look at sized literals: a difference the tools make on one is left to L3, which sees it only where it
@@ -344,16 +379,25 @@ comments and the compiler's can matter. The rules, each a failure by name with t
 11. No module named as one of the gate's own: `tb_comb`, `tb_chain`, `tb_align`, `tb_prbs`, `mon_chain`, `mon_prbs`
    (round 8, the verifier WD7). A parcel's module of such a name would be compiled beside the gate's of the same name.
    Every module declaration of every file is read, a second in a file too (`Round9.test_w9_rule_11_reads_every_module_of_a_file`).
-12. No real literal (round 9, the verifier WD8's finding 8). **N1's rule 12 refuses every real literal** as the
-   scan reads one (`check.real_literals`, the `real` part of `LITERAL`), in the text with its comments taken out:
+12. No real (round 9, the verifier WD8's finding 8; round 10, WD9's finding 4). **N1's rule 12 refuses every real literal
+   and every declaration of a real**: a literal as the scan reads one (`check.real_literals`, the `real` part of
+   `LITERAL`), and the words `real`, `realtime` and `shortreal` (`check.real_declarations`: `localparam real P = 3`,
+   `parameter real`, `real v;`, `realtime t;`, `shortreal s;`), each in the text with its comments taken out. A name
+   that holds the word (`real_x`) is not one. No right parcel needs a real (the lead's ruling of round 10). The verifier
+   WD9 measured declared reals in the image: Yosys stops on `x > P` and `x + P` with `P` a real parameter, gives a
+   syntax error on a `real` variable, and on `assign a48 = P` with `P` 2147483648 Icarus and the netlist differ.
+   The literals:
 
    | Taken for a real | Not taken for one |
    |---|---|
    | digits, a point and digits: `1.5`, `0.5`, `1.0`, `2147483648.0` | a based literal whose digits hold `e`: `'h1e3`, `12'h1E3` |
    | the same with an exponent: `3.7E-1`, `1.5e+1`, `1.0e2` | digits in a name: `a1e3` |
    | digits and an exponent, no point: `1e3`, `1E3`, `2e-3`, `1e10` | a number in a comment: `// version 1.5` |
-   | underscores after the first digit: `1_0.5` | `` `timescale 1ns/1ps `` (no point, no exponent) |
+   | underscores after the first digit: `1_0.5`, `1.0_5`, `1_0e3` | `` `timescale 1ns/1ps `` (no point, no exponent) |
    | in a parameter, an expression or a delay (`#1.5`) | `1.` or `.5` (not Verilog-2001 reals; a dot outside a number is rule 6's) |
+   | in a range, `[1.5:0]`, and before a unit, `#1.5ns`: taken for reals too | |
+
+   Every row is held by `Round10.test_c10_rule_12_every_row_of_the_readme_table`, each form by name.
 
    Measured in the image (GD9, `tests/real_forms.py`, kept as `controls/real_forms.txt`; first run 2026-12-10 18:46,
    aibox at a load of 12.6 to 13.7 on 12 processors) on 14 forms (`0.5`, `1.5`, `2.5`, `1.0`, `3.7E-1`, `1e3`, `1.0e2`, `1_0.5`, `1.5e+1`, `2147483647.0`,
@@ -774,13 +818,13 @@ The commands are in `gates/parcels.json` (the proposed entry is in the lead's re
 Both run in the image (a few tests ask Icarus how it reads a construct, one is Linux only; elsewhere they are skipped):
 
 ```
-python -I env/run -- python3 -I -B -m unittest discover -s rtl/gate/tests -t . -q     # 270 tests, seconds
-python -I env/run -- python3 -I -B rtl/gate/tests/harness_tests.py                   # 6 tests of mutate.py itself
-python -I env/run -- python3 -I -B rtl/gate/tests/mutate.py                          # 179 breaks
+python -I env/run -- python3 -I -B -m unittest discover -s rtl/gate/tests -t . -q     # 290 tests, seconds
+python -I env/run -- python3 -I -B rtl/gate/tests/harness_tests.py                   # 10 tests of mutate.py itself
+python -I env/run -- python3 -I -B rtl/gate/tests/mutate.py                          # 219 breaks
 ```
 
-**How the count is made** (round 8, brief-GD8 H8): `Ran N tests` of `unittest` counts test methods (270 at this commit);
-`tests/outcomes.py`, which the break run reads, counts each test and each subTest by its id (1162 at this commit). No
+**How the count is made** (round 8, brief-GD8 H8): `Ran N tests` of `unittest` counts test methods (290 at this commit);
+`tests/outcomes.py`, which the break run reads, counts each test and each subTest by its id (1421 at this commit). No
 test makes a subTest per file present, or names one by a process id (round 9: a first break run named one so, and
 the id moved in every run) (`test_files_are_lf` holds every file in one assertion), and no test leaves a
 file in the tree or in the temporary folder (`Hygiene`), so neither count moves with stray files.
@@ -800,25 +844,42 @@ the next (the verifier found one that did, 2026-12-10).
 into a tree of its own and runs the copy's own tests there (`tests/outcomes.py`, which prints the outcome of every test
 and subTest). It runs the unchanged copy first and stops with `BASELINE NOT CLEAN` unless every test passes on it. Then it
 breaks the copy one way at a time (a comparison made one-sided, a line widened, a check skipped; the verifier WD's
-breaks; and one for each mend and rule of rounds 4 to 7, L3's
+breaks; and one for each mend and rule of rounds 4 to 10, L3's
 included): a break is caught only when its tests run to the end and a test that
-passed on the unchanged copy does not pass on the broken one, and the line names the tests. Not caught: a break whose
-text does not apply (`NOT APPLIED`); one whose tests run past the time limit (`TIMEOUT`: five times the unchanged run's
-time, measured in the run, and at least 30 s; the run's process group is killed); one whose tests stop without printing
-their outcomes (`CRASHED`). `tests/harness_tests.py` holds the harness to this on small trees of its own: a break caught
-(last line `1 of 1 breaks caught`, exit 0), a break that hangs (`TIMEOUT`, `0 of 1 breaks caught`, exit 1), a break that
-kills the run (`CRASHED`, `0 of 1`, exit 1), text not found (`NOT APPLIED`, `0 of 1`, exit 1), a baseline with a failing
+passed on the unchanged copy fails on the broken one by its own assertion (round 10, brief-GD10 E.2: `outcomes.py`
+marks a test "fail" only for a failed assertion, its own or a subTest's, and "error" for any other exception), and the
+line names the tests. Counted apart, not caught: a break whose tests only error or whose ids vanish (`ERROR ONLY`); one
+whose tests run past the time limit (`TIMEOUT`: five times the unchanged run's time, measured in the run, and at least
+30 s; the run's process group is killed); one whose tests stop without printing their outcomes (`CRASHED`). Missed: a
+break that changes no outcome (`NOT CAUGHT`) and one whose text does not apply (`NOT APPLIED`). The last line is `N of M
+breaks caught by an assertion; K only by an error, a timeout, a crash or a vanished id; J missed`.
+`tests/harness_tests.py` holds the harness to this on small trees of its own: a break caught (`1 of 1 ... by an
+assertion; 0 only ...; 0 missed`, exit 0), a break that only errors and one whose test vanishes (`ERROR ONLY`, `0 of 1
+...; 1 only ...`, exit 1), a break that hangs (`TIMEOUT`, likewise), a break that kills the run (`CRASHED`, likewise),
+a break that changes nothing (`NOT CAUGHT`, `...; 1 missed`, exit 1), text not found (`NOT APPLIED`, likewise), how
+`outcomes.py` marks a test whose subTests errored or failed, a baseline with a failing
 test (`BASELINE NOT CLEAN: 1 tests do not pass on the unchanged copy: t.one`, exit 2) and one that does not run to the end
 (`BASELINE NOT CLEAN: the tests did not run to the end on the unchanged copy`, exit 2). It is not named `test_*.py`, so
 the gate's tests do not run it inside every break.
 
-The break run's whole output is kept in `controls/break_run.txt`, written by the run itself
+The break run's whole output is kept in `controls/break_run.txt`, written by the run itself. **It is round 9's run**
+(179 breaks, before round 10's harness counted assertions apart); round 10's whole run (219 breaks; at round 10's pace,
+50 breaks in 29 minutes, about two hours) is the lead's: `python -I env/run -- python3 -I -B rtl/gate/tests/mutate.py --jobs 1 --keep
+rtl/gate/controls/break_run.txt`. Round 9's run, as it was kept
 (`python -I env/run -- python3 -I -B rtl/gate/tests/mutate.py --jobs 1 --keep rtl/gate/controls/break_run.txt`, in the
-image on aibox, on the tree of this commit but for that file and three passages of this README written as the run
+image on aibox, on round 9's tree (d2c7000) but for that file and three passages of this README written as the run
 started or after it (the counts of tests above, this paragraph and "History: round 9"); the run rewrote the file when it ended; env/run sent it
 back). Its first and last lines: `baseline: 1162 tests and subtests pass on the unchanged copy, 0 fail, 0 skipped` and
 `179 of 179 breaks caught` (round 9, 20:23 to 21:34, 2026-12-10, one break at a time, aibox at a load of 11.8 to 13.4
 on its 12 processors: 70 minutes).
+Round 10 ran only the breaks it adds or touches, 50, one at a time (`--breaks`, in the image on aibox, 2026-12-11
+07:08:05 to 07:37:07 UTC, a one-minute load of 9.32 to 11.86): baseline 1421; 46 caught by an assertion, 4 not: round
+9's break that starts a tool in no group of its own ran past its limit (`TIMEOUT`, the tests' run stood still in
+`SourceScan`'s pasted-column test, for a cause not found), the two that leave SIGUSR1 uncaught ended the
+tests' own process (`CRASHED`), and `most_s` of 10^20 stopped the tests' module at its import (`ERROR ONLY`). The
+tests were mended (a stand-in handler for SIGUSR1; the limits filled as written when the gate refuses them) and those
+four run again (07:41:54 to 07:47:37 UTC, load 10.96 to 11.74): three caught by an assertion, the first `TIMEOUT`
+again. It is counted so here, not as a catch.
 
 ## Notes added after the lead's review
 
@@ -831,7 +892,8 @@ on its 12 processors: 70 minutes).
   `comma_lock_words` 4, `prbs_sync_words` 8, `max_run_length` 5, `max_running_sum` 3, set by the lead from this gate's
   proposal). One function, `pass_line`, reads each of the six, and the check's line names it. `check_pass_lines` checks all
   six before anything runs: a line that is not there, or not a whole number (a boolean is not), stops the gate by name
-  (`P0`). Round 8 (brief-GD8 H6) reads `pass_lines.D` whole: a key the gate does not know, a line outside its range
+  (`P0`); round 10: `spec/targets.json` or its `pass_lines` that is not an object stops it by name too (`P0`, not a crash
+  line). Round 8 (brief-GD8 H6) reads `pass_lines.D` whole: a key the gate does not know, a line outside its range
   (`authority.json gate_choices.pass_line_ranges`, each with its reason; the ranges are the gate-writer's choice of round 8,
   assumed, the lead's and the owner's to overrule, `decided` there since round 9: `codes` 1 to 1024, `disparities` 1 to 2,
   `max_run_length` and `max_running_sum` 1 to 20, `comma_lock_words` 1 to 32, `prbs_sync_words` 1 to 15), no `rests_on`,
@@ -873,6 +935,9 @@ on its 12 processors: 70 minutes).
 - **(b) Escape at the one place that prints.** Every line goes through `emit`, which writes every character that is not
   printable as an escape (`str.isprintable`), the verdict and the summary included, and cuts a line at 700 characters. A
   message that stops the gate (`stop`, the argument parser's errors) goes to standard error through the same escape.
+  One line is written before `emit` exists: `G3` (round 10, section 4, "What the gate runs as its own code"), whose one
+  variable part, a directory of the import path, is written by `ascii()` (no character that is not printable ASCII) and
+  cut at 300 characters.
   A crash is caught and printed as a `G0` failure. Text of the parcel's (file names, module names, a tool's message about
   its files) is cut to 200 characters; captured output of the compiler is shown by `shown`: split only at line feeds, the
   first three lines, each escaped, a `>` in front of each. No simulation's output is printed.
@@ -887,30 +952,74 @@ on its 12 processors: 70 minutes).
 - **(d) Nothing the gate starts outlives it** (round 9, the verifier WD8's finding 2: at a compile's limit iverilog's
   `ivl` ran on after the gate had ended). Every process the gate starts, the version checks included, is started by
   `check.tool_run` in a session of its own; the gate records its id; at the limit, and when the tool ends, the gate
-  kills the whole group and waits until none of it runs; `run` ends every group still live on its way out, and on
-  SIGTERM, SIGINT and SIGHUP, after which the gate ends with 128 and the signal's number. What escapes is stated in
-  section 4 of "What the gate rests on". Tests: `Round9.test_a_hung_tool_leaves_no_process_of_its_group` (iverilog and
+  kills the whole group and waits until none of it runs (at most 10 s: section 4); `run` ends every group still live on
+  its way out. Round 10 (the verifier WD9's finding 1):
+  - **The signals it catches** (`check.CAUGHT`): every signal whose default ends a process and that a process can
+    catch, but SIGSEGV, SIGBUS, SIGILL and SIGFPE (section 4): SIGHUP, SIGINT, SIGQUIT, SIGTRAP, SIGABRT, SIGUSR1,
+    SIGUSR2, SIGALRM, SIGTERM, SIGSTKFLT, SIGXCPU, SIGVTALRM, SIGPROF, SIGIO, SIGPWR, SIGSYS and the real-time signals,
+    whatever they were when the gate started. In the image under `env/run` every process starts with SIGINT and
+    SIGQUIT ignored (measured, round 10: `SigIgn` of `/proc/self/status` holds 2 and 3, for a child of Python, of
+    `sh -c` and of a job `sh` puts in the background alike), set by whatever starts the container's command; round 9's
+    gate caught SIGINT itself but not SIGQUIT, so SIGQUIT stayed ignored and did not end it (WD9: not within 40 s).
+  - **The race.** The caught signals are held off (`pthread_sigmask`) from before the tool's fork until its group is
+    recorded in `_LIVE`; a signal that lands between the two is taken as soon as they are let through, when the group
+    can be found and ended. The tool itself starts with them let through and at their defaults (`_tool_signals`, run in
+    the tool's process before its program; `Round10.test_a10_a_tool_starts_with_no_caught_signal_held_off` reads the
+    tool's own `SigBlk`). Measured (round 10, `tests/signal_race.py`): see "History: round 10".
+  - **A signal before the gate catches it.** From Python's start until `run` sets its handlers (the gate's imports
+    and reading its own two modules), a signal has the disposition the gate started with: one at its default ends the
+    gate then, when no tool has started; one ignored at the start (SIGINT and SIGQUIT in the image) is lost, and the
+    gate goes on to its verdict.
+  - **One signal is taken.** A second, while the first is handled, or one after the gate's work is done, does nothing;
+    so the gate ends with 128 and the number of the signal it took (of two sent together, one of the two; `check.cli`
+    holds them off after the verdict, so none can end it by another code as Python shuts down).
+  - **The last lines** after a caught signal are `FAIL   G2        the gate was sent <signal>: it ended every tool it
+    had started and stops` and `GATE D: NOT PASSED`. (Round 9's gate printed no verdict then: its last line was a report
+    line, which `gates/run` reads as "reached no verdict", a FAIL of D.) A line the signal cut short may stand before
+    them.
+  Tests, each held by a break of its own that it fails by its own assertion: `Round9.test_a_hung_tool_leaves_no_process_of_its_group` (iverilog and
   Yosys on a source that hangs them, the limits made 1 s as the other tests make them; each group's id recorded by the
   test as each process starts; after the gate's call no process of that group is in `/proc`),
   `test_what_a_tool_leaves_in_its_group_is_ended_when_it_ends`, `test_a_signal_ends_every_live_group`,
-  `test_run_ends_the_groups_on_every_way_out`; each taken out by a break. No control holds it: at the gate's own limits
-  a source that hangs the compiler holds the gate for hours (section 4), and the tests run the gate's own function on
-  the real tools.
-- **Settings.** `main` reads the settings the verdict rests on whole, from its one reading of `authority.json`, before
-  anything of the parcel's runs (`check.load_settings`): the three time limits (whole numbers of seconds, 1 or more),
-  rule 10's edge (`rule_10.max_bits`, a whole number, 1 or more), and the six ranges of `pass_line_ranges` (each an
-  object with `min` and `max` whole numbers, `min` not above `max`, and a `why` that is not blank). The first that is
-  absent or of the wrong kind (a string, a boolean, NaN, an infinity, a fraction, a value below its least) stops the
-  gate with one line, `FAIL   C2        authority.json gate_choices.<the setting> ..., so the gate cannot judge: it
-  stops`, and `GATE D: NOT PASSED`; no traceback, and no "did not finish in -1 s". Tests:
-  `Round9.test_a_bad_setting_is_refused_by_name`, `test_c2_stops_the_gate_on_a_bad_setting`, and
-  `test_the_settings_are_held_to_the_figures_their_reasons_give`, which holds each limit, each range's bounds and
-  rule 10's edge to the figure its own reason gives, so a figure changed without its reason fails by that test's own
-  assertion. Not held so: the stimulus choices (`seed`, `stream_symbols`, `prbs`, `alignment` and the rest), whose
-  reasons give no figure to hold them to; they are read as before.
-- **The version checks have no limit.** `iverilog -V`, `yosys -V` and `yosys-config --datdir` read nothing of the
-  parcel's and run with no time limit (each in its own group, like every tool); the image's tools hanging there would
-  hold the gate.
+  `test_run_ends_the_groups_on_every_way_out`; `Round10.test_a10_a_signal_to_the_gate_ends_the_tool_it_started` (the
+  gate in a process of its own, a tool started and recorded by `tool_run` itself, eight signals one at a time, SIGQUIT
+  with SIGINT and SIGQUIT ignored at the start, and SIGTERM then SIGINT 2 ms later),
+  `test_a10_a_signal_between_the_start_and_the_record_waits_for_the_record` (the signal sent between the fork and the
+  record), `test_a10_end_group_waits_until_the_group_is_gone_and_no_longer_than_10_s`,
+  `test_a10_group_running_reads_the_group_not_the_parent`, `test_a10_the_signals_the_gate_catches` and
+  `test_a10_a_second_signal_is_not_taken`. The recording of the group (WD9's o4), the wait (o1), its bound and the field
+  read (o2) are each taken out by a break. No control holds it: at the gate's own limits a source that hangs the compiler
+  holds the gate for hours (section 4), and the tests run the gate's own function on the real tools.
+- **Settings.** `main` reads the settings the verdict rests on from its one reading of `authority.json`, before
+  anything of the parcel's runs (`check.load_settings`; the file is not read again, whatever is wrong in it). What is
+  read, exactly (round 10):
+  - `gate_choices`, an object;
+  - `time_limits_s`, an object holding only `simulation_s`, `compile_s`, `yosys_s`, `most_s`, `most_why`, `standing`,
+    `decided` and `why`; `why` a text that is not blank; `most_s` a whole number from 1 to 2,147,483 (the most seconds
+    Python's wait can be given: `check.WAIT_MOST_S`; one more raised OverflowError in the image); each of the three
+    limits a whole number from 1 to `most_s` (86,400 now, with its reason in `most_why`);
+  - `rule_10`, an object holding only `max_bits`, `most_bits`, `most_why`, `standing`, `decided` and `why`; `why` not
+    blank; `most_bits` a whole number from 1 to 2^63-1; `max_bits` a whole number from 1 to `most_bits` (31 now);
+  - `pass_line_ranges`, an object holding only the six lines, `standing`, `decided` and `about`; each line an object
+    holding only `min`, `max` and `why`, `min` and `max` whole numbers from -2^63 to 2^63-1 (the ends of a 64-bit
+    whole number), `min` not above `max` (`min` equal to `max` is taken: the line must then be that value), `why` not
+    blank.
+  A whole number is a JSON integer: not a boolean, a fraction, NaN or an infinity; each bound named is taken, one past
+  it refused. Not read: the texts of `standing`, `decided`, `about` and `most_why` (their presence is allowed, not
+  required), and every other block of `gate_choices`. The first fault stops the gate with one line, `FAIL   C2
+  authority.json gate_choices.<the setting> ..., so the gate cannot judge: it stops` (or `authority.json has no object
+  gate_choices`), and `GATE D: NOT PASSED`; no traceback. Tests: `Round9.test_a_bad_setting_is_refused_by_name`,
+  `test_c2_stops_the_gate_on_a_bad_setting`, `test_the_settings_are_held_to_the_figures_their_reasons_give`, which holds
+  each limit, each range's bounds, rule 10's edge and the two upper ends to the figure its own reason gives;
+  `Round10.test_d10_each_setting_at_its_ends` (every setting at its least and its greatest, taken, and one past each,
+  refused), `test_d10_keys_blocks_and_reasons_refused_by_name`, `test_d10_authority_json_is_read_once` and
+  `test_d10_the_greatest_limit_python_can_wait`. Not held to a figure: the stimulus choices (`seed`, `stream_symbols`,
+  `prbs`, `alignment` and the rest), whose reasons give none; they are read as before.
+- **The version checks have a limit** (round 10): `iverilog -V`, `yosys -V` and `yosys-config --datdir` read nothing
+  of the parcel's and run under `compile_s` (300 s; measured at most 0.013 s, 0.017 s and 0.005 s); one that does not
+  finish fails V1, or L3 for want of cell models, by name. The four programs are found once, before any tool is given a
+  file of the parcel's, as real absolute paths (`iverilog`, `vvp`, `yosys`, `yosys-config`, by `shutil.which` and
+  `os.path.realpath`); PATH is not read for them again (`Round10.test_b10_every_tool_has_a_limit_and_the_programs_are_found_once`).
 
 Tests: `TheRule` in `tests/test_gate.py` (a text with a line feed, a carriage return, a form feed, a vertical tab, U+2028
 and U+0085 followed by a forged PASS line and the gate's own verdict, through `say`, `emit`, `source_scan` with such a file
@@ -1111,3 +1220,45 @@ follows. What changed:
   as the README said; 1162 now.
 - **Kept runs**: no line the gate prints for a control changed. `pass_stub` and `fail_saturate_unsized` were run again
   on this tree and are the same as their kept runs under `gates/run`'s `steady()`, 76 lines each.
+
+## History: round 10 (2026-12-10), after the verifier WD9's report
+
+The verifier WD9 read round 9 on a copy of the gate's branch (`WD9-report.md`); the lead's brief (`brief-GD10.md`, with
+its point G added at 23:14) decided what follows. What changed:
+
+- **A signal leaves nothing running** (A): the caught signals are every catchable one whose default ends a process but
+  the four a fault raises; they are held off while a tool's group is made and recorded; one signal is taken; the gate
+  then prints `FAIL   G2` and `GATE D: NOT PASSED` and ends with 128 and its number ("The rule (a)(b)(c)", (d)).
+  Measured with `tests/signal_race.py` in the image on aibox (GD10, 2026-12-11 06:43:50 to 06:54:10 UTC, a one-minute
+  load of 7.30 to 9.28 on 12 processors): 1000 trials of the gate as it is, the signal sent 0.05 to 0.6 s after its
+  start, SIGTERM, SIGINT, SIGHUP, SIGQUIT, SIGUSR1, SIGUSR2, SIGALRM and SIGRTMIN in turn, left no tool running. In 805
+  the gate caught the signal and ended with 128 and its number; in 147 the signal came before the gate caught it and
+  ended it by its default, before any tool had started; in 48 (SIGINT 26, SIGQUIT 22) it came then and was ignored, as
+  in the image they are at the start, and the gate went on until a later SIGTERM ended it (143). The same 1000 trials,
+  SIGTERM only, with the hold-off taken out (round 9's race) left a tool running in 52 (06:54:10 to 07:00:32, load
+  9.28 to 10.55).
+- **Every step has its limit** (B): the version checks run under `compile_s`; the four programs are found once, as
+  real paths, before any tool sees a file of the parcel's.
+- **Reals made by a declaration** (C): rule 12 refuses `real`, `realtime` and `shortreal`; every row of its table is a
+  test; rule 10 is tested with upper-case letters and at its exact edge in every base.
+- **The settings at both ends** (D): an upper end for the limits (`most_s`, 86,400 s, under Python's own 2,147,483 s)
+  and for rule 10's edge (`most_bits`, 31); unknown keys refused; `why` required everywhere; one reading of
+  `authority.json`; `spec/targets.json` or its `pass_lines` not an object is a `P0` line; a monitor line of another form
+  is refused by P2.
+- **The harness counts truly** (E): a break is caught only by an assertion; errors, timeouts, crashes and vanished ids
+  are counted apart; `outcomes.py` marks a test "fail" only for a failed assertion.
+  The count of ids: 1421 on this tree (`outcomes.py`, in the image, 2026-12-11 07:01 UTC), and the unit suite's 290
+  names the same, in the same order, in two runs. The verifier WD9 counted 1161 on its own copy, where this README and
+  `controls/break_run.txt` say 1162 for round 9's tree; its copy was not round 9's tree as committed, so the two counts
+  are of different trees, and no id of this tree's was found to move.
+- **What the gate runs as its own code** (G): measured in the image with modules planted where a parcel can write
+  (a probe of the gate-writer's outside the tree, its output in the ledger's entry for GD10; GD10, 2026-12-11 06:36 UTC,
+  on round 9's `check.py` beside round 10's; `Round10.test_g10_a_module_planted_by_a_parcel_is_not_loaded` holds round
+  10's side): round 9's gate, under `python3 -I -B` and as
+  `gates/run` starts it, loaded `rtl/gate/ctypes.py` (it put `rtl/gate/` first on `sys.path` before its late
+  `import ctypes`); started without `-I` it loaded `rtl/gate/json.py`, `signal.py` and `selectors.py` too. Round 10's
+  gate loads none of them in any of the three ways; it stops with `G3` without `-I`, and under `-I` when a directory
+  named as the image's relative path entry is where it starts. Its own modules are loaded by path; it starts no Python
+  process.
+- **Text** (F): the name of 1241 characters (it was written 1243 in one place); the breaks named for WD8's findings
+  counted (14); the cases of rule 10's test said.

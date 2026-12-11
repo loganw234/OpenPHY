@@ -14,10 +14,24 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, HERE)
 
-import gatelib as G  # noqa: E402
-import table8b10b as T  # noqa: E402
+
+def own_module(name):
+    """brief-GD10 G: the gate's own module, loaded from its file by path (compiled from source, no cached bytecode) and
+    put in sys.modules; nothing is added to sys.path, as check.own_module does."""
+    import types
+    path = os.path.join(HERE, name + ".py")
+    mod = types.ModuleType(name)
+    mod.__file__ = path
+    with io.open(path, "rb") as f:
+        code = compile(f.read(), path, "exec")
+    sys.modules[name] = mod
+    exec(code, mod.__dict__)
+    return mod
+
+
+T = own_module("table8b10b")
+G = own_module("gatelib")
 
 
 def read_json(path):

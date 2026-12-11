@@ -10,10 +10,12 @@ copy's own tests run there (tests/outcomes.py), so the copy is complete and noth
 First the unchanged copy: every test must pass on it, or the run stops with BASELINE NOT CLEAN as its last line (exit 2).
 Its time is measured, and each break's tests have a time limit of FACTOR times it (at least FLOOR seconds). Then each
 break: it is CAUGHT only when the tests run to the end (their OUTCOMES line) and a test (or a subTest) that passed on the
-unchanged copy does not pass on the broken one; the line names those tests. A break whose tests pass the limit is
-TIMEOUT, and one whose tests stop without their OUTCOMES line is CRASHED: neither is caught, since neither shows that a
-test noticed the break. A break whose text does not occur exactly once is NOT APPLIED and is not caught. The last line is
-`N of M breaks caught`; the exit code is 0 only when N is M.
+unchanged copy fails on the broken one by an assertion ("fail" in OUTCOMES); the line names those tests. A break whose
+tests only error, or whose ids vanish, is ERROR ONLY; one whose tests pass the limit is TIMEOUT, and one whose tests stop
+without their OUTCOMES line is CRASHED: these are counted apart and are not caught, since none shows that a test's own
+assertion noticed the break (brief-GD10 E.2). A break that changes no outcome is NOT CAUGHT; one whose text does not occur
+exactly once is NOT APPLIED; both are missed. The last line is `N of M breaks caught by an assertion; K only by an error,
+a timeout, a crash or a vanished id; J missed`; the exit code is 0 only when N is M.
 
 --keep FILE writes the whole output to FILE as well, once the run has ended (rtl/gate/controls/break_run.txt is kept so).
 --root and --breaks are for the harness's own tests (tests/harness_tests.py): another tree to copy, and breaks read from a
@@ -194,16 +196,16 @@ MUTATIONS = [
     ("GD7 L3: a latch L2 fails is still given a netlist", "check.py", '            netlists[tag] = ("l2", "latch")\n', '            netlists[tag] = ("ok", nl_path)\n'),
     # round 9 (brief-GD9): each decision's own breaks, and WD8's W1, W2, W5, W8, W9, W10, W11 and W14
     ("GD9 A: at a limit only the tool's own process is killed, not its group", 'check.py', '            os.killpg(pgid, signal.SIGKILL)\n', '            os.kill(pgid, signal.SIGKILL)\n'),
-    ('GD9 A: a tool is not started in a group of its own', 'check.py', 'start_new_session=posix)', 'start_new_session=False)'),
+    ('GD9 A: a tool is not started in a group of its own', 'check.py', 'start_new_session=posix,', 'start_new_session=False,'),
     ('GD9 A: what a tool left running in its group when it ended is not killed', 'check.py', '        raise\n    end_group(p.pid)\n', '        raise\n    _LIVE.discard(p.pid)\n'),
-    ("GD9 A: run's way out does not end the live groups", 'check.py', '    finally:\n        end_all_groups()\n', '    finally:\n        pass\n'),
-    ('GD9 A: the signals are not caught', 'check.py', '            signal.signal(getattr(signal, s), _on_signal)\n', '            pass\n'),
+    ("GD9 A: run's way out does not end the live groups", 'check.py', '        _TAKEN.append(0)\n        end_all_groups()\n\n\ndef cli', '        _TAKEN.append(0)\n\n\ndef cli'),
+    ('GD9 A: the signals are not caught', 'check.py', '        signal.signal(s, _on_signal)\n', '        pass\n'),
     ('GD9 A: a caught signal ends no group', 'check.py', '    for g in sorted(_LIVE):\n        end_group(g)\n', '    for g in []:\n        end_group(g)\n'),
     ("GD9 B.1 and WD8's W10: C2 taken out (only the limits are read, without the ranges and rule 10's edge)", 'check.py', '        limits = load_settings(auth)\n', '        limits = load_limits(choices=auth["gate_choices"])\n'),
-    ('GD9 B.1: a limit of 0 or less is accepted', 'check.py', '_whole(held, "time_limits_s", k, 1)', '_whole(held, "time_limits_s", k, -10)'),
+    ('GD9 B.1: a limit of 0 or less is accepted', 'check.py', '_whole(held, "time_limits_s", k, 1, most)', '_whole(held, "time_limits_s", k, -10, most)'),
     ('GD9 B.1: a setting of true is read as 1', 'check.py', '    if isinstance(v, bool) or not isinstance(v, int):\n', '    if not isinstance(v, int):\n'),
     ('GD9 B.1: a range whose least is above its greatest is accepted', 'check.py', '        if lo > hi:\n', '        if False:\n'),
-    ('GD9 B.1: a range with no reason is accepted', 'check.py', '        if not isinstance(r.get("why"), str) or not r["why"].strip():\n', '        if False:\n'),
+    ('GD9 B.1: a range with no reason is accepted', 'check.py', '        _why(r, "pass_line_ranges." + n)\n', '        pass\n'),
     ("GD9 B.2: rule 10's edge typed in the code", 'check.py', '    return read_json(os.path.join(HERE, "authority.json"))["gate_choices"]["rule_10"]["max_bits"]\n', '    return 31\n'),
     ("GD9 B.4 (WD8's W6): the codes range raised without its reason", 'authority.json', '"codes": {"min": 1, "max": 1024,', '"codes": {"min": 1, "max": 2048,'),
     ("GD9 B.4 (WD8's W7): the sync range raised without its reason", 'authority.json', '"prbs_sync_words": {"min": 1, "max": 15,', '"prbs_sync_words": {"min": 1, "max": 16,'),
@@ -224,6 +226,47 @@ MUTATIONS = [
     ('GD9 E.1: a module imported after the first process', 'check.py', '    tmp = tempfile.mkdtemp(prefix="gateD_")\n', '    import uuid  # noqa: F401\n    tmp = tempfile.mkdtemp(prefix="gateD_")\n'),
     ('GD9 E.1: the escape codec loaded at its first use, after the first process', 'check.py', '\n"\\t".encode("unicode_escape")\n', '\n'),
     ("GD9 F: the README's quote of fail_synced_falls true of four configurations only", 'README.md', 'first rose at cycle 1, 4, 1, 2, 1 and 1 (W=10, 20 and 40, each at PRBS7 then PRBS31)', 'first rose at cycle 1'),
+    # round 10 (brief-GD10): each point's own breaks, and WD9's nine uncaught breaks (o1, o2, o4, s1, s2, s3, q1, q3, j2)
+    ("GD10 A.1: the caught signals are not held off while a tool starts", 'check.py', '    held = signal.pthread_sigmask(signal.SIG_BLOCK, CAUGHT) if posix else None\n', '    held = signal.pthread_sigmask(signal.SIG_BLOCK, []) if posix else None\n'),
+    ("GD10 A.1: a tool starts with the caught signals held off", 'check.py', 'preexec_fn=_tool_signals if posix else None)', 'preexec_fn=None)'),
+    ("GD10 A.2: SIGQUIT is not caught", 'check.py', '    left = ("SIGKILL", "SIGSTOP", "SIGCHLD",', '    left = ("SIGKILL", "SIGSTOP", "SIGQUIT", "SIGCHLD",'),
+    ("GD10 A.2: SIGUSR1 is not caught", 'check.py', '    left = ("SIGKILL", "SIGSTOP", "SIGCHLD",', '    left = ("SIGKILL", "SIGSTOP", "SIGUSR1", "SIGCHLD",'),
+    ("GD10 A.2: the real-time signals are not caught", 'check.py', '    return sorted(int(s) for s in out)\n', '    return sorted(int(s) for s in out if int(s) < 32)\n'),
+    ("GD10 A.3: a second signal is taken while the first is handled", 'check.py', '    if _TAKEN:\n        return\n', '    if False:\n        return\n'),
+    ("GD10 A.4: no FAIL line after a caught signal", 'check.py', '        emit("FAIL   G2        the gate was sent %s: it ended every tool it had started and stops" % signal_name(e.signum))\n', ''),
+    ("GD10 A.3: a caught signal ends the gate with 1", 'check.py', '        return 128 + e.signum\n', '        return 1\n'),
+    ("GD10 A.5 (WD9's o1): end_group does not wait", 'check.py', '        while _group_running(pgid) and time.monotonic() < end:\n', '        while False:\n'),
+    ("GD10 A.5: end_group's wait has no 10 s bound", 'check.py', '        end = time.monotonic() + 10\n', '        end = time.monotonic() + 1000\n'),
+    ("GD10 A.5 (WD9's o2): the group is read from the parent's field", 'check.py', 'if len(rest) > 2 and rest[2] == str(pgid).encode("ascii")', 'if len(rest) > 2 and rest[1] == str(pgid).encode("ascii")'),
+    ("GD10 A.5 (WD9's o4): a tool's group is not recorded as live", 'check.py', '        _LIVE.add(p.pid)\n    finally:\n', '        pass\n    finally:\n'),
+    ("GD10 B: the version checks have no limit", 'check.py', 'out = tool_run([tools[n], flag], timeout=LIMITS["compile_s"])', 'out = tool_run([tools[n], flag])'),
+    ("GD10 B: yosys-config --datdir has no limit", 'check.py', 'r = tool_run([yosys_config, "--datdir"], timeout=LIMITS["compile_s"])', 'r = tool_run([yosys_config, "--datdir"])'),
+    ("GD10 G: yosys-config looked up on PATH when it is started", 'check.py', '    cells, cells_why = cell_models(found["yosys-config"])\n', '    cells, cells_why = cell_models(shutil.which("yosys-config"))\n'),
+    ("GD10 C.1: a real declared by real, realtime or shortreal is allowed", 'check.py', '        for word in real_declarations(strip_comments(text)):\n', '        for word in []:\n'),
+    ("GD10 C.1: shortreal is allowed", 'check.py', '(real|realtime|shortreal)', '(real|realtime)'),
+    ("GD10 C.2 (WD9's q1): rule 12 misses 1_0.5", 'check.py', r'| (?P<real>\d[\d_]*\.\d[\d_]*', r'| (?P<real>\d\d*\.\d[\d_]*'),
+    ("GD10 C.2 (WD9's q3): rule 12 misses 1.0_5", 'check.py', r'| (?P<real>\d[\d_]*\.\d[\d_]*', r'| (?P<real>\d[\d_]*\.\d\d*'),
+    ("GD10 C.2: rule 10 does not read upper-case base letters", 'check.py', r"(?P<base>[bBoOdDhH])", r"(?P<base>[bodh])"),
+    ("GD10 C.2: rule 10 does not read upper-case X and Z digits", 'check.py', r"(?P<digits>[0-9a-fA-FxXzZ?_]+)", r"(?P<digits>[0-9a-fA-Fxz?_]+)"),
+    ("GD10 C.2: rule 10 lets one bit past the edge", 'check.py', '        if bits > limit:\n', '        if bits > limit + 1:\n'),
+    ("GD10 D.1 (WD9's s1): each setting's least is refused", 'check.py', '    if v < least:\n', '    if v <= least:\n'),
+    ("GD10 D.2: no setting has an upper end", 'check.py', '    if v > most:\n', '    if False:\n'),
+    ("GD10 D.2: the limits' upper end may pass Python's greatest wait", 'check.py', '_whole(held, "time_limits_s", "most_s", 1, WAIT_MOST_S)', '_whole(held, "time_limits_s", "most_s", 1, WHOLE_MOST)'),
+    ("GD10 D.2: rule 10's edge may pass its upper end", 'check.py', '    _whole(r10, "rule_10", "max_bits", 1, _whole(r10, "rule_10", "most_bits", 1, WHOLE_MOST))\n', '    _whole(r10, "rule_10", "max_bits", 1, WHOLE_MOST)\n'),
+    ("GD10 D.2: most_s raised to 10^20 in authority.json", 'authority.json', '"most_s": 86400,', '"most_s": 100000000000000000000,'),
+    ("GD10 D.3: a key the gate does not know is taken", 'check.py', '        if k not in keys:\n', '        if False:\n'),
+    ("GD10 D.3: the limits need no why", 'check.py', '    _why(held, "time_limits_s")\n', '    pass\n'),
+    ("GD10 D.3: rule 10 needs no why", 'check.py', '    _why(r10, "rule_10")\n', '    pass\n'),
+    ("GD10 D.3: min equal to max is refused", 'check.py', '        if lo > hi:\n', '        if lo >= hi:\n'),
+    ("GD10 D.3 (WD9's s2): a block that is not an object is taken unless absent", 'check.py', '    if not isinstance(held, dict):\n        raise BadChoice("authority.json gate_choices has no object %s" % name)\n', '    if held is None:\n        raise BadChoice("authority.json gate_choices has no object %s" % name)\n'),
+    ("GD10 D.3 (WD9's s3): a range that is not an object is taken unless absent", 'check.py', '        if not isinstance(r, dict):\n            raise BadChoice("authority.json gate_choices.pass_line_ranges has no object %s" % n)\n', '        if r is None:\n            raise BadChoice("authority.json gate_choices.pass_line_ranges has no object %s" % n)\n'),
+    ("GD10 D.4: load_settings reads authority.json again when gate_choices is not an object", 'check.py', '    if not isinstance(choices, dict):\n        raise BadChoice("authority.json has no object gate_choices")\n', '    if False:\n        raise BadChoice("authority.json has no object gate_choices")\n'),
+    ("GD10 D.5: targets.json not an object is not named", 'check.py', '(not isinstance(targets, dict), "spec/targets.json is not an object")', '(False, "spec/targets.json is not an object")'),
+    ("GD10 D.5: pass_lines not an object is not named", 'check.py', '(isinstance(targets, dict) and not isinstance(targets.get("pass_lines", {}), dict),', '(False,'),
+    ("GD10 D.6 (WD9's j2): a Q line with extra fields is read", 'gatelib.py', '        if not m and line.startswith("Q "):\n', '        if False:\n'),
+    ("GD10 G: rtl/gate put on the import path", 'check.py', 'T = own_module("table8b10b")      # before gatelib', 'sys.path.insert(0, HERE); T = own_module("table8b10b")      # before gatelib'),
+    ("GD10 G: make_vectors.py puts rtl/gate on the import path", 'make_vectors.py', 'T = own_module("table8b10b")\n', 'sys.path.insert(0, HERE)\nT = own_module("table8b10b")\n'),
+    ("GD10 G: the gate does not look at its import path", 'check.py', '    if _wrong:\n', '    if False:\n'),
     ('GD9 A.3: the README no longer states what escapes the group kill', 'README.md', "- **A process that leaves its group escapes the gate's kill.**", '-'),
     ("GD9 A.4: the README no longer states the whole run's bound", 'README.md', '- **The whole run has no limit of its own.**', '-'),
     ("GD9 E.2: the README no longer states what the parcel's sources can reach", 'README.md', "- **What the parcel's sources can reach.**", '-'),
@@ -275,22 +318,32 @@ def run_one(m, base_pass, limit, root=ROOT):
         with open(p, encoding="utf-8", newline="") as f:
             text = f.read()
         if fname.startswith("tests"):
-            return "NOT APPLIED   %s (a break of the tests themselves is not a break of the gate): not caught" % name, False
+            return "NOT APPLIED   %s (a break of the tests themselves is not a break of the gate): not caught" % name, "missed"
         if text.count(old) != 1:
-            return "NOT APPLIED   %s (the text to change occurs %d times in %s): not caught" % (name, text.count(old), fname), False
+            return "NOT APPLIED   %s (the text to change occurs %d times in %s): not caught" % (name, text.count(old), fname), "missed"
         with open(p, "w", encoding="utf-8", newline="") as f:
             f.write(text.replace(old, new))
         got, raw, how = outcomes(tmp, limit)
         tail = raw.strip().splitlines()[-1][:120] if raw.strip() else "no output"
         if how == "timeout":
-            return "TIMEOUT       %s   (the tests did not end within %.0f s): not caught" % (name, limit), False
+            return "TIMEOUT       %s   (the tests did not end within %.0f s): not caught by an assertion" % (name, limit), "other"
         if got is None:
-            return "CRASHED       %s   (the tests did not run to the end: %s): not caught" % (name, tail), False
+            return "CRASHED       %s   (the tests did not run to the end: %s): not caught by an assertion" % (name, tail), "other"
         lost = sorted(t for t in base_pass if got.get(t) != "pass")
+
+        def names(ids):
+            short = [t.replace("rtl.gate.tests.test_gate.", "") for t in ids]
+            return "%d: %s%s" % (len(short), "; ".join(short[:3]), " ..." if len(short) > 3 else "")
+        failed = [t for t in lost if got.get(t) == "fail"]
+        if failed:
+            return "CAUGHT        %s   (by %s)" % (name, names(failed)), "assertion"
         if lost:
-            short = [t.replace("rtl.gate.tests.test_gate.", "") for t in lost]
-            return "CAUGHT        %s   (by %d: %s%s)" % (name, len(short), "; ".join(short[:3]), " ..." if len(short) > 3 else ""), True
-        return "NOT CAUGHT    %s   (every test that passed on the unchanged copy passes)" % name, False
+            gone = [t for t in lost if t not in got]
+            other = [t for t in lost if t in got]
+            return "ERROR ONLY    %s   (no test fails by an assertion; %s%s%s): not caught by an assertion" % (
+                name, "errored or skipped " + names(other) if other else "", "; " if other and gone else "",
+                "vanished " + names(gone) if gone else ""), "other"
+        return "NOT CAUGHT    %s   (every test that passed on the unchanged copy passes)" % name, "missed"
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -344,13 +397,14 @@ def main(argv):
         len(base_pass), len(skipped), (" (" + "; ".join(skipped) + ")") if skipped else ""))
     limit = max(args.factor * took, args.floor)
     say("time limit for each break's tests: %.0f s (%g times the unchanged run's %.1f s, at least %g s)" % (limit, args.factor, took, args.floor))
-    caught = 0
+    count = {"assertion": 0, "other": 0, "missed": 0}
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as ex:
-        for line, ok in ex.map(lambda m: run_one(m, base_pass, limit, args.root), breaks):
+        for line, kind in ex.map(lambda m: run_one(m, base_pass, limit, args.root), breaks):
             say(line)
-            caught += ok
-    say("%d of %d breaks caught" % (caught, len(breaks)))
-    return end(0 if caught == len(breaks) else 1)
+            count[kind] += 1
+    say("%d of %d breaks caught by an assertion; %d only by an error, a timeout, a crash or a vanished id; %d missed" % (
+        count["assertion"], len(breaks), count["other"], count["missed"]))
+    return end(0 if count["assertion"] == len(breaks) else 1)
 
 
 if __name__ == "__main__":
