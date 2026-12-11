@@ -812,15 +812,17 @@ def group_members(pgid, below=None):
     that leaves the group by setpgid stays in the session and is found by it (GX9, A.1); one that leaves the session
     by setsid is in neither, and is found by descent: while its parent lives, through that parent, and once its parent
     has ended, because the gate is the reaper of its orphaned descendants (become_subreaper; GX10, B.2). The gate runs
-    one flow (or one program of its own) at a time, so what is below it when a flow has ended is that flow's. An
-    entry of /proc that cannot be read (the process ended while it was read) is passed over."""
+    one flow (or one program of its own) at a time, so what is below it when a flow has ended is that flow's. Descent
+    is looked at only below the process named, or, by default, below this process once it has made itself the reaper
+    (in the gate; not in a test that imports check, whose other children are not a flow's). An entry of /proc that
+    cannot be read (the process ended while it was read) is passed over."""
     if not os.path.isdir(os.path.join(PROC, "self")):
         try:
             os.killpg(pgid, 0)
             return [pgid]
         except OSError:
             return []
-    if below is None:
+    if below is None and SUBREAPER:
         below = os.getpid()
     procs = {}
     for d in os.listdir(PROC):
@@ -840,7 +842,7 @@ def group_members(pgid, below=None):
             continue
         mine = group == pgid or session == pgid
         seen = set()
-        while not mine and parent not in seen:
+        while not mine and below is not None and parent not in seen:
             if parent == below:
                 mine = True
                 break

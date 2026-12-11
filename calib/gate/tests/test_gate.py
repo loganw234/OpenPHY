@@ -2953,7 +2953,7 @@ class Programs9(unittest.TestCase):
             with open(os.path.join(bin_, name), "w") as f:
                 f.write(PLANTED % (marks, name))
             os.chmod(os.path.join(bin_, name), 0o755)
-        # FasterCap's file and its directory not writable: the first writable is the directory above
+        # FasterCap's file at mode 555: still this user's own, so the file itself is named (GX10: ownership counts)
         os.chmod(os.path.join(bin_, "FasterCap"), 0o555)
         env = dict(os.environ, PATH=bin_ + os.pathsep + os.environ.get("PATH", ""))
         p = subprocess.run([sys.executable, "-I", "-B", os.path.join(GATE, "check.py"), "--only", "passed"], cwd=ROOT,
@@ -2962,7 +2962,7 @@ class Programs9(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(marks)), [], out)            # none of them ran
         self.assertEqual(p.returncode, 1, out)
         self.assertEqual(out.rstrip("\n").split("\n")[-1], "GATE X: NOT PASSED", out)
-        for name, first in (("magic", os.path.join(bin_, "magic")), ("FasterCap", bin_), ("ngspice", os.path.join(bin_, "ngspice"))):
+        for name, first in (("magic", os.path.join(bin_, "magic")), ("FasterCap", os.path.join(bin_, "FasterCap")), ("ngspice", os.path.join(bin_, "ngspice"))):
             self.assertIn("FAIL    gate     the program '%s' the gate starts was found at %s, and %s is writable by this user"
                           % (name, os.path.join(bin_, name), first), out)
         self.assertNotIn("        magic: ", out)          # no version was asked of any
@@ -3491,7 +3491,7 @@ class Harness10(unittest.TestCase):
         out = ("test_x (a.B.test_x) ... ok\n%s (a.B.%s) ... FAIL\n" % (test, test) + "=" * 70 + "\nFAIL: %s (a.B.%s)\n" % (test, test)
                + "-" * 70 + '\nTraceback (most recent call last):\n  File "/t/calib/gate/tests/test_gate.py", line 5, in %s\n'
                '    check.f()\n  File "%s", line 9, in f\n    assert False\nAssertionError\n\nRan 2 tests\n\nFAILED (failures=1)' % (test, tb_file))
-        seen = {"a.B.test_x", "a.B.%s" % test}
+        seen = {"a.B.test_x", "a.B.test_y", "a.B.%s" % test}
         return (1, out, seen, ["a.B.%s" % test], [], "Ran 2 tests")
 
     def test_a_failure_raised_in_a_test_is_a_catch(self):
