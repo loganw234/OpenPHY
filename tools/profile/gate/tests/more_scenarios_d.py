@@ -367,12 +367,25 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run(dict(flat, bodies=[])), rules=dict(RULES, tune_within_percent=5.0))
             ok = ok and all(r["reached"] is True for r in res)
             # rounds: with none after the sweep some slow entry is not settled, and an unsettled entry is not counted (WA6's break 5)
-            res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run({"bodies": [], "span": 0.6, "derate": 1.0, "entries": es}), rules=dict(RULES, rounds=0))
+            st0 = {"bodies": [], "span": 0.6, "derate": 1.0, "entries": es}
+            res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run(st0), rules=dict(RULES, rounds=0))
             slow0 = [r for r in res if r["slew_ps"] >= 30.0]
             ok = ok and any(r["unsettled"] for r in slow0) and all(r["reached"] is False for r in slow0 if r["unsettled"])
+            # and no deck but the sweep's is run: one deck, not the one plus up to six the authority's rounds allow (GA9c)
+            ok = ok and st0["decks"] == 1
             # sweep: two tiny loads and no rounds reach nothing slow; the authority's sweep and rounds reached all four (above)
-            res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run({"bodies": [], "span": 0.6, "derate": 1.0, "entries": es}), rules=dict(RULES, rounds=0, sweep=[0.0, 0.001]))
+            sw = [0.0, 0.001]
+            st1 = {"bodies": [], "span": 0.6, "derate": 1.0, "entries": es}
+            res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run(st1), rules=dict(RULES, rounds=0, sweep=sw))
             ok = ok and all(r["reached"] is False for r in res if r["slew_ps"] >= 30.0)
+            # and the first deck is that sweep's, by its shape, not by a simulated figure (GA9c: whether a slow entry lands within
+            # the tolerance under another sweep is a matter of the file's first guesses): 8 entries times 2 multiples is 16
+            # pairs, where the authority's 9 multiples give 72; and each added load is the entry's first guess times 0.001
+            first = st1["bodies"][0]
+            cds = sorted(float(x) for x in re.findall(r"^Cd\d+ a\d+ 0 ([0-9.e+-]+)f$", first, re.M))
+            want = sorted(G.first_guess(lib, inv, e) * f for e in es for f in sw if f > 0)
+            ok = ok and len(st1["bodies"]) == 1 and len(re.findall(r"^Vg\d+ ", first, re.M)) == len(es) * len(sw) == 16
+            ok = ok and len(cds) == len(want) == 8 and all(abs(a - b) <= 1e-5 * b for a, b in zip(cds, want))
             try:
                 G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run(dict(flat, bodies=[])))
                 ok = False

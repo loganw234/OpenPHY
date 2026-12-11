@@ -718,7 +718,11 @@ an exception from a break's text that is not a typing error and not in those sce
 tell: a break text with a typing error that surfaces as another exception inside one of those listed scenarios counts as a catch.
 The last full run: 345 of 345 caught, baseline 59 of 59, 0 skipped; 8 tests, OK, exit 0 (`controls/tests.txt`, GA7, on
 1274269, the tree of round 7). In rounds 8 and 9 (GA8, GA9) only the scenarios each touched were run with their breaks
-(`one.py`, named in the ledger), and the baseline of all without breaks; the whole run is the lead's. Since round 9 every
+(`one.py`, named in the ledger), and the baseline of all without breaks; the whole run is the lead's. So `controls/tests.txt`
+is a record of round 7's tree and its 345 breaks, not of today's 449 (71 scenarios): it says nothing of the 104 breaks added
+since, nor of the 345 on today's code. The lead's whole run on the seam (eb69df1) found one of the 345 missed there ("the sweep
+is the code's", which `tests.txt` has caught; GA9c mended its scenario, `grid_entries_and_tuning`); proposed: the lead's whole
+run on the final tree replaces `tests.txt`. Since round 9 every
 line the suite prints is flushed as it is written, a scenario's own output reaches the suite's output only under a prefix
 naming the scenario (`[scenario NAME printed]`, escaped), control (ii)'s gate lines under `[control ii printed]`, and the
 breaks' count line, `breaks: N judged: N caught, N missed, N anchor, N typing, N raised, N no baseline (...)`, is printed
