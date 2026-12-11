@@ -1498,7 +1498,11 @@ MANUAL = [
      '    except () as exc:\n        return "it cannot be looked at'),
 
     # --- TR7's two claims: the list under a guard, a comparison after the start's checks
-    # L1805, call. Caught by: T.test_a_listing_that_fails_after_the_first_clearing_is_a_fail_line_not_a_traceback.
+    # L1893, call. none found since OC8 (TR9 run B: SURVIVED): the rules are read first under their own guard
+    # (L1889, the entry 'main: the rules of the first listing are read under a guard ...' below), and a listing is
+    # taken only when they were read, so the case of T.test_a_listing_that_fails_after_the_first_clearing_... fails
+    # there; this guard now holds only a walk that fails after R1's clearing passed (a directory closed between the
+    # two), which no test makes.
     ("main: the tree's list is taken under a guard, so a listing that fails is a FAIL line", "gates/run",
      "files = guard(\"the tree's list\", tree_files)", "files = tree_files()"),
     # L1820, call. The file is then named "after the lead's tests". Caught by:
@@ -1932,6 +1936,12 @@ MANUAL = [
     # read the changed .gitignore: "is not UTF-8" said, or a .py file dropped out).
     ("main: the rules of the run's first listing are kept for every later listing", "gates/run",
      "        RULES_AT_START.append(rules)\n", "        pass\n"),
+    # L1889, call (A.1, A.4; TR9 run B showed the guard of L1893 does this work now). Caught by:
+    # T.test_a_listing_that_fails_after_the_first_clearing_is_a_fail_line_not_a_traceback,
+    # T.test_a_gitignore_that_cannot_be_read_as_rules_stops_the_run_by_name_at_the_first_listing,
+    # R.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name (a traceback, no FAIL line).
+    ("main: the rules of the first listing are read under a guard, so a .gitignore that cannot be read is a FAIL line", "gates/run",
+     "rules = guard(\"the tree's list\", ignore_rules)", "rules = ignore_rules()"),
     # L1236, condition (A.3). Caught by: P.test_the_top_git_is_passed_over_only_as_a_directory_or_a_file_and_never_made_during_a_run
     # (a link, a FIFO; Linux).
     ("clear_bytecode: a top .git that is neither a directory nor a regular file is named (R1)", "gates/run",

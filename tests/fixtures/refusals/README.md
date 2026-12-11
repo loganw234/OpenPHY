@@ -89,16 +89,23 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     run" or "main: the tree is cleared before anything is run", WTR6's H65 and H240, H64 and H238 since TR7 took
     an entry out above them) leaves the other to do it, and survives.
 21. The exit-code rule (EXIT_CODE_FUNCTIONS) takes `return N`, N > 0, in gates/run's main, env/run's main, on_host
-    and docker, spec/budget.py's main, and (since TR8) env/inside.py's main. It leaves out: gates/run's three
-    `return 1` in remove_quietly (a count of what was removed, which nothing reads); env/run's `return NOT_HERE` in
+    and docker, spec/budget.py's main, and (since TR8) env/inside.py's main. It leaves out: gates/run's two
+    `return 1` in remove_quietly and one in remove_directory (since OC8; a count of what was removed, which nothing
+    reads); env/run's `return NOT_HERE` in
     docker (a name, not a number: held by hand in MANUAL); and every `return` of a number in any other function (a
     count, a flag or a value, not an exit code). A `sys.exit(N)` is no `return` and is not taken by the rule
     either: env/run's TIED program's `sys.exit(125)`, `sys.exit(127)` and its 127-or-126 are held by hand, and a
-    code that leaves main by an exception (a traceback, exit 1) is no line of the list at all.
+    code that leaves main by an exception (a traceback, exit 1) is no line of the list at all. gates/run's own look
+    at its start (OC8: no `-I`, or a compiled-file prefix, ends in `sys.exit(2)` before any import but sys) is held
+    by hand too (TR9: its two conditions and its exit); a removal there is shown only by a test that starts the
+    copy's gates/run as a process of its own, since a test that loads gates/run as a module never runs the look
+    (`__name__` is not `"__main__"` there).
 22. A `--names-for` map is keyed by the removals' names, and each entry carries its removal's signature (the
     sha256 of its file, name and the text it takes out and puts in): an entry made for another list or another
     text of the removal is refused, not run under another removal. The map's file is not in the tree hash; its
-    own sha256 is on the record's second line. A removal whose name or text changes needs its entry made again.
+    own sha256 is on the record's second line. A removal whose name or text changes needs its entry made again; an
+    automatic removal's name holds its line (`gates/run:1897 exit code  return 1`), so a line added above it
+    changes its name and a map that names it is refused until made again (TR9: OC8 moved every line after 43).
 23. A by-hand removal's name says what it removes, and nothing checks the name against the code: it is read by
     its writer and its verifier only (TR7 renamed nine WTR6 found narrower than their code; the others were not
     all read again).
@@ -135,10 +142,26 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     one (R1) is held by tests/test_run.py only; a .gitignore below the top is in a copy only if the tree has one,
     and the command reads none there.
 30. The test of a .gitignore rule the command does not read
-    (`test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name`) has five rules: a
-    '!', a path with a '/' inside, a '*' not at the front of an ending, a '**' path and a '?'. A '[', a ']', a
-    backslash, and '.' or '..' as a directory's name are refused by the same two patterns and have no case of
-    their own.
+    (`test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name`) has eight rules: a
+    '!', a path with a '/' inside, a '*' not at the front of an ending, a '**' path, a '?', and (TR9) a space
+    before a rule, a space inside an ending and a space before a directory rule's '/'; then a NUL and a byte that
+    is not UTF-8. A '[', a ']', a backslash, '.' or '..' as a directory's name, and a name with a character that
+    is not printable (a no-break space, a form feed, a line separator: the FAIL line would show it escaped) are
+    refused by the same code and have no case of their own here (tests/test_run.py's listing test has them).
+33. Two removals of the one command's eighth round (TR9, seam 4c643c0) put back a false failure rather than take a
+    refusal out: remove_quietly's two `except ... continue` (a name made a directory, or a file, since the look).
+    Their catch shows that TR8's run F's failure stays mended, not that a refusal is held.
+34. Since OC8 the run's first listing reads the rules under a guard of their own, and a listing is taken only when
+    they were read. The older guard of the listing itself ("main: the tree's list is taken under a guard, so a
+    listing that fails is a FAIL line") then holds only a walk that fails after R1's clearing passed (a directory
+    closed between the two); no test makes that, and its removal SURVIVED in TR9's run B (none found).
+35. The rules a run keeps from its first listing (RULES_AT_START) are shown only by a whole run of the command: the
+    test of the piece sets RULES_AT_START itself, so the removal of main's keeping is caught by
+    `test_a_gitignore_made_unreadable_during_the_run_is_named_as_changed_and_hides_nothing` alone.
+36. The starts of the command in the refusal tests (tests/test_refusals_run.py's `register_hashes` and `run`, both
+    `-I -B` with no prefix, and the stand-ins for env/run that start it from the line they are given) are listed
+    by a search of these files only: a start through another writer's helper (tests/test_run.py's Copy) is that
+    writer's, and a stand-in's flags are those of the line it is given.
 31. A test that a map names, or that a removal's module holds, and that is skipped where the run is (off Linux, as
     root, or where the image's Python lacks what it needs) passes there; one member of a loop of subtests that
     fails is reported as the test's failure, and the members after it are still run, but a removal caught by one

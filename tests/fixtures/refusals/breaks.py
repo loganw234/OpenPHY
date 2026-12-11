@@ -299,8 +299,9 @@ OTHER = [
      ["tests.test_env.OneCall.test_the_caller_leaves_no_file_of_its_own_unclosed"]),
     # TR8 (OC7): the top .gitignore read in three shapes only, and the guarded tree's list
     ("F13 a .gitignore rule of a shape the command does not read is passed over", "gates/run",
-     '            else:\n                raise Named(".gitignore has the rule',
-     '            else:\n                continue\n                raise Named(".gitignore has the rule',
+     # (TR9) OC8 moved the shape's refusal into read_rule, one line at a time: a return there passes the line over
+     '    else:\n        raise Named(".gitignore has the rule',
+     '    else:\n        return\n        raise Named(".gitignore has the rule',
      [R + "test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name"]),
     ("F14 a tree's list that failed does not end the run", "gates/run",
      '    if files is None:\n        print("")\n', '    if False:\n        print("")\n',
