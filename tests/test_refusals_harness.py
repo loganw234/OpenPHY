@@ -590,6 +590,28 @@ class TheList(unittest.TestCase):
                          ["SAME NAME  'twice' is the name of 2 removals; a name is one removal's",
                           "LIMITED  'twice' is the name of more than one removal"])
 
+    def test_the_files_searched_are_the_eight_each_with_its_letter_its_tests_and_a_removal(self):
+        # (TR8, brief A.3) env/inside.py is the eighth file: searched, with its own letter, run against tests.test_env
+        # and tests.test_refusals_env, its main's codes automatic, and at least one removal of its own in the list
+        eight = ["spec/profile.py", "spec/extractors.py", "gates/run", "sim/spice.py", "env/run", "spec/budget.py",
+                 "spec/pad.py", "env/inside.py"]
+        self.assertEqual(self.m.FILES, eight)
+        self.assertEqual(sorted(self.m.PREFIX), sorted(eight))
+        self.assertEqual(len(set(self.m.PREFIX.values())), 8)
+        self.assertEqual(sorted(self.m.TEST_FILES), sorted(eight))
+        self.assertEqual(sorted(self.m.NEW_FILES), sorted(eight))
+        self.assertEqual(self.m.PREFIX["env/inside.py"], "I")
+        self.assertEqual(self.m.TEST_FILES["env/inside.py"], ["tests.test_env"])
+        self.assertEqual(self.m.NEW_FILES["env/inside.py"], ["tests.test_refusals_env"])
+        self.assertIn("env/inside.py", self.m.EXIT_CODE_FILES)
+        by_file = {}
+        for x in self.m.all_mutants():
+            by_file.setdefault(x["file"], []).append(x)
+        self.assertEqual(sorted(by_file), sorted(eight))
+        inside = by_file["env/inside.py"]
+        self.assertEqual(sorted(x["id"] for x in inside if x["auto"]), ["AI193", "AI221", "AI277"])
+        self.assertGreaterEqual(len([x for x in inside if not x["auto"]]), 30)
+
     def test_two_removals_of_one_name_are_refused(self):
         # (TR7) --names-for keys a removal by its name, so a name is one removal's; two names alike and one apart
         self.made_up_only()
@@ -668,8 +690,9 @@ class TheList(unittest.TestCase):
         # is among the list's exit codes, line by line
         import ast
         self.assertEqual(self.m.EXIT_CODE_FUNCTIONS, {"gates/run": ("main",), "env/run": ("main", "on_host", "docker"),
-                                                      "spec/budget.py": ("main",)})
-        expected = {"gates/run": ["main"], "env/run": ["main", "on_host", "docker"], "spec/budget.py": ["main"]}
+                                                      "spec/budget.py": ("main",), "env/inside.py": ("main",)})
+        expected = {"gates/run": ["main"], "env/run": ["main", "on_host", "docker"], "spec/budget.py": ["main"],
+                    "env/inside.py": ["main"]}
         for rel, funcs in sorted(expected.items()):
             with io.open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f:
                 tree = ast.parse(f.read())
