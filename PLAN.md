@@ -1462,7 +1462,7 @@ amendment was written on 2026-12-11 by the lead, and no verifier had read it whe
 
 *The owner's words.* On 2026-12-11 the owner wrote one message on verifier rounds. It is quoted whole, as he
 wrote it, and it is recorded in the lead's ledger at the entry of 07:33:32. It followed the lead's messages on
-gate A's twelfth round, gate X's tenth and the simulator's start-up file; the lead had asked no question:
+gate A's twelfth round, gate X's tenth and the simulator's start-up file:
 
 > *If verifier rounds begin devolving into semantics or niche edge cases it's acceptable to give them a pass
 
@@ -1483,6 +1483,16 @@ findings. Each finding is put, in the ledger, into one of two groups.
 - What stays as it was: the planted-error measure of every verifier; the deciding run of the whole seam with
   its controls; no unverified branch pushed; and the strict line on private data for the history tools, since
   a push cannot be taken back.
+- What the same entry applied from then on, which is also the lead's: each verification then pending is the
+  last for its work unless it brings a finding of the first group, so a mend made after a last verification
+  is read by a verifier only in a later round, not before the seam or the push. The entry also has every
+  verifier's start message from then on ask for its findings in two groups, both in full, a finding the
+  verifier cannot place going in the first; it calls that a matter of the report's form and no leave to look
+  less. The lead did not hold to that for every later verifier: the brief of this tree's own verifier asked
+  for its findings by an order of harm instead. The entry's other rulings of that hour (gate A's pass,
+  subject to the lead's run of its whole suite; the run of gate X's 202 breaks no longer holding the seam;
+  the question of the simulator's start-up file kept in the first group until its writer had answered) are
+  in the ledger.
 
 *Passes given under it, and what each leaves untrue or inexact in a file of this repository.* A reader of a
 gate's README should know which of its sentences a verifier has found inexact and nobody has yet mended. Each
@@ -1496,12 +1506,13 @@ for the one named in gate X's line.
   part of the gate; that they are run by a person and give no verdict is the lead's reading, not the
   verifier's. Found, and not stated or stated only in part: a tool written to attack the gate can make the
   path of the worker's record a pipe, after which the gate waits without end, or reads a record the tool
-  wrote (the README calls the window for this a short one that a process must watch for, which the verifier
-  found untrue); it can replace a function of Python's inside the worker (the README names the watch's own
-  wrapper and hook, not the worker's modules); the parcel's own process can signal the gate, which then
-  gives no verdict line (the README says so only of signals from whatever started the gate); a truth value
-  or a string of digits where a figure belongs is taken as a number; two honest shell lines that only name
-  Python are failed as starting a Python process.
+  wrote (the README says a process must watch for the worker's end to hit a window it has not measured; the
+  verifier found that framing untrue); it can replace a function of Python's inside the worker (the README
+  names the watch's own wrapper and hook, not the worker's modules); the parcel's own process can signal the
+  gate: ended by the signal, the gate prints no verdict line; stopped by it, the gate is held; interrupted,
+  it fails by name (the README speaks only of signals from whatever started the gate, and not of a stop); a
+  truth value or a string that reads as a number, where a figure belongs, is taken as a number; two honest
+  shell lines that only name Python are failed as starting a Python process.
 - The one command at 4c643c0 (its verifier after the eighth round). The top README says a field of the wrong
   shape elsewhere in the registry is a FAIL: three fields ("name", "in_image", "entered") have no check of
   their shape. It says a line of the file .gitignore is read as it stands: a lone carriage return is read as
@@ -1549,19 +1560,32 @@ for the one named in gate X's line.
   the tree after the step holds that, and only if the file is not put back before the step ends); a site file
   pinned as empty is taken as masked whatever it is.
 - The tools that rewrite the history for publication are not files of this repository. Their verifier (after
-  the seventh round) found no private string in the three rewritten branches by a search of its own; what
-  was passed over is in the lead's ledger, entry of 10:15:18.
+  the seventh round) found, by a search of its own in the three rewritten branches, no private path and no
+  whole name of the owner's computer; it listed places that hold a part of that name and left them for the
+  lead to read. The lead searched the seam's files and the three branches' commit messages for that part
+  and read every place found: none is the name cut short. That is the lead's reading of the lead's own
+  search, and no verifier has read it. What was passed over is in the lead's ledger, entry of 10:15:18.
 - The tests of the one command's refusals (`tests/test_refusals_run.py` and the harness under
   `tests/fixtures/refusals/`, after their ninth round) were with their verifier when this was written. What
   it found, and the lead's grouping of it, is in the lead's ledger and not here.
-- The tree that holds this amendment was given to a verifier after this was written. That report too is in
-  the lead's ledger and not here.
+- The tree that held this amendment was given to a verifier after it was first written, and on what that
+  verifier found the lead mended, the same day: gate A's line on the window and on signals, the line on the
+  history tools, the item on what the entry applied, the sentence before the owner's message, and this item
+  and the paragraph below. The mended text was given to that verifier again after this was written. Both
+  reports are in the lead's ledger and not here.
 
 *What this amendment does not show.* The grouping is the lead's judgement each time, and no verifier has read
-the groupings. A finding passed over is not mended; the list above is where a reader finds it until it is.
-The lead's ledger is not in this repository. No test of this section holds this amendment's words.
-The other paragraphs of this section say what stood when each was written, the latest on 2026-12-10; the
-rounds of the gates and of their verifiers since then are in the lead's ledger.
+the groupings. A finding passed over is not mended. The list above is the lead's selection and is not the
+whole of what was passed over: this tree's verifier listed more findings of the same kind in the same
+reports, of gate A, the one command, gate M, the simulator path and gate X, and the refusal tests' writer
+found more in other writers' files. The lead has not set that list against the reports. A reader finds
+those only in the reports and the ledger, and the lead's ledger is not in this repository. Whether the
+whole one command with its controls passes on the tree that holds this amendment is not recorded in the
+tree: the lead's run of it is made on the tree as it is to be published and is recorded in the ledger. No
+test of this section holds this amendment's words. The owner's message stands here as the lead copied it
+from the conversation: a verifier compared it with the lead's own copy of it, and nobody has compared it
+with the conversation. The other paragraphs of this section say what stood when each was written, the
+latest on 2026-12-10; the rounds of the gates and of their verifiers since then are in the lead's ledger.
 
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the
