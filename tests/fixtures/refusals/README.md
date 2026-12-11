@@ -63,7 +63,8 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     ...`). Those, and the children of other writers' tests (tests/test_env.py, tests/test_run.py,
     tests/test_gate_m.py, tests/breaks_gate_m.py), are theirs: the harness does not make any of them so.
 14. Each removal takes out one statement or one text; a refusal held twice (a second guard) is shown by neither
-    removal alone.
+    removal alone. A refusal loosened and not taken out (a bound moved by one, a pattern widened) is no removal
+    unless MANUAL writes that loosening out by hand, so whether a test holds the refusal's exact bound is not shown.
 15. `breaks.py` breaks `mutate.py` and (OTHER) a few helpers of the refusal tests and three lines of env/run and
     gates/run, not the tests' assertions themselves; the harness tests that hold `breaks.py` itself are none.
 16. In tests/test_refusals_run.py the copy's registry is given the made-up gates' hashes again before every run of
