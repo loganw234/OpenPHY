@@ -41,7 +41,10 @@ The gate runs the model in a process of its own (`child.py`) and judges in anoth
 compiled from its source there, never taken from a compiled file. Its two arrays come back on a pipe of
 their own. What the model's process prints, on either stream, is never read as a result: its first 8 lines are
 shown with `model said:` in front, and after them only a count of the lines not shown (`Child.SHOWN` in
-`check.py`), and the model's process is ended before the gate prints its counts and its verdict.
+`check.py`), and the model's process is ended before the gate prints its counts and its verdict. Since the
+gate's ninth round only those 8 lines are kept, each cut at 4096 bytes (a longer line is read in pieces of
+4096 bytes, and each piece past the 8th is counted as a line), and the rest are counted, not kept (`Child.WIDEST`;
+until then every line was kept, without bound: the verifier WM8).
 A character in such a line that is not printable, or that some reader takes for the end of a line (a carriage
 return, a form feed, a line separator, an escape), is written out as an escape, so that nothing after it can
 stand at the start of a line. The same is done to every line the gate itself prints (each goes through one
@@ -86,10 +89,17 @@ are rounded to a double's. Until 2026-12-10 a complex result was judged on its r
 and a masked array on its hidden values and a whole number past 2^53 rounded (the verifier WM6).
 A model that raises, exits or ends its process stops the gate with no verdict, and the stop says which of these
 it did, by what the gate saw: a `simulate()` that returned no dict ("returned nothing (None)", or the kind it
-returned), a dict without one of the two arrays, an array of a kind refused, an error raised (its kind and
-text), a process that ended before it answered, and an answer pipe holding something that is not an answer.
+returned), a dict without one of the two arrays, an array of a kind refused or one numpy cannot make an array of
+(a ragged list), an error raised (its kind and text, cut to 1000 characters in the model's process and to 400
+by the gate; a text that cannot itself be read is said so), a process that ended before it answered (with its
+exit code, or the signal that ended it), one that closed its answer pipe and did not end, and an answer pipe
+holding something that is not an answer (a head `child.py` does not send, a head nested too deeply to read or
+longer than 1 MiB, or a shape of more than 40 million entries, side by side or in all).
 What the model prints is shown as the model's and stops nothing. (Until the gate's eighth round a `simulate()`
-that returned None was told as "the model raised TypeError": the verifier WM7.)
+that returned None was told as "the model raised TypeError": the verifier WM7. Until its ninth round a head `{}`
+was told as "the model raised None", a ragged list as an error the model raised, a message longer than 1 MiB
+as something that is not an answer, and a deeply nested head as an error the gate did not expect: the
+verifier WM8.)
 An error the gate itself did not expect stops it the same way and in its own words, the error's text escaped
 and cut: Python's own report of an error would print that text as it is.
 Every file the checker reads (the pass lines, the authority, the two readings, the setting) is read before the
@@ -122,7 +132,15 @@ makes a stimulus of it (`check_arithmetic`): a tone of 1a, 1c or a reading's poi
 rate; a tone's peak under 1e-290 UI or so large that its sum over a run is not finite; a search of 1b whose
 two ends' product is not a finite number above 0; an offset of check 2 or 3c, or check 3a's ramp, that makes
 a phase that is not finite over the check's runs; and a ramp whose closed-form error in check 3a is not a
-finite number above 0. Check 3b's runs must also be longer than the
+finite number above 0. Since the gate's ninth round (GM9, after the verifier WM8 had a product of two figures,
+each taken alone, underflow to 0 and stop the reading itself on a division by 0) it also refuses a loop gain
+per word and a setting's freq_gain whose product is not a finite number above 0, a skip of 3b that reaches the
+end of its runs (held at the period of the spread's lower rate, the longer), and it reads
+`spec/targets.json`'s figures that check 3b and the setting's check read (`check_targets`): the spread's depth,
+slope and two rates, the rate's bit rate, rotator step and jitter, the incoming jitter, the rotator's bits (1 to
+64) and its interleave, each of its kind and range, and what 3b makes of them: a spread under half the bit rate
+with a period of a finite number of bit times, a ramp above 0 and under half a period, a phase finite over the
+runs, and a jitter above 0; with `pass_lines.M`, 3b's line for the worst error finite. Check 3b's runs must also be longer than the
 setting's update (a refusal of the setting, a `FAIL` line of 3b, as the setting's other faults are). The
 block `paper_loop.config`, which is handed whole to the model, may hold only the keys the gate reads (a key
 outside them is refused, not dropped: dropped, the file would say one thing and the model be given another),
@@ -161,7 +179,12 @@ What runs above the gate, and where its output goes, is the one command's to sta
 stands today a model's process can put a line into the output above the gate (WM7 wrote one through the
 output of a process above it, and it arrived ahead of the gate's own lines); the gate's last line and its exit
 code are not moved by it (in WM7's run, `GATE M: NOT PASSED`, exit code 1), and a gate's verdict is read from
-those two. What all this does not stop is under "does not check" below.
+those two. What the gate's own model can still do to a reader of the gate's output is this file's to state: a
+model run by a person at a terminal can write to that terminal, and a model that knows the name of the file
+the gate's output is saved in can write to that file, as any program of that user can; the gate closes its own
+process, not the terminal or the file. Neither has been tried; both are believed to work. What has been tried
+is the gate's own `/proc` entry (refused, above) and the output of a process above the gate (WM7's line
+arrived). What all this does not stop is under "does not check" below.
 
 Nothing is loaded into the gate's process once a model has run: every module the gate uses is imported at the
 top of `check.py` (`ctypes`, by `keep_out()`, before the first child; the codec the printer uses is looked up
@@ -171,10 +194,18 @@ runs the gate (check 3c, with the passing stub) with Python's import log and hol
 is imported after the gate's first line, with modules of those names planted at both places. It sees the
 modules check 3c's path loads; the other checks' paths are held by the imports at the top, not by that test.
 
-The model's process leads a process group of its own, and the whole group is killed (`SIGKILL`) when the gate
-ends it, which it does on every way out of a run: the verdict, a stop, an error it did not expect (since the
-gate's eighth round; WM7 had a process the model started live 90 s past the gate's verdict). A gate that is
-itself killed by a signal kills nothing: the model's group then lives until whatever runs the gate ends it. A process the
+The model's process leads a process group of its own, and the whole group is killed (`SIGKILL`) on every way out
+of the gate that Python sees: the verdict, each stop by name, an error of any kind (one the gate did not expect
+included), an interruption (`KeyboardInterrupt`), and each signal whose default is to end a process and that a
+process can catch, which the gate turns into a stop in its own words with no verdict. Since the gate's ninth
+round this is done in one place that every way out passes, the `finally` of `guarded()` (`end_groups()` in
+`check.py`); until then it was done where a handler of the model's process saw the stop, and the verifier WM8
+had a head nested too deeply leave a model's process alive. (The group has been killed since the gate's eighth
+round: WM7 had a process the model started live 90 s, 80 s past the gate's verdict, which came at 10 s.) The
+ways left are a signal that cannot be caught (`SIGKILL`; `SIGSTOP` stops the gate and does not end it) and the
+gate's own process ended where Python cannot see it: killed, or ended by a fault of its own (`SIGSEGV`,
+`SIGBUS`, `SIGILL` and `SIGFPE` are left to their default, because one raised by a fault cannot be handled in
+Python). The model's group then lives until whatever runs the gate ends it. A process the
 model starts and moves out of that group on purpose (a new session, say) is not killed: it outlives the gate
 until whatever runs the gate ends it, with the rights of whoever runs the gate; it cannot reach the gate's
 process (closed, above) and cannot move the verdict, which has been given, but it can write to the files and
@@ -432,7 +463,12 @@ the plan and the budget, and is put here so that it can be argued with:
 - What happens early in a run, or on another seed, with checks 2 and 3c. Checks 2, 3a and 3c count only the
   second half of each run (`counted_from_share_of_run`; runs of at most 1.5 million UI), and checks 2 and 3c
   use one seed each.
-- A model that hangs. There is no timeout: a model that never answers holds the gate forever.
+- A model that hangs. There is no timeout: a model that never answers holds the gate forever. Nor is the time
+  bounded at a stop: `Child.close()` waits up to 10 s for the model's process to end once its requests are
+  closed, at each stop and at the verdict, before it kills it, and then reads what the model printed for up to
+  1 s more. WM8 held the gate 100 s with a process the model left behind holding the answer pipe open after the
+  model's own process had ended; since the gate's ninth round the gate stops reading that pipe a second after
+  the model's process has ended (not measured again in this round with WM8's model).
 - A figure of the gate's files far past any the checks were built for. The reading bounds the lengths of runs,
   the halvings and the bins, and the combinations above; it does not bound a gain, an offset, a bit time or a
   tone's size as such: it refuses those that make the gate's own stimulus or closed forms not finite or 0
@@ -464,14 +500,16 @@ the plan and the budget, and is put here so that it can be argued with:
   phase against the trace has one since the gate's seventh round).
 - That a pass line is the right figure. `pass_lines.M` is read whole for kind, sign and range, and guarded by
   the registry's hash; a figure of the right kind that is not the budget's is read as given.
-- The rest of `spec/targets.json`, key by key. Its `pass_lines.M` is read whole, and so are `authority.json`,
-  `spec/interface.json`'s widths and the readings (since the gate's seventh round), but the rest of
-  `spec/targets.json` that check 3b and the setting's check read (`frame`, `spread`, `rates`, `read`) is read
-  only as far as its being a JSON object and 3b's rate being one of its rates: a key missing inside it, or of
-  another kind, stops the gate with Python's own error (a `KeyError` or a `TypeError`), escaped and in the gate's
-  words, and no verdict. It is guarded by the registry's hash, not by this reading. Nor does the reading of the
-  gate's files hold that a figure is the right one (an offset of 900 ppm written as 9000 is read as given), or
-  read the keys the gate does not use (the notes).
+- That a figure of `spec/targets.json` is the right one. Its `pass_lines.M` is read whole, and so are
+  `authority.json`, `spec/interface.json`'s widths and the readings (since the gate's seventh round), and since
+  the gate's ninth round so is every figure of `spec/targets.json` that check 3b and the setting's check read
+  (`frame`, `spread`, `rates`, `read`; above), for its kind and range and for what 3b makes of it: a key missing
+  or of another kind, or a figure of the right kind that 3b cannot use (a rate of 0, say, which until then
+  stopped 3b on a division by 0: the verifier WM8), is a `FAIL` line of `M` naming it, and no model is run. (They
+  are refused by name, not stated, because a stop with no verdict on a file of the gate's is what this round
+  removes.) The reading does not hold that a figure is the right one (an offset of 900 ppm written as 9000, or a
+  spread of 300 kHz written for 30, is read as given); that is guarded by the registry's hash. Nor does it read
+  the keys the gate does not use (the notes).
 - A phase that stands off the code grid by the same fraction at every bit time, in the report to F4. The report
   reads the changes of the phase from one bit time to the next, so a phase offset from the grid by a constant is
   reported as moving in whole steps; and the largest change it gives is the net change over a span of one
@@ -484,6 +522,26 @@ the plan and the budget, and is put here so that it can be argued with:
   on another density, or on a long run of one bit with no edges, is not seen.
 - The transfer at large signals, or at any configuration but the paper's. Check 1a measures with a tone of
   0.01 UI at 18 frequencies, on the paper's loop only.
+- The transfer between the sweep's points. The peaking is read from a parabola through the highest point and its
+  two neighbours, and the bandwidth from a straight line, in dB against the logarithm of the frequency, between
+  the two points either side of the first 3 dB crossing: a gain that bends otherwise between points is read as
+  that parabola or that line. (Stated since the gate's ninth round, after the verifier WM8.)
+- Check 1b on another seed. Every run of 1b, at every point and every step of its search, uses one seed
+  (`gate_choices.tolerance.seed`).
+- The two readings' points by frequency. Check 1b pairs the first point of one reading with the first of the
+  other, and so on, runs the model at the mean of each pair's two frequencies, and compares with each reading's
+  tolerance; two readings whose points stand at different frequencies are compared at that mean all the same.
+- Check 2 between its offsets. It runs the offsets of `gate_choices.offsets_ppm` (four today: 900, 1000, -1000
+  and 3000 ppm); what a loop does at an offset between them is not seen.
+- Check 3a at another ramp. It runs one ramp (`gate_choices.ramp_ppm_per_us`, 100 ppm per microsecond); the
+  closed form is held at that slope only.
+- The spread in other shapes, with check 3b. It runs two: a triangle at the spread's lower rate, and ramps at
+  the slope limit with flats between at its higher rate. A spread of any other shape is not run, and whether
+  the slope limit, read from a log at 10 Gb/s, is the same at 5 Gb/s is not known (`spread.note` of
+  `spec/targets.json`).
+- Check 3c at its limit. It runs two offsets, 500 ppm to hold and 5000 ppm to lose, either side of the 781.2 ppm
+  that one step of 1/64 UI per 20-UI word can follow; the limit itself, and the offsets between the two, are not
+  tried.
 
 ## The stubs and the kept runs
 
@@ -510,7 +568,9 @@ the round that made them, since the kept file is compared line for line with wha
 
 `tests/breaks_gate_m.py` makes deliberate breaks of `check.py` (and of itself), one at a time on a copy, and
 says for each which of the tests in `tests/test_gate_m.py` catch it. A break is caught only when a test that
-passed on the unbroken copy fails or errs, by name, on the broken one, and the line says which did which. If
+passed on the unbroken copy fails or errs, by name, on the broken one, and the line says which did which; a
+break caught by no test's own assertion (only by errors, or by failures a test made of an error it caught, which
+such a test marks and the harness tells as "turned") is printed as caught only by an error, and is no success. If
 the unbroken copy does not pass, the harness names the tests that did not, with the first line of each, and
 stops; a run in which no break was chosen, or one was not applied, is no success. It runs in the image on
 aibox, two breaks at a time, for over an hour, and is run by hand when the checker or its tests change; every

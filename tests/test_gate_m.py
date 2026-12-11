@@ -31,15 +31,22 @@ def read(path):
         return json.load(f)
 
 
-def refused_by(case, fn, *args):
-    """fn(*args) as a test calls a function of the gate's that must answer in words: an error it stops on instead is
-    a failure of the test by its own assertion, never an error of the test (GM8, the lead's added point)."""
-    try:
-        return fn(*args)
-    except (SystemExit, AssertionError, unittest.SkipTest):
-        raise
-    except Exception as e:
-        case.fail("%s stopped on %s: %s, where it must answer in words" % (getattr(fn, "__name__", fn), type(e).__name__, e))
+# The mark of a failure that a test made of an error (an exception it caught and turned into a failure). The harness
+# (tests/breaks_gate_m.py, which holds the same words) counts such a failure with the errors, not as a catch by the
+# test's own assertion (GM9, the lead's section F).
+TURNED = "AN ERROR, TURNED INTO A FAILURE"
+
+
+def refused_by(case, fn, *args, words=None):
+    """fn(*args) as a test calls a function of the gate's that must answer in words. An error it raises is not
+    caught: it is an error of the test, never a failure (GM9, the lead's section F, after the verifier WM8 found that
+    until then any error was made a failure here, so a break that made check_setting raise something unrelated was
+    counted as caught by the tests' own assertions). With words, the answer must hold a refusal containing them;
+    every other call is followed by the test's own assertion of the gate's words."""
+    got = fn(*args)
+    if words is not None:
+        case.assertTrue(any(words in r for r in got), (words, got))
+    return got
 
 
 class MadeUp(object):
@@ -1088,7 +1095,7 @@ class OwnChecks(unittest.TestCase):
             try:
                 refused = refused_by(self, self.check.check_setting, s, self.targets, self.widths)
             except KeyError as e:          # (GM5: a key left out must be refused by name, not stop the check with an error)
-                self.fail("check_setting stopped on the missing key %s instead of refusing it" % e)
+                self.fail("%s: check_setting stopped on the missing key %s instead of refusing it" % (TURNED, e))
             self.assertEqual(refused, ["the setting has no '%s'" % key])
             got, text = self.marks(self.check.check_3b, "3b", Reported(lambda cfg, x: 0.0), self.auth, self.lines, self.targets, s, self.widths)
             self.assertEqual(got, ["FAIL"], text)
@@ -1894,6 +1901,17 @@ MADE_UP_TESTS = ("import importlib.util\nimport os\nimport unittest\n\n"
                  "    def test_armed(self):\n"
                  "        self.assertEqual(check.f(), 3)\n")
 
+MADE_UP_WRAPPED_CHECK = '\n\ndef h(v):\n    return [] if v else ["refused"]\n'
+
+MADE_UP_WRAPPED_TESTS = ("\n    def test_wrapped(self):\n"
+                         "        try:\n"
+                         "            got = check.h(1)\n"
+                         "        except Exception as e:\n"
+                         "            self.fail('MARK: h stopped on %s' % type(e).__name__)\n"
+                         "        self.assertEqual(got, [])\n\n"
+                         "    def test_refused(self):\n"
+                         "        self.assertEqual(check.h(0), ['refused'])\n")
+
 
 class TheBreakHarness(unittest.TestCase):
     """tests/breaks_gate_m.py itself, run on a small made-up checker and on its own functions. (Added 2026-12-10,
@@ -1911,10 +1929,14 @@ class TheBreakHarness(unittest.TestCase):
         import shutil
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def made_up(self, want=2):
+    def made_up(self, want=2, wrapped=False):
         tree = os.path.join(self.dir, "tree%d" % len(os.listdir(self.dir)))
-        for rel, text in (("model/gate/check.py", MADE_UP_CHECK), ("spec/note.txt", "made up\n"), ("tests/__init__.py", ""),
-                          ("tests/test_gate_m.py", MADE_UP_TESTS.replace("WANT", str(want)))):
+        check, tests = MADE_UP_CHECK, MADE_UP_TESTS.replace("WANT", str(want))
+        if wrapped:                  # (GM9) a test that makes a failure of an error it catches, with the harness's mark
+            check += MADE_UP_WRAPPED_CHECK
+            tests += MADE_UP_WRAPPED_TESTS.replace("MARK", self.harness.TURNED)
+        for rel, text in (("model/gate/check.py", check), ("spec/note.txt", "made up\n"), ("tests/__init__.py", ""),
+                          ("tests/test_gate_m.py", tests)):
             path = os.path.join(tree, *rel.split("/"))
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with io.open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -1984,6 +2006,21 @@ class TheBreakHarness(unittest.TestCase):
         code, out = self.run_all(tree, [("absent", "no such text", "x"), ("adds wrong", "    return 2", "    return 5")])
         self.assertEqual(code, 1, out)
         code, out = self.run_all(tree, [("adds wrong", "    return 2", "    return 5")])
+        self.assertEqual(code, 0, out)
+
+    def test_a_failure_a_test_made_of_an_error_is_counted_with_the_errors_and_is_no_success(self):
+        self.assertEqual(self.harness.TURNED, TURNED)
+        breaks = [("h wrong", '    return [] if v else ["refused"]', '    return ["x"] if v else ["refused"]'),
+                  ("h raises", '    return [] if v else ["refused"]', '    return (1 / 0) if v else ["refused"]')]
+        tree = self.made_up(wrapped=True)
+        code, out = self.run_all(tree, breaks)
+        self.assertIn("unbroken: 4 tests pass, 1 skipped", out)
+        self.assertIn("CAUGHT       h wrong: by test_wrapped (failed)\n", out)
+        self.assertIn("CAUGHT ONLY BY AN ERROR h raises: by test_wrapped (turned)\n", out)
+        self.assertIn("2 of 2 breaks caught, 1 of them only by an error;", out)
+        self.assertEqual(code, 1, out)
+        code, out = self.run_all(tree, breaks[:1])
+        self.assertIn("1 of 1 breaks caught, 0 of them only by an error;", out)
         self.assertEqual(code, 0, out)
 
     def test_only_chooses_any_break_by_its_whole_name_and_no_other(self):
@@ -2289,7 +2326,7 @@ class SixthRound(unittest.TestCase):
             except SystemExit as e:
                 code = "stop: %s" % e.code
             except Exception as e:          # (an unexpected stop is what E2 and E3 forbid: told, so a test fails by its own assertion)
-                code = "an unexpected stop: %s: %s" % (type(e).__name__, e)
+                code = "%s: an unexpected stop: %s: %s" % (TURNED, type(e).__name__, e)
         finally:
             sys.stdout = keep
         return code, out.getvalue()
@@ -2749,7 +2786,7 @@ class SeventhRound(unittest.TestCase):
             except SystemExit as stop:
                 got = str(stop.code)
             except Exception as e:          # (a kind let through is cast, and the cast may fail: a failure of this test)
-                self.fail("%s: taken, and its cast stopped on %s: %s" % (which, type(e).__name__, e))
+                self.fail("%s: %s: taken, and its cast stopped on %s: %s" % (TURNED, which, type(e).__name__, e))
             else:
                 self.fail("%s: taken" % which)
             if which == "masked":
@@ -2928,7 +2965,8 @@ def rows_table(most):
         "jitter_tolerance.bit_error_ratio": ([TINY, 0.9999999999999999], [0, 1, 1.0]),
         "jitter_tolerance.readings": ([["a.json", "b.json"]],
                                       [[], ["a.json"], ["a.json", "a.json"], ["a.json", "A.json"], ["a.json", "b.json", "c.json"],
-                                       ["x/a.json", "b.json"], [".", "b.json"], ["", "b.json"]]),
+                                       ["x/a.json", "b.json"], [".", "b.json"], ["", "b.json"],
+                                       ["..", "b.json"], ["a.json", ".."], ["a.json", "b.json", "a.json"], [1, "b.json"]]),   # (GM9: WM8-17, WM8-8)
         "gate_choices.offsets_ppm": ([[TINY], [-BIGF, BIGF]], [[], [0], [INF], [True]]),
         "gate_choices.held_if_worst_error_under_ui": above_0,
         "gate_choices.lost_if_worst_error_over_ui": above_0,
@@ -3269,7 +3307,7 @@ class EighthRound(unittest.TestCase):
             ("nokey", "the model's result has no 'freq_ppm'"),
             ("raise", "the model raised ValueError: made to raise"),
             ("sysexit", "the model raised SystemExit: 4"),
-            ("end", "the model's process ended before it answered (it exited, or it crashed)"),
+            ("end", "the model's process ended before it answered (it exited with code 3)"),
             ("garbage", "the model's process wrote something that is not an answer on the gate's pipe for answers (UnicodeDecodeError)"),
             ("bighead", "the model's process wrote something that is not an answer on the gate's pipe for answers (a head of 1048577 bytes)"),
             ("notobject", "the model's process wrote something that is not an answer on the gate's pipe for answers (a head that is not an object)"),
@@ -3502,6 +3540,526 @@ class TheMendOfTheEighthRound(unittest.TestCase):
                 (lambda a: a["paper_loop"].update(ui_ps=1e300), A + "'gate_choices.transfer.to_hz'")):
             self.check = load_check()
             self.stop_on(self.authority_with(change), words)
+
+
+# A model's head (GM9): it forks a sleeper that ignores SIGTERM, SIGHUP and SIGINT, so that only SIGKILL ends it, and
+# writes the sleeper's process id where the test reads it. What follows the head is the model itself.
+SLEEPER_HEAD = '''import os
+import signal
+import struct
+import sys
+import time
+_pid = os.fork()
+if _pid == 0:
+    for _s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(_s, signal.SIG_IGN)
+    time.sleep(300)
+    os._exit(0)
+with open(%(pidfile)r, "w") as _f:
+    _f.write(str(_pid))
+'''
+
+# A model that writes a head of its own on the answer pipe at its first call, and ends (GM9, section B).
+WRITES_HEAD = '''
+def simulate(config, x, seed):
+    answers = sys._getframe(1).f_locals["answers"]
+    head = %r
+    answers.write(struct.pack("<I", len(head)) + head)
+    answers.flush()
+    os._exit(0)
+'''
+
+PAD_SOURCE = '''import os
+import struct
+import sys
+
+
+def simulate(config, x, seed):          # a head of exactly config["size"] bytes, or only a length past 1 MiB (GM9, E)
+    answers = sys._getframe(1).f_locals["answers"]
+    size = config["size"]
+    body = b'{"ok": false, "error": "padded"}'
+    answers.write(struct.pack("<I", size) + (body + b" " * (size - len(body)) if size <= (1 << 20) else b""))
+    answers.flush()
+    os._exit(0)
+'''
+
+# The gate's own guarded(), with judge() made to raise what a test names: an error of any kind from inside the gate.
+DRIVER_SOURCE = '''import importlib.util
+import sys
+spec = importlib.util.spec_from_file_location("gate_m_check_driven", %(check)r)
+check = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(check)
+
+
+def judge(*args, **kwargs):
+    raise %(raised)s
+
+
+check.judge = judge
+sys.exit(check.guarded(sys.argv[1:]))
+'''
+
+# The gate's own guarded(), with the reading made to take a skip that leaves nothing of check 3b's runs (GM9, C).
+DRIVER_SKIP_SOURCE = '''import importlib.util
+import sys
+spec = importlib.util.spec_from_file_location("gate_m_check_driven", %(check)r)
+check = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(check)
+real = check.check_authority
+
+
+def check_authority(auth, targets):
+    bad = real(auth, targets)
+    auth["gate_choices"]["check_3b"].update(ui_a_run=20000, skip_periods=1.0)     # a period at 33 kHz is 151515 UI
+    return bad
+
+
+check.check_authority = check_authority
+sys.exit(check.guarded(sys.argv[1:]))
+'''
+
+
+class NinthRound(unittest.TestCase):
+    """(Added 2026-12-11, GM9, after the verifier WM8.) A: every way out of the gate ends the model's group. B: what
+    the model sends is told as what it is. C: the reading's own arithmetic, products included, and spec/targets.json's
+    figures. D: the spread's longest period held to a figure. E: every edge WM8 broke. (F is in TheBreakHarness.)"""
+
+    setUp = SixthRound.setUp
+    main_with = SixthRound.main_with
+    stop_on = SeventhRound.stop_on
+    authority_with = SeventhRound.authority_with
+    rule_sides = EighthRound.rule_sides
+    authority_rule = EighthRound.authority_rule
+
+    # --- A. every way out ends the model's group
+
+    def state_of(self, pid):
+        """The state of a process by /proc, waiting up to 5 s for it to be gone (or a zombie, which is ended)."""
+        import time
+        state = None
+        for _ in range(50):
+            try:
+                with io.open("/proc/%d/stat" % pid, encoding="utf-8") as f:
+                    state = f.read().rsplit(")", 1)[1].split()[0]
+            except OSError:
+                state = "gone"
+            if state in ("gone", "Z", "X"):
+                return state
+            time.sleep(0.1)
+        try:
+            os.kill(pid, 9)            # (the process this test's own model recorded, left alive: it is a failure below)
+        except OSError:
+            pass
+        return state
+
+    def through_gate(self, body, raised=None, send=None, head=True, only="3c", driver=None, limit=60):
+        """The gate's own command on a model (SLEEPER_HEAD and body), or the gate driven with judge() raising raised
+        (or by driver, a source of the DRIVER kind); send: a signal sent to the gate once the model is inside
+        simulate(). A gate still running after limit seconds is killed, and its exit code is then -9. Returns the
+        exit code, stdout, stderr, and the state of the sleeper once the gate has ended (None without the head)."""
+        import tempfile
+        import shutil
+        import subprocess
+        import time
+        where = tempfile.mkdtemp(prefix="openphy-gm9-")
+        try:
+            pidfile, ready = os.path.join(where, "pid"), os.path.join(where, "ready")
+            path = os.path.join(where, "model.py")
+            with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write((SLEEPER_HEAD % {"pidfile": pidfile} if head else "import os\nimport struct\nimport sys\nimport time\n")
+                        + body.replace("READY", repr(ready)))
+            script = os.path.join(GATE, "check.py")
+            if raised is not None or driver is not None:
+                script = os.path.join(where, "driver.py")
+                with io.open(script, "w", encoding="utf-8", newline="\n") as f:
+                    f.write((driver or DRIVER_SOURCE) % {"check": os.path.join(GATE, "check.py"), "raised": raised})
+            p = subprocess.Popen([sys.executable, "-I", "-B", script, "--only", only, "--model", path,
+                                  "--setting", os.path.join(GATE, "stubs", "pass_setting.json")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if send is not None:
+                t0 = time.time()
+                while not os.path.exists(ready) and time.time() - t0 < 120 and p.poll() is None:
+                    time.sleep(0.05)
+                os.kill(p.pid, send)
+            try:
+                out, err = p.communicate(timeout=limit)
+            except subprocess.TimeoutExpired:
+                p.kill()                       # (the gate this test started, held past its limit: a failure below)
+                out, err = p.communicate()
+            state = None
+            if head:
+                with io.open(pidfile, encoding="utf-8") as f:
+                    state = self.state_of(int(f.read()))
+        finally:
+            shutil.rmtree(where, ignore_errors=True)
+        return p.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace"), state
+
+    PASSING = ("\nwith open(%r, encoding='utf-8') as _f:\n    exec(compile(_f.read(), 'pass_loop.py', 'exec'))\n"
+               % os.path.join(GATE, "stubs", "pass_loop.py"))
+    WAITS = "\n\ndef simulate(config, x, seed):\n    open(READY, 'w').close()\n    time.sleep(120)\n"
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the gate ends groups and catches signals on Linux only")
+    def test_the_verdict_ends_the_models_group(self):
+        code, out, err, state = self.through_gate(self.PASSING)
+        self.assertEqual(out.splitlines()[-1], "GATE M: part run (3c), no pass given", out + err)
+        self.assertEqual(code, 1)
+        self.assertIn(state, ("gone", "Z", "X"), "the sleeper the model forked outlived the gate's verdict")
+
+    STOPS = (
+        ("raise", "\n\ndef simulate(config, x, seed):\n    raise RuntimeError('made to stop')\n", "the model raised RuntimeError: made to stop"),
+        ("none", "\n\ndef simulate(config, x, seed):\n    return None\n", "the model's simulate() returned nothing (None)"),
+        ("end", "\n\ndef simulate(config, x, seed):\n    os._exit(3)\n", "the model's process ended before it answered (it exited with code 3)"),
+        ("garbage", WRITES_HEAD % b"\xff\xfe{{{", "the model's process wrote something that is not an answer on the gate's pipe for answers (UnicodeDecodeError)"),
+        ("refused", "\n\ndef simulate(config, x, seed):\n    return {'phase_out_ui': x * 1j, 'freq_ppm': x}\n",
+         "the gate refused the model's result: the model's 'phase_out_ui' is not an array of real numbers"),
+        ("load", "\nraise RuntimeError('made not to load')\n", "did not load as a model: RuntimeError: made not to load"),
+    )
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the gate ends groups and catches signals on Linux only")
+    def test_each_stop_by_name_ends_the_models_group(self):
+        for which, body, words in self.STOPS:
+            code, out, err, state = self.through_gate(body)
+            self.assertEqual(code, 1, which)
+            self.assertIn(words, err, (which, out, err))
+            self.assertNotIn("GATE M:", out, which)
+            self.assertIn(state, ("gone", "Z", "X"), "%s: the sleeper the model forked outlived the gate" % which)
+
+    RAISED = (
+        ("ZeroDivisionError('made')", "the gate stopped on an error it did not expect (ZeroDivisionError): made"),
+        ("MemoryError()", "the gate stopped on an error it did not expect (MemoryError): "),
+        ("RecursionError('made')", "the gate stopped on an error it did not expect (RecursionError): made"),
+        ("SystemExit('made to stop by name')", "made to stop by name"),
+        ("KeyboardInterrupt()", "the gate was interrupted (KeyboardInterrupt) before it ended; it gives no verdict"),
+        ("GeneratorExit('made')", "GeneratorExit: made"),
+    )
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the gate ends groups and catches signals on Linux only")
+    def test_an_error_of_any_kind_from_inside_the_gate_ends_the_models_group(self):
+        for raised, words in self.RAISED:
+            code, out, err, state = self.through_gate(self.PASSING, raised=raised)
+            self.assertEqual(code, 1, raised)
+            self.assertIn(words, err, (raised, out, err))
+            self.assertIn(state, ("gone", "Z", "X"), "%s: the sleeper the model forked outlived the gate" % raised)
+
+    SIGNALS = ("SIGTERM", "SIGHUP", "SIGINT", "SIGQUIT", "SIGUSR1", "SIGALRM")
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the gate ends groups and catches signals on Linux only")
+    def test_each_signal_the_gate_catches_ends_the_models_group(self):
+        import signal
+        for name in self.SIGNALS:
+            code, out, err, state = self.through_gate(self.WAITS, send=getattr(signal, name))
+            self.assertEqual(code, 1, (name, out, err))
+            self.assertIn("the gate was stopped by %s before it ended; it gives no verdict" % name, err, (name, out, err))
+            self.assertIn(state, ("gone", "Z", "X"), "%s: the sleeper the model forked outlived the gate" % name)
+        self.assertEqual(set(self.SIGNALS) - set(self.check.CAUGHT_NAMES), set())
+
+    # --- B. what the model sends, through the gate's own command
+
+    NOT = "the model's process wrote something that is not an answer on the gate's pipe for answers (%s)"
+    SENT = (
+        ("a head nested too deeply", WRITES_HEAD % (b"[" * 400000 + b"]" * 400000), NOT % "a head nested too deeply to read"),
+        ("a shape whose sides pass and whose count does not",
+         WRITES_HEAD % b'{"ok": true, "shapes": {"phase_out_ui": [40000000, 40000000], "freq_ppm": [10]}}',
+         NOT % "a shape of 1600000000000000 entries, more than the 40000000 the gate reads"),
+        ("a head {}", WRITES_HEAD % b"{}", NOT % "a head with no 'ok' of true or false"),
+        ("a head that is a list", WRITES_HEAD % b"[]", NOT % "a head that is not an object"),
+        ("a head ok false", WRITES_HEAD % b'{"ok": false}', NOT % "a head that says the call failed and gives no cause"),
+        ("an error that is not text", WRITES_HEAD % b'{"ok": false, "error": {"a": 1}}', NOT % "a head whose 'error' is not text"),
+        ("two causes", WRITES_HEAD % b'{"ok": false, "error": "a", "refused": "b"}', NOT % "a head that says the call failed and gives more than one cause"),
+        ("a ragged list", "\n\ndef simulate(config, x, seed):\n    return {'phase_out_ui': [[1.0, 2.0], [3.0]], 'freq_ppm': x}\n",
+         "the gate refused the model's result: the model's 'phase_out_ui' cannot be made an array of numbers (numpy: ValueError: "),
+        ("a message longer than a head", "\n\ndef simulate(config, x, seed):\n    raise ValueError('y' * 1100000)\n",
+         "the model raised ValueError: " + "y" * (400 - len("ValueError: "))),
+        ("SystemExit with a long message", "\n\ndef simulate(config, x, seed):\n    raise SystemExit('y' * 1100000)\n",
+         "the model raised SystemExit: " + "y" * (400 - len("SystemExit: "))),
+        ("an error whose text raises", "\n\nclass BadText(Exception):\n    def __str__(self):\n        raise RuntimeError('no')\n\n\n"
+         "def simulate(config, x, seed):\n    raise BadText()\n", "the model raised BadText: (its text could not be read: RuntimeError)"),
+    )
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the gate ends groups and catches signals on Linux only")
+    def test_what_the_model_sends_is_told_as_what_it_is_through_the_gates_command(self):
+        for what, body, words in self.SENT:
+            code, out, err, state = self.through_gate(body)
+            self.assertEqual(code, 1, what)
+            last = err.strip().splitlines()[-1]
+            self.assertTrue(last.startswith(words), (what, last[:600]))
+            if words.startswith("the model raised"):
+                self.assertEqual(last, words, what)
+            self.assertNotIn("did not expect", err, what)
+            self.assertIn(state, ("gone", "Z", "X"), what)
+        # a model that closes its answer pipe and lives on (no sleeper: it would hold the pipe open)
+        code, out, err, _ = self.through_gate("\n\ndef simulate(config, x, seed):\n    sys._getframe(1).f_locals['answers'].close()\n    time.sleep(60)\n",
+                                              head=False)
+        self.assertEqual(code, 1)
+        self.assertEqual(err.strip().splitlines()[-1], "the model's process closed the gate's pipe for answers before it answered, and did not end")
+
+    def test_each_head_and_shape_child_py_does_not_send_is_named(self):
+        for head, why in (([], "a head that is not an object"), ({}, "a head with no 'ok' of true or false"), ({"ok": 1}, "a head with no 'ok' of true or false"),
+                          ({"ok": False}, "a head that says the call failed and gives no cause"),
+                          ({"ok": False, "error": "a", "returned": "b"}, "a head that says the call failed and gives more than one cause"),
+                          ({"ok": False, "error": None}, "a head whose 'error' is not text"), ({"ok": False, "returned": 5}, "a head whose 'returned' is not text"),
+                          ({"ok": False, "refused": ["x"]}, "a head whose 'refused' is not text")):
+            self.assertEqual(self.check.head_fault(head), why, head)
+        for head in ({"ok": True}, {"ok": True, "shapes": {}}, {"ok": False, "error": ""}, {"ok": False, "returned": "x"}, {"ok": False, "refused": "x"}):
+            self.assertIsNone(self.check.head_fault(head), head)
+
+    # --- C. the reading's own arithmetic: products, and spec/targets.json
+
+    def test_a_product_of_two_figures_taken_alone_that_underflows_or_overflows_is_refused(self):
+        def gains(k, fg):
+            def change(a):
+                if k is not None:
+                    a["paper_loop"]["linear"]["loop_gain_per_word"] = k
+                if fg is not None:
+                    for s in a["paper_loop"]["settings"]:
+                        s["freq_gain"] = fg
+            return change
+        self.rule_sides(self.authority_rule, [gains(1e-100, 1e-100), gains(BIGF, None), gains(None, BIGF), gains(1e100, 1e100)],
+                        [gains(TINY, None), gains(None, TINY), gains(1e-200, 1e-200), gains(1e-170, 1e-170), gains(1e200, 1e200), gains(BIGF, BIGF)],
+                        "times the freq_gain of")
+        A = "FAIL    M   the gate's file model/gate/authority.json: "
+        for change, words in ((gains(TINY, None), A + "'paper_loop.linear.loop_gain_per_word', 4.94066e-324, times the freq_gain of frug=2^-12"),
+                              (gains(1e-200, 1e-200), A + "'paper_loop.linear.loop_gain_per_word', 1e-200, times the freq_gain of frug=2^-12, 1e-200, is 0")):
+            self.check = load_check()
+            self.stop_on(self.authority_with(change), words)
+
+    def targets_rule(self, change):
+        t = copy.deepcopy(self.targets)
+        change(t)
+        return self.check.check_authority(self.auth, t)
+
+    def test_each_figure_of_spec_targets_json_that_check_3b_reads_is_held(self):
+        T = "the gate's file spec/targets.json"
+
+        def at(path, v):
+            return lambda t: set_path(t, path, v)
+        for path, taken, refused, words in (
+                ("spread.rate_khz", [[30, 33], [33, 30], [1, 1]], [[0, 33], [30, 0], [30], [30, 33, 36], [-30, 33], [INF, 33], "30"], "'spread.rate_khz' is "),
+                ("spread.depth_ppm", [5300, TINY * 1e10], [0, -1, INF, True], "'spread.depth_ppm' is "),
+                ("spread.max_slope_ppm_per_us", [1250, BIGF], [0, -1, NAN], "'spread.max_slope_ppm_per_us' is "),
+                ("frame.rotator_bits", [1, 8, 64], [0, 65, 2 ** 53, 8.0, True], "'frame.rotator_bits' is "),
+                ("frame.n_interleave", [1, 4], [0, 4.0, -4], "'frame.n_interleave' is "),
+                ("read.usb_rx_random_jitter_ps_rms.value", [0, 2.42], [-TINY, INF, None], "'read.usb_rx_random_jitter_ps_rms.value' is "),
+                ("rates.5g0.line_rate_gbps", [5.0, 1], [0, -5, INF, "5"], "rate '5g0': 'line_rate_gbps' is "),
+                ("rates.5g0.receiver.rotator_step_ui", [0.01562], [0, NAN], "rate '5g0': 'receiver.rotator_step_ui' is "),
+                ("rates.5g0.receiver.random_ui_rms", [0, 0.01], [-1, INF], "rate '5g0': 'receiver.random_ui_rms' is ")):
+            self.rule_sides(self.targets_rule, [at(path, v) for v in taken], [at(path, v) for v in refused],
+                            T + (", " if words.startswith("rate") else ": ") + words)
+        for words, taken, refused in (           # (5 Gb/s: half the bit rate is 2.5 GHz, 2.5e6 kHz)
+                ("not under half the bit rate of rate '5g0'", [at("spread.rate_khz", [30, 2.4e6])], [at("spread.rate_khz", [30, 2.5e6]), at("spread.rate_khz", [BIGF, 33])]),
+                ("whose period at rate '5g0' is not a finite number of bit times", [at("rates.5g0.line_rate_gbps", 1e300)],
+                 [at("rates.5g0.line_rate_gbps", BIGF), at("spread.rate_khz", [TINY, 33])]),
+                ("whose bit time is not a finite number of seconds above 0", [at("rates.5g0.line_rate_gbps", 1e-300)], [at("rates.5g0.line_rate_gbps", TINY)]),
+                ("check 3b's ramps need one above 0 and under half a period", [at("spread.max_slope_ppm_per_us", BIGF)],
+                 [at("spread.max_slope_ppm_per_us", 1e-300), at("spread.depth_ppm", TINY), at("spread.max_slope_ppm_per_us", 1)]),
+                ("over check 3b's runs of 1000000 UI makes a phase that is not a finite number", [at("spread.depth_ppm", 1e300)], [at("spread.depth_ppm", 1e303)]),
+                ("with the receiver's own is 0", [at("read.usb_rx_random_jitter_ps_rms.value", 0)],
+                 [lambda t: (at("read.usb_rx_random_jitter_ps_rms.value", 0)(t), at("rates.5g0.receiver.random_ui_rms", 0)(t))])):
+            self.rule_sides(self.targets_rule, taken, refused, words)
+        # through main: a spread of 0 kHz, which stopped check 3b on a division by 0, is a FAIL line of M and runs no model
+        t = copy.deepcopy(self.targets)
+        t["spread"]["rate_khz"] = [0, 33.0]
+        self.stop_on({"targets.json": t}, "FAIL    M   the gate's file spec/targets.json: 'spread.rate_khz' is [0, 33.0]; it must be a list of two numbers above 0")
+
+    def test_check_3bs_lines_from_the_budget_and_the_rotator_step_are_held_finite(self):
+        def lines_with(v):
+            def fn(change):
+                lines = copy.deepcopy(self.lines)
+                lines["tracking_error_ui_peak"] = v
+                return self.check.check_together(self.auth, lines, self.targets)
+            return fn
+        self.rule_sides(lines_with(BIGF / 2), [None], [], "check 3b's line for the worst error")      # twice it is the largest float
+        self.rule_sides(lines_with(math.nextafter(BIGF / 2, INF)), [], [None], "check 3b's line for the worst error")
+        self.rule_sides(lines_with(BIGF), [], [None], "check 3b's line for the worst error")
+
+    small_tree = EighthRound.small_tree
+
+    def command_with(self, auth=None, targets=None):
+        """The gate's own command (--only 3c, the passing stub) on a copy of the gate with authority.json or
+        spec/targets.json replaced: the exit code, stdout and stderr."""
+        import tempfile
+        import shutil
+        import subprocess
+        where = tempfile.mkdtemp(prefix="openphy-gm9-")
+        try:
+            gate = self.small_tree(os.path.join(where, "t"))
+            for obj, path in ((auth, os.path.join(gate, "authority.json")), (targets, os.path.join(where, "t", "spec", "targets.json"))):
+                if obj is not None:
+                    with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+                        json.dump(obj, f)
+            p = subprocess.run([sys.executable, "-I", "-B", os.path.join(gate, "check.py"), "--only", "3c", "--model", os.path.join(gate, "stubs", "pass_loop.py")],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600)
+        finally:
+            shutil.rmtree(where, ignore_errors=True)
+        return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+
+    def test_the_products_and_figures_that_stopped_the_reading_are_each_a_fail_line_through_the_gates_command(self):
+        A = "FAIL    M   the gate's file model/gate/authority.json: "
+        T = "FAIL    M   the gate's file spec/targets.json"
+
+        def auth_with(k, fg):
+            a = copy.deepcopy(self.auth)
+            a["paper_loop"]["linear"]["loop_gain_per_word"] = k
+            for s in a["paper_loop"]["settings"]:
+                s["freq_gain"] = fg if fg is not None else s["freq_gain"]
+            return a
+
+        def targets_with(path, v):
+            t = copy.deepcopy(self.targets)
+            set_path(t, path, v)
+            return t
+        for auth, targets, words in (
+                (auth_with(TINY, None), None, A + "'paper_loop.linear.loop_gain_per_word', 4.94066e-324, times the freq_gain of frug=2^-12"),
+                (auth_with(1e-200, 1e-200), None, A + "'paper_loop.linear.loop_gain_per_word', 1e-200, times the freq_gain of frug=2^-12, 1e-200, is 0"),
+                (None, targets_with("spread.rate_khz", [0, 33.0]), T + ": 'spread.rate_khz' is [0, 33.0]; it must be a list of two numbers above 0"),
+                (None, targets_with("spread.depth_ppm", 0), T + ": 'spread.depth_ppm' is 0; it must be a finite number above 0"),
+                (None, targets_with("rates.5g0.line_rate_gbps", 0), T + ", rate '5g0': 'line_rate_gbps' is 0; it must be a finite number above 0"),
+                (None, targets_with("frame.n_interleave", 0), T + ": 'frame.n_interleave' is 0; it must be a whole number, at least 1")):
+            code, out, err = self.command_with(auth, targets)
+            self.assertEqual(code, 1, (words, out, err))
+            self.assertIn(words, out, (out, err))
+            self.assertTrue(out.endswith("the model was not run\nGATE M: NOT PASSED\n"), (out, err))
+            self.assertNotIn("did not expect", err, words)
+
+    def test_a_skip_that_leaves_nothing_is_told_in_3bs_words_if_ever_reached(self):
+        code, out, err, state = self.through_gate(self.PASSING, driver=DRIVER_SKIP_SOURCE, only="3b", limit=600)
+        self.assertEqual(code, 1, (out, err))
+        self.assertIn("FAIL    3b  the gate could not read the error (not a finite number) in ", out, (out, err))
+        self.assertEqual(out.splitlines()[-1], "GATE M: NOT PASSED", (out, err))
+        self.assertNotIn("did not expect", err)
+        self.assertIn(state, ("gone", "Z", "X"))
+
+    def test_follow_answers_in_figures_not_an_error_with_nothing_left_to_read(self):
+        x = np.zeros(100)
+        for skip in (1.0, 2.0, 1e300):
+            got = self.check.follow(x, x, 1.0, 0.01, skip, 16)          # 100 UI a period: a skip of one period leaves nothing
+            self.assertFalse(self.check.readable(got), (skip, got))
+        got = self.check.follow(x, x, 1.0, 0.01, math.nextafter(1.0, 0), 16)
+        self.assertTrue(self.check.readable(got), got)
+
+    # --- D. the longest period of the spread, held by a figure
+
+    def test_the_longest_period_of_the_spread_is_the_period_at_its_lower_rate_worked_by_hand(self):
+        # 5 Gb/s: a UI is 200 ps. The spread's lower rate, 30 kHz: a period of 1/30000 s = 33.3333 us = 33.3333e-6 / 200e-12
+        # = 166666.67 UI. (Its higher rate, 33 kHz, has the shorter period: 30.3030 us = 151515.15 UI.)
+        self.assertEqual(self.targets["spread"]["rate_khz"], [30.0, 33.0])
+        self.assertEqual(self.targets["rates"]["5g0"]["line_rate_gbps"], 5.0)
+        self.assertAlmostEqual(self.check.longest_spread_period(self.targets, "5g0"), 166666.67, delta=0.01)
+        t = copy.deepcopy(self.targets)
+        t["spread"]["rate_khz"] = [33.0, 30.0]
+        self.assertAlmostEqual(self.check.longest_spread_period(t, "5g0"), 166666.67, delta=0.01)
+
+    def test_a_skip_exactly_as_long_as_check_3bs_runs_is_refused_and_the_next_float_under_it_taken(self):
+        longest = self.check.longest_spread_period(self.targets, "5g0")
+        run = self.auth["gate_choices"]["check_3b"]["ui_a_run"]
+        for n in range(run, run + 5000):
+            s = n / longest
+            if s * longest == n and math.nextafter(s, 0) * longest < n and math.nextafter(s, INF) * longest > n:
+                break
+        else:
+            self.fail("no skip whose product with the period is exactly a whole run, near %d UI" % run)
+
+        def skip(v):
+            return lambda a: a["gate_choices"]["check_3b"].update(ui_a_run=n, skip_periods=v)
+        self.rule_sides(self.authority_rule, [skip(math.nextafter(s, 0))], [skip(s), skip(math.nextafter(s, INF))], "reaches past its runs of")
+
+    # --- E. every edge WM8 broke
+
+    def test_a_readings_point_whose_run_is_exactly_most_ui_is_taken_and_one_more_refused(self):
+        name = self.auth["jitter_tolerance"]["readings"][0]
+        reading = read(os.path.join(GATE, name))
+        most = self.check.MOST_UI
+        S = self.auth["gate_choices"]["tolerance"]["settle_ui_at_least"]
+        ui_s = self.auth["paper_loop"]["ui_ps"] * 1e-12
+
+        def auth_with(m):
+            a = copy.deepcopy(self.auth)
+            a["gate_choices"]["tolerance"].update(settle_periods=1e-300, periods_measured=1e-300, ui_measured_at_least=m)
+            return a
+        f = reading["curves"]["frug=2^-11"]["points"][0]["f_khz"] * 1e3
+        for m, run, refused in ((most - S - 1, most - 1, False), (most - S, most, False), (most - S + 1, most + 1, True)):
+            a = auth_with(m)
+            self.assertEqual(self.check.tolerance_run(f, ui_s, a["gate_choices"]["tolerance"]), run)
+            got = self.check.check_reading(reading, name, a)
+            self.assertEqual(bool([g for g in got if "where check 1b's run would be longer than" in g]), refused, (m, got))
+
+    def test_whole_periods_at_half_a_cycle_a_ui_and_the_next_float_each_side(self):
+        self.assertEqual(self.check.whole_periods(100, 0, 0.5, 1.0), 0)
+        self.assertEqual(self.check.whole_periods(100, 0, math.nextafter(0.5, 0), 1.0), 49)
+        self.assertEqual(self.check.whole_periods(100, 0, math.nextafter(0.5, 1), 1.0), 0)
+        self.assertEqual(self.check.whole_periods(100, 0, 0.25, 1.0), 25)
+
+    def test_returned_cuts_a_kinds_name_at_40_characters(self):
+        tail = "; it must return a dict holding 'phase_out_ui' and 'freq_ppm'"
+        for n, kept in ((40, 40), (41, 40), (4001, 40), (39, 39)):
+            self.assertEqual(self.check.returned("k" * n), "the model's simulate() returned a " + "k" * kept + tail, n)
+
+    def test_a_head_of_exactly_1_mib_is_read_and_one_byte_more_is_not(self):
+        import tempfile
+        import shutil
+        where = tempfile.mkdtemp(prefix="openphy-gm9-")
+        try:
+            path = os.path.join(where, "pad.py")
+            with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(PAD_SOURCE)
+            for size, words in (((1 << 20) - 1, "the model raised padded"), (1 << 20, "the model raised padded"),
+                                ((1 << 20) + 1, NinthRound.NOT % "a head of 1048577 bytes")):
+                out = io.StringIO()
+                keep, sys.stdout = sys.stdout, out
+                try:
+                    child = self.check.Child(path)
+                    try:
+                        with self.assertRaises(SystemExit) as stop:
+                            self.check.Model(child).run({"size": size}, np.zeros(10), 1)
+                    finally:
+                        child.close()
+                        child.end_group()
+                finally:
+                    sys.stdout = keep
+                self.assertEqual(str(stop.exception.code), words, size)
+        finally:
+            shutil.rmtree(where, ignore_errors=True)
+
+    def test_a_shape_is_held_side_by_side_and_as_a_whole_at_both_sides_of_each_bound(self):
+        most = 2 * self.check.MOST_UI
+        for shape in ([most], [0], [], [most, 1], [1, most], [2, most // 2], [1, 1, most]):
+            self.assertIsNone(self.check.shape_fault(shape), shape)
+        for shape, why in (([most + 1], "a shape that is not one"), ([10 * most], "a shape that is not one"), ([-1], "a shape that is not one"),
+                           ([-5], "a shape that is not one"), ([True], "a shape that is not one"), ([1.0], "a shape that is not one"),
+                           ("10", "a shape that is not one"), (10, "a shape that is not one"),
+                           ([most, 2], "a shape of %d entries, more than the %d the gate reads" % (2 * most, most)),
+                           ([2, most // 2 + 1], "a shape of %d entries, more than the %d the gate reads" % (most + 2, most)),
+                           ([40000000, 40000000], "a shape of 1600000000000000 entries, more than the 40000000 the gate reads")):
+            self.assertEqual(self.check.shape_fault(shape), why, shape)
+
+    def test_a_gain_of_exactly_minus_3_0103_db_is_on_the_line_and_the_next_float_each_side(self):
+        ch = self.auth["gate_choices"]["transfer"]
+        freqs = np.geomspace(ch["from_hz"], ch["to_hz"], ch["points"])
+        lf = np.log10(freqs)
+        line, under, over = -3.0103, math.nextafter(-3.0103, -INF), math.nextafter(-3.0103, INF)
+        for at, cause in ((line, "above"), (over, "above"), (under, "under")):         # the whole sweep at the line: its cause
+            _, bw = self.check.peak_and_bandwidth_db(freqs, np.full(len(freqs), at))
+            self.assertTrue(math.isnan(bw), at)
+            self.assertEqual(bw.cause, cause, at)
+        rest = [-10.0] * (len(freqs) - 4)
+        _, bw = self.check.peak_and_bandwidth_db(freqs, np.array([0.0, line, line, -10.0] + rest))      # a point on the line is not under it
+        self.assertEqual(bw, float(10 ** lf[2]))
+        _, bw = self.check.peak_and_bandwidth_db(freqs, np.array([0.0, over, -10.0, -10.0] + rest))
+        self.assertTrue(10 ** lf[1] <= bw < 10 ** lf[2], bw)
+        _, bw = self.check.peak_and_bandwidth_db(freqs, np.array([0.0, under, -10.0, -10.0] + rest))
+        self.assertTrue(10 ** lf[0] < bw < 10 ** lf[1], bw)
+
+    def test_the_readme_states_the_ninth_rounds_rules_and_limits(self):
+        with io.open(os.path.join(GATE, "README.md"), encoding="utf-8") as f:
+            text = " ".join(f.read().split())
+        for words in ("on every way out of the gate that Python sees",
+                      "a signal that cannot be caught",
+                      "WM7 had a process the model started live 90 s, 80 s past the gate's verdict",
+                      "a model run by a person at a terminal can write to that terminal",
+                      "waits up to 10 s",
+                      "If the gate is run as root, closing the process does not keep another root process out.",
+                      "a product of two figures",
+                      "`spec/targets.json`'s figures that check 3b and the setting's check read"):
+            self.assertIn(words, text)
 
 
 if __name__ == "__main__":

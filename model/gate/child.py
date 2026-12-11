@@ -17,6 +17,7 @@ loaded.
 import io
 import json
 import os
+import signal
 import struct
 import sys
 import types
@@ -27,11 +28,26 @@ KEYS = ("phase_out_ui", "freq_ppm")
 REFUSED_KINDS = "bcmMOSUVT"
 
 
+LONGEST_TEXT = 1000    # the longest text of an error, or name of a kind, sent to the gate (check.py prints at most 400)
+
+
 class Refused(Exception):
     """A result the gate takes from no model: not an array of real numbers."""
 
 
+def described(e):
+    """An error as it is sent: its kind and its text, cut, so that the head stays far under check.py's bound and
+    the cause stays that the model raised; a text that cannot be read is said so (GM9, after the verifier WM8)."""
+    try:
+        text = str(e)
+    except BaseException as inner:          # (its __str__ is the model's)
+        text = "(its text could not be read: %s)" % type(inner).__name__
+    return ("%s: %s" % (type(e).__name__[:200], text))[:LONGEST_TEXT]
+
+
 def main(argv):
+    if hasattr(signal, "pthread_sigmask"):     # (check.py blocks the signals it catches while it starts this process)
+        signal.pthread_sigmask(signal.SIG_SETMASK, set())
     path = argv[0]
     answers = os.fdopen(os.dup(sys.stdout.fileno()), "wb")
     sys.stdout.flush()
@@ -56,7 +72,7 @@ def main(argv):
         if not hasattr(mod, "simulate"):
             raise RuntimeError("it has no simulate(config, phase_in_ui, seed)")
     except BaseException as e:        # a model that calls exit while loading is a model that did not load
-        send({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
+        send({"ok": False, "error": described(e)})
         return 1
     send({"ok": True})
 
@@ -70,7 +86,7 @@ def main(argv):
         try:
             out = mod.simulate(head["config"], phase_in, head["seed"])
             if not isinstance(out, dict):      # (GM8: told as what it is, not as a TypeError the model never raised)
-                send({"ok": False, "returned": type(out).__name__})
+                send({"ok": False, "returned": type(out).__name__[:LONGEST_TEXT]})
                 continue
             shapes, arrays = {}, []
             for key in KEYS:
@@ -80,7 +96,13 @@ def main(argv):
                 if isinstance(out[key], np.ma.MaskedArray):
                     raise Refused("the model's '%s' is a masked array; the gate does not judge one (it would read the values the "
                                   "mask hides)" % key)
-                got = np.asarray(out[key])
+                value = out[key]
+                try:
+                    got = np.asarray(value)
+                except Exception as e:            # (GM9: numpy's own conversion, not the model, raised; a ragged list, say)
+                    if hasattr(type(value), "__array__"):
+                        raise                     # (an __array__ of the model's own raised: the model raised)
+                    raise Refused("the model's '%s' cannot be made an array of numbers (numpy: %s)" % (key, described(e)[:300]))
                 if got.dtype.kind in REFUSED_KINDS:       # never cast (GM6, after WM5; by kind since GM7, after WM6)
                     raise Refused("the model's '%s' is not an array of real numbers (numpy calls it %s); the gate takes "
                                   "no other kind, and casts none" % (key, got.dtype))
@@ -92,9 +114,9 @@ def main(argv):
                 arrays.append(np.ascontiguousarray(arr, dtype="<f8").tobytes())
             send({"ok": True, "shapes": shapes}, arrays)
         except Refused as e:
-            send({"ok": False, "refused": str(e)})
+            send({"ok": False, "refused": str(e)[:LONGEST_TEXT]})
         except BaseException as e:    # exit included: the checker is told, and decides
-            send({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
+            send({"ok": False, "error": described(e)})
 
 
 if __name__ == "__main__":
