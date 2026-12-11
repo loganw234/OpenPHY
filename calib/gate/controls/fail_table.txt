@@ -27,23 +27,23 @@ report  draw     sky130A: pair 130, plate_large 83, plate_small 37, side 141, su
 report  extract  kpex on ihp-sg13g2: not offered by the flow: not offered by this table
 report  extract  kpex on sky130A: not offered by the flow: not offered by this table
 report  extract  magic on ihp-sg13g2: version as the flow gives it (the flow's word): magic 8.3.706
-FAIL    extract  magic on ihp-sg13g2 (a) plate: -15.95 aF/um^2 from the 114 and 23 um squares (the 114 um square alone, fringe in: 51.97); hand 67.23; ratio -0.237, off -123.7 % (line 10 %)
-report  extract  magic on ihp-sg13g2 control: against the misread gap's 37.81 the plate is off -142.2 % (outside the line)
-report  extract  magic on ihp-sg13g2: Magic's plate is -0.237 times the hand figure at the pinned version (the '100x' of 2026 is seen)
+FAIL    extract  magic on ihp-sg13g2: the plates' per area (Metal2 over Metal1, top-bot) is -15.95 aF/um^2 from the 114 and 23 um squares: not above zero and finite, which no plate has; refused
 FAIL    extract  magic on ihp-sg13g2 (b) wire R: 137.50 ohm over 362 um; hand 248.88 (RPSQ x squares); off -44.8 % (line 10 %)
 PASS    extract  magic on ihp-sg13g2 (c) minimum wire C: 8475.0 aF over 100 um; the gate's field solve: 8475.0 (ends left out); off -0.0 % (line 10 %)
 report  extract  magic on ihp-sg13g2 (c) the technology LEF's figure for the same wire: 6888.5 aF; extractor / LEF = 1.230; no line
 FAIL    extract  magic on ihp-sg13g2 (d) pair coupling: 12758.0 aF over 194 um; field solve 24751.5; off -48.5 % (line 10 %)
 report  extract  magic on ihp-sg13g2: extraction file /foss/pdks/ihp-sg13g2/libs.tech/magic/ihp-sg13g2-extract.tech, the kit's own (sha256 0f9116fe9e04..., as the authority and env/manifests hold it)
 report  extract  magic on ihp-sg13g2 control: every capacitance figure in ihp-sg13g2-extract.tech times its kind's factor: area 4.73 (25 defaultareacap); overlap 2.97 (174 defaultoverlap); perimeter 5.99 (25 defaultperimeter); sideoverlap 3.75 (258 defaultsideoverlap); sidewall 2.37 (24 defaultsidewall)
-FAIL    extract  magic on ihp-sg13g2 control: plate per area -31.45 aF/um^2, 1.971 times before (the overlap kind's 2.97: must be that within 10 %)
+FAIL    extract  magic on ihp-sg13g2 control: plate per area -31.45 aF/um^2: the figure before is -15.95, not above zero and finite (no capacitance, or a per area of zero or below), so no ratio can be taken (the overlap kind's 2.97)
 FAIL    extract  magic on ihp-sg13g2 control: side, top-bot 7128.0 aF, 1.000 times the second copy's 7128.0 aF (the sideoverlap kind's 3.75: must be that within 10 %)
 report  extract  magic on ihp-sg13g2 control: side, top-bot 1.000 times before with every kind changed, 1.000 with the sideoverlap kind at 1; no line
 FAIL    extract  magic on ihp-sg13g2 control: Metal1 square to the substrate per area 64.00 aF/um^2, 1.000 times before (the area kind's 4.73: must be that within 10 %)
 FAIL    extract  magic on ihp-sg13g2 control: pair, coupling p-n 12758.0 aF, 1.000 times before (the sidewall kind's 2.37: must be that within 10 %)
 FAIL    extract  magic on ihp-sg13g2 control: wire_c, capacitance on w 8475.0 aF, 1.000 times before (expected 5.907 = (4.73 x 560.2 + 5.99 x 7929.5) / 8489.7, the area and perimeter kinds' factors on the file's own terms for this wire: must be that within 10 %)
-FAIL    extract  magic on ihp-sg13g2 control: the changed extraction file could not be run through the flow: ZeroDivisionError: division by zero
-report  extract  result magic on ihp-sg13g2: not passed (missed: (a) plate, (b) resistance, (d) coupling)
+FAIL    extract  magic on ihp-sg13g2 control: wire_r, its capacitance 0.0 aF: the figure before is 0, not above zero and finite (no capacitance, or a per area of zero or below), so no ratio can be taken (expected 5.907 = (4.73 x 2028.1 + 5.99 x 28671.5) / 30699.6, the area and perimeter kinds' factors on the file's own terms for this wire)
+PASS    extract  magic on ihp-sg13g2 control: wire_r, resistance a-b 137.500 ohm, 1.000 times before (the file's resistances are unchanged, so 1: must be that within 10 %)
+report  extract  magic on ihp-sg13g2 control: pair, p to everything but n, 1.000 times before (a lone wire's terms would give 5.907); no line (Magic 8.3.706 shields the facing edges' fringe by a rule of its own, which does not follow the file's terms)
+report  extract  result magic on ihp-sg13g2: not passed (missed: (a) plate: per area not above zero, (b) resistance, (d) coupling)
 report  extract  magic on sky130A: version as the flow gives it (the flow's word): magic 8.3.706
 report  extract  magic on sky130A (a) plate, no line (no permittivity in the kit's files): 153.88 aF/um^2 from the 83 and 37 um squares; the Magic file's own figure 133.86 (ratio 1.150); er 3.9 over its gap 127.89 (ratio 1.203)
 FAIL    extract  magic on sky130A (b) wire R: 178.57 ohm over 153 um; hand 136.61 (RPSQ x squares); off +30.7 % (line 10 %)
@@ -57,28 +57,31 @@ report  extract  magic on sky130A control: side, top-bot 1.000 times before with
 FAIL    extract  magic on sky130A control: Metal1 square to the substrate per area 1.32 aF/um^2, 1.000 times before (the area kind's 4.73: must be that within 10 %)
 FAIL    extract  magic on sky130A control: pair, coupling p-n 11000.0 aF, 1.000 times before (the sidewall kind's 2.37: must be that within 10 %)
 FAIL    extract  magic on sky130A control: wire_c, capacitance on w 8485.7 aF, 1.000 times before (expected 5.936 = (4.73 x 664.1 + 5.99 x 14941.1) / 15605.2, the area and perimeter kinds' factors on the file's own terms for this wire: must be that within 10 %)
-FAIL    extract  magic on sky130A control: the changed extraction file could not be run through the flow: ZeroDivisionError: division by zero
+FAIL    extract  magic on sky130A control: wire_r, its capacitance 0.0 aF: the figure before is 0, not above zero and finite (no capacitance, or a per area of zero or below), so no ratio can be taken (expected 5.936 = (4.73 x 552.2 + 5.99 x 12425.8) / 12978.0, the area and perimeter kinds' factors on the file's own terms for this wire)
+PASS    extract  magic on sky130A control: wire_r, resistance a-b 178.571 ohm, 1.000 times before (the file's resistances are unchanged, so 1: must be that within 10 %)
+report  extract  magic on sky130A control: pair, p to everything but n, 1.000 times before (a lone wire's terms would give 5.936); no line (Magic 8.3.706 shields the facing edges' fringe by a rule of its own, which does not follow the file's terms)
 report  extract  result magic on sky130A: not passed (missed: (b) resistance, (c) wire C)
 report  extract  tbl on ihp-sg13g2: version as the flow gives it (the flow's word): tbl 1
-FAIL    extract  tbl on ihp-sg13g2 (a) plate: -15.95 aF/um^2 from the 114 and 23 um squares (the 114 um square alone, fringe in: 51.97); hand 67.23; ratio -0.237, off -123.7 % (line 10 %)
-report  extract  tbl on ihp-sg13g2 control: against the misread gap's 37.81 the plate is off -142.2 % (outside the line)
+FAIL    extract  tbl on ihp-sg13g2: the plates' per area (Metal2 over Metal1, top-bot) is -15.95 aF/um^2 from the 114 and 23 um squares: not above zero and finite, which no plate has; refused
 FAIL    extract  tbl on ihp-sg13g2 (b) wire R: 137.50 ohm over 362 um; hand 248.88 (RPSQ x squares); off -44.8 % (line 10 %)
 PASS    extract  tbl on ihp-sg13g2 (c) minimum wire C: 8475.0 aF over 100 um; the gate's field solve: 8475.0 (ends left out); off -0.0 % (line 10 %)
 report  extract  tbl on ihp-sg13g2 (c) the technology LEF's figure for the same wire: 6888.5 aF; extractor / LEF = 1.230; no line
 FAIL    extract  tbl on ihp-sg13g2 (d) pair coupling: 12758.0 aF over 194 um; field solve 24751.5; off -48.5 % (line 10 %)
 report  extract  tbl on ihp-sg13g2: extraction file /foss/pdks/ihp-sg13g2/libs.tech/magic/ihp-sg13g2-extract.tech, the kit's own (sha256 0f9116fe9e04..., as the authority and env/manifests hold it)
 report  extract  tbl on ihp-sg13g2 control: every capacitance figure in ihp-sg13g2-extract.tech times its kind's factor: area 4.73 (25 defaultareacap); overlap 2.97 (174 defaultoverlap); perimeter 5.99 (25 defaultperimeter); sideoverlap 3.75 (258 defaultsideoverlap); sidewall 2.37 (24 defaultsidewall)
-FAIL    extract  tbl on ihp-sg13g2 control: plate per area -18.28 aF/um^2, 1.146 times before (the overlap kind's 2.97: must be that within 10 %)
+FAIL    extract  tbl on ihp-sg13g2 control: plate per area -18.28 aF/um^2: the figure before is -15.95, not above zero and finite (no capacitance, or a per area of zero or below), so no ratio can be taken (the overlap kind's 2.97)
 FAIL    extract  tbl on ihp-sg13g2 control: side, top-bot 7128.0 aF, 1.000 times the second copy's 7128.0 aF (the sideoverlap kind's 3.75: must be that within 10 %)
 report  extract  tbl on ihp-sg13g2 control: side, top-bot 1.000 times before with every kind changed, 1.000 with the sideoverlap kind at 1; no line
 FAIL    extract  tbl on ihp-sg13g2 control: Metal1 square to the substrate per area 64.00 aF/um^2, 1.000 times before (the area kind's 4.73: must be that within 10 %)
 FAIL    extract  tbl on ihp-sg13g2 control: pair, coupling p-n 12758.0 aF, 1.000 times before (the sidewall kind's 2.37: must be that within 10 %)
 FAIL    extract  tbl on ihp-sg13g2 control: wire_c, capacitance on w 8475.0 aF, 1.000 times before (expected 5.907 = (4.73 x 560.2 + 5.99 x 7929.5) / 8489.7, the area and perimeter kinds' factors on the file's own terms for this wire: must be that within 10 %)
-FAIL    extract  tbl on ihp-sg13g2 control: the changed extraction file could not be run through the flow: ZeroDivisionError: division by zero
-report  extract  result tbl on ihp-sg13g2: not passed (missed: (a) plate, (b) resistance, (d) coupling)
-FAIL    passed   calib/gate/stubs/fail_table_passed.json claims 'passed' for magic on ihp-sg13g2; the gate found 'not passed' (missed: (a) plate, (b) resistance, (d) coupling): the file claims more than the gate printed
+FAIL    extract  tbl on ihp-sg13g2 control: wire_r, its capacitance 0.0 aF: the figure before is 0, not above zero and finite (no capacitance, or a per area of zero or below), so no ratio can be taken (expected 5.907 = (4.73 x 2028.1 + 5.99 x 28671.5) / 30699.6, the area and perimeter kinds' factors on the file's own terms for this wire)
+PASS    extract  tbl on ihp-sg13g2 control: wire_r, resistance a-b 137.500 ohm, 1.000 times before (the file's resistances are unchanged, so 1: must be that within 10 %)
+report  extract  tbl on ihp-sg13g2 control: pair, p to everything but n, 1.000 times before (a lone wire's terms would give 5.907); no line (Magic 8.3.706 shields the facing edges' fringe by a rule of its own, which does not follow the file's terms)
+report  extract  result tbl on ihp-sg13g2: not passed (missed: (a) plate: per area not above zero, (b) resistance, (d) coupling)
+FAIL    passed   calib/gate/stubs/fail_table_passed.json claims 'passed' for magic on ihp-sg13g2; the gate found 'not passed' (missed: (a) plate: per area not above zero, (b) resistance, (d) coupling): the file claims more than the gate printed
 FAIL    passed   calib/gate/stubs/fail_table_passed.json claims 'passed, coupling unchecked' for magic on sky130A; the gate found 'not passed' (missed: (b) resistance, (c) wire C): the file claims more than the gate printed
-FAIL    passed   calib/gate/stubs/fail_table_passed.json claims 'passed' for tbl on ihp-sg13g2; the gate found 'not passed' (missed: (a) plate, (b) resistance, (d) coupling): the file claims more than the gate printed
+FAIL    passed   calib/gate/stubs/fail_table_passed.json claims 'passed' for tbl on ihp-sg13g2; the gate found 'not passed' (missed: (a) plate: per area not above zero, (b) resistance, (d) coupling): the file claims more than the gate printed
 FAIL    passed   no extractor reached a passing result on any kit: the parcel has given D13 nothing to use
 report  ring     measured fit, recomputed from 42 rows of sweep_div8.csv: T = 0.2399 ns x N + 4.194 ns (residuals -0.67 to +0.78 ns); the page says 0.240 x N + 4.19 (-0.66 to +0.76); 120.0 ps of delay per inverter
 report  ring     limit of the measurement: One chip swept (chip 1); a second chip runs about 2 percent slower at 3 stages.
@@ -103,5 +106,5 @@ report  ring     161 stages: predicted  42.814 ns, measured  42.160 ns, predicte
 report  ring     predicted fit: T = 0.2399 ns x N + 4.190 ns; 120.0 ps per inverter against the measured 120.0 (ratio 1.000)
 report  ring     tie not run: the prediction is the parcel's word (no kept tie in calib/gate/controls/tie.json for netlist 375a0075825b... and prediction 58475fc3ac0e...)
 PASS    guard    the files the gate rests on (every file under calib/gate, spec, sim, env, gates; the ring's netlist and table, and third_party/MANIFEST.json; the run's layouts) are as they were before the parcel's processes ran
-        10 passed, 30 failed, 59 reported; in 66 s
+        13 passed, 30 failed, 59 reported; in 71 s
 GATE X: NOT PASSED

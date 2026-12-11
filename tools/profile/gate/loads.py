@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Experiment, not part of the verdict: does what the chain's load copies are loaded with move check 6's figure?
 
-    python -I env/run -- python3 -I tools/profile/gate/loads.py KIT [KIT ...]
+    python -I env/run -- python3 -I -B tools/profile/gate/loads.py KIT [KIT ...]
 
 For each corner of each kit, the chain of check 6 four ways, the same stages read (5 and 6 of nine):
   plain     the chain as check 6 builds it (each stage drives the next and three copies that drive nothing);

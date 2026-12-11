@@ -25,7 +25,7 @@
         "model/"
       ],
       "gate": "model/gate",
-      "gate_sha256": "ff2c4377db855501a3c7787c7d7c257abaddd8a8c171231fe41ef03c2f1c25c2",
+      "gate_sha256": "7684d11abadeb4da6a1a5b79190b137624efe55ac1b37ff86762edfce6f9f7e4",
       "pass_lines_sha256": "e52a24da8cb0505de18c65b7b057b87c18bb0f5ec17cae8a0210861379deed53",
       "work": "model/loop.py",
       "in_image": true,
@@ -112,7 +112,7 @@
         "profiles/"
       ],
       "gate": "tools/profile/gate",
-      "gate_sha256": "96d60a573138092e459dcc66f9930c60b0d0d0ccf9de80f2af5aec5bb67d557e",
+      "gate_sha256": "d2edeeef2b189ee3617084e8cf3f08b530f78134b2fb94de04c0fe3910fa9e6b",
       "pass_lines_sha256": "399cdafe12aef4089ffedfdedfe40dddf60e976f8574cf44b9ce69b8d3db9fe6",
       "work": "tools/profile/liberty.py",
       "in_image": true,
@@ -244,7 +244,7 @@
         "calib/"
       ],
       "gate": "calib/gate",
-      "gate_sha256": "f6466500c773f3818099fe5d66be4615cfd8be9a1e9770b8d308617dd29b437d",
+      "gate_sha256": "af84a7ba947bb322e80c904d5fc4ef6d5545942d8ca908359e98197beccc7376",
       "pass_lines_sha256": "0cdc07c7c7ef705b25bf92aa94cc6a2936cbb89a9e6211d37e84ba3d7b28cbc2",
       "work": "calib/flow.py",
       "in_image": true,
@@ -427,7 +427,7 @@
         "tb/"
       ],
       "gate": "rtl/gate",
-      "gate_sha256": "b6f7c84332401bf6db0339564c3f84ee7a19e31f64ca3cbcfa9ee14179706d75",
+      "gate_sha256": "0a349a9707c6353588cd2cdcd442cb279e9722d3332822f300307131fa637406",
       "pass_lines_sha256": "55068ad5ce66ea8b2b7e4490cc01de6b010431f398cdbe0c59ea85fc9a9ccfca",
       "work": "rtl/enc8b10b.v",
       "in_image": true,
@@ -706,6 +706,32 @@
           ],
           "must": "fail",
           "kept": "rtl/gate/controls/fail_unsized_packed.txt"
+        },
+        {
+          "name": "failing stub: the checker saturates its count with an unsized 'hFFFF_FFFF that Yosys builds as 0 (WD7)",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_saturate_unsized"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_saturate_unsized.txt"
+        },
+        {
+          "name": "failing stub: the checker's synced falls for one cycle in the error-free run (WD7)",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_synced_falls"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_synced_falls.txt"
         },
         {
           "name": "passing stub",

@@ -1,6 +1,7 @@
 """The plan's second control: a copy of an extraction file with every capacitance figure in it changed, each kind of
-figure by its own factor, which the gate draws for each run (1.50 to 3.00, any two at least 0.30 apart; the
-plan's "doubled", with the factors no longer known in advance and no longer one number).
+figure by its own factor, which the gate draws for each run (authority.json 'draw': 2.25 to 6.00, any two in a ratio
+of at least 5/4, since round 6; the plan's "doubled", with the factors no longer known in advance and no longer one
+number).
 
 The gate makes the copy itself, from a file of the kit's own whose hash it holds; the parcel only says which files
 its extractor reads its capacitance figures from (flow.py files). One format is known: a Magic technology file

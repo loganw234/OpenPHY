@@ -30,113 +30,156 @@ python -I gates/run
 It fails by name if the tree and the registry disagree, if any file of a gate (code or data) has changed
 without the registry changing, if a parcel's pass lines or the manifest of fetched files have changed without
 the registry changing, if a file under `third_party/` (whatever its name) is not the listed file, if a file sits
-under no owner, if a text file has a carriage return in it, if
-an owning file is not what its script writes or uses a standing word outside `spec/standings.json`, or if a
-registered parcel's gate does not pass. `python -I gates/run --controls` also runs each gate against its
-stubs: those that must fail and one that must pass. A control counts only if the gate reached its verdict,
-and its output must be the run kept beside the gate. `--controls=M,X` runs the controls of the named gates
-only (ids as in `gates/parcels.json`; an id that is no registered parcel is refused before anything runs). A
-run that leaves out any registered gate's controls is a part run: it gives no pass (exit code 3 if nothing
-failed), and a line beginning `PART RUN:` says whose controls were run and whose were not; a gate whose
-controls stopped part-way (or were stopped by a changed hash) counts as not run. `--jobs N` (N from 1 to 9999; only with `--controls` or
-`--controls=...`, and refused otherwise or with `--hash`) runs the controls of up to N gates at the same time
-(one gate's controls still one after another); each gate's output is held and printed whole, in the registry's
-order, the same lines a run with `--jobs 1` (the default) prints, except where the walk of the gates stops (see
-below: the results of controls that had started are printed after the FAIL that stopped it, and what they
-found counts). The environment check is asked once, before
-they start. Every run checks each control's entry in the registry, with or without `--controls`: a name that
-is not blank once stripped and is no other control's of the same gate; a `must` of `pass` or `fail`; a kept run,
-and the command's script, each a regular file inside the tree; every argument of the command that names a
-file, a file or directory inside the tree. A path there is written from the tree's root with `/`: one that is
-absolute, has a `..`, `.` or empty part, has a backslash, is a symbolic link, or whose real place is outside
-the tree is a failure by name. An argument names a file when its value (the whole argument; for one beginning
-with `-`, what follows its first `=`; a `-` argument with no `=` names nothing) holds a `/` or a `\`, or ends
-with a dot, a letter and letters or digits (`absent.py` does; `1.5` and `3c` do not). The kept run's last line
-that is not blank must be the verdict its `must` calls for. A control whose script is not a file inside the
-tree is not run (one whose script is not there is run, and reaches no verdict). The gates a run owes are those
-of the one reading of the registry: a registered gate whose directory is not there when its turn comes (its
-controls, its own tests, or the gate itself), whatever was printed about it before, is a failure by name each
-time, never dropped. A hash taken earlier is not trusted later: just before a gate's own tests, before each
-of its controls, and before it is run on the parcel's work, its hash and the hash of its pass lines are taken
-again and compared with the registry, and once more for every registered gate after the last step; a
-difference is a failure naming the gate and the step, and that step is not run. A gate with no tests of its
-own (and its hash unchanged) gets a line saying so. The lead's tests and a gate's own tests pass only if
-unittest's own summary says OK, the exit code is 0, at least one test ran and not every one was skipped; the
-line that says they pass gives how many ran and how many of them were skipped.
+under no owner, if a text file has a carriage return in it, if an owning file is not what its script writes or
+uses a standing word outside `spec/standings.json`, or if a registered parcel's gate does not pass.
+`python -I gates/run --controls` also runs each gate against its stubs: those that must fail and one that must
+pass. A control counts only if the gate reached its verdict, and its output must be its kept run, a file under
+the gate. `--controls=M,X` runs the controls of the named gates only (ids as in `gates/parcels.json`; an id that
+is no registered parcel is refused before anything runs). A run that leaves out any registered gate's controls
+is a part run: it gives no pass (exit code 3 if nothing failed), and a line beginning `PART RUN:` says whose
+controls were run and whose were not; a gate whose controls stopped part-way (or were stopped by a changed hash)
+counts as not run. `--jobs N` (N from 1 to 9999; only with `--controls` or `--controls=...`, and refused
+otherwise or with `--hash`) runs the controls of up to N gates at the same time (one gate's controls still one
+after another); each gate's output is held and printed whole, in the registry's order, the same lines a run with
+`--jobs 1` (the default) prints, except where the walk of the gates stops (see R5 below): there the results of
+controls that had started are printed after the FAIL that stopped it, and what they found counts; and a control
+of any gate, an earlier gate's too, that had not started is not run, where a serial run would have run it, and
+its gate counts as not run. The environment check is asked once, before they start. `python -I gates/run --hash`
+is given alone (with any other option it is refused, exit code 2, nothing run): it prints each gate's hash, the
+hash of its pass lines and the hash of each manifest of fetched files, which the lead enters in the registry when
+one changes; a registry or a file it cannot read is a FAIL line by name, exit code 1.
 
-The judge runs from source, in three ways. First, `gates/run` imports nothing from the tree in its own
-process: N, the band and the dividers of `spec/budget.py` are asked of a child process. Second, every Python
-process the one command starts (the frame's, the budget's check, the lead's tests, a gate's own tests, a gate,
-a control, the environment check, and on the far side of `env/run` the Python it starts in the image) runs with
-`-I -B -X pycache_prefix=<dir>`, `<dir>` a fresh empty directory outside the tree made for that one process and
-removed when it ends (in the image, a new name under the container's `/tmp`, which nothing has made); `env/run`
-runs its own Python processes, on either side of `ssh`, so too. With the prefix, Python reads a module's compiled
-file only under that directory, never from a `__pycache__` beside the source, so a compiled file under the tree
-is not read, however often and by whatever process it is written there (measured in the image's Python 3.12.3
-on 2026-12-10, and held by a test there). Third, at the start of a run and at every clearing (before every run
-of a gate, each control included, before each gate's own tests and before the lead's tests), what Python
-would load in place of a source is refused by name: found by experiment in the image's Python, a compiled
-file (`.pyc`) outside a `__pycache__` (loaded where no source of its name is; refused whether one is or not),
-an extension module (a name ending `.so`, as `.cpython-312-x86_64-linux-gnu.so`, `.abi3.so` and `.so`, or
-`.pyd`; loaded before a source of the same name), and a package directory (with an `__init__` of any of those
-kinds) beside a module of the same name (the package is loaded). Measured as not loaded in place of a source:
-a `.pyc` beside its source, a `.pyo`, an `opt-` compiled file, a `.pth` file, a `.pyw` and a `.zip` in a
-directory a module is imported from. The directories of fetched files are neither searched nor cleared: what is
-in them is held byte for byte by their manifests. At the
-start such a find stops the run (exit code 1, nothing that runs Python from the tree run); at a later
-clearing it is a failure as any failure to clear is. The clearing stays: every compiled Python file in the tree
-is removed at each of those points; under `--jobs` each gate's thread does the same before each of its
-controls, while the others run: a file another thread or process removed first is passed over, and a
-`__pycache__` directory that a file has just been written into is emptied and tried again three times, then
-left, its new file removed by the next clearing. A symbolic link is removed, never followed. Any other error
-(a file or directory that cannot be removed or listed) is a FAIL line naming the path and the error, exit code
-1. Before the lead's tests or a gate's own tests, those tests are then not run and the run goes on. Before a
-control or a gate, the walk of the gates stops there: in a serial run no control of that gate or of a later
-one is run; under `--jobs` no control that has not started is started, in any gate, and a control that had
-started finishes and its result is printed. What the three leave: a gate's own child processes are started
-by the gate, not by the command; they do not inherit these flags, and what they read is the gate's to answer
-for (within one control, a compiled file one of gate A's `write_profile.py` processes writes, without `-B`,
-can be read by the next of them); and a file of the kinds refused that is written after a clearing, before
-the child that would load it starts, is not seen.
+Its rules, each held by a test in `tests/test_run.py`:
 
-Gates whose controls run at the same time must not write the same files. Read from their code on 2026-12-10, during its controls: gate M writes
-nothing in the tree (it and its child process run with `-B`); gate A writes under `build/gate-A/`, and the
-compiled files of each stub's `liberty.py` in `tools/profile/gate/stubs/<stub>/__pycache__/`, because it runs
-the stub's `write_profile.py` without `-B` (`build/sim/gateA_*` only in its check 6, which the controls leave
-out); gate X writes under `build/gateX/` only (its child processes run with `-B`); gate D writes nothing in the
-tree (its scratch is a temporary directory outside it). No two write the same file. A gate registered later is
-to be read for the same before it is run with others. `python -I gates/run --hash` is given alone (with any
-other option it is refused, exit code 2, nothing run): it prints each gate's hash, the hash of its pass lines and
-the hash of each manifest of fetched files, which the lead enters in the registry when one changes. Since every
-Python process it starts runs with `-B`, `python -I -B gates/run` leaves no compiled file in the tree.
+- **R1. Under the tree there are regular files and directories, and nothing else.** At the start of a run and at
+  every clearing the whole tree is walked, passing over the tree's own top-level `.git` and nothing else of that
+  name (a `.git` deeper down, and the directories of fetched files, are walked too), and a symbolic link of any
+  kind, a regular file with more than one link, a FIFO, a socket or a device is a FAIL naming each, and nothing
+  more is run. A gate's hash covers every file under its directory, whatever its name (one ending `.pyc`, one in a
+  `__pycache__` or under a `.git` included).
+- **R2. What the command hands to Python as a script is source text.** Just before each run of a gate's command or
+  a control's script, the file is read and refused by name unless it is a regular file, decodes as UTF-8, holds no
+  NUL byte, and begins neither as a compiled file does (two bytes, then a carriage return and a line feed) nor as
+  a zip does (`PK` and 3 4, 5 6 or 7 8); that run is not run, a FAIL says why, and the walk goes on.
+- **R3. A gate's own command is held as a control's is, and both live under the gate.** Before anything runs, the
+  first word of every registered gate's `command` and of every control's `command`, and every `kept`, must be a
+  regular file under that gate's own registered `gate` directory (and so under its hash), and every other argument
+  that names a file must be a file or directory inside the tree; a registry that does not meet this is refused,
+  each fault a FAIL line naming the gate and the entry, exit code 1, nothing run.
+- **R4. An expected failure is not a pass.** The lead's tests and a gate's own tests pass only if unittest's last
+  count is followed by `OK` alone or `OK (skipped=N)`, the exit code is 0 and not every test counted was skipped;
+  `expected failures` or `unexpected successes` beside `OK` is a FAIL that says which, and the line for tests all
+  skipped gives unittest's two counts and no more. A kept run that is not UTF-8 is a FAIL by name.
+- **R5. Under `--jobs`, seeing that the walk has stopped and starting a control are one step.** Every stop of the
+  walk of the gates (a failure to clear, or an entry that stops it) is marked under one lock, and a control's
+  process is started under the same lock only if no stop is marked; so no control starts after a stop, in any
+  gate, and a control that had started finishes and its result is printed and counts.
+- **R6. A kept run is compared with what the gate prints line by line, lines ending at a line feed only; at the end
+  of each line a space, a tab and a carriage return are dropped, and no other character; a time written ` in N s`
+  (N ASCII digits) at the very end of a line is masked; and a line that is, whole, eight spaces, `python`, one
+  space and a version of ASCII digits and dots (two numbers at least) with nothing after (as gates print
+  `        python 3.12.3`) is masked whole; every other difference is seen.**
+
+A path in the registry is written from the tree's root with `/`: one that is empty, absolute, has a `..`, `.` or
+empty part, or has a backslash is a failure by name. An argument names a file when its value (the whole argument;
+for one beginning with `-`, what follows its first `=`; a `-` argument with no `=` names nothing) holds a `/` or a
+`\`, or ends with a dot, an ASCII letter and ASCII letters or digits (`absent.py` does; `1.5`, `3c`, `x.7z` and
+`absent.pý` do not). Every run also checks each control's entry: a name that is not blank once stripped and is no
+other control's of the same gate, compared stripped; a `must` of `pass` or `fail`; and a kept run whose last line
+that is not blank is the verdict its `must` calls for. The gates a run owes are those of the one reading of the
+registry: a registered gate whose directory is not there when its turn comes (its controls, its own tests, or the
+gate itself), whatever was printed about it before, is a failure by name each time, never dropped. A hash taken
+earlier is not trusted later: just before a gate's own tests, each of its controls, and its run on the parcel's
+work, the tree is cleared and then its hash and the hash of its pass lines are taken again and compared with the
+registry, then its script is read (R2), then its process is started (R5); at the end of the run the tree is
+cleared once more and every registered gate's hashes are taken again. A difference is a failure naming the gate
+and the step, and that step is not run. A gate with no tests of its own (and its hash unchanged) gets a line
+saying so.
+
+The judge runs from source, in three ways, beside R1 and R2. First, `gates/run` imports nothing from the tree in
+its own process: N, the band and the dividers of `spec/budget.py` are asked of a child process. Second, every
+Python process the one command starts (the frame's, the budget's check, the lead's tests, a gate's own tests, a
+gate, a control, the environment check, and on the far side of `env/run` the Python it starts in the image) runs
+with `-I -B -X pycache_prefix=<dir>`, `<dir>` a fresh empty directory outside the tree made for that one process
+and removed when it ends (in the image, a new name under the container's `/tmp`, which nothing has made); `env/run`
+runs its own Python processes, on either side of `ssh`, so too, and `env/inside.py` starts its one Python child
+(the version check) so too. With the prefix, Python reads a module's compiled file only under that directory,
+never from a `__pycache__` beside the source, so a compiled file under the tree is not read by those processes,
+however often and by whatever process it is written there (measured in the image's Python 3.12.3 on 2026-12-10,
+and held by a test there). Third, at the start of a run and at every clearing (before every run of a gate, each
+control included, before each gate's own tests, before the lead's tests, and at the end), what Python would load in
+place of a source is refused by name: found by experiment in the image's Python, a compiled file (`.pyc`) outside
+a `__pycache__` (loaded where no source of its name is; refused whether one is or not), an extension module (a name
+ending `.so`, as `.cpython-312-x86_64-linux-gnu.so`, `.abi3.so` and `.so`, or `.pyd`; loaded before a source of the
+same name), and a package directory (with an `__init__` of any of those kinds) beside a module of the same name
+(the package is loaded). Measured as not loaded in place of a source: a `.pyc` beside its source, a `.pyo`, an
+`opt-` compiled file, a `.pth` file, a `.pyw` and a `.zip` in a directory a module is imported from. Found by
+experiment in the image's Python 3.12.3 (2026-12-10) for R2, given a path as its script it runs: a compiled file
+under any name (`.py`, `.txt`) whose magic number is its own; a zip under any name holding `__main__.py` or
+`__main__.pyc`; text with a zip after it (the zip's code runs); a directory holding `__main__.py`; and text that
+is not UTF-8 under a coding line. R3 refuses the directory (it is not a regular file) and R2 the others (a zip's
+headers hold NUL bytes, so text with a zip after it holds them too). The directories of fetched files are walked
+for R1 and neither searched nor cleared otherwise: what is in them is held byte for byte by their manifests, and
+they are compared by whole path components (`third_party2/` is not `third_party/`). At the start a find of R1 or
+of the third way stops the run (exit code 1, nothing that runs Python from the tree run); at a later clearing it
+is a failure as any failure to clear is. The clearing stays: every compiled Python file in the tree outside the
+fetched directories is removed at each of those points; under `--jobs` each gate's thread does the same before
+each of its controls, while the others run: a file another thread or process removed first is passed over, and a
+`__pycache__` directory that a file has just been written into is emptied and tried again three times, then left,
+its new file removed by the next clearing. A symbolic link is named (R1) and neither followed nor removed. Any
+other error (a file or directory that cannot be removed or listed) is a FAIL line naming the path and the error,
+exit code 1. Before the lead's tests or a gate's own tests, those tests are then not run and the run goes on.
+Before a control or a gate, the walk of the gates stops there: in a serial run no control of that gate or of a
+later one is run; under `--jobs`, R5. Because the run ends with a clearing, `python -I -B gates/run` leaves no
+compiled file in the tree that was written before its end.
+
+Gates whose controls run at the same time must not write the same files. Read from their code on the seam at
+ae11624 (2026-12-10), during its controls: gate M writes nothing in the tree (it and its child process run with
+`-B`); gate A writes under `build/` (each tool process's working directory, `build/gateA_tool_*`, and
+`build/sim/gateA_*` in its check 6, which the controls leave out) and no compiled file: it runs `toolworker.py`
+with `-I -B`, which runs a stub's `write_profile.py` by `runpy` in its own process; gate X writes under
+`build/gateX/` only (its child processes run with `-B`); gate D writes nothing in the tree (its scratch is a
+temporary directory outside it). No two write the same file. A gate registered later is to be read for the same
+before it is run with others.
 
 What it cannot show. A run without `--controls` runs no control, and can pass. A registered gate whose parcel's
 work is not there yet is not run: a note says so, and the run can still pass. The registry
 (`gates/parcels.json`) and `gates/run` itself are under no hash: they are the lead's, held by review and by
-version control. A gate's run on a parcel's work has no kept run to be compared with: only its verdict and
-exit code are read. A kept run is compared line by line with white space at the end of each line dropped, a
-time written ` in N s` (N whole seconds) at the very end of a line masked, and a line that is, indentation
-apart, nothing but `python` and a version (as `    python 3.12.3`) masked whole; a difference in those alone is
-not seen, and every other difference is. A hash is taken again at each step's start and at the end: a gate's
-file changed and changed back between two of those is not seen. A caller who sets `OPENPHY_IN_IMAGE=1` makes
-the machine it runs on count as the image: the environment check and the gates that need the image are then run
-there directly. Outside a git checkout the tree is listed by a walk that applies only some of `.gitignore`'s
-rules: a line ending `/` (a directory of that name anywhere, or at the top if it begins `/`) and a line `*.ext`
-(a suffix); a negation (`!`), a pattern with a `/` or a `*` elsewhere, and a plain file name are not applied.
-What counts as tests passing is read from unittest's own summary and the exit code: a test that prints a
-summary of its own (`Ran 635 tests ... OK`) and ends its process with exit code 0 is believed; the tests are
-the lead's and the gate-writers' own code. A command argument that holds no `/` or `\` and has no ending (as
-`absent`) is not taken for a file and is not checked. The refusal of what Python loads in place of a source is
-of what was found in the image's Python 3.12.3 (and the `.pyd` of Windows); two names that differ only in case,
-on a file system that does not tell them apart, are not looked for. The environment is checked once a run,
-before the first gate that needs it. A file is checked for line endings as text unless its name ends in a known
-binary type (`.png`, `.pdf`, `.gds`, `.gz` and the like) or a NUL byte is in its first 8192 bytes: a text file
-under such a name, or with a NUL near its start, is not checked. The one command closes its own process to
-other processes (so that what it runs cannot write into its output) on Linux only. Two of the tests under
-`--jobs` ("a selection can never give a pass", "the environment is asked once") do not depend on controls
-running at the same time and do not show that they did: the first because a part run is worked out after every
-thread has ended, the second because the environment is asked before any thread starts; the tests of the
-clearing under `--jobs` do show it.
+version control. A gate's run on a parcel's work has no kept run to be compared with: only its verdict and exit
+code are read. A difference in a kept run that R6 masks (a final time, the interpreter's line, a space, tab or
+carriage return at a line's end) is not seen. A hash is taken again at each step's start and at the end: a gate's
+file changed and changed back between two of those is not seen. Nor is one changed within a step, after its hash
+is taken and before the gate's process reads it, and put back after. What a Python process the command
+does not start itself runs without the prefix: a gate's own child processes, the children of the lead's tests and
+of a gate's own tests (those of `tests/test_gate_m.py`, read at ae11624, run with `-I -B` and no prefix) and the
+check `tools/profile/gate/check.py` makes of `env/inside.py`; such a process can read a compiled file written under
+the tree since the last clearing, and what it reads is the gate's or the test's to answer for. A file of the kinds
+R1 or the third way refuses that is written after a clearing, before the process that would meet it starts, is
+not seen; nor is a process that one of those starts and leaves running, which can write into the tree after the
+run's last clearing. R2 judges the script handed to Python and nothing that script then loads (that is the
+prefix's and the clearing's), and it holds a script to being text, not to being what it should be: UTF-8 text that
+loads code by other means (`exec`, `marshal`) is run. An empty directory is in no hash. `--hash` does not walk the
+tree for R1: on a tree with a link under a gate it prints a hash that leaves out what is behind the link, and
+on one with a FIFO under a gate it waits for ever on reading it (a run refuses either tree). A caller who sets `OPENPHY_IN_IMAGE=1` makes the machine it runs on count as the image: the
+environment check and the gates that need the image are then run there directly. Inside the image `env/run`
+starts the command under a login shell (`bash -lc`), so the image's own login files run before it; they are the
+pinned image's. Outside a git checkout the tree is listed by a walk that applies only some of `.gitignore`'s
+rules: a line ending `/` (a directory of that name anywhere, or at the top if it begins `/`) and a line `*.ext` (a
+suffix); a negation (`!`), a pattern with a `/` or a `*` elsewhere, and a plain file name are not applied. What
+counts as tests passing is read from unittest's own summary and the exit code: a test that prints a summary of its
+own (`Ran 635 tests ... OK`) after unittest's and ends its process with exit code 0 is believed; the tests are the
+lead's and the gate-writers' own code. A command argument that holds no `/` or `\` and has no ending by the rule
+above (as `absent`, `Makefile`, `x.7z`) is not taken for a file and is not checked. The refusal of what Python
+loads in place of a source, and R2, are of what was found in the image's Python 3.12.3 (and the `.pyd` of
+Windows); two names that differ only in case, on a file system that does not tell them apart, are not looked for.
+The environment is checked once a run, before the first gate that needs it. A file is checked for line endings as
+text unless its name ends in a known binary type (`.png`, `.pdf`, `.gds`, `.gz` and the like) or a NUL byte is in
+its first 8192 bytes: a text file under such a name, or with a NUL near its start, is not checked. The one command
+closes its own process to other processes (so that what it runs cannot write into its output) on Linux only. Two
+of the tests under `--jobs` ("a selection can never give a pass", "the environment is asked once") do not depend on
+controls running at the same time and do not show that they did: the first because a part run is worked out after
+every thread has ended, the second because the environment is asked before any thread starts; the tests of the
+clearing and of R5 under `--jobs` do show it.
 
 It needs Python 3 (3.12 is what it has been run on) with numpy. It lists the tree with git when the tree is a
 git checkout, and by walking it with `.gitignore`'s rules when it is not. Gates that need a simulator run

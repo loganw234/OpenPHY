@@ -33,8 +33,17 @@ import table8b10b as T  # noqa: E402
 GROUPS = ["T", "N", "L", "E", "D", "S", "A", "P", "R"]
 REQUIRED = ["enc8b10b", "dec8b10b", "comma_align", "prbs_gen", "prbs_chk"]
 LINES = []
-TIMEOUT_S = 900       # a limit of the gate (authority.json timeout_s, README L3): a simulation, of the source or of the
-                      # netlist, that does not finish in it is a FAIL, whatever the cause
+# The gate's time limits (brief-GD8 H5): read from authority.json gate_choices.time_limits_s, the one source, when this
+# file is loaded (before anything of the parcel's runs: rule (a)); main reads the same file again and stops if they differ.
+# A simulation, of the source or of the netlist, a compile and a run of Yosys that do not finish in their limit are a FAIL
+# line, whatever the cause (README, "What the gate rests on", 1).
+def load_limits(path=None):
+    with io.open(path or os.path.join(HERE, "authority.json"), encoding="utf-8") as f:
+        held = json.load(f)["gate_choices"]["time_limits_s"]
+    return {k: held[k] for k in ("simulation_s", "compile_s", "yosys_s")}
+
+
+LIMITS = load_limits()
 TIMEOUT_WHY = ("did not finish in %d s: an endless loop in the parcel's logic, or a netlist too slow to simulate "
                "(README, L3)")
 L3_NOT_RUN_N1 = ("not judged: N1 refuses the sources, so the gate does not simulate their netlists (the verdict is already "
@@ -125,13 +134,39 @@ def pass_line(targets, name):
     return held[name], " [%s %s, spec/targets.json]" % (name, held[name])
 
 
-def check_pass_lines(targets):
-    """True if every line the gate uses is in spec/targets.json; otherwise one FAIL line for each that is not."""
+def check_pass_lines(targets, ranges=None):
+    """pass_lines.D is read whole, before anything runs (brief-GD8 H6): every line the gate uses is a whole number in the
+    range authority.json gate_choices.pass_line_ranges states (with its reason); a key the gate does not know is named;
+    rests_on gives a reason for each line and for no other key. True if all holds; otherwise one FAIL line for each fault."""
+    if ranges is None:
+        ranges = read_json(os.path.join(HERE, "authority.json"))["gate_choices"]["pass_line_ranges"]
     held = targets.get("pass_lines", {}).get("D", {})
-    missing = [n for n in PASS_LINES if n not in held or isinstance(held[n], bool) or not isinstance(held[n], int)]
-    for n in missing:
-        say("FAIL", "P0", "spec/targets.json pass_lines.D has no whole number %s, so the gate cannot judge: it stops" % n)
-    return not missing
+    bad = []
+    if not isinstance(held, dict):
+        held = {}
+        bad.append("spec/targets.json pass_lines.D is not an object")
+    for n in PASS_LINES:
+        if n not in held or isinstance(held[n], bool) or not isinstance(held[n], int):
+            bad.append("spec/targets.json pass_lines.D has no whole number %s" % n)
+        elif not ranges[n]["min"] <= held[n] <= ranges[n]["max"]:
+            bad.append("spec/targets.json pass_lines.D %s is %d, outside %d to %d (authority.json gate_choices.pass_line_ranges: %s)" % (
+                n, held[n], ranges[n]["min"], ranges[n]["max"], ranges[n]["why"]))
+    for k in sorted(held):
+        if k not in PASS_LINES and k != "rests_on":
+            bad.append("spec/targets.json pass_lines.D has a key the gate does not know: %s" % cut(k, 60))
+    why = held.get("rests_on")
+    if not isinstance(why, dict):
+        bad.append("spec/targets.json pass_lines.D has no rests_on")
+    else:
+        for n in PASS_LINES:
+            if not isinstance(why.get(n), str) or not why[n].strip():
+                bad.append("spec/targets.json pass_lines.D rests_on gives no reason for %s" % n)
+        for k in sorted(why):
+            if k not in PASS_LINES:
+                bad.append("spec/targets.json pass_lines.D rests_on has a key the gate does not know: %s" % cut(k, 60))
+    for b in bad:
+        say("FAIL", "P0", b + ", so the gate cannot judge: it stops")
+    return not bad
 
 
 CACHE = {}        # what the gate rests on, read before the first process that runs anything of the parcel's
@@ -218,7 +253,10 @@ class Sims:
         cmd = [self.iverilog] + ICARUS_FLAGS + ["-o", exe, "-s", tb] + (["-s", mon] if mon else [])
         cmd += ["-P%s.%s=%s" % (tb, k, v) for k, v in sorted(params.items())]
         cmd += [os.path.join(HERE, "tb", tb + ".v")] + ([os.path.join(HERE, "tb", mon + ".v")] if mon else []) + files
-        r = subprocess.run(cmd, cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            r = subprocess.run(cmd, cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=LIMITS["compile_s"])
+        except subprocess.TimeoutExpired:
+            return "did not compile with iverilog %s: the compile did not finish in %d s (authority.json time_limits_s.compile_s)" % (" ".join(ICARUS_FLAGS), LIMITS["compile_s"])
         if r.returncode:
             # the gate's temporary directory is named at random: shown as <tmp>, so two runs print the same line
             lines = [l.replace(self.tmp, "<tmp>") for l in r.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
@@ -274,11 +312,11 @@ class Sims:
 
     def vvp_run(self, exe, plusargs):
         try:
-            r = subprocess.run([self.vvp, "-n", exe] + list(plusargs), cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=TIMEOUT_S)
+            r = subprocess.run([self.vvp, "-n", exe] + list(plusargs), cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=LIMITS["simulation_s"])
         except subprocess.TimeoutExpired:
             name = os.path.basename(exe)[:-len(".vvp")]
             name = name[:-len("_net")] if name.endswith("_net") else name
-            raise SimFail("the testbench %s %s" % (name.rsplit("_", 1)[0], TIMEOUT_WHY % TIMEOUT_S))
+            raise SimFail("the testbench %s %s" % (name.rsplit("_", 1)[0], TIMEOUT_WHY % LIMITS["simulation_s"]))
         changed = guard_changed()
         if changed:
             raise SimFail("a file the gate reads changed while the simulation ran: %s" % ", ".join(cut(c, 60) for c in changed[:4]))
@@ -398,8 +436,9 @@ def literals(text):
     size, a real rounded to the nearest whole number as when it is assigned to a register, None for a literal with an x,
     z or ? digit); size the declared size, None for an unsized literal or a plain decimal, 0 for a real; width the bits the
     literal is held at: its size; for an unsized literal or a plain decimal, 32 or the bits its value needs if more
-    (Icarus keeps an unsized literal of 1340 hex digits at 5360 bits: Literals.test_icarus_keeps_a_wide_unsized_literal;
-    N1 refuses one wider than 32 bits); 64 for a real. Concatenations and arithmetic are not evaluated (README, N1)."""
+    (Icarus at plain -g2001 keeps an unsized literal of 1340 hex digits at 5360 bits, with -gstrict-expr-width at 32:
+    Literals.test_icarus_keeps_a_wide_unsized_literal_only_without_the_strict_flag; N1 refuses one of 2^31 or more,
+    rule 10); 64 for a real. Concatenations and arithmetic are not evaluated (README, N1)."""
     out = []
     for m in LITERAL.finditer(text):
         if m.group("base"):
@@ -424,6 +463,28 @@ def literals(text):
         else:
             v = int(m.group("dec").replace("_", ""))
             out.append((v, None, max(32, v.bit_length())))
+    return out
+
+
+def wide_unsized_literals(text, limit=31):
+    """N1's rule 10: the unsized literals (based with no size, or plain decimal) whose value needs more than `limit` bits,
+    as (text, bits). The bits of a literal with an x, z or ? digit are its digits' (a decimal one, none)."""
+    out = []
+    for m in LITERAL.finditer(text):
+        if m.group("base") and not m.group("size"):
+            b = m.group("base").lower()
+            digits = m.group("digits").replace("_", "")
+            try:
+                value = int(digits, {"b": 2, "h": 16, "d": 10, "o": 8}[b])
+            except ValueError:
+                value = None
+            bits = value.bit_length() if value is not None else len(digits) * {"b": 1, "o": 3, "h": 4, "d": 0}[b]
+        elif m.group("dec"):
+            bits = int(m.group("dec").replace("_", "")).bit_length()
+        else:
+            continue
+        if bits > limit:
+            out.append((m.group(0).strip(), bits))
     return out
 
 
@@ -472,10 +533,13 @@ def table_word_values(table):
 
 
 # Icarus's flags for every compile of the gate (the testbenches' on the source and on the netlist, and L1's). Round 6 added
-# -gstrict-expr-width; round 7 measured 36 constant expressions of mixed widths against the netlist Yosys writes
-# (tests/expr_widths.py, controls/expr_widths.txt): plain -g2001 agrees with it in 27, -gstrict-expr-width in 23, so the
-# flag is dropped. Where the two tools still differ on an expression the parcel's function depends on, L3 shows it.
-ICARUS_FLAGS = ["-g2001"]
+# -gstrict-expr-width; round 7 dropped it on a table of 36 expressions, 10 of which used literals N1 refuses (the verifier
+# WD7's finding 8). Round 8 (brief-GD8 H2) remade the table on what N1 lets through (tests/expr_widths.py,
+# controls/expr_widths.txt): of 41 expressions, -gstrict-expr-width agrees with Yosys's netlist in 40, plain -g2001 in 38,
+# so the flag is kept (the rule, set before the table was remade: more agreement, the strict setting if equal). Where the
+# two tools still differ (the table names the one row: an unsized 1 shifted left by 32), L3 sees the difference only where
+# it changes a line the testbenches print on the gate's vectors; one that never reaches a printed line is not seen.
+ICARUS_FLAGS = ["-g2001", "-gstrict-expr-width"]
 
 
 def cell_models(yosys_config):
@@ -534,6 +598,9 @@ TB_NAMES = {"tb_comb": {"E": "enc8b10b", "D": "dec8b10b"},
             "tb_align": {"A": "comma_align"},
             "tb_prbs": {"G": "prbs_gen", "K": "prbs_chk", "Q": "prbs_gen and prbs_chk"}}
 MONITORS = {"tb_chain": "mon_chain", "tb_prbs": "mon_prbs"}
+# the module names the gate's testbenches and monitors declare (tb/*.v; a test holds this list to the files): a parcel's
+# module of such a name would be declared twice in the compile, so N1 refuses it by name (brief-GD8 H7)
+GATE_MODULES = ("tb_comb", "tb_chain", "tb_align", "tb_prbs", "mon_chain", "mon_prbs")
 
 
 RULES = "the bytes of every source, comments included, hold no $ but $signed and $unsigned, no double quote, no backtick but `timescale and `default_nettype, and no dot outside a named port connection or a number"
@@ -564,6 +631,9 @@ def source_scan(files, table, auth, stub):
         finds, text = G.scan_source_bytes(data, stub, allowed)
         tasks += ["%s: %s" % (name, x) for x in finds]
         notes += ["%s: %s" % (name, x) for x in G.combinational_findings(text)]
+        for m in MODULE_DECL.finditer(strip_comments(text)):
+            if m.group(1) in GATE_MODULES:
+                tasks.append("%s: a module named %s, which is a name of the gate's own testbenches and monitors (README, What the parcel must provide): rename it" % (name, m.group(1)))
         for task in sc["table_read_names"]:
             if task in text:
                 hits.append("%s uses %s" % (name, task))
@@ -586,13 +656,13 @@ def source_scan(files, table, auth, stub):
                 anyform.add(key)
         if any(v in rows30 for v, _, _ in lits):
             hits.append("%s holds a literal equal to a 30-bit row of the table" % name)
-        # rule 10: an unsized literal whose value needs more than 32 bits. The standard leaves an unsized literal's width
-        # to the tool, and the two tools differ (tests/expr_widths.py, controls/expr_widths.txt): Icarus at -g2001 keeps
-        # every bit; Yosys 0.71 keeps a hex one but reads a binary or decimal one of 33 bits as ffffffff00000000. Leading
-        # zeros add nothing (the value is what is held: WD4's honest08)
-        for v, size, w in lits:
-            if size is None and w > 32:
-                tasks.append("%s: an unsized literal whose value needs %d bits (none wider than 32 is allowed: the standard leaves its width to the tool, and the tools differ: Icarus keeps every bit; Yosys 0.71 keeps a hex one but reads a binary or decimal one of 33 bits as ffffffff00000000 in a 64-bit assignment, controls/expr_widths.txt)" % (name, w))
+        # rule 10 (round 8, brief-GD8 H1): an unsized literal (a based one with no size, or a plain decimal) whose value
+        # needs more than 31 bits. Measured (tests/literal_forms.py, controls/literal_forms.txt): every unsized form of
+        # 2^31-1 reads the same in Icarus and in the netlist Yosys writes; from 2^31 up, most forms differ in some context
+        # (a 48-bit assignment, a compare or a sum wider than 32 bits), and which do changes with the base, the sign and
+        # Icarus's flags, so there is no cleaner edge than the value. Leading zeros add nothing (WD4's honest08).
+        for lit, need in wide_unsized_literals(text):
+            tasks.append("%s: the unsized literal %s needs %d bits: give it a size (an unsized literal of 2^31 or more is refused: Icarus and Yosys read 'h8000_0000, 'hFFFF_FFFF, 4294967295 and the like differently in some contexts, controls/literal_forms.txt)" % (name, cut(lit, 40), need))
         counted = {}
         for _, _, w in lits:
             counted[w] = counted.get(w, 0) + 1
@@ -636,11 +706,15 @@ def language_checks(files, mods, tools, auth, tmp, cwd, stub):
         return
     bad = []
     for top in REQUIRED:
-        r = subprocess.run([tools["iverilog"]] + ICARUS_FLAGS + ["-Wall", "-t", "null", "-s", top] + srcs, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            r = subprocess.run([tools["iverilog"]] + ICARUS_FLAGS + ["-Wall", "-t", "null", "-s", top] + srcs, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=LIMITS["compile_s"])
+        except subprocess.TimeoutExpired:
+            bad.append("%s: the compile did not finish in %d s (authority.json time_limits_s.compile_s)" % (top, LIMITS["compile_s"]))
+            continue
         if r.returncode:
             lines = [l for l in r.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
             bad.append("%s: %s" % (top, " | ".join(lines[:2])))
-    verdict("L1", bad, "every module elaborates with iverilog -g2001 (Verilog-2001, no SystemVerilog)")
+    verdict("L1", bad, "every module elaborates with iverilog %s (Verilog-2001, no SystemVerilog)" % " ".join(ICARUS_FLAGS))
     widths = auth["gate_choices"]["yosys_widths"]
     configs = [("enc8b10b", {}), ("dec8b10b", {})]
     configs += [("comma_align", {"W": w}) for w in widths]
@@ -654,9 +728,9 @@ def language_checks(files, mods, tools, auth, tmp, cwd, stub):
         nl_path = os.path.join(nl_dir, tag.replace(" ", "_").replace("=", "") + ".v")
         cmds = yosys_script(srcs, top, params, nl_path)
         try:
-            r = subprocess.run([tools["yosys"], "-p", "; ".join(cmds)], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
+            r = subprocess.run([tools["yosys"], "-p", "; ".join(cmds)], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=LIMITS["yosys_s"])
         except subprocess.TimeoutExpired:
-            bad.append("%s: yosys did not finish in 900 s" % tag)
+            bad.append("%s: yosys did not finish in %d s (authority.json time_limits_s.yosys_s)" % (tag, LIMITS["yosys_s"]))
             netlists[tag] = ("l2", "yosys did not finish")
             continue
         out = r.stdout.decode("utf-8", "replace")
@@ -883,7 +957,8 @@ def prbs_checks(sims, auth, tmp, widths, targets):
             bad = G.judge_prbs_generator(got, order, ch["recurrence"], W)
             verdict("P1 " + tag, bad, "the generator's %d words equal the reference pattern (bit n = bit n-%d xor bit n-%d, all ones after reset, bit 0 of a word first)" % (nlong, ch["recurrence"][str(order)][0], order))
             bad, counted, injected = G.judge_prbs_counts({k: v for k, v in rows.items() if k == 0}, scen[:1], sync)
-            verdict("P2 " + tag, bad, "no error injected over %d words: the checker counts %s, and is synced by word %d of at most %d" % (nlong, counted[0], rows.get(0, (0, 0, -1))[2], sync), note=snote)
+            bad += G.judge_synced_stays(text, nlong)       # brief-GD8 H10: from the monitor's line at every cycle
+            verdict("P2 " + tag, bad, "no error injected over %d words: the checker counts %s, is synced by word %d of at most %d, and synced does not fall after it first rose" % (nlong, counted[0], rows.get(0, (0, 0, -1))[2], sync), note=snote)
             bad, counted, injected = G.judge_prbs_counts({k - 1: v for k, v in rows.items() if k >= 1}, scen[1:], sync)
             verdict("P3 " + tag, bad, "k injected, k counted: injected %s, counted %s" % (injected, counted), note=snote)
     return cache
@@ -974,8 +1049,12 @@ def main(argv):
         emit("GATE D: NOT PASSED")
         return 1
     auth = read_json(os.path.join(HERE, "authority.json"))
+    if {k: auth["gate_choices"]["time_limits_s"][k] for k in LIMITS} != LIMITS:
+        emit("FAIL   C2        authority.json's time limits changed after the gate was loaded: it stops")
+        emit("GATE D: NOT PASSED")
+        return 1
     targets = read_json(os.path.join(ROOT, "spec", "targets.json"))
-    if not check_pass_lines(targets):
+    if not check_pass_lines(targets, auth["gate_choices"]["pass_line_ranges"]):
         emit("GATE D: NOT PASSED")
         return 1
     read_json(os.path.join(ROOT, "spec", "interface.json"))

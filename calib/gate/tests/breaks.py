@@ -1,17 +1,21 @@
 """Break gate X on purpose, one way at a time, and show which of its own tests catches each break.
 
-    python -I env/run -- python3 -I calib/gate/tests/breaks.py
+    python -I env/run -- python3 -I -B calib/gate/tests/breaks.py                     every break; the kept files
+    python -I env/run -- python3 -I -B calib/gate/tests/breaks.py --only a,b,c        the breaks named; no kept file
+    ... --workers 2                                                                    two copies broken at once
 
 It copies the tree (not build/, .git, __pycache__) to a scratch directory and works only there; the tree itself is
 never changed, so a harness that dies leaves no broken gate behind. First it runs the gate's tests on the unchanged
 copy, and stops with a named failure unless every test passes there. Then, for each break: the text to change must
 be in its file exactly once (a break whose text is not found is counted as NOT CAUGHT, and the run fails); the
-tests are run on the broken copy, with -f (failfast: they stop at the first failure); the break is caught only when a
-test that passed on the unchanged copy fails, and the harness names it. The copy is put back after each break. Two
-copies are broken at once, each its own break (GX6: two processes, the most a gate-writer runs; the whole run stays
-under an hour). A kept file of a break no longer listed is taken away. What the tests printed on each break is kept
-in controls/breaks/<name>.txt, the baseline in controls/breaks/baseline.txt, and what the harness printed in
-controls/breaks/result.txt. No kept file is written unless the baseline passed: a failed baseline leaves every kept
+whole suite is run on the broken copy (without -f: GX7); the break is caught only when a test that passed on the
+unchanged copy FAILS, by its own assertion. A test that ends in ERROR is not a catch (GX7, F3; WX6 finding 10): it has
+not shown what it was written to show. For each break the harness prints the tests that failed and the tests that
+errored, apart. The copy is put back after each break. One copy is broken at a time unless --workers 2 is given
+(GX7: one busy process). A kept file of a break no longer listed is taken away (in the tree the run ran on; env/run
+does not bring a removal back). What the tests printed on each break is kept in controls/breaks/<name>.txt, the
+baseline in controls/breaks/baseline.txt, and what the harness printed in controls/breaks/result.txt, on a whole
+run only (not with --only). No kept file is written unless the baseline passed: a failed baseline leaves every kept
 file as it was (WX2, 2026-12-10, finding 3). The last line says how many breaks of how many were caught; the exit
 code is 0 only if all were.
 """
@@ -38,9 +42,9 @@ BREAKS = [
      "        return run(argv)\n    except SystemExit:\n        raise\n    except ArithmeticError as exc:"),
     ("skipped_resistance", C, "    good = within(rr, hr, rl)", "    good = True"),
     ("skipped_doubled_control", C, "            good = within(ratio, want, dl)", "            good = True"),
-    ("reader_takes_dot_cards", S, '            if screen(path, n, raw) != "card":\n                continue',
-     '            if screen(path, n, raw) != "card" or (raw.startswith(".") and not raw.lower().startswith((".subckt", ".ends"))):\n'
-     '                continue          # the break: unknown dot-cards passed over as if they were comments'),
+    ("reader_takes_dot_cards", S, '        if screen(path, n, raw) != "card":\n            continue\n        cards.append',
+     '        if screen(path, n, raw) != "card" or (raw.startswith(".") and not raw.lower().startswith((".subckt", ".ends"))):\n'
+     '            continue          # the break: unknown dot-cards passed over as if they were comments\n        cards.append'),
     ("passed_file_not_held", C, "        if k not in found:\n            bad += 1", "        if False:\n            bad += 1"),
     # WX's five that no test caught (finding 8), and the control's 'and' made 'or' (finding 1)
     ("misread_control_dropped", C, "            if bad_ok:\n                gate_fail += 1", "            if False:\n                gate_fail += 1"),
@@ -68,7 +72,7 @@ BREAKS = [
     ("control_coupling_unheld", C, 'fig["pair"], f2["pair"], factors["sidewall"],', 'fig["pair"], f2["pair"], f2["pair"] / fig["pair"],'),
     ("resistance_may_follow", C, 'rr, f2["r"], 1.0, "the file', 'rr, f2["r"], f2["r"] / rr, "the file'),
     ("any_file_taken", C, "        if foreign:\n", "        if False:\n"),
-    ("pinned_hash_not_rechecked", C, "            elif sha256(src) != want:", "            elif False:"),
+    ("pinned_hash_not_rechecked", C, "            if now != want:", "            if False:"),
     ("unclaimed_refusal_fails", C, '            say(mark(False), "extract", "%s, %s%s: refused: %s"', '            say("FAIL", "extract", "%s, %s%s: refused: %s"'),
     ("unclaimed_missing_value_fails", C, '        say(mark(False), "extract", "%s%s: %s" % (who, tag, pq(exc, 400)))',
      '        say("FAIL", "extract", "%s%s: %s" % (who, tag, pq(exc, 400)))'),
@@ -117,7 +121,7 @@ BREAKS = [
     ("side_held_to_overlap", C, 'side_b, f2["side"], factors["sideoverlap"],', 'side_b, f2["side"], factors["overlap"],'),
     ("square_held_to_perimeter", C, 'sa, sd, factors["area"],', 'sa, sd, factors["perimeter"],'),
     ("side_against_the_first_extraction", C, 'side_b, f2["side"], factors["sideoverlap"],', 'fig["side"], f2["side"], factors["sideoverlap"],'),
-    ("second_copy_as_the_first", C, 'copies("changed_b", dict(factors, sideoverlap=1.0))', 'copies("changed_b", factors)'),
+    ("second_copy_as_the_first", C, 'copies, "changed_b", dict(factors, sideoverlap=1.0))', 'copies, "changed_b", factors)'),
     ("ratio_made_1_2", "calib/gate/authority.json", '"ratio_at_least": [5, 4],', '"ratio_at_least": [6, 5],'),
     ("range_high_end_moved", "calib/gate/authority.json", '"factor_hundredths": [225, 600],', '"factor_hundredths": [225, 590],'),
     ("range_low_end_moved", "calib/gate/authority.json", '"factor_hundredths": [225, 600],', '"factor_hundredths": [200, 600],'),
@@ -131,16 +135,73 @@ BREAKS = [
     ("load_failures_not_said", C, "        if LOAD_FAILS:\n", "        if False:\n"),
     ("magic_terms_not_read_again", C, '            take(["%s %s %s (Magic)" % (kit, word, mt["layer"])],', '            0 and take(["%s %s %s (Magic)" % (kit, word, mt["layer"])],'),
     ("wx3_two_files_one_name", C, "        if len(set(os.path.basename(x) for x in files)) != len(files):", "        if False:"),
-    ("wx3_no_file_named_allowed", C, "        if not files:\n            raise doubling.CannotDouble", "        if False:\n            raise doubling.CannotDouble"),
+    ("wx3_no_file_named_allowed", C, "        if not files:\n            raise Stops(", "        if False:\n            raise Stops("),
     ("harness_keeps_failed_baseline", "calib/gate/tests/breaks.py",
-     '        if rc != 0 or bad or not seen or not last.startswith("OK"):\n            say("baseline: FAILED',
+     '        if rc != 0 or failed or errored or not seen or not last.startswith("OK"):\n            say("baseline: FAILED',
      '        io.open(os.path.join(OUT, "baseline.txt"), "w", encoding="utf-8").write(out)\n'
-     '        if rc != 0 or bad or not seen or not last.startswith("OK"):\n            say("baseline: FAILED'),
+     '        if rc != 0 or failed or errored or not seen or not last.startswith("OK"):\n            say("baseline: FAILED'),
+    # GX7, F2: WX6's five breaks that no test caught (WX6 report, finding 3), on the code as it is now
+    ("wx6_zero_before_passes", C, "                    return 1\n            ratio = after / before\n",
+     "                    return 0 if which == \"before\" and v == 0 else 1\n            ratio = after / before if before else want\n"),
+    ("wx6_squares_per_area_with_the_plates_sides", C, 'sd = per_area(f2["s1"], f2["s2"], ka, "sub_large", "sub_small")', 'sd = per_area(f2["s1"], f2["s2"], ka)'),
+    ("wx6_perimeter_not_read_again", C, 'for word, fig in (("defaultareacap", "area_af_per_um2"), ("defaultperimeter", "perimeter_af_per_um")):',
+     'for word, fig in (("defaultareacap", "area_af_per_um2"),):'),
+    ("wx6_kinds_not_held_to_doubling", C, '    if tuple(d["kinds"]) != doubling.KINDS:', "    if False:"),
+    ("wx6_guard_line_without_the_layouts", C, '''% (", ".join(GUARDED), "; the run's layouts" if "extract" in only else ""))''',
+     '''% (", ".join(GUARDED), ""))'''),
+    # GX7, F1: every error a reader can raise is its named refusal
+    ("f1_json_float_unheld", S, "parse_float=_finite,", "parse_float=float,"),
+    ("f1_json_recursion_unnamed", S, "except (ValueError, OSError, RecursionError) as exc:", "except (ValueError, OSError) as exc:"),
+    ("f1_spice_value_by_power", S, 'v = float(m.group(1) + m.group(2) + ("e" + m.group(3) if m.group(3) else "")) * SUFFIX',
+     "v = float(m.group(1) + m.group(2)) * 10.0 ** int(m.group(3) or 0) * SUFFIX"),
+    ("f1_netlist_decode_unnamed", S, "    except (OSError, UnicodeDecodeError) as exc:\n", "    except OSError as exc:\n"),
+    ("f1_offers_not_lists", C, 'or not isinstance(data["offers"], list) or not isinstance(data["not_offered"], list):', "or False:"),
+    ("f1_ring_subckt_unnamed", S, '            if len(t) < 2:\n                raise Refused("%s line %d: a .subckt with no name"',
+     '            if False:\n                raise Refused("%s line %d: a .subckt with no name"'),
+    # GX7, F3: a catch is a FAIL
+    # (each text split in two here, so that this list holds no second copy of it)
+    ("f3_harness_counts_errors", "calib/gate/tests/breaks.py", "                hit = [b for b in failed" + " if b in seen]",
+     "                hit = [b for b in failed + errored if b in seen]"),
+    ("f3_harness_errors_not_said", "calib/gate/tests/breaks.py", '("; errored, not a catch: " + short(err))' + ' if err else ""', '""'),
+    # GX7, F4: every number that can decide a verdict comes from authority.json 'numbers'
+    ("f4_flow_timeout_typed", C, '        timeout = NUMBERS["flow_process_timeout_s"]', "        timeout = 1200"),
+    ("f4_ring_timeout_typed", C, 'timeout=NUMBERS["ring_process_timeout_s"])', "timeout=600)"),
+    ("f4_fastercap_timeout_typed", C, 'timeout=NUMBERS["fastercap_timeout_s"])', "timeout=900)"),
+    ("f4_halfwidth_typed", C, 'return {"ground_y": s["ground_y_um"], "halfwidth": NUMBERS["field_solve_halfwidth_um"],',
+     'return {"ground_y": s["ground_y_um"], "halfwidth": 30.0,'),
+    ("f4_round_halfwidth_typed", C, 'fs_solve({"ground_y": 0.0, "halfwidth": NUMBERS["field_solve_halfwidth_um"],',
+     'fs_solve({"ground_y": 0.0, "halfwidth": 30.0,'),
+    ("f4_probe_timeout_typed", C, 'timeout=NUMBERS["tool_probe_timeout_s"])', "timeout=60)"),
+    ("f4_figures_tolerance_typed", C, 'NUMBERS["figures_as_read_relative"] * max', "1e-12 * max"),
+    ("f4_hand_tolerance_typed", C, '> NUMBERS["hand_arithmetic_relative"]]', "> 1e-4]"),
+    ("f4_numbers_unknown_taken", C, "    if unknown:\n        raise NumbersRefused", "    if False:\n        raise NumbersRefused"),
+    # GX7, F5: pass_lines.X read whole, before anything runs
+    ("f5_unknown_line_taken", C, '        if unknown:\n            raise LinesRefused("spec/targets.json pass_lines.X holds',
+     '        if False:\n            raise LinesRefused("spec/targets.json pass_lines.X holds'),
+    ("f5_infinite_line_taken", C, "or not math.isfinite(v) or not 0 < v < 100:", "or not 0 < v:"),
+    ("f5_plate_figure_unheld", C, "if dec is None or abs(hand - fig) > 0.5 * 10.0 ** -dec * (1 + 1e-9):", "if False:"),
+    ("f5_by_kit_absent_taken", C, '        if "wire_against_by_kit" not in self.t:', "        if False:"),
+    # GX7, F6: a printed cause is the cause
+    ("f6_flow_failure_called_the_gates", C, '        except (FlowError, strict.Refused) as exc:\n            raise Stops(',
+     "        except strict.Refused as exc:\n            raise Stops("),
+    ("f6_gate_error_a_report_when_unclaimed", C, 'say("FAIL", "extract", "%s control%s: an error the gate does not expect',
+     'say(mark(False), "extract", "%s control%s: an error the gate does not expect'),
+    # GX7, F7: a per area of zero or below is refused
+    ("f7_per_area_not_refused", C, "        if not (v > 0 and math.isfinite(v)):\n            refused_area.add(key)",
+     "        if False:\n            refused_area.add(key)"),
+    ("f7_negative_after_taken", C, '                if not (v > 0 and math.isfinite(v)):\n                    say(mark(False), "extract", "%s control%s: %s: the figure',
+     '                if v == 0:\n                    say(mark(False), "extract", "%s control%s: %s: the figure'),
+    # GX7, F8: the README's counts over the draws are the arithmetic's
+    ("f8_readme_count_misstated", "calib/gate/README.md", "(b) at 1305, (c) at", "(b) at 1306, (c) at"),
+    # GX7, F9: a test leaves the tree as it found it
+    ("f9_forged_runs_in_the_tree", "calib/gate/tests/test_gate.py", 'os.path.join(root, "calib", "gate", "check.py"), "--only", "ring",',
+     'os.path.join(GATE, "check.py"), "--only", "ring",'),
 ]
 
 TEST = [sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", "calib/gate/tests", "-t", ".", "-v"]
 ID = re.compile(r"^(test\w*) \(([\w.]+)\)")
-BAD = re.compile(r"^(FAIL|ERROR): (test\w*) \(([\w.]+)\)")
+FAILED = re.compile(r"^FAIL: (test\w*) \(([\w.]+)\)")       # a catch: a test that failed by its own assertion
+ERRORED = re.compile(r"^ERROR: (test\w*) \(([\w.]+)\)")     # not a catch (GX7, F3)
 
 
 def escaped(text):
@@ -149,17 +210,44 @@ def escaped(text):
                      for l in text.replace("\r\n", "\n").split("\n"))
 
 
-def run_tests(copy, fast=False):
-    p = subprocess.run(TEST + (["-f"] if fast else []), cwd=copy, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1800)
+def run_tests(copy):
+    """The whole suite on a copy, without -f (with -f a test that errored first would hide a later FAIL). Returns
+    (exit, output, the ids that ran, the ids that FAILED, the ids that ERRORED, the 'Ran' line)."""
+    p = subprocess.run(TEST, cwd=copy, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1800)
     out = escaped(p.stdout.decode("utf-8", "replace"))
-    seen = {m.group(2) for m in map(ID.match, out.split("\n")) if m}
-    bad = sorted({m.group(3) for m in map(BAD.match, out.split("\n")) if m})
-    ran = [l for l in out.split("\n") if l.startswith("Ran ")]
-    return p.returncode, out, seen, bad, (ran[-1] if ran else "Ran nothing")
+    lines = out.split("\n")
+    seen = {m.group(2) for m in map(ID.match, lines) if m}
+    failed = sorted({m.group(2) for m in map(FAILED.match, lines) if m})
+    errored = sorted({m.group(2) for m in map(ERRORED.match, lines) if m})
+    ran = [l for l in lines if l.startswith("Ran ")]
+    return p.returncode, out, seen, failed, errored, (ran[-1] if ran else "Ran nothing")
 
 
-def main():
+def short(ids):
+    """A test id written as Class.test_name."""
+    return ", ".join(h.rsplit(".", 2)[-2] + "." + h.rsplit(".", 1)[-1] for h in ids)
+
+
+def main(argv=()):
     said = []
+    argv = list(argv)
+    only, workers = None, 1
+    while argv:
+        a = argv.pop(0)
+        if a == "--only" and argv:
+            only = argv.pop(0).split(",")
+        elif a == "--workers" and argv and argv[0] in ("1", "2"):
+            workers = int(argv.pop(0))
+        else:
+            print("breaks.py: unknown argument %r (--only a,b,c; --workers 1 or 2)" % a)
+            return 2
+    breaks = list(BREAKS)
+    if only is not None:
+        unknown = [n for n in only if n not in {b[0] for b in BREAKS}]
+        if unknown:
+            print("breaks.py: no break named %s" % ", ".join(unknown))
+            return 2
+        breaks = [b for b in BREAKS if b[0] in only]
 
     def say(line):
         said.append(line)
@@ -170,28 +258,29 @@ def main():
     copy = os.path.join(scratch, "tree")
     try:
         shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns("build", ".git", "__pycache__", "*.pyc"))
-        rc, out, seen, bad, ran = run_tests(copy)
+        rc, out, seen, failed, errored, ran = run_tests(copy)
         last = out.rstrip("\n").split("\n")[-1]
-        if rc != 0 or bad or not seen or not last.startswith("OK"):
-            say("baseline: FAILED on the unchanged copy (exit %d; %s; failing: %s); no break was run, and no kept file "
-                "was written" % (rc, ran, ", ".join(bad) or "none named"))
-            say("breaks: 0 of %d caught (no baseline)" % len(BREAKS))
+        if rc != 0 or failed or errored or not seen or not last.startswith("OK"):
+            say("baseline: FAILED on the unchanged copy (exit %d; %s; failing: %s; erroring: %s); no break was run, and no kept "
+                "file was written" % (rc, ran, ", ".join(failed) or "none named", ", ".join(errored) or "none named"))
+            say("breaks: 0 of %d caught (no baseline)" % len(breaks))
             return 1
-        os.makedirs(OUT, exist_ok=True)
-        # a kept file of a break that is no longer in the list is taken away, so that none stays to be read as this
-        # run's (WX3, 2026-12-10)
-        keep = set(n + ".txt" for n, _, _, _ in BREAKS) | {"baseline.txt", "result.txt"}
-        for old_file in sorted(os.listdir(OUT)):
-            if old_file.endswith(".txt") and old_file not in keep:
-                os.remove(os.path.join(OUT, old_file))
-        with io.open(os.path.join(OUT, "baseline.txt"), "w", encoding="utf-8", newline="\n") as f:
-            f.write("the unchanged copy\ntests exit %d; %s; %s\n\n%s" % (rc, ran, last, out))
+        keep_files = only is None
+        if keep_files:
+            os.makedirs(OUT, exist_ok=True)
+            # a kept file of a break that is no longer in the list is taken away, so that none stays to be read as this
+            # run's (WX3, 2026-12-10)
+            keep = set(n + ".txt" for n, _, _, _ in BREAKS) | {"baseline.txt", "result.txt"}
+            for old_file in sorted(os.listdir(OUT)):
+                if old_file.endswith(".txt") and old_file not in keep:
+                    os.remove(os.path.join(OUT, old_file))
+            with io.open(os.path.join(OUT, "baseline.txt"), "w", encoding="utf-8", newline="\n") as f:
+                f.write("the unchanged copy\ntests exit %d; %s; %s\n\n%s" % (rc, ran, last, out))
         say("baseline: %d tests, every one passed on the unchanged copy (%s; %s)" % (len(seen), ran, last))
-        # two copies, each break on one of them in turn (two processes at once, the most a gate-writer may run);
-        # the tests on a break run with -f (failfast), so the first test that fails is the one named
-        copies = [copy, os.path.join(scratch, "tree2")]
-        shutil.copytree(copy, copies[1])
-        todo, results, lock = list(BREAKS), {}, threading.Lock()
+        copies = [copy] + [os.path.join(scratch, "tree%d" % i) for i in range(2, workers + 1)]
+        for c in copies[1:]:
+            shutil.copytree(copy, c)
+        todo, results, lock = list(breaks), {}, threading.Lock()
 
         def worker(tree):
             while True:
@@ -203,12 +292,12 @@ def main():
                 with io.open(path, encoding="utf-8") as f:
                     text = f.read()
                 if text.count(old) != 1:
-                    results[name] = (None, text.count(old))
+                    results[name] = (None, None, text.count(old))
                     continue
                 try:
                     with io.open(path, "w", encoding="utf-8", newline="\n") as f:
                         f.write(text.replace(old, new))
-                    rc, out, _, bad, ran = run_tests(tree, True)
+                    rc, out, _, failed, errored, ran = run_tests(tree)
                 finally:
                     with io.open(path, "w", encoding="utf-8", newline="\n") as f:
                         f.write(text)
@@ -216,33 +305,37 @@ def main():
                         if "__pycache__" in dirs:
                             shutil.rmtree(os.path.join(d, "__pycache__"))
                             dirs.remove("__pycache__")
-                hit = [b for b in bad if b in seen]
-                head = "break: %s\nfile: %s\nreplaced: %r\nwith:     %r\ntests (-f) exit %d; %s; caught by: %s\n\n" % (
-                    name, rel, old, new, rc, ran, "; ".join(hit) or "NOTHING")
-                results[name] = (hit, head + out)
+                hit = [b for b in failed if b in seen]
+                err = [b for b in errored if b in seen]
+                head = "break: %s\nfile: %s\nreplaced: %r\nwith:     %r\ntests exit %d; %s; caught by (FAIL): %s; errored (not a catch): %s\n\n" % (
+                    name, rel, old, new, rc, ran, "; ".join(hit) or "NOTHING", "; ".join(err) or "none")
+                results[name] = (hit, err, head + out)
         threads = [threading.Thread(target=worker, args=(t,)) for t in copies]
         for t in threads:
             t.start()
         for t in threads:
             t.join()
         caught = 0
-        for name, rel, old, new in BREAKS:
-            hit, text = results[name]
+        for name, rel, old, new in breaks:
+            hit, err, text = results[name]
             if hit is None:
                 say("%-36s NOT CAUGHT: the text to break is in %s %d times" % (name, rel, text))
                 continue
-            with io.open(os.path.join(OUT, name + ".txt"), "w", encoding="utf-8", newline="\n") as f:
-                f.write(text)
+            if keep_files:
+                with io.open(os.path.join(OUT, name + ".txt"), "w", encoding="utf-8", newline="\n") as f:
+                    f.write(text)
             if hit:
                 caught += 1
-            say("%-36s %s" % (name, ("caught by " + ", ".join(h.rsplit(".", 2)[-2] + "." + h.rsplit(".", 1)[-1] for h in hit)) if hit else "NOT CAUGHT"))
-        say("breaks: %d of %d caught" % (caught, len(BREAKS)))
-        with io.open(os.path.join(OUT, "result.txt"), "w", encoding="utf-8", newline="\n") as f:
-            f.write("\n".join(said) + "\n")
-        return 0 if caught == len(BREAKS) else 1
+            say("%-36s %s%s" % (name, ("caught by " + short(hit)) if hit else "NOT CAUGHT",
+                                 ("; errored, not a catch: " + short(err)) if err else ""))
+        say("breaks: %d of %d caught%s" % (caught, len(breaks), "" if only is None else " (the breaks named with --only; no kept file written)"))
+        if keep_files:
+            with io.open(os.path.join(OUT, "result.txt"), "w", encoding="utf-8", newline="\n") as f:
+                f.write("\n".join(said) + "\n")
+        return 0 if caught == len(breaks) else 1
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

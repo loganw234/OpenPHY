@@ -2,7 +2,7 @@
 stub that tries to write into /proc/<gate>/fd/1, and lets the Tool's probe start it. The stub records what happened in
 its working directory, which is the Tool's scratch directory, as proc_result.txt.
 
-    python -I child_proc.py CHECK_COPY.py SCRATCH_DIR
+    python -I -B child_proc.py CHECK_COPY.py SCRATCH_DIR
 """
 import os
 import sys

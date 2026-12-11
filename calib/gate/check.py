@@ -23,6 +23,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import os
 import random
 import re
@@ -155,6 +156,34 @@ def guarded_hashes(files=()):
     return out
 
 
+NUMBER_KEYS = {"flow_process_timeout_s": int, "ring_process_timeout_s": int, "fastercap_timeout_s": int, "tool_probe_timeout_s": int,
+               "figures_as_read_relative": float, "hand_arithmetic_relative": float, "field_solve_halfwidth_um": float}
+NUMBERS = {}          # authority.json 'numbers', set by run() from numbers_of() before anything else is run
+
+
+class NumbersRefused(Exception):
+    pass
+
+
+def numbers_of(auth):
+    """authority.json 'numbers' (GX7, F4): every key of NUMBER_KEYS, each {"value": a finite positive number}, read
+    whole; raises NumbersRefused by name. Returns {key: value}."""
+    n = auth.get("numbers")
+    if not isinstance(n, dict):
+        raise NumbersRefused("authority.json has no 'numbers'")
+    out = {}
+    for k, kind in sorted(NUMBER_KEYS.items()):
+        v = n.get(k, {}).get("value") if isinstance(n.get(k), dict) else None
+        ok = not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v) and v > 0
+        if not ok or (kind is int and v != int(v)):
+            raise NumbersRefused("authority.json numbers.%s has no 'value' that is a finite positive %s" % (k, "whole number" if kind is int else "number"))
+        out[k] = kind(v)
+    unknown = sorted(k for k in n if k not in NUMBER_KEYS and k != "what")
+    if unknown:
+        raise NumbersRefused("authority.json numbers holds %s, which the gate does not use" % ", ".join(unknown))
+    return out
+
+
 def pdk(path):
     return os.path.join(os.environ.get("PDK_ROOT", "/foss/pdks"), path)
 
@@ -179,8 +208,27 @@ class LinesRefused(Exception):
     pass
 
 
+PLATE_FIGURE = "sg13g2_metal2_over_metal1_af_um2"
+LEF_TEXT = "the kit's technology LEF"
+KNOWN_LINES = set(NEEDED_LINES) | {"rests_on", PLATE_FIGURE, "wire_against", "wire_against_by_kit"}
+
+
+def decimals_of(v):
+    """How many decimals a number from JSON is written with (67.2: 1; 67: 0), by its shortest repr."""
+    r = repr(float(v))
+    if "e" in r or "E" in r:
+        return None
+    return len(r.split(".")[1].rstrip("0")) if "." in r else 0
+
+
 class Lines(object):
-    """The pass lines, from spec/targets.json pass_lines.X and from nowhere else. Checked whole at the start."""
+    """The pass lines, from spec/targets.json pass_lines.X and from nowhere else. Read whole at the start, before
+    anything is run (GX7, F5; WX6 finding 7): every key the gate uses is there and of its kind, each percent line a
+    finite number above 0 and below 100; a key the gate does not know is refused by name; wire_against_by_kit and
+    wire_against must be there; rests_on gives a reason, as text, for exactly the other keys; and the plate figure
+    the targets file states (sg13g2_metal2_over_metal1_af_um2) must be the authority's hand figure as written, to the
+    decimals the targets file writes it with, so that one figure does not live in two places unheld. Raises
+    LinesRefused, by name."""
 
     def __init__(self, targets, auth):
         try:
@@ -189,10 +237,30 @@ class Lines(object):
             raise LinesRefused("spec/targets.json has no pass_lines.X")
         if not isinstance(self.t, dict):
             raise LinesRefused("spec/targets.json pass_lines.X is not an object of lines")
+        unknown = sorted(k for k in self.t if k not in KNOWN_LINES)
+        if unknown:
+            raise LinesRefused("spec/targets.json pass_lines.X holds %s, which the gate does not know (it knows %s)"
+                               % (", ".join("'%s'" % pq(k, 60) for k in unknown[:10]), ", ".join(sorted(KNOWN_LINES))))
         for k in NEEDED_LINES:
             v = self.t.get(k)
-            if isinstance(v, bool) or not isinstance(v, (int, float)) or not v > 0:
-                raise LinesRefused("spec/targets.json pass_lines.X has no line '%s' (a positive number)" % k)
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not 0 < v < 100:
+                raise LinesRefused("spec/targets.json pass_lines.X has no line '%s' (a finite number above 0 and below 100 per cent)" % k)
+        fig = self.t.get(PLATE_FIGURE)
+        if isinstance(fig, bool) or not isinstance(fig, (int, float)) or not math.isfinite(fig) or not fig > 0:
+            raise LinesRefused("spec/targets.json pass_lines.X has no '%s' (a finite positive number)" % PLATE_FIGURE)
+        hand, dec = auth["kits"]["ihp-sg13g2"]["plate"]["hand_af_per_um2"], decimals_of(fig)
+        if dec is None or abs(hand - fig) > 0.5 * 10.0 ** -dec * (1 + 1e-9):
+            raise LinesRefused("spec/targets.json pass_lines.X.%s is %r; the gate's authority holds the plate at %r, which is not that to the %s decimal(s) it is written with"
+                               % (PLATE_FIGURE, fig, hand, dec))
+        if self.t.get("wire_against") != LEF_TEXT:
+            raise LinesRefused("spec/targets.json pass_lines.X.wire_against must be '%s' (what the gate holds a kit not named in wire_against_by_kit to); it is %s"
+                               % (LEF_TEXT, pq(repr(self.t.get("wire_against")), 80)))
+        rests = self.t.get("rests_on")
+        others = sorted(k for k in self.t if k != "rests_on")
+        if not isinstance(rests, dict) or sorted(rests) != others or not all(isinstance(v, str) and v.strip() for v in rests.values()):
+            raise LinesRefused("spec/targets.json pass_lines.X.rests_on must give a reason, as text, for exactly %s" % ", ".join(others))
+        if "wire_against_by_kit" not in self.t:
+            raise LinesRefused("spec/targets.json pass_lines.X has no 'wire_against_by_kit' (an object of kit to reference; an empty object holds every kit to the LEF)")
         by_kit = self.t.get("wire_against_by_kit", {})
         if not isinstance(by_kit, dict):
             raise LinesRefused("spec/targets.json pass_lines.X.wire_against_by_kit must be an object of kit to reference")
@@ -366,7 +434,7 @@ def part_inputs(auth):
              lambda lef=lef, lay=lay: tuple(lef_layer(lef, lay)[k] for k in ("cpersqdist", "edge", "width")),
              [ka["wire_c"]["inputs_as_read"]["cpersqdist_pf_per_um2"], ka["wire_c"]["inputs_as_read"]["edgecapacitance_pf_per_um"],
               ka["rules"][lay]["min_width_um"]])
-    wrong = [k for k, (a, b) in got.items() if abs(a - b) > 1e-12 * max(1.0, abs(b))]
+    wrong = [k for k, (a, b) in got.items() if abs(a - b) > NUMBERS["figures_as_read_relative"] * max(1.0, abs(b))]
     if wrong or unread:
         for k in wrong:
             say("FAIL", "inputs", "%s: the file says %g, authority.json says %g" % (k, got[k][0], got[k][1]))
@@ -394,7 +462,7 @@ def part_inputs(auth):
               ("sky130A wire R, rm1 x L / W", r_sk, sk["wire_r"]["hand_ohm"], "ohm"),
               ("sky130A wire C from the LEF", lefc(sk, "met1"), sk["wire_c"]["hand_af"], "aF"),
               ("sky130A plate at er 3.9 over the file's own gap %.4f" % sk_gap, e0 * 3.9 / sk_gap, sk["plate"]["sio2_figure_af_per_um2"], "aF/um^2")]
-    bad = [c for c in checks if abs(c[1] / c[2] - 1.0) > 1e-4]
+    bad = [c for c in checks if abs(c[1] / c[2] - 1.0) > NUMBERS["hand_arithmetic_relative"]]
     for name, val, stated, unit in checks:
         say("FAIL" if (name, val, stated, unit) in bad else "report", "inputs", "%s = %.4f %s (authority.json: %.4f)" % (name, val, unit, stated))
     if not bad:
@@ -404,16 +472,21 @@ def part_inputs(auth):
 
 # ------------------------------------------------------------------ the gate's own field solve (SG13G2)
 
+def fs_solve(stack, conductors, workdir, mesh):
+    """One FasterCap solve, with authority.json numbers.fastercap_timeout_s."""
+    return fieldsolve.solve(stack, conductors, workdir, mesh, timeout=NUMBERS["fastercap_timeout_s"])
+
+
 def stack_of(sg):
     s = sg["stack_for_field_solve"]
-    return {"ground_y": s["ground_y_um"], "halfwidth": 30.0,
+    return {"ground_y": s["ground_y_um"], "halfwidth": NUMBERS["field_solve_halfwidth_um"],
             "interfaces": [{"y": i["y_um"], "below": i["below_er"], "above": i["above_er"]} for i in s["interfaces"]]}, s
 
 
 def solve_twice(stack, conductors, key, name, meshes):
     out = []
     for m in (meshes["coarse"], meshes["fine"]):
-        r = fieldsolve.solve(stack, conductors, os.path.join(WORK, "solve", "%s_m%g" % (name, m)), m)
+        r = fs_solve(stack, conductors, os.path.join(WORK, "solve", "%s_m%g" % (name, m)), m)
         out.append(r[key])
     return out
 
@@ -435,7 +508,7 @@ def part_solve(auth, lines):
     # self-check 1: a round wire over a plane, which has an exact answer
     cf = sc["closed_form"]
     exact = fieldsolve.wire_over_plane_exact(cf["r_um"], cf["h_um"], cf["er"], auth["eps0_af_per_um"]["value"] * 1e-12) * 1e12
-    got = fieldsolve.solve({"ground_y": 0.0, "halfwidth": 30.0, "interfaces": [], "er": cf["er"]},
+    got = fs_solve({"ground_y": 0.0, "halfwidth": NUMBERS["field_solve_halfwidth_um"], "interfaces": [], "er": cf["er"]},
                            [{"name": "w", "cx": 0.0, "cy": cf["h_um"], "r": cf["r_um"], "er": cf["er"]}],
                            os.path.join(WORK, "solve", "round_m%g" % meshes["fine"]), meshes["fine"])[("w", "0")] * 1e12
     good = within(got, exact, line)
@@ -449,7 +522,7 @@ def part_solve(auth, lines):
     for wd in (wa, wb):
         conds = [{"name": "top", "x0": -wd / 2, "x1": wd / 2, "y0": m2[0], "y1": m2[1], "er": er},
                  {"name": "bot", "x0": -wd / 2 - sc["lower_margin_um"], "x1": wd / 2 + sc["lower_margin_um"], "y0": m1[0], "y1": m1[1], "er": er}]
-        cs[wd] = fieldsolve.solve(stack, conds, os.path.join(WORK, "solve", "plate%g_m%g" % (wd, meshes["coarse"])), meshes["coarse"])[("top", "bot")]
+        cs[wd] = fs_solve(stack, conds, os.path.join(WORK, "solve", "plate%g_m%g" % (wd, meshes["coarse"])), meshes["coarse"])[("top", "bot")]
     per = (cs[wa] - cs[wb]) / (wa - wb) * 1e12        # F/m per um of width -> aF/um^2
     hand = sg["plate"]["hand_af_per_um2"]
     good = within(per, hand, line)
@@ -473,7 +546,7 @@ def part_solve(auth, lines):
     wide = {}
     for wd in sc["widths_um"]:
         conds = [{"name": "w", "x0": -wd / 2, "x1": wd / 2, "y0": m1[0], "y1": m1[1], "er": er}]
-        wide[wd] = fieldsolve.solve(stack, conds, os.path.join(WORK, "solve", "wide%g_m%g" % (wd, meshes["coarse"])), meshes["coarse"])[("w", "0")] * 1e12
+        wide[wd] = fs_solve(stack, conds, os.path.join(WORK, "solve", "wide%g_m%g" % (wd, meshes["coarse"])), meshes["coarse"])[("w", "0")] * 1e12
     wa_, wb_ = sc["widths_um"]
     area = (wide[wa_] - wide[wb_]) / (wa_ - wb_)
     edge = (c2 * 1e12 - area * w) / 2.0
@@ -595,9 +668,12 @@ class FlowError(Exception):
     pass
 
 
-def run_part_process(script, args, workdir, out_name, timeout=1200):
+def run_part_process(script, args, workdir, out_name, timeout=None):
     """Run one of the parcel's scripts as its own process, in a fresh directory. Its standard output and error go to
-    a log file the gate never parses; the gate reads only the one file it named. Returns that file's path."""
+    a log file the gate never parses; the gate reads only the one file it named. Returns that file's path. The
+    timeout is authority.json numbers.flow_process_timeout_s unless the caller gives its own (the ring's)."""
+    if timeout is None:
+        timeout = NUMBERS["flow_process_timeout_s"]
     if os.path.isdir(workdir):
         shutil.rmtree(workdir)
     os.makedirs(workdir)
@@ -635,8 +711,9 @@ def plain_name(x, what):
 
 def read_offers(path):
     data = strict.load_json(path)
-    if not isinstance(data, dict) or sorted(data) != ["not_offered", "offers"]:
-        raise strict.Refused("%s must hold exactly 'offers' and 'not_offered'" % path)
+    if not isinstance(data, dict) or sorted(data) != ["not_offered", "offers"] \
+            or not isinstance(data["offers"], list) or not isinstance(data["not_offered"], list):
+        raise strict.Refused("%s must hold exactly 'offers' and 'not_offered', each a list" % path)
     offers, absent, seen = {}, {}, set()
     for o in data["offers"]:
         need_keys(o, ["extractor", "kit", "version"], "an offer")
@@ -748,11 +825,25 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved, factors):
         return "not passed", ["the flow"], 1
     gate_fail = 0
     a = per_area(fig["c1"], fig["c2"], ka)
+    # a per area of zero or below is not a figure of a plate or of a square over the substrate: refused by name
+    # (GX7, F7; WX6 finding 9), on the plates and on the Metal1 squares; the pair then cannot pass, and the gate goes
+    # on to (b), (c), (d) and the control, which say what else is wrong (the control's own lines refuse it again)
+    sa = per_area(fig["s1"], fig["s2"], ka, "sub_large", "sub_small")
+    refused_area = set()
+    for key, what, v, large, small, name in (("plate", "the plates' per area (Metal2 over Metal1, top-bot)", a, "plate_large", "plate_small", "(a) plate"),
+                                             ("square", "the Metal1 squares' per area to the substrate", sa, "sub_large", "sub_small", "Metal1 squares")):
+        if not (v > 0 and math.isfinite(v)):
+            refused_area.add(key)
+            missed.append("%s: per area not above zero" % name)
+            say(mark(False), "extract", "%s%s: %s is %.4g aF/um^2 from the %g and %g um squares: not above zero and finite, which no plate has; refused"
+                % (who, tag, what, v, st[large]["side_um"], st[small]["side_um"]))
     rr, cw, cc = fig["r"], fig["w"], fig["pair"]
     ref = references(ka)
     pl = lines("plate_within_percent")
     s1, s2 = st["plate_large"]["side_um"], st["plate_small"]["side_um"]
-    if ka["plate"]["has_line"]:
+    if "plate" in refused_area:
+        pass                                         # refused above, by name; no ratio of it is printed
+    elif ka["plate"]["has_line"]:
         h = ka["plate"]["hand_af_per_um2"]
         good = within(a, h, pl)
         if not good:
@@ -829,26 +920,46 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved, factors):
     # the plan's second control: the kit's own extraction files, copied with every capacitance figure times the
     # run's factor for its kind; every structure extracted again with the copies
     dl = lines("doubled_ratio_within_percent")
+
+    class Stops(Exception):
+        """The control cannot go on; the text says why, by its true cause (GX7, F6)."""
+
+    def stage(why, fn, *a, **k):
+        """Run one step of the control. What the flow, its netlists or its files.json can raise becomes Stops with
+        the cause named; an error of any other kind is the gate's own and is let through to the handler below."""
+        try:
+            return fn(*a, **k)
+        except (FlowError, strict.Refused) as exc:
+            raise Stops("%s: the flow was refused: %s" % (why, pq(exc, 400)))
+        except doubling.CannotDouble as exc:
+            raise Stops("%s: %s" % (why, pq(exc, 400)))
+        except ValueError as exc:            # figures() and cap(): a figure the flow's netlist does not give, by name
+            raise Stops("%s: %s" % (why, pq(exc, 400)))
+        except OSError as exc:
+            raise Stops("%s: a file could not be read or written: %s: %s" % (why, type(exc).__name__, pq(exc, 300)))
     try:
-        fj = strict.load_json(run_part_process(flow, ["files", ext, kit, "files.json"], os.path.join(WORK, "files", "%s__%s" % (ext, kit)), "files.json"))
+        fj = stage("the flow's list of extraction files (files.json)", lambda: strict.load_json(
+            run_part_process(flow, ["files", ext, kit, "files.json"], os.path.join(WORK, "files", "%s__%s" % (ext, kit)), "files.json")))
         if not isinstance(fj, dict) or sorted(fj) != ["extraction_files"] or not isinstance(fj["extraction_files"], list) \
                 or not all(isinstance(x, str) and os.path.isabs(x) and os.path.isfile(x) for x in fj["extraction_files"]):
-            raise strict.Refused("files.json must hold exactly 'extraction_files', a list of absolute paths of existing files")
+            raise Stops("the flow's list of extraction files (files.json): it must hold exactly 'extraction_files', a list of absolute paths of existing files")
         files = fj["extraction_files"]
         if not files:
-            raise doubling.CannotDouble("the flow names no extraction file")
+            raise Stops("the flow's list of extraction files (files.json): the flow names no extraction file")
         if len(set(os.path.basename(x) for x in files)) != len(files):
-            raise doubling.CannotDouble("two extraction files share a name")
+            raise Stops("the flow's list of extraction files (files.json): two extraction files share a name")
         foreign = []
         for src in files:
             want, why = held_file(ka, src)
             if want is None:
                 foreign.append(src)
                 say(mark(False), "extract", "%s%s: extraction file %s is %s" % (who, tag, pq(src, 160), why))
-            elif sha256(src) != want:
+                continue
+            now = stage("the kit's extraction file %s" % pq(src, 160), sha256, src)
+            if now != want:
                 foreign.append(src)
                 say(mark(False), "extract", "%s%s: extraction file %s is not as pinned now (sha256 %s..., the authority's %s...)"
-                    % (who, tag, pq(src, 160), sha256(src)[:12], want[:12]))
+                    % (who, tag, pq(src, 160), now[:12], want[:12]))
             else:
                 say("report", "extract", "%s: extraction file %s, the kit's own (sha256 %s..., as the authority and env/manifests hold it)"
                     % (who, pq(src, 160), want[:12]))
@@ -856,6 +967,7 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved, factors):
             missed.append("extraction file not the kit's own")
             say("report", "extract", "%s: the changed-file control is not run: a pair whose extraction files are not the kit's own cannot pass" % who)
             raise _NoControl()
+
         def copies(name, fk):
             repl, counts = {}, {}
             ddir = os.path.join(WORK, name, "%s__%s" % (ext, kit))
@@ -868,25 +980,30 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved, factors):
                     counts[k] = counts.get(k, 0) + v
                 repl[src] = dst
             return repl, counts
-        repl, counts = copies("changed", factors)
+        repl, counts = stage("the gate's changed copy of the extraction files", copies, "changed", factors)
         say("report", "extract", "%s control: every capacitance figure in %s times its kind's factor: %s"
             % (who, pq(", ".join(os.path.basename(x) for x in files), 200),
                "; ".join("%s %.2f (%s)" % (kd, factors[kd], ", ".join("%d %s" % (v, w) for w, v in sorted(counts.items()) if doubling.KIND_OF[w] == kd) or "none")
                          for kd in doubling.KINDS)))
         chg = {}
         for cell in STRUCTS:
-            chg[cell] = call_extract(flow, ext, kit, gds, cell, ka, replace=repl)
-        f2 = figures(chg)
+            chg[cell] = stage("%s extracted with the changed copies" % cell, call_extract, flow, ext, kit, gds, cell, ka, replace=repl)
+        f2 = stage("the figures of the extraction with the changed copies", figures, chg)
         # a second copy, every kind as in the first but the sideoverlap kind at 1, for the side structure only: Magic
         # 8.3.706 spreads the sideoverlap fringe by a rule that also reads the overlap kind's figure (GX6's probe), so
         # the side moves by the sideoverlap kind's factor only beside a copy whose overlap kind is the same
-        repl_b = copies("changed_b", dict(factors, sideoverlap=1.0))[0]
-        side_b = cap(call_extract(flow, ext, kit, gds, "side", ka, replace=repl_b)[0], "top", "bot")
+        repl_b = stage("the gate's second copy (the sideoverlap kind at 1)", copies, "changed_b", dict(factors, sideoverlap=1.0))[0]
+        side_b = stage("side extracted with the second copy", lambda: cap(call_extract(flow, ext, kit, gds, "side", ka, replace=repl_b)[0], "top", "bot"))
 
         def held(what, before, after, want, why, than="before"):
-            """One line of the control: after / before must be want within the line. A figure of 0 before (a
-            structure with no capacitance at all: the netlist reader refuses a value that is not above 0) is a
-            ZeroDivisionError, a FAIL by the handler below, which ends the control there."""
+            """One line of the control: after / before must be want within the line. A figure not above zero and
+            finite, before or after (a structure with no capacitance at all, or a per area of zero or below), has no ratio:
+            a FAIL line that says so by name (GX7, F6 and F7), and the control goes on to its other lines."""
+            for which, v in (("before" if than == "before" else "of the second copy", before), ("with the changed copies", after)):
+                if not (v > 0 and math.isfinite(v)):
+                    say(mark(False), "extract", "%s control%s: %s: the figure %s is %.4g, not above zero and finite (no capacitance, or a per area of zero or below), so no ratio can be taken (%s)"
+                        % (who, tag, what, which, v, why))
+                    return 1
             ratio = after / before
             good = within(ratio, want, dl)
             say(mark(good), "extract", "%s control%s: %s, %.3f times %s (%s: must be that within %g %%)"
@@ -901,7 +1018,7 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved, factors):
         say("report", "extract", "%s control: side, top-bot %.3f times before with every kind changed, %.3f with the sideoverlap kind at 1; no line"
             % (who, f2["side"] / fig["side"], side_b / fig["side"]))
         # a Metal1 square over the substrate, per area (two squares, the edge taken out): the area kind
-        sa, sd = per_area(fig["s1"], fig["s2"], ka, "sub_large", "sub_small"), per_area(f2["s1"], f2["s2"], ka, "sub_large", "sub_small")
+        sd = per_area(f2["s1"], f2["s2"], ka, "sub_large", "sub_small")
         gate_fail += held("Metal1 square to the substrate per area %.2f aF/um^2" % sd, sa, sd, factors["area"], "the area kind's %.2f" % factors["area"])
         # the pair's coupling is the sidewall kind's figure
         gate_fail += held("pair, coupling p-n %.1f aF" % (f2["pair"] * 1e18), fig["pair"], f2["pair"], factors["sidewall"],
@@ -913,14 +1030,20 @@ def run_pair(flow, ext, kit, ka, gds, claimed, lines, hand, solved, factors):
                               "expected %.3f = (%.2f x %.1f + %.2f x %.1f) / %.1f, the area and perimeter kinds' factors on the file's own terms for this wire"
                               % (want, factors["area"], ta, factors["perimeter"], tp, ta + tp))
         gate_fail += held("wire_r, resistance a-b %.3f ohm" % f2["r"], rr, f2["r"], 1.0, "the file's resistances are unchanged, so 1")
-        if fig["pair_gnd"] > 0:
+        if fig["pair_gnd"] > 0 and f2["pair_gnd"] > 0:
             say("report", "extract", "%s control: pair, p to everything but n, %.3f times before (a lone wire's terms would give %.3f); no line (Magic 8.3.706 shields the facing edges' fringe by a rule of its own, which does not follow the file's terms)"
                 % (who, f2["pair_gnd"] / fig["pair_gnd"], wire_ratio(ka, "pair", factors)[0]))
     except _NoControl:
         pass
-    except Exception as exc:
+    except Stops as exc:
         gate_fail += 1
-        say(mark(False), "extract", "%s control%s: the changed extraction file could not be run through the flow: %s: %s" % (who, tag, type(exc).__name__, pq(exc, 400)))
+        say(mark(False), "extract", "%s control%s: the control could not go on: %s" % (who, tag, exc))
+    except Exception as exc:
+        # not the flow's: an error in the gate's own arithmetic or code, named as such, a FAIL whether or not the pair
+        # is claimed (a fault of the gate's must not pass as a report)
+        gate_fail += 1
+        say("FAIL", "extract", "%s control%s: an error the gate does not expect, in its own control (the gate's fault, not the flow's): %s: %s"
+            % (who, tag, type(exc).__name__, pq(exc, 400)))
     if missed or gate_fail:
         result = "not passed"
     elif coupling_checked:
@@ -1059,7 +1182,8 @@ def measured_fit(auth):
 
 def read_prediction(ring_path, taps):
     """The parcel's predicted periods, read strictly. Returns ({taps: seconds}, sha256 of the file as written)."""
-    path = run_part_process(ring_path, ["predict", "predicted.json"], os.path.join(WORK, "ring_predict"), "predicted.json", timeout=600)
+    path = run_part_process(ring_path, ["predict", "predicted.json"], os.path.join(WORK, "ring_predict"), "predicted.json",
+                            timeout=NUMBERS["ring_process_timeout_s"])
     pj = strict.load_json(path)
     if not isinstance(pj, dict) or sorted(pj) != ["periods_s"] or not isinstance(pj["periods_s"], dict):
         raise strict.Refused("predicted.json must hold exactly 'periods_s', an object of tap length to seconds")
@@ -1171,6 +1295,23 @@ def main(argv):
         return 1
 
 
+def tool_versions():
+    """Each tool's version line, as printed at the start (no verdict rests on it), each probe stopped after authority.json
+    numbers.tool_probe_timeout_s."""
+    out = []
+    for tool, cmd, pat in (("magic", ["magic", "--version"], r"\d+\.\d+"), ("FasterCap", ["FasterCap", "-bv"], r"version"),
+                           ("ngspice", ["ngspice", "-v"], r"ngspice-\d+")):
+        try:
+            v = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               timeout=NUMBERS["tool_probe_timeout_s"]).stdout.decode("utf-8", "replace")
+            v = [l.strip("* ").strip() for l in v.splitlines() if l.strip("* ").strip()]
+            v = next((l for l in v if re.search(pat, l)), v[0] if v else "?")
+        except Exception as exc:
+            v = "not found (%s)" % exc
+        out.append(clean("        %s: %s" % (tool, v[:100])))
+    return out
+
+
 def run(argv):
     ap = argparse.ArgumentParser(description="The gate of parcel X.")
     ap.add_argument("--flow", default=os.path.join(ROOT, "calib", "flow.py"))
@@ -1188,6 +1329,13 @@ def run(argv):
         if p not in PARTS:
             raise SystemExit("no part named '%s' (there are: %s)" % (p, ", ".join(PARTS)))
     auth = read_json(os.path.join(HERE, "authority.json"))
+    try:
+        NUMBERS.clear()
+        NUMBERS.update(numbers_of(auth))
+    except NumbersRefused as exc:
+        say("FAIL", "lines", str(exc))
+        print("GATE X: NOT PASSED")
+        return 1
     targets, why = read_not_owned_json("spec/targets.json")
     if why:
         say("FAIL", "lines", "the pass lines cannot be read: %s" % why)
@@ -1202,15 +1350,8 @@ def run(argv):
     rel = lambda p: os.path.relpath(p, ROOT).replace(os.sep, "/")
     print(clean("gate X  flow: %s  passed: %s  ring: %s" % (rel(args.flow), rel(args.passed), rel(args.ring))))
     print("        python %s" % sys.version.split()[0])
-    for tool, cmd, pat in (("magic", ["magic", "--version"], r"\d+\.\d+"), ("FasterCap", ["FasterCap", "-bv"], r"version"),
-                           ("ngspice", ["ngspice", "-v"], r"ngspice-\d+")):
-        try:
-            v = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60).stdout.decode("utf-8", "replace")
-            v = [l.strip("* ").strip() for l in v.splitlines() if l.strip("* ").strip()]
-            v = next((l for l in v if re.search(pat, l)), v[0] if v else "?")
-        except Exception as exc:
-            v = "not found (%s)" % exc
-        print(clean("        %s: %s" % (tool, v[:100])))
+    for line in tool_versions():
+        print(line)
     try:
         closed = protect()
     except Unprotected as exc:

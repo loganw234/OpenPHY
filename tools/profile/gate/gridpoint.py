@@ -21,6 +21,7 @@ fixed point the gate's reader finds (libref.Lib.fixed_point_fo4), in cell_rise a
 Every pair of a deck is independent of the others (its own ramp, driver, cell, capacitors), so one deck holds all
 the candidates of one round. One thread (sim/chain.py's control block). It runs only inside the tool image.
 """
+import math
 import os
 import sys
 
@@ -143,8 +144,12 @@ def measure(kit, corner, lib, inv, name, run=None, rules=None):
     done = [None] * len(es)
 
     def settle(i):
-        t = sorted(tried[i])
+        # a deck's figure that is not a number is never the one taken: an entry with none is not reached (its delay nan)
+        t = sorted(x for x in tried[i] if math.isfinite(x[1]) and math.isfinite(x[2]))
         target = es[i]["slew_ps"]
+        if not t:
+            done[i] = {"reached": False, "c_drv_ff": tried[i][-1][0], "slew_in_ps": float("nan"), "spice_ps": float("nan"), "no_figure": True}
+            return None
         best = min(t, key=lambda x: abs(x[1] / target - 1.0))
         if abs(best[1] / target - 1.0) * 100.0 <= tune_within:
             done[i] = {"reached": True, "c_drv_ff": best[0], "slew_in_ps": best[1], "spice_ps": best[2]}
@@ -179,7 +184,8 @@ def measure(kit, corner, lib, inv, name, run=None, rules=None):
             best = min(tried[i], key=lambda x: abs(x[1] / e["slew_ps"] - 1.0))
             r.update(reached=False, c_drv_ff=best[0], slew_in_ps=best[1], spice_ps=best[2], unsettled=True)
         else:
-            r.update(done[i], unsettled=False)
+            r.update(done[i])
+            r.setdefault("unsettled", False)
         r["tune_pct"] = 100.0 * (r["slew_in_ps"] / e["slew_ps"] - 1.0)
         r["off_pct"] = 100.0 * (r["spice_ps"] - e["table_ps"]) / abs(e["table_ps"])
         r["decks"] = decks

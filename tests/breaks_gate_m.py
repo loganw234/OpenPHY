@@ -72,7 +72,7 @@ BREAKS = [
     ("process not closed before the model",
      '''    keep_out()               # before''', '''    pass                     # before'''),
     ("readings read after the model exists",
-     '''        for name in auth.get("jitter_tolerance", {}).get("readings", []):''', '''        for name in []:'''),
+     '''            for name in auth["jitter_tolerance"]["readings"]:''', '''            for name in []:'''),
     ("setting read again after the model exists",
      '''            heard_in("3b", check_3b, model, auth, lines, targets, setting, widths)''', '''            heard_in("3b", check_3b, model, auth, lines, targets, read_json(setting_path), widths)'''),
     ("a result with no key is not refused",
@@ -449,13 +449,13 @@ BREAKS = [
         return True
     return math.isfinite(v)'''),
     ("GM6 E4: a result of another kind cast, in Model",
-     '''            if got.dtype.kind not in "fiu":''', '''            if got.dtype.kind not in "fiucUOb":'''),
+     '''        why = refusal(key, out[key])''', '''        why = None'''),
     ("GM6 E4: a result of another kind cast, in the child",
-     '''                if got.dtype.kind not in "fiu":''', '''                if got.dtype.kind not in "fiucUOb":''', "model/gate/child.py"),
+     '''                if got.dtype.kind in REFUSED_KINDS:''', '''                if False:''', "model/gate/child.py"),
     ("GM6 E5a: the report says the declared steps were kept whatever was measured",
      '''    kept = unstepped <= tol''', '''    kept = True'''),
     ("GM6 E5a: the report's measured change taken from the codes again",
-     '''                ups = np.abs(np.diff(y[::upd]))''', '''                ups = np.abs(np.diff(np.round(y * steps)[::upd])) / steps'''),
+     '''            d = np.diff(y) * steps''', '''            d = np.diff(np.round(y * steps))'''),
     ("GM6 E5b: more than a UI at one change taken",
      '''    if setting["max_steps_per_update"] > setting["dpc_steps_per_ui"]:''', '''    if False:'''),
     ("GM6 E5b: an update that does not divide the word taken",
@@ -535,6 +535,113 @@ BREAKS = [
     ("GM5: the frequency limit not required",
      '''    "freq_limit_steps_per_word": ("null or a number above 0", lambda v: v is None or number(v)),
 ''', ''''''),
+    # --- the verifier WM6's breaks of the sixth round's code (2026-12-10) that no test caught, with this tree's texts (GM7)
+    ("WM6-4: 2's phase against the trace zeroed before unread",
+     '''        gap = (ys[:, -1] - ys[:, 0]) / (win - 1) * 1e6 - fs.mean(axis=1)
+''', '''        gap = (ys[:, -1] - ys[:, 0]) / (win - 1) * 1e6 - fs.mean(axis=1)
+        gap = np.nan_to_num(gap, nan=0.0, posinf=0.0, neginf=0.0)
+'''),
+    ("WM6-5: the F4 report's tolerance typed in the code",
+     '''    tol = auth["gate_choices"]["declared_steps_tolerance_steps"]''', '''    tol = 1e-06'''),
+    ("WM6-7: a reading's fault not a fault",
+     '''                    faults.append(("M", "the gate's file %s cannot be used: %s" % (named(os.path.join(HERE, name)), why)))''',
+     '''                    pass'''),
+    ("WM6-8: the biggest whole number 2^63",
+     '''BIGGEST = 2 ** 53 ''', '''BIGGEST = 2 ** 63 '''),
+    # --- GM7 (2026-12-10): the lead's sections A to E
+    ("GM7 A: a gain under -3 dB everywhere told as a bandwidth above the sweep",
+     '''NoCrossing("under" if db.max() < -3.0103 else "above",''', '''NoCrossing("above",'''),
+    ("GM7 A: a gain that never falls told as one under -3 dB everywhere",
+     '''NoCrossing("under" if db.max() < -3.0103 else "above",''', '''NoCrossing("under",'''),
+    ("GM7 B: authority.json not read",
+     '''        auth_bad = check_authority(auth, targets)''', '''        auth_bad = []'''),
+    ("GM7 B: an empty list taken in authority.json",
+     '''    return lambda v: isinstance(v, list) and len(v) >= 1 and all(item(x) for x in v)''',
+     '''    return lambda v: isinstance(v, list) and all(item(x) for x in v)'''),
+    ("GM7 B: true taken for a number in authority.json",
+     '''def share(v):
+    return number(v, 0.0, above=False) and v < 1''', '''def share(v):
+    return isinstance(v, (int, float)) and 0 <= v < 1'''),
+    ("GM7 B: a part of a path that is not an object told as missing",
+     '''            if not_object:''', '''            if False:'''),
+    ("GM7 B: the settings the gate names not held to the paper's",
+     '''        if walk(auth, path)[0] not in names:''', '''        if False:'''),
+    ("GM7 B: a reading not read",
+     '''                    faults += [("M", r) for r in check_reading(value, name, auth)]''', '''                    pass'''),
+    ("GM7 B: a check that judged nothing not failed",
+     '''    if not any(n == name and m in ("PASS", "FAIL", "NO PASS") for m, n in LINES[start:]):''', '''    if False:'''),
+    ("GM7 B: the README without the rule that every check must speak",
+     '''the gate knows which checks must speak because every''', '''every''', "model/gate/README.md"),
+    ("GM7 C: the kind b taken, in Model",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "cmMOSUVT"'''),
+    ("GM7 C: the kind b taken, in the child",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "cmMOSUVT"''', "model/gate/child.py"),
+    ("GM7 C: the kind c taken, in Model",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bmMOSUVT"'''),
+    ("GM7 C: the kind c taken, in the child",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bmMOSUVT"''', "model/gate/child.py"),
+    ("GM7 C: the kind m taken, in Model",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bcMOSUVT"'''),
+    ("GM7 C: the kind m taken, in the child",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bcMOSUVT"''', "model/gate/child.py"),
+    ("GM7 C: the kind M taken, in Model",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bcmOSUVT"'''),
+    ("GM7 C: the kind M taken, in the child",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bcmOSUVT"''', "model/gate/child.py"),
+    ("GM7 C: the kind O taken, in Model",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bcmMSUVT"'''),
+    ("GM7 C: the kind O taken, in the child",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bcmMSUVT"''', "model/gate/child.py"),
+    ("GM7 C: the kind S taken, in Model",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bcmMOUVT"'''),
+    ("GM7 C: the kind S taken, in the child",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bcmMOUVT"''', "model/gate/child.py"),
+    ("GM7 C: the kind U taken, in Model",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bcmMOSVT"'''),
+    ("GM7 C: the kind U taken, in the child",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bcmMOSVT"''', "model/gate/child.py"),
+    ("GM7 C: the kind V taken, in Model",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bcmMOSUT"'''),
+    ("GM7 C: the kind V taken, in the child",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bcmMOSUT"''', "model/gate/child.py"),
+    ("GM7 C: the kind T taken, in Model",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bcmMOSUV"'''),
+    ("GM7 C: the kind T taken, in the child",
+     '''REFUSED_KINDS = "bcmMOSUVT"''', '''REFUSED_KINDS = "bcmMOSUV"''', "model/gate/child.py"),
+    ("GM7 C: a masked array taken, in Model",
+     '''    if isinstance(got, np.ma.MaskedArray):
+        return''', '''    if False:
+        return'''),
+    ("GM7 C: a masked array taken, in the child",
+     '''                if isinstance(out[key], np.ma.MaskedArray):''', '''                if False:''', "model/gate/child.py"),
+    ("GM7 C: a whole number past 2^53 rounded, in Model",
+     '''    if got.dtype.kind in "iu" and got.size and (int(got.max()) > 2 ** 53 or int(got.min()) < -2 ** 53):
+        return''', '''    if False:
+        return'''),
+    ("GM7 C: a whole number past 2^53 rounded, in the child",
+     '''                if got.dtype.kind in "iu" and got.size and (int(got.max()) > 2 ** 53 or int(got.min()) < -2 ** 53):''',
+     '''                if False:''', "model/gate/child.py"),
+    ("GM7 D: the report to F4 reads the spread-off runs no more",
+     '''            measured(y0)
+''', ''''''),
+    ("GM7 D: the report to F4 reads only the start of each update again",
+     '''            d = np.diff(y) * steps''', '''            d = np.diff(y[::upd]) * steps'''),
+    ("GM7 D: the README's limit on a phase off the grid by a constant taken out",
+     '''- A phase that stands off the code grid by the same fraction at every bit time, in the report to F4.''', '''- Grid.''', "model/gate/README.md"),
+    ("GM7 E: a pass_lines list told as absent",
+     '''        elif not isinstance(pl, dict):
+            faults.append(("M", "spec/targets.json's pass_lines is %s, not an object" % shown(json.dumps(pl))[:40]))''',
+     '''        elif not isinstance(pl, dict):
+            faults.append(("M", "spec/targets.json has no pass_lines.M"))'''),
+    ("GM7 E: the harness's child without -B",
+     '''    p = subprocess.run([sys.executable, "-I", "-B", ''' '''os.path.abspath(__file__), "--run-set"''',
+     '''    p = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--run-set"''', "tests/breaks_gate_m.py"),
+    ("GM7 E: the gate's child without -B",
+     '''        self.proc = subprocess.Popen([sys.executable, "-I", "-B", os.path.join(HERE, "child.py")''',
+     '''        self.proc = subprocess.Popen([sys.executable, "-I", os.path.join(HERE, "child.py")'''),
+    ("GM7 E: the README's 'nothing is cast' made inexact again",
+     '''a long double's extra digits
+are rounded to a double's.''', '''nothing is rounded.''', "model/gate/README.md"),
 ]
 
 COPIED = (os.path.join("model", "gate"), "spec")
@@ -658,7 +765,7 @@ def run_tests(tree, which="all"):
     outcomes = os.path.join(tree, "harness-outcomes-%s.txt" % which)
     if os.path.exists(outcomes):
         os.remove(outcomes)
-    p = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--run-set", which, "--outcomes", outcomes],
+    p = subprocess.run([sys.executable, "-I", "-B", os.path.abspath(__file__), "--run-set", which, "--outcomes", outcomes],
                        cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
     out = p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
     told = {}

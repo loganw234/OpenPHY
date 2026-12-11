@@ -42,24 +42,43 @@ def _no_constants(name):
     raise Refused("'%s' is not a number this gate reads" % name)
 
 
+def _finite(text):
+    v = float(text)
+    if not math.isfinite(v):
+        raise Refused("the number %s is not finite (beyond what a float holds)" % text[:40])
+    return v
+
+
+def _whole(text):
+    """A whole number a float can hold (10**400 would raise OverflowError wherever it met a float)."""
+    if len(text.lstrip("-")) > 308:
+        raise Refused("the whole number %s... is beyond what a float holds" % text[:40])
+    return int(text)
+
+
 def load_json(path):
-    """JSON with no repeated key in any object and no NaN or Infinity."""
+    """JSON with no repeated key in any object, no NaN or Infinity, and no number beyond a float's range (1e999
+    would load as infinity: GX7, WX6 finding 7). Every error the reading can raise is a Refused, by name: an object
+    nested past Python's limit (RecursionError) included (GX7, F1)."""
     try:
         with io.open(path, encoding="utf-8") as f:
-            return json.load(f, object_pairs_hook=_no_repeats, parse_constant=_no_constants)
+            return json.load(f, object_pairs_hook=_no_repeats, parse_constant=_no_constants, parse_float=_finite,
+                             parse_int=_whole)
     except Refused as exc:
         raise Refused("%s: %s" % (path, exc))
-    except (ValueError, OSError) as exc:
-        raise Refused("%s cannot be read as JSON: %s" % (path, exc))
+    except (ValueError, OSError, RecursionError) as exc:
+        raise Refused("%s cannot be read as JSON: %s: %s" % (path, type(exc).__name__, str(exc)[:200]))
 
 
 def spice_value(tok, signed=False):
     """A plain SPICE number with an optional scale suffix. Positive unless signed (the published ring netlist holds
-    a few negative coupling capacitances, as Magic writes them)."""
+    a few negative coupling capacitances, as Magic writes them). Raises ValueError only, by name: the number is read
+    by float() of its own text, which gives infinity or 0 for what is beyond a float's range (1e309, 1e-400), and
+    both are refused here (GX7, F1: 10.0 ** 309 raised OverflowError, which stopped the gate; WX6 finding 1)."""
     m = NUMBER.match(tok)
     if not m or (m.group(1) and not signed):
         raise ValueError("'%s' is not a plain %sSPICE number" % (tok, "" if signed else "unsigned "))
-    v = float(m.group(1) + m.group(2)) * (10.0 ** int(m.group(3) or 0)) * SUFFIX[(m.group(4) or "").lower()]
+    v = float(m.group(1) + m.group(2) + ("e" + m.group(3) if m.group(3) else "")) * SUFFIX[(m.group(4) or "").lower()]
     if not math.isfinite(v) or (not signed and v <= 0):
         raise ValueError("'%s' is not a %s value" % (tok, "finite" if signed else "positive finite"))
     return v
@@ -90,15 +109,24 @@ def screen(path, n, raw):
     return "card"
 
 
+def _raw_lines(path):
+    """The file's lines, numbered, without their line ends. A file that cannot be read, or is not UTF-8, is a
+    Refused by name (GX7, F1: a UnicodeDecodeError here was not one)."""
+    try:
+        with io.open(path, encoding="utf-8", errors="strict", newline="") as f:
+            return [(n, line[:-1] if line.endswith("\n") else line) for n, line in enumerate(f, 1)]
+    except (OSError, UnicodeDecodeError) as exc:
+        raise Refused("%s cannot be read as UTF-8 text: %s: %s" % (path, type(exc).__name__, str(exc)[:200]))
+
+
 def read_rc_netlist(path, cell, ports):
-    """Return {"C": {(a, b): farads}, "R": [(a, b, ohms)]} from a netlist that passes the allow-list."""
+    """Return {"C": {(a, b): farads}, "R": [(a, b, ohms)]} from a netlist that passes the allow-list. Raises
+    Refused, and nothing else, for anything in the file (GX7, F1)."""
     cards = []
-    with io.open(path, encoding="utf-8", errors="strict", newline="") as f:
-        for n, line in enumerate(f, 1):
-            raw = line[:-1] if line.endswith("\n") else line
-            if screen(path, n, raw) != "card":
-                continue
-            cards.append((n, raw.strip()))
+    for n, raw in _raw_lines(path):
+        if screen(path, n, raw) != "card":
+            continue
+        cards.append((n, raw.strip()))
 
     def no(n, why):
         raise Refused("%s line %d: %s" % (path, n, why))
@@ -193,17 +221,15 @@ def check_ring_netlist(path, devices):
     """Refuse a ring netlist that holds anything but subcircuits of R, C and X. Returns the subcircuits' names."""
     logical = []
     prev = "blank"
-    with io.open(path, encoding="utf-8", errors="strict", newline="") as f:
-        for n, line in enumerate(f, 1):
-            raw = line[:-1] if line.endswith("\n") else line
-            kind = screen(path, n, raw)
-            if kind == "card" and raw.startswith("+"):
-                if prev != "card" or not logical:
-                    raise Refused("%s line %d: a continuation that does not follow a card directly" % (path, n))
-                logical[-1] = (logical[-1][0], logical[-1][1] + " " + raw[1:].strip())
-            elif kind == "card":
-                logical.append((n, raw.strip()))
-            prev = kind
+    for n, raw in _raw_lines(path):
+        kind = screen(path, n, raw)
+        if kind == "card" and raw.startswith("+"):
+            if prev != "card" or not logical:
+                raise Refused("%s line %d: a continuation that does not follow a card directly" % (path, n))
+            logical[-1] = (logical[-1][0], logical[-1][1] + " " + raw[1:].strip())
+        elif kind == "card":
+            logical.append((n, raw.strip()))
+        prev = kind
     defined, used, depth = set(), [], 0
     for n, s in logical:
         t = s.split()
@@ -211,6 +237,8 @@ def check_ring_netlist(path, devices):
         if h == ".subckt":
             if depth:
                 raise Refused("%s line %d: a .subckt inside a .subckt" % (path, n))
+            if len(t) < 2:
+                raise Refused("%s line %d: a .subckt with no name" % (path, n))
             depth = 1
             defined.add(t[1].lower())
         elif h == ".ends":

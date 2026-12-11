@@ -1,6 +1,6 @@
 """Run named scenarios, and the deliberate breaks aimed at them, without the rest of the tests, by the same rules as the tests.
 
-    python -I env/run -- python3 -I tools/profile/gate/tests/one.py worker_answers [more names]
+    python -I env/run -- python3 -I -B tools/profile/gate/tests/one.py worker_answers [more names]
 
 Prints one line per scenario on the gate as it is (must be True) and one per break: 'caught' only when the scenario held on the gate
 as it is and returns false on the broken gate; every other verdict (missed, no baseline, anchor, typing, raised, skipped) is a failure

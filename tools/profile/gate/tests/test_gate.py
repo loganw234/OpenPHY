@@ -1,6 +1,6 @@
 """Tests of parcel A's gate, and the deliberate breaks of the gate that these tests must catch.
 
-    python -I env/run -- python3 -I -m unittest discover -s tools/profile/gate/tests -t . -q
+    python -I env/run -- python3 -I -B -m unittest discover -s tools/profile/gate/tests -t . -q
 
 They need the image only for the scenarios that read real kit files (the two control copies, the gate's own reader
 at the typical and fast corners); they take well under a minute. SPICE is never run here: where a check would call
@@ -578,7 +578,7 @@ def s_proc_refused(g):
     with io.open(copy, "w", encoding="utf-8", newline="\n") as f:
         f.write(g.__source__)
     scratch = os.path.join(work, "cwd")
-    p = subprocess.run([sys.executable, "-I", os.path.join(HERE, "child_proc.py"), copy, scratch],
+    p = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "child_proc.py"), copy, scratch],
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
     out = p.stdout.decode("utf-8", "replace")
     try:
@@ -640,7 +640,7 @@ BREAKS = [
     ("a profile delay that is not a sane number reaches the deck", "deck_refuses_odd_delay",
      ('if not (math.isfinite(want) and 0.0 < want < 1.0e6):', 'if False:')),
     ("1d compares one side only (a tool that is low passes)", "lookup_both_sides",
-     ('say("PASS" if abs(d) <= line else "FAIL", "1d", "%s %s %s %s %s at', 'say("PASS" if d <= line else "FAIL", "1d", "%s %s %s %s %s at')),
+     ('say("PASS" if within(d, line) else "FAIL", "1d", "%s %s %s %s %s at', 'say("PASS" if d <= line else "FAIL", "1d", "%s %s %s %s %s at')),
     ("the lookup line is widened to 1 percent in the code", "line_from_targets",
      ('look_line = lines["lookup_within_percent"]', 'look_line = 1.0')),
     ("check 2 is skipped", "main_runs_2",

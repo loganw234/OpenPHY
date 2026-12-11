@@ -1198,7 +1198,7 @@ gives; it is the gate's own, its check L3. Every simulation the gate makes on th
 again, with the same vectors, on the netlist Yosys 0.71 writes for the same modules, and the two must print
 the same lines with no unknown value in either. Two limits come with it, both the lead's decisions of
 2026-12-10 on the gate writer's measurements, the owner's to overrule (`rtl/gate/authority.json`, under
-gate_choices: timeout_s and l3_not_run_at_n1). A simulation that does not finish in 900 s fails, so a correct
+gate_choices: time_limits_s and l3_not_run_at_n1). A simulation that does not finish in 900 s fails, so a correct
 design whose netlist simulates too slowly fails; the gate's writer measured 47 s for the passing stub's
 longest netlist simulation. And where the gate's rule N1 refuses the sources, their netlists are not
 simulated: L3's line is then marked not run, and a line not run gives no pass. L3 does not show that another
