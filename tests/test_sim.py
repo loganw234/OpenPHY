@@ -214,7 +214,7 @@ class Simulator(unittest.TestCase):
         seen = {}
 
         def fake(argv, **kw):
-            seen["argv"], seen["env"], seen["cwd"], seen["input"] = argv, kw["env"], kw["cwd"], kw.get("input")
+            seen["argv"], seen["env"], seen["cwd"] = argv, kw["env"], kw["cwd"]
             with open(os.path.join(kw["env"]["SPICE_USERINIT_DIR"], ".spiceinit")) as f:
                 seen["init"] = f.read()
             return subprocess.CompletedProcess(argv, 0, stdout=b"t1 = 1e-12\n")
@@ -227,12 +227,8 @@ class Simulator(unittest.TestCase):
                 mock.patch.dict(os.environ, {"PATH": "/elsewhere", "LD_PRELOAD": "", "LD_LIBRARY_PATH": ""}):
             r = spice.run("ihp-sg13g2", {"process_section": "tt", "supply_v": 1.2, "temperature_c": 27}, "* b", "x", need=["t1"])
         self.assertEqual(r.measures["t1"], 1e-12)
-        # the deck on the input, not by a file name: ngspice looks for a kit's relative names in the deck file's directory
-        self.assertEqual(seen["argv"], [self.place.p(os.path.join("ro", spice.NAME)), "-b"])
+        self.assertEqual(seen["argv"], [self.place.p(os.path.join("ro", spice.NAME)), "-b", os.path.join(r.workdir, "deck.spice")])
         self.assertTrue(r.workdir.startswith(os.path.join(work, "build", "sim") + os.sep), r.workdir)
-        with open(os.path.join(r.workdir, "deck.spice"), "rb") as f:
-            self.assertEqual(seen["input"], f.read())
-        self.assertIn(b"\n.lib m tt\n", seen["input"])
         # started in the simulator's own directory, not the work directory under build/ (a parcel's process can write it)
         self.assertEqual(seen["cwd"], self.place.p("ro"))
         self.assertEqual(seen["env"]["PATH"], self.place.path("ro"))

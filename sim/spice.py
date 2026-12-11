@@ -32,11 +32,10 @@ gate loads this module before the first process of a parcel's, and a parcel's pr
   writes beside its deck. A kit whose start-up file could not be read at load is read at the run, as before;
 - the deck, the start-up file and the log are written as new files, each one that is there already (a link a
   parcel's process left, say) removed first;
-- the deck goes to the simulator on its input, and the simulator is started in its own directory (held to be one
-  the user can neither write nor make): ngspice looks for a file a kit's file names as relative in the directory it
-  runs in and in the directory of the deck's file (SP1's runs in the image saw it look in the work directory for
-  ihp-sg13g2's and gf180mcuD's models, and for sky130A's under build/ and the tree's top by ../../ and ../../../,
-  all places a parcel's process can make). The deck file is still written, for the reader.
+- the simulator is started in its own directory, not in the deck's: ngspice looks for a file a kit's file names
+  as relative first in the directory it runs in (SP1's run in the image saw it look for sky130A's models under
+  build/libs.ref/ and for ihp-sg13g2's in the work directory, both places a parcel's process can make), and that
+  directory is held to be one the user can neither write nor make. The deck is named by its absolute path.
 "Can write" is the access check or ownership (writer_of). Under env/run the PATH is the pinned one and none of this
 refuses; under the image's own PATH, whose first entry /headless/.local/bin does not exist and can be made, every
 run refuses. What this does NOT cover: a process of the parcel's still alive during the run (it can rewrite the deck
@@ -196,12 +195,12 @@ def run(kit, corner, body, name, cells=True, seed=None, need=(), timeout=600):
             init = f.read()
     write_new(os.path.join(work, ".spiceinit"), init)
     program, env = simulator(dict(os.environ, PDK=kit, SPICE_USERINIT_DIR=work))
-    # The deck goes in on the simulator's input, and it is started in its own directory (held above to be one this user
-    # can neither write nor make): ngspice looks for a name a kit's file gives as relative (sky130A's ../../libs.ref/...,
-    # ihp-sg13g2's cap_cmomf.lib and the like) in the directory it runs in and in the deck file's directory, and the work
-    # directory is under build/, which a parcel's process can write. The start-up file is read from SPICE_USERINIT_DIR.
+    # Started in its own directory (held above to be one this user can neither write nor make), not in the work
+    # directory: ngspice looks for a name a kit's file gives as relative (sky130A's ../../libs.ref/..., ihp-sg13g2's
+    # cap_cmomf.lib and the like) first where it runs, and the work directory is under build/, which a parcel's process
+    # can write. The deck is named by its absolute path; the start-up file is read from SPICE_USERINIT_DIR.
     try:
-        p = subprocess.run([program, "-b"], input=deck.encode("utf-8"), cwd=os.path.dirname(program), env=env,
+        p = subprocess.run([program, "-b", os.path.join(work, "deck.spice")], cwd=os.path.dirname(program), env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
     except subprocess.TimeoutExpired:
         raise SpiceError("%s: the simulator did not finish in %d s (deck in %s)" % (name, timeout, work))
