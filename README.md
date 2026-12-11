@@ -150,7 +150,8 @@ listed again and its owners, its line endings, its fetched files and the registr
 failure the start did not give is a failure of that run, `at the end of the run: ` and the start's words. What
 stays open there: a file written and taken away again within the run, and one present only between two gates (the
 same is not done between gates; on the tree as it stood on 2026-12-10, 405 files, the whole of it took 0.08 s, so
-it would cost little). The one command's own children put the tree's top on `sys.path`: the frame's (`gates/run`, `FRAME`) and
+it would cost little). The one command's own children put the tree's top on `sys.path`: the frame's
+(`gates/run`, `FRAME`) and
 `spec/budget.py` (its line 48), each run after the first clearing and before the lead's tests or any gate, so
 before any parcel's process can have written into the tree; a gate that puts the tree's top on its own `sys.path`
 imports what is there when it runs, which is that gate's to close.
@@ -194,7 +195,8 @@ module a gate's process writes under `build/` is one. Inside the image `git` is 
 walk); outside it, `git` is run only on the `.git` that was at the tree's top when the run began (by device and
 inode; another is a failure by name), with `core.fsmonitor` off, the setting by which git's configuration names a
 program it runs when it lists files. Another setting written into that `.git` during a run that makes `git
-ls-files` or `git rev-parse` run a program is not looked for; none is known here. A caller who sets `OPENPHY_IN_IMAGE=1` makes the machine it runs on count as the image: the
+ls-files` or `git rev-parse` run a program is not looked for; none is known here.
+A caller who sets `OPENPHY_IN_IMAGE=1` makes the machine it runs on count as the image: the
 environment check and the gates that need the image are then run there directly. Inside the image `env/run`
 starts the command under a login shell (`bash -lc`), so the image's own login files run before it, in the
 container's first process before it closes itself; they are the pinned image's. That shell then becomes (the same

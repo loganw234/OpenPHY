@@ -1690,7 +1690,7 @@ def main(argv):
     reg0 = guard("gates/parcels.json", registry) or {}
     if reg0 and not REGISTRY:
         REGISTRY.append(reg0)           # OC6, J: the one reading, used by every check and the walk from here on
-    fetched =reg0.get("as_fetched_directories", [])
+    fetched = reg0.get("as_fetched_directories", [])
     AS_FETCHED.extend(d for d in fetched if isinstance(d, str) and d not in AS_FETCHED)
     # The first clearing, before any Python process is started from the tree: if what Python would load in place
     # of a source is there, or the tree cannot be cleared, nothing that runs Python from the tree is run.
