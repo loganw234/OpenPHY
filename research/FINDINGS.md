@@ -1,5 +1,10 @@
 # OpenPHY surveys 1 and 2: what is established
 
+*Note of 2026-12-10, for the public repository:* the surveyors' and verifiers' reports this file cites (S1 to
+S9, T1 to T6, V1 to V7, which stood in `research/survey-1/` and `research/survey-2/`) and the ledgers under
+`.ledger/` are not in this repository; the owner keeps them. A citation such as (S3 3.2) names a report and a
+section of it there. Nothing else in this file has changed.
+
 Written by the lead on 2026-12-09 from the fifteen surveyors' reports and the seven verifiers' reports in
 `research/survey-1/` and `research/survey-2/`. The ledgers under `.ledger/` are the record. This file is a
 reading of them and loses to them wherever they differ. It states facts and their standing. What the lead makes

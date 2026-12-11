@@ -1,0 +1,155 @@
+OpenPHY: notice
+
+1. Copyright
+
+Copyright Logan W. 2026.
+
+2. Licence and disclaimer
+
+This source describes Open Hardware and is licensed under the CERN-OHL-W v2.
+
+You may redistribute and modify this source and make products using it under the terms of the
+CERN-OHL-W v2 (https://cern.ch/cern-ohl). This source is distributed WITHOUT ANY EXPRESS OR
+IMPLIED WARRANTY, INCLUDING OF MERCHANTABILITY, SATISFACTORY QUALITY AND FITNESS FOR A
+PARTICULAR PURPOSE. Please see the CERN-OHL-W v2 for applicable conditions.
+
+Source location: https://github.com/loganw234/OpenPHY
+
+The licence's text is LICENSE at the top of this tree. CERN's guide to it is
+docs/licence/cern_ohl_w_v2_howto.pdf, and changes are noted in docs/licence/CHANGES.txt.
+
+3. What this notice covers
+
+This notice covers every file of this tree except the material of others named in part 4: the
+files listed there, and the parts of files listed there.
+
+4. Material of others
+
+Each item says where the material is, whose it is, the licence its own files state (or that they
+state none), and where that licence's text is.
+
+4.1 Files fetched from others, under third_party/
+
+third_party/MANIFEST.json lists every file under third_party/ with its source, licence, size and
+SHA-256. The files are kept byte for byte as fetched; gates/run checks each against its hash.
+
+a) third_party/8b10b/ (three files: 8b10b_a.mem, LICENSE, README.md), from
+   https://github.com/Ericsson/8b10b. Its LICENSE is the MIT License and reads, in part:
+   "Original 8b10b encoder/decoder implementation: Copyright (c) 2002 Chuck Benz, Hollis, NH"
+   and "Modifications and additional work: Copyright (c) 2026 Ericsson".
+   Licence text: third_party/8b10b/LICENSE.
+
+b) third_party/ttgf0p2-vga-ring-osc/ (nine files), from
+   https://github.com/algofoogle/ttgf0p2-vga-ring-osc at commit
+   cdefb8e78972dd90efb2eb9991ffb5f23d531a1a. Its LICENSE is the text of the Apache License,
+   Version 2.0; the copyright line of that text's appendix is left as the template has it
+   ("Copyright [yyyy] [name of copyright owner]"), and no file of this source in the tree names
+   a copyright holder. The README of the measurements below names the design "Ring osc on VGA"
+   by Anton Maurovic. Licence text: third_party/ttgf0p2-vga-ring-osc/LICENSE.
+
+c) third_party/ttgf0p2-vgaringosc-measurements/ (six files: README.md and five tables of
+   data), from https://github.com/mattvenn/ttgf0p2-vgaringosc-measurements at commit
+   620edf28c333389d288054512ceb9085c62cfd3c. It has no licence file. Its README, under
+   "Licence", states: "The data and figures are released under CC BY 4.0", with a link to
+   https://creativecommons.org/licenses/by/4.0/ (the licence's text is not in this tree).
+   Attribution, as that README gives it: "Ring osc on VGA on ttgf0p2: silicon measurements",
+   measurements of "Ring osc on VGA" by Anton Maurovic, measured by Matt Venn, 2026-11-09;
+   source https://github.com/mattvenn/ttgf0p2-vgaringosc-measurements; licence CC BY 4.0.
+   The six files are kept byte for byte. The repository's other files (among them its
+   pictures and its report PDF) are not in this tree.
+
+4.2 Lines and file lists from the three open process kits
+
+The kits are not in this tree. They are in the pinned tool image named in env/kits.json
+(hpretl/iic-osic-tools, tag 2026.11, by digest). From them this tree holds:
+- lines of the kits' own files, quoted with their line numbers, in
+  tools/profile/gate/authority.json and calib/gate/authority.json;
+- in env/manifests/, a list of the kit files this project reads: names, sizes and SHA-256
+  hashes only, no content.
+None of the three kits has a licence file at its root in the image. Their files state their
+licence in their own headers; as read in the image on 2026-12-10, in the files the manifests list:
+- ihp-sg13g2 (/foss/pdks/ihp-sg13g2; its COMMIT file names commit
+  63b8b4c493f8822b3fd3c1797a21e2768e7a1ad5): "Copyright 2023 IHP PDK Authors" (also 2024, 2025
+  and 2026 in some files) and "Licensed under the Apache License, Version 2.0".
+- sky130A (/foss/pdks/sky130A; its SOURCES file names open_pdks
+  1689ac3f2dc763876eaf967227c7dfe831b031ae): "Copyright 2020 The SkyWater PDK Authors",
+  "Licensed under the Apache License, Version 2.0" and "SPDX-License-Identifier: Apache-2.0";
+  its Magic technology file: "Copyright (c) 2020 R. Timothy Edwards", and its line 8 names
+  "the Apache 2.0 license agreement".
+- gf180mcuD (/foss/pdks/gf180mcuD; its SOURCES file names the same open_pdks commit):
+  "Copyright 2022 GlobalFoundries PDK Authors" (2026 in some files) and "Licensed under the
+  Apache License, Version 2.0"; its Magic technology file: "Copyright (c) 2022 Efabless, Inc.".
+Some of the listed files carry no such line in their first lines. The headers point to
+https://www.apache.org/licenses/LICENSE-2.0 for the licence's text; a copy of the Apache
+License 2.0 text is also third_party/ttgf0p2-vga-ring-osc/LICENSE.
+
+4.3 The 8b/10b code
+
+- third_party/8b10b/8b10b_a.mem is Chuck Benz's table as Ericsson's repository holds it
+  (4.1 a). rtl/gate/authority.json ("table") names it and holds no copy of it.
+- These files of parcel D's gate hold that table, or part of it, written out. What each holds
+  is in its own words where it has them.
+  The whole table, in four stubs under rtl/gate/stubs/:
+  report_concat_copy/enc8b10b.v ("the table copied into the encoder, every one of the 536
+  (symbol, disparity) pairs"); report_packed_copy/enc8b10b.v ("The whole table, all 536 code
+  words, as one literal of 5360 bits"); report_rows_without_flag/enc8b10b.v ("the table's 268
+  rows pasted into a case, the flag of each dropped"); fail_unsized_packed/enc8b10b.v ("the
+  whole table as one unsized hex literal of 1340 digits").
+  Part of the table, in two stubs under rtl/gate/stubs/:
+  fail_escaped_hides/enc8b10b.v ("20 code words of the table written out as literals");
+  pass_subblock_dec_k24/dec8b10b.v ("the twelve control characters as ten-bit words in both
+  disparities (24 words)").
+  Code words of the table in test vectors: the ten files rtl/gate/vectors/1g25.json,
+  1g5.json, 1g62.json, 2g5.json, 2g7.json, 3g0.json, 3g125.json, 5g0.json, 5g4.json and
+  6g0.json, each "made by rtl/gate/make_vectors.py from the published table": a run of 64 to
+  256 symbols and their code words, written as hexadecimal words.
+  Single code words, quoted as examples or as a gate printed them: rtl/gate/README.md (one, as
+  an example of a concatenation); rtl/gate/authority.json (two, in "worked_by_hand": K28.5 at
+  RD- and D3.0 at RD+); rtl/gate/tests/test_gate.py (a few, K28.5's among them, as test
+  literals); and four records of the gate's printed output, rtl/gate/controls/break_run.txt,
+  fail_encoder_entry.txt, fail_escaped_hides.txt and fail_reaches_up.txt.
+  The table in all of these is the one of 4.1 a, and its licence text is
+  third_party/8b10b/LICENSE.
+- rtl/gate/authority.json ("sub_blocks") holds the code's 5b/6b and 3b/4b tables, which it
+  says were written out by this project's gate writer "from memory of the standard, not read
+  from a document in this tree"; the stubs whose first lines say they were written from
+  "sub_blocks" are built from them.
+
+4.4 A published figure and a paper's parameters
+
+model/gate/fig17_lead.json and model/gate/fig17_reader2.json hold this project's own readings,
+point by point from a page image, of Fig. 17 of J. L. Sonntag and J. Stonick, "A Digital Clock
+and Data Recovery Architecture for Multi-Gigabit/s Binary Links", IEEE JSSC vol. 41 no. 8,
+August 2006 (the citation as model/gate/authority.json gives it). model/gate/authority.json
+("paper_loop") and research/plan_numbers.py with its output research/plan_numbers.txt (block
+12) hold parameters taken from the same paper's Table II and equations. The paper and its
+figure are not in this tree.
+
+4.5 Figures from published specifications
+
+spec/targets.json, and spec/budget.py which writes it, hold figures taken from the PCI Express
+Base Specification, Revision 6.0, and the USB 3.2 Specification, Revision 1.1: each a figure
+with its unit and the place it stands (a table, and often its page), with a few short labels
+of the specification's own, such as a symbol's name. No specification, and no extract of one,
+is in this tree. The specifications are their owners' and are not distributed here.
+
+4.6 Other sources cited
+
+PLAN.md, research/FINDINGS.md, spec/ and the gates' files state figures and short quotations
+from papers, datasheets, application notes, other specifications and other projects' files,
+each with the source it is cited to. Those sources are their authors' and are not in this tree.
+
+4.7 The licence's text and CERN's guide to it
+
+Both are CERN's. The lead fetched them on 2026-12-10 from the address CERN's page
+https://cern-ohl.web.cern.ch/ leads to, and they are in this tree as fetched, unchanged.
+- LICENSE (14540 bytes, SHA-256
+  9682f98d4fe43f33e618a14da9b324f7b4c170fdc811ea261041898e4e0744ce) is the text of the CERN
+  Open Hardware Licence Version 2 - Weakly Reciprocal. Its own opening lines (lines 14 and 15)
+  say that it is "copyright CERN 2020" and that anyone may use it "in unmodified form only".
+- docs/licence/cern_ohl_w_v2_howto.pdf (73577 bytes, SHA-256
+  d4bb9f31df7c0033597dbc76ebd2df8f9d440d3f2982870792b18233eb71d993) is the "Guide to the
+  CERN-OHL-W v2". Its text, read whole with pdftotext, states no copyright and no terms for
+  itself and does not name its author; the PDF's document information states none either. The
+  guide says that it is to be distributed together with the hardware design sources. The fonts
+  embedded in the PDF (DejaVu and Liberation) carry their makers' own notices.

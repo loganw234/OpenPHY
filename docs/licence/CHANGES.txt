@@ -1,0 +1,10 @@
+OpenPHY: changes
+
+CERN's guide to the CERN-OHL-W v2 (docs/licence/cern_ohl_w_v2_howto.pdf) lists, among the
+documents to be distributed with the sources, a plain text file "where information can be added
+to but not removed from, noting that the design has been changed, and providing a date and
+information about the changes made by Licensee (see section 3.3.b of CERN-OHL-W v2)". This is
+that file. Each entry gives a date, who made the change, and what it was.
+
+DATE-OF-FIRST-PUBLICATION  Logan W.
+    First publication of OpenPHY, at https://github.com/loganw234/OpenPHY.
