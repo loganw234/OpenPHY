@@ -2997,13 +2997,13 @@ class Bounds9(unittest.TestCase):
 
     def test_normal_min_itself_and_the_float_below(self):
         # strict.spice_value: abs(v) < NORMAL_MIN refused; NORMAL_MIN itself taken; the float just below refused
-        self.assertEqual(strict.spice_value("2.2250738585072014e-308"), sys.float_info.min)
+        self.assertEqual(call(self, strict.spice_value, "2.2250738585072014e-308"), sys.float_info.min)
         for tok in ("2.225073858507201e-308", "-2.225073858507201e-308"):
             with self.subTest(tok=tok):
                 with self.assertRaises(ValueError) as cm:
                     strict.spice_value(tok, signed=True)
                 self.assertIn("is not a normal number", str(cm.exception))
-        self.assertEqual(strict.spice_value("-2.2250738585072014e-308", signed=True), -sys.float_info.min)
+        self.assertEqual(call(self, strict.spice_value, "-2.2250738585072014e-308", signed=True), -sys.float_info.min)
 
     def test_signed_values_below_a_floats_range(self):
         # GX9, D: signed or not, a value written with a digit not 0 that float() takes to 0 is refused; 0 is 0
@@ -3027,7 +3027,7 @@ class Bounds9(unittest.TestCase):
         for r, solved in ((1e6, True), (5e11, True), (2e12, False)):
             with self.subTest(r=r):
                 if solved:
-                    v = strict.effective_r([("a", "m", 1.0), ("m", "b", r)], "a", "b")
+                    v = call(self, strict.effective_r, [("a", "m", 1.0), ("m", "b", r)], "a", "b")
                     self.assertLess(abs(v - (1 + r)) / (1 + r), 1e-4 if r > 1e9 else 1e-9)
                 else:
                     with self.assertRaises(strict.Unsolved):
