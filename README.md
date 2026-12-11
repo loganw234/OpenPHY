@@ -207,9 +207,10 @@ simulator, which `sim/spice.py` started as `ngspice`, among them). Two mends, ea
   directory above it can be written, when a `PATH` entry ahead of the one it was found in is not absolute, does not
   exist, is not a directory, or can be written or made, when `LD_PRELOAD` is set, or when an `LD_LIBRARY_PATH` entry is not absolute or
   can be written or made. It starts the simulator by its absolute path, with a `PATH` of the entries that exist and
-  cannot be written or made, in the simulator's own directory (not the deck's, which is under `build/`: ngspice looks
-  for a file a kit's file names as relative first in the directory it runs in, and in the image it looked there for
-  ihp-sg13g2's and, by `../../libs.ref/`, for sky130A's models). It reads the kits' start-up files (`.spiceinit`)
+  cannot be written or made, in the simulator's own directory, with the deck on its input (ngspice looks for a file
+  a kit's file names as relative in the directory it runs in and in the deck file's directory, which is under
+  `build/`; in the image it looked there for ihp-sg13g2's and gf180mcuD's models, and by `../../` and `../../../`
+  for sky130A's under `build/` and the tree's top). It reads the kits' start-up files (`.spiceinit`)
   when loaded, and writes the deck, the start-up file and the log as new files, removing whatever was in their place
   (a link, say). Under the image's
   own `PATH` (not through `env/run`) every simulation is refused, since its first entry can be made.
