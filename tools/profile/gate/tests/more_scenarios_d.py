@@ -28,8 +28,7 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             except h.TYPING:
                 raise
             except Exception as exc:
-                h.turned(exc, "judged (more_scenarios_d)")
-                return False
+                return h.answer(exc, "judged (more_scenarios_d)")
         wrapped.__doc__ = fn.__doc__
         return wrapped
 
@@ -269,12 +268,16 @@ def build(h, S, B, scenario, brk, patched, runr, has):
                 c = float(cd.group(1)) if cd else 0.0
                 s0 = 1.3 * s if s < 30.0 else 0.4 * s
                 slew = s * state["flat"] if "flat" in state else s0 + (s / 20.0) * c + (s / 400.0) * c * c
+                if state.get("dip") and s < 30.0 and c > 0.0:
+                    slew = 0.5 * s          # (GA10) a fast entry's driver: too slow unloaded, too fast with any load added
                 load = float(re.search(r"^Cl%d y%d 0 ([0-9.e+-]+)f" % (n, n), body, re.M).group(1))
                 e = min((x for x in state["entries"] if x["arc"] == arc), key=lambda x: abs(x["load_ff"] - load) + abs(x["slew_ps"] - s))
                 m["si%d" % n] = slew * state["derate"] * 1e-12
                 m["dg%d" % n] = e["table_ps"] * 1.03 * 1e-12
                 if e["arc"] == "fall" and e["load_ff"] == state.get("nan_load") and e["slew_ps"] == state.get("nan_slew"):
                     m["si%d" % n] = m["dg%d" % n] = float("nan")
+                if e["arc"] == "fall" and e["load_ff"] == state.get("nan_delay_load") and e["slew_ps"] == state.get("nan_delay_slew"):
+                    m["dg%d" % n] = float("nan")     # (GA10) the delay alone
                 n += 1
             return types.SimpleNamespace(measures=m, workdir="w")
         return run
@@ -285,7 +288,9 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         """gridpoint.py: the eight entries (four of cell_rise around s_f, four of cell_fall around s_r, at the fixed point's load), each
         the table's own value at a grid point; the deck (the file's thresholds and derate, a driver and a cell per pair, the load, one
         thread); the tuning, against a stand-in simulator: every reached entry within 1 percent, an entry faster than the driver not
-        reached, SPICE against the entry exactly, in at most the decks allowed."""
+        reached, SPICE against the entry exactly, in at most the decks allowed; the rules taken from authority.json's grid_points
+        (tolerance, rounds, sweep; none at all refused); a deck whose figure is NaN never taken; GA10: an entry whose only deck
+        under its slew dips (asked first), and a deck whose delay alone is NaN."""
         G = gp()
         L = lr()
         RULES = g.grid_rules(h.AUTH)
@@ -344,6 +349,23 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         s0 = es[0]["slew_ps"]
         want = 1.3 * s0 + (s0 / 20.0) * 2.0 + (s0 / 400.0) * 4.0 if s0 < 30.0 else 0.4 * s0 + (s0 / 20.0) * 2.0 + (s0 / 400.0) * 4.0
         ok = ok and abs(got[0][0] - want) < 1e-6 * want and abs(got[0][1] - 1.03 * es[0]["table_ps"]) < 1e-6 * es[0]["table_ps"]
+        # GA10: two cases asked before any that can make measure fall over, each by what measure returns. A fast entry's driver
+        # that is too slow unloaded and too fast with any load: not reached, at no load, settled (not left to the rounds); an
+        # entry whose every deck gives a NaN delay (its slew finite): not reached, for want of a figure
+        own_th = {"input_threshold_pct_rise": 50.0, "input_threshold_pct_fall": 50.0, "output_threshold_pct_rise": 50.0,
+                  "output_threshold_pct_fall": 50.0, "slew_lower_threshold_pct_rise": 20.0, "slew_lower_threshold_pct_fall": 20.0,
+                  "slew_upper_threshold_pct_rise": 80.0, "slew_upper_threshold_pct_fall": 80.0, "slew_derate_from_library": 1.0}
+        with patched(lib, thresholds=lambda: dict(own_th)):
+            res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run({"bodies": [], "span": 0.6, "derate": 1.0, "entries": es, "dip": True}), rules=RULES)
+            fast = [r for r in res if r["slew_ps"] < 30.0]
+            ok = ok and len(fast) == 4 and all(r["reached"] is False and r["c_drv_ff"] == 0.0 and r["unsettled"] is False for r in fast)
+            if not ok:
+                return False
+            res = G.measure("ihp-sg13g2", {}, lib, inv, "x", model_run({"bodies": [], "span": 0.6, "derate": 1.0, "entries": es,
+                                                                         "nan_delay_load": es[5]["load_ff"], "nan_delay_slew": es[5]["slew_ps"]}), rules=RULES)
+            ok = ok and res[5]["reached"] is False and res[5].get("no_figure") is True
+            if not ok:
+                return False
         # the tuning, with the file's own thresholds (20/80, derate 1 on SG13G2)
         state = {"bodies": [], "span": 0.6, "derate": 1.0, "entries": es}
         with patched(lib, thresholds=lambda: {"input_threshold_pct_rise": 50.0, "input_threshold_pct_fall": 50.0, "output_threshold_pct_rise": 50.0,
@@ -453,10 +475,6 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             x = L.Lib.__new__(L.Lib)
             x.lines, x._tables, x.path = lines, {}, "mem"
             return x
-        th = lib(mini(HEADER)).thresholds()
-        ok = th == {"input_threshold_pct_rise": 50.0, "input_threshold_pct_fall": 50.0, "output_threshold_pct_rise": 40.0, "output_threshold_pct_fall": 60.0,
-                    "slew_lower_threshold_pct_rise": 10.0, "slew_lower_threshold_pct_fall": 20.0, "slew_upper_threshold_pct_rise": 90.0,
-                    "slew_upper_threshold_pct_fall": 80.0, "slew_derate_from_library": 0.6}
 
         def refused(header):
             try:
@@ -464,6 +482,14 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             except LookupError:
                 return True
             return False
+        # GA10, asked first: the header as it is is read (a quoted threshold among them), and a header without the derate is
+        # refused though the cell has one; each by the answer (read, or refused by name), before a read that could fall over
+        if not (not refused(HEADER) and refused(HEADER[:-1])):
+            return False
+        th = lib(mini(HEADER)).thresholds()
+        ok = th == {"input_threshold_pct_rise": 50.0, "input_threshold_pct_fall": 50.0, "output_threshold_pct_rise": 40.0, "output_threshold_pct_fall": 60.0,
+                    "slew_lower_threshold_pct_rise": 10.0, "slew_lower_threshold_pct_fall": 20.0, "slew_upper_threshold_pct_rise": 90.0,
+                    "slew_upper_threshold_pct_fall": 80.0, "slew_derate_from_library": 0.6}
         ok = ok and refused(HEADER[:-1]) and refused(HEADER + ["  input_threshold_pct_rise : 50;"]) and refused(HEADER[1:])
         for exchanged in (False, True):
             x = lib(mini(HEADER, exchanged))
@@ -484,11 +510,13 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             ("a threshold inside a cell is read as the library's", 'for l in lines[:first]) if m]', 'for l in lines) if m]'),
             ("a quoted threshold is not read", '\\s*:\\s*\\"?([-+0-9.eE]+)\\"?\\s*;', '\\s*:\\s*([-+0-9.eE]+)\\s*;'),
             ("an exchanged table's values are read in file order", 'sl, ld, at = i2, i1, (lambda a, b: rows[b][a])', 'sl, ld, at = i2, i1, (lambda a, b: rows[a][b])'),
-            ("the last entry of an axis falls off the table", 'a = min(len(sl) - 2, bisect.bisect_right(sl, slew_ns) - 1)', 'a = bisect.bisect_right(sl, slew_ns) - 1'),
             ("a point outside is given a cell", 'if not (sl[0] <= slew_ns <= sl[-1] and ld[0] <= load_pf <= ld[-1]):\n            raise ValueError("outside the table")\n        a = min',
              'if False:\n            raise ValueError("outside the table")\n        a = min'),
     ):
         brk(label, "libref_thresholds_and_grid_cell", old, new, "libref.py")
+    brk("the last entry of an axis falls off the table", "libref_thresholds_and_grid_cell", 'a = min(len(sl) - 2, bisect.bisect_right(sl, slew_ns) - 1)',
+        'a = bisect.bisect_right(sl, slew_ns) - 1', "libref.py",
+        falls=("IndexError", "libref.py", "GA10, read: the break's only effect is this raise, there is no answer it could give instead: " + "at the axis's last entry the cell's upper entry is one past the axis"))
 
     # ------------------------------------------------------------------ no compiled files
     @scenario("gate_writes_no_compiled_file")
@@ -530,7 +558,9 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         d = _tf.mkdtemp(prefix="gateA_children_")
         with _io.open(os.path.join(d, "liberty.py"), "w", encoding="utf-8") as f:
             f.write("x = 1\n")
-        fake = types.SimpleNamespace(scratch=_tf.mkdtemp(prefix="gateA_children_"), dir=d, note_stands=lambda x: None)
+        # GA10: write_profiles keeps a profile command with no whole record as unwatched (here none is written)
+        fake = types.SimpleNamespace(scratch=_tf.mkdtemp(prefix="gateA_children_"), dir=d, note_stands=lambda x: None,
+                                     note_started=lambda *a: None, note_unwatched=lambda x: None)
         with patched(g.subprocess, run=lambda cmd, *a, **k: (seen.append(list(cmd)), Done())[1]):
             runr(g, g.check_env)
             try:

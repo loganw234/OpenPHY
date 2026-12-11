@@ -277,13 +277,14 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             ("re_add does not compare the table entries", 'if (rows[a][b], rows[a][b1], rows[a1i][b], rows[a1i][b1]) != (h["f00"], h["f01"], h["f10"], h["f11"]):', 'if False:'),
             ("re_add does not look for a point outside its cell", 'if not (h["x0"] <= x <= h["x1"] and h["y0"] <= y <= h["y1"]):', 'if False:'),
             ("re_add does not compare ps with ns", 'if not (within(x * 1000.0 - r["input_transition_ps"], 1e-6) and within(y * 1000.0 - r["load_ff"], 1e-6)):', 'if False:'),
-            ("re_add has no on-grid case", 'if on_grid:', 'if False:'),
             ("1b does not check the mean of H1 and H2", 'if not within(0.5 * (h1 + h2) - fo["delay_ps"], 1e-6 * fo["delay_ps"]):', 'if False:'),
             ("1b does not check the load", 'if not within(4 * k.a["pin_capacitance"]["value_pf"] - fo["load_pf"], 1e-9):', 'if False:'),
             ("1b does not close the rising slew", 'for hid, key in (("H3", "rise_slew_ps"), ("H4", "fall_slew_ps")):', 'for hid, key in (("H4", "fall_slew_ps"),):'),
             ("1b does not close the falling slew", 'for hid, key in (("H3", "rise_slew_ps"), ("H4", "fall_slew_ps")):', 'for hid, key in (("H3", "rise_slew_ps"),):'),
     ):
         brk(label, "worksheet_arithmetic", old, new)
+    brk("re_add has no on-grid case", "worksheet_arithmetic", 'if on_grid:', 'if False:',
+        falls=("ZeroDivisionError", "check.py", "GA10, read: the break's only effect is this raise, there is no answer it could give instead: " + "on a grid corner both axis entries are one, and the cell's fraction divides by their difference"))
 
     # ------------------------------------------------------------------ 1c
     @scenario("own_reader_against_the_worksheet", True)
@@ -367,7 +368,8 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
         'if not within(d, line):\n                    bad.append("%s reads wrong with the axes exchanged" % r["id"])',
         'if False:\n                    bad.append("%s reads wrong with the axes exchanged" % r["id"])')
     brk("3b cannot say that a reader in file order finds the point outside the table", "controls_judge_their_own_copies",
-        'if naive is None:\n            how = "would find the point outside the table"', 'if False:\n            how = "would find the point outside the table"')
+        'if naive is None:\n            how = "would find the point outside the table"', 'if False:\n            how = "would find the point outside the table"',
+        falls=("TypeError", "check.py", "GA10, read: the break's only effect is this raise, there is no answer it could give instead: " + "with no figure from the reader in file order, the next line multiplies None"))
 
     @scenario("quote_beyond_the_file")
     def s_quote_range(g):
@@ -383,9 +385,13 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
     brk("1d compares the inverter's pin capacitance on one side only", "lookup_both_sides",
         '\n        say("PASS" if within(d, line) else "FAIL", "1d", "%s pin capacitance of', '\n        say("PASS" if d <= line else "FAIL", "1d", "%s pin capacitance of')
     brk("1d lets a tool that stops on a lookup fall over the gate", "tool_cannot_speak",
-        'except Exception as exc:     # a tool that stops is a failure of this lookup, named', 'except ZeroDivisionError as exc:')
+        'except Exception as exc:     # a tool that stops is a failure of this lookup, named', 'except ZeroDivisionError as exc:',
+        falls=("RuntimeError", "check.py", "the fault is the fall-over: a tool that stops on a lookup must be a FAIL of 1d by name, "
+               "and without the guard the tool's stop is raised out of the gate"))
     brk("1d lets a tool that stops on the pin capacitance fall over the gate", "tool_cannot_speak",
-        'except Exception as exc:\n            say("FAIL", "1d", "%s pin capacitance: the tool raised', 'except ZeroDivisionError as exc:\n            say("FAIL", "1d", "%s pin capacitance: the tool raised')
+        'except Exception as exc:\n            say("FAIL", "1d", "%s pin capacitance: the tool raised', 'except ZeroDivisionError as exc:\n            say("FAIL", "1d", "%s pin capacitance: the tool raised',
+        falls=("RuntimeError", "check.py", "the fault is the fall-over: a tool that stops on the pin capacitance must be a FAIL of "
+               "1d by name, and without the guard the tool's stop is raised out of the gate"))
 
     # ------------------------------------------------------------------ libref
     def lib_lines(v1="input_net_transition", v2="total_output_net_capacitance", i1="1, 2, 3", i2="10, 20, 30", rows=None, rel="A",
@@ -474,9 +480,10 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             ("a written file carries a name", 'filename=""', 'filename="x"'),
             ("a written file carries a time", 'mtime=0', 'mtime=1'),
             ("a written plain file is gzipped", 'else:\n        with open(path, "wb") as f:\n            f.write(data)', 'else:\n        with open(path, "wb") as f:\n            f.write(data + b"\\n")'),
-            ("a file is not read as gzip by its name", 'opener = gzip.open if path.endswith(".gz") else open', 'opener = open'),
     ):
         brk(label, "own_reader_is_loud", old, new, "libref.py")
+    brk("a file is not read as gzip by its name", "own_reader_is_loud", 'opener = gzip.open if path.endswith(".gz") else open', 'opener = open', "libref.py",
+        falls=("UnicodeDecodeError", "libref.py", "GA10, read: the break's only effect is this raise, there is no answer it could give instead: " + "a gzip file's bytes read as text cannot be decoded as UTF-8 (its second byte, 0x8b, starts no character)"))
 
     # ------------------------------------------------------------------ sim/chain.py (the gate's chain, moved from spicechain.py)
     @scenario("deck_text_and_chain_arithmetic", True)
@@ -546,8 +553,9 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
     @scenario("worker_answers")
     def s_worker(g):
         """The worker turns every way a call of the tool can end into a result file and returns: a number (also a numeric string), a
-        refusal by name, another exception, an exit, a value that is no number, an import that fails, the names missing; a text is cut at 2000
-        characters; the tool's own directory is on the path."""
+        refusal by name, another exception, an exit, a refusal that is also a SystemExit, a value that is no number, an import that
+        fails, the names missing; a text is cut at 2000 characters; the tool's own directory is on the path; the record is marked
+        complete and carries its list of starts."""
         tw = worker_of()
         saved = list(sys.path)
         uniq = "gatea_helper_%d" % abs(hash(tempfile.mkdtemp()))
@@ -574,9 +582,9 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             code = tw.main(["toolworker.py", tool_dir, rq, rs])
             with io.open(rs, encoding="utf-8") as f:
                 got = json.load(f)
-            got.pop("stands_on", None)      # what the watch found is judged by watch_sees_what_it_must
-            got.pop("started", None)
-            return code, got
+            # what the watch found is judged by watch_sees_what_it_must; the record must be one the worker finished (GA10)
+            whole = got.pop("complete", None) is True and isinstance(got.pop("stands_on", None), list) and isinstance(got.pop("started", None), list)
+            return code, (got if whole else {"not whole": got})
         try:
             def lk(s):
                 return call(d, "lookup", ["p", "c", "o", "r", "t", s, 1.0])
@@ -610,8 +618,7 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             ok = ok and code == 0 and r["ok"] is False and r["type"] == "RuntimeError" and len(r["message"]) == 2000
             return ok
         except BaseException as exc:
-            h.turned(exc, "worker_answers")
-            return False
+            return h.answer(exc, "worker_answers")
         finally:
             sys.path[:] = saved
 
@@ -626,6 +633,8 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             ("lookup and pin capacitance are exchanged", 'fn = mod.lookup if req["op"] == "lookup" else mod.pin_capacitance_ff', 'fn = mod.pin_capacitance_ff if req["op"] == "lookup" else mod.lookup'),
             ("the probe does not ask for the refusal's name", '("lookup", "pin_capacitance_ff", "OutsideTableError")', '("lookup", "pin_capacitance_ff")'),
             ("the tool's directory is not on the path", 'sys.path.insert(0, tool_dir)', 'pass'),
+            ("a call's record is not marked finished (GA10)", '    res["complete"] = True\n', '    pass\n'),
+            ("a call's record holds no list of starts (GA10)", '    res["started"] = watch.starts()\n', '    pass\n'),
     ):
         brk(label, "worker_answers", old, new, "toolworker.py")
 
@@ -638,24 +647,49 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
         tool = g.Tool(os.path.join(h.STUBS, "pass_tool"))
         real = subprocess.run
 
-        def writing(content):
+        def writing(content, whole=True):
+            # a dict is written as the worker writes a whole record (complete, with its two lists) unless whole is False
             def f(cmd, *a, **k):
                 if content is not None:
+                    body = content
+                    if isinstance(content, dict) and whole:
+                        body = dict({"stands_on": [], "started": [], "complete": True}, **content)
                     with open(cmd[-1], "w", encoding="utf-8") as out:
-                        out.write(content if isinstance(content, str) else json.dumps(content))
+                        out.write(body if isinstance(body, str) else json.dumps(body))
             return f
 
-        def ask(content):
-            with patched(subprocess, run=writing(content)):
+        def ask(content, whole=True):
+            with patched(subprocess, run=writing(content, whole)):
                 return tool.ask("lookup", ["p", "c", "o", "r", "t", 1.0, 1.0])
         r = ask({"ok": True, "value": "3.5"})
-        ok = r["ok"] is True and r["value"] == 3.5 and isinstance(r["value"], float)
-        r = ask(None)
-        ok = ok and r["ok"] is False and r["type"] == "NoAnswer"
+        ok = r["ok"] is True and r["value"] == 3.5 and isinstance(r["value"], float) and tool.unwatched == []
         r = ask({"ok": True, "value": "abc"})
-        ok = ok and r["ok"] is False and r["type"] == "NoAnswer"
-        r = ask("not json")
-        ok = ok and r["ok"] is False and r["type"] == "NoAnswer"
+        ok = ok and r["ok"] is False and r["type"] == "NoAnswer" and tool.unwatched == []      # a whole record, a value that is no number
+        # GA10 (WA9's finding 2): a record that is not whole is no answer, and the call is kept as unwatched, by its cause
+        for content, whole, cause in ((None, True, "wrote no record"), ("", True, "is empty"), ("not json", True, "cut short or is not JSON"),
+                                      ('{"ok": true, "value": 1, "stands_on": [], "sta', True, "cut short or is not JSON"),
+                                      ({"ok": True, "value": 1.0}, False, "not one it finished"),
+                                      ({"ok": True, "value": 1.0, "complete": "yes"}, True, "not one it finished"),
+                                      ({"ok": True, "value": 1.0, "stands_on": None}, True, "no list of what it saw"),
+                                      ({"ok": True, "value": 1.0, "started": "x"}, True, "no list of what it saw"),
+                                      ([1, 2], True, "not one it finished")):
+            tool.unwatched[:] = []
+            r = ask(content if not isinstance(content, list) else json.dumps(content), whole)
+            ok = ok and r["ok"] is False and r["type"] == "NoAnswer" and len(tool.unwatched) == 1
+            ok = ok and tool.unwatched[0].startswith("a lookup call: ") and cause in tool.unwatched[0]
+        if not ok:
+            # GA10: ended here, before the directory case, which falls over on a stale result left in place
+            return False
+        # an unreadable record (a directory where the file should be)
+        tool.unwatched[:] = []
+
+        def a_directory(cmd, *a, **k):
+            os.makedirs(cmd[-1])
+        with patched(subprocess, run=a_directory):
+            r = tool.ask("lookup", ["p"])
+        ok = ok and r["type"] == "NoAnswer" and len(tool.unwatched) == 1 and "could not be read" in tool.unwatched[0]
+        os.rmdir(os.path.join(tool.scratch, "result.json"))
+        tool.unwatched[:] = []
         r = ask({"ok": False, "outside": "yes", "type": "T" * 100, "message": "m" * 1000})
         ok = ok and r["outside"] is False and len(r["type"]) == 60 and len(r["message"]) == 300
         r = ask({"ok": False, "outside": True, "type": "OutsideTableError", "message": "m"})
@@ -665,13 +699,20 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             raise subprocess.TimeoutExpired(cmd, 300)
         with patched(subprocess, run=late):
             r = tool.ask("lookup", ["p"])
-        ok = ok and r["ok"] is False and r["type"] == "Timeout"
-        with patched(subprocess, run=writing({"ok": False, "outside": False, "type": "KeyError", "message": "k"})):
-            try:
-                tool.lookup("p", "c", "o", "r", "t", 1.0, 1.0)
-                ok = False
-            except RuntimeError as exc:
-                ok = ok and "KeyError: k" in str(exc)
+        ok = ok and r["ok"] is False and r["type"] == "Timeout" and tool.unwatched == ["a lookup call did not finish in 300 s"]
+        tool.unwatched[:] = []
+        # a refusal is raised, also one that carries a value (GA10: asked first, so that a refusal returned as a value fails the
+        # scenario's own expectation before the refusal without a value can make the gate fall over)
+        for refusal in ({"ok": False, "outside": False, "type": "KeyError", "message": "k", "value": 7.0},
+                        {"ok": False, "outside": False, "type": "KeyError", "message": "k"}):
+            with patched(subprocess, run=writing(refusal)):
+                try:
+                    tool.lookup("p", "c", "o", "r", "t", 1.0, 1.0)
+                    ok = False
+                except RuntimeError as exc:
+                    ok = ok and "KeyError: k" in str(exc)
+            if not ok:
+                return False
         return ok
 
     for label, old, new in (
@@ -680,13 +721,31 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             ("a result's message is not cut", 'got["message"] = str(got.get("message", ""))[:300]', 'got["message"] = str(got.get("message", ""))'),
             ("a value is not made a number", 'got["value"] = float(got["value"])', 'pass'),
             ("a stale result is used again", 'if os.path.exists(res):\n            os.remove(res)', 'if False:\n            os.remove(res)'),
-            ("a call that times out falls over the gate", 'except subprocess.TimeoutExpired:\n            return {"ok": False, "outside": False, "type": "Timeout"',
-             'except ZeroDivisionError:\n            return {"ok": False, "outside": False, "type": "Timeout"'),
-            ("a result that cannot be read falls over the gate", 'except Exception:\n            return {"ok": False, "outside": False, "type": "NoAnswer"',
-             'except ZeroDivisionError:\n            return {"ok": False, "outside": False, "type": "NoAnswer"'),
             ("a refusal is returned as a value", 'if not r["ok"]:\n            raise RuntimeError', 'if False:\n            raise RuntimeError'),
+            # GA10 (WA9's finding 2): a record that is not whole
+            ("an absent record is taken as one that saw nothing", 'except FileNotFoundError:\n        return None, "the worker wrote no record',
+             'except FileNotFoundError:\n        return {"ok": False, "type": "NoAnswer", "message": "", "stands_on": [], "started": [], "complete": True}, ""\n        return None, "the worker wrote no record'),
+            ("an empty record is not named as empty", 'if not data.strip():\n        return None', 'if False:\n        return None'),
+            ("a record the worker did not finish is taken", 'if not isinstance(got, dict) or got.get("complete") is not True:', 'if not isinstance(got, dict):'),
+            ("a record with no lists is taken", 'if not isinstance(got.get("stands_on"), list) or not isinstance(got.get("started"), list):', 'if False:'),
+            ("a call with no whole record is not kept as unwatched", 'self.note_unwatched("a %s call: %s" % (op, why))', 'pass'),
+            ("a call that times out is not kept as unwatched", 'self.note_unwatched("a %s call did not finish in 300 s" % op)', 'pass'),
     ):
         brk(label, "tool_answers_are_distrusted", old, new)
+    brk("a result that cannot be read falls over the gate", "tool_answers_are_distrusted",
+        'except Exception:\n            return {"ok": False, "outside": False, "type": "NoAnswer"',
+        'except ZeroDivisionError:\n            return {"ok": False, "outside": False, "type": "NoAnswer"',
+        falls=("ValueError", "check.py", "the fault is the fall-over: a value that is no number must be no answer, not a ValueError out of the gate"))
+    brk("an unreadable record falls over the gate", "tool_answers_are_distrusted",
+        '    except Exception as exc:\n        return None, "the worker\'s record could not be read',
+        '    except ZeroDivisionError as exc:\n        return None, "the worker\'s record could not be read',
+        falls=("IsADirectoryError", "check.py",
+               "the fault is the fall-over: a record that cannot be read must be named, not raised out of the gate"))
+    brk("a call that times out falls over the gate", "tool_answers_are_distrusted",
+        'except subprocess.TimeoutExpired:\n            self.note_unwatched("a %s call did not finish',
+        'except ZeroDivisionError:\n            self.note_unwatched("a %s call did not finish',
+        falls=("TimeoutExpired", "more_scenarios_b.py", "the fault is the fall-over: a call that times out must be named, not raised out of "
+               "the gate (raised by this scenario's stand-in for the run)"))
 
     # ------------------------------------------------------------------ Tool at start, the escape and its bounds, guarded
     @scenario("start_and_stop_are_escaped")
@@ -739,9 +798,12 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             ("a message that stops the gate is not cut", 'raise SystemExit(printable(message)[:600])', 'raise SystemExit(printable(message))'),
             ("the parcel's text is not cut", 'return printable(str(text)[:n])', 'return printable(str(text))'),
             ("a line of the gate is not cut", 'print(printable(text)[:2000])', 'print(printable(text))'),
-            ("an error that is no SystemExit falls over the gate", 'except Exception as exc:\n        say("FAIL", "run", "the gate stopped on', 'except ZeroDivisionError as exc:\n        say("FAIL", "run", "the gate stopped on'),
     ):
         brk(label, "start_and_stop_are_escaped", old, new)
+    brk("an error that is no SystemExit falls over the gate", "start_and_stop_are_escaped",
+        'except Exception as exc:\n        say("FAIL", "run", "the gate stopped on', 'except ZeroDivisionError as exc:\n        say("FAIL", "run", "the gate stopped on',
+        falls=("RuntimeError", "more_scenarios_b.py", "the fault is the fall-over: an error inside the gate that is no SystemExit "
+               "must end on a FAIL line of run, and without the guard the scenario's stand-in error is raised out of the gate"))
 
     # ------------------------------------------------------------------ freeze
     @scenario("frozen_files")

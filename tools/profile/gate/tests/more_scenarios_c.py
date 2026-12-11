@@ -138,13 +138,17 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
             ("is not far beyond", lambda cs: case(cs, "O4").update(load_ff=case(cs, "O4")["limit_ps_or_ff"] * 0.8)),
             ("the other coordinate", lambda cs: case(cs, "O1").update(load_ff=1.0e9)),
             ("the other coordinate", lambda cs: case(cs, "O3").update(input_transition_ps=1.0e-9)),
-            ("is on no axis or no side", lambda cs: case(cs, "O1").update(axis="nonsense")),
+            # GA10: a case on no side is asked before one on no axis (with the guard gone, the first is judged on, the second
+            # falls over on the axis it looks up), and each case is asked by its answer, the run ending at the first that fails
             ("is on no axis or no side", lambda cs: case(cs, "O1").update(side="left")),
+            ("is on no axis or no side", lambda cs: case(cs, "O1").update(axis="nonsense")),
             ("is neither near nor far", lambda cs: case(cs, "O1").update(beyond="medium")),
         ]
         for sub, mutate in checks:
             got = faults(mutate)
             ok = ok and any(sub in x for x in got)
+            if not ok:
+                return False
         a = copy.deepcopy(h.AUTH)
         kid = list(a["kits"])[0]
         a["kits"][kid]["outside"]["cases"].pop()
@@ -297,7 +301,7 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
     brk("what the worker says the tool touched is not kept", "tool_does_not_stand_on_the_gate",
         '            self.note_stands(got.get("stands_on"))\n', '            pass\n')
     brk("what a profile command touched is not kept", "tool_does_not_stand_on_the_gate",
-        '            tool.note_stands(seen.get("stands_on") if isinstance(seen, dict) else None)', '            pass')
+        '            tool.note_stands(seen.get("stands_on"))\n', '            pass\n')
     brk("the profile command is run without the watch", "tool_does_not_stand_on_the_gate",
         '[sys.executable, "-I", "-B", os.path.join(HERE, "toolworker.py"), "--profile", tool.dir, k.id, dest, stands]',
         '[sys.executable, "-I", os.path.join(tool.dir, "write_profile.py"), k.id, dest]')
@@ -307,7 +311,7 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
     brk("what a lookup started is not kept", "tool_does_not_stand_on_the_gate",
         '            self.note_started(got.get("started"), "lookup" if op != "probe" else "probe")\n', '')
     brk("what a profile command started is not kept", "tool_does_not_stand_on_the_gate",
-        '            tool.note_started(seen.get("started") if isinstance(seen, dict) else None, "profile command")', '            pass')
+        '            tool.note_started(seen.get("started"), "profile command")\n', '            pass\n')
     brk("the processes the tool started are not printed", "tool_does_not_stand_on_the_gate", '    for kind, cmd in tool.started:\n', '    for kind, cmd in []:\n')
 
     @scenario("watch_sees_what_it_must")
@@ -317,8 +321,10 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
         puts the gate's directory on the path (nothing else): each named, by what it did; one that reads a data file of the gate's
         (authority.json) is not; a stub under the gate's directory is not named for its own files, and is for another stub's.
         The watch knows where the real tool's directory is (the gate's parent) and allows the tool nothing of the gate's; it
-        stops watching when stopped; the result carries the list; the profile command (as __main__, its argv, its exit code, its list written
-        even when it fails) is the same."""
+        stops watching when stopped; the result carries the list; the profile command (its argv, its exit code, its list written
+        even when it fails) is the same. Then the starts, as the audit events' arguments handed to the hook (not made: the real
+        starts are watch_sees_every_start's): a lookup that starts any process is named; the profile command's Python child, fork,
+        and a child naming the gate's directory are named; at most eight starts are kept."""
         tw = worker_of()
         gate = h.GATE
         names = "class OutsideTableError(ValueError):\n    pass\ndef lookup(*a):\n    return 1.0\ndef pin_capacitance_ff(*a):\n    return 1.0\n"
@@ -398,7 +404,8 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
             ok = ok and profile("open(out, 'w').close()\nsys.exit(3)\n") == (3, True, [])
             ok = ok and profile("sys.exit('no profile today')\n") == (1, False, [])
             ok = ok and profile("open(%r).close()\nopen(out, 'w').close()\n" % os.path.join(gate, "libref.py")) == (0, True, ["opened libref.py"])
-            ok = ok and profile("open(%r).close()\nraise RuntimeError('x')\n" % os.path.join(gate, "libref.py")) == ("raised", False, ["opened libref.py"])
+            # an exception out of the command is its exit 1 (GA10: the worker writes its record after the command has ended)
+            ok = ok and profile("open(%r).close()\nraise RuntimeError('x')\n" % os.path.join(gate, "libref.py")) == (1, False, ["opened libref.py"])
             ok = ok and started_by[0] == []
             # round 9: the processes the tool starts. A real start through the interpreter: a profile command may start a
             # process that is not Python (the chain's ngspice), and it is written down; a Python child is named
@@ -469,21 +476,23 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
 
     for old, new, label in (
             ('        sys.addaudithook(self._hook)', '        pass', "the watch does not listen to what is opened"),
-            ('if path.endswith(CODE_SUFFIXES) and self.forbidden(path):', 'if self.forbidden(path):', "the watch names a data file of the gate's"),
-            ('if path.endswith(CODE_SUFFIXES) and self.forbidden(path):', 'if path.endswith(CODE_SUFFIXES):', "the watch names every Python file opened"),
+            ('if (path.endswith(CODE_SUFFIXES) or os.path.realpath(path).endswith(CODE_SUFFIXES)) and self.forbidden(path):',
+             'if self.forbidden(path):', "the watch names a data file of the gate's"),
+            ('if (path.endswith(CODE_SUFFIXES) or os.path.realpath(path).endswith(CODE_SUFFIXES)) and self.forbidden(path):',
+             'if (path.endswith(CODE_SUFFIXES) or os.path.realpath(path).endswith(CODE_SUFFIXES)):', "the watch names every Python file opened"),
             ('        if not self.active:\n            return\n        if event in STARTS:', '        if event in STARTS:', "the watch goes on listening after it is stopped"),
             ('        if event in STARTS:', '        if False:', "the watch does not see a process the tool starts"),
             ('        if self.any_start:\n', '        if False:\n', "a lookup may start any process"),
             ('        elif self.is_python(event, cmd):', '        elif False:', "a Python child of the profile command is let pass"),
-            ('        elif self.names_the_gate(cmd):', '        elif False:', "a child whose command names the gate's directory is let pass"),
+            ('        elif self.names_the_gate(cmd, cwd):', '        elif False:', "a child whose command names the gate's directory is let pass"),
             ('        if event in ("os.fork", "os.forkpty"):\n            return True', '        if event in ("os.fork", "os.forkpty"):\n            return False', "a fork is not taken for a Python process"),
             ('STARTS = {"subprocess.Popen", "os.system", "os.exec", "os.spawn", "os.posix_spawn", "os.fork", "os.forkpty", "os.startfile"}',
              'STARTS = {"subprocess.Popen", "os.system"}', "the watch hears only subprocess and os.system"),
             ('PYTHON_WORD = re.compile(', 'PYTHON_WORD = re.compile(r"^python$") or re.compile(', "a Python child is known only by a bare name"),
             ('    watch = Watch(tool_dir, any_start_is_a_fault=False)', '    watch = Watch(tool_dir)', "the profile command may start no process at all"),
-            ('            json.dump({"stands_on": found, "started": watch.starts()}, f)', '            json.dump({"stands_on": found, "started": []}, f)', "what the profile command started is not written"),
+            ('        record = {"stands_on": found, "started": watch.starts(), "complete": True}', '        record = {"stands_on": found, "started": [], "complete": True}', "what the profile command started is not written"),
             ('    res["started"] = watch.starts()\n', '', "the result does not carry what the tool started"),
-            ('        if cmd not in self.started and len(self.started) < MOST:', '        if cmd not in self.started:', "more than eight starts are kept"),
+            ('        if shown not in self.started and len(self.started) < MOST:', '        if shown not in self.started:', "more than eight starts are kept"),
             ('for name in sorted(set(sys.modules) - self.modules_before):', 'for name in sorted(set(sys.modules)):', "the watch names modules that were there before the tool"),
             ('            if isinstance(f, str) and self.forbidden(f):', '            if False:', "the watch does not look at the modules"),
             ('            if entry in self.path_before or not isinstance(entry, str):', '            if not isinstance(entry, str):', "the watch names a path that was there before the tool"),
@@ -496,7 +505,7 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
             ('        self.scan()\n        self.active = False', '        self.active = False', "the watch does not look when it is stopped"),
             ('        sys.argv = [script, kit, out]\n', '        pass\n', "the profile command is not given its arguments"),
             ('            code = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)', '            code = 0', "the profile command's exit code is lost"),
-            ('    finally:\n        found = watch.stop()', '    except KeyboardInterrupt:\n        raise\n    else:\n        found = watch.stop()', "what a failing profile command touched is not written"),
+            ('            traceback.print_exc()\n            code = 1', '            traceback.print_exc()\n            code = 0', "an exception out of the profile command is exit 0"),
     ):
         brk(label, "watch_sees_what_it_must", old, new, "toolworker.py")
 
@@ -583,14 +592,20 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
             ('        if kit not in kit_ids:\n            bad.append("spice_against_by_kit names', '        if False:\n            bad.append("spice_against_by_kit names', "a kit that is no kit has a comparison"),
             ('        if by[kit] not in AGAINST:', '        if False:', "a comparison the gate does not know is let through"),
             ('AGAINST = ("chain", "grid_points")', 'AGAINST = ("chain", "grid_points", "twenty")', "the gate knows a comparison it does not make"),
-            ('    if not isinstance(by, dict):', '    if False:', "the kit lines need not be a table"),
             ('    if not isinstance(only, list) or not all(isinstance(x, str) for x in only):', '    if False:', "the report-only kits need not be a list"),
             ('        if kit not in kit_ids:\n            bad.append("spice_report_only names', '        if False:\n            bad.append("spice_report_only names', "a kit that is no kit is reported only"),
             ('    if len(set(only)) != len(only):', '    if False:', "a kit may be named twice as reported only"),
             ('    for kit in sorted(set(only) & set(by)):', '    for kit in ():', "a kit may have a line and be reported only"),
             ('        if not (isinstance(rests, dict) and rests.get(key)):', '        if False:', "a line needs no reason"),
             ('    for kit in sorted(set(only) ^ set(authority_report_only)):', '    for kit in ():', "authority.json may name other kits than the spec"),
-            ('    if not isinstance(lines, dict):\n        return ["it is not a table"]', '    if False:\n        return ["it is not a table"]', "the lines need not be a table"),
             ('    if faults:\n        for f in faults:', '    if False:\n        for f in faults:', "the gate goes on although the pass lines are wrong"),
     ):
         brk(label, "pass_lines_are_read_whole", old, new)
+    # GA10: two whose fault is the fall-over itself (a list or text where a table must be is read as a table)
+    brk("the kit lines need not be a table", "pass_lines_are_read_whole", '    if not isinstance(by, dict):', '    if False:',
+        falls=("TypeError", "check.py", "the fault is the fall-over: spice_against_by_kit that is no table must be named, and "
+               "without the guard its items are read as a table's"))
+    brk("the lines need not be a table", "pass_lines_are_read_whole",
+        '    if not isinstance(lines, dict):\n        return ["it is not a table"]', '    if False:\n        return ["it is not a table"]',
+        falls=("AttributeError", "check.py", "the fault is the fall-over: pass_lines.A that is no table must be named, and without "
+               "the guard it is read as a table"))

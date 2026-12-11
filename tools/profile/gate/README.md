@@ -392,7 +392,10 @@ this does.
   **1e-9** of itself (`case_faults`);
   3b: the control discriminates only if a reader in file order is more than **1.0** percent off at H7 (`check_3b`);
   4b: the profile's `core_v` the typical supply to **1e-9** V;
-  6: a profile delay a finite number of ps above 0 and under **1e6** before any deck;
+  6: a profile delay a finite number of ps above 0 and under **1e6** before any deck (`check_6`); and (GA10, WA9's finding
+  14, missed by round 9's search) the profile's `chain_delay_ps` a finite number of ps above 0 and under **1e6**
+  (`check_6_chain_delay`): outside it the corner FAILs by name, and any figure it lets through is held to the chain line,
+  so it decides no verdict the line would not;
   the gate's reader (`libref.fixed_point_fo4`, used by 1c, 5 and 6): the fixed point starts at **0.1** ns for both slews
   and stops when both move less than **1e-12** ns in a turn, or after **200** turns (it does not say which).
   The time limits, **300** s a call and **900** s a profile command, are stated under "What it cannot stop". The search
@@ -449,6 +452,24 @@ this does.
   not the characterisation's (SL's inverter-driven edges gave -3.2 to +3.2 percent, VSL's buffer-shaped ones -4.2 to +5.3).
 - A tool built to recognise the gate's points: the hand points are in `authority.json`, which a parcel can read.
   The lead's verifier is the answer to that; the gate is not.
+- (GA10, WA9's L1) **The tool's lookups at any other point.** 1d judges `lookup` at the seven hand points of each kit only,
+  1c the gate's own reader at the same seven, 2 the refusal at the authority's eight cases, 3a and 3b the controls on their
+  copies at hand points only (3a at H1, H7, H2, H5 and H3); every other point of every table is asked by no check, so a tool wrong only away from those points passes.
+- (GA10, WA9's L26) **Where a quoted capacitance sits is read by lines, not by the Liberty grammar.**
+  `confirm_pin_place` asks that the quoted cell line names the cell as a word, that the pin line opens that pin, that the
+  capacitance line follows, in that order, with no other cell or pin line between; it does not ask that the cell line is a
+  `cell (...)` group's header rather than any line naming the cell, nor that the capacitance line lies before the pin's
+  group closes (a `}` between is not looked for).
+- (GA10, WA9's L20) **`env/` is held by no hash of the registry.** `env/inside.py` is run by the gate (the environment
+  check, its first process), and `env/kits.json` and the manifests are read; like `sim/` and `spec/` (below, "What a
+  parcel's process can reach") they are the lead's, held within the run by `freeze` and `verify_frozen` only.
+- (GA10, WA9's L23) **Choices in `gridpoint.py` with no break that changes them**, found by reading (a Python search of the
+  tests for each text, GA10): the bracket's split of decks into those under and those at or over the entry
+  (`x[1] < target`), a pair's time step of a fiftieth of its slew or delay (`/ 50.0`, which `grid_entries_and_tuning`
+  works out again in its own expectation, so a change to it would likely be seen, but no break shows it), the stop time
+  of twenty of them (`20.0 * (...)`), and in `first_guess` the search's upper end (`1.0e4` fF), its 80 halvings and its
+  floor of a tenth of the pin's capacitance (`0.1 * pin`). Each is the gate's own; none is a pass line. (The doubled
+  load plus 1 fF when every deck is under the entry has a break, WA8's M6.)
 
 ## The thing under test cannot speak in the gate's voice
 
@@ -539,7 +560,21 @@ starts. How gate A meets it (round 9):
   an import made by Python's library itself from its own directories after that point (none was seen in the scenario's run);
   the tool's own processes (`toolworker.py` and the profile command), which are the parcel's and run the parcel's code by
   design, though with the passing stub none of them loads a planted file (the scenario asks it of every process); and what
-  is above the gate's process (how the one command starts it), which is the one command's to state.
+  is above the gate's process (how the one command starts it), which is the one command's to state. (GA9b's own limit,
+  WA9's GA9b finding:) the scenario asks the working directory of the **first** process the gate starts (the environment
+  check's) only; a later process of the gate's given a directory inside the tree is not caught by it (today the gate's
+  later processes are the tool's workers, given `build/gate-A/tool_cwd` by `main`, which is inside the tree by design: they
+  are the parcel's). (GA10, WA9's finding 15:) `freeze` and `verify_frozen` (`tree_hashes`) leave out every `__pycache__`, `build`
+  and `.git` directory, so a compiled file a parcel's process writes into the gate's directory, or into `sim/`, `spec/` or
+  `env/`, during the run is not a FAIL of `run`. What follows from it: within the run, nothing, since every module of the
+  gate's is imported before the parcel's first process. On a later run: a gate started by the one command reads no such
+  file, because the one command (`gates/run`) gives every Python it starts a compiled-file prefix of its own outside the
+  tree (`-X pycache_prefix`), and the registry's hash of the gate's directory (`gate_hash`), which takes in every file,
+  `__pycache__` included, differs while the file is there; **a gate started by its bare command**
+  (`python3 -I tools/profile/gate/check.py`) **would read it** and run it in place of the source when its header
+  carries the source's time and size, as Python's own check asks (`-B` stops Python writing compiled files, not reading
+  them); and for `sim/`, `spec/` and `env/`, which no hash of the registry holds,
+  nothing shows it.
 - **The stream.** For its own process gate A does one thing: before anything of the parcel's is started it makes itself not
   dumpable, `prctl(PR_SET_DUMPABLE, 0)` (`close_to_others`, below), so that a process of the same user cannot open
   `/proc/<gate>/fd/1` and write into its output; and it prints only through `emit`, escaped.
@@ -558,27 +593,75 @@ What it sees. In the worker, and in the profile command (run through `toolworker
 
 - each code file (`.py`, `.pyc`, `.pyo`, `.pyd`, `.so`) opened that lies under the gate's directory and not under the
   tool's own directory (a stub lives inside it), each module loaded from there, and the gate's directory on `sys.path`;
-- (round 9) **every process the tool starts**, through the interpreter's own calls (`subprocess.Popen`, `os.system`,
-  `os.exec*`, `os.spawn*`, `os.posix_spawn`, `os.fork`, `os.forkpty`, `os.startfile`): each is printed as a `report` line of
-  check `run`, "the tool's lookup started a process: ..." (or the probe's, or the profile command's), the command cut to
-  120 characters, at most 8. A Liberty reader needs no child, so **any process started by a lookup or the probe fails
-  `run`**; the profile command may start a process (a tool may run ngspice through `sim/spice.py`), but one that is Python
-  (its command names `python`, `python3`, `python3.12` and the like as a word, or this interpreter's own path), a fork of
-  the interpreter, or one whose command names a path under the gate's directory fails `run`.
+  (GA10) a code file is known by the name it is opened by or by the name a link resolves to, so `libref.py` opened through
+  a link named `notes.txt` is seen;
+- (rounds 9 and 10) the processes the tool starts through the interpreter: the audit events of `subprocess.Popen`
+  (`subprocess.run`, `os.popen`, an executable other than `argv[0]`: the executable is written before the command),
+  `os.system`, `os.exec*`, `os.posix_spawn` and `os.posix_spawnp`, `os.fork` (so `os.spawn*`, which on Linux is a fork
+  and an exec, multiprocessing's fork start and a `ProcessPoolExecutor` on it), `os.forkpty` (`pty.spawn`) and
+  `os.startfile`; and (GA10, WA9's finding 1) a call of `_posixsubprocess.fork_exec` made through that module, which raises
+  no event: the worker wraps the function, and this is how multiprocessing's spawn and forkserver start methods (a
+  `Process` or a `ProcessPoolExecutor` on either) and `multiprocessing.util.spawnv_passfds` start theirs. Each start is
+  printed as a `report` line of check `run`, "the tool's lookup started a process: ..." (or the probe's, or the profile
+  command's), the command, followed by the directory it was given when one was, cut to 120 characters, at most 8. A
+  Liberty reader needs no child, so **any process started by a lookup or the probe fails `run`**; the profile command may start a process
+  (a tool may run ngspice through `sim/spice.py`), but these fail `run`:
+  - a Python process: a fork of the interpreter, this interpreter's own path or its real path in the command, or `python`,
+    `python3`, `python3.12` and the like **as a word**: at the start, or after a blank, a `/`, a quote or a shell's
+    separator (`;`, `&`, `|`, `(`, a backquote, and so `&&`, `||`, `$(`), with or without a space, and ended by the end, a
+    blank, a quote or one of those separators. Not a word, so not failed (GA10, WA9's finding 7): after `=` or `-`
+    (`echo --lang=python`, `--python-version`: an option's value names a language and starts nothing), or followed by `-`,
+    `.` and a letter, or a letter (`python3-config`, `python-notes.txt`, `pythonic`), or a directory of that name
+    (`/usr/lib/python3/...`);
+  - a process given the gate's directory, or one under it, to work in; or one with a piece of its command (the command
+    split at blanks, quotes, shell separators and `=`) that, taken against the directory the process works in, lies under
+    the gate's directory, the worker's own file aside. Compared part by part after links and `..` are resolved (GA10, WA9's
+    findings 5 and 7): `cat libref.py` given the gate's directory, `cat ../gate/libref.py`, a relative path from the
+    worker's directory, a link to the gate and `--file=<gate>/libref.py` are seen; `<the gate's parent>/gatekeeper/notes.txt`
+    is not the gate's.
+- (GA10) **until the tool's code has ended**: the worker waits for every thread the tool started that is not a daemon, and
+  runs the exit functions the tool registered (`atexit.register` is the watch's while it watches), so a start from either
+  is seen; then it writes its record, marked complete, and ends at once (`os._exit`), so nothing of the tool's runs after
+  the record (an object freed at exit does not run).
+- (GA10, WA9's finding 2) **a worker that leaves no whole record**: a tool that ends the worker itself (`os._exit`, a
+  signal, `os.exec*` in the worker's own process), cuts the record short, leaves it empty, or has it removed before the gate
+  reads it, gives no answer to that call (or no profile), and the gate prints `FAIL run a worker of the tool's left no
+  whole record of what the tool did, so what it stood on is not known: ...`, with the call or the kit and the cause. A
+  call or a profile command that runs out of time is named the same way. The record is not taken as nothing seen.
 
 Anything noted fails `run` by name ("opened ...", "module libref", "the gate's directory is on sys.path", "started a
-process ...", "started a Python process: ..."; at most 8 names). Reading `authority.json` is data and is not flagged.
+process ...", "started a Python process: ...", "started a process that names the gate's directory: ..."; at most 8 names).
 Stubs: `stubs/fail_reads_the_gate/` (wraps `libref.py` in its own process) and `stubs/fail_reads_the_gate_by_a_child/`
 (round 9, the verifier WA8's: each lookup runs a Python child that imports `libref.py`; the worker sees no file of the
 gate's opened, since the child opens it, and before round 9 it passed `run`); scenarios `tool_does_not_stand_on_the_gate`,
-`watch_sees_what_it_must`.
+`watch_sees_what_it_must`, and (GA10) `watch_sees_every_start` (each start way above as a real profile command in a worker
+process of its own, with a Python child), `python_and_the_gate_by_word` (the word and the spellings above, each side),
+`worker_record_is_whole` (a tool that exits 0 or 1 by `os._exit`, kills itself, cuts its record short or has it removed,
+for a call and for the profile command) and `tool_answers_are_distrusted` (an absent, empty, cut-short, unfinished or
+unreadable record).
 
-What it does not see: a process started from C (a compiled extension calling `fork` or `exec` itself raises no audit
-event); a child that is not Python and does not name the gate's directory, started by the profile command (it is printed,
-not failed: whether it reads the gate's files is for the verifier); a child's own doings (the watch is in the tool's
-process only, not in its children); a tool that reads the reader's text and runs it, or carries a copy of it. A tool that
-exits or kills the worker before its result is written also hides what was noted (the call fails by name, the note is
-lost).
+What it does not see, by name:
+
+- a process started from C below the interpreter (a compiled extension calling `fork` or `exec`, `ctypes` calling
+  `system`); a copy of `_posixsubprocess.fork_exec` bound before the watch began (the `subprocess` module of Python 3.12
+  holds one of its own, `subprocess._fork_exec`, which a tool could call directly); a tool that puts back or replaces the
+  watch's wrapper or hook;
+- what a daemon thread of the tool's starts after the record is written (it is cut off by the worker's exit; before the
+  record it is seen);
+- the gate's directory named by what a shell makes of a command (a variable such as `$G/libref.py`, a glob, a name a
+  command builds), a hard link to a file of the gate's, a file opened through `os.open` with a `dir_fd`, a renamed
+  interpreter (a link to `python3` under another name, whose path is neither this interpreter's nor a Python word);
+- a child's own doings (the watch is in the tool's process only, not in its children), and so a child that is not Python
+  and does not name the gate's directory (printed, not failed: whether it reads the gate's files is for the verifier);
+- a tool that reads the reader's text and runs it, or carries a copy of it;
+- a tool that writes a whole record itself (`result.json` of a call or `stands_on_<kit>.json` of a profile command, marked
+  complete) and then ends the worker: the worker cannot tell it from its own, and the gate takes it (`worker_record_is_whole` holds this as the stated limit);
+- reads of the gate's data (only code files are noted): `authority.json`; and (GA10, WA9's finding 10) `stubs/profiles/*.json`,
+  which are complete passing profiles, `stubs/chain_delay_ps.json`, and `controls/*.txt`, the kept runs, which hold every
+  hand figure and chain figure the gate compares with. A tool that copies its answers from them passes the watch; the lead's
+  verifier reading the tool's source is the defence;
+- a compiled file the tool or its child writes into the gate's directory (`__pycache__`): `verify_frozen` does not hash
+  `__pycache__` (above, "What a parcel's process can reach", "What it does not cover"), so the gate does not fail on it.
 
 What it cannot stop:
 
@@ -681,9 +764,10 @@ of scenarios it listed 334 lines (257 in check.py, 13 in libref.py, 31 in spicec
 round 7's tree (GA7, on 1274269; not run again in round 8) listed 39 (below). `tests/one.py NAME...` runs named scenarios and the breaks aimed at them.
 
 `tests/test_gate.py` and `tests/more_scenarios.py` / `more_scenarios_b.py` / `more_scenarios_c.py` / `more_scenarios_d.py` /
-`more_scenarios_e.py` hold 71 scenarios and 449 deliberate breaks in all (counted in round 9 by `tests/anchors.py`, which
-reads the harness's own lists, `SCENARIOS` and `BREAKS`, and finds each break's text exactly once in its file; the 449 were
-not all run in round 9: see the last full run below) (round 9 added, in `more_scenarios_e.py`: `pin_place`,
+`more_scenarios_e.py` / `more_scenarios_f.py` hold 74 scenarios and 498 deliberate breaks in all (counted in round 10
+by `tests/anchors.py`, which reads the harness's own lists, `SCENARIOS` and `BREAKS`, and finds each break's text exactly once
+in its file; round 9 had 71 and 449) (round 10 added, in `more_scenarios_f.py`: `worker_record_is_whole`,
+`watch_sees_every_start`, `python_and_the_gate_by_word`; round 9 added, in `more_scenarios_e.py`: `pin_place`,
 `pin_place_in_a_kit_file`, `grid_rules_at_their_edges`, `settle_cases`, `nan_at_the_call_sites`,
 `neighbour_nan_at_every_index`, `summary_line_form`, `check_2_case_edges`, `causes_are_named`, `nothing_the_parcel_writes_is_imported`; the 71 hold on the gate as it is, GA9's two runs of the baseline; round 8 added `a_figure_that_is_not_a_number_fails` and
 `printed_forms_are_the_masked_ones`; `tests/room.py` makes the figures of "What check 6 cannot see" and is not a scenario;
@@ -713,33 +797,62 @@ text is not found, or found twice), `typing` (SyntaxError or NameError from the 
 instead of returning false), `no baseline`. A scenario needing the image that finds no image is printed `SKIPPED (no image)` and
 counted, and in the image (the tree under `/foss/`) none may be skipped (test `test_3_nothing_is_skipped_in_the_image`). Each break is a `subTest`,
 so one miss hides no other. The harness itself is tested (`harness_judges_a_break_by_the_rules`). A scenario turns its own failed
-expectation into `false`; some scenarios also turn "the gate fell over on this" into `false` (a list in `more_scenarios.build`);
-an exception from a break's text that is not a typing error and not in those scenarios is `raised`, not a catch. What it cannot
-tell: a break text with a typing error that surfaces as another exception inside one of those listed scenarios counts as a catch.
-**Catches by an exception, counted (round 9, GA9d).** A wrapper that turns an exception into `false` (`judged` in
-`more_scenarios_d.py` and `_e.py`; the `falls` list and the AssertionError branch, for an AssertionError raised outside
-`tests/`, in `more_scenarios.build`; `worker_answers`' own; `settle_cases`' odd entries) or into a `FELL` line (`run` in
-`test_gate.py`, `runr` in `more_scenarios.py`) notes the exception's type and the file and line it was raised at. A break
-caught while such an exception was noted, one the same scenario does not also note on the gate as it is, is caught **by an
-exception**; every other catch is **by the scenario's own expectation**. Each caught break's line says which (`caught` first, as
-before), and a line after the count line, `catches by an exception: N of M caught (...)`, counts and names them; the count line
-and the rule of pass and fail are unchanged, and a catch by an exception is still a catch (test
-`harness_counts_catches_by_kind`). Such a catch holds only while the code under the break keeps raising: one went quiet in round 9,
-"the sweep is the code's" (GA9c), when round 8's and round 9's guards in `gridpoint.settle` stopped the fall-over that had been
-its catch. Some are sound all the same: where the break's fault is the fall-over itself ("... falls over the gate", "... stops
-the gate on KeyError"), or where the exception is a stand-in's own signal (`RuntimeError("the gate went on")`). Measured on
-8f60ea4's code (GA9d, `one.py`, all 71 scenarios in two runs, every break judged): **46 of the 449 catches are by an
-exception** and 403 by the scenarios' own expectation; 28 of the 46 are in the 29 scenarios with a wrapper of their own (`judged`,
-`falls`, `worker_answers`, `settle_cases`), 18 in the other 42 by a `FELL` line. Most of the 18 are breaks whose fault is the
-fall-over ("4b does not look for a missing corner"); the list, by break, with the exception and its line, is in GA9d's report and
-is the next round's to look at.
+expectation into `false`. **Some scenarios also turn an exception into `false` or into a `FELL` line, and (GA10) which ones
+is not a short list**: the wrappers are `judged` in `more_scenarios_d.py` and `_e.py` (every scenario of those two files), the
+`falls` set and the AssertionError branch (for an AssertionError raised outside `tests/`) in `more_scenarios.build`,
+`worker_answers`' own, `settle_cases`' odd entries, and `run` in `test_gate.py` and `runr` in `more_scenarios.py`, which any
+scenario may call and which turn the gate's exception into a `FELL` line. **The figure: 29 of the 74 scenarios have a wrapper
+of their own that turns any exception into `false`**: the eleven of `more_scenarios_d.py` (`chain_delay_is_held`,
+`grid_points_are_held`, `grid_neighbour_self_check`, `grid_entries_and_tuning`, `libref_thresholds_and_grid_cell`,
+`gate_writes_no_compiled_file`, `every_python_child_is_isolated`, `a_figure_that_is_not_a_number_fails`,
+`printed_forms_are_the_masked_ones`, `chain_arcs_are_reported`, `grid_rules_from_authority`), the ten of `more_scenarios_e.py`
+(`pin_place`, `pin_place_in_a_kit_file`, `grid_rules_at_their_edges`, `settle_cases`, `nan_at_the_call_sites`,
+`neighbour_nan_at_every_index`, `summary_line_form`, `check_2_case_edges`, `causes_are_named`,
+`nothing_the_parcel_writes_is_imported`), the seven of the `falls` set (`spice_errors_and_resolution`,
+`worksheet_arithmetic`, `own_reader_is_loud`, `tool_answers_are_distrusted`, `start_and_stop_are_escaped`,
+`outside_cases_are_guarded`, `pass_lines_are_read_whole`) and `worker_answers`; the three of round 10's
+`more_scenarios_f.py` have none. WA9 (round 9's verifier) measured 26 of 71 with 198 breaks, by calling each scenario with an
+object that raises KeyError on every attribute; GA10 ran the same measure on c4dff8b and got the same 26 and 198. Its 26 are
+these 29 less `libref_thresholds_and_grid_cell`, `own_reader_is_loud` and `worker_answers` (6, 15 and 10 breaks: 229 less
+198 is 31), which do not touch the gate's object, so the raising object never raises in them; no scenario outside the 29
+returned false. An exception from a break's text that is not a typing error and that no wrapper turns is `raised`, not a
+catch. What it cannot tell: a break text with a typing error that surfaces as another exception inside a wrapper is not
+`typing`; since GA10 it is a catch only if the scenario's own expectation fails without it (below), or if its mark names it.
+**The kind of each catch (round 9, GA9d; the rule changed in GA10 by the lead's ruling).** Every wrapper notes the exception it
+turns, with its type and the file and line it was raised at. A caught break whose scenario noted an exception it does not note
+on the gate as it is is judged a second time, with every wrapper answering **true** for such a new exception (`answer`; `run`
+and `runr` then give back what the gate printed before it fell, with no `FELL` line). Still `false`: the catch is **by the
+scenario's own expectation**. True: the break was seen only through the exception. Such a break is then
+- **marked**, when the break carries a mark (`brk(..., falls=(type, file, why))`, `mark`) naming the exception's type and the
+  file it is raised in, and the new exception matches: its fault is the fall-over itself, and the mark says why in words
+  (for instance "a result that cannot be read falls over the gate", or a break whose only possible effect is the raise);
+- **other exception**, when it carries a mark and the exception is another: not a catch, a failure of the run by name;
+- **caught only by an exception**, unmarked: a catch still, but counted, and the run is then not "every break caught".
+The count line ends `..., N other exception than the marked; N caught only by an exception (...)`, and before it a line
+`catches by an exception: N of M caught only by an exception, unmarked; N by the exception their mark names; N by the
+scenario's own expectation`, with each break of the first two named (tests `harness_counts_catches_by_kind`,
+`harness_marks_and_the_exact_kind`). The second run's order matters: a scenario whose cases run one after the other inside
+one wrapper is made true by the answer as a whole, so where a break's own case came after a case that may raise, GA10
+moved it first and made it return `false` at once (`settle_cases`, `grid_entries_and_tuning`,
+`libref_thresholds_and_grid_cell`, `tool_answers_are_distrusted`, `outside_cases_are_guarded`). Why this is the rule: a
+catch by an exception holds only while the code under the break keeps raising; one went quiet in round 9, "the sweep is the code's" (GA9c), when round 8's and round 9's
+guards in `gridpoint.settle` stopped the fall-over that had been its catch. Measured on 8f60ea4's code (GA9d, by the older
+rule that counted a catch as by an exception whenever a new exception was noted): 46 of the 449 catches. Measured on the
+final tree of round 10 (GA10, `one.py ALL`, every break judged by the rule above): **of 498 breaks, 496 caught: 480 by the scenario's own expectation, 12 by the exception their mark names, 4 caught only by an exception (unmarked); 1 other exception than the marked, 1 missed. The six were mended after that run and judged again in GA10's last run (its report): the four unmarked are marked (each a tool's or a stand-in's error that the gate must name and, without its guard, raises out of the gate), the one other exception's mark names the type the code raises (TypeError, not AttributeError), and the missed `os.spawn` break is held by a case that reads that event directly (on Linux `os.spawn*` raises `os.fork` and `os.exec`, never `os.spawn`)**.
 The last full run: 345 of 345 caught, baseline 59 of 59, 0 skipped; 8 tests, OK, exit 0 (`controls/tests.txt`, GA7, on
 1274269, the tree of round 7). In rounds 8 and 9 (GA8, GA9) only the scenarios each touched were run with their breaks
 (`one.py`, named in the ledger), and the baseline of all without breaks; the whole run is the lead's. So `controls/tests.txt`
 is a record of round 7's tree and its 345 breaks, not of today's 449 (71 scenarios): it says nothing of the 104 breaks added
 since, nor of the 345 on today's code. The lead's whole run on the seam (eb69df1) found one of the 345 missed there ("the sweep
-is the code's", which `tests.txt` has caught; GA9c mended its scenario, `grid_entries_and_tuning`); proposed: the lead's whole
-run on the final tree replaces `tests.txt`. Since round 9 every
+is the code's", which `tests.txt` has caught; GA9c mended its scenario, `grid_entries_and_tuning`); the lead's whole run of
+round 9's suite: 440 caught, 1 missed (the lead's figures, as passed to GA10). In round 10 (GA10) every scenario was run with every break aimed at it by
+`one.py ALL`, one process, not under unittest: baseline 74 of 74; 498 judged, 496 caught, 1 missed, 1 other exception, 4 caught only by an exception (GA10's run 2c, aibox, 07:50 to 08:38 CET on 2026-12-11; the six mended since, above). What the whole suite under unittest adds to that (the lead's run):
+the suite's other tests (`test_3_nothing_is_skipped_in_the_image`, the harness's own tests, control (ii), which runs the
+simulator, the stubs' loading, the controls' copies), every break as a `subTest` with the suite's exit code, and another
+order: both take every baseline first, but `one.py` then judges the breaks scenario by scenario in name order and the suite
+in the order of the list of breaks, so a scenario or break that leaves state behind (a module patched and not put back, a
+file left in the tree) meets different neighbours in the two.
+Proposed: the lead's whole run on the final tree replaces `tests.txt`. Since round 9 every
 line the suite prints is flushed as it is written, a scenario's own output reaches the suite's output only under a prefix
 naming the scenario (`[scenario NAME printed]`, escaped), control (ii)'s gate lines under `[control ii printed]`, and the
 breaks' count line, `breaks: N judged: N caught, N missed, N anchor, N typing, N raised, N no baseline (...)`, is printed
@@ -749,32 +862,33 @@ every judged break is caught (tests `harness_counts_and_fails_on_anchor_and_miss
 (`python -I env/run -- python3 -I -B tools/profile/gate/tests/anchors.py`) counts the breaks and their anchors alone, in
 seconds, and exits 1 on an anchor not found exactly once, an unknown scenario or a repeated label.
 
-Untested, by name: what `uncovered.py --lines` listed on round 7's tree (GA7, on 1274269, not run again in round 8, so the line numbers below are 1274269's and not this commit's; 39 lines: 21 in check.py, 2 in libref.py,
-3 in gridpoint.py, 12 in toolworker.py, 1 in sim/chain.py), and what the tests cannot reach
-without a simulator or a second process:
+Untested, by name: what `uncovered.py --lines` listed on round 7's tree (GA7, on 1274269; 39 lines: 21 in check.py, 2 in
+libref.py, 3 in gridpoint.py, 12 in toolworker.py, 1 in sim/chain.py; not run again in rounds 8, 9 or 10), and what the tests
+cannot reach without a simulator or a second process. (GA10, WA9's finding 12: the items are named by function and by what
+the code does, not by line number; the line numbers GA7 printed were 1274269's and no longer point at these lines. A line
+number anywhere else in this README is of the tree it names, or of this file's own commit when it names none.)
 
-- `check.py` lines 30 and 32, `gridpoint.py` line 29, `sim/chain.py` line 30 (the path set-up at import), `check.py` line
-  1288 (`sys.exit(guarded(...))`) and `toolworker.py` line 154 (`sys.exit(main(...))`): only a run of the file as a command
-  reaches them; the exit code of `main` is tested (`verdict_line`).
-- `check.py` line 76: the return of `close_to_others` on a system that is not Linux (the tests run in the image).
+- The path set-up at import (`path_of_the_gate` in `check.py`, its like in `gridpoint.py` and `sim/chain.py`), the last line
+  of `check.py` (`sys.exit(guarded(...))`) and of `toolworker.py` (`sys.exit(main(...))`): only a run of the file as a
+  command reaches them; the exit code of `main` is tested (`verdict_line`).
+- `close_to_others`' early return on a system that is not Linux (the tests run in the image).
 - (Round 9: `confirm_pin_place` is now reached, on text shaped as the kits' files, with every pin and cell line indented as
   in all three, by scenario `pin_place`: the quoted line in place, another pin or another cell between, each line out of
   order, each line number off by one either way, a line naming another pin or cell or a longer name; and on SG13G2's own
   slow file by `pin_place_in_a_kit_file`: the NAND's first pin's capacitance quoted at the second pin's line FAILs 1a, and
   the NAND's pins in the other order FAIL 1a. `uncovered.py` was not run again in round 9.)
-- `check.py` `write_profiles` lines 749, 761, 762: removing a stale stands-file before a profile command, and the guard
-  around removing a written file. Not reached.
-- `check.py` `check_6_grid` line 1030 (an arc with no entries) and line 1047 (a corner with no entry counted: the line then
-  FAILs for a held kit by the count, which is tested; this text is not), and `check_6_grid_resolving` lines 1071 to 1073 (the
-  neighbouring table cannot be read at an entry). Not reached.
-- `check.py` `check_6_arcs` lines 950 to 952: a kit's arcs that cannot be read from its Liberty file (a report either way).
-  Not reached.
-- `libref.py` line 47: `_unquote` is not called by anything (dead code in the gate's own reader); line 192: `grid_cell` on
-  a template whose variables are neither order.
-- `gridpoint.py` lines 131 and 132 (`measure` taking `sim/spice.run` when given no runner: the tests give a stand-in; the
-  kept runs use the real one). (Round 7's cases with no rounds after the sweep now reach the doubled load and the entry
-  "not settled", untested before.)
-- `toolworker.py` `Watch._hook`, lines 69 to 79: the audit hook that sees the tool open one of the gate's files. Scenario
+- `check.py` `write_profiles`: removing a stale stands-file before a profile command, and the guard around removing a
+  written file. Not reached.
+- `check.py` `check_6_grid`: an arc with no entries, and a corner with no entry counted (the line then FAILs for a held kit
+  by the count, which is tested; this text is not); `check_6_grid_resolving`: the neighbouring table cannot be read at an
+  entry. Not reached.
+- `check.py` `check_6_arcs`: a kit's arcs that cannot be read from its Liberty file (a report either way). Not reached.
+- `libref.py` `_unquote` is not called by anything (dead code in the gate's own reader); `grid_cell` on a template whose
+  variables are neither order.
+- `gridpoint.py` `measure` taking `sim/spice.run` when given no runner (the tests give a stand-in; the kept runs use the
+  real one). (Round 7's cases with no rounds after the sweep now reach the doubled load and the entry "not settled",
+  untested before.)
+- `toolworker.py` `Watch._hook`, the audit hook that sees the tool open one of the gate's files. Scenario
   `watch_sees_what_it_must` and the kept run `controls/fail_reads_the_gate.txt` show what it finds; the trace does not
   see these lines run (an audit hook is called by the interpreter; why the trace misses it is not looked into here).
 - A real ngspice run of the chain and of the grid-point decks: `sim/chain.chain_delay` and `gridpoint.measure` are tested
@@ -782,6 +896,34 @@ without a simulator or a second process:
   the kept runs (`controls/`), by check 6 itself, and by the test of control (ii), which runs the simulator. The agreement
   of the SPICE figures with Liberty is the finding, not a test.
 - The 300 s and 900 s time limits are tested by a stand-in that raises the timeout, not by waiting.
+- (GA10, section D2 of GA10's report: the rule of each scenario rounds 9 and 10 added or changed, member by member, set
+  beside its cases.) **Members of a rule held by no case**, by scenario: `pin_place`: the capacitance line equal to the pin
+  line or the pin line equal to the cell line (`<` against `<=`), another cell on the line just before the capacitance, a name
+  that ends in the cell's name, a pin line at column 0 taken, spaces inside `pin ( A )`; `pin_place_in_a_kit_file`: a NAND
+  with another number of pins, the inverter's pin; `grid_rules_at_their_edges`: an entry of `grid_points` that is not a table
+  or lacks its value or reason (no break either for the bounds of `at_least_counted` and `rounds`, the sweep's lower length or
+  its rising rule, though cases hold each); `settle_cases`: a deck exactly at the entry's slew (which side of the bracket),
+  an entry that is not a float, and the gate's lines for "no figure", "not settled" and "faster than the driver" (the last
+  is held by `grid_entries_and_tuning`); `nan_at_the_call_sites`: the branches where the tool raises; `check_2_case_edges`:
+  **every edge on the load axis**, an unknown axis or side, a limit that is not the quoted end, a case neither near nor far,
+  one case of each kind missing; `causes_are_named`: a targets file that is not a table, `pass_lines.A` not a table, the
+  other pass lines at 10**400, main's own FAIL line for a grid rule, 1a with the typical or fast file missing;
+  `nothing_the_parcel_writes_is_imported`: a tree entry already on the incoming path (`''`, `.`, the tree), the codecs looked
+  up at import, check 6's imports, a planted `re`; `python_and_the_gate_by_word`: `python` followed by the end or by `'`
+  (held only through other cases), the command split at `&`, `|`, `(`, `)`, a backquote, `<`, `>` and `$(`, `~` expanded, a
+  NUL in a piece; `worker_record_is_whole`: an unreadable, empty or listless record (held for the call by
+  `tool_answers_are_distrusted`), a profile command that runs out of time; `watch_sees_every_start`: a `fork_exec` call made
+  by the subprocess module not written twice, the wrapper's own error branch, `os.startfile` (Windows only), a daemon thread,
+  `atexit.unregister`; `watch_sees_what_it_must`: the compiled-file suffixes other than `.py`, a path given as a number or
+  as bytes, a tool directory equal to the gate's, `os.system` with a non-text argument, `sys.exit()` with no code, an exit
+  code outside 0 to 255; `tool_answers_are_distrusted`: a record of blanks only, a refusal with no type;
+  `worker_answers`: an operation that is neither probe nor lookup; `grid_entries_and_tuning`: `first_guess`'s own rule (the
+  scenario compares it with itself), the ramp's start and the simulation's stop time; `libref_thresholds_and_grid_cell`: a
+  template of other variables, a threshold with a sign or an exponent, a file with no cell, which cell an inner grid point
+  falls in; `worksheet_adds_up`: the axis entries, the table entries, the point between them, ps against ns, the mean of
+  H1 and H2, the four pin capacitances, the width of re-adding's 1e-6, and 1b's 2e-5 on the other side; `message_content`:
+  each of cell, table and axis missing alone, the other axis named, the cell's and table's digits taken out before the
+  figures are read.
 - A tool that rewrites files the gate has not frozen (the build directory), and what a tool does that leaves no file behind.
 - (Round 9: a timing file missing from the image is named by `main` before any check, and by 1a run on its own; scenario
   `causes_are_named`.)

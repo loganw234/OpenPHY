@@ -209,6 +209,7 @@ class Tool(object):
         os.makedirs(self.scratch, exist_ok=True)
         self.stood_on = []      # what the tool's processes touched of the gate's own Python files (toolworker.py watches)
         self.started = []       # (what started it, its command): every process the tool's code started, as the worker saw it
+        self.unwatched = []     # a call or profile command whose worker left no whole record of what it saw (see read_record)
         r = self.ask("probe", [])
         if not r["ok"]:
             stop("%s/liberty.py: %s" % (tool_dir, parcel_text(r["message"])))
@@ -227,10 +228,13 @@ class Tool(object):
             subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "toolworker.py"), self.dir, req, res], cwd=self.scratch,
                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
         except subprocess.TimeoutExpired:
+            self.note_unwatched("a %s call did not finish in 300 s" % op)
             return {"ok": False, "outside": False, "type": "Timeout", "message": "the call did not finish in 300 s"}
+        got, why = read_record(res)
+        if got is None:
+            self.note_unwatched("a %s call: %s" % (op, why))
+            return {"ok": False, "outside": False, "type": "NoAnswer", "message": "the call left no readable result (%s)" % why}
         try:
-            with open(res, encoding="utf-8") as f:
-                got = json.load(f)
             self.note_stands(got.get("stands_on"))
             self.note_started(got.get("started"), "lookup" if op != "probe" else "probe")
             if got["ok"]:
@@ -250,6 +254,11 @@ class Tool(object):
                 t = parcel_text(x, 120)
                 if t not in self.stood_on and len(self.stood_on) < 8:
                     self.stood_on.append(t)
+
+    def note_unwatched(self, text):
+        """A worker that left no whole record: what the tool did in it is not known, so check_independence fails by name."""
+        if text not in self.unwatched and len(self.unwatched) < 8:
+            self.unwatched.append(text)
 
     def note_started(self, items, kind):
         """The processes a worker saw the tool start: kept, each cut and escaped, at most 8 in all, printed as report lines
@@ -419,7 +428,8 @@ def confirm_pin_place(lines, x, pin, cell):
         bad.append("pin %s: another pin starts between the pin line and the capacitance" % pin)
     if not re.search(r"\b%s\b" % re.escape(cell), lines[cl - 1]):
         bad.append("pin %s: the cell line does not name %s" % (pin, cell))
-    if not re.match(r"^\s*pin\s*\(\s*\"?%s\"?\s*\)" % re.escape(pin), lines[pl - 1]):
+    # the pin's name bare or in a pair of quotes (GA10: one quote alone is not a pin line of the file's)
+    if not re.match(r"^\s*pin\s*\(\s*(?:\"%s\"|%s)\s*\)" % (re.escape(pin), re.escape(pin)), lines[pl - 1]):
         bad.append("pin %s: the pin line does not name it" % pin)
     if not re.match(r"^\s*capacitance\s*:", lines[nl - 1]):
         bad.append("pin %s: line %d is not a capacitance" % (pin, nl))
@@ -802,6 +812,30 @@ def check_3b(kits, tool, line, work):
 
 # ------------------------------------------------------------------ the profile
 
+def read_record(path):
+    """A worker's record (result.json of a call, stands_on_<kit>.json of a profile command): (the dict, "") when it is
+    whole, else (None, why). Whole means a JSON object that the worker marked complete, with stands_on and started as lists; the worker writes it last, after the
+    tool's code has ended, so a tool that exits, kills or cuts the worker before that leaves no whole record."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except FileNotFoundError:
+        return None, "the worker wrote no record of what it saw (the tool's code ended the worker first)"
+    except Exception as exc:
+        return None, "the worker's record could not be read (%s)" % type(exc).__name__
+    if not data.strip():
+        return None, "the worker's record is empty"
+    try:
+        got = json.loads(data.decode("utf-8"))
+    except Exception:
+        return None, "the worker's record is cut short or is not JSON"
+    if not isinstance(got, dict) or got.get("complete") is not True:
+        return None, "the worker's record is not one it finished"
+    if not isinstance(got.get("stands_on"), list) or not isinstance(got.get("started"), list):
+        return None, "the worker's record has no list of what it saw"
+    return got, ""
+
+
 def write_profiles(kits, tool, work):
     """Run the tool's command for each kit. Returns {kit: (path or None, message)}."""
     out = {}
@@ -818,15 +852,15 @@ def write_profiles(kits, tool, work):
                                cwd=tool.scratch, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
         except subprocess.TimeoutExpired:
+            tool.note_unwatched("the profile command for %s did not finish in 900 s" % k.id)
             out[k.id] = (None, "the command did not finish in 900 s")
             continue
-        try:
-            with open(stands, encoding="utf-8") as f:
-                seen = json.load(f)
-            tool.note_stands(seen.get("stands_on") if isinstance(seen, dict) else None)
-            tool.note_started(seen.get("started") if isinstance(seen, dict) else None, "profile command")
-        except Exception:
-            pass
+        seen, why = read_record(stands)
+        if seen is None:
+            tool.note_unwatched("the profile command for %s: %s" % (k.id, why))
+        else:
+            tool.note_stands(seen.get("stands_on"))
+            tool.note_started(seen.get("started"), "profile command")
         text = p.stdout.decode("utf-8", "replace")
         if p.returncode != 0 or not os.path.isfile(dest):
             out[k.id] = (None, "the command exited %d: %s" % (p.returncode, re.sub(r"[^ -~]", "?", " | ".join(text.strip().splitlines()[-3:]))[:200]))
@@ -1219,10 +1253,13 @@ def check_7(kits, loaded):
 def check_independence(tool):
     """The tool must not stand on the gate's own reader: toolworker.py watched every call and every profile command and
     wrote what each touched of the gate's Python files (a module, a source or compiled file opened, the gate's directory
-    on sys.path). Any of it fails the gate, by name."""
+    on sys.path). Any of it fails the gate, by name; so does a worker that left no whole record of what it saw (the
+    watch's word is then missing, and is not taken as nothing seen)."""
+    if tool.unwatched:
+        say("FAIL", "run", "a worker of the tool's left no whole record of what the tool did, so what it stood on is not known: %s" % "; ".join(tool.unwatched))
     if tool.stood_on:
         say("FAIL", "run", "the tool stands on the gate's own files, so the gate's reader and the tool's are not two readers: %s" % "; ".join(tool.stood_on))
-    else:
+    elif not tool.unwatched:
         say("PASS", "run", "the tool's calls and profile commands touched no Python file of the gate's (no module of it, no source or compiled file of it opened, its directory not on the path)")
     # every process the tool's code started, as the worker saw it (a tripwire, not a wall: README, "What the independence
     # check is"); a Python child, a child naming the gate's directory, or any process of a lookup is on the FAIL line above
