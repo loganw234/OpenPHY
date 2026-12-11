@@ -8,6 +8,7 @@ POSIX system and a user who is not root (the image's uid 1000), and are skipped 
 import io
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -232,34 +233,250 @@ class Simulator(unittest.TestCase):
         self.assertEqual(seen["env"]["SPICE_USERINIT_DIR"], seen["cwd"])
         self.assertEqual(seen["init"], "* as it was at the load\n")
 
-    def test_a_link_left_where_the_deck_and_start_up_file_go_is_replaced_not_written_through(self):
-        work = self.place.p("tree")
-        target = self.place.p("target")
-        with open(target, "w") as f:
-            f.write("the parcel's\n")
+
+# SP1b. The names a kit's files give by relative name, as the stand-in simulator below looks for them: in its
+# working directory, in the deck's directory and in the start-up file's directory (what ngspice-47 does in the
+# image: SP1b run 1), up to eight levels above (the deepest a kit was seen to use is four).
+DEPTH = 8
+RELATIVE = ["cap_cmomf.lib", "../all.spice", "../../libs.ref/a.spice", "../../../libs.ref/b.spice",
+            "../../../../libs.ref/c.spice", "../" * DEPTH + "deep.lib"]
+MARK = "PLANTED-BY-A-PARCEL"
+
+
+def up(path, k):
+    for _ in range(k):
+        path = os.path.dirname(path)
+    return path
+
+
+class Stand(object):
+    """A stand-in simulator, given to run() in place of subprocess.run. It records the directory it was started
+    in, the deck's directory, SPICE_USERINIT_DIR, every path it looks for and every path it opens, and the mode of
+    each directory from its own up DEPTH levels; it reads what it finds, and its log is 't1 = 1e-12' and the
+    text of what it read. `then` (if given) is called with its working directory before it returns."""
+
+    def __init__(self, then=None):
+        self.calls, self.looked, self.opened, self.modes = [], [], [], []
+        self.then = then
+
+    def __call__(self, argv, **kw):
+        cwd, env = kw.get("cwd") or os.getcwd(), kw.get("env") or {}
+        deck = os.path.normpath(os.path.join(cwd, argv[-1]))
+        init_dir = env.get("SPICE_USERINIT_DIR", "")
+        self.calls.append({"argv": argv, "cwd": cwd, "deck_dir": os.path.dirname(deck), "init_dir": init_dir})
+        self.modes.append([stat.S_IMODE(os.stat(up(cwd, k)).st_mode) for k in range(DEPTH + 1)])
+        text = ""
+        for d in (cwd, os.path.dirname(deck), init_dir):
+            for name in RELATIVE:
+                p = os.path.normpath(os.path.join(d, name))
+                self.looked.append(p)
+                if os.path.isfile(p):
+                    self.opened.append(p)
+                    with open(p) as f:
+                        text += f.read()
+        if self.then:
+            self.then(cwd)
+        return subprocess.CompletedProcess(argv, 0, stdout=("t1 = 1e-12\n" + text).encode())
+
+
+@unittest.skipUnless(POSIX and hasattr(os, "geteuid") and os.geteuid() != 0, "needs links, FIFOs and a user who is not root (the image)")
+class Apart(unittest.TestCase):
+    """run(): the simulator runs in a new directory of its own, DEPTH levels below a fresh tempfile.mkdtemp, with
+    nothing in it but what this call wrote; what comes back is copied to build/sim/ (SP1b)."""
+
+    CORNER = {"process_section": "tt", "supply_v": 1.2, "temperature_c": 27}
+
+    def setUp(self):
+        self.place = Place()
+        self.addCleanup(self.place.close)
+        self.root = self.place.p("tree")
+        os.makedirs(self.root)
+        init = self.place.p("init")
+        for p in (mock.patch.object(spice, "can_write", side_effect=self.place.can_write),
+                  mock.patch.object(spice, "ROOT", self.root),
+                  mock.patch.object(spice, "SIMULATOR", spice.find(spice.NAME, self.place.path("ro"))),
+                  mock.patch.object(spice, "INITS", {init: "* the start-up file\n"}),
+                  mock.patch.object(spice.kits, "model_lines", return_value=[".lib m tt"]),
+                  mock.patch.object(spice.kits, "path_of", side_effect=lambda kit, what: init if what == "init" else "c.spice"),
+                  mock.patch.dict(os.environ, {"LD_PRELOAD": "", "LD_LIBRARY_PATH": ""})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def ran(self, stand, body="* b"):
+        """run() with the stand-in; anything raised is a failure of the test, not an error."""
+        with mock.patch.object(spice.subprocess, "run", side_effect=stand):
+            try:
+                return spice.run("ihp-sg13g2", self.CORNER, body, "x", need=["t1"])
+            except Exception as exc:
+                self.fail("run() raised %r" % exc)
+
+    def refused(self, stand, words, body="* b"):
+        with mock.patch.object(spice.subprocess, "run", side_effect=stand):
+            try:
+                spice.run("ihp-sg13g2", self.CORNER, body, "x", need=["t1"])
+            except Exception as exc:
+                self.assertIsInstance(exc, spice.SpiceError, repr(exc))
+                for w in words:
+                    self.assertIn(w, str(exc))
+                return str(exc)
+            self.fail("not refused")
+
+    def test_a_file_planted_at_the_old_places_is_not_read(self):
+        first = self.ran(Stand())
+        old = first.workdir                                   # build/sim/x-<hash>: the name a parcel can work out
+        planted = [os.path.normpath(os.path.join(old, n)) for n in RELATIVE[:-1]]   # the last would be at / itself
+        for p in planted:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as f:
+                f.write(MARK + "\n")
+        stand = Stand()
+        r = self.ran(stand)
+        top = up(stand.calls[0]["cwd"], DEPTH)
+        self.assertEqual(stand.opened, [])
+        self.assertNotIn(MARK, r.log)
+        self.assertEqual([p for p in stand.looked if not p.startswith(top + os.sep)], [])
+        for p in planted:
+            if p.startswith(old + os.sep):
+                continue                                      # emptied by the copy back, after the run
+            with open(p) as f:
+                self.assertEqual(f.read(), MARK + "\n")       # the others are left as they were: never read
+
+    def test_the_working_directory_the_decks_and_the_start_up_files_are_one_new_directory_of_mode_700(self):
+        before = set(os.listdir(tempfile.gettempdir()))
+        stand = Stand()
+        r = self.ran(stand)
+        c = stand.calls[0]
+        self.assertEqual(c["argv"][1:], ["-b", "deck.spice"])
+        self.assertEqual(c["deck_dir"], c["cwd"])
+        self.assertEqual(c["init_dir"], c["cwd"])
+        top = up(c["cwd"], DEPTH)
+        self.assertEqual(os.path.realpath(os.path.dirname(top)), os.path.realpath(tempfile.gettempdir()))
+        self.assertNotIn(os.path.basename(top), before)
+        self.assertFalse(c["cwd"].startswith(self.root + os.sep))
+        self.assertEqual(stand.modes[0], [0o700] * (DEPTH + 1))
+        self.assertFalse(os.path.lexists(top))                # removed once the run is copied back
+        self.assertEqual(sorted(os.listdir(r.workdir)), [".spiceinit", "deck.spice", "log.txt"])
+
+    def test_two_calls_with_the_same_deck_get_two_directories(self):
+        stand = Stand()
+        a, b = self.ran(stand), self.ran(stand)
+        self.assertEqual(a.workdir, b.workdir)
+        self.assertNotEqual(stand.calls[0]["cwd"], stand.calls[1]["cwd"])
+
+    def planting(self, how):
+        """write_new, as run() uses it, with how(directory of the deck) called after the deck is written in the
+        new directory."""
+        real = spice.write_new
+
+        def write(path, text):
+            real(path, text)
+            if path.endswith("deck.spice") and not path.startswith(self.root + os.sep):
+                how(os.path.dirname(path))
+        return mock.patch.object(spice, "write_new", side_effect=write)
+
+    def test_anything_found_in_the_new_directory_before_the_start_is_refused_and_nothing_is_started(self):
+        target = self.place.p("file")
+
+        def put(path, text="x"):
+            with open(path, "w") as f:
+                f.write(text)
+        cases = [("a file", lambda d: put(os.path.join(d, "cap_cmomf.lib")), "1/2/3/4/5/6/7/8/cap_cmomf.lib (a file this call did not write)"),
+                 ("a file at the top", lambda d: put(os.path.join(up(d, DEPTH), "x.lib")), "x.lib (a file this call did not write)"),
+                 ("a link", lambda d: os.symlink(target, os.path.join(d, "all.spice")), "8/all.spice (a link)"),
+                 ("a directory", lambda d: os.mkdir(os.path.join(up(d, 2), "libs.ref")), "6/libs.ref (a directory this call did not make)"),
+                 ("a FIFO", lambda d: os.mkfifo(os.path.join(d, "c.spice")), "8/c.spice (a FIFO)"),
+                 ("a second link to the deck", lambda d: os.link(os.path.join(d, "deck.spice"), os.path.join(up(d, 1), "d2")), "8/deck.spice (a file with 2 links)"),
+                 ("a directory opened up", lambda d: os.chmod(up(d, 3), 0o755), "1/2/3/4/5 (a directory of mode 755, not 700)")]
+        for what, how, words in cases:
+            with self.subTest(what):
+                stand = Stand()
+                with self.planting(how):
+                    self.refused(stand, ["the simulator was not started", words])
+                self.assertEqual(stand.calls, [])
+        with self.subTest("owned by another user"):                # seen as another user would see them
+            stand = Stand()
+            with mock.patch.object(os, "geteuid", return_value=os.geteuid() + 1):
+                self.refused(stand, ["the simulator was not started", ". (a directory owned by uid %d)" % os.geteuid(),
+                                     "8/deck.spice (a file owned by uid %d)" % os.geteuid()])
+            self.assertEqual(stand.calls, [])
+
+    def test_a_new_directory_inside_the_tree_is_refused_and_nothing_is_started(self):
+        stand = Stand()
+        with mock.patch.object(tempfile, "tempdir", os.path.join(self.root, "build")):
+            os.makedirs(os.path.join(self.root, "build"))
+            self.refused(stand, ["is inside the tree %s" % self.root])
+        self.assertEqual(stand.calls, [])
+
+    def test_a_file_the_deck_does_not_account_for_after_the_run_is_refused_and_one_it_names_is_kept(self):
+        def put(name):
+            return lambda cwd: open(os.path.join(cwd, name), "w").close()
+        self.refused(Stand(then=put("extra.lib")), ["neither this call nor the deck accounts for", "8/extra.lib (a file this call did not write)"])
+        self.refused(Stand(then=lambda cwd: os.mkdir(os.path.join(cwd, "d"))), ["8/d (a directory this call did not make)"])
+        self.refused(Stand(then=lambda cwd: open(os.path.join(cwd, "deck.spice"), "a").write("* more\n")),
+                     ["8/deck.spice (changed since this call wrote it)"])
+        r = self.ran(Stand(then=put("out.txt")), body="* b\n.control\nwrdata out.txt v(a)\n.endc")
+        self.assertIn("out.txt", os.listdir(r.workdir))
+        self.refused(Stand(then=put("out.txt")), ["8/out.txt (a file this call did not write)"], body="* b\n* wrdata out.txt v(a)")
+
+    def test_what_comes_back_under_build_sim_replaces_a_planted_link_and_a_planted_file(self):
+        keep = self.ran(Stand()).workdir
+        elsewhere = self.place.p("elsewhere")
+        os.makedirs(elsewhere)
+        shutil.rmtree(keep)
+        os.symlink(elsewhere, keep)                           # a link where the run's directory goes
+        r = self.ran(Stand())
+        self.assertFalse(os.path.islink(keep))
+        self.assertEqual(os.listdir(elsewhere), [])
+        self.assertEqual(sorted(os.listdir(keep)), [".spiceinit", "deck.spice", "log.txt"])
+        shutil.rmtree(keep)
+        with open(keep, "w") as f:                            # a file there
+            f.write(MARK)
+        self.ran(Stand())
+        self.assertTrue(os.path.isdir(keep))
+        with open(os.path.join(keep, "stale.lib"), "w") as f:   # a file left in it
+            f.write(MARK)
+        os.unlink(os.path.join(keep, "deck.spice"))
+        os.symlink(self.place.p("file"), os.path.join(keep, "deck.spice"))
+        self.ran(Stand())
+        self.assertEqual(sorted(os.listdir(keep)), [".spiceinit", "deck.spice", "log.txt"])
+        self.assertFalse(os.path.islink(os.path.join(keep, "deck.spice")))
+        with open(self.place.p("file")) as f:
+            self.assertEqual(f.read(), "not a directory\n")
+        self.assertEqual(r.workdir, keep)
+        shutil.rmtree(os.path.join(self.root, "build", "sim"))
+        os.symlink(elsewhere, os.path.join(self.root, "build", "sim"))   # a link where build/sim/ goes
+        self.ran(Stand())
+        self.assertFalse(os.path.islink(os.path.join(self.root, "build", "sim")))
+        self.assertEqual(os.listdir(elsewhere), [])
+
+
+@unittest.skipUnless(POSIX and spice.SIMULATOR is not None and os.path.isdir(os.environ.get("PDK_ROOT", "")),
+                     "needs the image's simulator and kits")
+class ApartInTheImage(unittest.TestCase):
+    """The real simulator, ihp-sg13g2: files planted at the old place (the run's directory under build/sim/, whose
+    name a parcel can work out), under names ihp-sg13g2's model files give by relative name, are not read."""
+
+    def test_files_planted_where_the_simulator_used_to_run_are_not_read(self):
         corner = {"process_section": "tt", "supply_v": 1.2, "temperature_c": 27}
-        with mock.patch.object(spice, "ROOT", work), \
-                mock.patch.object(spice.kits, "model_lines", return_value=[".lib m tt"]), \
-                mock.patch.object(spice.kits, "path_of", side_effect=lambda kit, what: target if what == "init" else "c.spice"):
-            with mock.patch.object(spice, "SIMULATOR", None):       # a first run, refused, makes the deck's directory
-                try:
-                    spice.run("ihp-sg13g2", corner, "* b", "x")
-                except spice.SpiceError:
-                    pass
-            dirs = os.listdir(os.path.join(work, "build", "sim"))
-            self.assertEqual(len(dirs), 1)
-            d = os.path.join(work, "build", "sim", dirs[0])
-            for name in ("deck.spice", ".spiceinit", "log.txt"):
-                os.unlink(os.path.join(d, name)) if os.path.lexists(os.path.join(d, name)) else None
-                os.symlink(target, os.path.join(d, name))
-            with mock.patch.object(spice, "SIMULATOR", self.found("ro")), \
-                    mock.patch.object(spice.subprocess, "run", side_effect=lambda argv, **kw: subprocess.CompletedProcess(argv, 0, stdout=b"log\n")), \
-                    mock.patch.dict(os.environ, {"LD_PRELOAD": "", "LD_LIBRARY_PATH": ""}):
-                spice.run("ihp-sg13g2", corner, "* b", "x")
-        with open(target) as f:
-            self.assertEqual(f.read(), "the parcel's\n")
-        for name in ("deck.spice", ".spiceinit", "log.txt"):
-            self.assertFalse(os.path.islink(os.path.join(d, name)), name)
+        body = ("V1 in 0 PULSE(0 1 0 10p 10p 1n 2n)\nR1 in out 1k\nC1 out 0 100f\n.tran 1p 1n\n"
+                ".meas tran t1 when v(out)=0.5 rise=1\n")
+        try:
+            clean = spice.run("ihp-sg13g2", corner, body, "sp1b_planted", cells=False, need=("t1",))
+        except Exception as exc:
+            self.fail("the clean run failed: %r" % exc)
+        old = clean.workdir
+        names = ["cap_cmomf.lib", "cap_cmomi.lib", "capacitors_mod.lib", "capacitors_mod_mismatch.lib"]
+        for n in names:
+            with open(os.path.join(old, n), "w") as f:
+                f.write("* %s\n%s\n" % (MARK, MARK))
+        try:
+            again = spice.run("ihp-sg13g2", corner, body, "sp1b_planted", cells=False, need=("t1",))
+        except Exception as exc:
+            self.fail("with the files planted the run failed: %s" % str(exc)[:300])
+        finally:
+            shutil.rmtree(old, ignore_errors=True)
+        self.assertEqual(again.measures["t1"], clean.measures["t1"])
+        self.assertNotIn(MARK, again.log)
 
 
 @unittest.skipUnless(POSIX and hasattr(os, "geteuid") and os.geteuid() != 0, "needs POSIX and a user who is not root (the image)")

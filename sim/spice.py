@@ -11,8 +11,8 @@ Name in `need` every measurement you will read: one that the log does not hold, 
 by name (SpiceError). A measurement read without being named there is whatever the log happened to hold.
 
 The deck is: the kit's model lines for the section, the standard cells if asked for, .temp, .param vdd, then
-the body as given. The body holds the circuit, the analysis and the .meas lines. Each run leaves its deck and
-its log under build/sim/, which is not in version control.
+the body as given. The body holds the circuit, the analysis and the .meas lines. Each run leaves a copy of its deck
+and its log under build/sim/, which is not in version control; the simulator itself runs elsewhere (below).
 
 Which simulator runs. The rule: no command of the project runs code from a place a parcel's process can write. A
 gate loads this module before the first process of a parcel's, and a parcel's process can write the user's home
@@ -30,24 +30,43 @@ gate loads this module before the first process of a parcel's, and a parcel's pr
 - the kit's start-up file (.spiceinit) is read once, when this module is loaded: one kit's (sky130A) is
   /headless/.spiceinit, in the home a parcel's process can write. The copy taken at load is the one each run
   writes beside its deck. A kit whose start-up file could not be read at load is read at the run, as before;
-- the deck, the start-up file and the log are written as new files, each one that is there already (a link a
-  parcel's process left, say) removed first.
+- where it runs. The kits' model files name further files by relative names (cap_cmomf.lib,
+  ../../../../libs.ref/...), and ngspice-47 looks for each, before the kit's own, in its working directory, in the
+  deck's directory and in the start-up file's directory, and up to four levels above them (sky130A). Each run
+  therefore makes a new directory (tempfile.mkdtemp, prefix openphy-sim-: a name nobody can work out beforehand,
+  mode 700, refused if it is inside the tree) and runs the simulator DEPTH (8) levels below it, each level a
+  directory of mode 700, with the deck and the start-up file there, the working directory there and
+  SPICE_USERINIT_DIR there: a relative name going up 8 levels or fewer stays inside the new directory, which held
+  nothing before this call. Directly before the start the new directory is listed whole (strays): anything but the
+  directories and the two files this call made, each a real directory of mode 700 or a regular file with one link,
+  owned by this user, is refused by name and the simulator is not started. Directly after it ends it is listed
+  again: a file that neither this call wrote nor the deck names in a line that writes one (wrdata, write, wrs2p:
+  written_by) is refused by name, as is a deck or start-up file changed since this call wrote it;
+- what comes back: the deck, the start-up file, the files the deck wrote and the log are copied as new files into
+  build/sim/<name>-<first ten digits of the deck's hash>, which this call empties or makes first (a link or a file
+  there, or at build/ or build/sim/, is removed, never followed: kept_in), and Result.workdir names it. The new
+  directory is removed then (in a finally, so also on a refusal or an exception); a run killed outright leaves it
+  in the temporary directory, mode 700. Nothing under the tree is read by the simulator while it runs.
 "Can write" is the access check or ownership (writer_of). Under env/run the PATH is the pinned one and none of this
 refuses; under the image's own PATH, whose first entry /headless/.local/bin does not exist and can be made, every
-run refuses. What this does NOT cover: a process of the parcel's still alive during the run (it can rewrite the deck
-or the start-up file between their writing and the simulator's reading of them); a parcel's process that ran before
+run refuses. What this does NOT cover: a process of the parcel's still alive during the run (running as the same
+user it can list the temporary directory, find the new directory and write into it whatever its mode; the two
+listings catch what it leaves there or changes in the two files, not a file it puts there and takes away again
+between them, and it can rewrite the files under build/sim/ after the copy); a parcel's process that ran before
 this module was loaded (what it did to PATH's directories is refused, as above, but a start-up file it changed in
 the home before the load would be the one taken); the files the deck reads (the kit's models, found under PDK_ROOT,
-which env/inside.py checks against their manifests). OPEN, not mended: those kit files name further files by
-relative names, and the simulator looks for each first in places a parcel's process can make (the run's work
-directory under build/sim/, elsewhere under build/, the tree's libs.ref/ and libs.tech/); a file put there is read
-in place of the kit's (README, "What this does not cover").
+which env/inside.py checks against their manifests); a kit whose relative names reach more than 8 levels up (they
+would land in the temporary directory's parent or above), or that names a file by an absolute path a parcel's
+process can write; any machine but the pinned image (README, "What this does not cover").
 """
 import hashlib
 import io
 import os
 import re
+import shutil
+import stat
 import subprocess
+import tempfile
 
 from sim import kits
 
@@ -159,11 +178,100 @@ def write_new(path, text):
         f.write(text)
 
 
+def copy_new(src, dst):
+    """Copy the regular file src (not followed if it is a link) to dst as a new file, as write_new does."""
+    fd = os.open(src, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0))
+    with io.open(fd, "rb") as f:
+        data = f.read()
+    if os.path.lexists(dst):
+        os.unlink(dst)
+    fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0), 0o644)
+    with io.open(fd, "wb") as f:
+        f.write(data)
+
+
 class Result(object):
     def __init__(self, measures, log, workdir):
         self.measures = measures
         self.log = log
         self.workdir = workdir
+
+
+# Where the simulator runs. In the image ngspice looks for a file a kit names by a relative name (cap_cmomf.lib,
+# ../../../../libs.ref/...) in its working directory, in the deck's directory and in the start-up file's directory
+# (SP1b run 1: one trace with each moved alone), going up to four levels above them for sky130A. So all three are
+# one directory DEPTH levels below a new directory that each run makes (tempfile.mkdtemp: a name nobody can work out
+# beforehand, mode 700, outside the tree): a relative name going up DEPTH levels or fewer stays inside it.
+DEPTH = 8                    # the deepest seen is 4 (sky130A); the margin is 4 more
+WRITES = re.compile(r"^\s*(wrdata|write|wrs2p)(?:\s+(\S+))?", re.I | re.M)
+
+
+def written_by(deck):
+    """The names of the files the deck's own lines write in the directory it runs in: the file named by wrdata, write
+    (rawspice.raw when none is named) and wrs2p, when it is a plain name. Nothing else of a deck writes a file there
+    under -b (.print goes to the log)."""
+    names = set()
+    for m in WRITES.finditer(deck):
+        f = m.group(2) or ("rawspice.raw" if m.group(1).lower() == "write" else None)
+        if f and f == os.path.basename(f) and f not in (".", ".."):
+            names.add(f)
+    return names
+
+
+def strays(top, dirs, files, need):
+    """What the directory top holds that this call did not make, or lacks: [(path below top, why)]. dirs: the
+    directories this call made (relative to top, '' for top), each must be a real directory of mode 700 owned by
+    this user; files: the files allowed, each a regular file with one link owned by this user; need: those of files
+    that must be there. Links are not followed."""
+    me = os.geteuid() if hasattr(os, "geteuid") else None
+    found = []
+
+    def look(path, rel):
+        st = os.lstat(path)
+        mode = st.st_mode
+        if stat.S_ISDIR(mode):
+            if rel not in dirs:
+                found.append((rel, "a directory this call did not make"))
+            elif stat.S_IMODE(mode) != 0o700:
+                found.append((rel or ".", "a directory of mode %o, not 700" % stat.S_IMODE(mode)))
+            elif me is not None and st.st_uid != me:
+                found.append((rel or ".", "a directory owned by uid %d" % st.st_uid))
+            for n in sorted(os.listdir(path)):
+                look(os.path.join(path, n), os.path.join(rel, n) if rel else n)
+        elif stat.S_ISREG(mode):
+            if rel not in files:
+                found.append((rel, "a file this call did not write"))
+            elif st.st_nlink != 1:
+                found.append((rel, "a file with %d links" % st.st_nlink))
+            elif me is not None and st.st_uid != me:
+                found.append((rel, "a file owned by uid %d" % st.st_uid))
+        else:
+            kind = ("a link" if stat.S_ISLNK(mode) else "a FIFO" if stat.S_ISFIFO(mode) else
+                    "a socket" if stat.S_ISSOCK(mode) else "a device" if (stat.S_ISCHR(mode) or stat.S_ISBLK(mode)) else
+                    "not a file or a directory")
+            found.append((rel, kind))
+    look(top, "")
+    for rel in sorted(set(dirs) | set(need)):
+        if not os.path.lexists(os.path.join(top, rel)):
+            found.append((rel, "missing"))
+    return found
+
+
+def kept_in(keep):
+    """Make keep (under ROOT/build/sim) a new, empty, real directory: a link or a file at keep, or at build/ or
+    build/sim/, is removed, never followed; a directory at keep is removed with what it holds."""
+    if not os.path.isdir(ROOT):
+        os.makedirs(ROOT)
+    for d in (os.path.join(ROOT, "build"), os.path.join(ROOT, "build", "sim")):
+        if os.path.islink(d) or (os.path.lexists(d) and not os.path.isdir(d)):
+            os.unlink(d)
+        if not os.path.lexists(d):
+            os.mkdir(d)
+    if os.path.islink(keep) or (os.path.lexists(keep) and not os.path.isdir(keep)):
+        os.unlink(keep)
+    elif os.path.lexists(keep):
+        shutil.rmtree(keep)
+    os.mkdir(keep)
 
 
 def run(kit, corner, body, name, cells=True, seed=None, need=(), timeout=600):
@@ -183,20 +291,56 @@ def run(kit, corner, body, name, cells=True, seed=None, need=(), timeout=600):
     lines.append(".end")
     deck = "\n".join(lines) + "\n"
     tag = hashlib.sha256(deck.encode("utf-8")).hexdigest()[:10]
-    work = os.path.join(ROOT, "build", "sim", "%s-%s" % (re.sub(r"[^A-Za-z0-9_.-]", "_", name), tag))
-    os.makedirs(work, exist_ok=True)
-    write_new(os.path.join(work, "deck.spice"), deck)
+    keep = os.path.join(ROOT, "build", "sim", "%s-%s" % (re.sub(r"[^A-Za-z0-9_.-]", "_", name), tag))
     init_path = kits.path_of(kit, "init")
     if init_path in INITS:
         init = INITS[init_path]                 # as it was when this module was loaded
     else:
         with io.open(init_path, encoding="utf-8") as f:
             init = f.read()
-    write_new(os.path.join(work, ".spiceinit"), init)
-    program, env = simulator(dict(os.environ, PDK=kit, SPICE_USERINIT_DIR=work))
+    program, env = simulator(dict(os.environ, PDK=kit))
+    top = tempfile.mkdtemp(prefix="openphy-sim-")
     try:
-        p = subprocess.run([program, "-b", "deck.spice"], cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
-    except subprocess.TimeoutExpired:
+        real_root = os.path.realpath(ROOT)
+        if os.path.realpath(top) == real_root or os.path.realpath(top).startswith(real_root.rstrip(os.sep) + os.sep):
+            raise SpiceError("%s: the simulator's new directory %s is inside the tree %s" % (name, top, ROOT))
+        dirs = [""]
+        for i in range(1, DEPTH + 1):
+            dirs.append(os.path.join(dirs[-1], str(i)) if dirs[-1] else str(i))
+            os.mkdir(os.path.join(top, dirs[-1]), 0o700)
+        work = os.path.join(top, dirs[-1])
+        ours = {os.path.join(dirs[-1], "deck.spice"): deck, os.path.join(dirs[-1], ".spiceinit"): init}
+        for rel, text in sorted(ours.items()):
+            write_new(os.path.join(top, rel), text)
+        bad = strays(top, dirs, ours, ours)
+        if bad:
+            raise SpiceError("%s: the simulator was not started: its new directory %s holds what this call did not "
+                             "make: %s" % (name, top, "; ".join("%s (%s)" % b for b in bad)))
+        env["SPICE_USERINIT_DIR"] = work
+        timed_out = False
+        try:
+            p = subprocess.run([program, "-b", "deck.spice"], cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out, p = True, None
+        deck_writes = {os.path.join(dirs[-1], f) for f in written_by(deck)}
+        bad = strays(top, dirs, set(ours) | deck_writes, ours)
+        for rel, text in sorted(ours.items()):
+            if os.path.isfile(os.path.join(top, rel)) and not os.path.islink(os.path.join(top, rel)):
+                with io.open(os.path.join(top, rel), encoding="utf-8", errors="replace", newline="") as f:
+                    if f.read() != text:
+                        bad.append((rel, "changed since this call wrote it"))
+        kept_in(keep)
+        for rel in sorted(set(ours) | deck_writes):
+            f = os.path.join(top, rel)
+            if os.path.isfile(f) and not os.path.islink(f):
+                copy_new(f, os.path.join(keep, os.path.basename(rel)))
+        if bad:
+            raise SpiceError("%s: after the simulator ended its directory %s held what neither this call nor the deck "
+                             "accounts for (deck in %s): %s" % (name, top, keep, "; ".join("%s (%s)" % b for b in bad)))
+    finally:
+        shutil.rmtree(top, ignore_errors=True)
+    work = keep
+    if timed_out:
         raise SpiceError("%s: the simulator did not finish in %d s (deck in %s)" % (name, timeout, work))
     log = p.stdout.decode("utf-8", "replace")
     write_new(os.path.join(work, "log.txt"), log)
