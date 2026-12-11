@@ -91,6 +91,10 @@ def spice_value(tok, signed=False):
     v = float(m.group(1) + m.group(2) + ("e" + m.group(3) if m.group(3) else "")) * SUFFIX[(m.group(4) or "").lower()]
     if not math.isfinite(v) or (not signed and v <= 0):
         raise ValueError("'%s' is not a %s value" % (tok, "finite" if signed else "positive finite"))
+    if v == 0 and re.search(r"[1-9]", m.group(2)):
+        # GX9, D: a value written with a digit not 0 that float() takes to 0 (1e-400, 1e-330) is below a float's
+        # range, signed or not; a value written as 0 (0, 0.0, 0e5) is 0
+        raise ValueError("'%s' is below a float's range: float() takes it to 0" % tok)
     if v != 0 and abs(v) < NORMAL_MIN:
         # GX8, D: 4.9e-324 is a float, but not a normal one: 1 / it is infinity, and in a sum it is lost
         raise ValueError("'%s' is not a normal %snumber: below %.3g, the least a float holds at full precision"

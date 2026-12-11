@@ -17,6 +17,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -1592,15 +1593,15 @@ class Harness(unittest.TestCase):
         rc, kept, _ = self.run_harness(self.GOOD)
         self.assertEqual(rc, 0)
         self.assertIn("tests exit 0; Ran 2 tests; OK", kept["baseline.txt"])
-        self.assertEqual(kept["result.txt"].split("\n")[-2], "breaks: 0 of 0 caught by a failure; 0 caught only by an error")
+        self.assertEqual(kept["result.txt"].split("\n")[-2], "breaks: 0 of 0 caught by a test's own assertion; 0 only by an error or a vanished test; 0 missed")
 
     def test_an_error_is_not_a_catch(self):
         brk = [("b", "f.txt", "x\n", "y\n")]
         rc, kept, said = self.run_harness(self.GOOD, (1, "ERROR: test_x (a.B.test_x)\nRan 2 tests\n\nFAILED (errors=1)", {"a.B.test_x", "a.B.test_y"},
                                                       [], ["a.B.test_x"], "Ran 2 tests"), brk)
         self.assertEqual(rc, 1)
-        self.assertEqual(said[-2:], ["%-36s NOT CAUGHT: caught only by an error; errored, not a catch: B.test_x" % "b",
-                                     "breaks: 0 of 1 caught by a failure; 1 caught only by an error"])
+        self.assertEqual(said[-2:], ["%-36s NOT CAUGHT: caught only by an error or a vanished test; errored, not a catch: B.test_x" % "b",
+                                     "breaks: 0 of 1 caught by a test's own assertion; 1 only by an error or a vanished test; 0 missed"])
 
     def test_a_fail_is_a_catch_and_errors_are_said_apart(self):
         brk = [("b", "f.txt", "x\n", "y\n")]
@@ -1608,7 +1609,7 @@ class Harness(unittest.TestCase):
                                                       ["a.B.test_y"], ["a.B.test_x"], "Ran 2 tests"), brk)
         self.assertEqual(rc, 0)
         self.assertEqual(said[-2:], ["%-36s caught by a failure: B.test_y; errored, not a catch: B.test_x" % "b",
-                                     "breaks: 1 of 1 caught by a failure; 0 caught only by an error"])
+                                     "breaks: 1 of 1 caught by a test's own assertion; 0 only by an error or a vanished test; 0 missed"])
         self.assertIn("caught by (FAIL): a.B.test_y; errored (not a catch): a.B.test_x", kept["b.txt"])
 
 
@@ -1987,12 +1988,14 @@ class AuthorityNumbers(unittest.TestCase):
     def test_fastercap_timeout_and_halfwidth(self):
         seen = []
 
-        def solve(stack, conductors, workdir, mesh, timeout):
-            seen.append((stack["halfwidth"], timeout))
+        def solve(stack, conductors, workdir, mesh, timeout, program):
+            seen.append((stack["halfwidth"], timeout, program))
             v = 1e-10 * (1.0 + sum(c.get("x1", 0.0) - c.get("x0", 0.0) for c in conductors) + mesh * 1e-3)
             return collections.defaultdict(lambda: v)
         old, check.fieldsolve.solve = check.fieldsolve.solve, solve
         work, check.WORK = check.WORK, tempfile.mkdtemp(prefix="gx_solve_")
+        paths = dict(check.PROGRAM_PATHS)
+        check.PROGRAM_PATHS["FasterCap"] = "/as/found/FasterCap"
         try:
             with Numbers(fastercap_timeout_s=7, field_solve_halfwidth_um=31.0):
                 call(self, quiet, check.part_solve, AUTH, check.Lines(TARGETS, AUTH))
@@ -2001,8 +2004,10 @@ class AuthorityNumbers(unittest.TestCase):
             shutil.rmtree(check.WORK, ignore_errors=True)
             check.WORK = work
             del check.LINES[:]
+            check.PROGRAM_PATHS.clear()
+            check.PROGRAM_PATHS.update(paths)
         self.assertEqual(len(seen), 9)
-        self.assertEqual(set(seen), {(31.0, 7)})
+        self.assertEqual(set(seen), {(31.0, 7, "/as/found/FasterCap")})      # GX9, C: by the path found
 
     def test_the_tool_probes_timeout(self):
         seen = []
@@ -2011,15 +2016,21 @@ class AuthorityNumbers(unittest.TestCase):
             stdout = b"tool 1.2.3 version"
 
         def run(cmd, **k):
-            seen.append(k.get("timeout"))
+            seen.append((cmd[0], k.get("timeout")))
             return Done()
         old, check.subprocess.run = check.subprocess.run, run
+        paths = dict(check.PROGRAM_PATHS)
+        check.PROGRAM_PATHS.clear()
+        check.PROGRAM_PATHS.update({"magic": "/m/magic", "FasterCap": "/f/FasterCap", "ngspice": "/n/ngspice"})
         try:
             with Numbers(tool_probe_timeout_s=7):
                 call(self, check.tool_versions)
         finally:
             check.subprocess.run = old
-        self.assertEqual(seen, [7, 7, 7])
+            check.PROGRAM_PATHS.clear()
+            check.PROGRAM_PATHS.update(paths)
+        # GX9, C: each started by the absolute path found, never by its name
+        self.assertEqual(seen, [("/m/magic", 7), ("/f/FasterCap", 7), ("/n/ngspice", 7)])
 
 
 class LinesWhole(unittest.TestCase):
@@ -2354,7 +2365,7 @@ class Leftovers(unittest.TestCase):
         self.assertEqual(check.group_members(pgid), [])
         f = fails(lines)
         self.assertEqual(len(f), 1, f)
-        self.assertTrue(f[0].startswith("leaves.py offers left 1 process running (pid "), f[0])
+        self.assertTrue(f[0].startswith("leaves.py offers left 1 process running in its group or session (pid "), f[0])
         self.assertTrue(f[0].endswith("the gate ended it: a flow that leaves a process behind has not passed"), f[0])
 
     def test_a_grandchild_holding_the_flows_output(self):
@@ -2420,6 +2431,9 @@ class StrictBounds(unittest.TestCase):
                                   ("67.22", 67.2249, True), ("67.22", 67.2251, False), ("67.22", 67.2250, True), ("67.22", 67.2149, False),
                                   ("67.20", 67.2262, False), ("67.2262000", 67.2262, True), ("67.2262000", 67.2262006, False),
                                   ("67", 67.4999, True), ("67", 67.5001, False),
+                                  # GX9, B: exactly at the bound, 60.1 - 60.05 is 0.05 + 4.3e-15 in floats: taken only
+                                  # by the slack (1 + 1e-9); just beyond the slack, refused
+                                  ("60.1", 60.05, True), ("60.1", 60.0499999999, False),
                                   ("6.72262e1", 67.2262, False), ("0", 67.2262, False), ("-67.2", 67.2262, False), ("true", 67.2262, False)):
             with self.subTest(text=text, hand=hand):
                 targets, auth = self.lines_with(text, hand)
@@ -2709,6 +2723,392 @@ class WX7Breaks(unittest.TestCase):
                 self.assertEqual(len(seen), 2, out)
                 self.assertEqual([x.rsplit("_", 1)[1] for x in failed], want_failed, out)
                 self.assertEqual([x.rsplit("_", 1)[1] for x in errored], want_errored, out)
+
+
+# ------------------------------------------------------------------ GX9
+
+def fake_proc(entries):
+    """A directory laid out as /proc for group_members: entries are (pid, state, process group, session)."""
+    d = tempfile.mkdtemp(prefix="gx_proc_")
+    os.makedirs(os.path.join(d, "self"))
+    os.makedirs(os.path.join(d, "sys"))           # a name that is not a pid
+    for pid, state, pgrp, sid in entries:
+        os.makedirs(os.path.join(d, str(pid)))
+        with open(os.path.join(d, str(pid), "stat"), "w") as f:
+            # a command name with a space and a ')' in it, as /proc allows
+            f.write("%d (sl ep) x) %s 1 %d %d 0 -1 4194560 0 0\n" % (pid, state, pgrp, sid))
+    return d
+
+
+class Members9(unittest.TestCase):
+    """GX9, A.1: a process counts when its process group OR its session is the flow's; a zombie is not counted; one
+    in a session of its own (setsid) is not seen. The cases beside group_members' rule:
+    101 group 100 session 100 (the flow's own child): counted; 102 group 102 session 100 (left the group by setpgid,
+    stayed in the session): counted; 105 group 100 session 7 (the group, another session): counted;
+    103 zombie, group and session 100: not counted; 104 group 104 session 104 (setsid): not counted;
+    106 group 7 session 7: not counted."""
+
+    def test_by_group_or_session_not_zombies(self):
+        d = fake_proc([(101, "S", 100, 100), (102, "S", 102, 100), (103, "Z", 100, 100), (104, "S", 104, 104),
+                       (105, "R", 100, 7), (106, "S", 7, 7)])
+        self.addCleanup(shutil.rmtree, d, True)
+        old, check.PROC = check.PROC, d
+        try:
+            got = sorted(check.group_members(100))
+        finally:
+            check.PROC = old
+        self.assertEqual(got, [101, 102, 105])
+
+    def ending(self, members_seq, wait=0.3):
+        """end_group with group_members giving each list of members_seq in turn (the last one again and again),
+        signals recorded and not sent. Returns (count, the FAIL texts, the pids signalled one by one)."""
+        seq = list(members_seq)
+        sent, groups = [], []
+
+        def members(pgid):
+            return list(seq.pop(0) if len(seq) > 1 else seq[0])
+        olds = (check.group_members, check.kill_pid, check.kill_group, check.END_WAIT_S)
+        check.group_members, check.kill_pid, check.kill_group, check.END_WAIT_S = members, sent.append, groups.append, wait
+        del check.LINES[:]
+        try:
+            n = quiet(check.end_group, 100, "flow.py offers")
+        finally:
+            check.group_members, check.kill_pid, check.kill_group, check.END_WAIT_S = olds
+        lines = list(check.LINES)
+        del check.LINES[:]
+        return n, fails(lines), sent, groups
+
+    def test_each_is_ended_by_its_own_pid_and_named(self):
+        n, f, sent, groups = self.ending([[100, 102], [102], []])
+        self.assertEqual(n, 2)
+        self.assertEqual(f, ["flow.py offers left 2 processes running in its group or session (pid 100, 102); the gate "
+                             "ended them: a flow that leaves a process behind has not passed"])
+        self.assertIn(102, sent)            # the one that left the group, signalled by its pid
+        self.assertEqual(groups[0], 100)
+
+    def test_the_second_fail_is_reached(self):
+        n, f, sent, groups = self.ending([[102]], wait=0.3)
+        self.assertEqual(n, 1)
+        self.assertEqual(f[1], "flow.py offers: 1 process of its group or session still ran 0 s after the gate ended them (pid 102)")
+        self.assertEqual(len(f), 2)
+
+    def test_closing_ends_what_is_recorded(self):
+        seen = []
+        olds = (check.end_group, list(check.GROUPS))
+        check.end_group = lambda pgid, what: seen.append((pgid, what))
+        check.GROUPS[:] = [(100, "a.py offers"), (200, "a.py files")]
+        try:
+            quiet(check.closing)
+        finally:
+            check.end_group = olds[0]
+            check.GROUPS[:] = olds[1]
+        self.assertEqual(seen, [(100, "a.py offers"), (200, "a.py files")])
+
+
+LEAVES9 = r'''
+import json, os, subprocess, sys, time
+mode = sys.argv[3]
+if mode == "child_setpgid":
+    # a child that leaves the flow's group (a group of its own) and stays in its session
+    subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"], process_group=0)
+elif mode == "block":
+    # the signal tests: a child left sleeping and the flow itself blocked in a sleep; the pids written for the test
+    c = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
+    with open(os.path.join(os.environ["GX_SIG_DIR"], "pids.tmp"), "w") as f:
+        f.write("%d %d" % (os.getpid(), c.pid))
+    os.rename(os.path.join(os.environ["GX_SIG_DIR"], "pids.tmp"), os.path.join(os.environ["GX_SIG_DIR"], "pids"))
+    time.sleep(600)
+json.dump({}, open(sys.argv[2], "w"))
+'''
+
+
+def gone(pid):
+    """The process is not running: no /proc entry, or a zombie."""
+    try:
+        with open("/proc/%d/stat" % pid) as f:
+            st = f.read()
+    except OSError:
+        return True
+    return st[st.rindex(")") + 2:].split()[0] == "Z"
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "process groups, sessions and signals: run these tests in the image")
+class Leftovers9(unittest.TestCase):
+    """GX9, A.1 and A.2, with real processes: a child that left the flow's group by setpgid is ended and named; on
+    SIGTERM, SIGHUP and SIGINT the gate ends every group it started, prints no verdict and exits 128 + the signal."""
+
+    def test_a_child_that_left_by_setpgid(self):
+        tmp = tempfile.mkdtemp(prefix="gx_leaves9_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        script = os.path.join(tmp, "leaves.py")
+        with open(script, "w") as f:
+            f.write(LEAVES9)
+        del check.LINES[:]
+        try:
+            quiet(check.run_part_process, script, ["offers", "out.json", "child_setpgid"], os.path.join(tmp, "work"), "out.json", timeout=60)
+            said = None
+        except check.FlowError as exc:
+            said = str(exc)
+        pgid = check.GROUPS[-1][0]
+        lines = list(check.LINES)
+        del check.LINES[:]
+        self.assertEqual(said, "leaves.py offers left processes running after it returned; the gate ended them")
+        f = fails(lines)
+        self.assertEqual(len(f), 1, f)
+        self.assertTrue(f[0].startswith("leaves.py offers left 1 process running in its group or session (pid "), f[0])
+        self.assertEqual(check.group_members(pgid), [])
+
+    def signalled(self, sig):
+        tmp = tempfile.mkdtemp(prefix="gx_sig_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        script = os.path.join(tmp, "flow.py")
+        with open(script, "w") as f:
+            f.write(LEAVES9.replace('mode = sys.argv[3]', 'mode = "block" if sys.argv[1] == "offers" else "none"'))
+        env = dict(os.environ, GX_SIG_DIR=tmp)
+        p = subprocess.Popen([sys.executable, "-I", "-B", os.path.join(GATE, "check.py"), "--flow", script,
+                              "--passed", os.path.join(GATE, "stubs", "pass_passed.json"),
+                              "--ring", os.path.join(GATE, "stubs", "pass_ring.py"), "--seed", "25", "--only", "inputs,extract"],
+                             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+        pids = os.path.join(tmp, "pids")
+        t = time.time()
+        while not os.path.exists(pids) and time.time() - t < 300 and p.poll() is None:
+            time.sleep(0.1)
+        if not os.path.exists(pids):
+            p.kill()
+            self.fail("the flow did not start: %s" % p.communicate()[0].decode("utf-8", "replace")[-2000:])
+        flow, child = (int(x) for x in open(pids).read().split())
+        os.kill(p.pid, sig)
+        out = p.communicate(timeout=120)[0].decode("utf-8", "replace")
+        t = time.time()
+        while not (gone(flow) and gone(child)) and time.time() - t < 5:
+            time.sleep(0.05)
+        return p.returncode, out, flow, child
+
+    def check_signal(self, sig):
+        rc, out, flow, child = self.signalled(sig)
+        self.assertEqual(rc, 128 + sig, out)
+        self.assertEqual([l for l in out.splitlines() if l.startswith("GATE X:")], [], out)
+        self.assertTrue(gone(flow), "the flow %d still runs after the gate is gone" % flow)
+        self.assertTrue(gone(child), "the flow's child %d still runs after the gate is gone" % child)
+        self.assertIn("left 2 processes running in its group or session", out)
+
+    def test_sigterm(self):
+        self.check_signal(signal.SIGTERM)
+
+    def test_sighup(self):
+        self.check_signal(signal.SIGHUP)
+
+    def test_sigint(self):
+        self.check_signal(signal.SIGINT)
+
+
+PLANTED = "#!/bin/sh\ntouch %s/%s\n"
+
+
+class Programs9(unittest.TestCase):
+    """GX9, C: each program the gate starts by name (magic, FasterCap, ngspice) is found once on PATH as an absolute
+    path before any flow; a program whose file or a directory above it, as found or as resolved, this user can write
+    is a FAIL by name and the gate stops before starting any; every start is by the path found."""
+
+    def test_the_programs_are_these(self):
+        self.assertEqual(check.PROGRAMS, ("magic", "FasterCap", "ngspice"))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "a symbolic link: run in the image")
+    def test_writable_above_as_found_and_as_resolved(self):
+        tmp = os.path.realpath(tempfile.mkdtemp(prefix="gx_above_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        os.makedirs(os.path.join(tmp, "found", "bin"))
+        os.makedirs(os.path.join(tmp, "real", "bin"))
+        target = os.path.join(tmp, "real", "bin", "magic")
+        open(target, "w").close()
+        link = os.path.join(tmp, "found", "bin", "magic")
+        os.symlink(target, link)
+        # (what this user may write, the first writable writable_above gives): the file as found, a directory above
+        # it as found, the file as resolved, a directory above it as resolved, nothing
+        real_access = os.access            # check.os is os: os.access is replaced for each case and put back
+        try:
+            for writable, first in (([link], link), ([os.path.join(tmp, "found")], os.path.join(tmp, "found")),
+                                    ([target], target), ([os.path.join(tmp, "real")], os.path.join(tmp, "real")), ([], None)):
+                with self.subTest(writable=writable):
+                    allowed = {os.path.normpath(w) for w in writable}
+                    os.access = lambda p, mode, allowed=allowed: os.path.normpath(p) in allowed
+                    self.assertEqual(check.writable_above(link), first)
+        finally:
+            os.access = real_access
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and hasattr(os, "geteuid") and os.geteuid() != 0,
+                         "a program planted where this user can write: run in the image, not as root")
+    def test_a_planted_program_first_on_path_stops_the_gate(self):
+        tmp = tempfile.mkdtemp(prefix="gx_prog_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        bin_, marks = os.path.join(tmp, "bin"), os.path.join(tmp, "marks")
+        os.makedirs(bin_)
+        os.makedirs(marks)
+        for name in check.PROGRAMS:
+            with open(os.path.join(bin_, name), "w") as f:
+                f.write(PLANTED % (marks, name))
+            os.chmod(os.path.join(bin_, name), 0o755)
+        # FasterCap's file and its directory not writable: the first writable is the directory above
+        os.chmod(os.path.join(bin_, "FasterCap"), 0o555)
+        env = dict(os.environ, PATH=bin_ + os.pathsep + os.environ.get("PATH", ""))
+        p = subprocess.run([sys.executable, "-I", "-B", os.path.join(GATE, "check.py"), "--only", "passed"], cwd=ROOT,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, timeout=600)
+        out = p.stdout.decode("utf-8", "replace")
+        self.assertEqual(sorted(os.listdir(marks)), [], out)            # none of them ran
+        self.assertEqual(p.returncode, 1, out)
+        self.assertEqual(out.rstrip("\n").split("\n")[-1], "GATE X: NOT PASSED", out)
+        for name, first in (("magic", os.path.join(bin_, "magic")), ("FasterCap", bin_), ("ngspice", os.path.join(bin_, "ngspice"))):
+            self.assertIn("FAIL    gate     the program '%s' the gate starts was found at %s, and %s is writable by this user"
+                          % (name, os.path.join(bin_, name), first), out)
+        self.assertNotIn("        magic: ", out)          # no version was asked of any
+
+    def test_the_solve_starts_the_path_given(self):
+        seen = []
+
+        def run(args, **k):
+            seen.append(args[0])
+            raise RuntimeError("stopped here")
+        old, old_write = check.fieldsolve.subprocess.run, check.fieldsolve.write_input
+        check.fieldsolve.subprocess.run = run
+        check.fieldsolve.write_input = lambda *a: []
+        tmp = tempfile.mkdtemp(prefix="gx_solve9_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        try:
+            for program in ("/as/found/FasterCap", "FasterCap", None):
+                with self.subTest(program=program):
+                    try:
+                        check.fieldsolve.solve({"halfwidth": 30.0, "layers": []}, [], tmp, 0.01, 5, program)
+                    except RuntimeError as exc:
+                        said = str(exc)
+                    else:
+                        self.fail("solve did not stop")
+                    if program == "/as/found/FasterCap":
+                        self.assertEqual(said, "stopped here")
+                    else:
+                        self.assertTrue(said.startswith("FasterCap is started only by an absolute path"), said)
+        finally:
+            check.fieldsolve.subprocess.run = old
+            check.fieldsolve.write_input = old_write
+        self.assertEqual(seen, ["/as/found/FasterCap"])
+
+
+class Bounds9(unittest.TestCase):
+    """GX9, B and D: the cases WX8's breaks showed missing, each beside the code's rule."""
+
+    def test_normal_min_itself_and_the_float_below(self):
+        # strict.spice_value: abs(v) < NORMAL_MIN refused; NORMAL_MIN itself taken; the float just below refused
+        self.assertEqual(strict.spice_value("2.2250738585072014e-308"), sys.float_info.min)
+        for tok in ("2.225073858507201e-308", "-2.225073858507201e-308"):
+            with self.subTest(tok=tok):
+                with self.assertRaises(ValueError) as cm:
+                    strict.spice_value(tok, signed=True)
+                self.assertIn("is not a normal number", str(cm.exception))
+        self.assertEqual(strict.spice_value("-2.2250738585072014e-308", signed=True), -sys.float_info.min)
+
+    def test_signed_values_below_a_floats_range(self):
+        # GX9, D: signed or not, a value written with a digit not 0 that float() takes to 0 is refused; 0 is 0
+        for tok, signed in (("1e-400", True), ("-1e-400", True), ("1e-330", True), ("1e-324a", True), ("1e-400", False)):
+            with self.subTest(tok=tok, signed=signed):
+                with self.assertRaises(ValueError) as cm:
+                    strict.spice_value(tok, signed=signed)
+                self.assertTrue("below a float's range" in str(cm.exception) or "not a positive finite value" in str(cm.exception),
+                                str(cm.exception))
+        for tok in ("0", "0.0", "-0", "0e5", ".0"):
+            with self.subTest(tok=tok):
+                self.assertEqual(strict.spice_value(tok, signed=True), 0.0)
+
+    def test_a_resistor_written_the_other_way(self):
+        # the neighbour list is built both ways: a and b reached through resistors written b-to-a
+        self.assertEqual(strict.effective_r([("m", "a", 1.0), ("b", "m", 1.0)], "a", "b"), 2.0)
+        self.assertEqual(strict.effective_r([("a", "m", 1.0), ("b", "m", 1.0)], "a", "b"), 2.0)
+
+    def test_the_pivot_on_both_sides(self):
+        # PIVOT_RELATIVE 1e-12 of the largest conductance: a series of 1 and r ohm has a least pivot about 1/r of it
+        for r, solved in ((1e6, True), (5e11, True), (2e12, False)):
+            with self.subTest(r=r):
+                if solved:
+                    v = strict.effective_r([("a", "m", 1.0), ("m", "b", r)], "a", "b")
+                    self.assertLess(abs(v - (1 + r)) / (1 + r), 1e-4 if r > 1e9 else 1e-9)
+                else:
+                    with self.assertRaises(strict.Unsolved):
+                        strict.effective_r([("a", "m", 1.0), ("m", "b", r)], "a", "b")
+
+    def entry(self, v):
+        return {"value": v, "why": "a", "measured": "b"}
+
+    def test_a_whole_number_key_written_as_a_float(self):
+        # decided (GX9, B): refused; a float key written whole is taken, as a float
+        for k, v in (("flow_process_timeout_s", 60.0), ("netlist_max_nodes", 1000.0), ("tool_probe_timeout_s", 2.0)):
+            with self.subTest(key=k, value=v):
+                a = json.loads(json.dumps(AUTH))
+                a["numbers"][k] = self.entry(v)
+                self.assertIn("numbers.%s has no 'value' that is a finite whole number written whole (2, not 2.0)" % k,
+                              refused(self, check.numbers_of, a))
+        a = json.loads(json.dumps(AUTH))
+        a["numbers"]["field_solve_halfwidth_um"] = self.entry(30)
+        got = check.numbers_of(a)["field_solve_halfwidth_um"]
+        self.assertEqual(got, 30.0)
+        self.assertIs(type(got), float)
+
+    def test_foreign_modules_as_named_and_as_resolved(self):
+        tmp = os.path.realpath(tempfile.mkdtemp(prefix="gx_halves_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        py, out = os.path.join(tmp, "py"), os.path.join(tmp, "out")
+        os.makedirs(py)
+        os.makedirs(out)
+        for f in ("target.py", "plain.py"):
+            open(os.path.join(out, f), "w").close()
+        open(os.path.join(py, "target2.py"), "w").close()
+
+        def mod(name, f):
+            m = types.ModuleType(name)
+            m.__file__ = f
+            return m
+        try:
+            os.symlink(os.path.join(out, "target.py"), os.path.join(py, "named.py"))      # Debian's sitecustomize
+            os.symlink(os.path.join(py, "target2.py"), os.path.join(out, "resolved.py"))  # a link into Python's dir
+        except (OSError, NotImplementedError):
+            self.skipTest("no symbolic links here")
+        old = check.PYTHON_DIRS
+        check.PYTHON_DIRS = (py,)
+        try:
+            got = check.foreign_modules({"named": mod("named", os.path.join(py, "named.py")),
+                                         "resolved": mod("resolved", os.path.join(out, "resolved.py")),
+                                         "plain": mod("plain", os.path.join(out, "plain.py"))})
+        finally:
+            check.PYTHON_DIRS = old
+        self.assertEqual(got, [("plain", os.path.join(out, "plain.py"))])
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the image's sitecustomize")
+    def test_the_images_sitecustomize_link(self):
+        m = sys.modules.get("sitecustomize")
+        if m is None or not getattr(m, "__file__", None) or not os.path.islink(m.__file__):
+            self.skipTest("no sitecustomize that is a link here")
+        self.assertNotEqual(os.path.realpath(m.__file__), os.path.abspath(m.__file__))
+        self.assertEqual(check.foreign_modules({"sitecustomize": m}), [])
+
+
+class Harness9(unittest.TestCase):
+    """GX9, B: the harness counts three ways: caught by a test's own assertion; only by an error or a test that
+    vanished; missed."""
+    load = Harness.load
+    run_harness = Harness.run_harness
+    GOOD = Harness.GOOD
+
+    def test_a_vanished_test_is_not_a_catch(self):
+        brk = [("b", "f.txt", "x\n", "y\n")]
+        rc, kept, said = self.run_harness(self.GOOD, (1, "test_x (a.B.test_x) ... ok\nRan 1 test\n\nOK", {"a.B.test_x"},
+                                                      [], [], "Ran 1 test"), brk)
+        self.assertEqual(rc, 1)
+        self.assertEqual(said[-2:], ["%-36s NOT CAUGHT: caught only by an error or a vanished test; vanished, not a catch: B.test_y" % "b",
+                                     "breaks: 0 of 1 caught by a test's own assertion; 1 only by an error or a vanished test; 0 missed"])
+
+    def test_a_missed_break_is_counted(self):
+        brk = [("b", "f.txt", "x\n", "y\n")]
+        rc, kept, said = self.run_harness(self.GOOD, self.GOOD, brk)
+        self.assertEqual(rc, 1)
+        self.assertEqual(said[-2:], ["%-36s NOT CAUGHT" % "b",
+                                     "breaks: 0 of 1 caught by a test's own assertion; 0 only by an error or a vanished test; 1 missed"])
 
 
 if __name__ == "__main__":

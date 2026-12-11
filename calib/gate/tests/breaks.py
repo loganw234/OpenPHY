@@ -166,7 +166,7 @@ BREAKS = [
     # GX7, F4: every number that can decide a verdict comes from authority.json 'numbers'
     ("f4_flow_timeout_typed", C, '        timeout = NUMBERS["flow_process_timeout_s"]', "        timeout = 1200"),
     ("f4_ring_timeout_typed", C, 'timeout=NUMBERS["ring_process_timeout_s"])', "timeout=600)"),
-    ("f4_fastercap_timeout_typed", C, 'timeout=NUMBERS["fastercap_timeout_s"])', "timeout=900)"),
+    ("f4_fastercap_timeout_typed", C, 'timeout=NUMBERS["fastercap_timeout_s"],', "timeout=900,"),
     ("f4_halfwidth_typed", C, 'return {"ground_y": s["ground_y_um"], "halfwidth": NUMBERS["field_solve_halfwidth_um"],',
      'return {"ground_y": s["ground_y_um"], "halfwidth": 30.0,'),
     ("f4_round_halfwidth_typed", C, 'fs_solve({"ground_y": 0.0, "halfwidth": NUMBERS["field_solve_halfwidth_um"],',
@@ -209,7 +209,7 @@ BREAKS = [
     ("a_foreign_modules_blind", C, "        if r in OWN_REAL or any(", "        if True or any("),
     # GX8, B: nothing of the parcel's outlives the gate; the header says only what is true
     ("b_group_not_ended", C, "    left = group_members(pgid)\n    if not left:\n        return 0\n", "    return 0\n"),
-    ("b_flow_in_the_gates_group", C, "stderr=subprocess.STDOUT, start_new_session=True)", "stderr=subprocess.STDOUT)"),
+    ("b_flow_in_the_gates_group", C, "stderr=subprocess.STDOUT, start_new_session=True,", "stderr=subprocess.STDOUT,"),
     ("b_header_says_output_closed", C, "the gate's own process is %s to the parcel's processes", "the gate's output is %s to the parcel's processes"),
     # GX8, C: strict readers and bounds
     ("c_authority_read_plainly", C, '        auth = strict.load_json(os.path.join(HERE, "authority.json"))', '        auth = read_json(os.path.join(HERE, "authority.json"))'),
@@ -233,7 +233,7 @@ BREAKS = [
     ("f_numbers_bool_taken", C, "        ok = not isinstance(v, bool) and isinstance(v, (int, float))", "        ok = isinstance(v, (int, float))"),
     ("g_after_unclaimed_fails", C, '                    say(mark(False), "extract", "%s control%s: %s: the figure',
      '                    say("FAIL", "extract", "%s control%s: %s: the figure'),
-    ("f_numbers_whole_taken", C, "            ok = v == int(v)", "            ok = True"),
+    ("f_numbers_whole_taken", C, "            ok = isinstance(v, int)         # written whole", "            ok = True"),
     ("f_not_offered_unheld", C, ' or not isinstance(data["not_offered"], list):', ":"),
     ("f_whole_bound_400", S, '    if len(text.lstrip("-")) > 308:', '    if len(text.lstrip("-")) > 400:'),
     ("f_plate_tolerance_06", C, "abs(hand - fig) > 0.5 * 10.0 ** -dec * (1 + 1e-9):", "abs(hand - fig) > 0.6 * 10.0 ** -dec * (1 + 1e-9):"),
@@ -242,8 +242,43 @@ BREAKS = [
     ("f_stage_value_error_unnamed", C, "        except ValueError as exc:            # figures() and cap()", "        except ZeroDivisionError as exc:            # figures() and cap()"),
     ("f_stage_oserror_words", C, '"%s: a file could not be read or written: %s: %s"', '"%s: the flow was refused: %s: %s"'),
     ("f_harness_failed_counts_errors", "calib/gate/tests/breaks.py", "FAILED = re.compile(r" + '"^FAIL: ', 'FAILED = re.compile(r"^(?:FAIL|ERROR): '),
-    ("f_harness_only_error_not_said", "calib/gate/tests/breaks.py", 'verdict = "NOT CAUGHT: caught only' + ' by an error"', 'verdict = "NOT CAUGHT"'),
+    ("f_harness_only_error_not_said", "calib/gate/tests/breaks.py", 'verdict = "NOT CAUGHT: caught only' + ' by an error or a vanished test"', 'verdict = "NOT CAUGHT"'),
     ("f_by_kit_shape_unheld", C, "        if not isinstance(by_kit, dict):\n            raise LinesRefused", "        if False:\n            raise LinesRefused"),
+    # GX9, A: what a flow leaves behind (WX8 findings 2 and 3, and its table's rows)
+    ("a9_members_session_dropped", C, "(int(fields[2]) == pgid or int(fields[3]) == pgid)", "(int(fields[2]) == pgid)"),
+    ("a9_members_group_dropped", C, "(int(fields[2]) == pgid or int(fields[3]) == pgid)", "(int(fields[3]) == pgid)"),
+    ("a9_zombies_counted", C, 'if fields[0] != "Z" and (int(fields[2])', "if (int(fields[2])"),
+    ("a9_no_kill_by_pid", C, "        for pid in group_members(pgid):\n            kill_pid(pid)\n", ""),
+    ("a9_still_not_said", C, "    if still:\n        say(", "    if False:\n        say("),
+    ("a9_closing_no_end_groups", C, '    its process holds, checked again (a FAIL by name for any from elsewhere)."""\n    end_groups()\n',
+     '    its process holds, checked again (a FAIL by name for any from elsewhere)."""\n'),
+    ("a9_signals_not_caught", C, "        catch_ending_signals()      # the gate's own", "        pass      # the gate's own"),
+    ("a9_signal_no_end", C, "        sys.stdout.flush()\n        end_groups()\n        sys.stdout.flush()", "        sys.stdout.flush()"),
+    ("a9_signal_exit_zero", C, "        os._exit(128 + signum)", "        os._exit(0)"),
+    ("a9_named_half_dropped", C, " or _within(os.path.normpath(os.path.abspath(str(f))), d)", ""),
+    ("a9_real_half_dropped", C, "any(_within(r, d) or _within(", "any(_within("),
+    # GX9, B: WX8's breaks the suite let through, and the round's own
+    ("f9_slack_negative", C, "0.5 * 10.0 ** -dec * (1 + 1e-9)", "0.5 * 10.0 ** -dec * (1 - 1e-9)"),
+    ("f9_slack_removed", C, "0.5 * 10.0 ** -dec * (1 + 1e-9)", "0.5 * 10.0 ** -dec"),
+    ("f9_slack_widened", C, "0.5 * 10.0 ** -dec * (1 + 1e-9)", "0.5 * 10.0 ** -dec * (1 + 1e-6)"),
+    ("f9_normal_min_inclusive", S, "    if v != 0 and abs(v) < NORMAL_MIN:", "    if v != 0 and abs(v) <= NORMAL_MIN:"),
+    ("f9_near_one_direction", S, "        near.setdefault(y, []).append(x)\n", ""),
+    ("f9_pivot_1e100", S, "PIVOT_RELATIVE = 1e-12", "PIVOT_RELATIVE = 1e-100"),
+    ("f9_pivot_1e3", S, "PIVOT_RELATIVE = 1e-12", "PIVOT_RELATIVE = 1e-3"),
+    ("f9_kind_not_applied", C, "        out[k] = kind(v)", "        out[k] = v"),
+    ("f9_int_key_float_taken", C, "            ok = isinstance(v, int)         # written whole", "            ok = v == int(v)         # written whole"),
+    ("f9_harness_vanished_unflagged", "calib/gate/tests/breaks.py", "            elif err" + " or gone:", "            elif err:"),
+    ("f9_harness_vanished_not_found", "calib/gate/tests/breaks.py", "gone = sorted(seen - set(" + "ran_ids))", "gone = []"),
+    # GX9, C: programs found once, as absolute paths, in places this user cannot write
+    ("c9_found_not_checked", C, "        w = writable_above(found)\n", "        w = None\n"),
+    ("c9_not_stopped", C, "    if placed:\n        for why in placed:", "    if False:\n        for why in placed:"),
+    ("c9_versions_by_name", C, "            cmd = [program_path(tool)] + opts", "            cmd = [tool] + opts"),
+    ("c9_solve_by_name", "calib/gate/fieldsolve.py", '    args = [program, "cross.txt",', '    args = ["FasterCap", "cross.txt",'),
+    ("c9_solve_path_unheld", "calib/gate/fieldsolve.py", "    if not (isinstance(program, str) and os.path.isabs(program)):", "    if False:"),
+    ("c9_resolved_half_dropped", C, "    for start in (os.path.abspath(path), os.path.realpath(path)):", "    for start in (os.path.abspath(path),):"),
+    ("c9_found_half_dropped", C, "    for start in (os.path.abspath(path), os.path.realpath(path)):", "    for start in (os.path.realpath(path),):"),
+    # GX9, D: a signed value below a float's range
+    ("d9_signed_underflow_taken", S, '    if v == 0 and re.search(r"[1-9]", m.group(2)):', "    if False:"),
 ]
 
 TEST = [sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", "calib/gate/tests", "-t", ".", "-v"]
@@ -340,12 +375,12 @@ def main(argv=()):
                 with io.open(path, encoding="utf-8") as f:
                     text = f.read()
                 if text.count(old) != 1:
-                    results[name] = (None, None, text.count(old))
+                    results[name] = (None, None, None, text.count(old))
                     continue
                 try:
                     with io.open(path, "w", encoding="utf-8", newline="\n") as f:
                         f.write(text.replace(old, new))
-                    rc, out, _, failed, errored, ran = run_tests(tree)
+                    rc, out, ran_ids, failed, errored, ran = run_tests(tree)
                 finally:
                     with io.open(path, "w", encoding="utf-8", newline="\n") as f:
                         f.write(text)
@@ -355,36 +390,43 @@ def main(argv=()):
                             dirs.remove("__pycache__")
                 hit = [b for b in failed if b in seen]
                 err = [b for b in errored if b in seen]
-                head = "break: %s\nfile: %s\nreplaced: %r\nwith:     %r\ntests exit %d; %s; caught by (FAIL): %s; errored (not a catch): %s\n\n" % (
-                    name, rel, old, new, rc, ran, "; ".join(hit) or "NOTHING", "; ".join(err) or "none")
-                results[name] = (hit, err, head + out)
+                # GX9, B: a test of the baseline that did not run under the break (vanished) is no catch either
+                gone = sorted(seen - set(ran_ids))
+                head = ("break: %s\nfile: %s\nreplaced: %r\nwith:     %r\ntests exit %d; %s; caught by (FAIL): %s; errored (not a "
+                        "catch): %s; vanished (not a catch): %s\n\n" % (
+                            name, rel, old, new, rc, ran, "; ".join(hit) or "NOTHING", "; ".join(err) or "none",
+                            "; ".join(gone) or "none"))
+                results[name] = (hit, err, gone, head + out)
         threads = [threading.Thread(target=worker, args=(t,)) for t in copies]
         for t in threads:
             t.start()
         for t in threads:
             t.join()
-        caught, only_error = 0, 0
+        caught, only_error, missed = 0, 0, 0
         for name, rel, old, new in breaks:
-            hit, err, text = results[name]
+            hit, err, gone, text = results[name]
             if hit is None:
+                missed += 1
                 say("%-36s NOT CAUGHT: the text to break is in %s %d times" % (name, rel, text))
                 continue
             if keep_files:
                 with io.open(os.path.join(OUT, name + ".txt"), "w", encoding="utf-8", newline="\n") as f:
                     f.write(text)
-            # GX8, F: whether a break was caught by a failure, or only by an error (not a catch), said per break and
-            # counted apart in the last line
+            # three ways (GX8, F; GX9, B): caught by a test's own assertion; only by an error or a test that vanished
+            # (neither is a catch); missed. Said per break and counted apart in the last line
             if hit:
                 caught += 1
                 verdict = "caught by a failure: " + short(hit)
-            elif err:
+            elif err or gone:
                 only_error += 1
-                verdict = "NOT CAUGHT: caught only by an error"
+                verdict = "NOT CAUGHT: caught only by an error or a vanished test"
             else:
+                missed += 1
                 verdict = "NOT CAUGHT"
-            say("%-36s %s%s" % (name, verdict, ("; errored, not a catch: " + short(err)) if err else ""))
-        say("breaks: %d of %d caught by a failure; %d caught only by an error%s" % (
-            caught, len(breaks), only_error, "" if only is None else " (the breaks named with --only; no kept file written)"))
+            say("%-36s %s%s%s" % (name, verdict, ("; errored, not a catch: " + short(err)) if err else "",
+                                  ("; vanished, not a catch: " + short(gone)) if gone else ""))
+        say("breaks: %d of %d caught by a test's own assertion; %d only by an error or a vanished test; %d missed%s" % (
+            caught, len(breaks), only_error, missed, "" if only is None else " (the breaks named with --only; no kept file written)"))
         if keep_files:
             with io.open(os.path.join(OUT, "result.txt"), "w", encoding="utf-8", newline="\n") as f:
                 f.write("\n".join(said) + "\n")

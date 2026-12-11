@@ -28,6 +28,7 @@ import os
 import random
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -265,9 +266,10 @@ def numbers_of(auth):
         v = e["value"]
         ok = not isinstance(v, bool) and isinstance(v, (int, float)) and (isinstance(v, int) or math.isfinite(v))
         if ok and kind is int:
-            ok = v == int(v)
+            ok = isinstance(v, int)         # written whole: 2.0 is refused for a whole-number key (GX9, B)
         if not ok:
-            raise NumbersRefused("authority.json numbers.%s has no 'value' that is a finite %s" % (k, "whole number" if kind is int else "number"))
+            raise NumbersRefused("authority.json numbers.%s has no 'value' that is a finite %s"
+                                 % (k, "whole number written whole (2, not 2.0)" if kind is int else "number"))
         if not lo <= v <= hi:
             raise NumbersRefused("authority.json numbers.%s is %r, outside its range %r to %r (check.py NUMBER_KEYS)" % (k, v, lo, hi))
         out[k] = kind(v)
@@ -572,7 +574,8 @@ def part_inputs(auth):
 
 def fs_solve(stack, conductors, workdir, mesh):
     """One FasterCap solve, with authority.json numbers.fastercap_timeout_s."""
-    return fieldsolve.solve(stack, conductors, workdir, mesh, timeout=NUMBERS["fastercap_timeout_s"])
+    return fieldsolve.solve(stack, conductors, workdir, mesh, timeout=NUMBERS["fastercap_timeout_s"],
+                            program=program_path("FasterCap"))
 
 
 def stack_of(sg):
@@ -770,60 +773,110 @@ GROUPS = []           # (process group id, what) of every process of the parcel'
 END_WAIT_S = 10       # how long the gate waits for a group it ended to be gone (typed here; README, "numbers typed in the code")
 
 
+PROC = "/proc"        # where group_members reads the processes (a test gives a directory of its own)
+
+
 def group_members(pgid):
-    """The pids in process group pgid that are not zombies, from /proc (Linux); elsewhere, [pgid] if the group can be
-    signalled, else []."""
-    if not os.path.isdir("/proc/self"):
+    """The pids, not zombies, whose process group OR session is pgid, from /proc (Linux); elsewhere, [pgid] if the
+    group can be signalled, else []. A flow is started as a session and a group of its own, both with the id pgid: a
+    child that leaves the group by setpgid stays in the session and is found by it (GX9, A.1); one that leaves the
+    session by setsid is in neither and is not found (README, "Only the gate's own process is closed")."""
+    if not os.path.isdir(os.path.join(PROC, "self")):
         try:
             os.killpg(pgid, 0)
             return [pgid]
         except OSError:
             return []
     out = []
-    for d in os.listdir("/proc"):
+    for d in os.listdir(PROC):
         if not d.isdigit():
             continue
         try:
-            with open("/proc/%s/stat" % d, "rb") as f:
+            with open(os.path.join(PROC, d, "stat"), "rb") as f:
                 st = f.read().decode("utf-8", "replace")
             fields = st[st.rindex(")") + 2:].split()          # after the command's name, which may hold spaces
-            if fields[0] != "Z" and int(fields[2]) == pgid:
+            # fields: 0 state, 1 parent, 2 process group, 3 session
+            if fields[0] != "Z" and (int(fields[2]) == pgid or int(fields[3]) == pgid):
                 out.append(int(d))
         except (OSError, ValueError, IndexError):
             continue
     return out
 
 
+def kill_pid(pid):
+    """SIGKILL to one process (a signal to the group does not reach one that left it, GX9, A.1)."""
+    try:
+        os.kill(pid, 9)
+    except OSError:
+        pass
+
+
+def kill_group(pgid):
+    try:
+        os.killpg(pgid, 9)
+    except OSError:
+        pass
+
+
 def end_group(pgid, what):
-    """End what is left of a process group the gate started, and wait (up to END_WAIT_S) for it to be gone. A process
-    left behind is a FAIL line by name (a flow that leaves a process behind has not passed). Returns how many there
-    were. A process that left the group (a session of its own) is not seen here: README, "the output"."""
+    """End what is left of a process group or session the gate started, and wait (up to END_WAIT_S) for it to be
+    gone. A process left behind is a FAIL line by name (a flow that leaves a process behind has not passed). Returns
+    how many there were. Before each signal the processes are found again, by group or session and not a zombie
+    (group_members), and each is signalled by its own pid as well as the group. A process that left the session (a
+    session of its own) is not seen here: README, "Only the gate's own process is closed"."""
     left = group_members(pgid)
     if not left:
         return 0
-    say("FAIL", "flow", "%s left %d process%s running (pid %s); the gate ended %s: a flow that leaves a process "
-        "behind has not passed" % (what, len(left), "" if len(left) == 1 else "es", ", ".join(str(x) for x in left[:10]),
-                                   "it" if len(left) == 1 else "them"))
+    say("FAIL", "flow", "%s left %d process%s running in its group or session (pid %s); the gate ended %s: a flow "
+        "that leaves a process behind has not passed"
+        % (what, len(left), "" if len(left) == 1 else "es", ", ".join(str(x) for x in left[:10]),
+           "it" if len(left) == 1 else "them"))
     t = time.time()
     while True:
-        try:
-            os.killpg(pgid, 9)
-        except OSError:
-            pass
+        kill_group(pgid)
+        for pid in group_members(pgid):
+            kill_pid(pid)
         if not group_members(pgid) or time.time() - t > END_WAIT_S:
             break
         time.sleep(0.05)
     still = group_members(pgid)
     if still:
-        say("FAIL", "flow", "%s: %d process%s of its group still ran %d s after the gate ended them (pid %s)"
+        say("FAIL", "flow", "%s: %d process%s of its group or session still ran %d s after the gate ended them (pid %s)"
             % (what, len(still), "" if len(still) == 1 else "es", END_WAIT_S, ", ".join(str(x) for x in still[:10])))
     return len(left)
 
 
 def end_groups():
-    """Before the gate's last line: every group the gate started, ended again (GX8, B.2)."""
-    for pgid, what in GROUPS:
+    """Before the gate's last line, and on a signal that ends the gate: every group the gate started, ended again
+    (GX8, B.2; GX9, A.2)."""
+    for pgid, what in list(GROUPS):
         end_group(pgid, what)
+
+
+ENDING = (getattr(signal, "SIGTERM", None), getattr(signal, "SIGHUP", None), getattr(signal, "SIGINT", None))
+ENDING = tuple(s for s in ENDING if s is not None)
+
+
+def on_ending_signal(signum, frame):
+    """SIGTERM, SIGHUP or SIGINT to the gate (GX9, A.2): every group it started is ended as closing() ends them, no
+    verdict line is printed, and the gate exits 128 + the signal's number (never 0)."""
+    try:
+        sys.stdout.flush()
+        end_groups()
+        sys.stdout.flush()
+    finally:
+        os._exit(128 + signum)
+
+
+def catch_ending_signals():
+    for s in ENDING:
+        signal.signal(s, on_ending_signal)
+
+
+def unblock_ending_signals():
+    """In a flow's process, before it runs: the signals the gate blocked around its start are its own again."""
+    if hasattr(signal, "pthread_sigmask"):
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, ENDING)
 
 
 def run_part_process(script, args, workdir, out_name, timeout=None):
@@ -841,9 +894,20 @@ def run_part_process(script, args, workdir, out_name, timeout=None):
     with open(log, "wb") as lf:
         # its own process group (a new session whose id is its pid): whatever it starts and leaves running is ended
         # when it returns or meets its limit, and again before the gate's last line (GX8, B.2)
-        p = subprocess.Popen([sys.executable, "-I", "-B", script] + args, cwd=workdir, stdin=subprocess.DEVNULL,
-                             stdout=lf, stderr=subprocess.STDOUT, start_new_session=True)
-        GROUPS.append((p.pid, what))
+        # the ending signals are blocked from before the start until the group is recorded, so a signal cannot land
+        # between them (it is taken, and the group ended, once they are unblocked); the flow unblocks them itself
+        # before it runs (GX9, A.2)
+        masked = hasattr(signal, "pthread_sigmask")
+        if masked:
+            signal.pthread_sigmask(signal.SIG_BLOCK, ENDING)
+        try:
+            p = subprocess.Popen([sys.executable, "-I", "-B", script] + args, cwd=workdir, stdin=subprocess.DEVNULL,
+                                 stdout=lf, stderr=subprocess.STDOUT, start_new_session=True,
+                                 preexec_fn=unblock_ending_signals if masked else None)
+            GROUPS.append((p.pid, what))
+        finally:
+            if masked:
+                signal.pthread_sigmask(signal.SIG_UNBLOCK, ENDING)
         try:
             p.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -1447,6 +1511,8 @@ def part_ring(auth, lines, ring_path, tie=(None, ""), ring=None):
 def main(argv):
     """The gate. An error it does not expect ends on a FAIL line of its own, the error's text cut and escaped,
     and the verdict NOT PASSED, never on Python's traceback, whose last line could be any text."""
+    if SELF_CHECK:
+        catch_ending_signals()      # the gate's own process only (a test that imports check is not ended so)
     try:
         if LOAD_FAILS:
             for why in LOAD_FAILS:
@@ -1471,13 +1537,61 @@ def main(argv):
         return 1
 
 
+PROGRAMS = ("magic", "FasterCap", "ngspice")     # every program the gate itself starts by name (GX9, C)
+PROGRAM_PATHS = {}                               # each, found once on PATH before any flow, as an absolute path
+
+
+def writable_above(path):
+    """The first of path and the directories above it, as found and as resolved, that this user can write (or None)."""
+    for start in (os.path.abspath(path), os.path.realpath(path)):
+        p = start
+        while True:
+            if os.access(p, os.W_OK):
+                return p
+            up = os.path.dirname(p)
+            if up == p:
+                break
+            p = up
+    return None
+
+
+def find_programs(search=None):
+    """Find each of PROGRAMS once on PATH (or search), as an absolute path, before any of the parcel's processes runs
+    (GX9, C: a flow could write a program of that name into a directory on PATH it can make, for the next run). Returns
+    the FAIL texts: a program whose file, or a directory above it as found or as resolved, this user can write. A
+    program not found is no FAIL here (its version line says 'not found', and a part that starts it fails by name)."""
+    PROGRAM_PATHS.clear()
+    fails = []
+    for name in PROGRAMS:
+        found = shutil.which(name, path=search)
+        if found is None:
+            continue
+        found = os.path.abspath(found)
+        w = writable_above(found)
+        if w is not None:
+            fails.append("the program '%s' the gate starts was found at %s, and %s is writable by this user: a process "
+                         "of the parcel's could have put it there, so the gate does not start it and does not go on"
+                         % (name, found, w))
+        PROGRAM_PATHS[name] = found
+    return fails
+
+
+def program_path(name):
+    """The absolute path find_programs found name at; an OSError by name if it was not found."""
+    p = PROGRAM_PATHS.get(name)
+    if p is None:
+        raise OSError("%s was not found on PATH when the gate started" % name)
+    return p
+
+
 def tool_versions():
     """Each tool's version line, as printed at the start (no verdict rests on it), each probe stopped after authority.json
-    numbers.tool_probe_timeout_s."""
+    numbers.tool_probe_timeout_s; each started by the absolute path find_programs found."""
     out = []
-    for tool, cmd, pat in (("magic", ["magic", "--version"], r"\d+\.\d+"), ("FasterCap", ["FasterCap", "-bv"], r"version"),
-                           ("ngspice", ["ngspice", "-v"], r"ngspice-\d+")):
+    for tool, opts, pat in (("magic", ["--version"], r"\d+\.\d+"), ("FasterCap", ["-bv"], r"version"),
+                            ("ngspice", ["-v"], r"ngspice-\d+")):
         try:
+            cmd = [program_path(tool)] + opts
             v = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                timeout=NUMBERS["tool_probe_timeout_s"]).stdout.decode("utf-8", "replace")
             v = [l.strip("* ").strip() for l in v.splitlines() if l.strip("* ").strip()]
@@ -1535,6 +1649,12 @@ def run(argv):
     rel = lambda p: os.path.relpath(p, ROOT).replace(os.sep, "/")
     print(clean("gate X  flow: %s  passed: %s  ring: %s" % (rel(args.flow), rel(args.passed), rel(args.ring))))
     print("        python %s" % sys.version.split()[0])
+    placed = find_programs()            # before any process of the parcel's, and before any program is started
+    if placed:
+        for why in placed:
+            say("FAIL", "gate", why)
+        print("GATE X: NOT PASSED")
+        return 1
     for line in tool_versions():
         print(line)
     try:

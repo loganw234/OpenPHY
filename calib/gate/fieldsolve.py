@@ -70,15 +70,18 @@ def write_input(stack, conductors, path):
     return order
 
 
-def solve(stack, conductors, workdir, mesh, timeout):
+def solve(stack, conductors, workdir, mesh, timeout, program):
     """Run FasterCap in batch mode and return the capacitance matrix per metre. The timeout has no default: the
-    gate gives authority.json numbers.fastercap_timeout_s (GX7, F4)."""
+    gate gives authority.json numbers.fastercap_timeout_s (GX7, F4). Nor has the program: the gate gives the
+    absolute path it found FasterCap at, before any flow ran, in a place this user cannot write (GX9, C)."""
+    if not (isinstance(program, str) and os.path.isabs(program)):
+        raise RuntimeError("FasterCap is started only by an absolute path the gate found (given %r)" % (program,))
     os.makedirs(workdir, exist_ok=True)
     rep = os.path.join(workdir, "report.json")
     if os.path.exists(rep):
         os.remove(rep)          # FasterCap writes a report only to a new file; an old one would be read back
     write_input(stack, conductors, os.path.join(workdir, "cross.txt"))
-    args = ["FasterCap", "cross.txt", "-b", "-m%g" % mesh, "-t1e-6", "--report=report.json"]
+    args = [program, "cross.txt", "-b", "-m%g" % mesh, "-t1e-6", "--report=report.json"]
     # one thread: FasterCap otherwise starts 12 and takes up to eleven cores; the gate-writer's pair at -m 0.001 gave
     # the same matrix to the last digit either way (11.6 s with its threads, 18.8 s with one)
     env = dict(os.environ, OMP_NUM_THREADS="1")
