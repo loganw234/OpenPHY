@@ -310,9 +310,13 @@ mends, each standing alone:
 - **`sim/spice.py`** finds the simulator once, when it is loaded (each gate that simulates loads it before its
   first process of a parcel's), and refuses each run by name (`SpiceError`) when none was found, when its file or a
   directory above it can be written, when a `PATH` entry ahead of the one it was found in is not absolute, does not
-  exist, is not a directory, or can be written or made, when `LD_PRELOAD` is set, or when an `LD_LIBRARY_PATH` entry is not absolute or
-  can be written or made. It starts the simulator by its absolute path, with a `PATH` of the entries that exist and
-  cannot be written or made. It reads the kits' start-up files (`.spiceinit`) when loaded, and writes the deck,
+  exist, is not a directory, or can be written or made, when `LD_PRELOAD` is set, when an `LD_LIBRARY_PATH` entry is
+  empty, not absolute or can be written or made, or when `LD_AUDIT`, `GCONV_PATH` or a variable named `SPICE_...` or
+  `NGSPICE_...` other than `SPICE_USERINIT_DIR` is set (each names something the loader or the simulator reads; the
+  image sets none). It starts the simulator by its absolute path, with a `PATH` of the entries that exist and
+  cannot be written or made, and the rest of the gate's environment as it is (the home, `HOME`, among it). It reads
+  the kits' start-up files (`.spiceinit`) when loaded, and only then (a kit whose file could not be read at load is
+  refused by name at each run), and writes the deck,
   the start-up file and the log as new files, removing whatever was in their place (a link, say). Under the image's
   own `PATH` (not through `env/run`) every simulation is refused, since its first entry can be made.
 
@@ -328,11 +332,12 @@ it (an owner can change the mode). As root everything can be written, so as root
   user. The listing before the start refuses what it put there by then; the listing after the end refuses what it
   left there and a change to the deck or the start-up file; neither sees a file it put there and took away again
   between the two listings, which the simulator may have read. It can also rewrite the copy under `build/sim/`
-  after `run()` returns (no caller in the tree reads files there; `Result.workdir` names it).
+  after `run()` returns (no caller in the tree reads files there; `Result.workdir` names it), or put a link in place
+  of the directory there between its making and the copies into it, which then land where the link points.
 - A gate that loads `sim/spice.py` after a parcel's process has run: the checks above still refuse a simulator or a
   `PATH` the parcel could have made, but a start-up file the parcel changed in the home before the load (one kit's,
-  sky130A's, is `/headless/.spiceinit`, mode 666) would be the one taken. A kit whose start-up file could not be
-  read at load is read at the run.
+  sky130A's, is `/headless/.spiceinit`, mode 666) would be the one taken; one the parcel removed before the load
+  leaves that kit refused at every run of that gate.
 - Programs that gates start themselves by name (`calib/gate/check.py`, `calib/gate/fieldsolve.py`,
   `rtl/gate/check.py` through `shutil.which`): they are the gates' files. Under `env/run` they are found on the
   pinned `PATH`, which no parcel's process can add to; run any other way, they are not covered.
@@ -386,7 +391,10 @@ it (an owner can change the mode). As root everything can be written, so as root
   `ApartInTheImage` (the real simulator, files planted where it used to run). In the image, for the three kits'
   decks and a deck of standard cells each, every name looked for was under the new directory or in a place this
   user can neither write nor make, but for `/tmp` itself and the simulator's own scratch file in it, the home's
-  `.ngspice_history` and `.terminfo` (below), and the process's own `/proc/self/statm`; none was under the tree.
+  `.ngspice_history` and `.terminfo` (below), and the process's own `/proc/self/statm`; for those decks none was
+  under the tree. A deck that includes a file of the tree by its path has that file, and what it names, read where
+  they are: two of the tree's callers do, `calib/gate/tie.py` and `tools/profile/gate/pex.py`, each a file its gate
+  wrote under `build/` just before (a process still alive could change it: first item above).
   Files planted at every place the old way looked, before and after the
   gate's process loads `sim.spice`, and under `/tmp` and the home, did not change the figure. Not covered: a
   process of a parcel's still alive while the simulator runs (first item above); a kit whose relative names go up

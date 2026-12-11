@@ -1,7 +1,8 @@
 """Tests that hold the refusals of sim/spice.py that tests/test_sim.py does not hold: the corner that lacks
 something, the simulator that did not finish, the simulator that failed (each of the four signs of it), and
-the log that has no measurement or two. No simulator and no kit is needed: the one subprocess call and the
-two lookups into the kit's files are replaced by made-up ones, and the deck goes to a scratch directory.
+the log that has no measurement or two. No simulator and no kit is needed: the one subprocess call, the
+two lookups into the kit's files, the simulator found at load and the start-up files read then are replaced by
+made-up ones, and the deck goes to a scratch directory.
 """
 import os
 import subprocess
@@ -28,7 +29,11 @@ class Runner(unittest.TestCase):
                 raise raises
             return subprocess.CompletedProcess(a[0], code, stdout=out)
         paths = {"init": self.init, "cells": "cells.spice"}
-        with mock.patch.object(spice, "ROOT", self.work), \
+        # SP1d (WSP1's finding 9): the simulator as sim/spice.py found it at load, and the start-up files it read
+        # then, are made up too, so that no test here depends on the PATH or the home of the machine it runs on.
+        with mock.patch.object(spice, "simulator", side_effect=lambda environ: ("/made-up/ngspice", dict(environ))), \
+                mock.patch.object(spice, "INITS", {self.init: "* init\n"}), \
+                mock.patch.object(spice, "ROOT", self.work), \
                 mock.patch.object(spice.kits, "model_lines", return_value=[".lib models tt"]), \
                 mock.patch.object(spice.kits, "path_of", side_effect=lambda kit, what: paths[what]), \
                 mock.patch.object(spice.subprocess, "run", side_effect=fake):

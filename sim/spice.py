@@ -26,10 +26,14 @@ gate loads this module before the first process of a parcel's, and a parcel's pr
 - the simulator is started by its absolute path, with a PATH of its own made of the entries of that PATH that are
   absolute, exist, and that the user can neither write nor make (ngspice in the image is a program, not a script,
   but it can start others by name). LD_PRELOAD set, or an entry of LD_LIBRARY_PATH that is not absolute or that
-  the user can write or make, is refused by name, since either would load a library of the parcel's choosing;
+  the user can write or make, is refused by name, since either would load a library of the parcel's choosing; so is
+  LD_AUDIT or GCONV_PATH set, or any variable named SPICE_... or NGSPICE_... but SPICE_USERINIT_DIR (which run sets)
+  set, since each names a file or a directory the loader or the simulator would read (the image sets none of them).
+  The rest of the environment is passed on as it is: the home (HOME) among it (below);
 - the kit's start-up file (.spiceinit) is read once, when this module is loaded: one kit's (sky130A) is
   /headless/.spiceinit, in the home a parcel's process can write. The copy taken at load is the one each run
-  writes beside its deck. A kit whose start-up file could not be read at load is read at the run, as before;
+  writes beside its deck. A kit whose start-up file could not be read at load is refused by name at each run, and
+  its file is not read then;
 - where it runs. The kits' model files name further files by relative names (cap_cmomf.lib,
   ../../../../libs.ref/...), and ngspice-47 looks for each, before the kit's own, in its working directory, in the
   deck's directory and in the start-up file's directory, and up to four levels above them (sky130A). Each run
@@ -46,15 +50,20 @@ gate loads this module before the first process of a parcel's, and a parcel's pr
   build/sim/<name>-<first ten digits of the deck's hash>, which this call empties or makes first (a link or a file
   there, or at build/ or build/sim/, is removed, never followed: kept_in), and Result.workdir names it. The new
   directory is removed then (in a finally, so also on a refusal or an exception); a run killed outright leaves it
-  in the temporary directory, mode 700. Nothing under the tree is read by the simulator while it runs.
+  in the temporary directory, mode 700. No name the kits' files give by a relative name is looked for under the
+  tree (traced for the kits' own decks); a deck that names a file of the tree by its path has it, and what it names
+  in turn, read as they are then (two of the tree's callers'
+  decks include files their gate wrote under build/ just before: calib/gate/tie.py, tools/profile/gate/pex.py).
 "Can write" is the access check or ownership (writer_of). Under env/run the PATH is the pinned one and none of this
 refuses; under the image's own PATH, whose first entry /headless/.local/bin does not exist and can be made, every
 run refuses. What this does NOT cover: a process of the parcel's still alive during the run (running as the same
 user it can list the temporary directory, find the new directory and write into it whatever its mode; the two
 listings catch what it leaves there or changes in the two files, not a file it puts there and takes away again
-between them, and it can rewrite the files under build/sim/ after the copy); a parcel's process that ran before
+between them, and it can rewrite the files under build/sim/ after the copy, or swap the directory there for a link
+between kept_in making it and the copies, which then land where the link points); a parcel's process that ran before
 this module was loaded (what it did to PATH's directories is refused, as above, but a start-up file it changed in
-the home before the load would be the one taken); the files the deck reads (the kit's models, found under PDK_ROOT,
+the home before the load would be the one taken); what the simulator looks for in the home (.ngspice_history,
+.terminfo); the files the deck reads (the kit's models, found under PDK_ROOT,
 which env/inside.py checks against their manifests); a kit whose relative names reach more than 8 levels up (they
 would land in the temporary directory's parent or above), or that names a file by an absolute path a parcel's
 process can write; any machine but the pinned image (README, "What this does not cover").
@@ -159,6 +168,9 @@ def simulator(environ):
                              "parcel's" % (entries[at], why, NAME))
     if environ.get("LD_PRELOAD"):
         raise SpiceError("LD_PRELOAD is set (%s): the simulator would load it" % environ["LD_PRELOAD"])
+    for k in sorted(environ):
+        if environ[k] and (k in ("LD_AUDIT", "GCONV_PATH") or (k.startswith(("SPICE_", "NGSPICE_")) and k != "SPICE_USERINIT_DIR")):
+            raise SpiceError("%s is set (%s): it names what the simulator or its loader would read, so it is refused" % (k, environ[k]))
     for d in environ.get("LD_LIBRARY_PATH", "").split(os.pathsep) if environ.get("LD_LIBRARY_PATH") else []:
         if not d or not os.path.isabs(d):
             raise SpiceError("LD_LIBRARY_PATH entry %r is not absolute" % d)
@@ -203,7 +215,7 @@ class Result(object):
 # one directory DEPTH levels below a new directory that each run makes (tempfile.mkdtemp: a name nobody can work out
 # beforehand, mode 700, outside the tree): a relative name going up DEPTH levels or fewer stays inside it.
 DEPTH = 8                    # the deepest seen is 4 (sky130A); the margin is 4 more
-WRITES = re.compile(r"^\s*(wrdata|write|wrs2p)(?:\s+(\S+))?", re.I | re.M)
+WRITES = re.compile(r"^\s*(wrdata|write|wrs2p)\b(?:[ \t]+(\S+))?", re.I | re.M)
 
 
 def written_by(deck):
@@ -293,11 +305,11 @@ def run(kit, corner, body, name, cells=True, seed=None, need=(), timeout=600):
     tag = hashlib.sha256(deck.encode("utf-8")).hexdigest()[:10]
     keep = os.path.join(ROOT, "build", "sim", "%s-%s" % (re.sub(r"[^A-Za-z0-9_.-]", "_", name), tag))
     init_path = kits.path_of(kit, "init")
-    if init_path in INITS:
-        init = INITS[init_path]                 # as it was when this module was loaded
-    else:
-        with io.open(init_path, encoding="utf-8") as f:
-            init = f.read()
+    if init_path not in INITS:
+        raise SpiceError("%s: the start-up file %s of kit %s was not read when sim/spice.py was loaded, so it is not read "
+                         "now (a process that ran before the load could have removed it to put its own there later)"
+                         % (name, init_path, kit))
+    init = INITS[init_path]                     # as it was when this module was loaded
     program, env = simulator(dict(os.environ, PDK=kit))
     top = tempfile.mkdtemp(prefix="openphy-sim-")
     try:

@@ -78,6 +78,7 @@ class Place(object):
         os.symlink(self.p("rw"), self.p("linkrw"))
         os.symlink(self.p("rwe"), self.p("linke"))
         os.symlink(self.p("ro"), self.p("rwe/linkro"))         # a link in a writable directory to one that is not
+        os.makedirs(self.p(os.path.join("dn", spice.NAME)))    # a directory of the simulator's name (SP1d)
         self.writable = {self.p("rw"), self.p("rwe")}
 
     def p(self, rel):
@@ -146,6 +147,19 @@ class Simulator(unittest.TestCase):
     def test_a_file_named_so_that_cannot_be_run_is_passed_over(self):
         self.assertEqual(self.found("ro2", "ro")[2], 1)
 
+    def test_a_directory_named_so_is_passed_over(self):
+        """SP1d (WSP1's finding 5, G1): find's isfile, member by member beside X_OK above."""
+        self.assertEqual(self.found("dn", "ro")[2], 1)
+        self.assertIsNone(self.found("dn"))
+
+    def test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name(self):
+        """SP1d (WSP1's finding 6): LD_AUDIT, GCONV_PATH, SPICE_... and NGSPICE_... (each set, not empty) are
+        refused; SPICE_USERINIT_DIR, which run() sets itself, and an empty value are not."""
+        for k in ("LD_AUDIT", "GCONV_PATH", "SPICE_LIB_DIR", "SPICE_SCRIPTS", "NGSPICE_INPUT_DIR"):
+            self.refusal("%s is set (/x/y): it names what the simulator or its loader would read, so it is refused" % k, "ro", **{k: "/x/y"})
+            self.allowed("ro", **{k: ""})
+        self.allowed("ro", SPICE_USERINIT_DIR="/x/y", HOME="/x", SPICEX="/x/y")
+
     def test_a_relative_entry_is_not_searched_though_the_simulator_is_there(self):
         relative = os.path.relpath(self.place.p("ro"))
         self.assertIsNone(spice.find(spice.NAME, relative))
@@ -200,6 +214,7 @@ class Simulator(unittest.TestCase):
         self.refusal("LD_LIBRARY_PATH entry %s can be written or made by this user (%s)" % (self.place.p("rwe/new"), self.place.p("rwe")),
                      "ro", LD_LIBRARY_PATH=self.place.path("rwe/new"))
         self.refusal("LD_LIBRARY_PATH entry 'lib' is not absolute", "ro", LD_LIBRARY_PATH="lib")
+        self.refusal("LD_LIBRARY_PATH entry '' is not absolute", "ro", LD_LIBRARY_PATH=self.place.path("ro2") + os.pathsep)   # SP1d, G5
         self.allowed("ro", LD_LIBRARY_PATH=self.place.path("ro2", "absent"))      # absent, and not makeable: base is not writable
 
     def test_the_childs_path_keeps_only_entries_that_exist_and_cannot_be_written(self):
@@ -374,6 +389,15 @@ class Apart(unittest.TestCase):
                 how(os.path.dirname(path))
         return mock.patch.object(spice, "write_new", side_effect=write)
 
+    @staticmethod
+    def socket_at(path):
+        import socket
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            s.bind(path)
+        finally:
+            s.close()
+
     def test_anything_found_in_the_new_directory_before_the_start_is_refused_and_nothing_is_started(self):
         target = self.place.p("file")
 
@@ -386,13 +410,21 @@ class Apart(unittest.TestCase):
                  ("a directory", lambda d: os.mkdir(os.path.join(up(d, 2), "libs.ref")), "6/libs.ref (a directory this call did not make)"),
                  ("a FIFO", lambda d: os.mkfifo(os.path.join(d, "c.spice")), "8/c.spice (a FIFO)"),
                  ("a second link to the deck", lambda d: os.link(os.path.join(d, "deck.spice"), os.path.join(up(d, 1), "d2")), "8/deck.spice (a file with 2 links)"),
-                 ("a directory opened up", lambda d: os.chmod(up(d, 3), 0o755), "1/2/3/4/5 (a directory of mode 755, not 700)")]
+                 ("a directory opened up", lambda d: os.chmod(up(d, 3), 0o755), "1/2/3/4/5 (a directory of mode 755, not 700)"),
+                 ("a socket", lambda d: self.socket_at(os.path.join(d, "s")), "8/s (a socket)")]          # SP1d
         for what, how, words in cases:
             with self.subTest(what):
                 stand = Stand()
                 with self.planting(how):
                     self.refused(stand, ["the simulator was not started", words])
                 self.assertEqual(stand.calls, [])
+        with self.subTest("a device"):                             # SP1d: a user cannot make one, so a FIFO is seen as one
+            stand = Stand()
+            real_fifo = stat.S_ISFIFO
+            with self.planting(lambda d: os.mkfifo(os.path.join(d, "dev"))), \
+                    mock.patch.object(spice.stat, "S_ISFIFO", lambda m: False), mock.patch.object(spice.stat, "S_ISCHR", real_fifo):
+                self.refused(stand, ["the simulator was not started", "8/dev (a device)"])
+            self.assertEqual(stand.calls, [])
         with self.subTest("owned by another user"):                # seen as another user would see them
             stand = Stand()
             me = os.geteuid()
@@ -417,9 +449,50 @@ class Apart(unittest.TestCase):
             with open(os.path.join(cwd, "deck.spice"), "a") as f:
                 f.write("* more\n")
         self.refused(Stand(then=more), ["8/deck.spice (changed since this call wrote it)"])
+        def more_init(cwd):                                   # SP1d (WSP1's finding 5, G2)
+            with open(os.path.join(cwd, ".spiceinit"), "a") as f:
+                f.write("* more\n")
+        self.refused(Stand(then=more_init), ["8/.spiceinit (changed since this call wrote it)"])
         r = self.ran(Stand(then=put("out.txt")), body="* b\n.control\nwrdata out.txt v(a)\n.endc")
         self.assertIn("out.txt", os.listdir(r.workdir))
         self.refused(Stand(then=put("out.txt")), ["8/out.txt (a file this call did not write)"], body="* b\n* wrdata out.txt v(a)")
+        r = self.ran(Stand(then=put("rawspice.raw")), body="* b\n.control\nwrite\n.endc")             # SP1d: write, wrs2p
+        self.assertIn("rawspice.raw", os.listdir(r.workdir))
+        r = self.ran(Stand(then=put("s.s2p")), body="* b\n.control\nwrs2p s.s2p\n.endc")
+        self.assertIn("s.s2p", os.listdir(r.workdir))
+        self.refused(Stand(then=put("rawspice.raw")), ["8/rawspice.raw (a file this call did not write)"], body="* b\n.control\nwriter x\n.endc")
+
+    def test_the_lines_of_a_deck_that_write_a_file_name_it_member_by_member(self):
+        """SP1d (WSP1's findings 5 and 7): written_by, each of its words and their bounds."""
+        cases = [("wrdata out.txt v(a)", {"out.txt"}), ("  WRDATA Out.TXT v(a)", {"Out.TXT"}), ("wrdata", set()),
+                 ("write", {"rawspice.raw"}), ("write r.raw v(a)", {"r.raw"}), ("wrs2p s.s2p", {"s.s2p"}), ("wrs2p", set()),
+                 ("writer x", set()), ("wrdatax y", set()), ("wrs2px y", set()), ("* wrdata c", set()),
+                 ("wrdata ../up", set()), ("wrdata /abs/x", set()), ("wrdata .", set()), ("write\nfoo bar", {"rawspice.raw"})]
+        for deck, want in cases:
+            self.assertEqual(spice.written_by(deck), want, deck)
+
+    def test_a_kit_whose_start_up_file_was_not_read_at_load_is_refused_and_the_file_is_not_read_now(self):
+        """SP1d (WSP1's finding 3): no fallback to the file as it is at the run."""
+        with open(self.place.p("init"), "w") as f:
+            f.write("* " + MARK + "\n")
+        stand = Stand()
+        with mock.patch.object(spice, "INITS", {}):
+            text = self.refused(stand, ["x: the start-up file %s of kit ihp-sg13g2 was not read when sim/spice.py was loaded, "
+                                        "so it is not read now" % self.place.p("init")])
+        self.assertEqual(stand.calls, [])
+        self.assertNotIn(MARK, text)
+
+    def test_a_link_at_build_is_removed_never_followed(self):
+        """SP1d (WSP1's finding 5, G3): build/ itself a link to a directory elsewhere."""
+        elsewhere = self.place.p("elsewhere-build")
+        os.makedirs(elsewhere)
+        if os.path.lexists(os.path.join(self.root, "build")):
+            shutil.rmtree(os.path.join(self.root, "build"))
+        os.symlink(elsewhere, os.path.join(self.root, "build"))
+        r = self.ran(Stand())
+        self.assertFalse(os.path.islink(os.path.join(self.root, "build")))
+        self.assertEqual(os.listdir(elsewhere), [])
+        self.assertEqual(sorted(os.listdir(r.workdir)), [".spiceinit", "deck.spice", "log.txt"])
 
     def test_what_comes_back_under_build_sim_replaces_a_planted_link_and_a_planted_file(self):
         keep = self.ran(Stand()).workdir
