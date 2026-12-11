@@ -831,6 +831,8 @@ From the owner's two method repositories, and from what the surveys and this rev
   their remits on draft 1, 5 of 5 on draft 2 and 5 of 6 on draft 3, where the design reviewer passed over a
   wrong frequency. The fourth checker caught 3 of 3 on draft 4 and 3 of 3 on draft 5, and the fifth 2 of 2 on
   draft 6: 25 of 26 over the plan's review. The keys are in the ledger. That is a rate for that setting, not a constant.
+  *[The lead's note, 2026-12-11: what the lead does with a verifier's findings changed on the owner's word of
+  that day; verifiers themselves go on as this item says. (Section 12: A12.)]*
 - A figure the plan computes has a script in the tree.
 - A trap that has been measured becomes a refusal in the flow, not a rule in a brief. Two rules below stay
   rules, because no tool sits in their path.
@@ -1454,6 +1456,98 @@ README. Which machine's name stays and which is taken out is the lead's decision
 build machine's name stays, as A10's first decision says, and the owner's own computer's name is taken out. The
 test of this section holds the two messages above as it holds A10's three (its checks 11
 and 12) and holds the lead's note at A10's sentence (its check 13); it holds nothing else of this amendment.
+
+**A12. Verifier rounds that devolve.** *Adds nothing to a row. Adds to section 8's item on verifiers.* This
+amendment was written on 2026-12-11 by the lead, and no verifier had read it when it was written.
+
+*The owner's words.* On 2026-12-11 the owner wrote one message on verifier rounds. It is quoted whole, as he
+wrote it, and it is recorded in the lead's ledger at the entry of 07:33:32. It followed the lead's messages on
+gate A's twelfth round, gate X's tenth and the simulator's start-up file; the lead had asked no question:
+
+> *If verifier rounds begin devolving into semantics or niche edge cases it's acceptable to give them a pass
+
+*The lead's reading of it, the lead's and the owner's to overrule.* Verifiers go on as before: told to refute,
+measured by planted errors, their briefs unchanged. What changes is what the lead does with a verifier's
+findings. Each finding is put, in the ledger, into one of two groups.
+- It holds (another round before the seam or the push) if it is: a wrong verdict or a false pass on an input
+  an honest parcel or an ordinary mistake produces; a regression, a crash or a hang on an ordinary path; a
+  sentence untrue about what is checked on an ordinary path; or, for the tools that publish the private
+  history, anything that would let private data out, or let a bundle be pushed that is not the one checked, in
+  a form today's history or a likely one holds.
+- It is passed over (logged as a follow-up for a later round that does not hold the seam) if it is: a new way
+  for a process written to attack a gate to get round a watch its README already calls a tripwire; an input no
+  honest tool makes (a pipe or a link put in the gate's way, a signal sent to the gate, an odd shell spelling,
+  a truth value where a number belongs); wording, line numbers and counts in a report; a missing test case or
+  an uncaught break for a rule the code holds; a stated limit that could be stated more exactly.
+- Each pass given under the owner's word is said so in the ledger and to the owner, with what was passed over.
+- What stays as it was: the planted-error measure of every verifier; the deciding run of the whole seam with
+  its controls; no unverified branch pushed; and the strict line on private data for the history tools, since
+  a push cannot be taken back.
+
+*Passes given under it, and what each leaves untrue or inexact in a file of this repository.* A reader of a
+gate's README should know which of its sentences a verifier has found inexact and nobody has yet mended. Each
+line below is a verifier's finding as the verifier told it; the lead has not redone the verifiers' runs, but
+for the one named in gate X's line.
+
+- Gate A at c01920b (its verifier after the eleventh round). Its README says the tree's top comes last where
+  the three hand scripts look for their modules: a file of a module's name planted at the tree's top is
+  taken first (the hand scripts are run by a person and give no verdict). Not stated: a tool written to
+  attack the gate can make the path of the worker's record a pipe, after which the gate waits without end
+  or reads a record the tool wrote; it can replace a function of Python's inside the worker; it can signal
+  the gate, which then gives no verdict line (never a pass); a truth value or a string where a figure
+  belongs is taken; two honest spellings of a Python command in a tool's shell line are failed, which is a
+  false FAIL.
+- The one command at 4c643c0 (its verifier after the eighth round). The top README says a field of the wrong
+  shape elsewhere in the registry is a FAIL: three fields ("name", "in_image", "entered") have no check of
+  their shape. It says a line of the file .gitignore is read as it stands: a carriage return is read as a line end.
+  It says a bad .gitignore is a FAIL "that says which": changed in the middle of a run it is named as
+  changed or removed, not for what it is. Not stated: a regular file named "build" at the top is listed and
+  never compared; the text of a ".git" that is a file is not compared; code on PYTHONPATH runs before the
+  refusal of a start without -I is printed; the clearing has a narrow window in which a directory swapped
+  for a link is followed.
+- Gate M at 2316f21 (its verifier after the ninth round). Its README says the model's process group is killed
+  on each signal a process can catch: a signal that arrives inside the model's start, when the gate's process
+  has more than one thread, or inside the ending of the groups, leaves the model's processes alive. Not
+  stated: a model that writes to the gate's pipe for answers on purpose can leave gate and model waiting on
+  each other, or stop the gate on an error it did not expect; figures of the targets file within the last bit
+  of the ramp's bound stop check 3b with no verdict; an exit raised with code 0 inside a check ends the gate
+  with exit code 0 and no verdict line.
+- Gate X at 6c8e5a8 (its verifier after the tenth round). The gravest, named plainly: a flow can write a file
+  of a module's name into a directory at the tree's top that the image's own installation puts on every
+  Python's search path, and the next run of the gate in that tree imports it; in the verifier's run a control
+  that must fail ended with exit code 0 and a forged last line. The gate's own code does not hold this. The
+  project's launcher (`env/run`, since the simulator path's mend round) masks the file that names that
+  directory, so in a container it starts the directory is on no search path; the lead ran the verifier's own
+  probe on the merged tree through the launcher and it forged nothing (the lead's ledger, entry of 10:07:43).
+  The gate's README says the gate rests on the launcher for this (its lines 162 to 165); its sentence at lines
+  95 to 96 holds only with that launcher. Not stated: the list of leftover processes is cut at ten; two shell
+  variables (BASH_ENV, ENV); the refusal of output to a file is reached after three probes of versions
+  have started. No test holds that "." is refused as an entry of the search path, nor that the header follows
+  the reaper's state.
+- The simulator path at 99b3106 (its verifier after the mend round). The top README says no Python of another
+  prefix was found under the image's tool directories: the verifier's run found two, in two virtual
+  environments that nothing of the tree starts and that are not on the pinned search path. The docstring of
+  the test at `tests/test_env.py` 773 says "member by member": three of the first process's four refusals (a
+  relative entry, the flags it was started with, a site directory the user can write) are held by no test,
+  nor is the resolved leg of `env/inside.py`'s writer_of. Not stated, or stated less exactly than it could
+  be: the README's account of the eight loader variables is narrower than the image's lists; four exit codes
+  and five writable places are not in it; the pin of the start-up file is read from `env/kits.json` in the
+  tree, which a parcel's process can write (the one command's comparison of the tree after the step is what
+  holds that); a site file pinned as empty is taken as masked whatever it is.
+- The tools that rewrite the history for publication are not files of this repository. Their verifier (after
+  the seventh round) found no private string in the three rewritten branches by a search of its own; what
+  was passed over is in the lead's ledger, entry of 10:15:18.
+- The tests of the one command's refusals (`tests/test_refusals_run.py` and the harness under
+  `tests/fixtures/refusals/`, after their ninth round) were with their verifier when this was written. What
+  it found, and the lead's grouping of it, is in the lead's ledger and not here.
+- The tree that holds this amendment was given to a verifier after this was written. That report too is in
+  the lead's ledger and not here.
+
+*What this amendment does not show.* The grouping is the lead's judgement each time, and no verifier has read
+the groupings. A finding passed over is not mended; the list above is where a reader finds it until it is.
+The lead's ledger is not in this repository. No test of this section holds this amendment's words.
+The other paragraphs of this section say what stood when each was written, the latest on 2026-12-10; the
+rounds of the gates and of their verifiers since then are in the lead's ledger.
 
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the

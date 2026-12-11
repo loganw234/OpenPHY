@@ -9,7 +9,7 @@ in their PDK information to generate a compatible design".
 
 The plan of record is [PLAN.md](PLAN.md). Read it first; nothing here outranks it.
 
-## State, 2026-12-10
+## State, 2026-12-11
 
 **No circuit of the PHY exists yet.** No parcel's work is in the tree: the one command reports each registered
 gate as not run because its parcel's work does not exist, and the four cell parcels (`cells/`) are only reserved
@@ -26,6 +26,8 @@ What exists:
   interface, the shape of a process profile and its loader).
 - **The pinned environment**, `env/`: a tool image named by digest, the three open kits in it (IHP SG13G2,
   sky130A, gf180mcuD) with a hash of each kit file this project reads, and `env/run`.
+- **The simulator path**, `sim/`: the one SPICE runner, what each kit's models need to be read, the ideal
+  eight-phase clock source, and a smoke test (Layout, below).
 - **The one command**, `gates/run`, and its registry, `gates/parcels.json` (below).
 - **The gates that will judge the first parcels**, each written before the work it judges:
   - *M*, `model/gate/`: drives the parcel's time-step model of the receiver's clock-recovery loop with a
@@ -354,7 +356,7 @@ two different sets of files give the same hash input. `--hash` walks the tree fo
 does: on a tree a run refuses (a link or a FIFO under a gate, a directory that cannot be listed) it fails by name and
 prints no hash. No step of a run has a time limit: a gate, a test or a control that never ends holds the run (the
 lead's own tests, `tests/test_run.py` and `tests/test_env.py`, end any child they start that has not ended in 300 s
-and fail by name). Where process groups hold (Linux, Python 3.11 or later), a
+and fail by name). Where process groups hold (Linux, Python 3.11 or newer), a
 process a gate or a control leaves behind, outside its process group, that holds the gate's output open does not:
 10 s after the gate's process has returned that gate's step is a failure by name, with no verdict; elsewhere the
 gate's output is read to its end with no limit, so such a process holds the run. The gate's own
@@ -439,7 +441,7 @@ file under the tree, or under `/tmp` inside the container); a process with the r
 `CAP_SYS_PTRACE`, which Docker does not give by default); and a command that is not the one command (`env/run --
 sh -c '...'`, a run of the tests), whose own processes (the shell, the test runner) hold its output and are open
 to their children unless they close themselves. When a gate's or a control's process returns, every process left in
-its process group is ended (Linux, Python 3.11 or later); one that left the group (`setsid`) is not, and can go on
+its process group is ended (Linux, Python 3.11 or newer); one that left the group (`setsid`) is not, and can go on
 while later gates run, as can one started by the lead's tests. Inside a container, everything left is ended when
 the container's first process ends.
 
