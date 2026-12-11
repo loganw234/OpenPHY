@@ -290,11 +290,9 @@ OTHER = [
     ("F5 the control meant to lose its kept run while it runs does not", "tests/test_refusals_run.py",
      '"import os, sys\\nos.remove(%r)\\nprint(', '"import os, sys\\nos.path.exists(%r)\\nprint(',
      [R + "test_a_control_with_no_kept_run_is_not_also_compared_with_one"]),
-    ("F8 the pycache with no source is planted under the gate again", "tests/test_refusals_run.py",
-     '        self.c.write("model/no_source/__pycache__/s.cpython-312.pyc", "x")\n',
-     '        self.c.write("model/no_source/__pycache__/s.cpython-312.pyc", "x")\n'
-     '        self.c.write("model/gate/stubs/__pycache__/s.pyo", "x")\n',
-     [R + "test_a_pycache_beside_a_source_and_one_beside_none_are_gone_after_a_run_by_either_clearing_neither_held_alone"]),
+    # (TR7) F8, "the pycache with no source is planted under the gate again", is taken out: since the test takes
+    # the hashes before it plants (hashes_fixed, the sixth round's --hash clearing first), a compiled file under the
+    # gate is cleared before the gate is hashed again and changes nothing, so the break broke nothing (run F: MISSED)
     ("F9 the pycache beside its source is not planted", "tests/test_refusals_run.py",
      '        self.c.write("model/__pycache__/loop.cpython-312.pyc", "x")\n', '',
      [R + "test_a_pycache_beside_a_source_and_one_beside_none_are_gone_after_a_run_by_either_clearing_neither_held_alone"]),
