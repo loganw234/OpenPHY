@@ -3498,7 +3498,12 @@ class Round10(unittest.TestCase):
         for how, flags in (("python3 -I -B", ["-I", "-B"]), ("as gates/run starts it", ["-I", "-B", "-X", "pycache_prefix=" + os.path.join(_TMP, "pyc")]),
                            ("python3 -B, without -I", ["-B"])):
             with self.subTest(started=how):
-                r = subprocess.run([sys.executable] + flags + [script] + args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+                # env/run gives every process in the image PYTHONSAFEPATH=1, and with it a Python started without -I
+                # does not put the script's directory first. This test's third start is the one where Python does
+                # (a shell with no such setting), so the setting is taken out of the child's environment; -I does
+                # not read it, so the two starts with -I are what they were
+                env = dict((k, v) for k, v in os.environ.items() if k != "PYTHONSAFEPATH")
+                r = subprocess.run([sys.executable] + flags + [script] + args, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
                 out = r.stdout.decode("utf-8", "replace")
                 loaded = sorted(os.listdir(marks))
                 if "-I" in flags:

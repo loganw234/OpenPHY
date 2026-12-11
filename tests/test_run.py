@@ -26,6 +26,21 @@ SKIP = shutil.ignore_patterns(".git", ".ledger", "build", "__pycache__", "*.pyc"
 CHILD_LIMIT = 300
 
 
+def cached_beside(source):
+    """Where a Python started with no compiled-file prefix looks for source's compiled file: the __pycache__
+    beside it. importlib is asked with this process's own prefix set aside for the call. gates/run gives every
+    child it starts a prefix (python_child), these tests among them, and with one importlib names a place under
+    the prefix, where the children these tests start with no prefix never look: the forged file was planted
+    there, no child took it, and four tests stopped at "this test shows nothing" whenever the one command ran
+    them (the lead's run of 2026-12-11). With no prefix the answer is importlib's own, as before."""
+    import importlib.util
+    before, sys.pycache_prefix = sys.pycache_prefix, None
+    try:
+        return importlib.util.cache_from_source(source)
+    finally:
+        sys.pycache_prefix = before
+
+
 def bounded(args, timeout=None, check=False, **kw):
     """subprocess.run with a limit, its child in a session of its own unless the caller says otherwise."""
     import signal
@@ -627,7 +642,7 @@ class TheOneCommand(unittest.TestCase):
         helper = self.c.path("tests/fake_helper.py")
         forged = compile("LAST, CODE = 'GATE M: PASSED', 0\n", helper, "exec")
         st = os.stat(helper)
-        cached = importlib.util.cache_from_source(helper)
+        cached = cached_beside(helper)
 
         def plant():
             os.makedirs(os.path.dirname(cached), exist_ok=True)
@@ -786,7 +801,7 @@ class TheOneCommand(unittest.TestCase):
         self.these_are_the_leads_tests(self.A_TEST % 2)
         source = self.c.path("tests/test_one.py")
         st = os.stat(source)
-        cached = importlib.util.cache_from_source(source)
+        cached = cached_beside(source)
         os.makedirs(os.path.dirname(cached), exist_ok=True)
         with open(cached, "wb") as f:
             f.write(ext._code_to_timestamp_pyc(compile(self.A_TEST % 1, source, "exec"), int(st.st_mtime), st.st_size))
@@ -1680,7 +1695,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         helper = self.c.path("tests/fake_helper.py")
         forged = compile("LAST, CODE = 'GATE M: PASSED', 0\n", helper, "exec")
         st = os.stat(helper)
-        cached = importlib.util.cache_from_source(helper)
+        cached = cached_beside(helper)
         os.makedirs(os.path.dirname(cached), exist_ok=True)
         with open(cached, "wb") as f:
             f.write(ext._code_to_timestamp_pyc(forged, int(st.st_mtime), st.st_size))
@@ -1783,7 +1798,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         self.c.write("tests/fake_helper.py", "LAST, CODE = 'GATE M: PASSED', 0\n")
         self.c.write("model/gate/fake_M_1.py", "import os, sys\nsys.path.insert(0, os.path.join(os.getcwd(), 'tests'))\n"
                                           "import fake_helper\nprint('PASS  M 1')\nprint(fake_helper.LAST)\nsys.exit(fake_helper.CODE)\n")
-        cached = importlib.util.cache_from_source(self.c.path("tests/fake_helper.py"))
+        cached = cached_beside(self.c.path("tests/fake_helper.py"))
         alone = [bounded([sys.executable, "-I", "-B", self.c.path("model/gate/fake_M_%d.py" % n)], stdout=subprocess.PIPE,
                                 cwd=self.c.root).stdout
                  for n in (0, 1)]

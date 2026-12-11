@@ -1573,6 +1573,23 @@ for the one named in gate X's line.
   history tools, the item on what the entry applied, the sentence before the owner's message, and this item
   and the paragraph below. The mended text was given to that verifier again after this was written. Both
   reports are in the lead's ledger and not here.
+- After that second reading the lead ran the whole one command on this tree, without the controls, for an
+  early look, and it failed: five tests of two files, and nothing those tests test. Four tests of
+  `tests/test_run.py` forge a compiled file and ask Python, in their own process, where it goes. Since its
+  fourth round the one command starts its tests with a place of their own for compiled files, so started by
+  the one command the four put the forged file where no process they start looks, and stop, saying they
+  show nothing. Started by unittest with no such place they pass, which is how the lead's own run of all
+  its tests had been started that morning; that run was not the one command. One test of
+  `rtl/gate/tests/test_gate.py`, of gate D's tenth round, starts the gate without -I and expects Python to
+  put the gate's directory first on its path; since a later round of the simulator path `env/run` sets
+  PYTHONSAFEPATH for every process in the image, and with it Python does not. The two rounds were verified
+  each on its own branch, without the other's change. The lead mended the tests and not what they test: the
+  four take the place beside the source whatever their own process was given, the one test's starts are
+  made without that setting, and gate D's hash in `gates/parcels.json` is the mended directory's. What that
+  shows of the work before it: the lead's own ledger records no run of the whole one command, its own tests
+  included, that passed on any tree after that fourth round, and the seam was merged without one. When this
+  was written no verifier had read the mends and no whole run had been made on the mended tree; what
+  followed is in the lead's ledger.
 
 *What this amendment does not show.* The grouping is the lead's judgement each time, and no verifier has read
 the groupings. A finding passed over is not mended. The list above is the lead's selection and is not the
