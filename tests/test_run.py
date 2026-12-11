@@ -843,6 +843,36 @@ class TheOneCommand(unittest.TestCase):
         self.assertIn("ok    gate M's own tests (model/gate/tests) pass: 1 tests", out)
         self.assertEqual(code, 3, out)
 
+    def test_a_file_a_gates_own_tests_write_is_named_after_those_tests(self):
+        """OC6, I (WOC6's finding 6, W7): the tree's bytes are compared after a gate's own tests, and a file they
+        add is named after them, not only at a later step."""
+        self.only_m_has_tests("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n"
+                              "        with open('spec/zz_written.txt', 'w') as f:\n            f.write('x\\n')\n")
+        code, out = self.c.run("--gate-tests")
+        self.assertIn("ok    gate M's own tests (model/gate/tests) pass: 1 tests", out)
+        self.assertIn("FAIL  after gate M's own tests (model/gate/tests): spec/zz_written.txt was added; outside build/", out)
+        self.assertEqual(code, 1, out)
+
+    def test_a_listing_that_fails_after_the_first_clearing_is_a_fail_line_not_a_traceback(self):
+        """OC7 (TR7's first claim): the tree's list, taken in main after the first clearing, can fail by name (here a
+        .gitignore rule of a shape the walk does not read); the run ends in a FAIL line naming it, exit 1."""
+        self.c.write(".gitignore", self.c.read(".gitignore") + "!keep.log\n")
+        code, out = self.c.run()
+        self.assertIn("FAIL  the tree's list: .gitignore has the rule '!keep.log', which is not one this command reads", out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(code, 1, out)
+
+    def test_a_file_the_start_checks_children_write_is_named_after_them(self):
+        """OC7 (TR7's second claim): the frame's and the budget's children run from the tree after its bytes are
+        taken; a file one of them adds is named after the start's checks, before any test or gate runs."""
+        self.c.write("spec/budget.py", self.c.read("spec/budget.py") + "\nwith open(__import__('os').path.join("
+                     "__import__('os').path.dirname(__import__('os').path.abspath(__file__)), 'zz_by_budget.txt'), 'w') as _f:\n"
+                     "    _f.write('x\\n')\n")
+        code, out = self.c.run()
+        self.assertIn("FAIL  after the start's checks (the frame's and the budget's children): spec/zz_by_budget.txt was "
+                      "added; outside build/", out)
+        self.assertEqual(code, 1, out)
+
     def test_a_gates_own_test_that_fails_is_a_failure_by_name(self):
         self.only_m_has_tests(self.A_TEST % 2)
         self.traceback_allowed = self.c.run("--gate-tests")[1]     # the failing test's own report is printed
@@ -2047,23 +2077,33 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             except OSError:
                 pass
 
-    def test_a_git_directory_below_the_top_is_walked_and_cleared_like_any_other(self):
-        """WOC4's finding 10: only the tree's own top-level .git is passed over. A compiled file or an extension
-        module under a .git deeper down is refused; a __pycache__ there is cleared."""
+    def test_a_git_below_the_top_is_a_failure_by_name_and_the_top_one_is_passed_over(self):
+        """WOC4's finding 10 and OC7, A (WOC6's finding 5): only the tree's own top-level .git is passed over. A .git
+        deeper down, a directory or a worktree's file, is named by R1 before anything runs; what Python would load
+        in place of a source under it is named too."""
         for rel, words in (("calib/gate/.git/zz.pyc", "calib/gate/.git/zz.pyc (a compiled file outside a __pycache__"),
                            ("tests/.git/zz.cpython-312-x86_64-linux-gnu.so", "tests/.git/zz.cpython-312-x86_64-linux-gnu.so "
-                                                                              "(an extension module")):
+                                                                              "(an extension module"),
+                           ("tests/.git/__pycache__/zz.cpython-312.pyc", None),
+                           ("sim/.git/zz.py", None),
+                           ("sim/.git", None)):                                  # a worktree's .git is a file
+            gitdir = rel if rel.endswith("/.git") else rel.split("/.git/")[0] + "/.git"
             self.c.write(rel, "x\n")
             code, out = self.c.run()
-            self.assertIn("FAIL  before anything was run: Python would load these in place of a source", out)
-            self.assertIn(words, out)
+            self.assertIn("FAIL  before anything was run: under the tree there are regular files and directories and "
+                          "nothing else", out)
+            self.assertIn("%s (a .git below the tree's top; only the tree's own .git, at its top, is passed over" % gitdir, out)
+            if words is not None:
+                self.assertIn("Python would load these in place of a source", out)
+                self.assertIn(words, out)
             self.assertEqual(code, 1, out)
-            shutil.rmtree(self.c.path(rel.rsplit("/", 1)[0]))
-        self.c.write("tests/.git/__pycache__/zz.cpython-312.pyc", "x\n")
-        self.c.write(".git/zz.pyc", "x\n")                       # the tree's own top-level .git: passed over
+            if os.path.isdir(self.c.path(gitdir)):
+                shutil.rmtree(self.c.path(gitdir))
+            else:
+                os.remove(self.c.path(gitdir))
+        self.c.write(".git/zz.pyc", "x\n")                       # the other side: the tree's own top-level .git
         code, out = self.c.run()
         self.assertNotIn("FAIL", out)
-        self.assertFalse(os.path.exists(self.c.path("tests/.git/__pycache__")))
         self.assertTrue(os.path.exists(self.c.path(".git/zz.pyc")))
         self.assertEqual(code, 3, out)
 
@@ -2102,7 +2142,9 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             self.assertNotEqual(hashes["M"], registered["M"], rel)
             self.assertEqual(hashes["A"], registered["A"], rel)
             os.remove(self.c.path(rel))
+        shutil.rmtree(self.c.path("model/gate/.git"))        # OC7, A: R1 refuses a .git below the top, empty or not
         code, out = self.c.run("--hash")
+        self.assertEqual(code, 0, out)
         self.assertEqual(dict(l.split() for l in out.splitlines() if len(l.split()) == 2)["M"], registered["M"])
 
     # --- OC4 D1: the judge reads no compiled file
@@ -3238,9 +3280,13 @@ class ThePieces(unittest.TestCase):
         readable again it does not."""
         r = self.run_
         walks = (("model/gate/zz_hid", "the gates' hash", lambda: r.gate_hash("model/gate")),
+                 ("model/gate/.git/zz_hid", "the gates' hash", lambda: r.gate_hash("model/gate")),
                  ("zz_hid", "the tree's list", r.walked_files),
                  ("tests/zz_hid", "the tree's list", r.walked_files),
-                 ("third_party/zz_hid", "the fetched files", lambda: r.files_on_disk("third_party/")))
+                 ("sim/.git/zz_hid", "the tree's list", r.walked_files),
+                 ("third_party/zz_hid", "the fetched files", lambda: r.files_on_disk("third_party/")),
+                 ("third_party/.git/zz_hid", "the fetched files", lambda: r.files_on_disk("third_party/")))
+        made = lambda rel: rel.split("/.git/")[0] + "/.git" if "/.git/" in rel else rel     # what the case made, to take away
         for mode in (0o311, 0o000):
             for rel, what, call in walks:
                 self.unlistable(rel, mode)
@@ -3249,17 +3295,146 @@ class ThePieces(unittest.TestCase):
                 self.assertIn("%s is a directory under the tree that cannot be listed" % rel, str(caught.exception))
                 os.chmod(self.c.path(rel), 0o755)
                 call()                                  # the other side
-                shutil.rmtree(self.c.path(rel))
-            for rel in ("zz_hid", "model/gate/zz_hid", "tests/zz_hid", "third_party/zz_hid"):     # R1's own walk
+                shutil.rmtree(self.c.path(made(rel)))
+            for rel in ("zz_hid", "model/gate/zz_hid", "tests/zz_hid", "third_party/zz_hid", "sim/.git/zz_hid"):   # R1's own walk
                 self.unlistable(rel, mode)
                 with self.assertRaises(r.Named, msg=(rel, oct(mode), "R1")) as caught:
                     r.clear_bytecode()
                 self.assertIn("%s (a directory that cannot be listed (Permission denied))" % rel, str(caught.exception))
                 os.chmod(self.c.path(rel), 0o755)
-                r.clear_bytecode()                      # the other side
-                shutil.rmtree(self.c.path(rel))
+                if "/.git/" in rel:                     # the other side: listed now, and the .git itself still named
+                    with self.assertRaises(r.Named) as caught:
+                        r.clear_bytecode()
+                    self.assertNotIn("cannot be listed", str(caught.exception))
+                    self.assertIn("%s (a .git below the tree's top" % made(rel), str(caught.exception))
+                else:
+                    r.clear_bytecode()                  # the other side
+                shutil.rmtree(self.c.path(made(rel)))
 
-    @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() != 0 and sys.platform.startswith("linux"), "Linux, not root")
+    def test_every_listing_is_the_walk_and_hides_only_what_the_top_gitignore_says(self):
+        """OC7, A and C (WOC6's findings 5 and 9): the tree is listed by one walk, git never asked, whether or not a
+        .git is at the top and outside the image too. A .git below the top, a .ledger below the top, a build/ below
+        the top and a file a .gitignore below the top or .git/info/exclude names are listed, compared, hashed with
+        their gate and seen by the fetched files' walk; what the top .gitignore's rules leave out is not listed; a
+        rule of a shape the walk does not read is a failure by name."""
+        r = self.run_
+        asked = []
+
+        def no_git(args, **kw):              # a program asked is recorded, and answers that it lists nothing
+            asked.append(list(args))
+            return b""
+        real = r.subprocess.check_output
+        r.subprocess.check_output = no_git
+        self.addCleanup(setattr, r.subprocess, "check_output", real)
+        r.IN_IMAGE = False
+        listed = ("sim/.git/zz.py", "zz_unowned/.ledger/zz.py", "sim/build/zz.txt", "sim/zz_hidden.py", "sim/.gitignore",
+                  "sim/.git")
+        hidden = (".git/zz_top.py", ".git/info/exclude", ".ledger/zz.py", "build/zz.txt", "tests/zz.raw", "sim/zz.log",
+                  "sim/__pycache__/zz.py", "zz_unowned/__pycache__/zz.cpython-312.pyc", "sim/zz.pyc")
+        for rel in listed[:-1] + hidden:
+            self.c.write(rel, "x\n")
+        self.c.write("sim/.gitignore", "zz_hidden.py\n*.py\n")
+        self.c.write(".git/info/exclude", "sim/zz_hidden.py\nzz_unowned/\n")
+        got = r.tree_files()
+        for rel in listed[:-1]:
+            self.assertIn(rel, got, rel)
+        for rel in hidden:
+            self.assertNotIn(rel, got, rel)
+        self.assertEqual(got, r.walked_files())
+        self.assertEqual(asked, [])
+        shutil.rmtree(self.c.path("sim/.git"))
+        self.c.write("sim/.git", "gitdir: /elsewhere\n")         # a worktree's .git below the top: a file, listed
+        self.assertIn("sim/.git", r.tree_files())
+        os.remove(self.c.path("sim/.git"))
+        # the comparison sees what a step writes under a .git or a .ledger below the top
+        r.note_the_tree()
+        self.c.write("sim/.git/zz_two.py", "x\r\n")
+        self.c.write("zz_unowned/.ledger/zz.py", "y\n")
+        del r.FAILS[:]
+        r.tree_unchanged("after a step")
+        said = "\n".join(r.FAILS)
+        self.assertIn("after a step: sim/.git/zz_two.py was added", said)
+        self.assertIn("after a step: zz_unowned/.ledger/zz.py was changed", said)
+        # a gate's hash and the fetched files' walk take in a .git below the top
+        before = r.gate_hash("model/gate")
+        self.c.write("model/gate/.git/zz.py", "x\n")
+        self.assertNotEqual(r.gate_hash("model/gate"), before)
+        self.c.write("third_party/.git/zz.py", "x\n")
+        self.assertIn("third_party/.git/zz.py", r.files_on_disk("third_party/"))
+        with self.assertRaises(r.Named) as caught:
+            r.clear_bytecode()
+        for gitdir in ("sim/.git", "model/gate/.git", "third_party/.git"):
+            self.assertIn("%s (a .git below the tree's top" % gitdir, str(caught.exception))
+        # the top .gitignore: each shape it reads, and a rule of any other shape named
+        top = self.c.read(".gitignore")
+        for rule in ("!keep.log", "/zz_file", "zz_file", "a/b/", "*.py[co]", "zz*/", "**/zz/", "./", "../", "zz\\x/"):
+            self.c.write(".gitignore", top + rule + "\n")
+            with self.assertRaises(r.Named, msg=rule) as caught:
+                r.walked_files()
+            self.assertIn(".gitignore has the rule '%s', which is not one this command reads" % rule, str(caught.exception))
+        self.c.write(".gitignore", top + "\n# a comment\n   \nzz_dir/\n/zz_top/\n*.zz\n")         # the other side
+        self.c.write("zz_dir/a.txt", "x\n")
+        self.c.write("sim/zz_dir/a.txt", "x\n")
+        self.c.write("zz_top/a.txt", "x\n")
+        self.c.write("sim/zz_top/a.txt", "x\n")
+        self.c.write("sim/a.zz", "x\n")
+        got = r.walked_files()
+        self.assertEqual([rel for rel in ("zz_dir/a.txt", "sim/zz_dir/a.txt", "zz_top/a.txt", "sim/zz_top/a.txt", "sim/a.zz")
+                          if rel in got], ["sim/zz_dir/a.txt", "sim/zz_top/a.txt"])
+
+    def test_a_registry_string_no_file_can_have_is_a_fault_by_name_never_a_crash(self):
+        """OC7, B (WOC6's finding 7): a NUL, a name too long and a lone surrogate, in each field that holds a path
+        (the gate, a command's script, a command's argument that names a file, a kept run), are each one fault by
+        name from registry_faults; and a whole run given one ends in a FAIL line, not a traceback."""
+        r = self.run_
+        reg = self.c.json("gates/parcels.json")
+        self.assertEqual(r.registry_faults(reg), [])                # the other side
+        for part, why in (("\0", "it holds a NUL, which no file's name can"),
+                          ("a" * 5000, "it cannot be looked at (File name too long)"),
+                          ("\ud800", "it holds a character that no file's name here can (a lone surrogate)")):
+            for field in ("gate", "script", "argument", "kept"):
+                bad = json.loads(json.dumps(reg))
+                p = bad["registered"][0]
+                if field == "gate":
+                    p["gate"] = "model/gate/zz" + part + "/"
+                elif field == "script":
+                    p["command"] = ["model/gate/zz" + part + ".py"]
+                elif field == "argument":
+                    p["command"] = ["model/gate/check.py", "--setting=model/gate/zz" + part + ".json"]
+                else:
+                    p["controls"][0]["kept"] = "model/gate/zz" + part + ".txt"
+                try:
+                    said = r.registry_faults(bad)
+                except Exception as exc:            # a crash is this test's failure, not an error of it
+                    self.fail("registry_faults raised %s: %s (%s, %r)" % (type(exc).__name__, str(exc)[:200], field, part[:3]))
+                self.assertEqual(len(said), 1, (field, repr(part[:3]), [s[:300] for s in said]))
+                self.assertIn(why, said[0], field)
+                self.assertTrue(said[0].startswith("registry: parcel M"), said[0][:200])
+        reg["registered"][0]["controls"][0]["kept"] = "model/gate/zz\0.txt"
+        self.c.put_json("gates/parcels.json", reg)
+        code, out = self.c.run()
+        self.assertIn("FAIL  before anything was run: registry: parcel M, control 'failing stub: doubled latency': its "
+                      "kept run (model/gate/zz\\x00.txt) is not a regular file under the gate's directory: it holds a NUL", out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(code, 1, out)
+
+    def test_the_end_checks_the_fetched_files_again_by_itself(self):
+        """OC6, I (WOC6's finding 6, W2): with no taking of the tree's bytes to compare (so the comparison cannot
+        see it), a fetched file changed is still named at the end by the fetched files' own check."""
+        r = self.run_
+        r.check_registry = lambda files, rates: None                # what this test is not about
+        reg = self.c.json("gates/parcels.json")
+        d = reg["as_fetched_directories"][0]
+        rel = self.c.json(d + "MANIFEST.json")["sources"][0]["files"][0]["path"]
+        del r.TREE_BYTES[:]
+        del r.FAILS[:]
+        r.checked_again(None)
+        self.assertEqual(r.FAILS, [])                               # the other side
+        with open(self.c.path(rel), "ab") as f:
+            f.write(b"x")
+        r.checked_again(None)
+        self.assertIn("at the end of the run: as fetched: %s is not the file that was fetched" % rel, "\n".join(r.FAILS))
+
     def within(self, seconds, fn, *args):
         """fn(*args) in a thread: (True, its result or the exception it raised), or (False, None) if it had not
         returned after seconds (it waits; the thread is left, a daemon)."""
@@ -3276,7 +3451,8 @@ class ThePieces(unittest.TestCase):
         t.join(seconds)
         return (not t.is_alive()), (got[0] if got else None)
 
-    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFOs and sockets (the image has them)")
+    @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() != 0 and sys.platform.startswith("linux"), "Linux, not root")
+    @unittest.skipUnless(hasattr(os, "mkfifo") and hasattr(os, "O_NOFOLLOW"), "FIFOs, sockets and O_NOFOLLOW (the image has them)")
     def test_no_file_but_a_regular_one_is_ever_opened(self):
         """OC6b, A: each place that reads a file of the tree, given a FIFO, a socket, a link to a FIFO and a link to
         a regular file, returns at once with a failure by name and opens nothing; and a FIFO that takes a regular
@@ -3334,6 +3510,18 @@ class ThePieces(unittest.TestCase):
             os.lstat = real_lstat
         self.assertTrue(returned, "it waited on a FIFO that took a regular file's place")
         self.assertIn("tests/zz_swapped is a FIFO, not a regular file, so it is not read", str(got))
+        # OC7, D (WOC6's W5): where only the open's own refusal to follow a link can refuse: lstat says regular,
+        # and the name is a link to a regular file, which an open that follows links would read
+        os.symlink(regular, self.c.path("tests/zz_linked"))
+        os.lstat = lambda p, *a, **k: looks_regular if str(p).endswith("zz_linked") else real_lstat(p, *a, **k)
+        try:
+            returned, got = self.within(10, r.read_bytes, self.c.path("tests/zz_linked"))
+        finally:
+            os.lstat = real_lstat
+            os.remove(self.c.path("tests/zz_linked"))
+        self.assertTrue(returned)
+        self.assertIsInstance(got, r.Named, "it read %r through a link" % (got,))
+        self.assertIn("tests/zz_linked is a symbolic link, not a regular file, so it is not read", str(got))
         self.assertEqual(r.read_bytes(regular), b"{}\n")                                # the other side
 
     def test_a_child_of_a_test_that_does_not_end_is_ended_and_the_test_fails_by_name(self):
@@ -3349,6 +3537,7 @@ class ThePieces(unittest.TestCase):
         done = bounded([sys.executable, "-I", "-B", "-c", "print('quick')"], stdout=subprocess.PIPE)   # the other side
         self.assertEqual((done.returncode, done.stdout.strip()), (0, b"quick"))
 
+    @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() != 0, "a file cannot be closed to its owner who is root")
     def test_r1_names_a_file_it_cannot_read_and_a_name_that_is_not_utf8(self):
         """OC6, H: what else a walk could pass over in silence: a file whose mode forbids reading, and a name that
         does not decode. Each is named by R1, and the gate's hash fails by name on the first."""
@@ -3382,41 +3571,6 @@ class ThePieces(unittest.TestCase):
         self.c.write_bytes("zz_three/b", b"Y")
         self.assertEqual(r.gate_hash("zz_two"), r.gate_hash("zz_three"))         # the other side
 
-    def test_git_is_asked_only_outside_the_image_of_the_git_there_at_the_start(self):
-        """OC6, N: git is not run inside the image, nor where there was no .git when the run began, nor on a .git
-        that is not that one; where it is run, core.fsmonitor is off."""
-        r = self.run_
-        asked = []
-
-        def fake_git(args, **kw):
-            asked.append(list(args))
-            raise r.subprocess.CalledProcessError(1, args)
-
-        real = r.subprocess.check_output
-        r.subprocess.check_output = fake_git
-        try:
-            r.IN_IMAGE = False
-            r.note_the_git()                        # no .git in the copy
-            r.tree_files()
-            self.assertEqual(asked, [])
-            os.makedirs(self.c.path(".git"))
-            r.note_the_git()
-            r.tree_files()
-            self.assertEqual(asked[0][:3], ["git", "-c", "core.fsmonitor=false"], asked)
-            del asked[:]
-            r.IN_IMAGE = True
-            r.tree_files()
-            self.assertEqual(asked, [])
-            r.IN_IMAGE = False
-            os.rename(self.c.path(".git"), self.c.path("zz_old_git"))    # kept, so the new one cannot have its inode
-            os.makedirs(self.c.path(".git"))
-            with self.assertRaises(r.Named) as caught:
-                r.tree_files()
-            self.assertIn("the tree's .git is not the one that was there when the run began", str(caught.exception))
-            self.assertEqual(asked, [])
-        finally:
-            r.subprocess.check_output = real
-
     def test_a_gate_not_written_plainly_is_a_failure_before_anything_runs(self):
         """OC6, J (WOC5's F4): every way a gate's path can be other than a directory written plainly from the
         root with a '/' at its end, each a fault naming the gate; written plainly, none."""
@@ -3449,6 +3603,11 @@ class ThePieces(unittest.TestCase):
             self.assertEqual(r.last_line_shown("GATE M: NOT PASSED%sGATE M: PASSED\n" % sep),
                              "GATE M: NOT PASSED%sGATE M: PASSED" % sep, repr(sep))
         self.assertEqual(r.last_line_shown("a\nGATE M: PASSED \t\r\n\n  \n"), "GATE M: PASSED")     # the other side
+        # OC7, D (WOC6's W3): at the end of a verdict, a character other than a space, a tab and a carriage return
+        # is kept, so the line is no verdict
+        for end in ("\x0c", "\xa0", "\x0b", "\x85", " ", "　", "\x1c"):
+            self.assertEqual(r.last_line_shown("a\nGATE M: PASSED%s\n" % end), "GATE M: PASSED" + end, repr(end))
+            self.assertEqual(r.last_line_shown("a\n%sGATE M: PASSED\n" % end), end + "GATE M: PASSED", repr(end))
         reg = self.c.json("gates/parcels.json")
         p = reg["registered"][0]
         p["controls"] = [{"name": "one", "command": ["model/gate/check.py"], "must": "pass", "kept": "model/gate/zz_kept.txt"}]

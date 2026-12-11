@@ -37,8 +37,8 @@ Every failure is printed by name; the exit code is 0 only if nothing failed.
                FAIL). The gate of
                each parcel whose work exists still runs alone, after them.
 
-It needs Python 3 with numpy. It uses git to list the tree when the tree is a
-git checkout, and walks the directories with .gitignore's rules when it is not.
+It needs Python 3 with numpy. It lists the tree by walking it with the top
+.gitignore's rules, in a git checkout or not; it never runs git.
 Gates that need a simulator run inside the pinned image, through env/run.
 """
 import errno
@@ -172,18 +172,32 @@ def guard(what, fn, *args):
     return None
 
 
+IGNORE_DIRECTORY = re.compile(r"\A/?([^/*?\[\]!\\]+)/\Z")        # 'name/' or '/name/'
+IGNORE_ENDING = re.compile(r"\A\*(\.[^/*?\[\]!\\]+)\Z")          # '*.ending'
+
+
 def ignore_rules():
-    dirs_any, dirs_top, suffixes = {".git", "__pycache__"}, set(), set()
+    """OC7, A and C: what the tree's listing leaves out, read from the top .gitignore and from nothing else (not a
+    .gitignore below the top, not .git/info/exclude, not a user's core.excludesFile): a directory a rule names
+    ('name/' or '/name/') is left out at the tree's top only, so never more than the rule's own pattern says; a
+    file whose name ends as a '*.ending' rule says is left out anywhere; a __pycache__ is left out anywhere (R1
+    removes every one before each step). A rule of any other shape (a '!', a path, a pattern) is a failure by name,
+    never passed over: the listing is these rules and only these."""
+    dirs_any, dirs_top, suffixes = {"__pycache__"}, set(), set()
     path = os.path.join(ROOT, ".gitignore")
     if os.path.lexists(path):
         for line in read_text(path).split("\n"):
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
-            if line.endswith("/"):
-                (dirs_top if line.startswith("/") else dirs_any).add(line.strip("/"))
-            elif line.startswith("*."):
-                suffixes.add(line[1:])
+            directory, ending = IGNORE_DIRECTORY.match(line), IGNORE_ENDING.match(line)
+            if directory and directory.group(1) not in (".", ".."):
+                dirs_top.add(directory.group(1))
+            elif ending:
+                suffixes.add(ending.group(1))
+            else:
+                raise Named(".gitignore has the rule '%s', which is not one this command reads ('name/', '/name/' or "
+                            "'*.ending'), so the tree is not listed" % line)
     return dirs_any, dirs_top, tuple(suffixes)
 
 
@@ -259,53 +273,25 @@ def read_text(path, newline=None):
 
 
 def tree_files():
-    """Files git tracks or would track. Outside a repository: a walk that applies .gitignore's own rules. It is
-    called after the first clearing and leans on R1 (clear_bytecode): there is no link under the tree, so neither
-    git nor the walk meets one. OC6, N: git is asked only outside the image, only of the .git that was at the top
-    when the run began (the same file or directory, by device and inode; another is a failure by name), and with
-    core.fsmonitor off (the setting by which git's configuration names a program to run when it lists files);
-    inside the image, and where no .git was there at the start, the tree is listed by the walk."""
-    git = os.path.join(ROOT, ".git")
-    if IN_IMAGE or GIT_AT_START[0] is None:
-        return walked_files()
-    try:
-        st = os.lstat(git)
-        now = (st.st_dev, st.st_ino)
-    except OSError:
-        now = None
-    if now != GIT_AT_START[0]:
-        raise Named("the tree's .git is not the one that was there when the run began, so git is not asked to list the tree")
-    try:
-        out = subprocess.check_output(["git", "-c", "core.fsmonitor=false", "-C", ROOT, "ls-files", "-co", "--exclude-standard"],
-                                      stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        top = subprocess.check_output(["git", "-c", "core.fsmonitor=false", "-C", ROOT, "rev-parse", "--show-toplevel"],
-                                      stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if os.path.normcase(os.path.realpath(top.decode("utf-8").strip())) != os.path.normcase(os.path.realpath(ROOT)):
-            raise OSError("the tree is inside another repository")
-        return sorted(p for p in out.decode("utf-8").splitlines() if p and os.path.isfile(os.path.join(ROOT, p)))
-    except (OSError, subprocess.CalledProcessError):
-        return walked_files()
-
-
-GIT_AT_START = [None]       # (device, inode) of the .git at the tree's top when the run began, or None
-
-
-def note_the_git():
-    try:
-        st = os.lstat(os.path.join(ROOT, ".git"))
-        GIT_AT_START[0] = (st.st_dev, st.st_ino)
-    except OSError:
-        GIT_AT_START[0] = None
+    """The tree's files, listed by one walk wherever the command runs (OC7, C): in the image and outside it alike,
+    and whether or not the tree is a git repository. git is never asked: its listing also obeys a .gitignore below
+    the top, .git/info/exclude and a user's core.excludesFile, by which a process could hide a file it adds. It is
+    called after the first clearing and leans on R1 (clear_bytecode): there is no link under the tree."""
+    return walked_files()
 
 
 def walked_files():
-    """The tree's files by a walk that applies .gitignore's own rules, some of them (README)."""
+    """The tree's files by a walk that passes over the tree's own .git at its top (a directory, or a worktree's
+    file) and what ignore_rules leaves out, and nothing else: a .git below the top is listed like any directory
+    (and R1 refuses it by name)."""
     dirs_any, dirs_top, suffixes = ignore_rules()
     found = []
     for base, dirs, files in walk(ROOT):
         at_top = os.path.normcase(base) == os.path.normcase(ROOT)
-        dirs[:] = [d for d in dirs if d not in dirs_any and not (at_top and d in dirs_top)]
+        dirs[:] = [d for d in dirs if d not in dirs_any and not (at_top and (d in dirs_top or d == ".git"))]
         for name in files:
+            if at_top and name == ".git":
+                continue
             if not (suffixes and name.endswith(suffixes)):
                 found.append(os.path.relpath(os.path.join(base, name), ROOT).replace(os.sep, "/"))
     return sorted(found)
@@ -593,11 +579,20 @@ def path_in_tree(rel, directory_too=False):
         return "it is absolute; a path in the registry is written from the tree's root"
     if any(part in ("..", ".", "") for part in rel.split("/")):
         return "it has a '..', '.' or empty part; a path in the registry is written plainly from the tree's root"
+    # OC7, B: whatever string the registry gives, an answer and never a crash
+    if "\0" in rel:
+        return "it holds a NUL, which no file's name can"
     full = os.path.join(ROOT, *rel.split("/"))
+    try:
+        os.fsencode(full)
+    except UnicodeEncodeError:
+        return "it holds a character that no file's name here can (a lone surrogate)"
     try:
         mode = os.lstat(full).st_mode
     except (FileNotFoundError, NotADirectoryError):
         return "it does not exist"
+    except (OSError, ValueError) as exc:
+        return "it cannot be looked at (%s)" % (getattr(exc, "strerror", None) or exc)
     if not (stat.S_ISREG(mode) or (directory_too and stat.S_ISDIR(mode))):
         return "it is not a regular file" + (" or a directory" if directory_too else "")
     return None
@@ -1172,7 +1167,7 @@ def under_component(base, dirs):
 def clear_bytecode():
     """R1, then the clearing. Under the tree there are regular files (each with one link) and directories, and
     nothing else: the whole tree is walked, the as-fetched directories too, passing over the tree's own top-level
-    .git and nothing else of that name (a .git deeper down is walked like any other directory), and a symbolic link
+    .git and nothing else of that name (a .git deeper down is named, OC7, A, and walked like any other directory), and a symbolic link
     of any kind, a regular file with more than one link, a FIFO, a socket or a device is named. Then every compiled
     Python file in the tree outside the as-fetched directories is removed, and what Python would load in place of a
     source (in_place_of_source) is named. If anything was named, once the walk is done the clearing fails, naming
@@ -1190,7 +1185,8 @@ def clear_bytecode():
             shapes.append((exc.filename, "a directory that cannot be listed (%s)" % (exc.strerror or exc)))
 
     for base, dirs, names in os.walk(ROOT, onerror=unlisted):
-        if os.path.normcase(base) == os.path.normcase(ROOT):
+        at_top = os.path.normcase(base) == os.path.normcase(ROOT)
+        if at_top:
             for top in [d for d in dirs if d == ".git"]:
                 dirs.remove(top)
             names = [n for n in names if n != ".git"]          # a worktree's .git is a file: passed over all the same
@@ -1200,6 +1196,8 @@ def clear_bytecode():
                 why = not_plain(full)
             except FileNotFoundError:          # gone since the walk listed it (another clearing took it)
                 continue
+            if why is None and name == ".git" and not at_top:
+                why = "a .git below the tree's top; only the tree's own .git, at its top, is passed over, and nothing in this tree has another"
             if why is None and not names_in_utf8(name):
                 why = "a name that is not UTF-8"
             if why is None and name in names and not os.access(full, os.R_OK):
@@ -1751,7 +1749,6 @@ def main(argv):
         print("gates/run refused: %s; nothing was run" % shown(str(exc)))
         return 2
     keep_out()
-    note_the_git()          # before anything runs: the .git a run may ask git about (tree_files)
     try:
         selected = selected_ids(selection)
     except Refused as exc:
@@ -1805,7 +1802,11 @@ def main(argv):
         print("")
         print("%d FAILED" % len(FAILS))
         return 1
-    files = tree_files()          # listed after the clearing, which removes files a listing before it would hold
+    files = guard("the tree's list", tree_files)      # after the clearing, which removes files a listing before it would hold
+    if files is None:
+        print("")
+        print("%d FAILED" % len(FAILS))
+        return 1
     guard("line endings", check_line_endings, files, fetched)
     guard("the tree's files", note_the_tree)      # OC6, I: compared after every step that runs a gate or tests
     guard("as fetched", check_as_fetched, reg0.get("as_fetched_directories", []), reg0.get("as_fetched_manifest_sha256", {}))
@@ -1814,6 +1815,9 @@ def main(argv):
     guard("standings", check_standings)
     guard("the interface", check_interface)
     reg = guard("registry", check_registry, files, rates)
+    # OC7 (TR7's second claim): the frame's child (check_rates) and the budget's (check_targets) run from the tree
+    # after the bytes were taken; what they change is named here, after them, not after the next step
+    tree_unchanged("after the start's checks (the frame's and the budget's children)")
     if "--no-tests" not in argv:
         run_tests()
     if reg is not None and ("--no-tests" not in argv or "--gate-tests" in argv):
