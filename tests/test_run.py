@@ -3384,10 +3384,12 @@ class ThePieces(unittest.TestCase):
         r.IN_IMAGE = False
         listed = ("sim/.git/zz.py", "zz_unowned/.ledger/zz.py", "sim/build/zz.txt", "sim/zz_hidden.py", "sim/.gitignore",
                   "sim/catalog", "zz_draw", "tests/zzpyc",      # OC8, B.1: an ending's letters with no dot before them
+                  "zz_unowned/zz/__pycache__",                  # OC8, B.4: a file of a directory rule's name
                   "sim/.git")
         hidden = (".git/zz_top.py", ".git/info/exclude", ".ledger/zz.py", "build/zz.txt", "tests/zz.raw", "sim/zz.log",
                   "sim/__pycache__/zz.py", "zz_unowned/__pycache__/zz.cpython-312.pyc", "sim/zz.pyc",
-                  "zz_top.log", "__pycache__/zz.py")             # OC8, B.3: an ending and a __pycache__ at the top
+                  "zz_top.log", "__pycache__/zz.py",             # OC8, B.3: an ending and a __pycache__ at the top
+                  "zz_top.pyc", "zz_top.raw")                   # OC8, B.4: every ending at the top
         for rel in listed[:-1] + hidden:
             self.c.write(rel, "x\n")
         self.c.write("sim/.gitignore", "zz_hidden.py\n*.py\n")
@@ -3442,15 +3444,18 @@ class ThePieces(unittest.TestCase):
             with self.assertRaises(r.Named, msg=repr(rule)) as caught:
                 r.walked_files()
             self.assertIn(".gitignore has the rule '%s', which is not one this command reads" % rule, str(caught.exception))
-        self.c.write(".gitignore", top + "\n# a comment\n#x\nzz_dir/\n/zz_top/\n*.zz\n")         # the other side
+        self.c.write(".gitignore", top + "\n# a comment\n#x\nzz_dir/\n/zz_top/\n*.zz\nzz_rule/\n")         # the other side
         self.c.write("zz_dir/a.txt", "x\n")
         self.c.write("sim/zz_dir/a.txt", "x\n")
         self.c.write("zz_top/a.txt", "x\n")
         self.c.write("sim/zz_top/a.txt", "x\n")
         self.c.write("sim/a.zz", "x\n")
+        self.c.write("zz_rule", "x\n")                  # OC8, B.4: a file at the top of a directory rule's name
+        self.c.write("sim/zz_d.zz/a.txt", "x\n")        # OC8, B.4: a directory of an ending's name
         got = r.walked_files()
-        self.assertEqual([rel for rel in ("zz_dir/a.txt", "sim/zz_dir/a.txt", "zz_top/a.txt", "sim/zz_top/a.txt", "sim/a.zz")
-                          if rel in got], ["sim/zz_dir/a.txt", "sim/zz_top/a.txt"])
+        self.assertEqual([rel for rel in ("zz_dir/a.txt", "sim/zz_dir/a.txt", "zz_top/a.txt", "sim/zz_top/a.txt", "sim/a.zz",
+                                          "zz_rule", "sim/zz_d.zz/a.txt") if rel in got],
+                         ["sim/zz_dir/a.txt", "sim/zz_top/a.txt", "zz_rule", "sim/zz_d.zz/a.txt"])
 
     @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() != 0 and hasattr(os, "mkfifo"), "not root; FIFOs")
     def test_every_way_the_gitignore_cannot_be_read_is_named_wherever_the_tree_is_listed(self):
