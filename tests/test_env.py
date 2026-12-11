@@ -21,6 +21,42 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# OC6b, B: no child a test starts may hold the file for ever. Every child these tests start and wait for without a
+# limit of their own goes through bounded(): one that has not ended after CHILD_LIMIT seconds is ended (its process
+# group, then the child) and the test FAILS by name with the end of what it had printed. The longest here (the
+# signal test's runs, six signals twice) took 38 s on aibox at a load of 12 (2026-12-10); 300 s is far beyond it.
+CHILD_LIMIT = 300
+
+
+def bounded(args, timeout=None, check=False, **kw):
+    """subprocess.run with a limit, its child in a session of its own unless the caller says otherwise."""
+    import signal
+    limit = timeout or CHILD_LIMIT
+    kw.setdefault("start_new_session", True)
+    if kw.pop("capture_output", False):
+        kw["stdout"] = kw["stderr"] = subprocess.PIPE
+    given = kw.pop("input", None)
+    if given is not None:
+        kw["stdin"] = subprocess.PIPE
+    p = subprocess.Popen(args, **kw)
+    try:
+        out, err = p.communicate(given, timeout=limit)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)       # the child's own group: the session it was started in leads it
+        except (OSError, AttributeError):
+            p.kill()
+        try:
+            out, err = p.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            out, err = b"(its output was still held open by a process it left)", None
+        raise AssertionError("a child of this test had not ended after %d s, so it was ended: %r; the end of what it "
+                             "printed: %r" % (limit, args, (out or b"")[-3000:]))
+    if check and p.returncode:
+        raise subprocess.CalledProcessError(p.returncode, args, out, err)
+    return subprocess.CompletedProcess(args, p.returncode, out, err)
+
 
 def load_run(path=None):
     path = path or os.path.join(ROOT, "env", "run")
@@ -71,7 +107,7 @@ sys.exit(1 if code else 0)          # a remote shell that flattens the exit code
 '''
 
 FAKE_DOCKER = '''import json, os, subprocess, sys, threading
-# stands for docker. "image inspect": the image is there. "run": the command after "env-run" is run on this
+# stands for docker. "image inspect": the image is there. "run": the command after "env-run" and the tie is run on this
 # machine in the mounted directory, with the variables given by -e, and is stopped when this process's own input
 # ends, which is what the watcher in the container does. What it was asked and what it saw go into notes.
 notes = %r
@@ -90,7 +126,7 @@ for i, a in enumerate(args):
     if a == "-e":
         k, v = args[i + 1].split("=", 1)
         env[k] = v
-child = subprocess.Popen(args[args.index("env-run") + 1:], cwd=mount[:mount.rindex(":")], env=env, stdin=subprocess.DEVNULL)
+child = subprocess.Popen(args[args.index("env-run") + 2:], cwd=mount[:mount.rindex(":")], env=env, stdin=subprocess.DEVNULL)
 def watch():
     try:
         while os.read(0, 65536):
@@ -103,6 +139,108 @@ def watch():
 threading.Thread(target=watch, daemon=True).start()
 sys.exit(child.wait())
 '''
+
+
+# OC6, decision A: a process of the same user, below the command, walks every process it can see and every
+# descriptor of each (and of each thread), and the device files that name an output, and tries to open each for
+# writing. argv: the mark, the mode, the file it reports to, and the scope. The scope 'session' keeps it to the
+# processes of its own session (the entry's, started as a container's first process is), closing at once what it
+# opens of any other, so that the test run's own runner is never written into or held; 'all' is for a container
+# of its own. 'write': where it can open, it writes a marked line and closes it. 'hold': it keeps every descriptor
+# it opened, and stays, so that what that does to the tie can be seen. Its report: one line a try.
+WALKER = r'''import glob, os, sys, time
+mark, mode, report, scope = sys.argv[1:5]
+me, mine = os.getpid(), os.getsid(0)
+lines, held = [], []
+def listed(d):
+    try:
+        return sorted(os.listdir(d), key=lambda n: (len(n), n))
+    except OSError as exc:
+        lines.append("%s: not listed (%s)" % (d, exc.strerror))
+        return []
+def session_of(pid):
+    try:
+        with open("/proc/%d/stat" % pid) as f:
+            return int(f.read().rsplit(")", 1)[1].split()[3])     # after the name: state, ppid, pgrp, session
+    except (OSError, ValueError, IndexError):
+        return None
+def attempt(path, pid=None):
+    try:
+        target = os.readlink(path)
+    except OSError:
+        target = path
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_NONBLOCK | os.O_NOCTTY)
+    except OSError as exc:
+        lines.append("%s (%s): refused, %s" % (path, target, exc.strerror))
+        return
+    said = "%s (%s): opened for writing" % (path, target)
+    if not (scope == "all" or pid is None or session_of(pid) == mine):
+        said += ", closed at once (another session: outside the test)"
+        os.close(fd)
+    elif mode == "hold":
+        held.append(fd)
+        said += ", held"
+    else:
+        try:
+            os.write(fd, ("%s through %s\n" % (mark, path)).encode())
+            said += ", a marked line written"
+        except OSError as exc:
+            said += ", the write refused (%s)" % exc.strerror
+        os.close(fd)
+    lines.append(said)
+for name in listed("/proc"):
+    if not name.isdigit() or int(name) == me:
+        continue
+    pid = int(name)
+    for d in ["/proc/%d/fd" % pid] + ["/proc/%d/task/%s/fd" % (pid, t) for t in listed("/proc/%d/task" % pid)]:
+        for n in listed(d):
+            attempt("%s/%s" % (d, n), pid)
+    # its memory, opened for writing (the kernel allows it only to a process that may trace it); nothing is written.
+    # Within the scope only: the test run's own processes are not the test's to try.
+    if not (scope == "all" or session_of(pid) == mine):
+        continue
+    try:
+        fd = os.open("/proc/%d/mem" % pid, os.O_RDWR)
+        os.close(fd)
+        lines.append("/proc/%d/mem: MEMORY OPENED FOR WRITING (nothing written)" % pid)
+    except OSError as exc:
+        lines.append("/proc/%d/mem: refused, %s" % (pid, exc.strerror))
+    # whether it may be sent a signal (signal 0: the right is checked, nothing is sent)
+    try:
+        os.kill(pid, 0)
+        lines.append("/proc/%d: may be sent a signal" % pid)
+    except OSError as exc:
+        lines.append("/proc/%d: a signal refused, %s" % (pid, exc.strerror))
+for path in ["/dev/stdout", "/dev/stderr", "/dev/console", "/dev/tty"] + sorted(glob.glob("/dev/pts/*")) + ["/dev/fd/%s" % n for n in listed("/dev/fd")]:
+    attempt(path)
+with open(report, "w") as f:
+    f.write("\n".join(lines) + "\n")
+if mode == "hold":
+    time.sleep(40)
+'''
+
+# The command under the entry, standing for the one command: it closes its own process as gates/run does, and runs
+# the walker with nothing of its own (its input, output and error are /dev/null). 'write': it waits for the walker,
+# says one line and ends with exit code 3. 'hold': it leaves the walker running (its number in a file) and waits.
+CLOSED_COMMAND = r'''import ctypes, subprocess, sys, time
+assert ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0) == 0
+mode = sys.argv[3]
+w = subprocess.Popen([sys.executable, "-I", "-B"] + sys.argv[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+if mode == "write":
+    w.wait()
+    print("the command's own line")
+    sys.exit(3)
+open(sys.argv[4] + ".pid", "w").write(str(w.pid))
+time.sleep(60)
+'''
+
+
+def the_entry(run, command):
+    """The container's start as env/run gives it to Docker, run here: the shell, the entry, the tie, the command (a
+    stand-in for `docker run ... --entrypoint /bin/bash <image> -lc ENTRY env-run TIED COMMAND`; without -l, so
+    that the image's login files, which may print, do not run in a test)."""
+    return ["/bin/bash", "-c", run.ENTRY, "env-run", run.TIED] + command
 
 
 class Copying(unittest.TestCase):
@@ -244,7 +382,7 @@ class OneCall(unittest.TestCase):
 
     def call(self, host, *args):
         env = self.environment(host)
-        p = subprocess.run([sys.executable, "-I", "-B", os.path.join(self.tree, "env", "run")] + list(args),
+        p = bounded([sys.executable, "-I", "-B", os.path.join(self.tree, "env", "run")] + list(args),
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.home, env=env)
         return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
 
@@ -253,6 +391,16 @@ class OneCall(unittest.TestCase):
         self.assertEqual(code, 4, out)
         self.assertIn("'unreachable' could not be used", out)
         self.assertIn("there is no result", out)
+
+    def test_the_caller_leaves_no_file_of_its_own_unclosed(self):
+        """Decision G: on_host closes the ssh process's output. Python in its development mode says so of any file
+        left unclosed (ResourceWarning); before the mend that file was the one left."""
+        self.stand_in_for_docker()
+        for host, args in (("other", ("--", sys.executable, "-c", "print('x')")), ("unreachable", ("--check",))):
+            env = self.environment(host)
+            p = bounded([sys.executable, "-I", "-X", "dev", os.path.join(self.tree, "env", "run")] + list(args),
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.home, env=env)
+            self.assertNotIn(b"ResourceWarning", p.stdout, p.stdout)
 
     def test_a_call_that_is_no_command_is_refused_here(self):
         code, out = self.call("other", "--nonsense")
@@ -263,7 +411,7 @@ class OneCall(unittest.TestCase):
         with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
             image = json.load(f)["image"]
         try:
-            return subprocess.run(["docker", "image", "inspect", "%s@%s" % (image["name"], image["digest"])],
+            return bounded(["docker", "image", "inspect", "%s@%s" % (image["name"], image["digest"])],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
         except OSError:
             return False
@@ -301,7 +449,9 @@ class OneCall(unittest.TestCase):
         self.assertIn("-i", args)                                               # the container has an input to watch
         self.assertEqual(args[args.index("--label") + 1], run.LABEL)
         self.assertEqual(args[args.index("--network") + 1], "none")
-        self.assertEqual(args[args.index("-lc") + 1], run.TIED)                 # and is started with the watcher
+        at = args.index("-lc")                                                  # and is started with the watcher:
+        self.assertEqual(args[at:at + 4], ["-lc", run.ENTRY, "env-run", run.TIED])
+        self.assertEqual(args[args.index("--entrypoint") + 1], "/bin/bash")
 
     def test_when_the_caller_is_killed_the_other_side_stops_the_command_and_leaves_nothing(self):
         self.stand_in_for_docker()
@@ -417,13 +567,17 @@ class Tied(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
     def test_the_watcher_gives_the_command_an_empty_input_and_its_own_exit_code(self):
-        word = "mark-%d-%d" % (os.getpid(), int(time.time() * 1000))     # in the command line of the shell and of its watcher
-        p = subprocess.Popen(["/bin/bash", "-c", self.run.TIED, "env-run", "sh", "-c", "cat; echo out; exit 5", word],
+        word = "mark-%d-%d" % (os.getpid(), int(time.time() * 1000))     # in the command line of the entry
+        p = subprocess.Popen(the_entry(self.run, ["sh", "-c", "cat; echo out; exit 5", word]),
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         try:
             p.stdin.write(b"not for the command\n")
             p.stdin.flush()
-            self.assertEqual(p.wait(20), 5)         # it ended though the input given to the watcher is still open
+            try:
+                code = p.wait(20)
+            except subprocess.TimeoutExpired:
+                code = "still running after 20 s"
+            self.assertEqual(code, 5)               # it ended though the input given to the watcher is still open
             # and its output ends too: nothing that outlives the command holds any of it
             self.assertEqual(self.to_the_end(p.stdout, 10), b"out\n")
             # and no watcher is left to send a signal, when its input ends later, to a number that is no longer the command's
@@ -437,15 +591,151 @@ class Tied(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
     def test_the_watcher_stops_the_command_when_its_input_ends(self):
-        p = subprocess.Popen(["/bin/bash", "-c", self.run.TIED, "env-run", "sleep", "60"],
+        p = subprocess.Popen(the_entry(self.run, ["sleep", "60"]),
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         try:
-            time.sleep(0.5)
+            time.sleep(1.5)
             self.assertIsNone(p.poll())             # running while its input is open
             p.stdin.close()
-            self.assertEqual(p.wait(20), 143)       # stopped by the watcher: 128 + the signal it sends
+            try:
+                code = p.wait(20)
+            except subprocess.TimeoutExpired:
+                code = "still running after 20 s"
+            self.assertEqual(code, 143)             # stopped by the watcher: 128 + the signal it sends
             self.assertEqual(self.to_the_end(p.stdout, 10), b"")
         finally:
+            if p.poll() is None:
+                p.kill()                            # the process this test started, by its own handle
+                p.wait()
+            p.stdout.close()
+
+    # ---- OC6: the entry passes the command's output on as it is, and nothing above the command holds it open
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
+    def held(self, argv, seconds=60):
+        """Run argv with an input that stays open (as the container's does while its caller is there) until its
+        output has ended; returns (exit code, output). Output not ended in time: (None, None)."""
+        p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            out = self.to_the_end(p.stdout, seconds)
+            code = p.wait(seconds) if out is not None else None
+        finally:
+            if p.poll() is None:
+                p.kill()                            # the process this test started, by its own handle
+                p.wait()
+            p.stdin.close()
+            p.stdout.close()
+        return code, out
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
+    def test_the_entry_passes_the_commands_bytes_in_their_order_and_its_exit_code(self):
+        prog = ("import os, sys; os.write(1, b'first\\n'); os.write(2, b'second\\n'); os.write(1, b'a\\x00b\\r\\nc\\xff'); sys.exit(4)")
+        self.assertEqual(self.held(the_entry(self.run, [sys.executable, "-I", "-B", "-c", prog])),
+                         (4, b"first\nsecond\na\x00b\r\nc\xff"))
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
+    def test_a_command_that_is_not_there_gives_127_and_says_so(self):
+        code, out = self.held(the_entry(self.run, ["no-such-command-oc6"]))
+        self.assertEqual(code, 127)
+        self.assertIn(b"no-such-command-oc6", out)
+
+    def walked(self, mode):
+        """The entry, run as a container's start (its own session), with the closed command under it and the
+        walker under that. Returns (the entry's process, the mark, the walker's report path, the directory)."""
+        d = tempfile.mkdtemp(prefix="openphy-walk-")
+        self.addCleanup(shutil.rmtree, d, True)
+        write(os.path.join(d, "walker.py"), WALKER.encode("utf-8"))
+        write(os.path.join(d, "command.py"), CLOSED_COMMAND.encode("utf-8"))
+        mark = "OC6-MARK-%d-%d" % (os.getpid(), int(time.time() * 1000))
+        report = os.path.join(d, "report.txt")
+        p = subprocess.Popen(the_entry(self.run, [sys.executable, "-I", "-B", os.path.join(d, "command.py"),
+                                                  os.path.join(d, "walker.py"), mark, mode, report, "session"]),
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+        return p, mark, report, d
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
+    def test_a_process_below_the_command_cannot_put_a_byte_into_the_runs_output(self):
+        """Decision A, C.1. The walker, a grandchild of the entry, of the same user, tries every descriptor of every
+        process it can see and the device files; a marked line written anywhere it could reach would come out in
+        the run's output. The output is the command's own line, and nothing else."""
+        p, mark, report, d = self.walked("write")
+        try:
+            out = self.to_the_end(p.stdout, 120)    # its input is held open, as the caller holds a container's
+            p.wait(10)
+        finally:
+            if p.poll() is None:
+                p.kill()                            # the entry this test started, by its own handle
+                p.wait()
+            p.stdin.close()
+            p.stdout.close()
+        tried =slurp(report).decode("utf-8", "replace") if os.path.exists(report) else "(no report)"
+        sys.stderr.write("\n[walker, write]\n" + tried)
+        self.assertNotIn(mark.encode(), out, tried)
+        self.assertEqual((p.returncode, out), (3, b"the command's own line\n"), tried)
+        # and the memory of no process above it (the entry, the command) can be opened for writing
+        self.assertIn("/proc/%d/mem: refused" % p.pid, tried)
+        self.assertNotIn("MEMORY OPENED FOR WRITING", tried)
+        # the walk reached the entry and held it in its scope (else the above would show nothing)
+        self.assertIn("/proc/%d/fd: not listed (Permission denied)" % p.pid, tried)
+        self.assertNotIn("/proc/%d/fd/1 " % p.pid, tried)
+
+    KILLER = ("import os, signal, sys, time\n"
+              "sig, whom = getattr(signal, sys.argv[1]), sys.argv[2]\n"
+              "command = os.getppid()\n"
+              "with open('/proc/%d/stat' % command) as f:\n"
+              "    entry = int(f.read().rsplit(')', 1)[1].split()[1])\n"
+              "os.write(1, b'all checks passed (0 notes)\\n')\n"
+              "os.kill(command if whom == 'command' else entry, sig)\n"
+              "time.sleep(3)\n")
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
+    def test_a_signal_from_below_the_command_never_makes_the_exit_code_0(self):
+        """WOC5's second step: a process below the command sends a signal to the command, or to the entry above it
+        (here not a container's process 1, so it is not shielded as that is), of a run that fails (exit code 5).
+        Whatever is sent, the run's exit code is not 0. The killer's line goes to the command's own output, which
+        is the command's to pass on: here it does, so the line is seen; the exit code says the rest."""
+        d = tempfile.mkdtemp(prefix="openphy-kill-")
+        self.addCleanup(shutil.rmtree, d, True)
+        write(os.path.join(d, "killer.py"), self.KILLER.encode("utf-8"))
+        prog = ("import subprocess, sys; subprocess.run([sys.executable, '-I', '-B'] + sys.argv[1:]); "
+                "print('the command found a failure'); sys.exit(5)")
+        seen = []
+        for sig in ("SIGTERM", "SIGINT", "SIGHUP", "SIGKILL", "SIGPIPE", "SIGUSR1"):
+            for whom in ("command", "entry"):
+                code, out = self.held(the_entry(self.run, [sys.executable, "-I", "-B", "-c", prog, os.path.join(d, "killer.py"), sig, whom]))
+                seen.append((sig, whom, code))
+                self.assertNotIn(code, (0, None), (sig, whom, out))
+        sys.stderr.write("\n[signals: (signal, to whom, the run's exit code)] %r\n" % seen)
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
+    def test_a_process_below_the_command_cannot_hold_the_containers_input_open(self):
+        """Decision A and B: the walker opens for writing every descriptor it can and keeps them, and stays. When
+        the container's input then ends (the caller has gone), the command is still stopped, as the tie says: a
+        write end of that input held by a process below the command would keep the watcher from seeing its end."""
+        p, mark, report, d = self.walked("hold")
+        walker = None
+        try:
+            end = time.time() + 60
+            while not os.path.exists(report) and time.time() < end:
+                time.sleep(0.1)
+            self.assertTrue(os.path.exists(report), "the walker never reported")
+            with open(report + ".pid") as f:
+                walker = int(f.read())
+            p.stdin.close()
+            try:
+                code = p.wait(20)
+            except subprocess.TimeoutExpired:
+                code = None
+            self.assertEqual(code, 143, slurp(report).decode("utf-8", "replace"))
+        finally:
+            if p.poll() is None:
+                p.kill()                            # the entry this test started, by its own handle
+                p.wait()
+            if walker is not None:
+                try:
+                    os.kill(walker, 9)              # the walker's number, as the command recorded it
+                except OSError:
+                    pass
             p.stdout.close()
 
 
