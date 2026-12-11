@@ -776,14 +776,22 @@ class Refusals(unittest.TestCase):
         """TR8 (OC7, A and C): the copy's top .gitignore (copied with the tree; only .git is left out of a copy) is read
         in three shapes only, 'name/', '/name/' and '*.ending'. A rule of any other shape is the one failure, by name,
         and nothing after the tree's list is checked. One case for each way out of the two patterns: a '!', a path
-        with a '/' inside, a '*' not at the front of an ending, a '**' path, a '?'."""
+        with a '/' inside, a '*' not at the front of an ending, a '**' path, a '?'; and (TR9, OC8 A.2: a line is read
+        as it stands, its name printable with no white space) a space before a rule, a space inside an ending, a
+        space before a directory rule's '/'. Then (OC8 A.1) a NUL and a byte that is not UTF-8, each by its words."""
         base = self.c.read(".gitignore")
-        for rule in ("!zz.txt", "docs/zz/", "zz*.txt", "**/zz/", "z?/"):
+        for rule in ("!zz.txt", "docs/zz/", "zz*.txt", "**/zz/", "z?/", " *.py", "*.p y", "zz /"):
             with self.subTest(rule=rule):
                 self.c.write(".gitignore", base + rule + "\n")
                 out = self.refuses("FAIL  the tree's list: .gitignore has the rule '%s', which is not one this command "
                                    "reads ('name/', '/name/' or '*.ending'), so the tree is not listed" % rule,
                                    absent=("ok    line endings", "ok    spec/rates.json"))
+                self.assertTrue(out.rstrip("\n").endswith("\n\n1 FAILED"), out)
+        for extra, words in ((b"zz\0/\n", "FAIL  the tree's list: .gitignore holds a NUL byte, so the tree is not listed"),
+                             (b"# \xff\n", "FAIL  the tree's list: .gitignore is not UTF-8 (")):
+            with self.subTest(extra=extra):
+                self.c.write_bytes(".gitignore", base.encode("utf-8") + extra)
+                out = self.refuses(words, absent=("ok    line endings", "ok    spec/rates.json"))
                 self.assertTrue(out.rstrip("\n").endswith("\n\n1 FAILED"), out)
         self.c.write(".gitignore", base)
 

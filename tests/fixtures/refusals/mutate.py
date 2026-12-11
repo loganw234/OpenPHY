@@ -1150,10 +1150,11 @@ MANUAL = [
     ("kind_of: a block device is named as one", "gates/run", '(stat.S_ISBLK, "a block device"), ', ''),
     # L205, words. none found: no test gives read_bytes a directory (not_source_text names a directory itself first).
     ("kind_of: a directory is named as one", "gates/run", ', (stat.S_ISDIR, "a directory"))', ')'),
-    # L159, other. Caught by: P.test_no_file_but_a_regular_one_is_ever_opened (read_json on a FIFO waits; on a link
-    # to a regular file it reads; Linux).
+    # L179 (TR9: re-quoted, OC8's key-twice hook beside it). Caught by: P.test_no_file_but_a_regular_one_is_ever_opened
+    # (read_json on a FIFO waits; on a link to a regular file it reads; Linux).
     ("read_json: a JSON file is read only as a regular file", "gates/run",
-     '        return json.loads(read_text(path))\n', '        return json.loads(io.open(path, encoding="utf-8").read())\n'),
+     '        return json.loads(read_text(path), object_pairs_hook=once)\n',
+     '        return json.loads(io.open(path, encoding="utf-8").read(), object_pairs_hook=once)\n'),
     # L179, other. none found: .gitignore is read only by walked_files, after R1 has named a link or a FIFO there.
     ("ignore_rules: .gitignore is read only as a regular file", "gates/run",
      'for line in read_text(path).split("\\n"):', 'for line in io.open(path, encoding="utf-8").read().split("\\n"):'),
@@ -1897,6 +1898,57 @@ MANUAL = [
     # L274, other. none found: as the kit's.
     ("main: a kit whose files differ from their manifest fails the check", "env/inside.py",
      "            bad += 1\n    if bad:", "            pass\n    if bad:"),
+    # TR9: the one command's eighth round (OC8, seam 4c643c0), from `git diff 56194cb 4c643c0 -- gates/run` read whole
+    # and set beside the lines my script found there (build/tr9/printed-a.txt). Its raises and fail() are automatic
+    # (read_json's key twice, .gitignore not UTF-8, its NUL, the rule's shape, the three tries, the top .git's kind
+    # changed); these are the rest. Each comment names the line, the form and the tests expected to catch it (T, P:
+    # tests.test_run's TheOneCommand, ThePieces), or 'none found' with why.
+    # L49, condition. The start's own look (C.4): a sys.exit before any import but sys, so no exit-code rule takes it;
+    # a removal is shown all the same, since the tests start the copy's gates/run as a process of its own. Caught by:
+    # T.test_the_command_refuses_a_start_from_which_a_planted_module_could_be_imported (no flags, -B).
+    ("start: a start without -I is refused", "gates/run",
+     "(not sys.flags.isolated or sys.pycache_prefix is not None)", "(sys.pycache_prefix is not None)"),
+    # L49, condition. Caught by: T.test_the_command_refuses_a_start_... (-I with a prefix, -I -B with a prefix).
+    ("start: a start with a compiled-file prefix is refused", "gates/run",
+     "(not sys.flags.isolated or sys.pycache_prefix is not None)", "(not sys.flags.isolated)"),
+    # L53, exit (sys.exit(2), by hand: README item 21). Caught by: T.test_the_command_refuses_a_start_... (the code 2,
+    # and no "pass_lines" after the refusal).
+    ("start: a refused start ends there, with exit code 2", "gates/run",
+     "sys.pycache_prefix))\n    sys.exit(2)\n", "sys.pycache_prefix))\n"),
+    # L179, other. Caught by: P.test_a_key_given_twice_in_one_object_is_a_failure_by_name.
+    ("read_json: a key given twice in one object is refused", "gates/run",
+     "json.loads(read_text(path), object_pairs_hook=once)", "json.loads(read_text(path))"),
+    # L230, other (A.2). Caught by: P.test_every_listing_is_the_walk_and_hides_only_what_the_top_gitignore_says
+    # ('*.py\x0c', '\xa0*.py' and the like match a shape and are refused only here);
+    # R.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name ('*.p y', 'zz /').
+    ("read_rule: a rule's name with white space or a character not printable is refused", "gates/run",
+     "        directory = ending = None\n", "        pass\n"),
+    # L318, other (A.4). Caught by: P.test_every_listing_of_a_run_uses_the_rules_of_its_first_listing,
+    # T.test_a_gitignore_made_unreadable_during_the_run_is_named_as_changed_and_hides_nothing.
+    ("tree_files: every listing of a run uses the rules of its first listing", "gates/run",
+     "return walked_files(RULES_AT_START[0] if RULES_AT_START else None)", "return walked_files(None)"),
+    # L1892, other (A.4). The P test above sets RULES_AT_START itself, so only a whole run shows it. Caught by:
+    # T.test_a_gitignore_made_unreadable_during_the_run_is_named_as_changed_and_hides_nothing (the later listings
+    # read the changed .gitignore: "is not UTF-8" said, or a .py file dropped out).
+    ("main: the rules of the run's first listing are kept for every later listing", "gates/run",
+     "        RULES_AT_START.append(rules)\n", "        pass\n"),
+    # L1236, condition (A.3). Caught by: P.test_the_top_git_is_passed_over_only_as_a_directory_or_a_file_and_never_made_during_a_run
+    # (a link, a FIFO; Linux).
+    ("clear_bytecode: a top .git that is neither a directory nor a regular file is named (R1)", "gates/run",
+     'if kind not in ("absent", "a directory", "a regular file"):', "if False:"),
+    # L1647, other (A.3). Caught by: P.test_the_top_git_is_passed_over_only_... (absent, then a directory, then a
+    # file: no FAIL without the kind noted at the first taking).
+    ("note_the_tree: the top .git's kind is noted when the tree's bytes are first taken", "gates/run",
+     "        TOP_GIT.append(top_git_kind())\n", "        pass\n"),
+    # L1309, other (A.8: TR8's run F). Not a refusal taken out but the mend of a false one put back: removed, the
+    # race is a failure again. Caught by: P.test_a_name_that_changes_kind_between_the_clearings_look_and_its_remove_is_removed_as_what_it_is_now.
+    ("remove_quietly: a name made a directory since the look is removed as one", "gates/run",
+     "                except IsADirectoryError:          # a directory since the look: removed as one\n                    continue\n",
+     "                except IsADirectoryError:          # a directory since the look: removed as one\n                    raise\n"),
+    # L1313, other (A.8). Caught by: P.test_a_name_that_changes_kind_... (the second case).
+    ("remove_quietly: a name made a file since the look is removed as one", "gates/run",
+     "            except NotADirectoryError:             # a file since the look: removed as one\n                continue\n",
+     "            except NotADirectoryError:             # a file since the look: removed as one\n                raise\n"),
 ]
 
 # Places a reader may take for a refusal that are not in the list, and why (TR3, 2026-12-10). The verifier's seven
