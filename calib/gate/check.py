@@ -20,6 +20,7 @@ Exit code 0 only if every part ran and nothing failed.
 import argparse
 import copy
 import csv
+import decimal
 import hashlib
 import io
 import json
@@ -321,6 +322,14 @@ def decimals_of(v):
     return len(t.split(".")[1]) if "." in t else 0
 
 
+def text_of(v):
+    """A number's own text as the strict reader kept it, for an exact comparison (GX10, C.1); a whole number's digits;
+    one with no kept text (made in Python, not read from a file), its shortest repr."""
+    if isinstance(v, int):
+        return str(v)
+    return getattr(v, "text", None) or repr(float(v))
+
+
 class Lines(object):
     """The pass lines, from spec/targets.json pass_lines.X and from nowhere else. Read whole at the start, before
     anything is run (GX7, F5; WX6 finding 7): every key the gate uses is there and of its kind, each percent line a
@@ -349,7 +358,9 @@ class Lines(object):
         if isinstance(fig, bool) or not isinstance(fig, (int, float)) or not math.isfinite(fig) or not fig > 0:
             raise LinesRefused("spec/targets.json pass_lines.X has no '%s' (a finite positive number)" % PLATE_FIGURE)
         hand, dec = auth["kits"]["ihp-sg13g2"]["plate"]["hand_af_per_um2"], decimals_of(fig)
-        if dec is None or abs(hand - fig) > 0.5 * 10.0 ** -dec * (1 + 1e-9):
+        # GX10, C.1: compared exactly, as decimal text (the figure's own text against the hand figure's), so that a
+        # figure exactly at the bound is taken at any number of decimals; no float slack
+        if dec is None or abs(decimal.Decimal(text_of(hand)) - decimal.Decimal(text_of(fig))) > decimal.Decimal(5).scaleb(-dec - 1):
             raise LinesRefused("spec/targets.json pass_lines.X.%s is %r; the gate's authority holds the plate at %r, which is not that to the %s decimal(s) it is written with"
                                % (PLATE_FIGURE, fig, hand, dec))
         if self.t.get("wire_against") != LEF_TEXT:
@@ -776,18 +787,42 @@ END_WAIT_S = 10       # how long the gate waits for a group it ended to be gone 
 PROC = "/proc"        # where group_members reads the processes (a test gives a directory of its own)
 
 
-def group_members(pgid):
-    """The pids, not zombies, whose process group OR session is pgid, from /proc (Linux); elsewhere, [pgid] if the
-    group can be signalled, else []. A flow is started as a session and a group of its own, both with the id pgid: a
-    child that leaves the group by setpgid stays in the session and is found by it (GX9, A.1); one that leaves the
-    session by setsid is in neither and is not found (README, "Only the gate's own process is closed")."""
+SUBREAPER = []        # [True] once the gate's own process is the reaper of its orphaned descendants (GX10, B.2)
+
+
+def become_subreaper():
+    """Make the gate's process the reaper of its orphaned descendants (Linux prctl PR_SET_CHILD_SUBREAPER = 36): a
+    process a flow left that leaves the session (setsid) and whose parent ends is then the gate's child, not the
+    container's first process's, and is still found below the gate by its line of parents (GX10, B.2). Returns
+    whether it took effect."""
+    if not sys.platform.startswith("linux"):
+        return False
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(36, 1, 0, 0, 0) != 0:
+        return False
+    SUBREAPER[:] = [True]
+    return True
+
+
+def group_members(pgid, below=None):
+    """The pids, not zombies, whose process group OR session is pgid, or whose line of parents reaches the process
+    below (the gate's own, by default; not that process itself), from /proc (Linux); elsewhere, [pgid] if the group
+    can be signalled, else []. A flow is started as a session and a group of its own, both with the id pgid: a child
+    that leaves the group by setpgid stays in the session and is found by it (GX9, A.1); one that leaves the session
+    by setsid is in neither, and is found by descent: while its parent lives, through that parent, and once its parent
+    has ended, because the gate is the reaper of its orphaned descendants (become_subreaper; GX10, B.2). The gate runs
+    one flow (or one program of its own) at a time, so what is below it when a flow has ended is that flow's. An
+    entry of /proc that cannot be read (the process ended while it was read) is passed over."""
     if not os.path.isdir(os.path.join(PROC, "self")):
         try:
             os.killpg(pgid, 0)
             return [pgid]
         except OSError:
             return []
-    out = []
+    if below is None:
+        below = os.getpid()
+    procs = {}
     for d in os.listdir(PROC):
         if not d.isdigit():
             continue
@@ -796,11 +831,26 @@ def group_members(pgid):
                 st = f.read().decode("utf-8", "replace")
             fields = st[st.rindex(")") + 2:].split()          # after the command's name, which may hold spaces
             # fields: 0 state, 1 parent, 2 process group, 3 session
-            if fields[0] != "Z" and (int(fields[2]) == pgid or int(fields[3]) == pgid):
-                out.append(int(d))
+            procs[int(d)] = (fields[0], int(fields[1]), int(fields[2]), int(fields[3]))
         except (OSError, ValueError, IndexError):
             continue
-    return out
+    out = []
+    for pid, (state, parent, group, session) in procs.items():
+        if state == "Z" or pid == below:
+            continue
+        mine = group == pgid or session == pgid
+        seen = set()
+        while not mine and parent not in seen:
+            if parent == below:
+                mine = True
+                break
+            if parent not in procs:
+                break
+            seen.add(parent)
+            parent = procs[parent][1]
+        if mine:
+            out.append(pid)
+    return sorted(out)
 
 
 def kill_pid(pid):
@@ -812,22 +862,29 @@ def kill_pid(pid):
 
 
 def kill_group(pgid):
+    """SIGKILL to a process group the gate started; nothing for BELOW (no group: what is below the gate only)."""
+    if pgid <= 0:
+        return
     try:
         os.killpg(pgid, 9)
     except OSError:
         pass
 
 
+BELOW = -1            # end_group's id for what is below the gate in no group of a flow's (GX10, B.2)
+
+
 def end_group(pgid, what):
     """End what is left of a process group or session the gate started, and wait (up to END_WAIT_S) for it to be
     gone. A process left behind is a FAIL line by name (a flow that leaves a process behind has not passed). Returns
-    how many there were. Before each signal the processes are found again, by group or session and not a zombie
-    (group_members), and each is signalled by its own pid as well as the group. A process that left the session (a
-    session of its own) is not seen here: README, "Only the gate's own process is closed"."""
+    how many there were. Before each signal the processes are found again, by group, session or descent from the
+    gate and not a zombie (group_members), and each is signalled by its own pid as well as the group; the rounds are
+    0.05 s apart. A kill that fails (a process of another user, one already gone) is passed over: what still runs
+    after END_WAIT_S is the second FAIL by name, a process in uninterruptible sleep (state D) among it."""
     left = group_members(pgid)
     if not left:
         return 0
-    say("FAIL", "flow", "%s left %d process%s running in its group or session (pid %s); the gate ended %s: a flow "
+    say("FAIL", "flow", "%s left %d process%s running in its group, its session or below the gate (pid %s); the gate ended %s: a flow "
         "that leaves a process behind has not passed"
         % (what, len(left), "" if len(left) == 1 else "es", ", ".join(str(x) for x in left[:10]),
            "it" if len(left) == 1 else "them"))
@@ -841,16 +898,18 @@ def end_group(pgid, what):
         time.sleep(0.05)
     still = group_members(pgid)
     if still:
-        say("FAIL", "flow", "%s: %d process%s of its group or session still ran %d s after the gate ended them (pid %s)"
+        say("FAIL", "flow", "%s: %d process%s of its group, its session or below the gate still ran %d s after the gate ended them (pid %s)"
             % (what, len(still), "" if len(still) == 1 else "es", END_WAIT_S, ", ".join(str(x) for x in still[:10])))
     return len(left)
 
 
 def end_groups():
     """Before the gate's last line, and on a signal that ends the gate: every group the gate started, ended again
-    (GX8, B.2; GX9, A.2)."""
+    (GX8, B.2; GX9, A.2); then whatever is still below the gate in none of them (a program of the gate's own, as
+    FasterCap during a solve; GX10, B.2)."""
     for pgid, what in list(GROUPS):
         end_group(pgid, what)
+    end_group(BELOW, "a process below the gate")
 
 
 ENDING = (getattr(signal, "SIGTERM", None), getattr(signal, "SIGHUP", None), getattr(signal, "SIGINT", None))
@@ -873,8 +932,15 @@ def catch_ending_signals():
         signal.signal(s, on_ending_signal)
 
 
+DEFAULTED = ENDING + tuple(s for s in (getattr(signal, "SIGQUIT", None),) if s is not None)
+
+
 def unblock_ending_signals():
-    """In a flow's process, before it runs: the signals the gate blocked around its start are its own again."""
+    """In a flow's process, before it runs: the ending signals and SIGQUIT are set to their default actions (an
+    ignored disposition, as SIGQUIT under env/run, is otherwise passed on through exec; GX10, B.1), and the signals
+    the gate blocked around its start are unblocked."""
+    for s in DEFAULTED:
+        signal.signal(s, signal.SIG_DFL)
     if hasattr(signal, "pthread_sigmask"):
         signal.pthread_sigmask(signal.SIG_UNBLOCK, ENDING)
 
@@ -1541,12 +1607,22 @@ PROGRAMS = ("magic", "FasterCap", "ngspice")     # every program the gate itself
 PROGRAM_PATHS = {}                               # each, found once on PATH before any flow, as an absolute path
 
 
+def can_write(p):
+    """This user can write p, which exists: the access check says so, or the user owns it (and so could make it
+    writable: a directory of its own at mode 555 is no wall; GX10, A.4). False for a path that does not exist."""
+    try:
+        return os.access(p, os.W_OK) or os.stat(p).st_uid == os.geteuid()
+    except (OSError, AttributeError):
+        return os.access(p, os.W_OK)
+
+
 def writable_above(path):
-    """The first of path and the directories above it, as found and as resolved, that this user can write (or None)."""
+    """The first of path and the directories above it, as found and as resolved, that this user can write (or None).
+    The root directory is the last one looked at. For a path that does not exist this is whether it can be made."""
     for start in (os.path.abspath(path), os.path.realpath(path)):
         p = start
         while True:
-            if os.access(p, os.W_OK):
+            if os.path.lexists(p) and can_write(p):
                 return p
             up = os.path.dirname(p)
             if up == p:
@@ -1555,16 +1631,45 @@ def writable_above(path):
     return None
 
 
+def path_faults(search=None):
+    """GX10, A.2: EVERY entry of PATH (or search), not only the three programs' places: a magic of the image is a
+    script that finds bash, uname and cut by PATH, so a program of any name put in any entry could be started by
+    what the gate starts. An entry that is empty or relative (the working directory), or that this user can write or
+    make, as written or as resolved through links (writable_above), is a FAIL by name. So is the interpreter the gate
+    and its flows run on (sys.executable), its file or a directory above it. Returns the FAIL texts."""
+    value = os.environ.get("PATH", os.defpath) if search is None else search
+    fails = []
+    for d in value.split(os.pathsep):
+        if not d or not os.path.isabs(d):
+            fails.append("PATH entry %r is not an absolute directory (an empty or relative entry is the working "
+                         "directory, which a process of the parcel's can write), so the gate starts nothing and does not go on" % d)
+            continue
+        w = writable_above(d)
+        if w is not None:
+            fails.append("PATH entry %s can be written or made by this user (%s): a process of the parcel's could put a "
+                         "program there that a program the gate starts would find by name, so the gate starts nothing "
+                         "and does not go on" % (d, "the entry itself" if w == os.path.abspath(d) else w))
+    w = writable_above(sys.executable)
+    if w is not None:
+        fails.append("the interpreter the gate and its flows run on, %s, can be written by this user (%s), so the gate "
+                     "starts nothing and does not go on" % (sys.executable, w))
+    return fails
+
+
 def find_programs(search=None):
     """Find each of PROGRAMS once on PATH (or search), as an absolute path, before any of the parcel's processes runs
     (GX9, C: a flow could write a program of that name into a directory on PATH it can make, for the next run). Returns
-    the FAIL texts: a program whose file, or a directory above it as found or as resolved, this user can write. A
-    program not found is no FAIL here (its version line says 'not found', and a part that starts it fails by name)."""
+    the FAIL texts: a program whose file, or a directory above it as found or as resolved, this user can write; and
+    FasterCap not found, which the gate's own field solve starts (GX10, A.4). Another program not found is no FAIL
+    here (its version line says 'not found'; the flow that starts magic, and the tie that starts ngspice, say so)."""
     PROGRAM_PATHS.clear()
     fails = []
     for name in PROGRAMS:
         found = shutil.which(name, path=search)
         if found is None:
+            if name == "FasterCap":
+                fails.append("the program 'FasterCap' the gate's own field solve starts was not found on PATH, so the "
+                             "gate does not go on")
             continue
         found = os.path.abspath(found)
         w = writable_above(found)
@@ -1649,14 +1754,8 @@ def run(argv):
     rel = lambda p: os.path.relpath(p, ROOT).replace(os.sep, "/")
     print(clean("gate X  flow: %s  passed: %s  ring: %s" % (rel(args.flow), rel(args.passed), rel(args.ring))))
     print("        python %s" % sys.version.split()[0])
-    placed = find_programs()            # before any process of the parcel's, and before any program is started
-    if placed:
-        for why in placed:
-            say("FAIL", "gate", why)
-        print("GATE X: NOT PASSED")
-        return 1
-    for line in tool_versions():
-        print(line)
+    # GX10, A.2: the gate closes itself before it starts ANY program (the version probes among them), and looks at
+    # every entry of PATH and at the programs' own places before it starts one
     try:
         closed = protect()
     except Unprotected as exc:
@@ -1664,6 +1763,17 @@ def run(argv):
         print("GATE X: NOT PASSED")
         return 1
     print("        the gate's own process is %s to the parcel's processes (/proc/<gate>; what is above the gate is the caller's to close)" % ("closed" if closed else "NOT closed (not Linux: a host run, not the gate)"))
+    reaper = become_subreaper()
+    print("        the gate's own process is %s" % ("the reaper of what its flows leave: a process that leaves the session is still found below it" if reaper else
+                                                    "NOT the reaper of what its flows leave (not Linux, or prctl refused): a process that leaves the session and whose parent ends is not found"))
+    placed = path_faults() + find_programs()     # before any process of the parcel's, and before any program is started
+    if placed:
+        for why in placed:
+            say("FAIL", "gate", why)
+        print("GATE X: NOT PASSED")
+        return 1
+    for line in tool_versions():
+        print(line)
     as_files = output_files()
     if as_files:
         print("        the gate's %s: a process of the parcel's could open it by its path and write in it, so the gate "

@@ -160,8 +160,8 @@ BREAKS = [
      '            if False:\n                raise Refused("%s line %d: a .subckt with no name"'),
     # GX7, F3: a catch is a FAIL
     # (each text split in two here, so that this list holds no second copy of it)
-    ("f3_harness_counts_errors", "calib/gate/tests/breaks.py", "                hit = [b for b in failed" + " if b in seen]",
-     "                hit = [b for b in failed + errored if b in seen]"),
+    ("f3_harness_counts_errors", "calib/gate/tests/breaks.py", "                hit = [b for b in failed" + " if b in seen and b not in by_code]",
+     "                hit = [b for b in failed + errored if b in seen and b not in by_code]"),
     ("f3_harness_errors_not_said", "calib/gate/tests/breaks.py", '("; errored, not a catch: " + short(err))' + ' if err else ""', '""'),
     # GX7, F4: every number that can decide a verdict comes from authority.json 'numbers'
     ("f4_flow_timeout_typed", C, '        timeout = NUMBERS["flow_process_timeout_s"]', "        timeout = 1200"),
@@ -179,7 +179,7 @@ BREAKS = [
     ("f5_unknown_line_taken", C, '        if unknown:\n            raise LinesRefused("spec/targets.json pass_lines.X holds',
      '        if False:\n            raise LinesRefused("spec/targets.json pass_lines.X holds'),
     ("f5_infinite_line_taken", C, "or not math.isfinite(v) or not 0 < v < 100:", "or not 0 < v:"),
-    ("f5_plate_figure_unheld", C, "if dec is None or abs(hand - fig) > 0.5 * 10.0 ** -dec * (1 + 1e-9):", "if False:"),
+    ("f5_plate_figure_unheld", C, "        if dec is None or abs(decimal.Decimal(text_of(hand)) - decimal.Decimal(text_of(fig))) > decimal.Decimal(5).scaleb(-dec - 1):", "        if False:"),
     ("f5_by_kit_absent_taken", C, '        if "wire_against_by_kit" not in self.t:', "        if False:"),
     # GX7, F6: a printed cause is the cause
     ("f6_flow_failure_called_the_gates", C, '        except (FlowError, strict.Refused) as exc:\n            raise Stops(',
@@ -233,21 +233,21 @@ BREAKS = [
     ("f_numbers_bool_taken", C, "        ok = not isinstance(v, bool) and isinstance(v, (int, float))", "        ok = isinstance(v, (int, float))"),
     ("g_after_unclaimed_fails", C, '                    say(mark(False), "extract", "%s control%s: %s: the figure',
      '                    say("FAIL", "extract", "%s control%s: %s: the figure'),
-    ("f_numbers_whole_taken", C, "            ok = isinstance(v, int)         # written whole", "            ok = True"),
+    ("f_numbers_whole_taken", C, "            ok = isinstance(v, int)         # written whole", "            ok = True         # written whole"),
     ("f_not_offered_unheld", C, ' or not isinstance(data["not_offered"], list):', ":"),
     ("f_whole_bound_400", S, '    if len(text.lstrip("-")) > 308:', '    if len(text.lstrip("-")) > 400:'),
-    ("f_plate_tolerance_06", C, "abs(hand - fig) > 0.5 * 10.0 ** -dec * (1 + 1e-9):", "abs(hand - fig) > 0.6 * 10.0 ** -dec * (1 + 1e-9):"),
+    ("f_plate_tolerance_06", C, "> decimal.Decimal(5).scaleb(-dec - 1):", "> decimal.Decimal(6).scaleb(-dec - 1):"),
     ("f_rests_on_extra_taken", C, "sorted(rests) != others", "not set(others) <= set(rests)"),
     ("f_rests_on_text_unheld", C, " or not all(isinstance(v, str) and v.strip() for v in rests.values()):", ":"),
     ("f_stage_value_error_unnamed", C, "        except ValueError as exc:            # figures() and cap()", "        except ZeroDivisionError as exc:            # figures() and cap()"),
     ("f_stage_oserror_words", C, '"%s: a file could not be read or written: %s: %s"', '"%s: the flow was refused: %s: %s"'),
     ("f_harness_failed_counts_errors", "calib/gate/tests/breaks.py", "FAILED = re.compile(r" + '"^FAIL: ', 'FAILED = re.compile(r"^(?:FAIL|ERROR): '),
-    ("f_harness_only_error_not_said", "calib/gate/tests/breaks.py", 'verdict = "NOT CAUGHT: caught only' + ' by an error or a vanished test"', 'verdict = "NOT CAUGHT"'),
+    ("f_harness_only_error_not_said", "calib/gate/tests/breaks.py", 'verdict = "NOT CAUGHT: caught only' + ' by an error, a vanished test or a failure not a test\'s own"', 'verdict = "NOT CAUGHT"'),
     ("f_by_kit_shape_unheld", C, "        if not isinstance(by_kit, dict):\n            raise LinesRefused", "        if False:\n            raise LinesRefused"),
     # GX9, A: what a flow leaves behind (WX8 findings 2 and 3, and its table's rows)
-    ("a9_members_session_dropped", C, "(int(fields[2]) == pgid or int(fields[3]) == pgid)", "(int(fields[2]) == pgid)"),
-    ("a9_members_group_dropped", C, "(int(fields[2]) == pgid or int(fields[3]) == pgid)", "(int(fields[3]) == pgid)"),
-    ("a9_zombies_counted", C, 'if fields[0] != "Z" and (int(fields[2])', "if (int(fields[2])"),
+    ("a9_members_session_dropped", C, "        mine = group == pgid or session == pgid", "        mine = group == pgid"),
+    ("a9_members_group_dropped", C, "        mine = group == pgid or session == pgid", "        mine = session == pgid"),
+    ("a9_zombies_counted", C, '        if state == "Z" or pid == below:', "        if pid == below:"),
     ("a9_no_kill_by_pid", C, "        for pid in group_members(pgid):\n            kill_pid(pid)\n", ""),
     ("a9_still_not_said", C, "    if still:\n        say(", "    if False:\n        say("),
     ("a9_closing_no_end_groups", C, '    its process holds, checked again (a FAIL by name for any from elsewhere)."""\n    end_groups()\n',
@@ -258,16 +258,16 @@ BREAKS = [
     ("a9_named_half_dropped", C, " or _within(os.path.normpath(os.path.abspath(str(f))), d)", ""),
     ("a9_real_half_dropped", C, "any(_within(r, d) or _within(", "any(_within("),
     # GX9, B: WX8's breaks the suite let through, and the round's own
-    ("f9_slack_negative", C, "0.5 * 10.0 ** -dec * (1 + 1e-9)", "0.5 * 10.0 ** -dec * (1 - 1e-9)"),
-    ("f9_slack_removed", C, "0.5 * 10.0 ** -dec * (1 + 1e-9)", "0.5 * 10.0 ** -dec"),
-    ("f9_slack_widened", C, "0.5 * 10.0 ** -dec * (1 + 1e-9)", "0.5 * 10.0 ** -dec * (1 + 1e-6)"),
+    ("f9_slack_negative", C, "> decimal.Decimal(5).scaleb(-dec - 1):", ">= decimal.Decimal(5).scaleb(-dec - 1):"),
+    ("f9_slack_removed", C, "abs(decimal.Decimal(text_of(hand)) - decimal.Decimal(text_of(fig)))", "abs(hand - fig)"),
+    ("f9_slack_widened", C, "> decimal.Decimal(5).scaleb(-dec - 1):", "> decimal.Decimal(5).scaleb(-dec - 1) * (1 + decimal.Decimal(1).scaleb(-6)):"),
     ("f9_normal_min_inclusive", S, "    if v != 0 and abs(v) < NORMAL_MIN:", "    if v != 0 and abs(v) <= NORMAL_MIN:"),
     ("f9_near_one_direction", S, "        near.setdefault(y, []).append(x)\n", ""),
     ("f9_pivot_1e100", S, "PIVOT_RELATIVE = 1e-12", "PIVOT_RELATIVE = 1e-100"),
     ("f9_pivot_1e3", S, "PIVOT_RELATIVE = 1e-12", "PIVOT_RELATIVE = 1e-3"),
     ("f9_kind_not_applied", C, "        out[k] = kind(v)", "        out[k] = v"),
     ("f9_int_key_float_taken", C, "            ok = isinstance(v, int)         # written whole", "            ok = v == int(v)         # written whole"),
-    ("f9_harness_vanished_unflagged", "calib/gate/tests/breaks.py", "            elif err" + " or gone:", "            elif err:"),
+    ("f9_harness_vanished_unflagged", "calib/gate/tests/breaks.py", "            elif err" + " or gone or coded", "            elif err or coded"),
     ("f9_harness_vanished_not_found", "calib/gate/tests/breaks.py", "gone = sorted(seen - set(" + "ran_ids))", "gone = []"),
     # GX9, C: programs found once, as absolute paths, in places this user cannot write
     ("c9_found_not_checked", C, "        w = writable_above(found)\n", "        w = None\n"),
@@ -279,12 +279,87 @@ BREAKS = [
     ("c9_found_half_dropped", C, "    for start in (os.path.abspath(path), os.path.realpath(path)):", "    for start in (os.path.realpath(path),):"),
     # GX9, D: a signed value below a float's range
     ("d9_signed_underflow_taken", S, '    if v == 0 and re.search(r"[1-9]", m.group(2)):', "    if False:"),
+    # GX10, A: every entry of PATH, the interpreter, the programs, closed before any start
+    ("wx9_found_not_resolved", C, "        found = os.path.abspath(found)\n        w = writable_above(found)", "        found = os.path.realpath(found)\n        w = writable_above(found)"),
+    ("wx9_versions_fall_back_to_name", C, "            cmd = [program_path(tool)] + opts", "            cmd = [PROGRAM_PATHS.get(tool, tool)] + opts"),
+    ("wx9_only_own_files_count", C, "        return os.access(p, os.W_OK) or os.stat(p).st_uid == os.geteuid()", "        return os.access(p, os.W_OK) and os.stat(p).st_uid == os.geteuid()"),
+    ("a10_owner_not_counted", C, "        return os.access(p, os.W_OK) or os.stat(p).st_uid == os.geteuid()", "        return os.access(p, os.W_OK)"),
+    ("a10_root_not_looked_at", C, "            up = os.path.dirname(p)\n            if up == p:\n                break\n            p = up\n    return None\n\n\ndef path_faults",
+     "            up = os.path.dirname(p)\n            if os.path.dirname(up) == up:\n                break\n            p = up\n    return None\n\n\ndef path_faults"),
+    ("a10_entries_not_looked_at", C, "    placed = path_faults() + find_programs()", "    placed = find_programs()"),
+    ("a10_entry_not_checked", C, "        w = writable_above(d)\n        if w is not None:", "        w = None\n        if w is not None:"),
+    ("a10_relative_entry_taken", C, "        if not d or not os.path.isabs(d):", "        if not d:"),
+    ("a10_empty_entry_taken", C, "        if not d or not os.path.isabs(d):", "        if d and not os.path.isabs(d):"),
+    ("a10_interpreter_unchecked", C, "    w = writable_above(sys.executable)\n", "    w = None\n"),
+    ("a10_fastercap_absent_taken", C, '            if name == "FasterCap":\n                fails.append(', '            if False:\n                fails.append('),
+    ("a10_probes_before_the_check", C, "    placed = path_faults() + find_programs()     # before",
+     "    find_programs()\n    for line in tool_versions():\n        print(line)\n    placed = path_faults() + find_programs()     # before"),
+    ("a10_check_before_closing", C, "    try:\n        closed = protect()\n    except Unprotected as exc:",
+     "    placed = path_faults() + find_programs()\n    if placed:\n        for why in placed:\n            say(\"FAIL\", \"gate\", why)\n"
+     "        print(\"GATE X: NOT PASSED\")\n        return 1\n    try:\n        closed = protect()\n    except Unprotected as exc:"),
+    # GX10, B: signals and what a flow leaves
+    ("wx9_kill_pid_by_sigterm", C, "        os.kill(pid, 9)\n", "        os.kill(pid, 15)\n"),
+    ("wx9_flow_keeps_the_mask", C, "                                 preexec_fn=unblock_ending_signals if masked else None)", "                                 preexec_fn=None)"),
+    ("wx9_window_open", C, "        if masked:\n            signal.pthread_sigmask(signal.SIG_BLOCK, ENDING)\n", "        if masked:\n            pass\n"),
+    ("wx9_signal_ends_last_group_only", C, "        sys.stdout.flush()\n        end_groups()\n        sys.stdout.flush()\n    finally:",
+     "        sys.stdout.flush()\n        for pgid, what in GROUPS[-1:]:\n            end_group(pgid, what)\n        sys.stdout.flush()\n    finally:"),
+    ("b10_gate_keeps_the_mask", C, "        finally:\n            if masked:\n                signal.pthread_sigmask(signal.SIG_UNBLOCK, ENDING)", "        finally:\n            if masked:\n                pass"),
+    ("b10_flow_unblock_dropped", C, "    if hasattr(signal, \"pthread_sigmask\"):\n        signal.pthread_sigmask(signal.SIG_UNBLOCK, ENDING)", "    if False:\n        signal.pthread_sigmask(signal.SIG_UNBLOCK, ENDING)"),
+    ("b10_quit_left_ignored", C, "    for s in DEFAULTED:\n        signal.signal(s, signal.SIG_DFL)\n", ""),
+    ("b10_descent_not_looked_at", C, "            if parent == below:\n                mine = True", "            if False:\n                mine = True"),
+    ("b10_not_a_subreaper", C, "    if libc.prctl(36, 1, 0, 0, 0) != 0:", "    if True:"),
+    ("b10_below_not_ended", C, '    end_group(BELOW, "a process below the gate")\n', ""),
+    ("b10_group_of_minus_one_killed", C, "    if pgid <= 0:\n        return\n    try:\n        os.killpg(pgid, 9)", "    if pgid == 0:\n        return\n    try:\n        os.killpg(pgid, 9)"),
+    # GX10, C: the plate exactly, the readers' cases
+    ("wx9_first_digit_only", S, '    if v == 0 and re.search(r"[1-9]", m.group(2)):', '    if v == 0 and re.search(r"[1-9]", m.group(2)[:1]):'),
+    ("wx9_exponent_whole_taken", C, "            ok = isinstance(v, int)         # written whole",
+     "            ok = isinstance(v, int) or (isinstance(v, float) and v.is_integer() and 'e' in (getattr(v, 'text', '') or ''))         # written whole"),
+    ("wx9_pivot_1e7", S, "PIVOT_RELATIVE = 1e-12", "PIVOT_RELATIVE = 1e-7"),
+    ("c10_hand_by_float", C, "    return getattr(v, \"text\", None) or repr(float(v))\n\n\nclass Lines", "    return repr(round(float(v), 6))\n\n\nclass Lines"),
+    # GX10, D: the harness
+    ("wx9_harness_new_failure_counts", "calib/gate/tests/breaks.py", "hit = [b for b in failed" + " if b in seen and b not in by_code]", "hit = [b for b in failed if b not in by_code]"),
+    ("d10_harness_code_failure_counts", "calib/gate/tests/breaks.py", "hit = [b for b in failed if b in seen" + " and b not in by_code]", "hit = [b for b in failed if b in seen]"),
+    ("d10_harness_no_compile_check", "calib/gate/tests/breaks.py", "                why = compiles(rel, text.replace(old, new))\n", "                why = None\n"),
+    ("d10_harness_frame_anywhere", "calib/gate/tests/breaks.py", "def not_own(out):\n", "def not_own(out):\n    return set()\n"),
 ]
 
 TEST = [sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", "calib/gate/tests", "-t", ".", "-v"]
 ID = re.compile(r"^(test\w*) \(([\w.]+)\)")
 FAILED = re.compile(r"^FAIL: (test\w*) \(([\w.]+)\)")       # a catch: a test that failed by its own assertion
 ERRORED = re.compile(r"^ERROR: (test\w*) \(([\w.]+)\)")     # not a catch (GX7, F3)
+FRAME = re.compile(r'^  File "([^"]+)", line \d+')                # a frame of a traceback
+
+
+def not_own(out):
+    """The ids of the tests that FAILED by an AssertionError raised outside the tests' own files: the last frame of
+    its traceback is in the code under test (check.py may raise AssertionError itself), not in calib/gate/tests/
+    (GX10, D.2). Such a failure is not a test's own assertion. A FAIL with no frame given is taken as the test's own."""
+    out_ids, current, last = set(), None, None
+    for line in out.split("\n"):
+        m = FAILED.match(line) or ERRORED.match(line)
+        if m or line.startswith("=" * 20) or line.startswith("Ran "):
+            if current is not None and last is not None and "calib/gate/tests/" not in last.replace("\\", "/"):
+                out_ids.add(current)
+            current, last = (m.group(2) if m and line.startswith("FAIL: ") else None), None
+            continue
+        f = FRAME.match(line)
+        if f and current is not None:
+            last = f.group(1)
+    if current is not None and last is not None and "calib/gate/tests/" not in last.replace("\\", "/"):
+        out_ids.add(current)
+    return out_ids
+
+
+def compiles(rel, text):
+    """None if the broken file still compiles (a file that is not Python is not compiled), else why not (GX10, D.1):
+    a break that leaves its file unparseable shows nothing of what it names, and is counted apart, not run."""
+    if not rel.endswith(".py"):
+        return None
+    try:
+        compile(text, rel, "exec")
+    except (SyntaxError, ValueError) as exc:
+        return "%s: %s" % (type(exc).__name__, exc)
+    return None
 
 
 def escaped(text):
@@ -377,6 +452,10 @@ def main(argv=()):
                 if text.count(old) != 1:
                     results[name] = (None, None, None, text.count(old))
                     continue
+                why = compiles(rel, text.replace(old, new))
+                if why is not None:
+                    results[name] = ("no compile", None, None, why)
+                    continue
                 try:
                     with io.open(path, "w", encoding="utf-8", newline="\n") as f:
                         f.write(text.replace(old, new))
@@ -388,27 +467,38 @@ def main(argv=()):
                         if "__pycache__" in dirs:
                             shutil.rmtree(os.path.join(d, "__pycache__"))
                             dirs.remove("__pycache__")
-                hit = [b for b in failed if b in seen]
+                # GX10, D.2: a catch is a FAIL of a test of the baseline by an AssertionError raised in the tests' own
+                # files; a FAIL raised in the code under test, and a FAIL of a test not in the baseline, are no catch
+                by_code = not_own(out)
+                hit = [b for b in failed if b in seen and b not in by_code]
+                coded = [b for b in failed if b in seen and b in by_code]
+                new_fail = [b for b in failed if b not in seen]
                 err = [b for b in errored if b in seen]
                 # GX9, B: a test of the baseline that did not run under the break (vanished) is no catch either
                 gone = sorted(seen - set(ran_ids))
                 head = ("break: %s\nfile: %s\nreplaced: %r\nwith:     %r\ntests exit %d; %s; caught by (FAIL): %s; errored (not a "
-                        "catch): %s; vanished (not a catch): %s\n\n" % (
+                        "catch): %s; vanished (not a catch): %s; failed in the code under test (not a catch): %s; failed, not "
+                        "in the baseline (not a catch): %s\n\n" % (
                             name, rel, old, new, rc, ran, "; ".join(hit) or "NOTHING", "; ".join(err) or "none",
-                            "; ".join(gone) or "none"))
-                results[name] = (hit, err, gone, head + out)
+                            "; ".join(gone) or "none", "; ".join(coded) or "none", "; ".join(new_fail) or "none"))
+                results[name] = (hit, (err, coded, new_fail), gone, head + out)
         threads = [threading.Thread(target=worker, args=(t,)) for t in copies]
         for t in threads:
             t.start()
         for t in threads:
             t.join()
-        caught, only_error, missed = 0, 0, 0
+        caught, only_error, unbuilt, missed = 0, 0, 0, 0
         for name, rel, old, new in breaks:
             hit, err, gone, text = results[name]
             if hit is None:
                 missed += 1
                 say("%-36s NOT CAUGHT: the text to break is in %s %d times" % (name, rel, text))
                 continue
+            if hit == "no compile":
+                unbuilt += 1
+                say("%-36s NOT RUN: the broken %s does not compile (%s)" % (name, rel, text))
+                continue
+            err, coded, new_fail = err
             if keep_files:
                 with io.open(os.path.join(OUT, name + ".txt"), "w", encoding="utf-8", newline="\n") as f:
                     f.write(text)
@@ -417,16 +507,20 @@ def main(argv=()):
             if hit:
                 caught += 1
                 verdict = "caught by a failure: " + short(hit)
-            elif err or gone:
+            elif err or gone or coded or new_fail:
                 only_error += 1
-                verdict = "NOT CAUGHT: caught only by an error or a vanished test"
+                verdict = "NOT CAUGHT: caught only by an error, a vanished test or a failure not a test's own"
             else:
                 missed += 1
                 verdict = "NOT CAUGHT"
-            say("%-36s %s%s%s" % (name, verdict, ("; errored, not a catch: " + short(err)) if err else "",
-                                  ("; vanished, not a catch: " + short(gone)) if gone else ""))
-        say("breaks: %d of %d caught by a test's own assertion; %d only by an error or a vanished test; %d missed%s" % (
-            caught, len(breaks), only_error, missed, "" if only is None else " (the breaks named with --only; no kept file written)"))
+            say("%-36s %s%s%s%s%s" % (name, verdict, ("; errored, not a catch: " + short(err)) if err else "",
+                                      ("; vanished, not a catch: " + short(gone)) if gone else "",
+                                      ("; failed in the code under test, not a catch: " + short(coded)) if coded else "",
+                                      ("; failed, not in the baseline, not a catch: " + short(new_fail)) if new_fail else ""))
+        say("breaks: %d of %d caught by a test's own assertion; %d only by an error, a vanished test or a failure not a "
+            "test's own; %d do not compile; %d missed%s" % (
+                caught, len(breaks), only_error, unbuilt, missed,
+                "" if only is None else " (the breaks named with --only; no kept file written)"))
         if keep_files:
             with io.open(os.path.join(OUT, "result.txt"), "w", encoding="utf-8", newline="\n") as f:
                 f.write("\n".join(said) + "\n")
