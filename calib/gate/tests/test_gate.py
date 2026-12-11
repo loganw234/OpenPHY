@@ -2433,7 +2433,7 @@ class StrictBounds(unittest.TestCase):
                                   ("67", 67.4999, True), ("67", 67.5001, False),
                                   # GX9, B: exactly at the bound, 60.1 - 60.05 is 0.05 + 4.3e-15 in floats: taken only
                                   # by the slack (1 + 1e-9); just beyond the slack, refused
-                                  ("60.1", 60.05, True), ("60.1", 60.0499999999, False),
+                                  ("60.1", 60.05, True), ("60.1", 60.0499999999, False), ("67.2", 67.25, True),
                                   ("6.72262e1", 67.2262, False), ("0", 67.2262, False), ("-67.2", 67.2262, False), ("true", 67.2262, False)):
             with self.subTest(text=text, hand=hand):
                 targets, auth = self.lines_with(text, hand)

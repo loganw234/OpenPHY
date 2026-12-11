@@ -84,7 +84,8 @@ def spice_value(tok, signed=False):
     """A plain SPICE number with an optional scale suffix. Positive unless signed (the published ring netlist holds
     a few negative coupling capacitances, as Magic writes them). Raises ValueError only, by name: the number is read
     by float() of its own text, which gives infinity or 0 for what is beyond a float's range (1e309, 1e-400), and
-    both are refused here (GX7, F1: 10.0 ** 309 raised OverflowError, which stopped the gate; WX6 finding 1)."""
+    both are refused here, signed or not (GX7, F1: 10.0 ** 309 raised OverflowError, which stopped the gate; WX6
+    finding 1; GX9, D: signed, 1e-400 had been taken as 0); a value written as 0 is 0 when signed."""
     m = NUMBER.match(tok)
     if not m or (m.group(1) and not signed):
         raise ValueError("'%s' is not a plain %sSPICE number" % (tok, "" if signed else "unsigned "))

@@ -54,9 +54,13 @@ to the decimals the targets file writes it with, as written (round 8; WX7, findi
 number's own text, so `67.2` holds it to 0.05, `67.20` to 0.005 (and is refused: 67.2262 is 0.026 from it), `67.0`
 to 0.05, `67` (a whole number) to 0.5; a figure written with an exponent (`6.72e1`) has no decimals of its own and
 is refused, and so are zero, a negative figure and `true`. The bound is half a unit of the last decimal written,
-times (1 + 1e-9), the slack for the float error in 0.5 x 10^-d; a figure at the bound is taken (tests
+times (1 + 1e-9), the slack for the float error in the difference: a figure exactly at the bound is taken. The
+slack decides cases: written `60.1` against a hand figure of 60.05, the difference in floats is 0.05 + 4.3e-15,
+beyond 0.05, and is taken only because of the slack; 60.0499999999 (1e-10 beyond the bound, past the slack) is
+refused. Exactly at the bound, `67.2` against 67.25 and `67.22` against 67.2250 are taken; nearer than the slack's
+width no figure is held apart from the bound (round 9; WX8, finding 1; tests
 `StrictBounds.test_the_plate_at_each_bound`, `test_decimals_as_written`; breaks `f_plate_tolerance_06`,
-`c_decimals_by_repr`). The plate figure lives in two places;
+`c_decimals_by_repr`, `f9_slack_negative`, `f9_slack_removed`, `f9_slack_widened`). The plate figure lives in two places;
 the authority's is the one the gate compares with, and the reading holds the other to it. Which reference a kit's
 wire is held to comes from `pass_lines.X.wire_against_by_kit`; the gate refuses by name a value there it does not
 know (it knows `field_solve`), a kit it has no structures for, and a kit named for the field solve whose authority
@@ -118,6 +122,24 @@ processes by design: the gate holds against them what it reads before they start
 path and the check above, and its own `/proc` entry (below); it does not hold what they do in their own
 processes.
 
+Programs found by name (round 9; WX8, finding 4). The gate starts three programs of its own: `magic`, `FasterCap`
+and `ngspice` (`check.py` `PROGRAMS`). Before any process of the parcel's runs, and before it starts any of them, it
+finds each once on `PATH` as an absolute path (`find_programs`). A program whose file, or any directory above it,
+this user can write is `FAIL gate the program '<name>' the gate starts was found at <path>, and <what> is writable
+by this user ...`; the gate starts none of them and ends `GATE X: NOT PASSED`. The file and the directories above
+it are checked both as found on `PATH` and as resolved through links. After that, every start of the three is by
+the absolute path found: the version probes (`tool_versions`) and the field solve's FasterCap (`fieldsolve.solve`,
+which refuses a program that is not an absolute path). In the image the three are found in `/foss/tools/bin` and
+resolve into `/foss/tools/*/bin`, all root's and not writable by the gate's user (GX9's probe, aibox, 2026-12-11
+00:51). `PATH`'s first entry there, `/headless/.local/bin`, does not exist, but the user can make it: a program
+planted there by a flow of one run is found first by the next run in the same container, and is then refused by
+name. This holds only what the gate itself starts. `tie.py` starts `ngspice` through `sim/spice.py`, by its name,
+on the caller's `PATH`; that is the seam's to mend (`sim/` is not the gate's), and until then what `tie.py`'s
+`ngspice` is rests on the caller's `PATH`. The flow's own Python is started by `sys.executable`, an absolute path.
+Tests: `Programs9`, `AuthorityNumbers.test_the_tool_probes_timeout` and `AuthorityNumbers.test_fastercap_timeout_and_halfwidth` (each
+start by the path found). Breaks: `c9_found_not_checked`, `c9_not_stopped`, `c9_versions_by_name`,
+`c9_solve_by_name`, `c9_solve_path_unheld`, `c9_resolved_half_dropped`, `c9_found_half_dropped`.
+
 Every file the gate reads and does not own, and the test that holds it absent or wrong:
 
 | File | Absent or wrong | Test |
@@ -142,7 +164,7 @@ wrote, what it can raise, and where that becomes a refusal:
 | Reader | Reads | Can raise | Becomes |
 |---|---|---|---|
 | `strict.load_json` | `authority.json` (round 8), the flow's `offers`, `files`, the ring's prediction, `passed.json`, `spec/targets.json`, `third_party/MANIFEST.json` | `Refused` only: a repeated key, `NaN`/`Infinity`, a float beyond range (`1e309`), a whole number of more than 308 digits, either sign (so a 309-digit number a float could hold is refused too: `1` and 308 zeros is 1e308, below a float's 1.8e308; 308 digits are taken: `StrictBounds.test_whole_numbers_at_the_bound`, break `f_whole_bound_400`), not JSON, not UTF-8, unreadable, nested past Python's limit (`RecursionError`), a `MemoryError` | the pair's refusal; `FAIL passed`; `FAIL lines`; `FAIL inputs` (`read_not_owned_json`) |
-| `strict.spice_value` | each R and C value | `ValueError` only: the number is `float()` of its own text, so `1e309` is infinity and `1e-400` is 0, and both are refused as not positive and finite; a value nearer 0 than 2.2e-308 (a subnormal float, such as `4.9e-324`, whose reciprocal is infinity) is refused as not a normal number (round 8; WX7, finding 7; `Causes8`, break `d_subnormal_taken`) | `Refused` with its line, in the readers below |
+| `strict.spice_value` | each R and C value | `ValueError` only: the number is `float()` of its own text, so `1e309` is infinity and `1e-400` is 0: unsigned both are refused as not positive and finite; signed (the published ring netlist's values) `1e309` is refused as not finite and a value written with a digit not 0 that `float()` takes to 0 (`1e-400`, `-1e-330`) as below a float's range, while one written as 0 (`0`, `0.0`, `-0`) is 0 (round 9; WX8, finding 6; `Bounds9.test_signed_values_below_a_floats_range`, break `d9_signed_underflow_taken`); a value nearer 0 than 2.2250738585072014e-308 (`sys.float_info.min`; a subnormal float, such as `4.9e-324`, whose reciprocal is infinity) is refused as not a normal number, that value itself taken and the float just below it, 2.225073858507201e-308, refused (round 8; WX7, finding 7; `Causes8`, `Bounds9.test_normal_min_itself_and_the_float_below`; breaks `d_subnormal_taken`, `f9_normal_min_inclusive`) | `Refused` with its line, in the readers below |
 | `strict.read_rc_netlist` | the flow's netlists | `Refused` only (the file's lines by `_raw_lines`: unreadable or not UTF-8 is a `Refused`; so is a file of more bytes than `numbers.netlist_max_bytes`, by its size before it is read, or of more lines than `netlist_max_lines`, as it is read, and a `MemoryError`: round 8, E; `Sizes`, breaks `e_*`) | the pair's refusal (`FAIL`, or `report` when not claimed); in the control, `control could not go on: ... the flow was refused` |
 | `strict.check_ring_netlist` | the ring's netlist (`tie.py`) | `Refused` only (a `.subckt` with no name is one, round 7) | `tie.py`'s refusal |
 | `check.read_offers` | `offers.json` | `Refused` (`offers` and `not_offered` must be lists, round 7) | `FAIL extract the flow's offers` |
@@ -324,10 +346,21 @@ Every other number that can decide a verdict is in `authority.json` `numbers`, e
 measured beside it (round 7; WX6, finding 6). The gate reads them at its start (`numbers_of`), before anything is
 run, and refuses the run by name (`FAIL lines`, NOT PASSED) if one is absent; if an entry is not an object of
 exactly `value`, `why` and `measured`, or either text is blank or not text; if the value is `true` or `false`, not
-a finite number, or not whole where it must be; if it is outside its range (the column below, both ends taken,
-written beside its kind in `check.py` `NUMBER_KEYS`; round 8; WX7, finding 9); or if the block holds a key it does
-not use; and uses no other (tests `AuthorityNumbers`, `NumberRanges`, `NineteenFigures`; breaks `f4_*`, one for
-each place a number was typed, `c_numbers_*`, `f_numbers_*`). Times are of aibox in the image, 2026-12-10 about 13:10, a machine
+a finite number, or, for a key whose kind is whole, not written as a whole number (`2.0` is refused for such a
+key, decided in round 9: a whole number is written whole; a key of the other kind written whole, `30`, is taken as
+`30.0`; `Bounds9.test_a_whole_number_key_written_as_a_float`, breaks `f9_int_key_float_taken`,
+`f9_kind_not_applied`); if it is outside its range (the column below, both ends taken, written beside its kind in
+`check.py` `NUMBER_KEYS`; round 8; WX7, finding 9); or if the block holds a key it does not use; and uses no other
+(tests `AuthorityNumbers`, `NumberRanges`, `NineteenFigures`; breaks `f4_*`, one for each place a number was typed,
+`c_numbers_*`, `f_numbers_*`). The ranges are the gate-writer's choice (GX8's), typed in `check.py`, and rest on
+nothing measured: each is a bound on what the number may be set to without editing the code, wide around the
+value chosen, and held only by the registry's hash of this directory (round 9; WX8, smaller points). In words:
+the three process timeouts 1 s to 86400 s (a day) and the tool probe's 1 s to 3600 s (an hour) are round bounds of
+a wait; `figures_as_read_relative` 1e-15 to 1e-6 lies between a float's last bits and a part per million;
+`hand_arithmetic_relative` 1e-9 to 1e-2 lies between a figure's last written place and one per cent;
+`field_solve_halfwidth_um` 5 to 1000 um is from a little wider than the structures to far wider than any of them;
+the three netlist limits (1000 to 10^9 bytes, 10 to 10^7 lines, 3 to 5000 nodes) run from a size no extraction of
+the gate's structures is under to one past which the gate's memory or time is not held. Times are of aibox in the image, 2026-12-10 about 13:10, a machine
 loaded by other agents' runs, through GX7's probe of the passing control at seed 25 (`ledger`, GX4.md):
 
 | Number | Value (range taken) | What it fails | Measured beside it |
@@ -353,7 +386,10 @@ the copies must be its figure before, so 1 (the plan's); `strict.py`'s 308 digit
 normal float (`sys.float_info.min`, 2.2e-308) below which a value is refused, and the pivot of the resistor solve,
 1e-12 of the network's largest conductance (`PIVOT_RELATIVE`), below which the network is refused as one the solve
 cannot hold to its tolerance (a network whose conductances span more than 1e12 can be refused so though a solve in
-exact arithmetic would give it); and `END_WAIT_S`, 10 s, the time the gate waits for a process group it ended to be
+exact arithmetic would give it: a series of 1 and 2e12 ohm is refused, one of 1 and 5e11 ohm is solved to within
+1e-4 and one of 1 and 1e6 ohm to within 1e-9; round 9, `Bounds9.test_the_pivot_on_both_sides`, breaks
+`f9_pivot_1e100`, `f9_pivot_1e3`; a resistor is joined both ways whichever node it names first,
+`Bounds9.test_a_resistor_written_the_other_way`, break `f9_near_one_direction`); and `END_WAIT_S`, 10 s, the time the gate waits for a process group it ended to be
 gone (below), past which a FAIL line names what still runs. The ring's predicted periods must be above 0 and below
 1 us (`read_prediction`); the ring is a report, so that bound decides no verdict, and no closer bound is held.
 
@@ -543,21 +579,61 @@ where the caller has closed everything above the gate to the parcel's processes;
 that is the repository's own README's to state (`README.md`, "The one command"), not this directory's. The gate's own verdict needs its
 exit code too: `gates/run` takes `GATE X: PASSED` only with exit 0, and a flow cannot give the gate's exit code.
 
-Nothing of the parcel's outlives the gate where the gate can see it (round 8, B.2). Each flow process runs in a
-process group of its own, which the gate makes (a new session whose id is the flow's pid). When the flow returns,
-or meets its limit and is killed, the gate ends whatever is left in that group (SIGKILL to the group), waits up to
-`END_WAIT_S` (10 s) for it to be gone, and prints `FAIL flow <script> <step> left N process(es) running (pid ...);
-the gate ended it: a flow that leaves a process behind has not passed`; the flow's step is then refused (`... left
-processes running after it returned; the gate ended them`). Before its last line the gate ends every such group
-again (`closing`). Tests `Leftovers` (a child left sleeping; a grandchild left holding the flow's output; a child
-left when the flow meets its limit; nothing left), breaks `b_group_not_ended`, `b_flow_in_the_gates_group`. What
-this does not hold: a process that leaves the group (`setsid`, a session of its own) is not seen and not ended. It
-can outlive the gate; a caller that reads the gate's output through a pipe then waits as long as that process
-holds an end of the pipe it got by `/proc` (above), and sees whatever it writes there, after the gate's own last
-line. The gate's output is not given to a flow (its output and error go to a log file; no other descriptor is
-passed), so a process of the flow holds the caller's pipe only by reaching it through `/proc`. A group is named
-by its first process's id; were the system to give that id again to a new group within the run, the gate's last
-ending would reach that group too: the gate does not check for this.
+Nothing of the parcel's outlives the gate where the gate can see it (round 8, B.2; round 9, A). Each flow process
+runs in a process group and a session of its own, which the gate makes (a new session whose id, and its group's,
+is the flow's pid). When the flow returns, or meets its limit and is killed, the gate finds every process whose
+process group OR session is that id and that is not a zombie (`group_members`, from `/proc/<pid>/stat`), so a
+child that left the group by `setpgid` and stayed in the session is found too (round 9; WX8, finding 2). It sends
+SIGKILL to the group and to each process found by its own pid (a signal to the group does not reach one that left
+it), finds them again before each round of signals, waits up to `END_WAIT_S` (10 s) for none to be left, and
+prints `FAIL flow <script> <step> left N process(es) running in its group or session (pid ...); the gate ended
+it: a flow that leaves a process behind has not passed`, and, if any still run after the wait, a second `FAIL flow
+<script> <step>: N process(es) of its group or session still ran 10 s after the gate ended them (pid ...)`; the
+flow's step is then refused (`... left processes running after it returned; the gate ended them`). Before its last
+line the gate ends every recorded group again (`closing`). Tests `Leftovers` (a child left sleeping; a grandchild
+left holding the flow's output; a child left when the flow meets its limit; nothing left), `Members9` (by group or
+session, a zombie not counted, a `setsid` process not seen, each ended by its pid, the second FAIL reached,
+`closing` ending what is recorded), `Leftovers9.test_a_child_that_left_by_setpgid`; breaks `b_group_not_ended`,
+`b_flow_in_the_gates_group`, `a9_members_session_dropped`, `a9_members_group_dropped`, `a9_zombies_counted`,
+`a9_no_kill_by_pid`, `a9_still_not_said`, `a9_closing_no_end_groups`.
+
+Signals (round 9; WX8, finding 3). On SIGTERM, SIGHUP or SIGINT the gate ends every group it has recorded as
+`closing` does (with the same `FAIL flow` lines for what was left), prints no verdict line, and exits 128 plus the
+signal's number (143, 129, 130), never 0 (`on_ending_signal`; tests `Leftovers9.test_sigterm`, `test_sighup`,
+`test_sigint`, each with a flow blocked in a sleep and a child of it left sleeping: after the gate is gone both are
+gone; breaks `a9_signals_not_caught`, `a9_signal_no_end`, `a9_signal_exit_zero`). A signal cannot land between a
+flow's start and its record: the three signals are blocked from before the gate starts the flow until the group
+is recorded, and a signal sent in that time is taken, and the group ended, once they are unblocked (the flow
+unblocks them in its own process before it runs). This is read from the code (`run_part_process`); no test sends a
+signal into that window. What cannot be closed: SIGKILL, which no process can catch, leaves every
+group running; so does a signal of any other kind that ends the gate. The gate's own children (the version probes,
+the field solve's FasterCap) are not in a flow's group and are not ended by the handler; they end when their own
+work or limit ends.
+
+What the last ending does not hold. A process that leaves the session (`setsid`, a session of its own) is in
+neither the flow's group nor its session: it is not seen and not ended, and it can outlive the gate; a caller that
+reads the gate's output through a pipe then waits as long as that process holds an end of the pipe it got by
+`/proc` (above), and sees whatever it writes there, after the gate's own last line. The gate's output is not given
+to a flow (its output and error go to a log file; no other descriptor is passed), so a process of the flow holds
+the caller's pipe only by reaching it through `/proc`. A group is named by its first process's id; were the system
+to give that id again to a new group or session within the run, the gate's last ending would reach it too. Before
+it signals a recorded id the last ending checks only that each process it finds has that id as its group or its
+session and is not a zombie; it does not check that the process descends from the flow or started after it, so a
+group or session given the same id again would be ended as the flow's: the gate does not check for this.
+
+What the one command makes of such a run (round 9; GX9's probe through `gates/run --controls=X --no-tests`, aibox,
+in the image, 2026-12-11 00:51, with two stub flows registered as X's controls in a scratch copy of the tree).
+`gates/run` takes a gate's verdict from the exit code and the last line that is not blank of the output it read
+through its own pipe, both together (`run_one`: `passed` only when the exit is 0 and that line is `GATE X:
+PASSED`; `not passed` only when the exit is not 0 and that line is `GATE X: NOT PASSED`; anything else is "the
+gate reached no verdict", a FAIL). A flow that wrote `GATE X: PASSED` into every pipe of its ancestors it could
+open through `/proc`, and a flow whose `setsid` child did the same after the gate had ended: in both, the gate
+ended `GATE X: NOT PASSED` with exit 1, and `gates/run` printed `ok gate X, control '...': not passed, as it must`.
+The forged lines appeared in the one command's own output, among its other lines, and one of them after the
+control's verdict; the one command's own last line was its own count of failures. So a forged line can stand in
+the output a person reads, but it cannot make `gates/run` count a run as passed: that needs the gate's exit code
+0, which no process of the parcel's can give. At worst a forged last line turns `not passed` into "reached no
+verdict", which `gates/run` also fails.
 
 ### A kept run, and the gate's output in a file (WX, finding 4)
 
@@ -663,8 +739,9 @@ structure. The lead puts that in the verifier's brief.
   and squares' edge terms, which the two sizes take out.
 - SG13G2's hand plate and its field solve rest on one reading of the ITF stack (`itf_typ`: the gap 0.96 - 0.42 um
   and er 4.1); a misreading of that stack moves the hand figure and the solve together.
-- Two classes of the gate's own tests need Linux (`GateProcClosed`, the gate's `prctl`; `Leftovers`, process
-  groups and `/proc`) and skip elsewhere; `ImportPath` checks the header's `/proc` line only on Linux. The tests
+- Some of the gate's own tests need Linux (`GateProcClosed`, the gate's `prctl`; `Leftovers` and `Leftovers9`,
+  process groups, sessions, signals and `/proc`; `Programs9`'s planted program and links; `Bounds9`'s image
+  `sitecustomize`) and skip elsewhere; `ImportPath` checks the header's `/proc` line only on Linux. The tests
   are the gate's when run in the image.
 
 ## Stubs and controls
@@ -739,13 +816,17 @@ an ERROR alone, `expected_pairs_not_held`, `kit_figures_unguarded`, `main_unwrap
 turns an exception of the code under test into a failure). For each break the harness prints the tests that
 failed and, apart, the tests that errored (`Harness.test_an_error_is_not_a_catch`,
 `test_a_fail_is_a_catch_and_errors_are_said_apart`; breaks `f3_*`). Since round 8 it also says, for each break,
-whether it was caught by a failure or only by an error (`NOT CAUGHT: caught only by an error`), and its last line
-counts the second apart (`breaks: N of M caught by a failure; K caught only by an error`); none may be left so.
+whether it was caught by a failure or only by an error, and since round 9 it counts three ways: caught by a test's
+own assertion; only by an error or by a test that vanished (a test of the baseline that did not run under the
+break: `NOT CAUGHT: caught only by an error or a vanished test`, with the tests named); and missed (its last line:
+`breaks: N of M caught by a test's own assertion; K only by an error or a vanished test; J missed`); none may be
+left in the second or the third (`Harness9`; breaks `f9_harness_vanished_unflagged`, `f9_harness_vanished_not_found`;
+WX8, its point 7).
 Its patterns are tried on what unittest itself prints, a failure, an error, both, neither and a failing subtest
 (`WX7Breaks.test_the_harness_patterns_on_real_output`; breaks `f_harness_*`; WX7, finding 10). Since round 7 the suite on a break runs
 without `-f` (with `-f` a test that errored first would end the run before a later FAIL), and one copy is broken
 at a time unless `--workers 2` is given (one busy process on a shared machine), so the whole run passes an hour:
-about the suite's time, near two minutes on a loaded aibox (more since round 8), for each of the breaks (138 since round 8). `--only a,b,c` runs the breaks
+about the suite's time, near two minutes on a loaded aibox (more since round 8), for each break in `BREAKS`. `--only a,b,c` runs the breaks
 named and writes no kept file. The kept files under `controls/breaks/` are still round 6's run (`made.txt`): GX7
 ran only the breaks it added or touched, with `--only`, and so did GX8; the whole run is the lead's. A kept file of a break no longer listed is taken away (in the tree the run
 ran on: env/run brings back the files a run wrote, not the ones it removed, so a run sent through env/run leaves
