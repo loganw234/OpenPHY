@@ -629,9 +629,9 @@ What it sees. In the worker, and in the profile command (run through `toolworker
     (GA10, WA9's finding 7): after `=` or `-` (`echo --lang=python`, `--python-version`: an option's value names a language
     and starts nothing), or followed by `-`, `.` and a letter, or a letter (`python3-config`, `python-notes.txt`,
     `pythonic`), or a directory of that name (`/usr/lib/python3/...`), or after `>` or `<` (`echo x>python3` writes a file
-    of that name). The whole command is judged, however long; it is cut (to 200 characters, and its directory to 100) only
-    where it is kept for printing (GA11, WA10's finding 7: before, the command was cut to 2000 characters before it was
-    judged);
+    of that name). The whole command is judged, however long; it is cut only where it is kept for printing: the worker
+    keeps 200 characters of it and 100 of its directory, and the gate prints at most 120 characters of each start, at most
+    8 starts (GA11, WA10's finding 7: before, the command was cut to 2000 characters before it was judged);
   - (GA11, WA10's finding 7) a Python process by its `#!` line: a started file whose first line (at most its first 256
     bytes are read) is `#!` and a Python word or this interpreter's path by the rule above (`#!/usr/bin/env python3`). The
     files read: the program the command starts (its first piece, found on `PATH` when it holds no `/`, else taken against
