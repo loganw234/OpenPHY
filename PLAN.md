@@ -1489,51 +1489,65 @@ gate's README should know which of its sentences a verifier has found inexact an
 line below is a verifier's finding as the verifier told it; the lead has not redone the verifiers' runs, but
 for the one named in gate X's line.
 
-- Gate A at c01920b (its verifier after the eleventh round). Its README says the tree's top comes last where
-  the three hand scripts look for their modules: a file of a module's name planted at the tree's top is
-  taken first (the hand scripts are run by a person and give no verdict). Not stated: a tool written to
-  attack the gate can make the path of the worker's record a pipe, after which the gate waits without end
-  or reads a record the tool wrote; it can replace a function of Python's inside the worker; it can signal
-  the gate, which then gives no verdict line (never a pass); a truth value or a string where a figure
-  belongs is taken; two honest spellings of a Python command in a tool's shell line are failed, which is a
-  false FAIL.
+- Gate A at c01920b (its verifier after the eleventh round; which commit the verifier was given is the lead's
+  record). Its README says the tree's top comes last where the three hand scripts look for their modules: it
+  comes before the gate's own directory, so a file with the name of one of the gate's own modules, planted at
+  the tree's top, is taken (one with the name of a module of Python's own was not). The hand scripts are not
+  part of the gate; that they are run by a person and give no verdict is the lead's reading, not the
+  verifier's. Found, and not stated or stated only in part: a tool written to attack the gate can make the
+  path of the worker's record a pipe, after which the gate waits without end, or reads a record the tool
+  wrote (the README calls the window for this a short one that a process must watch for, which the verifier
+  found untrue); it can replace a function of Python's inside the worker (the README names the watch's own
+  wrapper and hook, not the worker's modules); the parcel's own process can signal the gate, which then
+  gives no verdict line (the README says so only of signals from whatever started the gate); a truth value
+  or a string of digits where a figure belongs is taken as a number; two honest shell lines that only name
+  Python are failed as starting a Python process.
 - The one command at 4c643c0 (its verifier after the eighth round). The top README says a field of the wrong
   shape elsewhere in the registry is a FAIL: three fields ("name", "in_image", "entered") have no check of
-  their shape. It says a line of the file .gitignore is read as it stands: a carriage return is read as a line end.
-  It says a bad .gitignore is a FAIL "that says which": changed in the middle of a run it is named as
-  changed or removed, not for what it is. Not stated: a regular file named "build" at the top is listed and
-  never compared; the text of a ".git" that is a file is not compared; code on PYTHONPATH runs before the
-  refusal of a start without -I is printed; the clearing has a narrow window in which a directory swapped
-  for a link is followed.
-- Gate M at 2316f21 (its verifier after the ninth round). Its README says the model's process group is killed
-  on each signal a process can catch: a signal that arrives inside the model's start, when the gate's process
-  has more than one thread, or inside the ending of the groups, leaves the model's processes alive. Not
-  stated: a model that writes to the gate's pipe for answers on purpose can leave gate and model waiting on
-  each other, or stop the gate on an error it did not expect; figures of the targets file within the last bit
-  of the ramp's bound stop check 3b with no verdict; an exit raised with code 0 inside a check ends the gate
-  with exit code 0 and no verdict line.
-- Gate X at 6c8e5a8 (its verifier after the tenth round). The gravest, named plainly: a flow can write a file
-  of a module's name into a directory at the tree's top that the image's own installation puts on every
+  their shape. It says a line of the file .gitignore is read as it stands: a lone carriage return is read as
+  a line end (one before the line feed is dropped, as git drops it). It says a bad .gitignore is a FAIL "that
+  says which": made not UTF-8, given a NUL or made a directory in the middle of a run, it is named as changed
+  or removed, not for what it is. It says the comparison leaves out `build/` at the top "and only it": a
+  regular file named "build" at the top is listed and never compared. It says a symbolic link is neither
+  followed nor removed: by the verifier's reading, with no run to show it, the clearing has a narrow window
+  in which a directory swapped for a link is followed. Not stated: the text of a ".git" that is a file is not
+  compared; code on PYTHONPATH runs before the refusal of a start without -I is printed.
+- Gate M at 2316f21 (its verifier after the ninth round; which commit the verifier was given is the lead's
+  record). Its README says the model's process group is killed on each signal whose default is to end a
+  process and that a process can catch: a signal that arrives inside the model's start, when the gate's
+  process has more than one thread, or inside the ending of the groups, leaves the model's processes alive,
+  and neither window is stated. It says a head that the gate's own child does not send is refused: a head
+  that says ok and also carries a refusal stops the gate on an error it did not expect. It says a figure of
+  the targets file that check 3b cannot use is a FAIL line that names it: figures within the last bit of the
+  ramp's bound pass the reading and then stop check 3b with exit code 1, no verdict and no FAIL line. Under
+  its stated limit that there is no timeout: an answer followed by more bytes, or a second answer, can leave
+  gate and model waiting on each other (the verifier could not read the causes; that it takes a model that
+  writes to the gate's pipe on purpose is the lead's reading). Not stated: an exit raised with code 0 inside
+  a check ends the gate with exit code 0 and no verdict line.
+- Gate X at 6c8e5a8 (its verifier after the tenth round). The most serious, named plainly: a flow can write a
+  file of a module's name into a directory at the tree's top that the image's own installation puts on every
   Python's search path, and the next run of the gate in that tree imports it; in the verifier's run a control
   that must fail ended with exit code 0 and a forged last line. The gate's own code does not hold this. The
   project's launcher (`env/run`, since the simulator path's mend round) masks the file that names that
   directory, so in a container it starts the directory is on no search path; the lead ran the verifier's own
   probe on the merged tree through the launcher and it forged nothing (the lead's ledger, entry of 10:07:43).
-  The gate's README says the gate rests on the launcher for this (its lines 162 to 165); its sentence at lines
-  95 to 96 holds only with that launcher. Not stated: the list of leftover processes is cut at ten; two shell
-  variables (BASH_ENV, ENV); the refusal of output to a file is reached after three probes of versions
-  have started. No test holds that "." is refused as an entry of the search path, nor that the header follows
-  the reaper's state.
+  The gate's README says what the gate rests on the seam for here (its lines 162 to 165); its sentence at
+  lines 95 to 96, which the verifier found false, holds only with that launcher: that is the lead's reading.
+  Not stated: the list of leftover processes is cut at ten; two shell variables (BASH_ENV, ENV) are not
+  looked at; the refusal of output to a file is reached only after three probes of versions have started. No
+  test holds that "." is refused as an entry of the search path, nor that the header follows the reaper's
+  state.
 - The simulator path at 99b3106 (its verifier after the mend round). The top README says no Python of another
-  prefix was found under the image's tool directories: the verifier's run found two, in two virtual
-  environments that nothing of the tree starts and that are not on the pinned search path. The docstring of
-  the test at `tests/test_env.py` 773 says "member by member": three of the first process's four refusals (a
-  relative entry, the flags it was started with, a site directory the user can write) are held by no test,
-  nor is the resolved leg of `env/inside.py`'s writer_of. Not stated, or stated less exactly than it could
-  be: the README's account of the eight loader variables is narrower than the image's lists; four exit codes
-  and five writable places are not in it; the pin of the start-up file is read from `env/kits.json` in the
-  tree, which a parcel's process can write (the one command's comparison of the tree after the step is what
-  holds that); a site file pinned as empty is taken as masked whatever it is.
+  prefix was found under the image's tool directories: the verifier's run found two virtual environments
+  there, each with a Python of its own, that nothing of the tree starts and that are not on the pinned search
+  path. The docstring of the test at `tests/test_env.py` 773 says "member by member": three of the first
+  process's four refusals (a relative entry, the flags it was started with, a site directory the user can
+  write) are held by no test, nor is the resolved leg of `env/inside.py`'s writer_of. Not stated, or stated
+  less exactly than it could be: the README's account of the eight loader variables is narrower than the
+  image's lists; four exit codes and six writable places are not in it; the pin of the start-up file is read
+  from `env/kits.json` in the tree, which a parcel's process can write (only the one command's comparison of
+  the tree after the step holds that, and only if the file is not put back before the step ends); a site file
+  pinned as empty is taken as masked whatever it is.
 - The tools that rewrite the history for publication are not files of this repository. Their verifier (after
   the seventh round) found no private string in the three rewritten branches by a search of its own; what
   was passed over is in the lead's ledger, entry of 10:15:18.
