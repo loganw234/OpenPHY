@@ -55,8 +55,8 @@ Its rules, each held by a test in `tests/test_run.py`:
   every clearing the whole tree is walked, passing over the tree's own top-level `.git` and nothing else of that
   name (the directories of fetched files are walked too), and a symbolic link of any kind, a regular file with
   more than one link, a FIFO, a socket, a device, or a `.git` below the top (a directory or a file: nothing in this
-  tree has one) is a FAIL naming each, and nothing more is run. A gate's hash covers every file under its directory, whatever its name (one ending `.pyc`, one in a
-  `__pycache__` or under a `.git` included).
+  tree has one) is a FAIL naming each, and nothing more is run. A gate's hash covers every file under its
+  directory, whatever its name (one ending `.pyc`, one in a `__pycache__` or under a `.git` included).
 - **R2. What the command hands to Python as a script is source text.** Just before each run of a gate's command or
   a control's script, the file is read and refused by name unless it is a regular file, decodes as UTF-8, holds no
   NUL byte, and begins neither as a compiled file does (two bytes, then a carriage return and a line feed) nor as
@@ -160,8 +160,8 @@ starts (the lead's tests and a gate's own tests, which unittest finds and loads;
 modules and data they open; the frame's and the budget's children; `env/inside.py`, which reads `env/kits.json`
 and the manifests) open files of the tree with plain opens, guarded only by the clearing just before their step
 (R1 then finds the tree holds nothing but regular files and directories); a FIFO put in place after that
-clearing, by a process still running, can make one of them wait. `env/run` reads two files of the tree itself (`env/kits.json`
-and the command it carries) the same way; it copies the tree to another machine with `tar`, which stores a FIFO
+clearing, by a process still running, can make one of them wait. `env/run` reads two files of the tree itself
+(`env/kits.json` and the command it carries) the same way; it copies the tree to another machine with `tar`, which stores a FIFO
 or a link as what it is without opening it: the far side's unpacking (its `data` filter) refuses a FIFO or a
 device, and a link that stays inside the tree arrives as a link, which the run there names (R1). What stays open
 there: `tar` looks at a file and then opens it, so a FIFO that takes a regular file's place in between makes that
@@ -178,8 +178,8 @@ lead's (`sim/`, `spec/`, `tests/`, `env/`) changed by one gate's parcel is named
 gate may already have imported it. What stays open: a file changed and changed back within one step (what a gate
 leaves in its process group is ended when it returns, so a change after that is by a process outside the group, or
 by the command's own); a file under a name the listing leaves out (below, "What the listing leaves out"), which is
-not listed; and under `--jobs` the step named, which is the one after which the change was seen, not always the one that made it. The
-one command's own children put the tree's top on `sys.path`: the frame's (`gates/run`, `FRAME`) and
+not listed; and under `--jobs` the step named, which is the one after which the change was seen, not always the
+one that made it. The one command's own children put the tree's top on `sys.path`: the frame's (`gates/run`, `FRAME`) and
 `spec/budget.py` (its line 48), each run after the first clearing and before the lead's tests or any gate, so
 before any parcel's process can have written into the tree; a gate that puts the tree's top on its own `sys.path`
 imports what is there when it runs, which is that gate's to close.
