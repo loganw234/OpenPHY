@@ -55,6 +55,10 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECKER = "model/gate/check.py"
 HARNESS = "tests/breaks_gate_m.py"
+# The mark a test puts on a failure it made of an error it caught (tests/test_gate_m.py holds the same words): such a
+# failure is told as "turned" and counted with the errors, never as a catch by the test's own assertion (GM9, the
+# lead's section F, after the verifier WM8).
+TURNED = "AN ERROR, TURNED INTO A FAILURE"
 
 # (name, text found once in the file, what it becomes[, the file, from the tree's root, if not the checker])
 BREAKS = [
@@ -82,7 +86,7 @@ BREAKS = [
     ("a result that is not finite is not refused",
      '''            if not np.all(np.isfinite(arr)):''', '''            if False:'''),
     ("a model's error is not the gate's stop",
-     '''        if not head.get("ok"):
+     '''        if not head["ok"]:
             self.close()
             raise SystemExit("the model raised %s" % told(head))''', '''        if False:
             pass'''),
@@ -217,7 +221,9 @@ BREAKS = [
     ("3a: counted from the run's start",
      '''        got = float((x - y)[counted_from(n, auth):].mean())''', '''        got = float((x - y).mean())'''),
     ("3a: closed form without one word",
-     '''    want = a_ui * W * W / (K * st["freq_gain"])''', '''    want = a_ui * W / (K * st["freq_gain"])'''),
+     '''    want = a_ui * W * W / (K * st["freq_gain"])
+        off = ''', '''    want = a_ui * W / (K * st["freq_gain"])
+        off = '''),
     ("3a: ramp twice as steep",
      '''    x = 0.5 * a_ui * k * k''', '''    x = a_ui * k * k'''),
     ("3a: ramp written in",
@@ -230,7 +236,7 @@ BREAKS = [
      '''        if st["name"] not in ch["settings"]:''', '''        if st["name"] not in ch["settings"][1:]:'''),
     # --- 3b
     ("3b: counted from UI 0 (VD)",
-     '''    k0 = int(skip_periods * per)''', '''    k0 = 0'''),
+     '''    k0 = int(k0)''', '''    k0 = 0'''),
     ("3b: skip not given by the authority",
      '''        ons.append(follow(x, y, ui_s, rate, ch["skip_periods"], ch["bins"]))''', '''        ons.append(follow(x, y, ui_s, rate, 0, ch["bins"]))'''),
     ("3b: tracking lines held on any seed",
@@ -426,7 +432,7 @@ BREAKS = [
     ("GM6 E1: 3a's settled error not tested",
      '''[("the settled error", got)]):''', '''[]):'''),
     ("GM6 E2: pass_lines.M not read",
-     '''            faults += [("M", r) for r in check_lines(lines)]''', '''            faults += []'''),
+     '''            lines_bad = check_lines(lines)''', '''            lines_bad = []'''),
     ("GM6 E2: a pass line the gate does not know taken",
      '''    for key in sorted(set(lines) - set(LINE_KEYS)):''', '''    for key in ():'''),
     ("GM6 E2: a pass line of inf taken",
@@ -642,6 +648,232 @@ BREAKS = [
     ("GM7 E: the README's 'nothing is cast' made inexact again",
      '''a long double's extra digits
 are rounded to a double's.''', '''nothing is rounded.''', "model/gate/README.md"),
+    # --- GM8 (2026-12-10): the lead's sections A to F, and the verifier WM7's breaks of the seventh round's reading
+    ("GM8 A: the cause read from the sweep's first point",
+     '''NoCrossing("under" if db.max() < -3.0103 else "above",''', '''NoCrossing("under" if db[0] < -3.0103 else "above",'''),
+    ("WM7-2: check_1c.setting not held to the paper's settings",
+     '''    for path in ("gate_choices.check_1c.setting", "gate_choices.check_2.setting"):''', '''    for path in ("gate_choices.check_2.setting",):'''),
+    ("WM7-3: a whole number under -2^53 taken, in Model",
+     '''    if got.dtype.kind in "iu" and got.size and (int(got.max()) > 2 ** 53 or int(got.min()) < -2 ** 53):
+        return''', '''    if got.dtype.kind in "iu" and got.size and (int(got.max()) > 2 ** 53):
+        return'''),
+    ("GM8 B: a whole number under -2^53 taken, in the child",
+     '''                if got.dtype.kind in "iu" and got.size and (int(got.max()) > 2 ** 53 or int(got.min()) < -2 ** 53):''',
+     '''                if got.dtype.kind in "iu" and got.size and (int(got.max()) > 2 ** 53):''', "model/gate/child.py"),
+    ("WM7-5: a setting named twice taken",
+     '''    if len(set(names)) != len(names):''', '''    if False:'''),
+    ("WM7-6: to_hz not held above from_hz",
+     '''    if not g["transfer"]["to_hz"] > g["transfer"]["from_hz"]:''', '''    if False:'''),
+    ("WM7-7: settle_ui not held under ui_a_run",
+     '''    if not tr["settle_ui"] < tr["ui_a_run"]:''', '''    if False:'''),
+    ("WM7-8: a vote's group that does not divide the word taken",
+     '''    if word % loop["config"]["decimation"]["group_ui"]:''', '''    if False:'''),
+    ("WM7-9: check_3a.settings not held to the paper's settings",
+     '''        if name not in names:''', '''        if False:'''),
+    ("WM7-10: a seed under 0 taken",
+     '''SEED = ("a whole number, at least 0", lambda v: whole(v, 0))''', '''SEED = ("a whole number, at least 0", lambda v: whole(v, -1))'''),
+    ("WM7-12: a density over 1 taken",
+     '''DENSITY = ("a number above 0 and at most 1", lambda v: number(v) and v <= 1)''', '''DENSITY = ("a number above 0 and at most 1", lambda v: number(v) and v <= 2)'''),
+    ("WM7-13: 0 or less taken where a number above 0 is needed",
+     '''ABOVE_0 = ("a finite number above 0", lambda v: number(v))''', '''ABOVE_0 = ("a finite number above 0", lambda v: number(v, -1.0))'''),
+    ("GM8 B: a run longer than MOST_UI taken",
+     '''lambda v: whole(v, 1, MOST_UI))
+SETTLE''', '''lambda v: whole(v, 1))
+SETTLE'''),
+    ("GM8 C: check 3b's skipped periods past its runs taken",
+     '''        if longest is not None and b["skip_periods"] * longest >= b["ui_a_run"]:''', '''        if False:'''),
+    ("GM8 C: a sweep with no whole period of its lowest tone taken",
+     '''    elif whole_periods(tr["ui_a_run"], tr["settle_ui"], tr["from_hz"], ui_s) < 1:''', '''    elif False:'''),
+    ("GM8 C: a key outside the rows handed to the model",
+     '''    for key in sorted(set(loop["config"]) - set(CONFIG_ROWS)):''', '''    for key in []:'''),
+    ("GM8 C: a linear vote that does not divide the word taken",
+     '''    if lin["kind"] == "vote" and word % lin["group_ui"]:''', '''    if False:'''),
+    ("GM8 C: check 2's window of one bit time taken",
+     '''    if g["check_2"]["window_words"] * word < 2:''', '''    if False:'''),
+    ("GM8 C: check 3c's run with no whole span taken",
+     '''    if g["check_3c"]["ui_a_run"] <= c["word_ui"]:''', '''    if False:'''),
+    ("GM8 C: the control loop's vote not held to check 3c's word",
+     '''    if dec["kind"] == "vote" and c["word_ui"] % dec["group_ui"]:''', '''    if False:'''),
+    ("GM8 C: the files read together not read",
+     '''            faults += [("M", r) for r in check_together(auth, lines, targets)]''', '''            pass'''),
+    ("GM8 C: a reading's point past MOST_UI for 1b taken",
+     '''            elif not tolerance_run(p["f_khz"] * 1e3, ui_s, ch) <= MOST_UI:''', '''            elif False:'''),
+    ("GM8 C: check 3b's runs with no whole span of the setting's update taken",
+     '''    if run is not None and run <= upd0:''', '''    if False:'''),
+    ("GM8 C: a detector with a key the call does not name taken",
+     '''        return set(v) == {"kind"}
+    if v.get("kind") == "linear":''', '''        return True
+    if v.get("kind") == "linear":'''),
+    ("GM8 C: the README's limit on a trace of one update or less taken out",
+     '''- A trace of one update or less, with the step limit: it has no whole span,''', '''- Short,''', "model/gate/README.md"),
+    ("GM8 D: one reading taken",
+     '''    return (isinstance(v, list) and len(v) == 2 and''', '''    return (isinstance(v, list) and 1 <= len(v) <= 2 and'''),
+    ("GM8 D: the same reading twice taken",
+     '''            and v[0].casefold() != v[1].casefold())''', '''            )'''),
+    ("GM8 E: None told as a raise, in the child",
+     '''            if not isinstance(out, dict):      # (GM8''', '''            if False:      # (GM8''', "model/gate/child.py"),
+    ("GM8 E: None told as a raise, in Model",
+     '''        if not isinstance(out, dict):
+            raise SystemExit(returned(type(out).__name__))''', '''        if False:
+            raise SystemExit(returned(type(out).__name__))'''),
+    ("GM8 E: something that is not an answer an error the gate did not expect",
+     '''        except ValueError as e:
+            self.close()
+            raise SystemExit(NOT_AN_ANSWER''', '''        except KeyError as e:
+            self.close()
+            raise SystemExit(NOT_AN_ANSWER'''),
+    ("GM8 F: an import after the first child",
+     '''    def answer(self):
+        size = ''', '''    def answer(self):
+        import colorsys
+        size = '''),
+    ("GM8 F: the model's group not killed",
+     '''                os.killpg(self.proc.pid, 9)''', '''                pass'''),
+    ("GM8 F: the README describes what runs above the gate again",
+     '''What runs above the gate, and where its output goes, is the one command's to state, not this file's.''',
+     '''`env/run` starts the one command as the first process of a container.''', "model/gate/README.md"),
+    ("GM8 G: the fast tests' errors dropped when the slow ones are run",
+     '''                told = dict(told, ''' '''**slow_told)''', '''                told = slow_told''', HARNESS),
+    # --- GM8b: the figures the checks' arithmetic needs, and the answer's head
+    ("GM8b: a tone at half the bit rate taken",
+     '''    if not tr["to_hz"] * ui_s < 0.5:''', '''    if False:'''),
+    ("GM8b: a tone too small or too large for 1a's sum taken",
+     '''    if not (amp >= SMALLEST and math.isfinite(2.0 * amp * tr["ui_a_run"])):''', '''    if False:'''),
+    ("GM8b: a search whose product is not finite taken",
+     '''    if not (math.isfinite(lo * hi) and lo * hi > 0):''', '''    if False:'''),
+    ("GM8b: an offset whose phase is not finite taken",
+     '''        if not math.isfinite(abs(ppm) * 1e-6 * n2):''', '''        if False:'''),
+    ("GM8b: a ramp whose phase is not finite taken",
+     '''    if not math.isfinite(0.5 * a_ui * n3 * n3):''', '''    if False:'''),
+    ("GM8b: a ramp whose closed form is 0 taken",
+     '''            if not (math.isfinite(want) and want > 0):''', '''            if False:'''),
+    ("GM8b: the arithmetic's rules not read",
+     '''    return bad + check_arithmetic(auth, where)''', '''    return bad'''),
+    ("GM8b: whole_periods past half a cycle a UI",
+     '''if 0 < rate < 0.5 else 0''', '''if rate > 0 else 0'''),
+    ("GM8b: check 3c's offsets not held finite",
+     '''        if not math.isfinite(abs(c[key]) * 1e-6 * g["check_3c"]["ui_a_run"]):''', '''        if False:'''),
+    ("GM8b: a reading's point at half the bit rate taken",
+     '''            if not p["f_khz"] * 1e3 * ui_s < 0.5:          # (GM8b)''', '''            if False:          # (GM8b)'''),
+    ("GM8b: a head over 1 MiB read",
+     '''        if size > self.LONGEST:''', '''        if False:'''),
+    ("GM8b: a head that is not an object taken",
+     '''    if not isinstance(head, dict):
+        return "a head that is not an object"''', '''    if False:          # (GM9: the rule is in head_fault() since the ninth round)
+        return "a head that is not an object"'''),
+    ("GM8b: the README without the arithmetic's rules",
+     '''it also refuses each figure where a check divides by what it makes''', '''it also refuses a few figures''', "model/gate/README.md"),
+    ("GM8 F: the README without the process group",
+     '''The model's process leads a process group of its own''', '''The model's process runs on its own''', "model/gate/README.md"),
+    # --- GM9 A: every way out of the gate ends the model's group (each break takes the ending out of one way)
+    ("GM9 A: the group not ended at the verdict",
+     '''        end_groups()''', '''        if way is not None:
+            end_groups()'''),
+    ("GM9 A: the group not ended at a stop by name",
+     '''        end_groups()''', '''        if not isinstance(way, SystemExit):
+            end_groups()'''),
+    ("GM9 A: the group not ended on an error",
+     '''        end_groups()''', '''        if not isinstance(way, Exception):
+            end_groups()'''),
+    ("GM9 A: the group not ended on an interruption",
+     '''        end_groups()''', '''        if not isinstance(way, KeyboardInterrupt):
+            end_groups()'''),
+    ("GM9 A: the group not ended on a signal",
+     '''        end_groups()''', '''        if not isinstance(way, Stopped):
+            end_groups()'''),
+    ("GM9 A: the group not ended on any other exception",
+     '''        end_groups()''', '''        if not isinstance(way, GeneratorExit):
+            end_groups()'''),
+    ("GM9 A: SIGTERM not caught",
+     '''CAUGHT_NAMES = ("SIGHUP", "SIGINT", "SIGQUIT", "SIGTRAP", "SIGABRT", "SIGUSR1", "SIGUSR2", "SIGALRM", "SIGTERM", "SIGSTKFLT",''',
+     '''CAUGHT_NAMES = ("SIGHUP", "SIGINT", "SIGQUIT", "SIGTRAP", "SIGABRT", "SIGUSR1", "SIGUSR2", "SIGALRM", "SIGSTKFLT",'''),
+    ("GM9 A: the README without the ways left",
+     '''a signal that cannot be caught''', '''a signal''', "model/gate/README.md"),
+    # --- GM9 B: what the model sends is told as what it is
+    ("GM9 B: a nested head not caught",
+     '''        except RecursionError:''', '''        except ZeroDivisionError:'''),
+    ("GM9 B: a head's form not read",
+     '''        why = head_fault(head)''', '''        why = None if isinstance(head, dict) else head_fault(head)'''),
+    ("GM9 B: a head with no cause taken",
+     '''    if len(causes) != 1:''', '''    if len(causes) > 1:'''),
+    ("GM9 B: a cause that is not text taken",
+     '''    if not isinstance(head[causes[0]], str):''', '''    if False:'''),
+    ("GM9 B: a shape's count not bounded",
+     '''    if count > 2 * MOST_UI:''', '''    if False:'''),
+    ("GM9 B: an error's text not cut in the child",
+     '''    return ("%s: %s" % (type(e).__name__[:200], text))[:LONGEST_TEXT]''', '''    return "%s: %s" % (type(e).__name__[:200], text)''',
+     "model/gate/child.py"),
+    ("GM9 B: an error whose text raises not caught in the child",
+     '''        text = "(its text could not be read: %s)" % type(inner).__name__''', '''        raise''', "model/gate/child.py"),
+    ("GM9 B: numpy's conversion told as the model's error",
+     '''                    if hasattr(type(value), "__array__"):''', '''                    if True:''', "model/gate/child.py"),
+    ("GM9 B: a closed answer pipe told as an end",
+     '''            return "the model's process closed the gate's pipe for answers before it answered, and did not end"''',
+     '''            return "the model's process ended before it answered (it exited, or it crashed)"'''),
+    ("GM9 B: an answer pipe held open read past the model's end",
+     '''                    if self.proc.poll() is not None:
+                        break''', '''                    if False:
+                        break'''),
+    # --- GM9 C: the reading's own arithmetic, and spec/targets.json
+    ("GM9 C: a loop gain times a freq_gain that underflows taken",
+     '''            if not (math.isfinite(den) and den > 0):''', '''            if not math.isfinite(den):'''),
+    ("GM9 C: spec/targets.json's figures not read",
+     '''        spread_bad = check_targets(targets, g["check_3b"]["rate"], g["check_3b"]["ui_a_run"])''', '''        spread_bad = []'''),
+    ("GM9 C: a spread's rate of 0 taken",
+     '''("a list of two numbers above 0", lambda v: isinstance(v, list) and len(v) == 2 and all(number(x) for x in v))''',
+     '''("a list of two numbers above 0", lambda v: isinstance(v, list) and len(v) == 2 and all(finite_number(x) for x in v))'''),
+    ("GM9 C: a spread with no finite period taken",
+     '''        elif not (cycles > 0 and math.isfinite(1.0 / cycles)):''', '''        elif False:'''),
+    ("GM9 C: a ramp of half a period or more taken",
+     '''    if not 0 < ramp < 0.5:''', '''    if not 0 < ramp:'''),
+    ("GM9 C: a spread whose phase is not finite taken",
+     '''    if not math.isfinite(sp["depth_ppm"] * run):''', '''    if False:'''),
+    ("GM9 C: a jitter of 0 taken",
+     '''    if not (math.isfinite(assumed) and assumed > 0):''', '''    if not math.isfinite(assumed):'''),
+    ("GM9 C: 3b's line not held finite",
+     '''        if not math.isfinite(worst):''', '''        if False:'''),
+    ("GM9 C: follow() on nothing left",
+     '''    if not (math.isfinite(k0) and int(k0) < x.size):''', '''    if not math.isfinite(k0):'''),
+    # --- GM9 D: the longest period of the spread
+    ("GM9 D: the spread's shorter period taken",
+     '''    return max(1.0 / r if r > 0 else math.inf for r in rates)''', '''    return min(1.0 / r if r > 0 else math.inf for r in rates)'''),
+    ("GM9 D: a skip exactly as long as the run taken",
+     '''        if longest is not None and b["skip_periods"] * longest >= b["ui_a_run"]:''',
+     '''        if longest is not None and b["skip_periods"] * longest > b["ui_a_run"]:'''),
+    # --- GM9 E: the edges WM8 broke
+    ("GM9 E: a reading's run of exactly MOST_UI refused",
+     '''            elif not tolerance_run(p["f_khz"] * 1e3, ui_s, ch) <= MOST_UI:''', '''            elif not tolerance_run(p["f_khz"] * 1e3, ui_s, ch) < MOST_UI:'''),
+    ("GM9 E: whole_periods at exactly half a cycle a UI",
+     '''if 0 < rate < 0.5 else 0''', '''if 0 < rate <= 0.5 else 0'''),
+    ("GM9 E: returned() cuts at 4000",
+     '''"a %s" % shown(str(got))[:40]))''', '''"a %s" % shown(str(got))[:4000]))'''),
+    ("GM9 E: a head of exactly 1 MiB refused",
+     '''        if size > self.LONGEST:''', '''        if size >= self.LONGEST:'''),
+    ("GM9 E: a shape's side of ten times MOST_UI taken",
+     '''and 0 <= s <= 2 * MOST_UI for s in shape)):''', '''and 0 <= s <= 20 * MOST_UI for s in shape)):'''),
+    ("GM9 E: a shape's negative side taken",
+     '''and 0 <= s <= 2 * MOST_UI for s in shape)):''', '''and -10 <= s <= 2 * MOST_UI for s in shape)):'''),
+    ("GM9 E: a shape's side of True taken",
+     '''all(isinstance(s, int) and not isinstance(s, bool) and 0 <= s''', '''all(isinstance(s, int) and 0 <= s'''),
+    ("GM9 E: '..' taken as a reading",
+     '''x not in (".", "..") for x in v)''', '''x not in (".",) for x in v)'''),
+    ("GM9 E: more than two readings taken",
+     '''    return (isinstance(v, list) and len(v) == 2 and''', '''    return (isinstance(v, list) and len(v) >= 2 and'''),
+    ("GM9 E: a crossing that starts on the line not taken",
+     '''        if db[j] >= -3.0103 > db[j + 1]:''', '''        if db[j] > -3.0103 > db[j + 1]:'''),
+    ("GM9 E: a crossing that ends on the line taken",
+     '''        if db[j] >= -3.0103 > db[j + 1]:''', '''        if db[j] >= -3.0103 >= db[j + 1]:'''),
+    ("GM9 E: a sweep exactly on the line told as under it",
+     '''"under" if db.max() < -3.0103 else "above"''', '''"under" if db.max() <= -3.0103 else "above"'''),
+    ("GM9 E: the model's group ended by SIGTERM, not SIGKILL",       # (WM8-9: the sleepers of NinthRound ignore SIGTERM)
+     '''os.killpg(self.proc.pid, 9)        # (SIGKILL)''', '''os.killpg(self.proc.pid, 15)       # (SIGKILL)'''),
+    # --- GM9 F: a catch is the test's own assertion
+    ("GM9 F: a failure made of an error counted as a catch",
+     '''    return "turned" if TURNED in text ''' '''else "failed"''', '''    return "failed"''', HARNESS),
+    # --- GM9 G: the text
+    ("GM9 G: the README without the terminal and the file",
+     '''model run by a person at a terminal can write to that terminal''', '''model run by a person at a terminal cannot write to that terminal''',
+     "model/gate/README.md"),
 ]
 
 COPIED = (os.path.join("model", "gate"), "spec")
@@ -671,7 +903,16 @@ def copy_tree(src, dst):
             shutil.copy(os.path.join(src, "tests", name), os.path.join(dst, "tests", name))
 
 
-SLOW = ("test_a_model_cannot_change_a_file_the_checker_has_still_to_read", "test_a_model_that_ends_its_process_is_no_verdict")
+SLOW = ("test_a_model_cannot_change_a_file_the_checker_has_still_to_read", "test_a_model_that_ends_its_process_is_no_verdict",
+        # (GM8: the tests that run the gate's own command on a model)
+        "test_a_high_pass_model_through_the_gates_own_command_is_told_its_true_cause",
+        "test_nothing_is_imported_after_the_gates_head_but_ctypes_and_planted_names_are_not_loaded",
+        # (GM9: the tests that run the gate's own command, each many times)
+        "test_the_verdict_ends_the_models_group", "test_each_stop_by_name_ends_the_models_group",
+        "test_an_error_of_any_kind_from_inside_the_gate_ends_the_models_group", "test_each_signal_the_gate_catches_ends_the_models_group",
+        "test_what_the_model_sends_is_told_as_what_it_is_through_the_gates_command",
+        "test_the_products_and_figures_that_stopped_the_reading_are_each_a_fail_line_through_the_gates_command",
+        "test_a_skip_that_leaves_nothing_is_told_in_3bs_words_if_ever_reached")
 
 
 def slow(test_id):
@@ -691,6 +932,15 @@ def first(err):
     import traceback
     lines = "".join(traceback.format_exception_only(err[0], err[1])).splitlines()
     return one_line(lines[0] if lines else err[0].__name__)
+
+
+def failed_or_turned(err):
+    """A failure by a test's own assertion ("failed"), or one the test made of an error it caught ("turned")."""
+    try:
+        text = str(err[1])
+    except Exception:
+        text = ""
+    return "turned" if TURNED in text else "failed"
 
 
 def run_set(which, outcomes):
@@ -719,7 +969,7 @@ def run_set(which, outcomes):
 
         def addFailure(self, test, err):
             super().addFailure(test, err)
-            told[test.id()] = ("failed", first(err))
+            told[test.id()] = (failed_or_turned(err), first(err))
 
         def addError(self, test, err):
             super().addError(test, err)
@@ -735,7 +985,7 @@ def run_set(which, outcomes):
         def addSubTest(self, test, subtest, err):
             super().addSubTest(test, subtest, err)
             if err is not None:
-                state = "failed" if issubclass(err[0], test.failureException) else "errored"
+                state = failed_or_turned(err) if issubclass(err[0], test.failureException) else "errored"
                 told[test.id()] = (state, first(err))
 
         def addUnexpectedSuccess(self, test):
@@ -782,9 +1032,15 @@ def short(tid):
     return tid.rsplit(".", 1)[-1]
 
 
+def by_failure(caught):
+    """The tests among caught that failed by their own assertion. A break caught only by tests that errored is
+    told apart (GM8, the lead's added point: an error can come from anything)."""
+    return [c for c in caught if c[1] == "failed"]
+
+
 def caught_in(told, passed):
     """The tests that passed on the unbroken copy and fail or err here, by name: (id, state, first line)."""
-    return [(i,) + told[i] for i in sorted(passed) if i in told and told[i][0] in ("failed", "errored")]
+    return [(i,) + told[i] for i in sorted(passed) if i in told and told[i][0] in ("failed", "errored", "turned")]
 
 
 def one(src, brk, quick=False, passed=()):
@@ -810,10 +1066,12 @@ def one(src, brk, quick=False, passed=()):
         if quick and brk is not None:
             code, told, out = run_tests(work, "fast")
             caught = caught_in(told, passed)
-            if caught:
+            if by_failure(caught):            # (only an error among the fast tests: the slow ones are run too)
                 note = " (the slow tests not run)"
             else:
-                code, told, out = run_tests(work, "slow")
+                slow_code, slow_told, slow_out = run_tests(work, "slow")
+                told = dict(told, **slow_told)                 # (the fast tests' errors are kept: GM8)
+                code, out = code or slow_code, out + slow_out
         else:
             code, told, out = run_tests(work)
         caught = caught_in(told, passed)
@@ -912,7 +1170,7 @@ def run_all(src, chosen, jobs, quick):
             r = fu.result()
             results[name] = r
             say("  done %d of %d (%s, %s)" % (len(results), len(chosen), name, r["how"].split("\n")[0] if r["applied"] else "not applied"))
-    applied = caught_n = 0
+    applied = caught_n = only_error = 0
     for name in [b[0] for b in chosen]:
         r = results[name]
         if not r["applied"]:
@@ -921,11 +1179,15 @@ def run_all(src, chosen, jobs, quick):
         applied += 1
         if r["caught"]:
             caught_n += 1
-            say("CAUGHT       %s: by %s%s" % (name, ", ".join("%s (%s)" % (short(i), s) for i, s, _ in r["caught"]),
+            only_error += 0 if by_failure(r["caught"]) else 1
+            say("%s %s: by %s%s" % ("CAUGHT      " if by_failure(r["caught"]) else "CAUGHT ONLY BY AN ERROR", name, ", ".join("%s (%s)" % (short(i), s) for i, s, _ in r["caught"]),
                                              " (the slow tests not run)" if "(the slow tests not run)" in r["how"] else ""))
         else:
             say("NOT CAUGHT   %s%s" % (name, "" if r["code"] == 0 else ": " + r["how"].split("; ", 1)[-1]))
-    say("%d of %d breaks caught%s; %.0f s" % (caught_n, applied, "" if applied == len(chosen) else " (%d not applied to this tree)" % (len(chosen) - applied), time.time() - t0))
+    say("%d of %d breaks caught, %d of them only by an error%s; %.0f s" % (caught_n, applied, only_error,
+                                                                         "" if applied == len(chosen) else " (%d not applied to this tree)" % (len(chosen) - applied), time.time() - t0))
+    if only_error:
+        return 1              # (a break caught only by an error is not caught by a test's own assertion)
     return 0 if caught_n == applied == len(chosen) else 1
 
 

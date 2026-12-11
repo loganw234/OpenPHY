@@ -14,10 +14,13 @@ ramp, what counts as lock, the control loop's gains), under "gate_choices", mark
 Exit code 0 only if every check ran and none failed.
 """
 import argparse
+import codecs
 import io
 import json
 import math
 import os
+import select
+import signal
 import struct
 import subprocess
 import sys
@@ -26,6 +29,12 @@ import time
 import warnings
 
 import numpy as np
+import numpy.ma
+
+# Every module the gate uses is imported here, before the model's process exists (GM8, the lead's section F1):
+# no module is loaded once a model has run, so nothing a model's process writes can be loaded as the gate's.
+# keep_out() imports ctypes, before the first child. The codec shown() uses is looked up now for the same reason.
+codecs.lookup("unicode_escape")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -235,11 +244,52 @@ def paper_setting(v):
             and number(v.get("bandwidth_mhz")))
 
 
+# The longest run the gate gives a model, in bit times (GM8, the lead's section C): 13 times its longest today (1.5
+# million UI), so that the arrays of a run (8 bytes a bit time, about 160 MB each at this length) fit in memory.
+MOST_UI = 20000000
+
+
+def one_call_detector(v):
+    """A detector of the one call's (README, "The entries of config"), with no key the call does not name."""
+    if not isinstance(v, dict):
+        return False
+    if v.get("kind") == "bang-bang":
+        return set(v) == {"kind"}
+    if v.get("kind") == "linear":
+        return set(v) == {"kind", "gain_per_ui"} and number(v["gain_per_ui"])
+    return False
+
+
+def one_call_decimation(v):
+    """A decimation of the one call's, with no key the call does not name."""
+    if not isinstance(v, dict):
+        return False
+    if v.get("kind") == "boxcar":
+        return set(v) == {"kind"}
+    if v.get("kind") == "vote":
+        return set(v) == {"kind", "group_ui"} and whole(v["group_ui"])
+    if v.get("kind") == "gain":
+        return set(v) == {"kind", "gain"} and number(v["gain"])
+    return False
+
+
+def two_readings(v):
+    """Two file names in model/gate, not the same file (compared without case, as some file systems do)."""
+    return (isinstance(v, list) and len(v) == 2 and all(is_name(x) and x == os.path.basename(x) and x not in (".", "..") for x in v)
+            and v[0].casefold() != v[1].casefold())
+
+
 ABOVE_0 = ("a finite number above 0", lambda v: number(v))
 COUNT = ("a whole number, at least 1", lambda v: whole(v))
 SEED = ("a whole number, at least 0", lambda v: whole(v, 0))
+RUN = ("a whole number of bit times, at least 1 and at most %d" % MOST_UI, lambda v: whole(v, 1, MOST_UI))
+SETTLE = ("a whole number of bit times, at least 0 and at most %d" % MOST_UI, lambda v: whole(v, 0, MOST_UI))
+BINS = ("a whole number, at least 1 and at most %d" % MOST_UI, lambda v: whole(v, 1, MOST_UI))
 NAME = ("a string that is not empty", is_name)
-KIND = ("an object with a 'kind'", has_kind)
+DETECTOR = ("a detector of the one call's, with no other key: {\"kind\": \"bang-bang\"}, or {\"kind\": \"linear\", \"gain_per_ui\": a number above 0}",
+            one_call_detector)
+DECIMATION = ("a decimation of the one call's, with no other key: {\"kind\": \"boxcar\"}, {\"kind\": \"vote\", \"group_ui\": a whole number}, "
+              "or {\"kind\": \"gain\", \"gain\": a number above 0}", one_call_decimation)
 DENSITY = ("a number above 0 and at most 1", lambda v: number(v) and v <= 1)
 NONE_OR_ABOVE_0 = ("null or a finite number above 0", lambda v: v is None or number(v))
 
@@ -255,17 +305,18 @@ AUTH_KEYS = [
     ("paper_loop.config.phase_gain", ABOVE_0),
     ("paper_loop.config.freq_limit_steps_per_word", ABOVE_0),
     ("paper_loop.config.max_steps_per_update", ("null or a whole number, at least 1", lambda v: v is None or whole(v))),
-    ("paper_loop.config.detector", KIND),
-    ("paper_loop.config.decimation", ("a vote with a whole group_ui", lambda v: isinstance(v, dict) and v.get("kind") == "vote" and whole(v.get("group_ui")))),
+    ("paper_loop.config.detector", ("{\"kind\": \"bang-bang\"}, with no other key", lambda v: v == {"kind": "bang-bang"})),
+    ("paper_loop.config.decimation", ("a vote with a whole group_ui, with no other key",
+                                      lambda v: one_call_decimation(v) and v["kind"] == "vote")),
     ("paper_loop.config.random_jitter_ui_rms", ABOVE_0),
     ("paper_loop.config.transition_density", DENSITY),
-    ("paper_loop.linear.detector", KIND),
-    ("paper_loop.linear.decimation", KIND),
+    ("paper_loop.linear.detector", DETECTOR),
+    ("paper_loop.linear.decimation", DECIMATION),
     ("paper_loop.linear.loop_gain_per_word", ABOVE_0),
     ("paper_loop.settings", ("a list of at least one setting, each an object with a name, a freq_gain above 0, a finite peaking_db "
                              "and a bandwidth_mhz above 0", a_list(paper_setting))),
     ("jitter_tolerance.bit_error_ratio", ("a number above 0 and under 1", lambda v: number(v) and v < 1)),
-    ("jitter_tolerance.readings", ("a list of at least one file name in model/gate", a_list(lambda x: is_name(x) and x == os.path.basename(x) and x not in (".", "..")))),
+    ("jitter_tolerance.readings", ("a list of two different file names in model/gate (the plan's two readings)", two_readings)),
     ("gate_choices.offsets_ppm", ("a list of at least one finite number other than 0", a_list(lambda x: finite_number(x) and x != 0))),
     ("gate_choices.held_if_worst_error_under_ui", ABOVE_0),
     ("gate_choices.lost_if_worst_error_over_ui", ABOVE_0),
@@ -274,18 +325,18 @@ AUTH_KEYS = [
     ("gate_choices.control_loop.phase_gain", ABOVE_0),
     ("gate_choices.control_loop.freq_gain", ABOVE_0),
     ("gate_choices.control_loop.freq_limit_steps_per_word", NONE_OR_ABOVE_0),
-    ("gate_choices.control_loop.detector", KIND),
-    ("gate_choices.control_loop.decimation", KIND),
+    ("gate_choices.control_loop.detector", DETECTOR),
+    ("gate_choices.control_loop.decimation", DECIMATION),
     ("gate_choices.transition_density", DENSITY),
     ("gate_choices.counted_from_share_of_run", ("a number at least 0 and under 1", share)),
     ("gate_choices.step_limit_slack_steps", ("a number at least 0 and under 1", share)),
     ("gate_choices.declared_steps_tolerance_steps", ("a number at least 0 and under 0.5", lambda v: share(v) and v < 0.5)),
     ("gate_choices.transfer.from_hz", ABOVE_0),
     ("gate_choices.transfer.to_hz", ABOVE_0),
-    ("gate_choices.transfer.points", ("a whole number, at least 3", lambda v: whole(v, 3))),
+    ("gate_choices.transfer.points", ("a whole number, at least 3 and at most %d" % MOST_UI, lambda v: whole(v, 3, MOST_UI))),
     ("gate_choices.transfer.tone_ui_peak", ABOVE_0),
-    ("gate_choices.transfer.ui_a_run", COUNT),
-    ("gate_choices.transfer.settle_ui", SEED),
+    ("gate_choices.transfer.ui_a_run", RUN),
+    ("gate_choices.transfer.settle_ui", SETTLE),
     ("gate_choices.transfer.seed_1a.first", SEED),
     ("gate_choices.transfer.seed_1a.per_setting", SEED),
     ("gate_choices.transfer.seed_1c", SEED),
@@ -293,29 +344,32 @@ AUTH_KEYS = [
     ("gate_choices.check_1c.latency_times", COUNT),
     ("gate_choices.tolerance.search_ui_pp", ("a list of two numbers above 0, the first under the second",
                                              lambda v: isinstance(v, list) and len(v) == 2 and all(number(x) for x in v) and v[0] < v[1])),
-    ("gate_choices.tolerance.halvings", COUNT),
-    ("gate_choices.tolerance.settle_ui_at_least", SEED),
+    # (past about 60 halvings the middle of a search between two doubles no longer moves)
+    ("gate_choices.tolerance.halvings", ("a whole number, at least 1 and at most 64", lambda v: whole(v, 1, 64))),
+    ("gate_choices.tolerance.settle_ui_at_least", SETTLE),
     ("gate_choices.tolerance.settle_periods", ABOVE_0),
     ("gate_choices.tolerance.periods_measured", ABOVE_0),
-    ("gate_choices.tolerance.ui_measured_at_least", COUNT),
+    ("gate_choices.tolerance.ui_measured_at_least", RUN),
     ("gate_choices.tolerance.seed", SEED),
-    ("gate_choices.tolerance.histogram_bins", COUNT),
-    ("gate_choices.check_2.ui_a_run", COUNT),
+    ("gate_choices.tolerance.histogram_bins", BINS),
+    ("gate_choices.check_2.ui_a_run", RUN),
     ("gate_choices.check_2.seed", SEED),
     ("gate_choices.check_2.window_words", COUNT),
     ("gate_choices.check_2.setting", NAME),
-    ("gate_choices.check_3a.ui_a_run", COUNT),
+    ("gate_choices.check_3a.ui_a_run", RUN),
     ("gate_choices.check_3a.seed", SEED),
     ("gate_choices.check_3a.settings", ("a list of at least one setting's name", a_list(is_name))),
     ("gate_choices.check_3b.rate", NAME),
-    ("gate_choices.check_3b.ui_a_run", COUNT),
+    ("gate_choices.check_3b.ui_a_run", RUN),
     ("gate_choices.check_3b.seeds", ("a list of at least one whole number, at least 0", a_list(lambda x: whole(x, 0)))),
     ("gate_choices.check_3b.still_phase_steps", ("a number at least 0 and under 1", share)),
     ("gate_choices.check_3b.skip_periods", ("a finite number at least 0", lambda v: number(v, 0.0, above=False))),
-    ("gate_choices.check_3b.bins", COUNT),
-    ("gate_choices.check_3c.ui_a_run", COUNT),
+    ("gate_choices.check_3b.bins", BINS),
+    ("gate_choices.check_3c.ui_a_run", RUN),
     ("gate_choices.check_3c.seed", SEED),
 ]
+
+CONFIG_ROWS = [p.split(".")[-1] for p, _ in AUTH_KEYS if p.startswith("paper_loop.config.")]
 
 READING_POINT = ("a list of at least one point, each an object with an f_khz and a jtol_ui_pp above 0 (and an 'unclear' of true or false, if any)",
                  a_list(lambda p: isinstance(p, dict) and number(p.get("f_khz")) and number(p.get("jtol_ui_pp"))
@@ -360,6 +414,11 @@ def check_authority(auth, targets):
     if bad:
         return bad
     g, loop = auth["gate_choices"], auth["paper_loop"]
+    # paper_loop.config is handed whole to the model (with freq_gain set), so it holds the rows' keys and no other:
+    # a key the gate does not read would reach the model unread (GM8, the lead's section C, after WM7's update_ui of "x").
+    for key in sorted(set(loop["config"]) - set(CONFIG_ROWS)):
+        bad.append("the gate's file %s: 'paper_loop.config' holds '%s', a key the gate does not read; that block is handed whole to "
+                   "the model, so it may hold only the keys the gate reads" % (where, shown(key)[:60]))
     names = [s["name"] for s in loop["settings"]]
     if len(set(names)) != len(names):
         bad.append("the gate's file %s: 'paper_loop.settings' names a setting twice" % where)
@@ -373,16 +432,204 @@ def check_authority(auth, targets):
         bad.append("the gate's file %s: 'gate_choices.lost_if_worst_error_over_ui' is under its held_if_worst_error_under_ui" % where)
     if not g["transfer"]["to_hz"] > g["transfer"]["from_hz"]:
         bad.append("the gate's file %s: 'gate_choices.transfer.to_hz' is not above its from_hz" % where)
-    if not g["transfer"]["settle_ui"] < g["transfer"]["ui_a_run"]:
+    ui_s = loop["ui_ps"] * 1e-12
+    tr = g["transfer"]
+    if not tr["settle_ui"] < tr["ui_a_run"]:
         bad.append("the gate's file %s: 'gate_choices.transfer.settle_ui' is not under its ui_a_run" % where)
-    if loop["config"]["decimation"]["group_ui"] > loop["config"]["word_ui"]:
-        bad.append("the gate's file %s: 'paper_loop.config.decimation.group_ui' is more than its word_ui" % where)
+    elif whole_periods(tr["ui_a_run"], tr["settle_ui"], tr["from_hz"], ui_s) < 1:
+        bad.append("the gate's file %s: 'gate_choices.transfer.ui_a_run' less its settle_ui holds no whole period of the sweep's lowest "
+                   "tone (%g Hz): checks 1a and 1c would measure a gain on no tone" % (where, tr["from_hz"]))
+    word = loop["config"]["word_ui"]
+    if word % loop["config"]["decimation"]["group_ui"]:
+        bad.append("the gate's file %s: 'paper_loop.config.decimation', a vote over %d UI, does not divide its word of %d UI"
+                   % (where, loop["config"]["decimation"]["group_ui"], word))
+    lin = loop["linear"]["decimation"]
+    if lin["kind"] == "vote" and word % lin["group_ui"]:
+        bad.append("the gate's file %s: 'paper_loop.linear.decimation', a vote over %d UI, does not divide the paper's word of %d UI"
+                   % (where, lin["group_ui"], word))
     n2 = g["check_2"]["ui_a_run"]
-    if (n2 - counted_from(n2, auth)) // (g["check_2"]["window_words"] * loop["config"]["word_ui"]) < 1:
+    if g["check_2"]["window_words"] * word < 2:
+        bad.append("the gate's file %s: 'gate_choices.check_2.window_words' gives a window of %d UI; check 2 reads a slope across each "
+                   "window, which needs two bit times at least" % (where, g["check_2"]["window_words"] * word))
+    elif (n2 - counted_from(n2, auth)) // (g["check_2"]["window_words"] * word) < 1:
         bad.append("the gate's file %s: 'gate_choices.check_2.window_words' gives a window longer than the part of a run check 2 counts" % where)
     rates = targets.get("rates")
     if not (isinstance(rates, dict) and g["check_3b"]["rate"] in rates):
         bad.append("the gate's file %s: 'gate_choices.check_3b.rate' is %s, which is not a rate of spec/targets.json" % (where, shown(json.dumps(g["check_3b"]["rate"]))[:60]))
+    else:
+        spread_bad = check_targets(targets, g["check_3b"]["rate"], g["check_3b"]["ui_a_run"])
+        bad += spread_bad
+        longest = None if spread_bad else longest_spread_period(targets, g["check_3b"]["rate"])
+        b = g["check_3b"]
+        if longest is not None and b["skip_periods"] * longest >= b["ui_a_run"]:
+            bad.append("the gate's file %s: 'gate_choices.check_3b.skip_periods', %g periods of the spread (%.0f UI at its lower rate), "
+                       "reaches past its runs of %d UI: check 3b would read no error" % (where, b["skip_periods"], longest, b["ui_a_run"]))
+    return bad + check_arithmetic(auth, where)
+
+
+SMALLEST = 1e-290      # the least tone the gate makes: its samples, the tone times a sine, stay normal floats (GM8b)
+
+
+def check_arithmetic(auth, where):
+    """What the checks' own arithmetic needs of the figures, each where the check divides by it or makes a stimulus of
+    it (GM8b, after a ramp of 5e-324 stopped check 3a on a division by 0). Returns a list of refusals."""
+    bad = []
+    g, loop = auth["gate_choices"], auth["paper_loop"]
+    ui_s = loop["ui_ps"] * 1e-12
+    tr = g["transfer"]
+    if not tr["to_hz"] * ui_s < 0.5:              # 1a and 1c: a tone is sampled once a bit time
+        bad.append("the gate's file %s: 'gate_choices.transfer.to_hz', %g Hz, is not under half the bit rate of paper_loop.ui_ps "
+                   "(%g Hz): bit times cannot carry such a tone" % (where, tr["to_hz"], 0.5 / ui_s))
+    amp = tr["tone_ui_peak"]
+    if not (amp >= SMALLEST and math.isfinite(2.0 * amp * tr["ui_a_run"])):     # 1a and 1c divide by the tone's own sum
+        bad.append("the gate's file %s: 'gate_choices.transfer.tone_ui_peak', %g UI, is outside %g to %g UI: checks 1a and 1c divide by "
+                   "the tone's sum over a run, which must be a finite number above 0" % (where, amp, SMALLEST, 0.5 * sys.float_info.max / tr["ui_a_run"]))
+    lo, hi = g["tolerance"]["search_ui_pp"]
+    if not (math.isfinite(lo * hi) and lo * hi > 0):        # 1b halves its search at the geometric mean
+        bad.append("the gate's file %s: 'gate_choices.tolerance.search_ui_pp', %s, has a product that is not a finite number above 0: "
+                   "check 1b halves its search at the square root of that product" % (where, shown(json.dumps([lo, hi]))[:60]))
+    n2 = g["check_2"]["ui_a_run"]
+    for ppm in g["offsets_ppm"]:                  # check 2's stimulus: a phase of ppm * 1e-6 a bit time
+        if not math.isfinite(abs(ppm) * 1e-6 * n2):
+            bad.append("the gate's file %s: 'gate_choices.offsets_ppm' holds %g ppm, which over check 2's runs of %d UI makes a phase "
+                       "that is not a finite number" % (where, ppm, n2))
+    slope = g["ramp_ppm_per_us"]
+    a_ui = slope * 1e-6 * ui_s / 1e-6             # check 3a's change of offset per UI, in UI per UI, as check_3a makes it
+    n3 = g["check_3a"]["ui_a_run"]
+    if not math.isfinite(0.5 * a_ui * n3 * n3):
+        bad.append("the gate's file %s: 'gate_choices.ramp_ppm_per_us', %g ppm per microsecond, over check 3a's runs of %d UI makes a "
+                   "phase that is not a finite number" % (where, slope, n3))
+    else:
+        W, K = loop["config"]["word_ui"], loop["linear"]["loop_gain_per_word"]
+        for st in loop["settings"]:
+            if st["name"] not in g["check_3a"]["settings"]:
+                continue
+            den = K * st["freq_gain"]                 # (GM9, after the verifier WM8: a product of two figures taken one by one
+            if not (math.isfinite(den) and den > 0):  # underflowed to 0, and check_arithmetic itself divided by it)
+                bad.append("the gate's file %s: 'paper_loop.linear.loop_gain_per_word', %g, times the freq_gain of %s, %g, is %g: check 3a's "
+                           "closed form divides by that product, so it must be a finite number above 0"
+                           % (where, K, shown(st["name"]), st["freq_gain"], den))
+                continue
+            want = a_ui * W * W / den
+            if not (math.isfinite(want) and want > 0):
+                bad.append("the gate's file %s: 'gate_choices.ramp_ppm_per_us', %g ppm per microsecond, gives check 3a a closed-form error "
+                           "of %g UI at %s (with paper_loop.linear.loop_gain_per_word and that setting's freq_gain): check 3a divides by it, "
+                           "so it must be a finite number above 0" % (where, slope, want, shown(st["name"])))
+    return bad
+
+
+def whole_periods(n, settle, f_hz, ui_s):
+    """The whole periods of a tone at f_hz that the part of a run of n UI after settle holds: what gain_at reads."""
+    rate = f_hz * ui_s
+    return int((n - settle) / (1.0 / rate)) if 0 < rate < 0.5 else 0      # (GM8b: a rate past half a cycle a UI is refused)
+
+
+def longest_spread_period(targets, rate):
+    """The spread's longer period, in bit times at the rate check 3b runs at, from spec/targets.json; None where that
+    file does not give it in numbers (the rest of that file is guarded by the registry's hash: README)."""
+    try:
+        gbps = targets["rates"][rate]["line_rate_gbps"]
+        khz = targets["spread"]["rate_khz"][:2]
+    except (KeyError, TypeError, IndexError):
+        return None
+    if not (number(gbps) and len(khz) == 2 and all(number(k) for k in khz)):
+        return None
+    rates = [k * 1e3 * 1e-9 / gbps for k in khz]
+    return max(1.0 / r if r > 0 else math.inf for r in rates)
+
+
+AT_LEAST_0 = ("a finite number at least 0", lambda v: number(v, 0.0, above=False))
+TARGET_KEYS = [
+    ("frame.rotator_bits", ("a whole number, at least 1 and at most 64", lambda v: whole(v, 1, 64))),
+    ("frame.n_interleave", COUNT),
+    ("spread.depth_ppm", ABOVE_0),
+    ("spread.max_slope_ppm_per_us", ABOVE_0),
+    ("spread.rate_khz", ("a list of two numbers above 0", lambda v: isinstance(v, list) and len(v) == 2 and all(number(x) for x in v))),
+    ("read.usb_rx_random_jitter_ps_rms.value", AT_LEAST_0),
+]
+RATE_KEYS = [
+    ("line_rate_gbps", ABOVE_0),
+    ("receiver.rotator_step_ui", ABOVE_0),
+    ("receiver.random_ui_rms", AT_LEAST_0),
+]
+
+
+def check_targets(targets, rate, run):
+    """What check 3b and the setting's check read of spec/targets.json, read whole, before anything is run (GM9, the
+    lead's section C, after the verifier WM8 found that a figure there of the right kind and 0 stopped check 3b on a
+    division by 0): each figure of its kind and range, and what 3b's arithmetic makes of them finite and inside
+    its range. rate is gate_choices.check_3b.rate, a rate of the file; run is check 3b's runs. Returns refusals."""
+    where = "spec/targets.json"
+    bad = held_to(targets, TARGET_KEYS, where)
+    r = targets["rates"][rate]
+    if not isinstance(r, dict):
+        return bad + ["the gate's file %s: rate '%s' is %s; it must be an object" % (where, shown(rate)[:40], shown(json.dumps(r))[:60])]
+    bad += [b.replace("the gate's file %s" % where, "the gate's file %s, rate '%s'" % (where, shown(rate)[:40]), 1)
+            for b in held_to(r, RATE_KEYS, where)]
+    if bad:
+        return bad
+    sp = targets["spread"]
+    ui_ps = 1000.0 / r["line_rate_gbps"]
+    ui_s = ui_ps * 1e-12
+    w = "the gate's file %s:" % where
+    if not (math.isfinite(ui_ps) and ui_s > 0):
+        return ["%s rate '%s' has a line_rate_gbps of %g, whose bit time is not a finite number of seconds above 0" % (w, shown(rate)[:40], r["line_rate_gbps"])]
+    for khz in sp["rate_khz"]:
+        cycles = khz * 1e3 * ui_s                 # (a spread's cycles a bit time)
+        if not cycles < 0.5:
+            bad.append("%s 'spread.rate_khz' holds %g kHz, not under half the bit rate of rate '%s': bit times cannot carry such a spread"
+                       % (w, khz, shown(rate)[:40]))
+        elif not (cycles > 0 and math.isfinite(1.0 / cycles)):
+            bad.append("%s 'spread.rate_khz' holds %g kHz, whose period at rate '%s' is not a finite number of bit times: check 3b "
+                       "folds its error over that period" % (w, khz, shown(rate)[:40]))
+    ramp = sp["depth_ppm"] / sp["max_slope_ppm_per_us"] * 1e-6 * sp["rate_khz"][1] * 1e3
+    if not 0 < ramp < 0.5:
+        bad.append("%s 'spread.depth_ppm' over 'spread.max_slope_ppm_per_us' gives a ramp of %g of a period at %g kHz; check 3b's ramps "
+                   "need one above 0 and under half a period" % (w, ramp, sp["rate_khz"][1]))
+    if not math.isfinite(sp["depth_ppm"] * run):        # (3b sums the spread in ppm over a run, then scales it)
+        bad.append("%s 'spread.depth_ppm', %g ppm, over check 3b's runs of %d UI makes a phase that is not a finite number" % (w, sp["depth_ppm"], run))
+    incoming_ui = targets["read"]["usb_rx_random_jitter_ps_rms"]["value"] / ui_ps
+    assumed = math.hypot(incoming_ui, r["receiver"]["random_ui_rms"])
+    if not (math.isfinite(assumed) and assumed > 0):
+        bad.append("%s the incoming jitter in UI at rate '%s' with the receiver's own is %g; check 3b gives it to the model and "
+                   "divides by it, so it must be a finite number above 0" % (w, shown(rate)[:40], assumed))
+    return bad
+
+
+def tolerance_run(f_hz, ui_s, ch):
+    """The length of check 1b's run at f_hz (as tolerance() makes it), in bit times, as a float."""
+    if not f_hz * ui_s > 0:
+        return math.inf
+    per = 1.0 / (f_hz * ui_s)
+    settle = ch["settle_periods"] * per
+    settle = max(ch["settle_ui_at_least"], math.ceil(settle) if math.isfinite(settle) else math.inf)
+    return settle + max(ch["periods_measured"] * per, ch["ui_measured_at_least"])
+
+
+def check_together(auth, lines, targets=None):
+    """authority.json with pass_lines.M (GM8, the lead's section C): what check 3c's arithmetic needs of the two; with
+    targets (spec/targets.json, read by check_targets), what check 3b's lines need of the two (GM9)."""
+    c, g = lines["control_step_per_word"], auth["gate_choices"]
+    where = "the gate's files model/gate/authority.json and spec/targets.json together"
+    bad = []
+    if g["check_3c"]["ui_a_run"] <= c["word_ui"]:
+        bad.append("%s: 'gate_choices.check_3c.ui_a_run', %d UI, holds no whole span of check 3c's update of %d UI "
+                   "(pass_lines.M.control_step_per_word.word_ui): the step limit reads such spans" % (where, g["check_3c"]["ui_a_run"], c["word_ui"]))
+    for key in ("must_hold_ppm", "must_lose_ppm"):            # check 3c's stimulus (GM8b)
+        if not math.isfinite(abs(c[key]) * 1e-6 * g["check_3c"]["ui_a_run"]):
+            bad.append("%s: pass_lines.M.control_step_per_word.%s, %g ppm, over check 3c's runs of %d UI makes a phase that is not a "
+                       "finite number" % (where, key, c[key], g["check_3c"]["ui_a_run"]))
+    dec = g["control_loop"]["decimation"]
+    if dec["kind"] == "vote" and c["word_ui"] % dec["group_ui"]:
+        bad.append("%s: 'gate_choices.control_loop.decimation', a vote over %d UI, does not divide check 3c's word of %d UI "
+                   "(pass_lines.M.control_step_per_word.word_ui)" % (where, dec["group_ui"], c["word_ui"]))
+    if targets is not None:                   # check 3b's two lines composed of the budget's allotments (GM9)
+        step = targets["rates"][g["check_3b"]["rate"]]["receiver"]["rotator_step_ui"]
+        worst = 0.5 * (step + 2 * lines["tracking_error_ui_peak"] + lines["loop_dither_ui_pp"])
+        if not math.isfinite(worst):
+            bad.append("%s: check 3b's line for the worst error, half of the rotator step of rate '%s', twice "
+                       "pass_lines.M.tracking_error_ui_peak and pass_lines.M.loop_dither_ui_pp, is not a finite number"
+                       % (where, shown(g["check_3b"]["rate"])[:40]))
     return bad
 
 
@@ -390,7 +637,19 @@ def check_reading(reading, name, auth):
     """One reading of the paper's Fig. 17, read whole: a curve, with points, for each of the paper's settings."""
     where = "model/gate/%s" % shown(name)
     keys = [("curves.%s.points" % s["name"], READING_POINT) for s in auth["paper_loop"]["settings"]]
-    return held_to(reading, keys, where)
+    bad = held_to(reading, keys, where)
+    if bad:
+        return bad
+    ui_s, ch = auth["paper_loop"]["ui_ps"] * 1e-12, auth["gate_choices"]["tolerance"]
+    for s in auth["paper_loop"]["settings"]:          # check 1b runs at each point's frequency (GM8, the lead's section C)
+        for p in reading["curves"][s["name"]]["points"]:
+            if not p["f_khz"] * 1e3 * ui_s < 0.5:          # (GM8b)
+                bad.append("the gate's file %s: 'curves.%s.points' has a point at %g kHz, not under half the bit rate of paper_loop.ui_ps: "
+                           "bit times cannot carry such a tone" % (where, shown(s["name"]), p["f_khz"]))
+            elif not tolerance_run(p["f_khz"] * 1e3, ui_s, ch) <= MOST_UI:
+                bad.append("the gate's file %s: 'curves.%s.points' has a point at %g kHz, where check 1b's run would be longer than the "
+                           "%d UI the gate gives a model" % (where, shown(s["name"]), p["f_khz"], MOST_UI))
+    return bad
 
 
 def plain(value):
@@ -415,9 +674,110 @@ def keep_out():
     return "closed to other processes (prctl)"
 
 
+NOT_AN_ANSWER = "the model's process wrote something that is not an answer on the gate's pipe for answers (%s)"
+
+
+def returned(got):
+    """What the gate says of a model whose simulate() returned something other than a dict (GM8, the lead's section E:
+    until then None was told as "the model raised TypeError", and the model had raised nothing)."""
+    return ("the model's simulate() returned %s; it must return a dict holding 'phase_out_ui' and 'freq_ppm'"
+            % ("nothing (None)" if got == "NoneType" else "a %s" % shown(str(got))[:40]))
+
+
 def told(head):
-    """The error a model's process reports, as it may be printed: the text is the model's, so it is escaped and cut."""
-    return shown(str(head.get("error")))[:400]
+    """The error a model's process reports, as it may be printed: the text is the model's, so it is escaped and cut.
+    (head_fault() has held that it is text.)"""
+    return shown(head["error"])[:400]
+
+
+def head_fault(head):
+    """What is wrong with the head of an answer, as the gate says it, or None. The heads child.py sends are
+    {"ok": true} (loaded), {"ok": true, "shapes": {...}} (a result), and {"ok": false} with exactly one of "error",
+    "returned" or "refused", which is text. Anything else did not come from child.py as written, and is not an
+    answer (GM9, after the verifier WM8: a head {} or {"ok": false} was told "the model raised None")."""
+    if not isinstance(head, dict):
+        return "a head that is not an object"
+    if not isinstance(head.get("ok"), bool):
+        return "a head with no 'ok' of true or false"
+    if head["ok"]:
+        return None
+    causes = [k for k in ("error", "returned", "refused") if k in head]
+    if len(causes) != 1:
+        return "a head that says the call failed and gives %s" % ("no cause" if not causes else "more than one cause")
+    if not isinstance(head[causes[0]], str):
+        return "a head whose '%s' is not text" % causes[0]
+    return None
+
+
+def shape_fault(shape):
+    """What is wrong with a shape an answer gives, as the gate says it, or None. Each side is a whole number from 0 to
+    2 * MOST_UI, and so is the count of all its entries (GM9, after the verifier WM8: a shape of [40000000,
+    40000000] passed side by side and stopped the gate on a MemoryError)."""
+    if not (isinstance(shape, list) and all(isinstance(s, int) and not isinstance(s, bool) and 0 <= s <= 2 * MOST_UI for s in shape)):
+        return "a shape that is not one"
+    count = 1
+    for s in shape:
+        count *= s
+    if count > 2 * MOST_UI:
+        return "a shape of %d entries, more than the %d the gate reads" % (count, 2 * MOST_UI)
+    return None
+
+
+# Every model process the gate has started, so that the group of each is ended on every way out of the gate
+# (GM9, after the verifier WM8: an error no handler of Child caught ended the gate with a model's process alive).
+STARTED = []
+
+
+def end_groups():
+    """Kill (SIGKILL) the process group of every model process the gate started: the model's process and whatever
+    it started and left in its group. Called once, by guarded(), on every way out of the gate Python sees."""
+    for child in STARTED:
+        child.end_group()
+
+
+class Stopped(BaseException):
+    """A signal the gate catches, as an exception (not an Exception: no handler of the gate's may take it)."""
+
+    def __init__(self, signum):
+        BaseException.__init__(self, signum)
+        self.signum = signum
+
+
+# The signals whose default is to end a process, and which a process can catch. SIGKILL and SIGSTOP cannot be
+# caught; SIGSEGV, SIGBUS, SIGILL and SIGFPE are left to their default, because one raised by a fault of the gate's
+# own process cannot be handled in Python (README).
+CAUGHT_NAMES = ("SIGHUP", "SIGINT", "SIGQUIT", "SIGTRAP", "SIGABRT", "SIGUSR1", "SIGUSR2", "SIGALRM", "SIGTERM", "SIGSTKFLT",
+                "SIGXCPU", "SIGXFSZ", "SIGVTALRM", "SIGPROF", "SIGIO", "SIGPWR", "SIGSYS")
+CAUGHT = []
+
+
+def on_signal(signum, frame):
+    """The first signal caught: every caught signal is ignored from now on, so that the ending is not cut short."""
+    for s in CAUGHT:
+        signal.signal(s, signal.SIG_IGN)
+    raise Stopped(signum)
+
+
+def catch_signals():
+    """Turn each signal the gate can catch into Stopped, on Linux. Returns the signals caught."""
+    if not sys.platform.startswith("linux"):
+        return []
+    sigs = [getattr(signal, n) for n in CAUGHT_NAMES if hasattr(signal, n)]
+    sigs += list(range(signal.SIGRTMIN, signal.SIGRTMAX + 1))
+    for s in sorted(set(sigs)):
+        try:
+            signal.signal(s, on_signal)
+        except (OSError, ValueError, RuntimeError):
+            continue
+        CAUGHT.append(s)
+    return CAUGHT
+
+
+def signal_name(signum):
+    try:
+        return signal.Signals(signum).name
+    except ValueError:
+        return "signal %d" % signum
 
 
 def shown(line):
@@ -433,33 +793,114 @@ class Child(object):
     and whatever it prints is shown with 'model said:' in front."""
 
     SHOWN = 8       # lines of the model's own printing that are shown
+    LONGEST = 1 << 20          # the longest head of an answer the gate reads, in bytes (child.py's are under 200)
 
     def __init__(self, path):
         self.path = path
         self.said = []
-        self.proc = subprocess.Popen([sys.executable, "-I", "-B", os.path.join(HERE, "child.py"), os.path.abspath(path)],
-                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        # (GM8, the lead's section F3: the child leads a process group of its own, and the whole group is killed at
+        # close(), so a process the model starts and leaves behind ends with the gate; one that leaves the group on
+        # purpose does not: README)
+        self.more = 0
+        # (GM9: the signals the gate catches are blocked from the start of the process to its being recorded, so that
+        # no way out falls between; child.py unblocks them in its own process at once)
+        mask = signal.pthread_sigmask(signal.SIG_BLOCK, CAUGHT) if CAUGHT else None
+        try:
+            self.proc = subprocess.Popen([sys.executable, "-I", "-B", os.path.join(HERE, "child.py"), os.path.abspath(path)],
+                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                         **({"start_new_session": True} if hasattr(os, "killpg") else {}))
+            STARTED.append(self)
+        finally:
+            if mask is not None:
+                signal.pthread_sigmask(signal.SIG_SETMASK, mask)
         self.listener = threading.Thread(target=self.listen, daemon=True)
         self.listener.start()
         head = self.answer()
-        if not head.get("ok"):
+        if not head["ok"] and "error" not in head:
+            self.close()
+            raise SystemExit(NOT_AN_ANSWER % "a head that child.py does not send at loading")
+        if not head["ok"]:
             self.close()
             raise SystemExit("%s did not load as a model: %s" % (shown(path), told(head)))
 
+    WIDEST = 4096       # the longest piece of a line the model prints that is kept; a longer line is kept in pieces
+
     def listen(self):
-        for line in self.proc.stderr:
-            self.said.append(line.decode("utf-8", "replace").rstrip())
+        """The model's printing: its first SHOWN lines kept, each cut at WIDEST bytes, and the rest counted (GM9,
+        after the verifier WM8: until then every line was kept, without bound)."""
+        while True:
+            line = self.proc.stderr.readline(self.WIDEST)
+            if not line:
+                return
+            if len(self.said) < self.SHOWN:
+                self.said.append(line.decode("utf-8", "replace").rstrip())
+            else:
+                self.more += 1
+
+    def end_group(self):
+        """Kill the model's process group (SIGKILL): the model's process and whatever it started and left in it."""
+        if hasattr(os, "killpg"):
+            try:
+                os.killpg(self.proc.pid, 9)        # (SIGKILL)
+            except OSError:
+                pass                               # (none is left)
+
+    def ended(self):
+        """Why the answer pipe closed before an answer, as far as the gate can see: the process's end, if it ends
+        within 2 s, or that it closed the pipe and lives on (GM9, after the verifier WM8: until then always "it
+        exited, or it crashed")."""
+        try:
+            code = self.proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            return "the model's process closed the gate's pipe for answers before it answered, and did not end"
+        how = "it exited with code %d" % code if code >= 0 else "it was ended by %s" % signal_name(-code)
+        return "the model's process ended before it answered (%s)" % how
 
     def take(self, n):
-        data = self.proc.stdout.read(n)
+        """n bytes from the answer pipe. On Linux the pipe is read as it fills, and once the model's process has ended
+        a second passes with nothing more on it is the end (GM9, after the verifier WM8: a process the model left
+        behind held the pipe open, and the gate waited on it after the model's process had ended)."""
+        if not sys.platform.startswith("linux"):
+            data = self.proc.stdout.read(n)
+        else:
+            fd, data, got = self.proc.stdout.fileno(), bytearray(n), 0
+            view = memoryview(data)
+            while got < n:
+                if not select.select([fd], [], [], 1.0)[0]:
+                    if self.proc.poll() is not None:
+                        break
+                    continue
+                part = os.readv(fd, [view[got:got + min(n - got, 1 << 20)]])
+                if not part:
+                    break
+                got += part
+            view.release()
+            if got != n:
+                data = data[:got]
         if len(data) != n:
+            why = self.ended()
             self.close()
-            raise SystemExit("the model's process ended before it answered (it exited, or it crashed)")
+            raise SystemExit(why)
         return data
 
     def answer(self):
         size = struct.unpack("<I", self.take(4))[0]
-        return json.loads(self.take(size).decode("utf-8"))
+        if size > self.LONGEST:
+            self.close()
+            raise SystemExit(NOT_AN_ANSWER % ("a head of %d bytes" % size))
+        try:
+            head = json.loads(self.take(size).decode("utf-8"))
+        except RecursionError:
+            self.close()
+            raise SystemExit(NOT_AN_ANSWER % "a head nested too deeply to read")
+        except ValueError as e:
+            self.close()
+            raise SystemExit(NOT_AN_ANSWER % ("%s" % type(e).__name__))
+        why = head_fault(head)
+        if why:
+            self.close()
+            raise SystemExit(NOT_AN_ANSWER % why)
+        return head
 
     def simulate(self, config, phase_in, seed):
         x = np.ascontiguousarray(phase_in, dtype="<f8")
@@ -469,21 +910,33 @@ class Child(object):
         try:
             self.proc.stdin.write(struct.pack("<I", len(head)) + head + x.tobytes())
             self.proc.stdin.flush()
-        except OSError:
+        except (OSError, ValueError):
+            why = self.ended()
             self.close()
-            raise SystemExit("the model's process ended before it answered (it exited, or it crashed)")
+            raise SystemExit(why)
         head = self.answer()
-        if head.get("refused"):
+        if "refused" in head:
             self.close()
-            raise SystemExit("the gate refused the model's result: %s" % shown(str(head["refused"]))[:300])
-        if not head.get("ok"):
+            raise SystemExit("the gate refused the model's result: %s" % shown(head["refused"])[:300])
+        if "returned" in head:
+            self.close()
+            raise SystemExit(returned(head["returned"]))
+        if not head["ok"]:
             self.close()
             raise SystemExit("the model raised %s" % told(head))
         out = {}
+        shapes = head.get("shapes")
+        if not isinstance(shapes, dict):
+            self.close()
+            raise SystemExit(NOT_AN_ANSWER % "no shapes")
         for key in ("phase_out_ui", "freq_ppm"):
-            shape = head["shapes"].get(key)
+            shape = shapes.get(key)
             if shape is None:
                 continue
+            why = shape_fault(shape)
+            if why:
+                self.close()
+                raise SystemExit(NOT_AN_ANSWER % why)
             count = 1
             for s in shape:
                 count *= s
@@ -491,7 +944,10 @@ class Child(object):
         return out
 
     def close(self):
-        """End the model's process and show what it printed. Called before the verdict, so that the verdict is last."""
+        """End the model's process and show what it printed. Called before the verdict, so that the verdict is last.
+        The model's process is given up to 10 s to end once its requests are closed, and is then killed; its group
+        is killed by end_groups() alone, on every way out of the gate (GM9). What the model printed is read for up
+        to 1 s more: a process left in its group may hold the pipe it prints on open."""
         if self.proc.poll() is None:
             try:
                 self.proc.stdin.close()
@@ -502,12 +958,13 @@ class Child(object):
             except subprocess.TimeoutExpired:
                 self.proc.kill()
                 self.proc.wait()
-        self.listener.join(timeout=10)
+        self.listener.join(timeout=1)
         said, self.said = self.said, []
+        more, self.more = self.more, 0
         for line in said[:self.SHOWN]:
             say(None, None, "        model said: %s" % line)
-        if len(said) > self.SHOWN:
-            say(None, None, "        model said: (%d more lines)" % (len(said) - self.SHOWN))
+        if more:
+            say(None, None, "        model said: (%d more lines)" % more)
 
 
 class Model(object):
@@ -520,6 +977,8 @@ class Model(object):
     def run(self, config, phase_in, seed):
         out = self.mod.simulate(dict(config), phase_in, seed)
         self.ui_run += phase_in.size
+        if not isinstance(out, dict):
+            raise SystemExit(returned(type(out).__name__))
         for key in ("phase_out_ui", "freq_ppm"):
             if key not in out:
                 raise SystemExit("the model's result has no '%s'" % key)
@@ -539,7 +998,7 @@ class Model(object):
 def gain_at(model, config, f_hz, ui_s, amp_ui, n_ui, seed, settle):
     """|recovered / incoming| at one frequency, from a run with the tone and a run with it inverted."""
     per = 1.0 / (f_hz * ui_s)
-    cycles = int((n_ui - settle) / per)
+    cycles = whole_periods(n_ui, settle, f_hz, ui_s)
     m = int(round(cycles * per))
     k = np.arange(settle + m)
     x = amp_ui * np.sin(2 * np.pi * f_hz * ui_s * k)
@@ -551,7 +1010,11 @@ def gain_at(model, config, f_hz, ui_s, amp_ui, n_ui, seed, settle):
 
 def peak_and_bandwidth(freqs, mag):
     """Peaking in dB (a parabola through the top three points) and the first -3.01 dB crossing above the peak."""
-    db = 20 * np.log10(mag)
+    return peak_and_bandwidth_db(freqs, 20 * np.log10(mag))
+
+
+def peak_and_bandwidth_db(freqs, db):
+    """peak_and_bandwidth on gains already in dB (GM9: so that a test can give a gain of exactly -3.0103 dB)."""
     lf = np.log10(freqs)
     i = int(np.argmax(db))
     if 0 < i < len(db) - 1:
@@ -612,7 +1075,7 @@ def tolerance(model, config, f_hz, ui_s, target, ch):
     which is at least a stated number of its periods, so that the gate's own start is not what is counted.
     A result at either edge of the search is not a measurement."""
     per = 1.0 / (f_hz * ui_s)
-    settle = int(max(ch["settle_ui_at_least"], math.ceil(ch["settle_periods"] * per)))
+    settle = int(max(ch["settle_ui_at_least"], math.ceil(ch["settle_periods"] * per)))     # (check_reading holds the run under MOST_UI)
     n = settle + int(max(ch["periods_measured"] * per, ch["ui_measured_at_least"]))
     k = np.arange(n)
     rise = np.where(k < settle, 0.5 - 0.5 * np.cos(np.pi * k / settle), 1.0)
@@ -650,9 +1113,14 @@ def spread_ppm(n_ui, ui_s, depth_ppm, rate_hz, slope_ppm_per_us=None):
 
 
 def follow(x, y, ui_s, rate_hz, skip_periods, bins):
-    """Split the error into the part that repeats with the spread and the rest."""
+    """Split the error into the part that repeats with the spread and the rest. With nothing of the run left after
+    the skipped periods, every figure is not a number, and 3b's line says it could not read the error (GM9: the
+    reading refuses such a skip first; until then numpy stopped the gate on an empty array)."""
     per = 1.0 / (rate_hz * ui_s)
-    k0 = int(skip_periods * per)
+    k0 = skip_periods * per
+    if not (math.isfinite(k0) and int(k0) < x.size):
+        return {"systematic": math.nan, "worst": math.nan, "pp": math.nan}
+    k0 = int(k0)
     e = (x - y)[k0:]
     idx = ((np.arange(k0, x.size) % per) / per * bins).astype(int) % bins
     s = np.bincount(idx, weights=e, minlength=bins) / np.maximum(np.bincount(idx, minlength=bins), 1)
@@ -980,8 +1448,8 @@ SETTING_KEYS = {
 }
 
 
-def check_setting(setting, targets, widths):
-    """What a setting may not be. Returns a list of refusals."""
+def check_setting(setting, targets, widths, run=None):
+    """What a setting may not be. Returns a list of refusals. run: the length of check 3b's runs, if it is to be held."""
     frame = targets["frame"]
     finest = 2 ** frame["rotator_bits"] / float(frame["n_interleave"])     # code steps per UI with a divider of 1
     bad = []
@@ -1007,6 +1475,9 @@ def check_setting(setting, targets, widths):
                    % (setting["max_steps_per_update"], setting["dpc_steps_per_ui"]))
     if setting["word_ui"] % upd0:
         bad.append("the setting's update_ui, %d, does not divide its word_ui, %d" % (upd0, setting["word_ui"]))
+    if run is not None and run <= upd0:           # (GM8, the lead's section C: the step limit reads whole spans of one update)
+        bad.append("the setting's update of %d UI is not shorter than check 3b's runs of %d UI (gate_choices.check_3b.ui_a_run), "
+                   "which then hold no whole span of one update for the step limit to read" % (upd0, run))
     if setting["decimation"]["kind"] == "vote" and setting["word_ui"] % setting["decimation"]["group_ui"]:
         bad.append("the setting's decimation, a vote over %d UI, does not divide its word of %d UI" % (setting["decimation"]["group_ui"], setting["word_ui"]))
     if bad:
@@ -1033,7 +1504,7 @@ def seeds_named(seeds):
 def check_3b(model, auth, lines, targets, setting, widths):
     """The setting follows the spread stimulus inside the budget: on every seed, at the incoming signal's
     jitter and at the jitter the budget itself assumes at the detector. At the paper's jitter it is reported."""
-    refusals = check_setting(setting, targets, widths)
+    refusals = check_setting(setting, targets, widths, auth["gate_choices"]["check_3b"]["ui_a_run"])
     for r in refusals:
         say("FAIL", "3b", r)
     if refusals:
@@ -1229,9 +1700,12 @@ def main(argv):
             faults.append(("M", "spec/targets.json has no pass_lines.M"))
         else:
             lines = pl["M"]
-            faults += [("M", r) for r in check_lines(lines)]
+            lines_bad = check_lines(lines)
+            faults += [("M", r) for r in lines_bad]
         auth_bad = check_authority(auth, targets)
         faults += [("M", r) for r in auth_bad]
+        if lines is not None and not check_lines(lines) and not auth_bad:
+            faults += [("M", r) for r in check_together(auth, lines, targets)]
         readings = []
         if not auth_bad:
             for name in auth["jitter_tolerance"]["readings"]:
@@ -1314,11 +1788,41 @@ def judge_one(name, model, auth, lines, targets, widths, setting_path, setting, 
 def guarded(argv):
     """main, with an error the gate did not expect. Python's own report of such an error carries the error's text
     as it is, line breaks and all, and that text may hold something a model gave. So the gate stops in its own
-    words, the text escaped and cut, with no verdict (the exit code is 1, as for every stop)."""
+    words, the text escaped and cut, with no verdict (the exit code is 1, as for every stop).
+    Every way out passes through the finally below, which ends the group of every model process the gate has
+    started (GM9, the lead's section A, after the verifier WM8): the verdict, each stop by name (SystemExit), an
+    error of any kind, an interruption (KeyboardInterrupt) and each signal the gate catches (Stopped)."""
+    way = None
+    catch_signals()
     try:
         return main(argv)
+    except Stopped as exc:
+        way = exc
+        raise SystemExit("the gate was stopped by %s before it ended; it gives no verdict" % signal_name(exc.signum))
+    except KeyboardInterrupt as exc:
+        way = exc
+        raise SystemExit("the gate was interrupted (KeyboardInterrupt) before it ended; it gives no verdict")
+    except SystemExit as exc:
+        way = exc
+        raise
     except Exception as exc:
-        raise SystemExit("the gate stopped on an error it did not expect (%s): %s" % (type(exc).__name__, shown(str(exc))[:400]))
+        way = exc
+        raise SystemExit("the gate stopped on an error it did not expect (%s): %s" % (type(exc).__name__, shown(described(exc))[:400]))
+    except BaseException as exc:
+        way = exc
+        raise
+    finally:
+        if CAUGHT:
+            signal.pthread_sigmask(signal.SIG_BLOCK, CAUGHT)      # (nothing caught can cut the ending short)
+        end_groups()
+
+
+def described(exc):
+    """An error's text, or what stood in its way: its __str__ is not the gate's, and may itself raise."""
+    try:
+        return str(exc)
+    except Exception as e:
+        return "(its text could not be read: %s)" % type(e).__name__
 
 
 if __name__ == "__main__":
