@@ -470,8 +470,8 @@ def re_add(r):
 # ------------------------------------------------------------------ checks
 
 def check_env():
-    # run in an empty directory of its own, not the tree's top: env/inside.py starts `python3 -c "import numpy ..."` without
-    # -I, whose path begins with its working directory, and the tree's top is writable by a parcel's process
+    # run in an empty directory of its own, not the tree's top, which a parcel's process can write: a second guard for any
+    # Python child env/inside.py starts (on the seam it starts its own with -I); held by nothing_the_parcel_writes_is_imported
     p = subprocess.run([sys.executable, "-I", "-B", os.path.join(ROOT, "env", "inside.py"), "check"], cwd=tempfile.mkdtemp(prefix="gateA_env_"),
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     out = p.stdout.decode("utf-8", "replace").strip().splitlines()

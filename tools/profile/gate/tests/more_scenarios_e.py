@@ -641,10 +641,12 @@ def build(h, S, B, scenario, brk, patched, runr, has):
                "zzshadow", "gridpoint", "libref", "shutil", "random", "selectors", "gettext", "copy", "struct")
     WRAP = r"""
 import sys, json, os, runpy
-events, started = [], []
+events, started, first = [], [], {}
 def hook(event, args):
     if event == "subprocess.Popen" and not started:
         started.append(1)
+        first.update(argv=[str(a) for a in (args[1] if isinstance(args[1], (list, tuple)) else [args[1]])],
+                     cwd=None if args[2] is None else os.fsdecode(args[2]))
     elif event == "import" and started:
         events.append(str(args[0]))
 sys.addaudithook(hook)
@@ -654,7 +656,7 @@ try:
     runpy.run_path(path, run_name="__main__")
 finally:
     with open(out, "w") as f:
-        json.dump({"after_first_process": events, "started": bool(started), "pid": os.getpid()}, f)
+        json.dump({"after_first_process": events, "started": bool(started), "first": first, "pid": os.getpid()}, f)
 """
 
     @scenario("nothing_the_parcel_writes_is_imported", True)
@@ -665,7 +667,9 @@ finally:
         libref, ...), each of which would print a forged verdict and leave a mark, are planted at the tree's top, in the gate's
         directory's parent and in build/; the gate (this very text, written beside check.py) is run in a process of its own on
         the passing stub, checks env to 7 but 6; none of them is loaded, by the gate or by any process it starts, and no module at all is imported after the first
-        process the gate starts. The planted files are taken away after."""
+        process the gate starts; and the first process the gate starts is the environment check, given a working directory
+        that is neither the tree's top nor under it (held so whatever env/inside.py's own child does). The planted files are
+        taken away after."""
         import json as _json
         import subprocess as _sp
         root = h.ROOT
@@ -705,15 +709,23 @@ finally:
         every = sorted(os.listdir(mark))
         marks = [m for m in every if m.endswith("@%d" % seen["pid"])]
         last = text.strip().splitlines()[-1:] if text.strip() else []
+        # the first process the gate starts is the environment check; the directory the gate gives it must be neither the
+        # tree's top nor under it, whatever env/inside.py then does in its own child (None would be the gate's own, the tree)
+        first = seen.get("first") or {}
+        is_env = any(a.replace("\\", "/").endswith("env/inside.py") for a in first.get("argv", []))
+        top = os.path.realpath(root)
+        cwd = first.get("cwd")
+        outside = cwd is not None and os.path.realpath(cwd) != top and not os.path.realpath(cwd).startswith(top + os.sep)
         print("reach: in the gate's process %s; in other processes %s; imports after the first process %s; started %s; exit %s; last %s" % (
             marks, [m for m in every if m not in marks], seen["after_first_process"][:10], seen["started"], p.returncode, last))
-        return (every == [] and seen["started"] and seen["after_first_process"] == [] and p.returncode == 1
+        print("reach: the first process the gate starts is the environment check %s, in %s, outside the tree %s" % (is_env, cwd, outside))
+        return (every == [] and seen["started"] and is_env and outside and seen["after_first_process"] == [] and p.returncode == 1
                 and last == ["GATE A: part run (env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7), no verdict given"]
                 and "planted" not in text)
 
     for label, old, new in (
             ("the tree's top is put back at the front of the path", '    return own + tree + [HERE, ROOT]', '    return [ROOT, HERE] + tree + own'),
-            ("the environment check runs in the tree's top again (its python3 -c child loads numpy's imports from there)",
+            ("the environment check runs in the tree's top again",
              'os.path.join(ROOT, "env", "inside.py"), "check"], cwd=tempfile.mkdtemp(prefix="gateA_env_"),',
              'os.path.join(ROOT, "env", "inside.py"), "check"], cwd=ROOT,'),
             ("an import inside a function that runs late (check 1b, after the tool's first process)",

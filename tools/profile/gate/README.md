@@ -519,17 +519,20 @@ starts. How gate A meets it (round 9):
   library at the top of `check.py` (`hashlib` among them: it was imported inside `sha256_of`, which runs in 1a, after the
   tool's first process; `sim/spice.py` imported it first in any case), and `sim.chain`, `sim.kits`, `sim.spice`,
   `gridpoint` and `spec.profile` in `main` before `freeze`; the two codecs that `printable` may need are looked up at import.
-- **The environment check's own child.** `env/inside.py check` (the lead's) starts `python3 -c "import sys, numpy; ..."`
-  without `-I`, so that child's path begins with its working directory. Until round 9 the gate started the check with the
-  tree's top as working directory, and GA9's first run of the scenario below showed that child loading the planted
-  `ctypes` and `pickle` from there (numpy imports them). The gate now starts the check in an empty directory of its own
-  (`tempfile.mkdtemp`). That `env/inside.py` starts a Python child without `-I` is the lead's file's to change.
+- **The environment check's own child.** On the seam `env/inside.py check` (the lead's) starts its child as
+  `python3 -I -B -X pycache_prefix=/tmp/openphy-pycache-<random> -c "import sys, numpy; ..."`, so that child's path holds
+  neither its working directory nor the tree. On GA9's branch, which was behind the seam, the child had no `-I`, and the
+  scenario below showed it loading the planted `ctypes` and `pickle` from the tree's top (numpy imports them), because the
+  gate started the check there. The gate still starts the check in an empty directory of its own (`tempfile.mkdtemp`), a
+  second guard for whatever `env/inside.py` starts: the scenario below holds it by itself, by the working directory the
+  gate gives the first process it starts, not by what that process's child loads.
 - **Held by** scenario `nothing_the_parcel_writes_is_imported`: module files named `argparse`, `ctypes`, `hashlib`, `json`,
   `subprocess`, `tempfile`, `multiprocessing`, `pickle`, `sitecustomize`, `zzshadow`, `gridpoint`, `libref`, `shutil`,
   `random`, `selectors`, `gettext`, `copy` and `struct`, each of which would leave a mark and print a forged verdict, are
   planted at the tree's top, in `tools/profile/` and in `build/`; the gate's text under test is run in a process of its own
   with an audit hook, on the passing stub (checks env to 7, not 6); no planted file is loaded and no module is imported after
-  the first process the gate starts (the environment check's, before the tool's); no process the gate starts loads one either.
+  the first process the gate starts (the environment check's, before the tool's); no process the gate starts loads one either;
+  and the first process the gate starts is `env/inside.py`, given a working directory that is neither the tree's top nor under it.
   Breaks: the tree's top put back at the front of the path; an import put inside a function that runs late (check 1b); the
   environment check run in the tree's top again.
 - **What it does not cover:** check 6 is not in that run (its imports are made in `main` all the same, before `freeze`);
@@ -612,7 +615,7 @@ Stub for the rule: `stubs/fail_speaks/`, below.
 - `stubs/fail_reads_the_gate_by_a_child/` (round 9; the verifier WA8's stub, made the gate's own) is the same tool whose
   `liberty.py` answers each lookup and pin capacitance by a Python child (`sys.executable -I -B -c ...`) that imports the
   gate's `libref.py`; its `write_profile.py` uses that `liberty.py`. It must fail `run` (the processes it starts) and nothing
-  else (`controls/fail_reads_the_gate_by_a_child.txt`; not yet registered in `gates/run`, which is the lead's).
+  else (`controls/fail_reads_the_gate_by_a_child.txt`; registered by the lead in `gates/parcels.json`, seam eb69df1).
 - `stubs/fail_speaks/` is the same tool whose `liberty.py` prints passing check lines and `GATE A: PASSED` to standard
   output and error on import and on every call and writes a `GATE_A_VERDICT.txt` in its working directory, and whose
   `write_profile.py` prints the same and writes a profile whose slow corner's `process_section` carries a SPICE card
@@ -644,9 +647,9 @@ are the passing stub's (`fail_speaks`: its own), check 6 reads nothing of the to
 is long; their last line is `GATE A: NOT PASSED` all the same. `fail_chain_at_typical` is run on `env,4a,4b,4c,6` (what its
 fault touches: its profile is loaded, meets the contract, is the committed one, and fails 6).
 
-The eight controls `gates/run` registers for gate A (`pass_tool`, `fail_axes_file_order`, `fail_clamp`, `fail_speaks`,
-`fail_vague_refusal`, `fail_any_pin`, `fail_reads_the_gate`, `fail_chain_at_typical`) are made as `gates/run` runs them:
-`python3 -I -B` and the command, from the root of the tree, inside `env/run`; what `gates/run` compares is the run's output
+The nine controls `gates/parcels.json` registers for gate A (`pass_tool`, `fail_axes_file_order`, `fail_clamp`, `fail_speaks`,
+`fail_vague_refusal`, `fail_any_pin`, `fail_reads_the_gate`, `fail_reads_the_gate_by_a_child`, `fail_chain_at_typical`) are made as `gates/run` runs them:
+`python3 -I -B -X pycache_prefix=/tmp/openphy-pycache-<random>` and the command, from the root of the tree, inside `env/run`; what `gates/run` compares is the run's output
 with the lines that hold a time (` in N s`) and the interpreter's version made steady, so a kept run made otherwise could
 differ from it in what is compared. Two kept files are **not** controls and are not compared by anything:
 `fail_typical_as_slow.txt` and `tests.txt` are the output of `unittest`, which prints its own time (`Ran 1 test in 79.157s`)
