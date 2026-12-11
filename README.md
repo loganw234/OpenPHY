@@ -229,8 +229,9 @@ ls-files` or `git rev-parse` run a program is not looked for; none is known here
 A caller who sets `OPENPHY_IN_IMAGE=1` makes the machine it runs on count as the image: the
 environment check and the gates that need the image are then run there directly. Inside the image `env/run`
 starts the command under a login shell (`bash -lc`), so the image's own login files run before it, in the
-container's first process before it closes itself; they are the pinned image's. That shell then sets `PATH` to the
-list `env/kits.json` pins (below) and becomes (the same process) the Python, found on that list, that watches the
+container's first process before it closes itself; they are the pinned image's. That shell then sets `PATH` and
+`PYTHONPATH` to the lists `env/kits.json` pins (below), turns off Python's user site directory and its compiled-file
+prefix, and becomes (the same process) the Python, found on that list, that watches the
 container's input, and that process closes itself to other processes before the command is started. Outside a git checkout the tree is listed by a walk that applies only some of `.gitignore`'s
 rules: a line ending `/` (a directory of that name anywhere, or at the top if it begins `/`) and a line `*.ext` (a
 suffix); a negation (`!`), a pattern with a `/` or a `*` elsewhere, and a plain file name are not applied. What
@@ -280,7 +281,12 @@ The rule: no gate and no command of the project runs code from a place a parcel'
 pinned image a gate runs as uid 1000, whose home `/headless` (and `/headless/.local`) is mode 777, and the image's
 login shell puts `/headless/.local/bin`, which does not exist, first on `PATH`. A parcel's process could make it and
 put a program there named as a tool, and everything the gate started by name after that process would run it (the
-simulator, which `sim/spice.py` started as `ngspice`, among them). Two mends, each standing alone:
+simulator, which `sim/spice.py` started as `ngspice`, among them). Python has the same door: the image's
+`PYTHONPATH` puts `/headless/.local/lib/python3.12/site-packages` (which does not exist and can be made) first, the
+same directory is the user's site directory (a `.pth` file there runs at every start of Python), and its
+`PYTHONPYCACHEPREFIX` is `/tmp/pycache`, where anyone can put a compiled file that Python loads in place of a
+module's source; every Python started without `-I` (or `-E`) would load what a parcel's process put there. Two
+mends, each standing alone:
 
 - **`env/run`** sets, after the login shell's own and before that shell becomes the container's Python, the `PATH`
   that `env/kits.json` pins beside the image's digest
@@ -291,7 +297,16 @@ simulator, which `sim/spice.py` started as `ngspice`, among them). Two mends, ea
   any tool, on a `PATH` entry that is empty or relative, does not exist, is not a directory, or that the user it runs
   as can write, itself or through a directory above it (as written or as resolved); it finds each tool on that
   `PATH` itself and runs it by the absolute path found, failing (`FAIL   tool ...`) one whose file or a directory
-  above it the user can write.
+  above it the user can write. In the same way and at the same place `env/run` sets `PYTHONPATH` to the list
+  `env/kits.json` pins (`image.pythonpath`: the image's own, in its order, less the home's directory and two
+  entries that are not directories; 10 entries, each a directory root owns, mode 755), sets `PYTHONNOUSERSITE=1` and
+  `PYTHONDONTWRITEBYTECODE=1`, and takes `PYTHONPYCACHEPREFIX` away; it refuses a bad `pythonpath` as it does a bad
+  `path` (exit code 3, nothing run). `env/inside.py check` fails by name (`FAIL   python ...`) on a `PYTHONPATH`
+  entry as on a `PATH` entry, on either setting missing or the prefix set, and on what `python3` (found on the
+  `PATH`, started without `-I` in the working directory) says of itself: its user site on, a compiled-file prefix,
+  or an entry of its search path after the first (the script's own directory) that the user can write or make, or
+  that is relative and names something in the working directory; and (`FAIL   loader ...`) on `LD_PRELOAD` or
+  `LD_AUDIT` set or an `LD_LIBRARY_PATH` entry empty, relative, or one the user can write or make.
 - **`sim/spice.py`** finds the simulator once, when it is loaded (each gate that simulates loads it before its
   first process of a parcel's), and refuses each run by name (`SpiceError`) when none was found, when its file or a
   directory above it can be written, when a `PATH` entry ahead of the one it was found in is not absolute, does not
@@ -323,7 +338,7 @@ it (an owner can change the mode). As root everything can be written, so as root
   pinned `PATH`, which no parcel's process can add to; run any other way, they are not covered.
 - Files a tool reads at start from a place the user can write, other than the simulator's start-up file: the
   home's other files (`.magicrc`, `.klayout/`, `.xschem/` and the like, all writable) are read by the tools that
-  use them; `PYTHONPATH` in the image names `/headless/.local/...`, which `python3 -I` does not read. A login or
+  use them. A login or
   interactive shell started after a parcel's process would read the home's `.bashrc` (mode 666) or a `.profile`
   the process made; no command of `env/run`, `env/inside.py` or `sim/spice.py` starts one then (`env/run`'s login
   shell is the container's first process and runs before the command exists, then becomes Python; `env/inside.py`
@@ -332,6 +347,20 @@ it (an owner can change the mode). As root everything can be written, so as root
   `PATH`, whose first entry `/headless/.local/bin` can be made. The container is new at each start, so nothing a
   parcel's process wrote in an earlier container is there; the tree is mounted, and a login file that read or ran a
   file of the tree would take it as it is.
+- A Python that a gate's process starts with an environment of its own making, or with `-E` and without `-I`
+  (`-E` drops `PYTHONNOUSERSITE` and turns the user site directory in the home back on): it is the gate's to start
+  its children with `-I`. And a name the image puts on the search path of every Python, `-I` or not, through a `.pth`
+  file of root's: `__editable__.kqcircuits-4.9.14.finder.__path_hook__`, relative, so taken in the working
+  directory. A directory of that name made there (at the tree's top, where commands run) is searched after
+  `/usr/local/lib/python3.12/dist-packages` and before `/usr/lib/python3/dist-packages`: a module put in it is
+  imported when no earlier entry has one of its name (a run showed one imported by `python3 -I`). `env/inside.py
+  check` fails by name while it is there; one made after the check is not seen by this, only as a new file of the
+  tree.
+- Other places the image's environment names that the user can write: `KLAYOUT_HOME` and the first entry of
+  `KLAYOUT_PATH`, `/headless/.klayout` (mode 777), where KLayout looks for macros; the only KLayout the tree starts
+  is `klayout -v` in `env/inside.py check`, which in a run did not run an autorun macro planted there.
+  `XDG_RUNTIME_DIR` (`/tmp/runtime-1000`, the user's own) and `HOME` (above). `CPATH` and `LIBRARY_PATH` end with an
+  empty entry (the working directory) for a C compiler, which nothing in the tree starts.
 - The tree itself, under `/foss/designs`, which a parcel's process can write: a gate that starts a Python child
   on a file of the tree after such a process runs that file as it is then. Holding a gate's files to what was
   registered is the gate's and `gates/run`'s (hashes, the clearing), not this.
