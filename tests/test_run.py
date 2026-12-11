@@ -466,7 +466,10 @@ class TheOneCommand(unittest.TestCase):
         reg = self.c.json("gates/parcels.json")
         del reg["registered"][0]["gate"]
         self.c.put_json("gates/parcels.json", reg)
-        self.fails_with("registry could not be checked: an entry is missing")
+        # OC6b, C: since OC6's J1 a gate not written as a path is named before anything runs, in place of the
+        # registry check's fall on the missing entry (which said "registry could not be checked: an entry is missing")
+        out = self.fails_with("FAIL  before anything was run: registry: a registered parcel (M) has no gate written as a path")
+        self.assertNotIn("ok    registry", out)
 
     # --- controls
 
