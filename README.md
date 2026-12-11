@@ -228,7 +228,13 @@ it (an owner can change the mode). As root everything can be written, so as root
   pinned `PATH`, which no parcel's process can add to; run any other way, they are not covered.
 - Files a tool reads at start from a place the user can write, other than the simulator's start-up file: the
   home's other files (`.magicrc`, `.klayout/`, `.xschem/` and the like, all writable) are read by the tools that
-  use them; `PYTHONPATH` in the image names `/headless/.local/...`, which `python3 -I` does not read.
+  use them; `PYTHONPATH` in the image names `/headless/.local/...`, which `python3 -I` does not read. A login or
+  interactive shell started after a parcel's process would read the home's `.bashrc` (mode 666) or a `.profile`
+  the process made; no command of `env/run`, `env/inside.py` or `sim/spice.py` starts one then (`env/run`'s login
+  shell is the container's first process, and `env/inside.py` no longer asks `bash` where a tool is).
+- The tree itself, under `/foss/designs`, which a parcel's process can write: a gate that starts a Python child
+  on a file of the tree after such a process runs that file as it is then. Holding a gate's files to what was
+  registered is the gate's and `gates/run`'s (hashes, the clearing), not this.
 - The kits' files the deck reads (found under `PDK_ROOT`, which root owns; `env/inside.py check` holds them to
   their manifests) and the simulator's own libraries and code models (under `/foss/tools`, root's).
 - Any machine but the pinned image, and a user who is root.
