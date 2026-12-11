@@ -2789,8 +2789,8 @@ class Members9(unittest.TestCase):
     def test_the_second_fail_is_reached(self):
         n, f, sent, groups = self.ending([[102]], wait=0.3)
         self.assertEqual(n, 1)
+        self.assertEqual(len(f), 2, f)          # by assertion, before f[1] is read (an IndexError is no catch)
         self.assertEqual(f[1], "flow.py offers: 1 process of its group or session still ran 0 s after the gate ended them (pid 102)")
-        self.assertEqual(len(f), 2)
 
     def test_closing_ends_what_is_recorded(self):
         seen = []
