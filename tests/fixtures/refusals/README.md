@@ -150,6 +150,13 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     is not UTF-8. A '[', a ']', a backslash, '.' or '..' as a directory's name, and a name with a character that
     is not printable (a no-break space, a form feed, a line separator: the FAIL line would show it escaped) are
     refused by the same code and have no case of their own here (tests/test_run.py's listing test has them).
+31. A test that a map names, or that a removal's module holds, and that is skipped where the run is (off Linux, as
+    root, or where the image's Python lacks what it needs) passes there; one member of a loop of subtests that
+    fails is reported as the test's failure, and the members after it are still run, but a removal caught by one
+    member does not say which others would have caught it.
+32. The temporary directory's check of a refusal run lists the directory's top entries before and after: a file
+    left inside an entry that was there before, or left outside it (under the copy's build/, in the home
+    directory), is not seen.
 33. Two removals of the one command's eighth round (TR9, seam 4c643c0) put back a false failure rather than take a
     refusal out: remove_quietly's two `except ... continue` (a name made a directory, or a file, since the look).
     Their catch shows that TR8's run F's failure stays mended, not that a refusal is held.
@@ -173,19 +180,12 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     string; probe_faults' search path that is not a list, and a line too large or too deep to read. Eleven in all;
     and a twelfth that the survey took as held and TR9's run G2 showed SURVIVED: probe_faults' line that is not a
     literal (SyntaxError), whose test's 'not python' parses and is refused as a ValueError.
-40. A run of `breaks.py` leaves a directory `openphy-mut-*` in the temporary directory for each break under which a
-    harness test stops before its own cleanup (TR9 run G2: 22 entries left, 1 before and 23 after); the unbroken
-    runs leave none. Which breaks leave one was not looked at.
 38. A member of a tuple of named things (the loader's LOADER_NAMED, sim/spice.py's NAMED, the .pth pin) is one
     removal only where a test names that member; for the others the tuple's first member stands for them, so a
     member no test names is not removed on its own.
 39. A '# L<n>' at the head of a MANUAL entry's comment is the line where its quote starts; TR9 brought 334 of them up
     to date by a script (`tr9-relines.py` in the round's scratch, not kept). Line numbers written inside a
     comment's prose (a "now at L280") are not checked by it and may have moved.
-31. A test that a map names, or that a removal's module holds, and that is skipped where the run is (off Linux, as
-    root, or where the image's Python lacks what it needs) passes there; one member of a loop of subtests that
-    fails is reported as the test's failure, and the members after it are still run, but a removal caught by one
-    member does not say which others would have caught it.
-32. The temporary directory's check of a refusal run lists the directory's top entries before and after: a file
-    left inside an entry that was there before, or left outside it (under the copy's build/, in the home
-    directory), is not seen.
+40. A run of `breaks.py` leaves a directory `openphy-mut-*` in the temporary directory for each break under which a
+    harness test stops before its own cleanup (TR9 run G2: 22 entries left, 1 before and 23 after); the unbroken
+    runs leave none. Which breaks leave one was not looked at.
