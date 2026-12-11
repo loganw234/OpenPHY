@@ -205,7 +205,7 @@ simulator, which `sim/spice.py` started as `ngspice`, among them). Two mends, ea
 - **`sim/spice.py`** finds the simulator once, when it is loaded (each gate that simulates loads it before its
   first process of a parcel's), and refuses each run by name (`SpiceError`) when none was found, when its file or a
   directory above it can be written, when a `PATH` entry ahead of the one it was found in is not absolute, does not
-  exist or can be written or made, when `LD_PRELOAD` is set, or when an `LD_LIBRARY_PATH` entry is not absolute or
+  exist, is not a directory, or can be written or made, when `LD_PRELOAD` is set, or when an `LD_LIBRARY_PATH` entry is not absolute or
   can be written or made. It starts the simulator by its absolute path, with a `PATH` of the entries that exist and
   cannot be written or made. It reads the kits' start-up files (`.spiceinit`) when loaded, and writes the deck,
   the start-up file and the log as new files, removing whatever was in their place (a link, say). Under the image's

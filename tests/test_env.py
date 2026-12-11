@@ -466,7 +466,7 @@ class PinnedPath(unittest.TestCase):
                          "PATH=/usr/bin:/foss/tools/bin:/a/b_c.d+e-f; export PATH; " + self.run.TIED)
 
     def test_what_is_not_a_list_of_absolute_plain_directories_is_refused(self):
-        for bad in (None, "/usr/bin", [], ["usr/bin"], [""], ["/usr/bin", "bin"], ["/a:/b"], ["/a b"], ["/a;b"], ["/a'b"],
+        for bad in (None, "/usr/bin", "/", ("/usr/bin",), [],["usr/bin"], [""], ["/usr/bin", "bin"], ["/a:/b"], ["/a b"], ["/a;b"], ["/a'b"],
                     ['/a"b'], ["/a$b"], ["/a/../b"], ["/.."], [None]):
             self.assertIsNone(self.run.in_image_script(bad), bad)
         for good in (["/a..b"], ["/a/.b"], ["/"]):

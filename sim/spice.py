@@ -21,8 +21,8 @@ gate loads this module before the first process of a parcel's, and a parcel's pr
   the file found, and the PATH and the entry it was found in);
 - each run refuses, by name (SpiceError), when none was found; when that file, or a directory above it as found or
   as resolved, can be written by the user; or when an entry of that PATH ahead of the one it was found in is not
-  absolute, does not exist, or can be written or made by the user (a program put there would have been found
-  first);
+  absolute, does not exist, is not a directory, or can be written or made by the user (a program put there would
+  have been found first);
 - the simulator is started by its absolute path, with a PATH of its own made of the entries of that PATH that are
   absolute, exist, and that the user can neither write nor make (ngspice in the image is a program, not a script,
   but it can start others by name). LD_PRELOAD set, or an entry of LD_LIBRARY_PATH that is not absolute or that

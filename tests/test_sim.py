@@ -145,6 +145,11 @@ class Simulator(unittest.TestCase):
     def test_a_file_named_so_that_cannot_be_run_is_passed_over(self):
         self.assertEqual(self.found("ro2", "ro")[2], 1)
 
+    def test_a_relative_entry_is_not_searched_though_the_simulator_is_there(self):
+        relative = os.path.relpath(self.place.p("ro"))
+        self.assertIsNone(spice.find(spice.NAME, relative))
+        self.assertIsNone(spice.find(spice.NAME, ""))
+
     def test_the_simulators_own_file_writable_is_refused(self):
         f = self.place.p(os.path.join("ro", spice.NAME))
         self.place.writable.add(f)
