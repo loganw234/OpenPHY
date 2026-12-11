@@ -32,9 +32,12 @@ gate loads this module before the first process of a parcel's, and a parcel's pr
   directory the loader, the C library or the simulator would read (the image sets none of them). The rest of the
   environment is passed on as it is (TMPDIR, TZ, LANG, LC_ALL, the home HOME among it: below);
 - the kit's start-up file (.spiceinit) is read once, when this module is loaded: one kit's (sky130A) is
-  /headless/.spiceinit, in the home a parcel's process can write. The copy taken at load is the one each run
-  writes beside its deck. A kit whose start-up file could not be read at load is refused by name at each run, and
-  its file is not read then;
+  /headless/.spiceinit, in the home a parcel's process can write (mode 666, root's). At each load its bytes'
+  sha256 is compared with the one env/kits.json pins for the kit (init_sha256); a kit whose file is not the pinned
+  one is refused by name at each run (INIT_FAULTS), since every process that loads this module, the next gate's or
+  a later child's in the same container, reads the file again. The copy taken at load is the one each run writes
+  beside its deck. A kit whose start-up file could not be read at load is refused by name at each run, and its
+  file is not read then;
 - where it runs. The kits' model files name further files by relative names (cap_cmomf.lib,
   ../../../../libs.ref/...), and ngspice-47 looks for each, before the kit's own, in its working directory, in the
   deck's directory and in the start-up file's directory, and up to four levels above them (sky130A). Each run
@@ -65,8 +68,9 @@ user it can list the temporary directory, find the new directory and write into 
 listings catch what it leaves there or changes in the two files, not a file it puts there and takes away again
 between them, and it can rewrite the files under build/sim/ after the copy, or swap the directory there for a link
 between kept_in making it and the copies, which then land where the link points); a parcel's process that ran before
-this module was loaded (what it did to PATH's directories is refused, as above, but a start-up file it changed in
-the home before the load would be the one taken); what the simulator looks for in the home (.ngspice_history,
+this module was loaded (what it did to PATH's directories and to a kit's start-up file is refused, as above; a
+file the kits' model lines name is held only by env/inside.py check against the manifests, at the container's
+start); what the simulator looks for in the home (.ngspice_history,
 .terminfo); the files the deck reads (the kit's models, found under PDK_ROOT,
 which env/inside.py checks against their manifests); a kit whose relative names reach more than 8 levels up (they
 would land in the temporary directory's parent or above), or that names a file by an absolute path a parcel's
@@ -74,6 +78,7 @@ process can write; any machine but the pinned image (README, "What this does not
 """
 import hashlib
 import io
+import json
 import os
 import re
 import shutil
@@ -144,17 +149,37 @@ def entry_fault(d):
     return None
 
 
-def read_inits():
-    """The kits' start-up files, read now: {path: text}. A kit whose file cannot be found or read is left out."""
-    got = {}
+def init_pins():
+    """{kit: the sha256 env/kits.json pins for its start-up file ("init_sha256")}; {} if env/kits.json cannot be read,
+    so that every kit's file is then a fault."""
+    try:
+        with io.open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+            return dict((k["id"], k.get("init_sha256")) for k in json.load(f)["kits"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def read_inits(pins=None):
+    """The kits' start-up files, read now: ({path: text}, {path: fault}). A file whose bytes' sha256 is not the one
+    env/kits.json pins for its kit is a fault by name and is left out of the texts; a kit whose file cannot be found
+    or read is left out of both. Each process that loads this module reads them again, so the pin is compared at each
+    load: a file a parcel's process rewrote in an earlier process of the same container is refused, not taken."""
+    pins = init_pins() if pins is None else pins
+    got, faults = {}, {}
     for kit in kits.KITS:
         try:
             path = kits.path_of(kit, "init")
-            with io.open(path, encoding="utf-8") as f:
-                got[path] = f.read()
+            with io.open(path, "rb") as f:
+                data = f.read()
+            text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
         except (OSError, RuntimeError, KeyError, UnicodeDecodeError):
-            pass
-    return got
+            continue
+        h = hashlib.sha256(data).hexdigest()
+        if h != pins.get(kit):
+            faults[path] = "its sha256 is %s; env/kits.json pins %s for kit %s" % (h, pins.get(kit) or "none", kit)
+        else:
+            got[path] = text
+    return got, faults
 
 
 # The variables by which the C library or a library the simulator links (glibc's loader, iconv, the locale and
@@ -163,7 +188,7 @@ def read_inits():
 # own words). Each is refused when set; the image sets none.
 NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")
 SIMULATOR = find(NAME, os.environ.get("PATH", ""))
-INITS = read_inits()
+INITS, INIT_FAULTS = read_inits()
 
 
 def simulator(environ):
@@ -318,6 +343,9 @@ def run(kit, corner, body, name, cells=True, seed=None, need=(), timeout=600):
     tag = hashlib.sha256(deck.encode("utf-8")).hexdigest()[:10]
     keep = os.path.join(ROOT, "build", "sim", "%s-%s" % (re.sub(r"[^A-Za-z0-9_.-]", "_", name), tag))
     init_path = kits.path_of(kit, "init")
+    if init_path in INIT_FAULTS:
+        raise SpiceError("%s: the start-up file %s of kit %s is not the one env/kits.json pins (%s), so it is not taken"
+                         % (name, init_path, kit, INIT_FAULTS[init_path]))
     if init_path not in INITS:
         raise SpiceError("%s: the start-up file %s of kit %s was not read when sim/spice.py was loaded, so it is not read "
                          "now (a process that ran before the load could have removed it to put its own there later)"

@@ -5,6 +5,7 @@ POSIX system and a user who is not root (the image's uid 1000), and are skipped 
 
     python -I -m unittest discover -s tests -t . -p "test_sim.py"
 """
+import hashlib
 import io
 import os
 import shutil
@@ -584,6 +585,50 @@ class Apart(unittest.TestCase):
         self.assertEqual(stand.calls, [])
         self.assertNotIn(MARK, text)
 
+    def test_a_start_up_file_that_is_not_the_pinned_one_is_left_out_at_the_load_and_named(self):
+        """SP1e: read_inits, kit by kit: the file as pinned is taken; a marker appended, the same length with a byte
+        changed, no pin, and a file of CRLF lines pinned by its bytes each as stated; a kit whose file is not there is
+        in neither."""
+        files = dict((k, self.place.p("init-" + k)) for k in ("good", "longer", "same", "nopin", "crlf", "gone"))
+        texts = {"good": b"* a start-up file\nset x\n", "longer": b"* a start-up file\nset x\n", "same": b"* a start-up file\nset x\n",
+                 "nopin": b"* a start-up file\n", "crlf": b"* a start-up file\r\nset x\r\n"}
+        for k, data in texts.items():
+            with open(files[k], "wb") as f:
+                f.write(data)
+        pins = dict((k, hashlib.sha256(data).hexdigest()) for k, data in texts.items() if k != "nopin")
+        pins["gone"] = "0" * 64
+        with open(files["longer"], "ab") as f:
+            f.write(b"* " + MARK.encode("utf-8") + b"\n")
+        with open(files["same"], "r+b") as f:
+            f.write(b"X")
+        with mock.patch.object(spice.kits, "KITS", dict((k, {}) for k in files)), \
+                mock.patch.object(spice.kits, "path_of", side_effect=lambda kit, what: files[kit]):
+            got, faults = spice.read_inits(pins)
+        self.assertEqual(got, {files["good"]: "* a start-up file\nset x\n", files["crlf"]: "* a start-up file\nset x\n"})
+        def h(p):
+            with open(p, "rb") as f:
+                return hashlib.sha256(f.read()).hexdigest()
+        self.assertEqual(faults, {
+            files["longer"]: "its sha256 is %s; env/kits.json pins %s for kit longer" % (h(files["longer"]), pins["longer"]),
+            files["same"]: "its sha256 is %s; env/kits.json pins %s for kit same" % (h(files["same"]), pins["same"]),
+            files["nopin"]: "its sha256 is %s; env/kits.json pins none for kit nopin" % h(files["nopin"])})
+
+    def test_a_kit_whose_start_up_file_is_not_the_pinned_one_is_refused_and_nothing_is_started(self):
+        """SP1e: run() refuses by name a kit read_inits found unpinned, before the simulator is started."""
+        stand = Stand()
+        init = self.place.p("init")
+        with mock.patch.object(spice, "INIT_FAULTS", {init: "its sha256 is a; env/kits.json pins b for kit ihp-sg13g2"}):
+            self.refused(stand, ["x: the start-up file %s of kit ihp-sg13g2 is not the one env/kits.json pins (its sha256 is a; "
+                                 "env/kits.json pins b for kit ihp-sg13g2), so it is not taken" % init])
+        self.assertEqual(stand.calls, [])
+
+    def test_every_kit_has_a_pin_for_its_start_up_file(self):
+        """SP1e: env/kits.json pins a sha256 for the start-up file of each kit sim/kits.py knows."""
+        pins = spice.init_pins()
+        self.assertEqual(sorted(pins), sorted(spice.kits.KITS))
+        for kit, pin in pins.items():
+            self.assertRegex(pin or "", r"^[0-9a-f]{64}$", kit)
+
     def test_a_link_at_build_is_removed_never_followed(self):
         """SP1d (WSP1's finding 5, G3): build/ itself a link to a directory elsewhere."""
         elsewhere = self.place.p("elsewhere-build")
@@ -655,6 +700,27 @@ class ApartInTheImage(unittest.TestCase):
             shutil.rmtree(old, ignore_errors=True)
         self.assertEqual(again.measures["t1"], clean.measures["t1"])
         self.assertNotIn(MARK, again.log)
+
+    def test_in_the_image_every_kits_start_up_file_is_the_pinned_one(self):
+        """SP1e: at this load each kit's start-up file was there and its sha256 the pinned one."""
+        self.assertEqual(spice.INIT_FAULTS, {})
+        self.assertEqual(sorted(spice.INITS), sorted(spice.kits.path_of(k, "init") for k in spice.kits.KITS))
+
+    def test_a_marker_a_parcels_process_appended_to_the_home_start_up_file_is_refused_at_the_next_load(self):
+        """SP1e: process 1 appends a line to /headless/.spiceinit (sky130A's); process 2 loads sim/spice.py afresh and
+        asks for a sky130A run: refused by name, the simulator not started. The file is put back."""
+        path = spice.kits.path_of("sky130A", "init")
+        with open(path, "rb") as f:
+            saved = f.read()
+        self.addCleanup(lambda: open(path, "wb").write(saved))
+        subprocess.run([sys.executable, "-I", "-c", "open(%r, 'a').write('* %s\\n')" % (path, MARK)], check=True)
+        prog = ("import sys; sys.path.insert(0, %r)\nfrom sim import spice\ntry:\n"
+                "    spice.run('sky130A', {'process_section': 'tt', 'supply_v': 1.8, 'temperature_c': 27}, 'R1 a 0 1k', 'sp1e_marker', cells=False)\n"
+                "except spice.SpiceError as exc:\n    print(str(exc).splitlines()[0])\n" % spice.ROOT)
+        out = subprocess.run([sys.executable, "-I", "-B", "-c", prog], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+        text = out.stdout.decode("utf-8", "replace")
+        self.assertIn("sp1e_marker: the start-up file %s of kit sky130A is not the one env/kits.json pins (its sha256 is " % path, text)
+        self.assertIn("), so it is not taken", text)
 
 
 @unittest.skipUnless(POSIX and hasattr(os, "geteuid") and os.geteuid() != 0, "needs POSIX and a user who is not root (the image)")

@@ -414,7 +414,11 @@ mends, each standing alone:
   `TZ`, `LANG`, `LC_ALL` and every variable not named above. The list of variables ngspice itself asks for was not
   got (no `ltrace` in the image). It reads
   the kits' start-up files (`.spiceinit`) when loaded, and only then (a kit whose file could not be read at load is
-  refused by name at each run), and writes the deck,
+  refused by name at each run). At each load it compares the sha256 of each file's bytes with the one
+  `env/kits.json` pins for that kit (`init_sha256`), and refuses by name, at each run, a kit whose file is not the
+  pinned one. Every process that loads it reads the files again, and one container runs many such processes (each
+  gate, each gate's children): sky130A's file is `/headless/.spiceinit`, mode 666, which a parcel's process can
+  rewrite for the next process to load. It writes the deck,
   the start-up file and the log as new files, removing whatever was in their place (a link, say). Under the image's
   own `PATH` (not through `env/run`) every simulation is refused, since its first entry can be made.
 
@@ -433,9 +437,10 @@ it (an owner can change the mode). As root everything can be written, so as root
   after `run()` returns (no caller in the tree reads files there; `Result.workdir` names it), or put a link in place
   of the directory there between its making and the copies into it, which then land where the link points.
 - A gate that loads `sim/spice.py` after a parcel's process has run: the checks above still refuse a simulator or a
-  `PATH` the parcel could have made, but a start-up file the parcel changed in the home before the load (one kit's,
-  sky130A's, is `/headless/.spiceinit`, mode 666) would be the one taken; one the parcel removed before the load
-  leaves that kit refused at every run of that gate.
+  `PATH` the parcel could have made, and a start-up file the parcel changed (sky130A's, `/headless/.spiceinit`, mode
+  666) is refused by its pin; but the parcel can thereby leave that kit refused at every later run in that container,
+  as it can by removing the file. The pin is the file of the image as read in one run: a new image's file needs a
+  new pin.
 - Programs that gates start themselves by name (`calib/gate/check.py`, `calib/gate/fieldsolve.py`,
   `rtl/gate/check.py` through `shutil.which`): they are the gates' files. Under `env/run` they are found on the
   pinned `PATH`, which no parcel's process can add to; run any other way, they are not covered.

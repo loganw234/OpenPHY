@@ -26,6 +26,7 @@
     },
     "site_note": "Every .pth file in the site directories of the image's python3 (site.getsitepackages(): /usr/local/lib/python3.12/dist-packages, /usr/lib/python3/dist-packages, and /usr/lib/python3.12/dist-packages, which is not there), each with the sha256 of its bytes as the container's Python reads them (read in the run SP1e made on 2026-12-11). A .pth file runs at every start of every Python that reads its site directory, -I included. __editable__.kqcircuits-4.9.14.pth (93 bytes, sha256 d37c08a6...) installs a finder that puts the RELATIVE name __editable__.kqcircuits-4.9.14.finder.__path_hook__ on every Python's search path, taken in the directory the Python starts in (the tree): it is masked, so env/run has Docker put /dev/null over it, read-only, and it is pinned as empty (the hash of no bytes). The two distutils-precedence.pth (151 bytes each) are setuptools' own and are kept as they are. The container's first process starts nothing unless the files it reads there are exactly these. Change it only with the image's pin, after the same reading."
   },
+  "kits_init_note": "init_sha256: the sha256 of the bytes of each kit's start-up file as sim/kits.py names it (ihp-sg13g2 and gf180mcuD under PDK_ROOT, root's, mode 644; sky130A /headless/.spiceinit, root's, mode 666, 215 bytes, in no manifest), read in the run SP1e made on 2026-12-11. sim/spice.py compares each file with it at every load and refuses by name, at each run, a kit whose file differs. Change it only with the image's pin, after the same reading.",
   "kits": [
     {
       "id": "ihp-sg13g2",
@@ -40,7 +41,8 @@
         "libs.tech/magic/*.tech", "libs.tech/magic/*.magicrc", "libs.tech/magic/*.tcl",
         "libs.tech/parasitics/itf/*", "libs.tech/netgen/*"
       ],
-      "manifest": "env/manifests/ihp-sg13g2.txt"
+      "manifest": "env/manifests/ihp-sg13g2.txt",
+      "init_sha256": "adf344957f69367ec881b8e5a998ea7b5818680e9fe6324d568b08b026b30a45"
     },
     {
       "id": "sky130A",
@@ -56,7 +58,8 @@
         "libs.tech/ngspice/**",
         "libs.tech/magic/*.tech", "libs.tech/magic/*.magicrc", "libs.tech/magic/*.tcl", "libs.tech/netgen/*"
       ],
-      "manifest": "env/manifests/sky130A.txt"
+      "manifest": "env/manifests/sky130A.txt",
+      "init_sha256": "8f6ac2c350c61867392ddde949acae686e256da12587778ca9c6a2a562d2cf52"
     },
     {
       "id": "gf180mcuD",
@@ -71,7 +74,8 @@
         "libs.tech/ngspice/*", "libs.tech/ngspice/.spiceinit",
         "libs.tech/magic/*.tech", "libs.tech/magic/*.magicrc", "libs.tech/magic/*.tcl", "libs.tech/netgen/*"
       ],
-      "manifest": "env/manifests/gf180mcuD.txt"
+      "manifest": "env/manifests/gf180mcuD.txt",
+      "init_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }
   ]
 }
