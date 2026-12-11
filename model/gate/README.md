@@ -65,7 +65,10 @@ finite number is a `FAIL` line of that check naming the figure, and no `PASS` is
 with no 3 dB crossing in the sweep is not a number too, and is failed, in 1a and in 1c, with the one of its two
 causes that is true: where the gain does not fall 3 dB inside the sweep, the line says that the bandwidth lies
 above the sweep's top (4.5 MHz); where the gain is 3 dB down or more at every point of the sweep, its first
-(0.25 MHz) too, the line says so, and that no bandwidth lies inside the sweep. Either way the gate cannot
+(0.25 MHz) too, the line says so, and that no bandwidth lies inside the sweep. Which is decided by the highest
+of the sweep's points, not its first: where it is under -3.01 dB, every point is; otherwise no point above the
+highest is 3 dB down, and that is what the first words say (a gain that rises across the sweep, as a high-pass's
+does, is of the first case though its first point is 3 dB down). Either way the gate cannot
 measure it, and so (in 1c) cannot count it as the miss it would be. (Until 2026-12-10 the second case was given
 the first's words: the verifier WM6, with a model whose gain is 0.3 everywhere.) The step limit's sum, if not a number, is never at most the limit. Any other warning in a check is a `report` line, and a
 warning outside a check is an unmarked line, `warning:`. Until 2026-12-10 numpy printed such a warning itself,
@@ -81,7 +84,12 @@ exactly: an array of whole numbers up to 2^53, or of floats of another width (ha
 taken as its values in double precision, which holds each whole number exactly; a long double's extra digits
 are rounded to a double's. Until 2026-12-10 a complex result was judged on its real part (the verifier WM5),
 and a masked array on its hidden values and a whole number past 2^53 rounded (the verifier WM6).
-A model that raises, exits or ends its process stops the gate with no verdict.
+A model that raises, exits or ends its process stops the gate with no verdict, and the stop says which of these
+it did, by what the gate saw: a `simulate()` that returned no dict ("returned nothing (None)", or the kind it
+returned), a dict without one of the two arrays, an array of a kind refused, an error raised (its kind and
+text), a process that ended before it answered, and an answer pipe holding something that is not an answer.
+What the model prints is shown as the model's and stops nothing. (Until the gate's eighth round a `simulate()`
+that returned None was told as "the model raised TypeError": the verifier WM7.)
 An error the gate itself did not expect stops it the same way and in its own words, the error's text escaped
 and cut: Python's own report of an error would print that text as it is.
 Every file the checker reads (the pass lines, the authority, the two readings, the setting) is read before the
@@ -94,13 +102,28 @@ without 3b does not read the setting at all. A `pass_lines` that is not an objec
 null or not an object, is told as what it is, not as absent. Since 2026-12-10 (the lead's section B of the
 gate's seventh round, after the verifier WM6 had an empty list of offsets leave check 2 with a report line only
 and the gate `PASSED`, and a slack of `true` or Infinity used as a number), `authority.json` and each reading
-are read whole too, before anything is run (`AUTH_KEYS`, `check_authority` and `check_reading` in `check.py`):
+are read whole too, before anything is run (`AUTH_KEYS`, `check_authority`, `check_together` and
+`check_reading` in `check.py`):
 every key of `authority.json` the gate uses must be there and of its kind and range (a list the gate loops over
 has at least one entry; a number is finite and not true or false; a count is a whole number of at least 1;
 a seed a whole number of at least 0; a share or a slack at least 0 and under 1; the settings the gate names
 are among the paper's; the lock lines in order; check 2's window inside the part of a run it counts), and each
 reading must give, for each of the paper's settings, a list of points each with a frequency and a tolerance
-above 0. `spec/interface.json` gives the widths, a list of whole numbers. A key missing, or a value of another
+above 0. Since the gate's eighth round (the lead's sections C and D, after the verifier WM7 had values taken
+one by one stop the gate with no verdict, or with a false cause), the reading also refuses every combination
+the checks' arithmetic cannot judge: a run no longer than `MOST_UI` (20 million bit times, so that a run's
+arrays fit in memory) and a search of at most 64 halvings; a sweep whose run, less its settling, holds a whole
+period of its lowest tone; a vote whose group divides the word it is used in (the paper's, and check 3c's);
+check 2's window of two bit times at least; check 3b's skipped periods of the spread short of its runs (read
+with the rate and the spread of `spec/targets.json`); check 3c's runs longer than its update; a reading's
+point at which check 1b's run would be longer than `MOST_UI`. Check 3b's runs must also be longer than the
+setting's update (a refusal of the setting, a `FAIL` line of 3b, as the setting's other faults are). The
+block `paper_loop.config`, which is handed whole to the model, may hold only the keys the gate reads (a key
+outside them is refused, not dropped: dropped, the file would say one thing and the model be given another),
+and each detector and decimation the gate hands on is one of the one call's, with no key it does not name.
+`jitter_tolerance.readings` names two different files: the plan's row holds both readings. That they were
+made apart, by two people, is not something the gate can know; it knows only that they are two files.
+`spec/interface.json` gives the widths, a list of whole numbers. A key missing, or a value of another
 kind, or a part of a path that is not an object, is a `FAIL` line of `M` naming the file and the key; the
 model is not run, and the gate's exit code is 1. Keys these files hold that the gate does not use (the notes)
 are not read. And, whatever the files hold, a check that is run and gives no `PASS`, `FAIL` or `NO PASS` line
@@ -117,7 +140,7 @@ written as 3 dB, or an offset of 900 ppm written as 9000, is read as given. The 
 is on the screen.
 
 On Linux the gate also closes its own process to other processes of the same user before the model's exists
-(`prctl`, `PR_SET_DUMPABLE` 0), and `gates/run` does the same for itself. This is there because the first
+(`prctl`, `PR_SET_DUMPABLE` 0). This is there because the first
 version of this arrangement did not hold: on 2026-12-09, in the image, a model opened `/proc/<the gate>/fd/1`
 and wrote a `PASS` line into the gate's output with no mark in front. The counts and the verdict were not
 moved, and a line in a kept transcript was forged. A test now makes that attempt inside the image and must see
@@ -126,14 +149,30 @@ would. Outside Linux nothing is closed (the tests also run on Windows, where a p
 the same user's): a verdict on a model the lead has not read counts only from a run in the image.
 
 So a model cannot change the checker or a file the checker has still to read, and it cannot put a line into
-the gate's output by way of the gate: not by printing, not by the text of an error, not through `/proc`. That
-is as far as it goes. Where the output ends up is not the gate's to guard. A model run by a person at a
-terminal can write to that terminal, and a model that knows the name of a file the output is being saved in
-can write to that file. Neither has been tried; both are believed to work. The arrangement in which the lead
-knows no way is the one used for anything that counts: `env/run` starts the one command as the first process
-of a container with no terminal, its output a pipe with no name. And whatever a transcript shows,
-`gates/run` takes a gate's verdict from the gate's last line together with its exit code, and the lead knows
-no way for a model to make that code 0. What all this does not stop is under "does not check" below.
+the gate's output by way of the gate: not by printing, not by the text of an error, not through the gate's own
+`/proc` entry (measured refused in the image by the verifier WM7, 2026-12-10). That is as far as the gate goes.
+What runs above the gate, and where its output goes, is the one command's to state, not this file's. As it
+stands today a model's process can put a line into the output above the gate (WM7 wrote one through the
+output of a process above it, and it arrived ahead of the gate's own lines); the gate's last line and its exit
+code are not moved by it (in WM7's run, `GATE M: NOT PASSED`, exit code 1), and a gate's verdict is read from
+those two. What all this does not stop is under "does not check" below.
+
+Nothing is loaded into the gate's process once a model has run: every module the gate uses is imported at the
+top of `check.py` (`ctypes`, by `keep_out()`, before the first child; the codec the printer uses is looked up
+there too), and under `-I` neither the tree's top nor `model/gate` is on Python's path, so a module of a
+known name written there by a model is never found (WM7 planted ten such names and none was loaded). A test
+runs the gate (check 3c, with the passing stub) with Python's import log and holds that no module but `ctypes`
+is imported after the gate's first line, with modules of those names planted at both places. It sees the
+modules check 3c's path loads; the other checks' paths are held by the imports at the top, not by that test.
+
+The model's process leads a process group of its own, and the whole group is killed (`SIGKILL`) when the gate
+ends it, which it does on every way out of a run: the verdict, a stop, an error it did not expect (since the
+gate's eighth round; WM7 had a process the model started live 90 s past the gate's verdict). A gate that is
+itself killed by a signal kills nothing: the model's group then lives until whatever runs the gate ends it. A process the
+model starts and moves out of that group on purpose (a new session, say) is not killed: it outlives the gate
+until whatever runs the gate ends it, with the rights of whoever runs the gate; it cannot reach the gate's
+process (closed, above) and cannot move the verdict, which has been given, but it can write to the files and
+outputs it holds or can open.
 
 ## The one call the model must offer
 
@@ -377,7 +416,8 @@ the plan and the budget, and is put here so that it can be argued with:
   model with 0.4 of a step of nonlinearity failed 3c at 1.039207). Whether the rotator's real steps are
   inside the budget is the matter of the rotator cell's gate, not of this one.
 - A trace of one update or less, with the step limit: it has no whole span, and `steps_moved` gives 0 for
-  it. No run of the gate's is that short.
+  it. No run of the gate's is that short: since the gate's eighth round the reading refuses a run of check 3c
+  no longer than its update, and check 3b refuses a setting whose update is not shorter than its runs.
 - The setting's own latency and jitter, with check 3b. The model is believed to implement the setting it is
   given; its latency is probed only at the paper's configuration (1a, 1c) and its use of
   `random_jitter_ui_rms` only there and in check 2. A model that drops either at the setting is not seen.
@@ -387,6 +427,12 @@ the plan and the budget, and is put here so that it can be argued with:
   second half of each run (`counted_from_share_of_run`; runs of at most 1.5 million UI), and checks 2 and 3c
   use one seed each.
 - A model that hangs. There is no timeout: a model that never answers holds the gate forever.
+- A figure of the gate's files far past any the checks were built for. The reading bounds the lengths of runs,
+  the halvings and the bins, and the combinations above; it does not bound a gain, an offset, a bit time or a
+  tone's size, and one of 1e300 may make the stimulus or the model's own arithmetic not finite, which stops
+  the gate with no verdict (the model's result not finite) or makes the model raise. Nor does it bound the
+  time a figure asks for: a sweep of 20 million points, or 1b's runs of 20 million bit times at every step of
+  its search, is taken, and would run for days or years. Such a figure is guarded by the registry's hash.
 - The rotator the setting declares. The gate does not hold the model to it: a model may run at any steps a UI
   and any step limit, whatever its setting says, and pass 3b. The step line holds the model's moves to the
   declared limit, in the declared steps, and so holds nothing more than the declaration is worth; the report
@@ -398,7 +444,8 @@ the plan and the budget, and is put here so that it can be argued with:
 - A bandwidth above the sweep, in 1c. A model whose bandwidth at the doubled latency lies above the sweep's top
   (4.5 MHz) misses 1a's lines, which is what 1c asks, and is failed in 1c all the same: the gate measured no
   bandwidth, and says so. So is a model whose gain is 3 dB down at every point of the sweep, in 1a and in 1c,
-  with words of its own. Which of the two causes is given is read from the sweep's 18 points, not between them.
+  with words of its own. Which of the two causes is given is read from the highest of the sweep's 18 points (not
+  from its first), and not between them.
 - A check that judges too little. A check that is run must give at least one line that passes or fails; it is
   not held to give every line it would give with the gate's own files (one offset of check 2 where there are
   four, say, passes). The files' hash, and their reading, are what hold the number of lines.

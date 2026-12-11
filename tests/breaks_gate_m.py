@@ -426,7 +426,7 @@ BREAKS = [
     ("GM6 E1: 3a's settled error not tested",
      '''[("the settled error", got)]):''', '''[]):'''),
     ("GM6 E2: pass_lines.M not read",
-     '''            faults += [("M", r) for r in check_lines(lines)]''', '''            faults += []'''),
+     '''            lines_bad = check_lines(lines)''', '''            lines_bad = []'''),
     ("GM6 E2: a pass line the gate does not know taken",
      '''    for key in sorted(set(lines) - set(LINE_KEYS)):''', '''    for key in ():'''),
     ("GM6 E2: a pass line of inf taken",
@@ -642,6 +642,94 @@ BREAKS = [
     ("GM7 E: the README's 'nothing is cast' made inexact again",
      '''a long double's extra digits
 are rounded to a double's.''', '''nothing is rounded.''', "model/gate/README.md"),
+    # --- GM8 (2026-12-10): the lead's sections A to F, and the verifier WM7's breaks of the seventh round's reading
+    ("GM8 A: the cause read from the sweep's first point",
+     '''NoCrossing("under" if db.max() < -3.0103 else "above",''', '''NoCrossing("under" if db[0] < -3.0103 else "above",'''),
+    ("WM7-2: check_1c.setting not held to the paper's settings",
+     '''    for path in ("gate_choices.check_1c.setting", "gate_choices.check_2.setting"):''', '''    for path in ("gate_choices.check_2.setting",):'''),
+    ("WM7-3: a whole number under -2^53 taken, in Model",
+     '''    if got.dtype.kind in "iu" and got.size and (int(got.max()) > 2 ** 53 or int(got.min()) < -2 ** 53):
+        return''', '''    if got.dtype.kind in "iu" and got.size and (int(got.max()) > 2 ** 53):
+        return'''),
+    ("GM8 B: a whole number under -2^53 taken, in the child",
+     '''                if got.dtype.kind in "iu" and got.size and (int(got.max()) > 2 ** 53 or int(got.min()) < -2 ** 53):''',
+     '''                if got.dtype.kind in "iu" and got.size and (int(got.max()) > 2 ** 53):''', "model/gate/child.py"),
+    ("WM7-5: a setting named twice taken",
+     '''    if len(set(names)) != len(names):''', '''    if False:'''),
+    ("WM7-6: to_hz not held above from_hz",
+     '''    if not g["transfer"]["to_hz"] > g["transfer"]["from_hz"]:''', '''    if False:'''),
+    ("WM7-7: settle_ui not held under ui_a_run",
+     '''    if not tr["settle_ui"] < tr["ui_a_run"]:''', '''    if False:'''),
+    ("WM7-8: a vote's group that does not divide the word taken",
+     '''    if word % loop["config"]["decimation"]["group_ui"]:''', '''    if False:'''),
+    ("WM7-9: check_3a.settings not held to the paper's settings",
+     '''        if name not in names:''', '''        if False:'''),
+    ("WM7-10: a seed under 0 taken",
+     '''SEED = ("a whole number, at least 0", lambda v: whole(v, 0))''', '''SEED = ("a whole number, at least 0", lambda v: whole(v, -1))'''),
+    ("WM7-12: a density over 1 taken",
+     '''DENSITY = ("a number above 0 and at most 1", lambda v: number(v) and v <= 1)''', '''DENSITY = ("a number above 0 and at most 1", lambda v: number(v) and v <= 2)'''),
+    ("WM7-13: 0 or less taken where a number above 0 is needed",
+     '''ABOVE_0 = ("a finite number above 0", lambda v: number(v))''', '''ABOVE_0 = ("a finite number above 0", lambda v: number(v, -1.0))'''),
+    ("GM8 B: a run longer than MOST_UI taken",
+     '''lambda v: whole(v, 1, MOST_UI))
+SETTLE''', '''lambda v: whole(v, 1))
+SETTLE'''),
+    ("GM8 C: check 3b's skipped periods past its runs taken",
+     '''        if longest is not None and b["skip_periods"] * longest >= b["ui_a_run"]:''', '''        if False:'''),
+    ("GM8 C: a sweep with no whole period of its lowest tone taken",
+     '''    elif whole_periods(tr["ui_a_run"], tr["settle_ui"], tr["from_hz"], ui_s) < 1:''', '''    elif False:'''),
+    ("GM8 C: a key outside the rows handed to the model",
+     '''    for key in sorted(set(loop["config"]) - set(CONFIG_ROWS)):''', '''    for key in []:'''),
+    ("GM8 C: a linear vote that does not divide the word taken",
+     '''    if lin["kind"] == "vote" and word % lin["group_ui"]:''', '''    if False:'''),
+    ("GM8 C: check 2's window of one bit time taken",
+     '''    if g["check_2"]["window_words"] * word < 2:''', '''    if False:'''),
+    ("GM8 C: check 3c's run with no whole span taken",
+     '''    if g["check_3c"]["ui_a_run"] <= c["word_ui"]:''', '''    if False:'''),
+    ("GM8 C: the control loop's vote not held to check 3c's word",
+     '''    if dec["kind"] == "vote" and c["word_ui"] % dec["group_ui"]:''', '''    if False:'''),
+    ("GM8 C: the files read together not read",
+     '''            faults += [("M", r) for r in check_together(auth, lines)]''', '''            pass'''),
+    ("GM8 C: a reading's point past MOST_UI for 1b taken",
+     '''            if not tolerance_run(p["f_khz"] * 1e3, ui_s, ch) <= MOST_UI:''', '''            if False:'''),
+    ("GM8 C: check 3b's runs with no whole span of the setting's update taken",
+     '''    if run is not None and run <= upd0:''', '''    if False:'''),
+    ("GM8 C: a detector with a key the call does not name taken",
+     '''        return set(v) == {"kind"}
+    if v.get("kind") == "linear":''', '''        return True
+    if v.get("kind") == "linear":'''),
+    ("GM8 C: the README's limit on a trace of one update or less taken out",
+     '''- A trace of one update or less, with the step limit: it has no whole span,''', '''- Short,''', "model/gate/README.md"),
+    ("GM8 D: one reading taken",
+     '''    return (isinstance(v, list) and len(v) == 2 and''', '''    return (isinstance(v, list) and 1 <= len(v) <= 2 and'''),
+    ("GM8 D: the same reading twice taken",
+     '''            and v[0].casefold() != v[1].casefold())''', '''            )'''),
+    ("GM8 E: None told as a raise, in the child",
+     '''            if not isinstance(out, dict):      # (GM8''', '''            if False:      # (GM8''', "model/gate/child.py"),
+    ("GM8 E: None told as a raise, in Model",
+     '''        if not isinstance(out, dict):
+            raise SystemExit(returned(type(out).__name__))''', '''        if False:
+            raise SystemExit(returned(type(out).__name__))'''),
+    ("GM8 E: something that is not an answer an error the gate did not expect",
+     '''        except ValueError as e:
+            self.close()
+            raise SystemExit(NOT_AN_ANSWER''', '''        except KeyError as e:
+            self.close()
+            raise SystemExit(NOT_AN_ANSWER'''),
+    ("GM8 F: an import after the first child",
+     '''    def answer(self):
+        size = ''', '''    def answer(self):
+        import colorsys
+        size = '''),
+    ("GM8 F: the model's group not killed",
+     '''                os.killpg(self.proc.pid, 9)''', '''                pass'''),
+    ("GM8 F: the README describes what runs above the gate again",
+     '''What runs above the gate, and where its output goes, is the one command's to state, not this file's.''',
+     '''`env/run` starts the one command as the first process of a container.''', "model/gate/README.md"),
+    ("GM8 G: the fast tests' errors dropped when the slow ones are run",
+     '''                told = dict(told, ''' '''**slow_told)''', '''                told = slow_told''', HARNESS),
+    ("GM8 F: the README without the process group",
+     '''The model's process leads a process group of its own''', '''The model's process runs on its own''', "model/gate/README.md"),
 ]
 
 COPIED = (os.path.join("model", "gate"), "spec")
@@ -671,7 +759,10 @@ def copy_tree(src, dst):
             shutil.copy(os.path.join(src, "tests", name), os.path.join(dst, "tests", name))
 
 
-SLOW = ("test_a_model_cannot_change_a_file_the_checker_has_still_to_read", "test_a_model_that_ends_its_process_is_no_verdict")
+SLOW = ("test_a_model_cannot_change_a_file_the_checker_has_still_to_read", "test_a_model_that_ends_its_process_is_no_verdict",
+        # (GM8: the tests that run the gate's own command on a model)
+        "test_a_high_pass_model_through_the_gates_own_command_is_told_its_true_cause",
+        "test_nothing_is_imported_after_the_gates_head_but_ctypes_and_planted_names_are_not_loaded")
 
 
 def slow(test_id):
@@ -782,6 +873,12 @@ def short(tid):
     return tid.rsplit(".", 1)[-1]
 
 
+def by_failure(caught):
+    """The tests among caught that failed by their own assertion. A break caught only by tests that errored is
+    told apart (GM8, the lead's added point: an error can come from anything)."""
+    return [c for c in caught if c[1] == "failed"]
+
+
 def caught_in(told, passed):
     """The tests that passed on the unbroken copy and fail or err here, by name: (id, state, first line)."""
     return [(i,) + told[i] for i in sorted(passed) if i in told and told[i][0] in ("failed", "errored")]
@@ -810,10 +907,12 @@ def one(src, brk, quick=False, passed=()):
         if quick and brk is not None:
             code, told, out = run_tests(work, "fast")
             caught = caught_in(told, passed)
-            if caught:
+            if by_failure(caught):            # (only an error among the fast tests: the slow ones are run too)
                 note = " (the slow tests not run)"
             else:
-                code, told, out = run_tests(work, "slow")
+                slow_code, slow_told, slow_out = run_tests(work, "slow")
+                told = dict(told, **slow_told)                 # (the fast tests' errors are kept: GM8)
+                code, out = code or slow_code, out + slow_out
         else:
             code, told, out = run_tests(work)
         caught = caught_in(told, passed)
@@ -912,7 +1011,7 @@ def run_all(src, chosen, jobs, quick):
             r = fu.result()
             results[name] = r
             say("  done %d of %d (%s, %s)" % (len(results), len(chosen), name, r["how"].split("\n")[0] if r["applied"] else "not applied"))
-    applied = caught_n = 0
+    applied = caught_n = only_error = 0
     for name in [b[0] for b in chosen]:
         r = results[name]
         if not r["applied"]:
@@ -921,11 +1020,15 @@ def run_all(src, chosen, jobs, quick):
         applied += 1
         if r["caught"]:
             caught_n += 1
-            say("CAUGHT       %s: by %s%s" % (name, ", ".join("%s (%s)" % (short(i), s) for i, s, _ in r["caught"]),
+            only_error += 0 if by_failure(r["caught"]) else 1
+            say("%s %s: by %s%s" % ("CAUGHT      " if by_failure(r["caught"]) else "CAUGHT ONLY BY AN ERROR", name, ", ".join("%s (%s)" % (short(i), s) for i, s, _ in r["caught"]),
                                              " (the slow tests not run)" if "(the slow tests not run)" in r["how"] else ""))
         else:
             say("NOT CAUGHT   %s%s" % (name, "" if r["code"] == 0 else ": " + r["how"].split("; ", 1)[-1]))
-    say("%d of %d breaks caught%s; %.0f s" % (caught_n, applied, "" if applied == len(chosen) else " (%d not applied to this tree)" % (len(chosen) - applied), time.time() - t0))
+    say("%d of %d breaks caught, %d of them only by an error%s; %.0f s" % (caught_n, applied, only_error,
+                                                                         "" if applied == len(chosen) else " (%d not applied to this tree)" % (len(chosen) - applied), time.time() - t0))
+    if only_error:
+        return 1              # (a break caught only by an error is not caught by a test's own assertion)
     return 0 if caught_n == applied == len(chosen) else 1
 
 

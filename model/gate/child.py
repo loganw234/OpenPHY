@@ -69,6 +69,9 @@ def main(argv):
         phase_in = np.frombuffer(requests.read(8 * n), dtype="<f8").astype(np.float64)
         try:
             out = mod.simulate(head["config"], phase_in, head["seed"])
+            if not isinstance(out, dict):      # (GM8: told as what it is, not as a TypeError the model never raised)
+                send({"ok": False, "returned": type(out).__name__})
+                continue
             shapes, arrays = {}, []
             for key in KEYS:
                 if key not in out:
