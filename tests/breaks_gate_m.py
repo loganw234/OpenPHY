@@ -865,6 +865,8 @@ SETTLE'''),
      '''        if db[j] >= -3.0103 > db[j + 1]:''', '''        if db[j] >= -3.0103 >= db[j + 1]:'''),
     ("GM9 E: a sweep exactly on the line told as under it",
      '''"under" if db.max() < -3.0103 else "above"''', '''"under" if db.max() <= -3.0103 else "above"'''),
+    ("GM9 E: the model's group ended by SIGTERM, not SIGKILL",       # (WM8-9: the sleepers of NinthRound ignore SIGTERM)
+     '''os.killpg(self.proc.pid, 9)        # (SIGKILL)''', '''os.killpg(self.proc.pid, 15)       # (SIGKILL)'''),
     # --- GM9 F: a catch is the test's own assertion
     ("GM9 F: a failure made of an error counted as a catch",
      '''    return "turned" if TURNED in text ''' '''else "failed"''', '''    return "failed"''', HARNESS),
