@@ -1013,7 +1013,8 @@ again. It is counted so here, not as a catch.
   authority.json gate_choices.<the setting> ..., so the gate cannot judge: it stops` (or `authority.json has no object
   gate_choices`), and `GATE D: NOT PASSED`; no traceback. Tests: `Round9.test_a_bad_setting_is_refused_by_name`,
   `test_c2_stops_the_gate_on_a_bad_setting`, `test_the_settings_are_held_to_the_figures_their_reasons_give`, which holds
-  each limit, each range's bounds, rule 10's edge and the two upper ends to the figure its own reason gives;
+  each limit, each range's bounds, rule 10's edge and the two upper ends to the figure its own reason gives (in the
+  tree's own `authority.json` only: at run time a setting is held to the ends above, not to its reason's figure);
   `Round10.test_d10_each_setting_at_its_ends` (every setting at its least and its greatest, taken, and one past each,
   refused), `test_d10_keys_blocks_and_reasons_refused_by_name`, `test_d10_authority_json_is_read_once` and
   `test_d10_the_greatest_limit_python_can_wait`. Not held to a figure: the stimulus choices (`seed`, `stream_symbols`,
