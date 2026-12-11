@@ -4036,13 +4036,15 @@ class NinthRound(unittest.TestCase):
         freqs = np.geomspace(ch["from_hz"], ch["to_hz"], ch["points"])
         lf = np.log10(freqs)
         line, under, over = -3.0103, math.nextafter(-3.0103, -INF), math.nextafter(-3.0103, INF)
+        rest = [-10.0] * (len(freqs) - 4)
+        # (first: a point on the line is not under it, so the crossing is the one that leaves the line, at freqs[2];
+        # a rule that took a crossing ending on the line would give freqs[1] here, and divide by 0 on the flat sweep below)
+        _, bw = self.check.peak_and_bandwidth_db(freqs, np.array([0.0, line, line, -10.0] + rest))
+        self.assertEqual(bw, float(10 ** lf[2]))
         for at, cause in ((line, "above"), (over, "above"), (under, "under")):         # the whole sweep at the line: its cause
             _, bw = self.check.peak_and_bandwidth_db(freqs, np.full(len(freqs), at))
             self.assertTrue(math.isnan(bw), at)
             self.assertEqual(bw.cause, cause, at)
-        rest = [-10.0] * (len(freqs) - 4)
-        _, bw = self.check.peak_and_bandwidth_db(freqs, np.array([0.0, line, line, -10.0] + rest))      # a point on the line is not under it
-        self.assertEqual(bw, float(10 ** lf[2]))
         _, bw = self.check.peak_and_bandwidth_db(freqs, np.array([0.0, over, -10.0, -10.0] + rest))
         self.assertTrue(10 ** lf[1] <= bw < 10 ** lf[2], bw)
         _, bw = self.check.peak_and_bandwidth_db(freqs, np.array([0.0, under, -10.0, -10.0] + rest))
