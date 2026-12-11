@@ -146,6 +146,28 @@ def scale_range(corner, whole):
     return lo, hi
 
 
+def value_ranges():
+    """The part of the ranges of at_least_counted and self_check_margin (authority.json grid_points) with which the kept run,
+    with the tables as pinned, still passes: the least count against the counts of the kept run, the margin against the
+    smallest self-check difference. The other three values change the decks and are not judged here."""
+    global LEAST, MARGIN
+    saved = LEAST, MARGIN
+    try:
+        counts = []
+        for n in range(4, 9):
+            LEAST = n
+            counts.append((n, verdict(dict(BASE))[0]))
+        LEAST = saved[0]
+        margins = []
+        for i in range(201):
+            MARGIN = 1.0 + 0.01 * i
+            margins.append((MARGIN, verdict(dict(BASE))[0]))
+        small = verdict(dict(BASE))[2]
+    finally:
+        LEAST, MARGIN = saved
+    return counts, margins, small
+
+
 def main():
     print("gate A, room by arithmetic on %s: line %g percent, self-check margin %g, at least %d counted; the SPICE figures are "
           "controls/pass_tool.txt's (no simulation here)" % (KIT, LINE, MARGIN, LEAST))
@@ -165,6 +187,15 @@ def main():
             continue
         print("  %-7s %s: grid %s at %s (%d counted, worst %+.2f percent); self-check smallest %+.2f percent (%s)" % (
             c, "PASSES" if ok else "FAILS", "passes" if grid[c][2] else "FAILS", c, grid[c][0], grid[c][1], small, "passes" if self_ok else "NO PASS"))
+    counts, margins, small = value_ranges()
+    print("\nThe part of each value's range with which the kept run, tables as pinned, still passes")
+    print("  at_least_counted (4 to 8 taken): passes at %s; fails at %s" % (
+        ", ".join(str(n) for n, ok in counts if ok) or "none", ", ".join(str(n) for n, ok in counts if not ok) or "none"))
+    good = [m for m, ok in margins if ok]
+    print("  self_check_margin (1.0 to 3.0 taken, steps of 0.01): passes from %s to %s; the smallest difference is %+.2f percent, "
+          "the line %g, so it passes for any margin under %.4f" % (
+              "%.2f" % min(good) if good else "none", "%.2f" % max(good) if good else "none", small, LINE, abs(small) / LINE))
+    print("  tune_within_percent, rounds, sweep: they change the decks; not judged here (a new simulation is needed)")
     print("\nThe slow corner's unreached slew column (both delay tables, every load) scaled by g: where the gate passes")
     slow_es = gridpoint.entries(BASE["slow"], INV)
     gone = sorted(set(round(e["slew_ps"], 4) for e in slow_es if SPICE.get(("slow", e["arc"], round(e["slew_ps"], 3), round(e["load_ff"], 3))) is None))

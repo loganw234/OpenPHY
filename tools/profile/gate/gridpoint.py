@@ -133,6 +133,15 @@ def measure(kit, corner, lib, inv, name, run=None, rules=None):
         run = spice.run
     th = lib.thresholds()
     es = entries(lib, inv)
+    # every figure the tuning and the comparison divide by, or simulate with, is a finite number above 0 (the delay: other
+    # than 0); a table that holds another is named here, not met later as a division by zero
+    for e in es:
+        for key, what, ok in (("slew_ps", "slew entry", lambda v: v > 0), ("load_ff", "load entry", lambda v: v > 0),
+                              ("table_ps", "delay", lambda v: v != 0)):
+            v = e[key]
+            if not (isinstance(v, float) and math.isfinite(v) and ok(v)):
+                raise ValueError("%s at slew %r ps, load %r fF: the table's %s is %r, not a finite figure %s" % (
+                    e["table"], e["slew_ps"], e["load_ff"], what, v, "other than 0" if key == "table_ps" else "above 0"))
     guess = [first_guess(lib, inv, e) for e in es]
     owner = [i for i in range(len(es)) for _ in sweep]
     pairs = [(es[i], guess[i] * f) for i in range(len(es)) for f in sweep]
@@ -160,6 +169,11 @@ def measure(kit, corner, lib, inv, name, run=None, rules=None):
         # the bracket: the largest c_drv whose slew is under the target and the next above it, interpolated in C
         below = [x for x in t if x[1] < target]
         above = [x for x in t if x[1] >= target]
+        if not below and t[0][0] != 0.0:
+            # every finite deck is slower than the entry and none of them is the deck with no load added (it gave no finite
+            # figure): what the driver makes unloaded is not known, so the entry is not reached, for that cause
+            done[i] = {"reached": False, "c_drv_ff": t[0][0], "slew_in_ps": t[0][1], "spice_ps": t[0][2], "no_load_missing": True}
+            return None
         if not above:
             return below[-1][0] * 2.0 + 1.0
         lo, hi = below[-1], above[0]

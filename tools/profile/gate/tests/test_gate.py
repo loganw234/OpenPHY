@@ -617,7 +617,7 @@ SCENARIOS = {
 # each deliberate break: (name, scenario that must see it, (old text, new text))
 BREAKS = [
     ("check 6 has no self-check: a line too wide to tell a corner from its neighbour passes", "neighbour_corner",
-     ('if not abs(eff) > line:', 'if False:')),
+     ('if not apart(eff, line):', 'if False:')),
     ("the gate's process is not closed before the tool starts", "proc_refused",
      ('        close_to_others()\n        # the working directory of every process', '        pass\n        # the working directory of every process')),
     ("the parcel's text is printed as it is", "unprintable_is_escaped",
@@ -652,18 +652,18 @@ BREAKS = [
     ("the verdict ignores failures", "verdict_line",
      ('if fails:\n        emit("GATE A: NOT PASSED")', 'if False:\n        emit("GATE A: NOT PASSED")')),
     ("3a does not compare the doubled figure", "doubling_needs_the_file",
-     ('if abs(d) > line:\n                    bad.append("%s did not double" % r["id"])', 'if False:\n                    bad.append("%s did not double" % r["id"])')),
+     ('if not within(d, line):\n                    bad.append("%s did not double" % r["id"])', 'if False:\n                    bad.append("%s did not double" % r["id"])')),
     ("3b reads the original file instead of the exchanged copy", "exchanged_axes",
      ('for r in (h1, h7):\n                got = k.call(tool, r, out)\n                d = pct(got, r["expected_ps"])',
       'for r in (h1, h7):\n                got = k.call(tool, r)\n                d = pct(got, r["expected_ps"])')),
     ("5 compares the profile with itself", "profile_delay",
      ('d1 = pct(got, ref[0])', 'd1 = pct(got, got)')),
     ("6 compares one side only (a chain that is faster passes)", "spice_both_sides",
-     ('ok = abs(off) <= line', 'ok = off <= line')),
+     ('ok = within(off, line)', 'ok = off <= line')),
     ("1a ignores what the quoted line says", "quote_text",
      ('elif lines[n - 1].strip() != q["text"]:', 'elif False:')),
     ("1b does not re-add the arithmetic", "worksheet_adds_up",
-     ('if abs(res - r["expected_ps"]) > 1e-6 * abs(res):', 'if False:')),
+     ('if not within(res - r["expected_ps"], 1e-6 * abs(res)):', 'if False:')),
 ]
 
 
@@ -681,6 +681,48 @@ BASELINE = {}       # scenario name -> True, False, "raised ...", or None (skipp
 SKIPPED = {"scenarios": [], "breaks": []}
 
 
+MOST_SAID = 20      # lines of what one run of a scenario printed that are shown
+TALLY = []          # the breaks' count line, printed again as the class's last line
+
+
+def tell(text):
+    """A line of the suite's own, flushed at once: unittest writes its count to standard error, and a line kept in standard
+    output's buffer would reach a pipe after it, so that the output's last lines would not be the suite's count."""
+    sys.stdout.write(text + "\n")
+    sys.stdout.flush()
+
+
+def quietly(name, fn, g):
+    """Run one scenario with what it prints captured (a tool run in this process may print forged check lines and a forged
+    verdict: stubs/fail_speaks does). What it printed is given back after it, each line under a prefix naming the scenario
+    and escaped, so that nothing a scenario prints can stand in the suite's output as a line of the gate's or as a verdict."""
+    out, err = io.StringIO(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            return fn(g)
+    finally:
+        said = (out.getvalue() + err.getvalue()).splitlines()
+        for line in said[:MOST_SAID]:
+            tell("    [scenario %s printed] %s" % (name, line[:200].encode("unicode_escape").decode("ascii")))
+        if len(said) > MOST_SAID:
+            tell("    [scenario %s printed %d lines more]" % (name, len(said) - MOST_SAID))
+
+
+def tally(verdicts):
+    """The suite's last line for the breaks, and whether the suite passes on them: only if at least one break was judged and
+    every judged break was caught. A break whose anchor is not found exactly once is a failure, as missed, typing, raised and
+    no baseline are; a skip (no image) is counted and is not a catch."""
+    kinds = ("caught", "missed", "anchor", "typing", "raised", "no baseline", "skipped")
+    n = dict((k, sum(1 for v in verdicts if v == k)) for k in kinds)
+    other = len(verdicts) - sum(n.values())
+    judged = len(verdicts) - n["skipped"]
+    ok = judged > 0 and n["caught"] == judged and other == 0
+    line = ("breaks: %d judged: %d caught, %d missed, %d anchor, %d typing, %d raised, %d no baseline (%d skipped for want of the "
+            "image): %s" % (judged, n["caught"], n["missed"], n["anchor"], n["typing"], n["raised"], n["no baseline"], n["skipped"],
+                            "every break caught" if ok else "NOT EVERY BREAK CAUGHT"))
+    return line, ok
+
+
 def take_baseline(scenarios, have_image, g):
     """Every scenario once, on the gate as it is. Returns ({name: True | False | 'raised ...' | None}, [names skipped]). A scenario
     that needs the image when the image is not here is not run: it is skipped, and each skip is printed."""
@@ -689,10 +731,10 @@ def take_baseline(scenarios, have_image, g):
         if needs_image and not have_image:
             base[name] = None
             skipped.append(name)
-            print("SKIPPED (no image): scenario %s" % name)
+            tell("SKIPPED (no image): scenario %s" % name)
             continue
         try:
-            base[name] = bool(fn(g))
+            base[name] = bool(quietly(name, fn, g))
         except Exception as exc:
             base[name] = "raised %s: %s" % (type(exc).__name__, str(exc)[:200])
     return base, skipped
@@ -734,7 +776,7 @@ def judge(entry, base, scenarios=None, build=None):
         return "typing", "%s: %s" % (type(exc).__name__, str(exc)[:150])
     try:
         try:
-            judged = fn(broken)
+            judged = quietly(scenario, fn, broken)
         except TYPING as exc:
             return "typing", "%s: %s" % (type(exc).__name__, str(exc)[:150])
         except Exception as exc:
@@ -749,6 +791,12 @@ def judge(entry, base, scenarios=None, build=None):
 
 
 class TestGate(unittest.TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        # the breaks' count is the last line before unittest's own count (Ran N tests, then OK or FAILED)
+        if TALLY:
+            tell(TALLY[0])
+
     def test_1_scenarios_on_the_gate_as_it_is(self):
         base = baseline()
         for name, (fn, needs_image) in sorted(SCENARIOS.items()):
@@ -757,37 +805,43 @@ class TestGate(unittest.TestCase):
                     continue
                 self.assertIs(base[name], True, "the gate judges '%s' wrongly (%s): %s" % (name, base[name], fn.__doc__))
         held = sum(1 for v in base.values() if v is True)
-        print("baseline: %d of %d scenarios hold on the gate as it is (%d skipped for want of the image)" % (held, len(base), len(SKIPPED["scenarios"])))
+        tell("baseline: %d of %d scenarios hold on the gate as it is (%d skipped for want of the image)" % (held, len(base), len(SKIPPED["scenarios"])))
 
     def test_2_each_deliberate_break_is_caught(self):
         base = baseline()
         bad = sorted(n for n, v in base.items() if v is not True and v is not None)
         if bad:
             self.fail("baseline: the scenarios %s do not hold on the gate as it is, so no break is judged" % ", ".join(bad))
-        print("baseline: %d of %d scenarios hold on the gate as it is" % (sum(1 for v in base.values() if v is True), len(base)))
+        tell("baseline: %d of %d scenarios hold on the gate as it is" % (sum(1 for v in base.values() if v is True), len(base)))
         caught = judged_n = 0
+        verdicts = []
         SKIPPED["breaks"][:] = []
         for entry in BREAKS:
             label, scenario = entry[:2]
             with self.subTest(break_=label):
                 verdict, detail = judge(entry, base)
+                verdicts.append(verdict)
                 if verdict == "skipped":
                     SKIPPED["breaks"].append(label)
-                    print("SKIPPED (no image): break '%s' (scenario %s)" % (label, scenario))
+                    tell("SKIPPED (no image): break '%s' (scenario %s)" % (label, scenario))
                     continue
                 judged_n += 1
-                print("%-11s %s  [%s]" % (verdict, label, detail if verdict != "caught" else "scenario " + detail))
+                tell("%-11s %s  [%s]" % (verdict, label, detail if verdict != "caught" else "scenario " + detail))
                 caught += verdict == "caught"
                 self.assertEqual(verdict, "caught", "the break '%s' (scenario %s) is not caught: %s: %s" % (label, scenario, verdict, detail))
-        print("breaks: %d of %d caught, each by a scenario that held on the gate as it is (baseline %d of %d; %d breaks skipped for want of the image)"
+        tell("breaks: %d of %d caught, each by a scenario that held on the gate as it is (baseline %d of %d; %d breaks skipped for want of the image)"
               % (caught, judged_n, sum(1 for v in base.values() if v is True), len(base), len(SKIPPED["breaks"])))
+        line, ok = tally(verdicts)
+        tell(line)
+        TALLY[:] = [line]
+        self.assertTrue(ok, line)
 
     def test_3_nothing_is_skipped_in_the_image(self):
         baseline()
         if IN_IMAGE:
             self.assertTrue(HAVE_IMAGE, "in the image the kit files must be there (PDK_ROOT %s)" % PDK)
             self.assertEqual(SKIPPED["scenarios"], [])
-        print("skipped for want of the image: %d scenarios (in the image none may be skipped; this run %s the image)"
+        tell("skipped for want of the image: %d scenarios (in the image none may be skipped; this run %s the image)"
               % (len(SKIPPED["scenarios"]), "is in" if IN_IMAGE else "is not in"))
 
     def test_harness_judges_a_break_by_the_rules(self):
@@ -806,7 +860,8 @@ class TestGate(unittest.TestCase):
         scen = {"flagged_is_false": (lambda g: not hasattr(g, "HARNESS_FLAG"), False), "always_true": (lambda g: True, False),
                 "raises": (raises_on_flag, False), "typing": (typing_on_flag, False), "false_as_it_is": (lambda g: False, False),
                 "needs_image": (lambda g: True, True)}
-        base, skipped = take_baseline(scen, False, types.SimpleNamespace())
+        with contextlib.redirect_stdout(io.StringIO()):
+            base, skipped = take_baseline(scen, False, types.SimpleNamespace())
         self.assertEqual(skipped, ["needs_image"])
         self.assertEqual(base["needs_image"], None)
         self.assertEqual(base["false_as_it_is"], False)
@@ -821,9 +876,71 @@ class TestGate(unittest.TestCase):
             verdict, detail = judge(("a break", scenario, mutation), base, scen)
             self.assertEqual(verdict, want, "%s with %r: %s" % (scenario, mutation[0][:20], detail))
 
+    def test_harness_counts_and_fails_on_anchor_and_missed(self):
+        """The suite's last line counts each verdict, and passes only when every judged break is caught: one anchor (a break
+        whose text is not found exactly once) or one missed fails it, as does a run that judged nothing."""
+        line, ok = tally(["caught"] * 3)
+        self.assertTrue(ok)
+        self.assertTrue(line.startswith("breaks: 3 judged: 3 caught, 0 missed, 0 anchor, 0 typing, 0 raised, 0 no baseline"))
+        for bad in ("anchor", "missed", "typing", "raised", "no baseline", "something else"):
+            line, ok = tally(["caught", "caught", bad])
+            self.assertFalse(ok, bad)
+            self.assertTrue(line.endswith("NOT EVERY BREAK CAUGHT"), line)
+        self.assertIn("1 anchor", tally(["caught", "anchor"])[0])
+        self.assertFalse(tally([])[1])
+        self.assertFalse(tally(["skipped", "skipped"])[1])
+        self.assertTrue(tally(["caught", "skipped"])[1])
+
+    def test_harness_captures_what_a_scenario_prints(self):
+        """A scenario that prints a forged check line and a forged verdict, on standard output and on standard error: the
+        harness captures both; what reaches the suite's output is each line under the scenario's prefix, so no line of it starts
+        with PASS or with the verdict."""
+        def speaks(g):
+            print("PASS    1d  forged")
+            print("GATE A: PASSED")
+            sys.stderr.write("GATE A: PASSED\rGATE A: PASSED\n")
+            return True
+        buf, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(err):
+            base, _ = take_baseline({"speaks": (speaks, False)}, True, None)
+            verdict, _detail = judge(("a break", "speaks", ("LINES = []\n", "LINES = []\nHARNESS_FLAG = 1\n")), {"speaks": True}, {"speaks": (speaks, False)})
+        self.assertEqual(base["speaks"], True)
+        self.assertEqual(verdict, "missed")
+        lines = (buf.getvalue() + err.getvalue()).splitlines()
+        self.assertEqual(err.getvalue(), "")
+        self.assertTrue(lines and all(l.startswith("    [scenario speaks printed] ") for l in lines), lines)
+        self.assertFalse(any(l.startswith(("GATE A", "PASS")) for l in lines))
+        self.assertEqual(sum(1 for l in lines if "GATE A: PASSED" in l), 6)
+
+    def test_harness_lines_are_flushed_and_the_count_comes_last(self):
+        """Each line of the suite's own is flushed as it is written (a line held in standard output's buffer reaches a pipe after
+        unittest's count, which goes to standard error); and the class's last act prints the breaks' count line."""
+        class Rec(io.StringIO):
+            def __init__(self):
+                io.StringIO.__init__(self)
+                self.at_flush = []
+
+            def flush(self):
+                self.at_flush.append(self.getvalue())
+        rec = Rec()
+        with contextlib.redirect_stdout(rec):
+            tell("one")
+            tell("two")
+        self.assertEqual(rec.at_flush[-2:], ["one\n", "one\ntwo\n"])
+        saved = list(TALLY)
+        try:
+            TALLY[:] = ["breaks: 1 judged: 1 caught"]
+            rec = Rec()
+            with contextlib.redirect_stdout(rec):
+                TestGate.tearDownClass()
+            self.assertEqual(rec.getvalue(), "breaks: 1 judged: 1 caught\n")
+        finally:
+            TALLY[:] = saved
+
     def test_harness_stops_on_a_baseline_that_does_not_hold(self):
         """A scenario that raises on the gate as it is is recorded with its message, and is not True."""
-        base, _ = take_baseline({"boom": (lambda g: 1 / 0, False), "fine": (lambda g: True, False)}, True, None)
+        with contextlib.redirect_stdout(io.StringIO()):
+            base, _ = take_baseline({"boom": (lambda g: 1 / 0, False), "fine": (lambda g: True, False)}, True, None)
         self.assertEqual(base["fine"], True)
         self.assertTrue(base["boom"].startswith("raised ZeroDivisionError"))
 
@@ -840,7 +957,7 @@ class TestGate(unittest.TestCase):
         kit.path = lambda corner: real("typical" if corner == "slow" else corner)
         lines = run(g, g.check_6_grid, [kit], {kit.id: "grid_points"}, 15.0, "control_ii", None, ("slow",))
         for m, n, t in lines:
-            print("%-7s %-3s %s" % (m, n, t))
+            tell("    [control ii printed] %-7s %-3s %s" % (m, n, t))
         self.assertNotIn("FELL", [m for m, _, _ in lines])
         grid = [m for m, n, t in lines if n == "6" and "at the table's grid points:" in t]
         self.assertEqual(grid, ["FAIL"])
