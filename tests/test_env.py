@@ -125,7 +125,7 @@ def listed(d):
 def session_of(pid):
     try:
         with open("/proc/%d/stat" % pid) as f:
-            return int(f.read().rsplit(")", 1)[1].split()[4])
+            return int(f.read().rsplit(")", 1)[1].split()[3])     # after the name: state, ppid, pgrp, session
     except (OSError, ValueError, IndexError):
         return None
 def attempt(path, pid=None):
@@ -537,7 +537,11 @@ class Tied(unittest.TestCase):
         try:
             p.stdin.write(b"not for the command\n")
             p.stdin.flush()
-            self.assertEqual(p.wait(20), 5)         # it ended though the input given to the watcher is still open
+            try:
+                code = p.wait(20)
+            except subprocess.TimeoutExpired:
+                code = "still running after 20 s"
+            self.assertEqual(code, 5)               # it ended though the input given to the watcher is still open
             # and its output ends too: nothing that outlives the command holds any of it
             self.assertEqual(self.to_the_end(p.stdout, 10), b"out\n")
             # and no watcher is left to send a signal, when its input ends later, to a number that is no longer the command's
@@ -557,9 +561,16 @@ class Tied(unittest.TestCase):
             time.sleep(1.5)
             self.assertIsNone(p.poll())             # running while its input is open
             p.stdin.close()
-            self.assertEqual(p.wait(20), 143)       # stopped by the watcher: 128 + the signal it sends
+            try:
+                code = p.wait(20)
+            except subprocess.TimeoutExpired:
+                code = "still running after 20 s"
+            self.assertEqual(code, 143)             # stopped by the watcher: 128 + the signal it sends
             self.assertEqual(self.to_the_end(p.stdout, 10), b"")
         finally:
+            if p.poll() is None:
+                p.kill()                            # the process this test started, by its own handle
+                p.wait()
             p.stdout.close()
 
     # ---- OC6: the entry passes the command's output on as it is, and nothing above the command holds it open
@@ -628,6 +639,9 @@ class Tied(unittest.TestCase):
         # and the memory of no process above it (the entry, the command) can be opened for writing
         self.assertIn("/proc/%d/mem: refused" % p.pid, tried)
         self.assertNotIn("MEMORY OPENED FOR WRITING", tried)
+        # the walk reached the entry and held it in its scope (else the above would show nothing)
+        self.assertIn("/proc/%d/fd: not listed (Permission denied)" % p.pid, tried)
+        self.assertNotIn("/proc/%d/fd/1 " % p.pid, tried)
 
     KILLER = ("import os, signal, sys, time\n"
               "sig, whom = getattr(signal, sys.argv[1]), sys.argv[2]\n"

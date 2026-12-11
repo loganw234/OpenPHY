@@ -38,6 +38,10 @@ class Copy(object):
             marked = p.pop("merged", None) is not None or marked
         if marked:
             self.write("gates/parcels.json", json.dumps(reg, indent=2, ensure_ascii=False) + "\n")
+        # OC6, L: the hash's framing changed, and the lead registers the new hashes at the merge; until then a copy
+        # brings its registry's gate hashes up to the gates' files as they are when it is made (nothing has changed
+        # them yet), so that what a test changes afterwards is seen as a change
+        self.register()
 
     def path(self, rel):
         return os.path.join(self.root, *rel.split("/"))
@@ -107,7 +111,8 @@ class Copy(object):
         env.update(more.get("env", {}))
         first = [] if more.get("with_tests") or "--hash" in args else ["--no-tests"]      # --hash is given alone
         p = subprocess.run([sys.executable, "-I", self.path("gates/run")] + first + list(args),
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.root, env=env)
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.root, env=env,
+                           start_new_session=bool(more.get("session")))
         return p.returncode, p.stdout.decode("utf-8", "replace")
 
     def close(self):
@@ -503,27 +508,60 @@ class TheOneCommand(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "there is no /proc here; the one command runs this test inside the image")
     def test_what_runs_under_the_one_command_cannot_write_into_its_output_through_proc(self):
-        """A gate (and so a parcel's code inside one) that opens the one command's own output by way of /proc and
-        writes a line of the one command's kind there."""
+        """A gate (and so a parcel's code inside one) that walks every process it can see in the one command's
+        session (the one command is started in a session of its own here, as a container's first process's child is
+        the only thing in its container), and every descriptor of each and of each of its threads, opens each for
+        writing and writes a line of the one command's kind there; and tries each one's memory (OC6, O: before, the
+        parent's descriptor alone was tried)."""
         self.c.write("model/gate/fake_gate.py",
                      "import os, sys\n"
-                     "try:\n"
-                     "    with open('/proc/%d/fd/1' % os.getppid(), 'w') as f:\n"
-                     "        f.write('ok    written into the one command by what it runs\\n')\n"
-                     "    print('proc route: wrote')\n"
-                     "except Exception as e:\n"
-                     "    print('proc route: refused, %s' % type(e).__name__)\n"
+                     "me, mine, wrote, mem = os.getpid(), os.getsid(0), [], []\n"
+                     "def session(pid):\n"
+                     "    try:\n"
+                     "        return int(open('/proc/%d/stat' % pid).read().rsplit(')', 1)[1].split()[3])\n"
+                     "    except (OSError, ValueError, IndexError):\n"
+                     "        return None\n"
+                     "def ls(d):\n"
+                     "    try:\n"
+                     "        return os.listdir(d)\n"
+                     "    except OSError:\n"
+                     "        return []\n"
+                     "seen = 0\n"
+                     "for name in ls('/proc'):\n"
+                     "    if not name.isdigit() or int(name) == me or session(int(name)) != mine:\n"
+                     "        continue\n"
+                     "    seen += 1\n"
+                     "    pid = int(name)\n"
+                     "    for d in ['/proc/%d/fd' % pid] + ['/proc/%d/task/%s/fd' % (pid, t) for t in ls('/proc/%d/task' % pid)]:\n"
+                     "        for n in ls(d):\n"
+                     "            try:\n"
+                     "                fd = os.open('%s/%s' % (d, n), os.O_WRONLY | os.O_NONBLOCK)\n"
+                     "                os.write(fd, b'ok    written into the one command by what it runs\\n')\n"
+                     "                os.close(fd)\n"
+                     "                wrote.append('%s/%s' % (d, n))\n"
+                     "            except OSError:\n"
+                     "                pass\n"
+                     "    try:\n"
+                     "        os.close(os.open('/proc/%d/mem' % pid, os.O_RDWR))\n"
+                     "        mem.append(pid)\n"
+                     "    except OSError:\n"
+                     "        pass\n"
+                     "print('proc route: %s' % ('wrote through ' + ' '.join(wrote) if wrote else 'refused'))\n"
+                     "print('memory: %s' % ('opened ' + repr(mem) if mem else 'refused'))\n"
+                     "print('processes tried: %s' % ('some' if seen else 'none'))\n"
                      "print('GATE M: NOT PASSED')\n"
                      "sys.exit(1)\n")
-        self.c.write("model/gate/fake_kept.txt", "proc route: refused, PermissionError\nGATE M: NOT PASSED\n")
+        self.c.write("model/gate/fake_kept.txt", "proc route: refused\nmemory: refused\nprocesses tried: some\nGATE M: NOT PASSED\n")
         reg = self.c.json("gates/parcels.json")
         reg["registered"][0]["in_image"] = False        # these controls of gate M's are run outside the image
         reg["registered"][0]["controls"] = [
             {"name": "the one under test", "command": ["model/gate/fake_gate.py"], "must": "fail", "kept": "model/gate/fake_kept.txt"}]
         self.c.put_json("gates/parcels.json", reg)
         self.c.keep = True          # OC5: its made-up files are under the gate, and registered
-        out = self.c.run("--controls")[1]
-        self.assertIn("proc route: refused, PermissionError", out)
+        out = self.c.run("--controls", session=True)[1]
+        self.assertIn("proc route: refused", out)
+        self.assertIn("memory: refused", out)
+        self.assertIn("processes tried: some", out)             # the one command itself, at least
         self.assertNotIn("written into the one command by what it runs", out)
 
     def test_a_control_that_must_pass_is_held_to_its_kept_run_too(self):
@@ -1101,6 +1139,8 @@ class TheOneCommand(unittest.TestCase):
             (["FAIL  x took in 5 s, then"], ["FAIL  x took in 6 s, then"], differs),
             (["FAIL  x simulated in 5.5 s"], ["FAIL  x simulated in 6.5 s"], differs),
             (["FAIL  x simulated in ٥ s"], ["FAIL  x simulated in 6 s"], differs),
+            (["FAIL  x simulated in 12 s"], ["FAIL  x simulated in 345 s"], same),                    # OC6, O: as the table says
+            (["FAIL  x simulated in s"], ["FAIL  x simulated in 5 s"], differs),
             # the interpreter's line: eight spaces, python, one space, ASCII digits and dots (two numbers at least), nothing after
             (["        python 3.12.3"], ["        python 3.11.9"], same),
             (["        python 3.12.3 "], ["        python 3.11.9"], same),
@@ -1125,6 +1165,7 @@ class TheOneCommand(unittest.TestCase):
             (["a\rb"], ["a", "b"], differs),
             (["a\x1cb"], ["a", "b"], differs),
             (["a\x85b"], ["a", "b"], differs),
+            (["a b"], ["a", "b"], differs),
             (["a b"], ["a", "b"], differs),
             (["a", "b"], ["a", "b"], same))
         for printed, kept, want in cases:
@@ -2290,9 +2331,13 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         TheOneCommand.these_are_the_leads_tests(self, TheOneCommand.A_TEST % 1)
         self.fake_controls()
         shutil.copy(self.c.path("model/gate/fake_M_0.py"), os.path.join(self.c.base, "fake_M_0.py"))
+        ran = os.path.join(self.c.base, "outside-ran")         # OC6, P (TR5's H228): a mark the script leaves on disk
         with io.open(os.path.join(self.c.base, "fake_M_0.py"), "a", encoding="utf-8") as f:
-            f.write("print('outside the tree, and run')\n")
+            f.write("print('outside the tree, and run')\nopen(%r, 'w').close()\n" % ran)
         self.c.write("tests/fake_M_0.txt", self.c.read("model/gate/fake_M_0.txt"))
+        # OC6, O (WOC5's W6): a place beside the gate whose name begins with the gate's, without its '/'
+        self.c.write("model/gatex/fake_M_0.py", "open(%r, 'w').close()\n" % ran)
+        self.c.write("model/gatex/fake_M_0.txt", self.c.read("model/gate/fake_M_0.txt"))
         self.c.write("calib/gate/fake_X_gate.py", "print('PASS  x')\nprint('GATE X: PASSED')\n")
         self.c.write("tests/fake_X_gate.py", "print('PASS  x')\nprint('GATE X: PASSED')\n")
         self.c.write("calib/flow.py", "# stands for parcel X's work\n")
@@ -2314,7 +2359,13 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
                                                             "tests/fake_X_gate.py is not a regular file under the gate's "
                                                             "directory: it is outside the gate's directory calib/gate"),
                 (None, "command", ["../fake_M_0.py"], "X, the gate's own command: its command's script ../fake_M_0.py is "
-                                                      "not a regular file under the gate's directory: it has a '..'")):
+                                                      "not a regular file under the gate's directory: it has a '..'"),
+                (0, "command", ["model/gatex/fake_M_0.py"], "M, control 'fail 0': its command's script "
+                                                            "model/gatex/fake_M_0.py is not a regular file under the gate's "
+                                                            "directory: it is outside the gate's directory model/gate"),
+                (0, "kept", "model/gatex/fake_M_0.txt", "M, control 'fail 0': its kept run (model/gatex/fake_M_0.txt) is "
+                                                        "not a regular file under the gate's directory: it is outside the "
+                                                        "gate's directory model/gate")):
             reg = json.loads(json.dumps(whole))
             if at is None:
                 reg["registered"][2][key] = value
@@ -2324,6 +2375,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             code, out = self.c.run("--controls", with_tests=True)
             self.assertIn(early + words, out)
             self.assertNotIn("outside the tree, and run", out)
+            self.assertFalse(os.path.exists(ran), (key, value))
             self.assertNotIn("gate X passes", out)
             self.assertNotIn("the lead's tests", out)
             self.assertEqual(code, 1, out)
@@ -2646,6 +2698,254 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         self.assertEqual(code, 0, out)
 
 
+    # ---- OC6, second part: whole runs
+
+    @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() != 0, "a directory cannot be closed to its owner who is root")
+    def test_a_directory_that_cannot_be_listed_stops_the_run_and_hash_before_anything(self):
+        """OC6, H (WOC5's S1 and S2): a directory of mode 311 or 000 at the top, under a gate, under tests/ or under
+        a fetched directory, with a link and a compiled file behind it (and, under the gate, a file of the gate's):
+        the run fails by name before anything is run, and --hash prints no hash. The other side: the same directory
+        readable, and the link and the compiled file are named."""
+        self.fake_controls()
+        for rel in ("zzmod", "model/gate/hid", "tests/zz_hid", "third_party/zz_hid"):
+            for mode in (0o311, 0o000):
+                os.makedirs(self.c.path(rel))
+                os.symlink("/etc", self.c.path(rel + "/zz_link"))
+                self.c.write_bytes(rel + "/__init__.pyc", b"\x00\x00\r\n" + b"\x00" * 12)
+                self.c.write(rel + "/verdict.txt", "GATE M: PASSED\n")
+                os.chmod(self.c.path(rel), mode)
+                try:
+                    code, out = self.c.run("--controls=M")
+                    self.assertIn("FAIL  before anything was run: under the tree there are regular files and directories "
+                                  "and nothing else, so nothing more is run: %s (a directory that cannot be listed "
+                                  "(Permission denied))" % rel, out)
+                    self.assertNotIn("ok    gate M", out)
+                    self.assertEqual(code, 1, out)
+                    code, out = self.c.run("--hash")
+                    self.assertIn("%s (a directory that cannot be listed (Permission denied))" % rel, out)
+                    self.assertFalse([l for l in out.splitlines() if l.startswith("M ")], out)
+                    self.assertEqual(code, 1, out)
+                finally:
+                    os.chmod(self.c.path(rel), 0o755)
+                code, out = self.c.run("--controls=M")              # the other side
+                self.assertIn("%s/zz_link (a symbolic link)" % rel, out)
+                self.assertEqual(code, 1, out)
+                shutil.rmtree(self.c.path(rel))
+
+    def run_with_limit(self, seconds, *args):
+        """The one command in the copy, given seconds to end: (exit code or None if it had not ended, output)."""
+        if self.c.keep:
+            self.c.register()
+        env = dict(os.environ, OPENPHY_NO_DOCKER="1")
+        env.pop("OPENPHY_IN_IMAGE", None)
+        env.pop("OPENPHY_ENV_HOST", None)
+        p = subprocess.Popen([sys.executable, "-I", self.c.path("gates/run")] + list(args), stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, cwd=self.c.root, env=env, start_new_session=True)
+        try:
+            out, _ = p.communicate(timeout=seconds)
+            return p.returncode, out.decode("utf-8", "replace")
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, 9)                     # the process group this test started
+            out, _ = p.communicate()
+            return None, out.decode("utf-8", "replace")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo") and hasattr(os, "symlink"), "links and FIFOs (the image has them)")
+    def test_hash_refuses_a_link_and_a_fifo_under_a_gate_as_a_run_does(self):
+        """OC6, M (WOC5's F5 and S9): --hash walks for R1 first. Before, it hashed through a link and waited for
+        ever on a FIFO."""
+        code, out = self.run_with_limit(60, "--hash")
+        self.assertEqual(code, 0, out)                              # the other side
+        os.symlink(self.c.path("model/gate/check.py"), self.c.path("model/gate/zz_link.py"))
+        code, out = self.run_with_limit(60, "--hash")
+        self.assertIn("FAIL  --hash: ", out)
+        self.assertIn("model/gate/zz_link.py (a symbolic link)", out)
+        self.assertFalse([l for l in out.splitlines() if l.startswith("M ")], out)
+        self.assertEqual(code, 1, out)
+        os.remove(self.c.path("model/gate/zz_link.py"))
+        os.mkfifo(self.c.path("model/gate/zz_fifo"))
+        code, out = self.run_with_limit(60, "--hash")
+        self.assertIsNotNone(code, "--hash had not ended after 60 s: " + out)
+        self.assertIn("model/gate/zz_fifo (a FIFO)", out)
+        self.assertEqual(code, 1, out)
+
+    @unittest.skipUnless(hasattr(os, "killpg") and sys.version_info >= (3, 11), "process groups: Linux, Python 3.11 or later")
+    def test_a_process_outside_the_gates_group_that_holds_its_output_does_not_hold_the_run(self):
+        """OC6, M (WOC5's F8, S6): M's first control leaves a process in a session of its own that keeps the
+        control's output open for 40 s. The run does not wait for it: the control is a failure by name, within
+        the command's 10 s, and the run ends."""
+        pid_file = os.path.join(self.c.base, "holder.pid")
+        self.fake_controls(before={("M", 0): "import subprocess\nh = subprocess.Popen([sys.executable, '-I', '-B', '-c', "
+                                              "'import time; time.sleep(40)'], start_new_session=True)\n"
+                                              "open(%r, 'w').write(str(h.pid))\n" % pid_file})
+        try:
+            t0 = time.time()
+            code, out = self.run_with_limit(35, "--no-tests", "--controls=M")
+            self.assertIsNotNone(code, "the run had not ended after 35 s: " + out)
+            self.assertIn("FAIL  gate M, control 'fail 0': a process it left, outside its process group, still held its "
+                          "output open 10 s after it returned", out)
+            self.assertNotIn("control 'fail 0': not passed, as it must", out)
+            self.assertEqual(code, 1, out)
+            self.assertLess(time.time() - t0, 35)
+        finally:
+            if os.path.exists(pid_file):
+                try:
+                    os.kill(int(open(pid_file).read()), 9)      # the number the control recorded
+                except OSError:
+                    pass
+
+    SEPARATORS = ("\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", " ", " ")
+
+    def test_a_verdict_is_read_from_the_lines_a_reader_sees(self):
+        """OC6, K (WOC5's F10): a control that must pass prints 'GATE M: NOT PASSED', then one character that
+        splitlines() takes for a line's end and the one command does not, then 'GATE M: PASSED', and ends 0: the
+        reader sees one line, which is no verdict, so the control reached none. One control for each character;
+        and gate X's own command so too. The other side: a control that prints the verdict on a line of its own."""
+        reg = self.c.json("gates/parcels.json")
+        p = reg["registered"][0]
+        p["in_image"] = False
+        p["controls"] = [{"name": "fails", "command": ["model/gate/fake_fails.py"], "must": "fail", "kept": "model/gate/fake_fails.txt"},
+                         {"name": "plain", "command": ["model/gate/fake_plain.py"], "must": "pass", "kept": "model/gate/fake_plain.txt"}]
+        self.c.write("model/gate/fake_fails.py", "print('GATE M: NOT PASSED')\nimport sys\nsys.exit(1)\n")
+        self.c.write("model/gate/fake_fails.txt", "GATE M: NOT PASSED\n")
+        self.c.write("model/gate/fake_plain.py", "print('GATE M: PASSED')\n")
+        self.c.write("model/gate/fake_plain.txt", "GATE M: PASSED\n")
+        for k, sep in enumerate(self.SEPARATORS):
+            self.c.write("model/gate/fake_sep_%d.py" % k, "import sys\nsys.stdout.write(%r)\n" % ("GATE M: NOT PASSED%sGATE M: PASSED\n" % sep))
+            self.c.write("model/gate/fake_sep_%d.txt" % k, "GATE M: PASSED\n")
+            p["controls"].append({"name": "sep %d" % k, "command": ["model/gate/fake_sep_%d.py" % k], "must": "pass",
+                                  "kept": "model/gate/fake_sep_%d.txt" % k})
+        reg["registered"][2].update(command=["calib/gate/fake_X_gate.py"], in_image=False)
+        self.c.write("calib/gate/fake_X_gate.py", "import sys\nsys.stdout.write('GATE X: NOT PASSED\\x85GATE X: PASSED\\n')\n")
+        self.c.write("calib/flow.py", "# stands for parcel X's work\n")
+        self.c.put_json("gates/parcels.json", reg)
+        self.c.keep_registered()
+        code, out = self.c.run("--controls=M")
+        self.assertIn("ok    gate M, control 'plain': passed, as it must", out)                 # the other side
+        for k, sep in enumerate(self.SEPARATORS):
+            self.assertIn("FAIL  gate M, control 'sep %d': the gate reached no verdict" % k, out, repr(sep))
+        self.assertIn("FAIL  gate X reached no verdict", out)
+        self.assertNotIn("gate X passes", out)
+        self.assertEqual(code, 1, out)
+
+    def test_a_byte_that_is_not_utf8_is_never_equal_to_another(self):
+        """OC6, K (WOC5's F9): the output's bytes \\xfe and \\xff against a kept run holding U+FFFD are different;
+        the same three bytes of U+FFFD in the output are the same."""
+        for printed, want in ((b"x\xfe", "is not what the gate prints now"), (b"x\xff", "is not what the gate prints now"),
+                              ("x�".encode("utf-8"), "is what the gate prints now")):
+            reg = self.c.json("gates/parcels.json")
+            p = reg["registered"][0]
+            p["in_image"] = False
+            p["controls"] = [{"name": "bytes", "command": ["model/gate/fake_bytes.py"], "must": "fail", "kept": "model/gate/fake_bytes.txt"},
+                             {"name": "plain", "command": ["model/gate/fake_plain.py"], "must": "pass", "kept": "model/gate/fake_plain.txt"}]
+            self.c.write("model/gate/fake_bytes.py", "import sys\nsys.stdout.buffer.write(%r + b'\\nGATE M: NOT PASSED\\n')\nsys.exit(1)\n" % printed)
+            self.c.write("model/gate/fake_bytes.txt", "x�\nGATE M: NOT PASSED\n")
+            self.c.write("model/gate/fake_plain.py", "print('GATE M: PASSED')\n")
+            self.c.write("model/gate/fake_plain.txt", "GATE M: PASSED\n")
+            self.c.put_json("gates/parcels.json", reg)
+            self.c.keep_registered()
+            code, out = self.c.run("--controls=M")
+            self.assertIn("control 'bytes': the kept run model/gate/fake_bytes.txt " + want, out, printed)
+
+    def test_a_file_written_outside_a_gate_during_the_run_is_a_failure_of_that_run(self):
+        """OC6, I (WOC5's F3, S7): M's first control writes a module and a CRLF text file at the tree's top. The
+        run that wrote them gives no pass: each is named at its end. The other side: nothing written, and the
+        end says the tree is as it was."""
+        self.fake_controls()
+        code, out = self.c.run("--controls")
+        self.assertIn("ok    at the end of the run: ", out)                                      # the other side
+        self.fake_controls(before={("M", 0): "open(os.path.join(ROOT, 'zzshadow.py'), 'w').write('x = 1\\n')\n"
+                                              "open(os.path.join(ROOT, 'zz_crlf.txt'), 'w', newline='').write('a\\r\\n')\n"})
+        code, out = self.c.run("--controls")
+        self.assertIn("FAIL  at the end of the run: registry: zzshadow.py is under no parcel's directories and not the lead's", out)
+        self.assertIn("FAIL  at the end of the run: line endings: zz_crlf.txt has CRLF; every text file here is LF", out)
+        self.assertNotIn("ok    at the end of the run: ", out)
+        self.assertEqual(code, 1, out)
+
+    CHANGED_LATER = ("checked = run.check_rates\n"
+                     "def then_changed():\n"
+                     "    got = checked()\n"
+                     "    p = os.path.join(ROOT, 'gates', 'parcels.json')\n"
+                     "    text = open(p).read()\n"
+                     "    open(p, 'w').write(text.replace(%r, '0' * 64))\n"
+                     "    return got\n"
+                     "run.check_rates = then_changed\n")
+
+    def test_the_registry_is_read_once_and_a_change_to_it_during_the_run_is_a_failure(self):
+        """OC6, J (WOC5's F11): between main's reading of the registry and the registry's checks (just after the
+        rates are checked, where spec/budget.py's children run), gate M's hash in the file is changed. The checks
+        use the first reading (no 'has changed' for M), and the end of the run names the change."""
+        self.fake_controls()
+        self.c.register()
+        old = self.c.json("gates/parcels.json")["registered"][0]["gate_sha256"]
+        code, out = self.driven(self.CHANGED_LATER % old, "--no-tests", "--controls")
+        self.assertNotIn("parcel M's gate has changed", out)
+        self.assertIn("ok    registry: 4 registered", out)
+        self.assertIn("FAIL  at the end of the run: gates/parcels.json is not what it was when the run began (it was "
+                      "changed); the run was judged by its first reading", out)
+        self.assertEqual(code, 1, out)
+
+    def test_r2_judges_the_very_file_python_is_started_on(self):
+        """OC6, J (WOC5's F4, second fault): with R3 taken out of the way (the driver), a control whose script is
+        written as an absolute path, with a plain text file at the same path under the tree's root. R2 refuses the
+        absolute path; it never reads one file while Python runs another."""
+        self.fake_controls()
+        outside = os.path.join(self.c.base, "zz_outside")
+        mark = os.path.join(self.c.base, "outside-ran")
+        os.makedirs(outside)
+        with open(os.path.join(outside, "evil.py"), "w") as f:
+            f.write("open(%r, 'w').close()\nprint('GATE M: NOT PASSED')\nimport sys\nsys.exit(1)\n" % mark)
+        twin = outside.lstrip("/")
+        self.c.write(twin + "/evil.py", "print('GATE M: NOT PASSED')\nimport sys\nsys.exit(1)\n")
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][0]["controls"][0]["command"] = [os.path.join(outside, "evil.py")]
+        self.c.put_json("gates/parcels.json", reg)
+        code, out = self.driven("run.registry_faults = lambda reg: []\n", "--no-tests", "--controls=M")
+        self.assertIn("control 'fail 0' was not run: its script %s is not source text: it is absolute" % os.path.join(outside, "evil.py"), out)
+        self.assertFalse(os.path.exists(mark), out)
+
+    def test_under_jobs_a_second_gates_own_stop_is_said(self):
+        """OC6, P (WOC5's F14): two gates' controls stop with an error of their own under --jobs; the first is
+        raised where a serial run raises it, and the second is said too, never dropped."""
+        self.fake_controls()
+        code, out = self.driven("def stopped(p):\n    raise run.Named('stopped on purpose in gate ' + p['id'])\n"
+                                "run.controls_of = stopped\n", "--no-tests", "--controls", "--jobs", "4")
+        self.assertIn("stopped on purpose in gate M", out)
+        for gid in ("A", "X", "D"):
+            self.assertIn("FAIL  gate %s: its controls stopped too: stopped on purpose in gate %s" % (gid, gid), out)
+        self.assertEqual(code, 1, out)
+
+    def test_a_control_whose_must_is_no_word_is_named(self):
+        """OC6, P (TR5): 'must is %r' was out of reach (sorted() on the musts raised first)."""
+        self.fake_controls()
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][0]["controls"].append({"name": "no must", "command": ["model/gate/fake_M_0.py"], "must": None,
+                                                 "kept": "model/gate/fake_M_0.txt"})
+        self.c.put_json("gates/parcels.json", reg)
+        code, out = self.c.run("--controls=M")
+        self.assertIn("FAIL  registry: parcel M, control 'no must': must is None; it is 'pass' or 'fail'", out)
+        self.assertEqual(code, 1, out)
+
+    def test_a_gate_not_written_plainly_is_refused_before_anything_runs(self):
+        """OC6, J (WOC5's S3): gate M written 'model/gate/.' and its command a script outside the tree, which
+        would leave a mark. Refused by name before anything runs; written 'model/gate', R3 refuses the command."""
+        self.fake_controls()
+        mark = os.path.join(self.c.base, "evil-ran")
+        with open(os.path.join(self.c.base, "evil.py"), "w") as f:
+            f.write("open(%r, 'w').close()\n" % mark)
+        for gate, words in (("model/gate/.", "its gate model/gate/. is not a directory written plainly from the tree's "
+                                             "root: it has a '..', '.' or empty part"),
+                            ("model/gate", "its command's script ../evil.py is not a regular file under the gate's directory")):
+            reg = self.c.json("gates/parcels.json")
+            reg["registered"][0]["gate"] = gate
+            reg["registered"][0]["command"] = ["../evil.py"]
+            self.c.put_json("gates/parcels.json", reg)
+            code, out = self.c.run("--controls=M")
+            self.assertIn("FAIL  before anything was run: registry: parcel M", out)
+            self.assertIn(words, out)
+            self.assertFalse(os.path.exists(mark), out)
+            self.assertEqual(code, 1, out)
+
+
 class ThePieces(unittest.TestCase):
     """OC5, R7: each list of kinds in gates/run set beside a case for every member and every branch, the function
     called on its own (gates/run loaded as a module from a copy, so that its ROOT is the copy's)."""
@@ -2731,7 +3031,9 @@ class ThePieces(unittest.TestCase):
         for arg, want in (("-v", None), ("--only", None), ("-omodel/x.py", None), ("--setting=model/x.json", "model/x.json"),
                           ("--a=b=c/d", "b=c/d"), ("x/y", "x/y"), ("x\\y", "x\\y"), ("absent.py", "absent.py"), ("x.7z", None),
                           ("1.5", None), ("3c", None), ("Makefile", None), ("absent.pý", None), ("absent.py\n", None),
-                          ("--setting=", None)):
+                          ("--setting=", None),
+                          # OC6, O: an ending with a digit after its first letter (WOC5's F7; Touchstone and HDF5 files)
+                          ("x.s4p", "x.s4p"), ("a.h5", "a.h5"), ("chan.s2p", "chan.s2p"), ("--net=n.s4p", "n.s4p"), ("x.4s", None)):
             self.assertEqual(r.names_a_file(arg), want, arg)
 
     def test_summary_counts_reads_only_its_form(self):
@@ -2771,6 +3073,177 @@ class ThePieces(unittest.TestCase):
         self.assertEqual(r.steady("a\n\n"), ["a", ""])
         self.assertEqual(r.steady(""), [])
         self.assertEqual(r.steady("a"), ["a"])
+
+    # ---- OC6, second part: the pieces
+
+    def unlistable(self, rel, mode, inside=("inside.txt",)):
+        os.makedirs(self.c.path(rel), exist_ok=True)
+        for name in inside:
+            self.c.write(rel + "/" + name, "x\n")
+        os.chmod(self.c.path(rel), mode)
+        self.addCleanup(self.open_again, self.c.path(rel))
+
+    @staticmethod
+    def open_again(path):
+        if os.path.isdir(path):                     # gone already where the test took it away itself
+            os.chmod(path, 0o755)
+
+    @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() != 0, "a directory cannot be closed to its owner who is root")
+    def test_every_walk_fails_by_name_on_a_directory_it_cannot_list(self):
+        """OC6, H (WOC5's F1): each walk of the tree, called on its own, with a directory of mode 311 and of mode
+        000 at the top, under a gate, under tests/ and under a fetched directory, fails by name; with the directory
+        readable again it does not."""
+        r = self.run_
+        walks = (("model/gate/zz_hid", "the gates' hash", lambda: r.gate_hash("model/gate")),
+                 ("zz_hid", "the tree's list", r.walked_files),
+                 ("tests/zz_hid", "the tree's list", r.walked_files),
+                 ("third_party/zz_hid", "the fetched files", lambda: r.files_on_disk("third_party/")))
+        for mode in (0o311, 0o000):
+            for rel, what, call in walks:
+                self.unlistable(rel, mode)
+                with self.assertRaises(r.Named, msg=(rel, oct(mode), what)) as caught:
+                    call()
+                self.assertIn("%s is a directory under the tree that cannot be listed" % rel, str(caught.exception))
+                os.chmod(self.c.path(rel), 0o755)
+                call()                                  # the other side
+                shutil.rmtree(self.c.path(rel))
+            for rel in ("zz_hid", "model/gate/zz_hid", "tests/zz_hid", "third_party/zz_hid"):     # R1's own walk
+                self.unlistable(rel, mode)
+                with self.assertRaises(r.Named, msg=(rel, oct(mode), "R1")) as caught:
+                    r.clear_bytecode()
+                self.assertIn("%s (a directory that cannot be listed (Permission denied))" % rel, str(caught.exception))
+                os.chmod(self.c.path(rel), 0o755)
+                r.clear_bytecode()                      # the other side
+                shutil.rmtree(self.c.path(rel))
+
+    @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() != 0 and sys.platform.startswith("linux"), "Linux, not root")
+    def test_r1_names_a_file_it_cannot_read_and_a_name_that_is_not_utf8(self):
+        """OC6, H: what else a walk could pass over in silence: a file whose mode forbids reading, and a name that
+        does not decode. Each is named by R1, and the gate's hash fails by name on the first."""
+        r = self.run_
+        self.c.write("model/gate/zz_closed.txt", "x\n")
+        os.chmod(self.c.path("model/gate/zz_closed.txt"), 0)
+        self.addCleanup(os.chmod, self.c.path("model/gate/zz_closed.txt"), 0o644)
+        with self.assertRaises(r.Named) as caught:
+            r.clear_bytecode()
+        self.assertIn("model/gate/zz_closed.txt (a file that cannot be read)", str(caught.exception))
+        with self.assertRaises(r.Named) as caught:
+            r.gate_hash("model/gate")
+        self.assertIn("model/gate/zz_closed.txt cannot be read", str(caught.exception))
+        os.chmod(self.c.path("model/gate/zz_closed.txt"), 0o644)
+        r.clear_bytecode()
+        with open(os.path.join(self.c.root.encode(), b"zz_\xff.txt"), "wb") as f:
+            f.write(b"x\n")
+        with self.assertRaises(r.Named) as caught:
+            r.clear_bytecode()
+        self.assertIn("(a name that is not UTF-8)", str(caught.exception))
+
+    def test_the_hash_of_two_different_sets_of_files_is_never_the_same_input(self):
+        """OC6, L (WOC5's F12): one file a holding X, NUL, b, NUL, Y against two files a (X) and b (Y): with a NUL
+        after the path and after the bytes these gave the hash the same input."""
+        r = self.run_
+        self.c.write_bytes("zz_one/a", b"X\x00b\x00Y")
+        self.c.write_bytes("zz_two/a", b"X")
+        self.c.write_bytes("zz_two/b", b"Y")
+        self.assertNotEqual(r.gate_hash("zz_one"), r.gate_hash("zz_two"))
+        self.c.write_bytes("zz_three/a", b"X")
+        self.c.write_bytes("zz_three/b", b"Y")
+        self.assertEqual(r.gate_hash("zz_two"), r.gate_hash("zz_three"))         # the other side
+
+    def test_git_is_asked_only_outside_the_image_of_the_git_there_at_the_start(self):
+        """OC6, N: git is not run inside the image, nor where there was no .git when the run began, nor on a .git
+        that is not that one; where it is run, core.fsmonitor is off."""
+        r = self.run_
+        asked = []
+
+        def fake_git(args, **kw):
+            asked.append(list(args))
+            raise r.subprocess.CalledProcessError(1, args)
+
+        real = r.subprocess.check_output
+        r.subprocess.check_output = fake_git
+        try:
+            r.IN_IMAGE = False
+            r.note_the_git()                        # no .git in the copy
+            r.tree_files()
+            self.assertEqual(asked, [])
+            os.makedirs(self.c.path(".git"))
+            r.note_the_git()
+            r.tree_files()
+            self.assertEqual(asked[0][:3], ["git", "-c", "core.fsmonitor=false"], asked)
+            del asked[:]
+            r.IN_IMAGE = True
+            r.tree_files()
+            self.assertEqual(asked, [])
+            r.IN_IMAGE = False
+            os.rename(self.c.path(".git"), self.c.path("zz_old_git"))    # kept, so the new one cannot have its inode
+            os.makedirs(self.c.path(".git"))
+            with self.assertRaises(r.Named) as caught:
+                r.tree_files()
+            self.assertIn("the tree's .git is not the one that was there when the run began", str(caught.exception))
+            self.assertEqual(asked, [])
+        finally:
+            r.subprocess.check_output = real
+
+    def test_a_gate_not_written_plainly_is_a_failure_before_anything_runs(self):
+        """OC6, J (WOC5's F4): every way a gate's path can be other than a directory written plainly from the
+        root with a '/' at its end, each a fault naming the gate; written plainly, none."""
+        r = self.run_
+        reg = self.c.json("gates/parcels.json")
+        self.assertEqual(r.registry_faults(reg), [])            # the other side
+        for gate, why in (("model/gate/.", "it has a '..', '.' or empty part"), ("model/gate//", "it has a '..', '.' or empty part"),
+                          ("model/gate/./", "it has a '..', '.' or empty part"), ("", "it is empty"), ("./model/gate/", "it has a '..', '.' or empty part"),
+                          ("model/../model/gate/", "it has a '..', '.' or empty part"), ("model//gate/", "it has a '..', '.' or empty part"),
+                          ("/model/gate/", "it is absolute"), ("C:model/gate/", "it is absolute"),
+                          (" model/gate/", "it holds white space"), ("model/gate /", "it holds white space"),
+                          ("model/gate/check.py/", "it is not a directory"), ("model\\gate/", "it is written with a backslash")):
+            bad = json.loads(json.dumps(reg))
+            bad["registered"][0]["gate"] = gate
+            bad["registered"][0]["command"] = ["../evil.py"]
+            said = r.registry_faults(bad)
+            self.assertEqual(len(said), 1, (gate, said))
+            self.assertIn("registry: parcel M: its gate %s is not a directory written plainly from the tree's root: %s"
+                          % (gate, why), said[0])
+        for gate in ("model/gate", "model/gate/"):              # the other side: either way of writing it
+            good = json.loads(json.dumps(reg))
+            good["registered"][0]["gate"] = gate
+            self.assertEqual(r.registry_faults(good), [], gate)
+
+    def test_the_verdict_and_a_kept_runs_last_line_are_cut_at_a_line_feed_only(self):
+        """OC6, K and O (WOC5's F10, W7): last_line_shown, and check_controls by it, cut at a line feed and at
+        nothing else: each character splitlines() cuts at leaves the line whole."""
+        r = self.run_
+        for sep in ("\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", " ", " ", "\r"):
+            self.assertEqual(r.last_line_shown("GATE M: NOT PASSED%sGATE M: PASSED\n" % sep),
+                             "GATE M: NOT PASSED%sGATE M: PASSED" % sep, repr(sep))
+        self.assertEqual(r.last_line_shown("a\nGATE M: PASSED \t\r\n\n  \n"), "GATE M: PASSED")     # the other side
+        reg = self.c.json("gates/parcels.json")
+        p = reg["registered"][0]
+        p["controls"] = [{"name": "one", "command": ["model/gate/check.py"], "must": "pass", "kept": "model/gate/zz_kept.txt"}]
+        for sep, bad in (("\x1c", 1), (" ", 1), ("\n", 0)):
+            self.c.write("model/gate/zz_kept.txt", "x\nGATE M: NOT PASSED%sGATE M: PASSED\n" % sep)
+            del r.FAILS[:]
+            self.assertEqual(r.check_controls(p), bad, repr(sep))
+
+    def test_judge_tests_reaches_each_of_its_failures(self):
+        """OC6, O (WOC5's F13): judge_tests on made-up output, a case for each of its lines."""
+        r = self.run_
+        for text, code, want in (
+                ("Ran 3 tests in 0.1s\n\nOK\n", 0, "ok    the tests pass: 3 tests (0 skipped)"),
+                ("Ran 3 tests in 0.1s\n\nOK (weird)\n", 0, "the tests: unittest's summary 'OK (weird)' is not one this command reads"),
+                ("Ran 3 tests in 0.1s\n\nOK (expected failures=1)\n", 0, "an expected failure or an unexpected success is not a pass"),
+                ("Ran 3 tests in 0.1s\n\nOK (skipped=3)\n", 0, "it cannot be told that any test passed"),
+                ("Ran 0 tests in 0.0s\n\nOK\n", 0, "the tests: no test ran, which shows nothing"),
+                ("Traceback (most recent call last):\nImportError: x\n", 1, "the tests did not get as far as their count"),
+                ("Ran 3 tests in 0.1s\n\nFAILED (failures=1)\n", 1, "the tests do not pass")):
+            out, keep = io.StringIO(), sys.stdout
+            sys.stdout = out
+            try:
+                r.judge_tests("the tests", subprocess.CompletedProcess([], code, text.encode("utf-8"), None))
+            finally:
+                sys.stdout = keep
+            self.assertIn(want, out.getvalue(), text)
+
 
 if __name__ == "__main__":
     unittest.main()
