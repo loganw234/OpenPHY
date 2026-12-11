@@ -48,6 +48,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -935,14 +936,38 @@ def python_child(args, **kw):
         argv = [sys.executable, "-I", "-B", "-X", "pycache_prefix=" + prefix] + args
         if not start_lock:
             return subprocess.run(argv, **kw)
+        group = {"process_group": 0} if GROUPS else {}
         with START:
             if STOPPED.is_set():
                 return None
-            proc = subprocess.Popen(argv, **kw)
-        out, _ = proc.communicate()
-        return subprocess.CompletedProcess(argv, proc.returncode, out, None)
+            proc = subprocess.Popen(argv, **dict(kw, **group))
+        chunks = []
+        reader = threading.Thread(target=lambda: chunks.append(proc.stdout.read() if proc.stdout else b""), daemon=True)
+        reader.start()
+        try:
+            proc.wait()
+        finally:
+            if GROUPS:
+                end_group(proc.pid)
+        reader.join()
+        if proc.stdout:
+            proc.stdout.close()
+        return subprocess.CompletedProcess(argv, proc.returncode, b"".join(chunks), None)
     finally:
         shutil.rmtree(prefix, ignore_errors=True)
+
+
+# A gate's process (its own command or a control's) starts a process group of its own, and when it returns every
+# process still in that group is ended (SIGKILL): what a gate's parcel leaves running does not outlive its step.
+# Linux only (where the image is); a process that leaves the group (setsid, setpgid) is not ended by this.
+GROUPS = hasattr(os, "killpg") and sys.version_info >= (3, 11)
+
+
+def end_group(pgid):
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
 
 
 def image_python():

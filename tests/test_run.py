@@ -1904,6 +1904,40 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             self.assertNotIn("PASS  M 1", out)
             self.assertEqual(code, 1, out)
 
+    LEAVES = ("import subprocess\n"
+              "code = 'import sys, time\\nfor i in range(400):\\n    open(sys.argv[1], \"a\").write(\"x\")\\n    time.sleep(0.05)\\n'\n"
+              "left = subprocess.Popen([sys.executable, '-I', '-B', '-c', code, %r], stdin=subprocess.DEVNULL, "
+              "stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+              "open(%r, 'w').write(str(left.pid))\n")
+
+    @unittest.skipUnless(hasattr(os, "killpg") and sys.version_info >= (3, 11), "process groups: Linux, Python 3.11 or later")
+    def test_a_process_a_gate_leaves_running_is_ended_when_the_gate_returns(self):
+        """OC6, decision E.1: M's first control leaves a process running (its output given up, so nothing waits for
+        it) that writes a byte to a file outside the tree every 50 ms for 20 s. When the control's process
+        returns, its process group is ended: by the next control, and by the end of the run, the file has stopped
+        growing."""
+        d = tempfile.mkdtemp(prefix="openphy-left-")
+        self.addCleanup(shutil.rmtree, d, True)
+        grows, pid_file = os.path.join(d, "grows.txt"), os.path.join(d, "left.pid")
+        open(grows, "w").close()
+        self.fake_controls(before={("M", 0): self.LEAVES % (grows, pid_file),
+                                   ("M", 1): "open(%r, 'w').write(str(os.path.getsize(%r)))\n" % (grows + ".at_1", grows)})
+        try:
+            code, out = self.c.run("--controls=M")
+            self.assertIn("ok    gate M, control 'pass 1': passed, as it must", out)
+            at_end = os.path.getsize(grows)
+            time.sleep(1)
+            self.assertEqual(os.path.getsize(grows), at_end, "the process M's first control left was still running after the run")
+            with open(grows + ".at_1") as f:
+                self.assertLessEqual(at_end - int(f.read()), 0, "it was still writing while M's second control ran")
+        finally:
+            with open(pid_file) as f:
+                pid = int(f.read())
+            try:
+                os.kill(pid, 9)                     # the number the control recorded, if it is still there
+            except OSError:
+                pass
+
     def test_a_git_directory_below_the_top_is_walked_and_cleared_like_any_other(self):
         """WOC4's finding 10: only the tree's own top-level .git is passed over. A compiled file or an extension
         module under a .git deeper down is refused; a __pycache__ there is cleared."""

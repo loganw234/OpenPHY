@@ -162,8 +162,10 @@ loads code by other means (`exec`, `marshal`) is run. An empty directory is in n
 tree for R1: on a tree with a link under a gate it prints a hash that leaves out what is behind the link, and
 on one with a FIFO under a gate it waits for ever on reading it (a run refuses either tree). A caller who sets `OPENPHY_IN_IMAGE=1` makes the machine it runs on count as the image: the
 environment check and the gates that need the image are then run there directly. Inside the image `env/run`
-starts the command under a login shell (`bash -lc`), so the image's own login files run before it; they are the
-pinned image's. Outside a git checkout the tree is listed by a walk that applies only some of `.gitignore`'s
+starts the command under a login shell (`bash -lc`), so the image's own login files run before it, in the
+container's first process before it closes itself; they are the pinned image's. That shell then becomes (the same
+process) the Python that watches the container's input, and that process closes itself to other processes before
+the command is started. Outside a git checkout the tree is listed by a walk that applies only some of `.gitignore`'s
 rules: a line ending `/` (a directory of that name anywhere, or at the top if it begins `/`) and a line `*.ext` (a
 suffix); a negation (`!`), a pattern with a `/` or a `*` elsewhere, and a plain file name are not applied. What
 counts as tests passing is read from unittest's own summary and the exit code: a test that prints a summary of its
@@ -174,8 +176,26 @@ loads in place of a source, and R2, are of what was found in the image's Python 
 Windows); two names that differ only in case, on a file system that does not tell them apart, are not looked for.
 The environment is checked once a run, before the first gate that needs it. A file is checked for line endings as
 text unless its name ends in a known binary type (`.png`, `.pdf`, `.gds`, `.gz` and the like) or a NUL byte is in
-its first 8192 bytes: a text file under such a name, or with a NUL near its start, is not checked. The one command
-closes its own process to other processes (so that what it runs cannot write into its output) on Linux only. Two
+its first 8192 bytes: a text file under such a name, or with a NUL near its start, is not checked.
+
+What its output can be trusted for. The one command closes its own process to other processes on Linux only, and
+in a container started by `env/run` the process above it (the container's first, which watches its input) is
+closed too (tests in `tests/test_env.py`, class `Tied`): a process a gate or a control starts, of the same user,
+cannot reach the run's output through `/proc` or a device file. A transcript saved by whoever started the run,
+outside the container (from `env/run`'s own output, or that of ssh or Docker), may be relied on for the exit code,
+and for each line of the one command's own: its words and their order. A gate's output, printed whole between them,
+is the gate's: what the gate's processes wrote into it, the gate's own children included, is printed as theirs. Not
+covered: a person watching at a terminal, where a process can write to the terminal itself (on a machine with no
+container, or with `OPENPHY_IN_IMAGE=1`); output saved to a file that a parcel's process can name and write (a
+file under the tree, or under `/tmp` inside the container); a process with the right to trace others (root with
+`CAP_SYS_PTRACE`, which Docker does not give by default); and a command that is not the one command (`env/run --
+sh -c '...'`, a run of the tests), whose own processes (the shell, the test runner) hold its output and are open
+to their children unless they close themselves. When a gate's or a control's process returns, every process left in
+its process group is ended (Linux, Python 3.11 or later); one that left the group (`setsid`) is not, and can go on
+while later gates run, as can one started by the lead's tests. Inside a container, everything left is ended when
+the container's first process ends.
+
+Two
 of the tests under `--jobs` ("a selection can never give a pass", "the environment is asked once") do not depend on
 controls running at the same time and do not show that they did: the first because a part run is worked out after
 every thread has ended, the second because the environment is asked before any thread starts; the tests of the
