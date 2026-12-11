@@ -435,12 +435,17 @@ it (an owner can change the mode). As root everything can be written, so as root
   left there and a change to the deck or the start-up file; neither sees a file it put there and took away again
   between the two listings, which the simulator may have read. It can also rewrite the copy under `build/sim/`
   after `run()` returns (no caller in the tree reads files there; `Result.workdir` names it), or put a link in place
-  of the directory there between its making and the copies into it, which then land where the link points.
+  of the directory there between its making and the copies into it, which then land where the link points. It can
+  also put a FIFO in place of a file of the new directory between the look and the open when `sim/spice.py` reads
+  the deck and the start-up file back or copies them out: the open then waits with no limit (the files are opened
+  without `O_NONBLOCK`). The simulator's own run is bounded (`timeout`, 600 s unless the caller gives another),
+  and so is whatever the simulator itself opens under `/tmp` while it runs.
 - A gate that loads `sim/spice.py` after a parcel's process has run: the checks above still refuse a simulator or a
   `PATH` the parcel could have made, and a start-up file the parcel changed (sky130A's, `/headless/.spiceinit`, mode
   666) is refused by its pin; but the parcel can thereby leave that kit refused at every later run in that container,
-  as it can by removing the file. The pin is the file of the image as read in one run: a new image's file needs a
-  new pin.
+  as it can by removing the file. It can also put a FIFO there (the home is mode 777, so root's file can be removed
+  and another thing made at its name): the next load of `sim/spice.py` opens it without looking at its kind and
+  waits with no limit. The pin is the file of the image as read in one run: a new image's file needs a new pin.
 - Programs that gates start themselves by name (`calib/gate/check.py`, `calib/gate/fieldsolve.py`,
   `rtl/gate/check.py` through `shutil.which`): they are the gates' files. Under `env/run` they are found on the
   pinned `PATH`, which no parcel's process can add to; run any other way, they are not covered.
