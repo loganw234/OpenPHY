@@ -18,6 +18,43 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP = shutil.ignore_patterns(".git", ".ledger", "build", "__pycache__", "*.pyc", "*.raw", "*.log")
 
+# OC6b, B: no child a test starts may hold the file for ever. Every child these tests start and wait for goes
+# through bounded(): one that has not ended after CHILD_LIMIT seconds is ended (its process group, then the child)
+# and the test FAILS by name with the end of what the child had printed. The longest single child here, a run of
+# the one command with every gate's controls under --jobs, took under a minute on aibox at a load of 12
+# (2026-12-10); 300 s is five times that and more.
+CHILD_LIMIT = 300
+
+
+def bounded(args, timeout=None, check=False, **kw):
+    """subprocess.run with a limit, its child in a session of its own unless the caller says otherwise."""
+    import signal
+    limit = timeout or CHILD_LIMIT
+    kw.setdefault("start_new_session", True)
+    if kw.pop("capture_output", False):
+        kw["stdout"] = kw["stderr"] = subprocess.PIPE
+    given = kw.pop("input", None)
+    if given is not None:
+        kw["stdin"] = subprocess.PIPE
+    p = subprocess.Popen(args, **kw)
+    try:
+        out, err = p.communicate(given, timeout=limit)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)       # the child's own group: the session it was started in leads it
+        except (OSError, AttributeError):
+            p.kill()
+        try:
+            out, err = p.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            out, err = b"(its output was still held open by a process it left)", None
+        raise AssertionError("a child of this test had not ended after %d s, so it was ended: %r; the end of what it "
+                             "printed: %r" % (limit, args, (out or b"")[-3000:]))
+    if check and p.returncode:
+        raise subprocess.CalledProcessError(p.returncode, args, out, err)
+    return subprocess.CompletedProcess(args, p.returncode, out, err)
+
 
 class Copy(object):
     """A copy of the tree for one test, as the tree was before any parcel's work was merged: every registered
@@ -83,7 +120,7 @@ class Copy(object):
     def register(self):
         env = dict(os.environ, OPENPHY_NO_DOCKER="1")
         env.pop("OPENPHY_ENV_HOST", None)
-        p = subprocess.run([sys.executable, "-I", "-B", self.path("gates/run"), "--hash"], stdout=subprocess.PIPE,
+        p = bounded([sys.executable, "-I", "-B", self.path("gates/run"), "--hash"], stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, cwd=self.root, env=env)
         if p.returncode != 0:
             return
@@ -110,9 +147,9 @@ class Copy(object):
         env.pop("OPENPHY_ENV_HOST", None)
         env.update(more.get("env", {}))
         first = [] if more.get("with_tests") or "--hash" in args else ["--no-tests"]      # --hash is given alone
-        p = subprocess.run([sys.executable, "-I", self.path("gates/run")] + first + list(args),
+        p = bounded([sys.executable, "-I", self.path("gates/run")] + first + list(args),
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.root, env=env,
-                           start_new_session=bool(more.get("session")))
+                           start_new_session=True)       # always a session of its own (OC6b, B: ended whole)
         return p.returncode, p.stdout.decode("utf-8", "replace")
 
     def close(self):
@@ -595,7 +632,7 @@ class TheOneCommand(unittest.TestCase):
                 f.write(ext._code_to_timestamp_pyc(forged, int(st.st_mtime), st.st_size))
 
         plant()
-        alone = subprocess.run([sys.executable, "-I", self.c.path("model/gate/fake_gate.py")], stdout=subprocess.PIPE, cwd=self.c.root)
+        alone = bounded([sys.executable, "-I", self.c.path("model/gate/fake_gate.py")], stdout=subprocess.PIPE, cwd=self.c.root)
         self.assertIn(b"GATE M: PASSED", alone.stdout, "the forged file is not taken by Python, so this test shows nothing")
         plant()
         reg = self.c.json("gates/parcels.json")
@@ -750,7 +787,7 @@ class TheOneCommand(unittest.TestCase):
         os.makedirs(os.path.dirname(cached), exist_ok=True)
         with open(cached, "wb") as f:
             f.write(ext._code_to_timestamp_pyc(compile(self.A_TEST % 1, source, "exec"), int(st.st_mtime), st.st_size))
-        alone = subprocess.run([sys.executable, "-I", "-m", "unittest", "discover", "-s", self.c.path("tests"), "-t", self.c.root],
+        alone = bounded([sys.executable, "-I", "-m", "unittest", "discover", "-s", self.c.path("tests"), "-t", self.c.root],
                                cwd=self.c.root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.assertEqual(alone.returncode, 0, "the compiled file is not taken by Python, so this test shows nothing")
         code, out = self.c.run(with_tests=True)
@@ -839,7 +876,7 @@ class TheOneCommand(unittest.TestCase):
 
     def test_a_pass_line_changed_and_the_targets_written_again(self):
         self.c.write("spec/budget.py", self.c.read("spec/budget.py").replace('"steady_error_within_percent": 15.0,', '"steady_error_within_percent": 40.0,'))
-        subprocess.check_call([sys.executable, "-I", self.c.path("spec/budget.py")], stdout=subprocess.DEVNULL, cwd=self.c.root)
+        bounded(check=True, args=[sys.executable, "-I", self.c.path("spec/budget.py")], stdout=subprocess.DEVNULL, cwd=self.c.root)
         self.fails_with("parcel M's pass lines in spec/targets.json are not the ones its gate was registered with")
 
     def test_a_registered_parcel_with_no_hash_of_its_pass_lines(self):
@@ -1559,7 +1596,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         os.makedirs(os.path.dirname(cached), exist_ok=True)
         with open(cached, "wb") as f:
             f.write(ext._code_to_timestamp_pyc(forged, int(st.st_mtime), st.st_size))
-        alone = subprocess.run([sys.executable, "-I", self.c.path("model/gate/fake_M_0.py")], stdout=subprocess.PIPE, cwd=self.c.root)
+        alone = bounded([sys.executable, "-I", self.c.path("model/gate/fake_M_0.py")], stdout=subprocess.PIPE, cwd=self.c.root)
         self.assertIn(b"GATE M: PASSED", alone.stdout, "the forged file is not taken by Python, so this test shows nothing")
         shutil.rmtree(self.c.path("build"), ignore_errors=True)
         code, out = self.c.run("--controls=M,A", "--jobs", "2")
@@ -1659,7 +1696,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         self.c.write("model/gate/fake_M_1.py", "import os, sys\nsys.path.insert(0, os.path.join(os.getcwd(), 'tests'))\n"
                                           "import fake_helper\nprint('PASS  M 1')\nprint(fake_helper.LAST)\nsys.exit(fake_helper.CODE)\n")
         cached = importlib.util.cache_from_source(self.c.path("tests/fake_helper.py"))
-        alone = [subprocess.run([sys.executable, "-I", "-B", self.c.path("model/gate/fake_M_%d.py" % n)], stdout=subprocess.PIPE,
+        alone = [bounded([sys.executable, "-I", "-B", self.c.path("model/gate/fake_M_%d.py" % n)], stdout=subprocess.PIPE,
                                 cwd=self.c.root).stdout
                  for n in (0, 1)]
         self.assertIn(b"GATE M: NOT PASSED", alone[1], "the compiled file is not taken by Python, so this test shows nothing")
@@ -1721,7 +1758,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         env.pop("OPENPHY_IN_IMAGE", None)
         env.pop("OPENPHY_ENV_HOST", None)
         env["OPENPHY_NO_DOCKER"] = "1"
-        p = subprocess.run([sys.executable, "-I", self.c.path("tests/fake_driver.py")] + list(args),
+        p = bounded([sys.executable, "-I", self.c.path("tests/fake_driver.py")] + list(args),
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.c.root, env=env)
         return p.returncode, p.stdout.decode("utf-8", "replace")
 
@@ -1822,6 +1859,10 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         """rmdir says 'not empty' every time (a file appearing in it each time): three tries, then it is left;
         the controls run."""
         self.fake_controls()
+        # OC6b, C: fake_controls registers the gates' hashes, and driven() would register them again before the run
+        # by --hash, which (OC6, M) clears the tree first, so the directory was gone before the run began and the
+        # test held nothing. The hashes are already registered and nothing under a gate changes from here on.
+        self.c.keep = False
         self.c.write("tests/blocked/__pycache__/x.pyc", "x")
         code, out = self.driven(self.REFUSE % {"fn": "rmdir", "exc": "OSError(errno.ENOTEMPTY, 'Directory not empty', p)"},
                                 "--no-tests", "--controls=M")
@@ -1945,6 +1986,30 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             self.assertNotIn("PASS  M 1", out)
             self.assertEqual(code, 1, out)
 
+    def test_a_fifo_a_socket_or_a_link_a_control_makes_ends_the_run_by_name_within_seconds(self):
+        """OC6b, A (the lead's run of 391223b waited for ever here): M's first control makes, under tests/, a FIFO,
+        a socket, or a link to a FIFO outside the tree. The comparison of the tree's bytes after that control names
+        it without opening it, the clearing before the next control names it (R1), the run ends with exit 1, and
+        all of it within 120 s."""
+        outside = os.path.join(self.c.base, "outside_fifo")
+        os.mkfifo(outside)
+        for make, kind in (("os.mkfifo(os.path.join(ROOT, 'tests', 'zz_late'))\n", "a FIFO"),
+                           ("import socket\ns = socket.socket(socket.AF_UNIX)\nos.chdir(os.path.join(ROOT, 'tests'))\n"
+                            "s.bind('zz_late')\nos.chdir(ROOT)\n", "a socket"),
+                           ("os.symlink(%r, os.path.join(ROOT, 'tests', 'zz_late'))\n" % outside, "a symbolic link")):
+            with self.subTest(kind=kind):
+                if os.path.lexists(self.c.path("tests/zz_late")):
+                    os.remove(self.c.path("tests/zz_late"))
+                self.fake_controls(before={("M", 0): make})
+                code, out = self.run_with_limit(120, "--no-tests", "--controls=M")
+                self.assertIsNotNone(code, "the run had not ended after 120 s: " + out)
+                self.assertIn("FAIL  after gate M, control 'fail 0': the tree's files could not all be read again to "
+                              "compare them with the start (tests/zz_late is %s, not a regular file, so it is not read)"
+                              % kind, out)
+                self.assertIn("tests/zz_late (%s)" % kind, out)                         # R1 at the next clearing
+                self.assertNotIn("PASS  M 1", out)
+                self.assertEqual(code, 1, out)
+
     LEAVES = ("import subprocess\n"
               "code = 'import sys, time\\nfor i in range(400):\\n    open(sys.argv[1], \"a\").write(\"x\")\\n    time.sleep(0.05)\\n'\n"
               "left = subprocess.Popen([sys.executable, '-I', '-B', '-c', code, %r], stdin=subprocess.DEVNULL, "
@@ -2017,13 +2082,20 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
 
     def test_a_gates_hash_covers_every_file_under_it_whatever_its_name(self):
         """R1: gate_hash leaves nothing out, a name ending .pyc and a file in a __pycache__ or a .git included."""
+        # OC6b, C: since OC6's M, --hash clears the tree and walks it for R1 first, so it removes the first of these
+        # and refuses the second before any hash is taken; gate_hash itself is asked here, by a driver, with
+        # nothing cleared, as --hash asked it before.
         registered = dict((p["id"], p["gate_sha256"]) for p in self.c.json("gates/parcels.json")["registered"])
+        gates = dict((p["id"], p["gate"].rstrip("/")) for p in self.c.json("gates/parcels.json")["registered"])
+        ask = "print('HASHES M %%s A %%s' %% (run.gate_hash(%r), run.gate_hash(%r)))\nsys.exit(0)\n" % (gates["M"], gates["A"])
         for rel in ("model/gate/__pycache__/zz.cpython-312.pyc", "model/gate/zz.pyc", "model/gate/.git/zz.txt",
                     "model/gate/zz.txt"):
             self.c.write(rel, "x\n")
-            code, out = self.c.run("--hash")
+            code, out = self.driven(ask)
             self.assertEqual(code, 0, out)
-            hashes = dict(l.split() for l in out.splitlines() if len(l.split()) == 2)
+            said = [l.split() for l in out.splitlines() if l.startswith("HASHES ")]
+            self.assertEqual(len(said), 1, out)
+            hashes = {said[0][1]: said[0][2], said[0][3]: said[0][4]}
             self.assertNotEqual(hashes["M"], registered["M"], rel)
             self.assertEqual(hashes["A"], registered["A"], rel)
             os.remove(self.c.path(rel))
@@ -2119,12 +2191,12 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         reads the source (D1b shown on the Python the tests run on: in the image, 3.12.3). Then the one command,
         serial and with --jobs 2: the frame, the control and the gate in the image are judged from the source."""
         self.forging(self.forged_copy())
-        alone = subprocess.run([sys.executable, "-I", "-B", self.c.path("model/gate/fake_M_0.py")], stdout=subprocess.PIPE,
+        alone = bounded([sys.executable, "-I", "-B", self.c.path("model/gate/fake_M_0.py")], stdout=subprocess.PIPE,
                                cwd=self.c.root).stdout
         self.assertIn(b"GATE M: PASSED", alone, "Python without a prefix does not read the forged file, so this test shows nothing")
         prefix = tempfile.mkdtemp(prefix="openphy-test-prefix-")
         self.addCleanup(shutil.rmtree, prefix, True)
-        prefixed = subprocess.run([sys.executable, "-I", "-B", "-X", "pycache_prefix=" + prefix, self.c.path("model/gate/fake_M_0.py")],
+        prefixed = bounded([sys.executable, "-I", "-B", "-X", "pycache_prefix=" + prefix, self.c.path("model/gate/fake_M_0.py")],
                                   stdout=subprocess.PIPE, cwd=self.c.root).stdout
         self.assertIn(b"GATE M: NOT PASSED", prefixed)
         self.assertEqual(os.listdir(prefix), [])
@@ -2417,7 +2489,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             self.c.write_bytes("model/gate/fake_M_0.py", data)
             self.c.write_bytes("calib/gate/fake_X_gate.py", x_data)
             if why in ("it begins as a compiled Python file does", "it begins as a zip does"):
-                alone = subprocess.run([sys.executable, "-I", "-B", script], stdout=subprocess.PIPE, cwd=self.c.root).stdout
+                alone = bounded([sys.executable, "-I", "-B", script], stdout=subprocess.PIPE, cwd=self.c.root).stdout
                 self.assertIn(b"PASS  M 0", alone, "Python alone does not run it, so this case shows nothing: " + why)
             code, out = self.c.run("--controls=M")
             self.assertIn("FAIL  gate M, control 'fail 0' was not run: its script model/gate/fake_M_0.py is not source "
@@ -2439,7 +2511,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         self.fake_controls()
         os.remove(self.c.path("model/gate/fake_M_0.py"))
         self.c.write("model/gate/fake_M_0.py/__main__.py", "print('PASS  M 0')\nprint('GATE M: NOT PASSED')\n")
-        alone = subprocess.run([sys.executable, "-I", "-B", self.c.path("model/gate/fake_M_0.py")], stdout=subprocess.PIPE).stdout
+        alone = bounded([sys.executable, "-I", "-B", self.c.path("model/gate/fake_M_0.py")], stdout=subprocess.PIPE).stdout
         self.assertIn(b"GATE M: NOT PASSED", alone, "Python alone does not run it, so this test shows nothing")
         code, out = self.c.run("--controls=M")
         self.assertIn("FAIL  before anything was run: registry: parcel M, control 'fail 0': its command's script "
@@ -2676,7 +2748,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         env.pop("OPENPHY_IN_IMAGE", None)
         env.pop("OPENPHY_ENV_HOST", None)
         env["OPENPHY_NO_DOCKER"] = "1"
-        p = subprocess.run([sys.executable, "-I", "-B", self.c.path("gates/run"), "--no-tests"], cwd=self.c.root, env=env,
+        p = bounded([sys.executable, "-I", "-B", self.c.path("gates/run"), "--no-tests"], cwd=self.c.root, env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         out = p.stdout.decode("utf-8", "replace")
         self.assertEqual(last_line(out), "part run (the tests were not run): no pass given (5 notes)", out)
@@ -2746,7 +2818,11 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             return p.returncode, out.decode("utf-8", "replace")
         except subprocess.TimeoutExpired:
             os.killpg(p.pid, 9)                     # the process group this test started
-            out, _ = p.communicate()
+            try:
+                out, _ = p.communicate(timeout=10)
+            except subprocess.TimeoutExpired:       # OC6b, B: a process outside the group still holds the output
+                p.kill()
+                out = b"(its output was still held open by a process it left)"
             return None, out.decode("utf-8", "replace")
 
     @unittest.skipUnless(hasattr(os, "mkfifo") and hasattr(os, "symlink"), "links and FIFOs (the image has them)")
@@ -2789,7 +2865,8 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         finally:
             if os.path.exists(pid_file):
                 try:
-                    os.kill(int(open(pid_file).read()), 9)      # the number the control recorded
+                    with open(pid_file) as f:
+                        os.kill(int(f.read()), 9)               # the number the control recorded
                 except OSError:
                     pass
 
@@ -2817,7 +2894,8 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         finally:
             if os.path.exists(pid_file):
                 try:
-                    os.kill(int(open(pid_file).read()), 9)      # the number the control recorded
+                    with open(pid_file) as f:
+                        os.kill(int(f.read()), 9)               # the number the control recorded
                 except OSError:
                     pass
 
@@ -2918,7 +2996,9 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
                 self.assertIn(said, out)
                 self.assertEqual(out.count(" %s was %s; " % (rel, what)), 1, out)
                 self.assertNotIn("build/zz_out.txt", out)
-                self.assertNotIn("ok    at the end of the run: ", out)
+                # OC6b, C: the end's own checks (owners, line endings, manifests, the registry's) find nothing more
+                # here, so their ok line stands; it was this test that was wrong to forbid it. The run gives no pass.
+                self.assertNotIn("all checks passed", out)
                 self.assertEqual(code, 1, out)
 
     CHANGED_LATER = ("checked = run.check_rates\n"
@@ -3177,6 +3257,95 @@ class ThePieces(unittest.TestCase):
                 shutil.rmtree(self.c.path(rel))
 
     @unittest.skipUnless(hasattr(os, "geteuid") and os.geteuid() != 0 and sys.platform.startswith("linux"), "Linux, not root")
+    def within(self, seconds, fn, *args):
+        """fn(*args) in a thread: (True, its result or the exception it raised), or (False, None) if it had not
+        returned after seconds (it waits; the thread is left, a daemon)."""
+        import threading
+        got = []
+
+        def call():
+            try:
+                got.append(fn(*args))
+            except BaseException as exc:          # the exception is the result looked at
+                got.append(exc)
+        t = threading.Thread(target=call, daemon=True)
+        t.start()
+        t.join(seconds)
+        return (not t.is_alive()), (got[0] if got else None)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFOs and sockets (the image has them)")
+    def test_no_file_but_a_regular_one_is_ever_opened(self):
+        """OC6b, A: each place that reads a file of the tree, given a FIFO, a socket, a link to a FIFO and a link to
+        a regular file, returns at once with a failure by name and opens nothing; and a FIFO that takes a regular
+        file's place between the look (lstat) and the open is seen by what was opened (fstat)."""
+        import socket
+        r = self.run_
+        outside = os.path.join(self.c.base, "outside_fifo")
+        os.mkfifo(outside)
+        regular = os.path.join(self.c.base, "outside.txt")
+        with open(regular, "w") as f:
+            f.write("{}\n")
+
+        def make_fifo(p):
+            os.mkfifo(p)
+
+        def make_socket(p):
+            s = socket.socket(socket.AF_UNIX)
+            self.addCleanup(s.close)
+            here = os.getcwd()
+            os.chdir(os.path.dirname(p))
+            try:
+                s.bind(os.path.basename(p))
+            finally:
+                os.chdir(here)
+        for make, kind in ((make_fifo, "a FIFO"), (make_socket, "a socket"),
+                           (lambda p: os.symlink(outside, p), "a symbolic link"),
+                           (lambda p: os.symlink(regular, p), "a symbolic link")):
+            for rel, reader in (("tests/zz_odd.json", lambda: r.read_json("tests/zz_odd.json")),
+                                ("tests/zz_odd.json", lambda: r.read_bytes(self.c.path("tests/zz_odd.json"))),
+                                ("tests/zz_odd.json", r.bytes_of_the_tree),
+                                ("model/gate/zz_odd.json", lambda: r.gate_hash("model/gate"))):
+                with self.subTest(kind=kind, rel=rel, reader=reader):
+                    make(self.c.path(rel))
+                    try:
+                        returned, got = self.within(10, reader)
+                        self.assertTrue(returned, "it waited on %s at %s" % (kind, rel))
+                        self.assertIsInstance(got, r.Named)
+                        self.assertIn("%s is %s, not a regular file, so it is not read" % (rel, kind), str(got))
+                    finally:
+                        os.remove(self.c.path(rel))
+            make(self.c.path("tests/zz_odd.py"))
+            try:
+                returned, got = self.within(10, r.not_source_text, "tests/zz_odd.py")
+                self.assertTrue(returned, "R2 waited on %s" % kind)
+                self.assertEqual(got, "it is not a regular file")
+            finally:
+                os.remove(self.c.path("tests/zz_odd.py"))
+        # the race, made without one: lstat says regular, and what the name opens is a FIFO
+        os.mkfifo(self.c.path("tests/zz_swapped"))
+        real_lstat, looks_regular = os.lstat, os.stat(regular)
+        os.lstat = lambda p, *a, **k: looks_regular if str(p).endswith("zz_swapped") else real_lstat(p, *a, **k)
+        try:
+            returned, got = self.within(10, r.read_bytes, self.c.path("tests/zz_swapped"))
+        finally:
+            os.lstat = real_lstat
+        self.assertTrue(returned, "it waited on a FIFO that took a regular file's place")
+        self.assertIn("tests/zz_swapped is a FIFO, not a regular file, so it is not read", str(got))
+        self.assertEqual(r.read_bytes(regular), b"{}\n")                                # the other side
+
+    def test_a_child_of_a_test_that_does_not_end_is_ended_and_the_test_fails_by_name(self):
+        """OC6b, B: bounded() with a limit of 2 s, on a child that sleeps 60 s and has printed a line first: within
+        20 s it raises AssertionError (a FAIL, not an error), naming the limit and what the child printed."""
+        t0 = time.time()
+        with self.assertRaises(AssertionError) as caught:
+            bounded([sys.executable, "-I", "-B", "-c", "import sys, time; print('said first'); sys.stdout.flush(); "
+                     "time.sleep(60)"], timeout=2, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertLess(time.time() - t0, 20)
+        self.assertIn("had not ended after 2 s, so it was ended", str(caught.exception))
+        self.assertIn("said first", str(caught.exception))
+        done = bounded([sys.executable, "-I", "-B", "-c", "print('quick')"], stdout=subprocess.PIPE)   # the other side
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, b"quick"))
+
     def test_r1_names_a_file_it_cannot_read_and_a_name_that_is_not_utf8(self):
         """OC6, H: what else a walk could pass over in silence: a file whose mode forbids reading, and a name that
         does not decode. Each is named by R1, and the gate's hash fails by name on the first."""

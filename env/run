@@ -37,6 +37,7 @@ import io
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -134,14 +135,35 @@ def own_input():
         return None
 
 
+def read_plain(path):
+    """A regular file's text (UTF-8). OC6b, A: the name is opened without following a link and without waiting (a
+    FIFO opened so returns at once), and what was opened is looked at; anything but a regular file ends this script
+    with its name, never a wait."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError as exc:
+        raise SystemExit("env/run: %s cannot be read as a regular file (%s)" % (path, exc.strerror or exc))
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise SystemExit("env/run: %s is not a regular file, so it is not read" % path)
+        chunks = []
+        while True:
+            piece = os.read(fd, 1 << 20)
+            if not piece:
+                return b"".join(chunks).decode("utf-8")
+            chunks.append(piece)
+    finally:
+        os.close(fd)
+
+
 def docker(inner, watch=None):
     """Run inner (a list) in the image, here. Returns the exit code. The container ends when this process does,
     and when watch does (see run_tied)."""
     if os.environ.get("OPENPHY_NO_DOCKER") == "1":
         print("env/run: OPENPHY_NO_DOCKER is set, so no container is started on this machine; nothing was run.")
         return NOT_HERE
-    with io.open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
-        image = json.load(f)["image"]
+    image = json.loads(read_plain(os.path.join(ROOT, "env", "kits.json")))["image"]
     ref = "%s@%s" % (image["name"], image["digest"])
     have = subprocess.run(DOCKER + ["image", "inspect", ref], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if have.returncode:
@@ -228,8 +250,7 @@ def remote_side(mark):
     The command's output goes straight out. After it, on a line of its own, comes the mark this run was given,
     then the exit code, then the files the command wrote as a tar in base64. The exit code travels in the
     stream because a remote shell may flatten it to 0 or 1."""
-    with io.open(os.path.join(ROOT, ARGV_FILE), encoding="utf-8") as f:
-        argv = json.load(f)
+    argv = json.loads(read_plain(os.path.join(ROOT, ARGV_FILE)))
     os.remove(os.path.join(ROOT, ARGV_FILE))        # the command then sees the tree and nothing else
     before = snapshot(ROOT)
     inner = inner_of(argv)

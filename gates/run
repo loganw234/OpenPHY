@@ -153,15 +153,12 @@ def note(msg):
 
 def read_json(rel):
     path = os.path.join(ROOT, rel)
-    if not os.path.isfile(path):
+    if not os.path.lexists(path):
         raise Named("%s does not exist" % rel)
     try:
-        with io.open(path, encoding="utf-8") as f:
-            return json.load(f)
+        return json.loads(read_text(path))
     except ValueError as exc:
         raise Named("%s is not JSON: %s" % (rel, exc))
-    except OSError as exc:
-        raise Named("%s cannot be read (%s)" % (rel, exc.strerror or exc))
 
 
 def guard(what, fn, *args):
@@ -178,16 +175,15 @@ def guard(what, fn, *args):
 def ignore_rules():
     dirs_any, dirs_top, suffixes = {".git", "__pycache__"}, set(), set()
     path = os.path.join(ROOT, ".gitignore")
-    if os.path.isfile(path):
-        with io.open(path, encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line or line.startswith("#"):
-                    continue
-                if line.endswith("/"):
-                    (dirs_top if line.startswith("/") else dirs_any).add(line.strip("/"))
-                elif line.startswith("*."):
-                    suffixes.add(line[1:])
+    if os.path.lexists(path):
+        for line in read_text(path).split("\n"):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.endswith("/"):
+                (dirs_top if line.startswith("/") else dirs_any).add(line.strip("/"))
+            elif line.startswith("*."):
+                suffixes.add(line[1:])
     return dirs_any, dirs_top, tuple(suffixes)
 
 
@@ -205,13 +201,61 @@ def walk(top):
     return os.walk(top, onerror=refused)
 
 
+KINDS = ((stat.S_ISLNK, "a symbolic link"), (stat.S_ISFIFO, "a FIFO"), (stat.S_ISSOCK, "a socket"),
+         (stat.S_ISCHR, "a character device"), (stat.S_ISBLK, "a block device"), (stat.S_ISDIR, "a directory"))
+
+
+def kind_of(mode):
+    return next((what for test, what in KINDS if test(mode)), "not a regular file")
+
+
+# OC6b, A: every file of the tree that gates/run reads is read here, and only a regular file is read. The name is
+# opened without following a link (O_NOFOLLOW) and without waiting (O_NONBLOCK: a FIFO opened so returns at once,
+# where a plain open waits for a writer for ever); what was opened is then looked at (fstat), so a file swapped for a
+# FIFO between a listing and this open is still seen as what it is. Anything but a regular file is a failure by name.
+OPEN_PLAIN = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+
+
+def not_read(path, why):
+    """The failure read_bytes raises: '<path> is ...' or '<path> cannot be read (...)'; why is the part after the
+    path, kept for R2's own words (not_source_text)."""
+    exc = Named("%s %s" % (in_tree(path), why))
+    exc.why = why
+    return exc
+
+
 def read_bytes(path):
-    """A file's bytes, or a failure by name (Named) if it cannot be read."""
+    """A regular file's bytes, or a failure by name (Named): it cannot be read, or it is not a regular file."""
     try:
-        with open(path, "rb") as f:
-            return f.read()
+        before = os.lstat(path)
+        if not stat.S_ISREG(before.st_mode):
+            raise not_read(path, "is %s, not a regular file, so it is not read" % kind_of(before.st_mode))
+        fd = os.open(path, OPEN_PLAIN)
     except OSError as exc:
-        raise Named("%s cannot be read (%s)" % (in_tree(path), exc.strerror or exc))
+        if exc.errno == errno.ELOOP:
+            raise not_read(path, "is a symbolic link, not a regular file, so it is not read")
+        raise not_read(path, "cannot be read (%s)" % (exc.strerror or exc))
+    try:
+        mode = os.fstat(fd).st_mode
+        if not stat.S_ISREG(mode):
+            raise not_read(path, "is %s, not a regular file, so it is not read" % kind_of(mode))
+        chunks = []
+        while True:
+            piece = os.read(fd, 1 << 20)
+            if not piece:
+                return b"".join(chunks)
+            chunks.append(piece)
+    except OSError as exc:
+        raise not_read(path, "cannot be read (%s)" % (exc.strerror or exc))
+    finally:
+        os.close(fd)
+
+
+def read_text(path, newline=None):
+    """A regular file's text as UTF-8 (read_bytes), with universal newlines unless newline is ''. A byte that is
+    not UTF-8 raises UnicodeDecodeError, as io.open's reading did."""
+    text = read_bytes(path).decode("utf-8")
+    return text if newline == "" else text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def tree_files():
@@ -477,8 +521,7 @@ def check_standings():
 
 def check_interface():
     spec = read_json("spec/interface.json")
-    with io.open(os.path.join(ROOT, "docs", "interface.md"), encoding="utf-8") as f:
-        doc = f.read()
+    doc = read_text(os.path.join(ROOT, "docs", "interface.md"))
     bad = 0
     stated = re.findall(r"The word is ([0-9,\sor]+) bits wide", doc)
     if len(stated) != 1:
@@ -656,14 +699,13 @@ def check_controls(p):
         kept = c["kept"]
         want = p.get("verdicts", {}).get("passed" if must == "pass" else "not_passed")
         try:
-            with io.open(os.path.join(ROOT, *kept.split("/")), encoding="utf-8", newline="") as f:
-                last = last_line_shown(f.read())
+            last = last_line_shown(read_text(os.path.join(ROOT, *kept.split("/")), newline=""))
         except UnicodeDecodeError as exc:
             fail("%s: its kept run %s is not UTF-8 (%s)" % (what, kept, exc))
             bad += 1
             continue
-        except OSError as exc:
-            fail("%s: its kept run %s cannot be read (%s)" % (what, kept, exc.strerror or exc))
+        except Named as exc:
+            fail("%s: its kept run cannot be read: %s" % (what, exc))
             bad += 1
             continue
         if last != want:
@@ -1248,10 +1290,9 @@ def not_source_text(rel, full=None):
     if not stat.S_ISREG(st.st_mode):
         return "it is not a regular file"
     try:
-        with open(full, "rb") as f:
-            data = f.read()
-    except OSError as exc:
-        return "it cannot be read (%s)" % (exc.strerror or exc)
+        data = read_bytes(full)          # OC6b, A: no link followed, no FIFO waited on, what was opened looked at
+    except Named as exc:
+        return "it " + exc.why
     if data[2:4] == b"\r\n":
         return "it begins as a compiled Python file does (a magic number, then a carriage return and a line feed)"
     if data.startswith(ZIP_SIGNATURES):
@@ -1403,14 +1444,16 @@ def controls_of(p):
             continue
         ok("gate %s, control '%s': %s, as it must" % (p["id"], c["name"], verdict))
         kept = c.get("kept")
-        if not kept or not os.path.isfile(os.path.join(ROOT, kept)):
+        if not kept or not os.path.lexists(os.path.join(ROOT, kept)):
             fail("gate %s, control '%s': there is no kept run (%s)" % (p["id"], c["name"], kept))
             continue
         try:
-            with io.open(os.path.join(ROOT, kept), encoding="utf-8", newline="") as f:
-                old, new = steady(f.read()), steady(text)
+            old, new = steady(read_text(os.path.join(ROOT, kept), newline="")), steady(text)
         except UnicodeDecodeError as exc:
             fail("gate %s, control '%s': the kept run %s is not UTF-8 (%s)" % (p["id"], c["name"], kept, exc))
+            continue
+        except Named as exc:
+            fail("gate %s, control '%s': the kept run cannot be read: %s" % (p["id"], c["name"], exc))
             continue
         if old != new:
             at = next((i for i, (a, b) in enumerate(zip(old, new)) if a != b), min(len(old), len(new)))

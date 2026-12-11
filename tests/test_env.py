@@ -21,6 +21,42 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# OC6b, B: no child a test starts may hold the file for ever. Every child these tests start and wait for without a
+# limit of their own goes through bounded(): one that has not ended after CHILD_LIMIT seconds is ended (its process
+# group, then the child) and the test FAILS by name with the end of what it had printed. The longest here (the
+# signal test's runs, six signals twice) took 38 s on aibox at a load of 12 (2026-12-10); 300 s is far beyond it.
+CHILD_LIMIT = 300
+
+
+def bounded(args, timeout=None, check=False, **kw):
+    """subprocess.run with a limit, its child in a session of its own unless the caller says otherwise."""
+    import signal
+    limit = timeout or CHILD_LIMIT
+    kw.setdefault("start_new_session", True)
+    if kw.pop("capture_output", False):
+        kw["stdout"] = kw["stderr"] = subprocess.PIPE
+    given = kw.pop("input", None)
+    if given is not None:
+        kw["stdin"] = subprocess.PIPE
+    p = subprocess.Popen(args, **kw)
+    try:
+        out, err = p.communicate(given, timeout=limit)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)       # the child's own group: the session it was started in leads it
+        except (OSError, AttributeError):
+            p.kill()
+        try:
+            out, err = p.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            out, err = b"(its output was still held open by a process it left)", None
+        raise AssertionError("a child of this test had not ended after %d s, so it was ended: %r; the end of what it "
+                             "printed: %r" % (limit, args, (out or b"")[-3000:]))
+    if check and p.returncode:
+        raise subprocess.CalledProcessError(p.returncode, args, out, err)
+    return subprocess.CompletedProcess(args, p.returncode, out, err)
+
 
 def load_run(path=None):
     path = path or os.path.join(ROOT, "env", "run")
@@ -346,7 +382,7 @@ class OneCall(unittest.TestCase):
 
     def call(self, host, *args):
         env = self.environment(host)
-        p = subprocess.run([sys.executable, "-I", os.path.join(self.tree, "env", "run")] + list(args),
+        p = bounded([sys.executable, "-I", os.path.join(self.tree, "env", "run")] + list(args),
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.home, env=env)
         return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
 
@@ -362,7 +398,7 @@ class OneCall(unittest.TestCase):
         self.stand_in_for_docker()
         for host, args in (("other", ("--", sys.executable, "-c", "print('x')")), ("unreachable", ("--check",))):
             env = self.environment(host)
-            p = subprocess.run([sys.executable, "-I", "-X", "dev", os.path.join(self.tree, "env", "run")] + list(args),
+            p = bounded([sys.executable, "-I", "-X", "dev", os.path.join(self.tree, "env", "run")] + list(args),
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.home, env=env)
             self.assertNotIn(b"ResourceWarning", p.stdout, p.stdout)
 
@@ -375,7 +411,7 @@ class OneCall(unittest.TestCase):
         with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
             image = json.load(f)["image"]
         try:
-            return subprocess.run(["docker", "image", "inspect", "%s@%s" % (image["name"], image["digest"])],
+            return bounded(["docker", "image", "inspect", "%s@%s" % (image["name"], image["digest"])],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
         except OSError:
             return False

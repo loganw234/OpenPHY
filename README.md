@@ -149,7 +149,18 @@ Every walk of the tree (R1's and the clearing, the gates' hashes, the tree's lis
 on a directory it cannot list and on a file it cannot read: no pass, and at the start nothing of that tree is run.
 R1 names too a file whose mode forbids reading and a name that is not UTF-8. A file or directory gone between the
 listing of its directory and the look at it is passed over (another clearing took it); one that appears in a
-directory after that directory was listed is not seen by that walk, and is by the next. After the last step, what
+directory after that directory was listed is not seen by that walk, and is by the next. No file of the tree is
+opened by `gates/run` unless it is a regular file: every read (the registry and the other JSON files, `.gitignore`,
+`docs/interface.md`, a kept run, a script R2 judges, the line endings, the manifests, the hashes and the comparison
+of the tree's bytes) looks at the name without following a link, opens it without following a link and without
+waiting (a FIFO opened so returns at once), and looks again at what it opened; a link, a FIFO, a socket, a device
+or a directory there is a failure by name, never a wait. So a FIFO that takes a regular file's place between a
+walk's listing and its open is named, not waited on. `env/run` reads two files of the tree itself (`env/kits.json`
+and the command it carries) the same way; it copies the tree to another machine with `tar`, which stores a FIFO
+or a link as what it is without opening it: the far side's unpacking (its `data` filter) refuses a FIFO or a
+device, and a link that stays inside the tree arrives as a link, which the run there names (R1). What stays open
+there: `tar` looks at a file and then opens it, so a FIFO that takes a regular file's place in between makes that
+copy wait. After the last step, what
 was checked at the start is checked again: the registry is still the reading the run was judged by, and the tree is
 listed again and its owners, its line endings, its fetched files and the registry's checks are taken again; a
 failure the start did not give is a failure of that run, `at the end of the run: ` and the start's words (on the
@@ -197,7 +208,9 @@ loads code by other means (`exec`, `marshal`) is run. A file's mode and an empty
 file goes into its gate's hash as the length of its path, the path, the length of its bytes and the bytes, so no
 two different sets of files give the same hash input. `--hash` walks the tree for R1 and clears it first, as a run
 does: on a tree a run refuses (a link or a FIFO under a gate, a directory that cannot be listed) it fails by name and
-prints no hash. No step of a run has a time limit: a gate, a test or a control that never ends holds the run. A
+prints no hash. No step of a run has a time limit: a gate, a test or a control that never ends holds the run (the
+lead's own tests, `tests/test_run.py` and `tests/test_env.py`, end any child they start that has not ended in 300 s
+and fail by name). A
 process a gate or a control leaves behind, outside its process group, that holds the gate's output open does not:
 10 s after the gate's process has returned that gate's step is a failure by name, with no verdict. The gate's own
 process is waited for apart from its output, so it is reaped as soon as it returns: a process left in its group
