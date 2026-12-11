@@ -460,13 +460,58 @@ def check_authority(auth, targets):
         if longest is not None and b["skip_periods"] * longest >= b["ui_a_run"]:
             bad.append("the gate's file %s: 'gate_choices.check_3b.skip_periods', %g periods of the spread (%.0f UI at its lower rate), "
                        "reaches past its runs of %d UI: check 3b would read no error" % (where, b["skip_periods"], longest, b["ui_a_run"]))
+    return bad + check_arithmetic(auth, where)
+
+
+SMALLEST = 1e-290      # the least tone the gate makes: its samples, the tone times a sine, stay normal floats (GM8b)
+
+
+def check_arithmetic(auth, where):
+    """What the checks' own arithmetic needs of the figures, each where the check divides by it or makes a stimulus of
+    it (GM8b, after a ramp of 5e-324 stopped check 3a on a division by 0). Returns a list of refusals."""
+    bad = []
+    g, loop = auth["gate_choices"], auth["paper_loop"]
+    ui_s = loop["ui_ps"] * 1e-12
+    tr = g["transfer"]
+    if not tr["to_hz"] * ui_s < 0.5:              # 1a and 1c: a tone is sampled once a bit time
+        bad.append("the gate's file %s: 'gate_choices.transfer.to_hz', %g Hz, is not under half the bit rate of paper_loop.ui_ps "
+                   "(%g Hz): bit times cannot carry such a tone" % (where, tr["to_hz"], 0.5 / ui_s))
+    amp = tr["tone_ui_peak"]
+    if not (amp >= SMALLEST and math.isfinite(2.0 * amp * tr["ui_a_run"])):     # 1a and 1c divide by the tone's own sum
+        bad.append("the gate's file %s: 'gate_choices.transfer.tone_ui_peak', %g UI, is outside %g to %g UI: checks 1a and 1c divide by "
+                   "the tone's sum over a run, which must be a finite number above 0" % (where, amp, SMALLEST, 0.5 * sys.float_info.max / tr["ui_a_run"]))
+    lo, hi = g["tolerance"]["search_ui_pp"]
+    if not (math.isfinite(lo * hi) and lo * hi > 0):        # 1b halves its search at the geometric mean
+        bad.append("the gate's file %s: 'gate_choices.tolerance.search_ui_pp', %s, has a product that is not a finite number above 0: "
+                   "check 1b halves its search at the square root of that product" % (where, shown(json.dumps([lo, hi]))[:60]))
+    n2 = g["check_2"]["ui_a_run"]
+    for ppm in g["offsets_ppm"]:                  # check 2's stimulus: a phase of ppm * 1e-6 a bit time
+        if not math.isfinite(abs(ppm) * 1e-6 * n2):
+            bad.append("the gate's file %s: 'gate_choices.offsets_ppm' holds %g ppm, which over check 2's runs of %d UI makes a phase "
+                       "that is not a finite number" % (where, ppm, n2))
+    slope = g["ramp_ppm_per_us"]
+    a_ui = slope * 1e-6 * ui_s / 1e-6             # check 3a's change of offset per UI, in UI per UI, as check_3a makes it
+    n3 = g["check_3a"]["ui_a_run"]
+    if not math.isfinite(0.5 * a_ui * n3 * n3):
+        bad.append("the gate's file %s: 'gate_choices.ramp_ppm_per_us', %g ppm per microsecond, over check 3a's runs of %d UI makes a "
+                   "phase that is not a finite number" % (where, slope, n3))
+    else:
+        W, K = loop["config"]["word_ui"], loop["linear"]["loop_gain_per_word"]
+        for st in loop["settings"]:
+            if st["name"] not in g["check_3a"]["settings"]:
+                continue
+            want = a_ui * W * W / (K * st["freq_gain"])
+            if not (math.isfinite(want) and want > 0):
+                bad.append("the gate's file %s: 'gate_choices.ramp_ppm_per_us', %g ppm per microsecond, gives check 3a a closed-form error "
+                           "of %g UI at %s (with paper_loop.linear.loop_gain_per_word and that setting's freq_gain): check 3a divides by it, "
+                           "so it must be a finite number above 0" % (where, slope, want, shown(st["name"])))
     return bad
 
 
 def whole_periods(n, settle, f_hz, ui_s):
     """The whole periods of a tone at f_hz that the part of a run of n UI after settle holds: what gain_at reads."""
     rate = f_hz * ui_s
-    return int((n - settle) / (1.0 / rate)) if rate > 0 else 0
+    return int((n - settle) / (1.0 / rate)) if 0 < rate < 0.5 else 0      # (GM8b: a rate past half a cycle a UI is refused)
 
 
 def longest_spread_period(targets, rate):
@@ -501,6 +546,10 @@ def check_together(auth, lines):
     if g["check_3c"]["ui_a_run"] <= c["word_ui"]:
         bad.append("%s: 'gate_choices.check_3c.ui_a_run', %d UI, holds no whole span of check 3c's update of %d UI "
                    "(pass_lines.M.control_step_per_word.word_ui): the step limit reads such spans" % (where, g["check_3c"]["ui_a_run"], c["word_ui"]))
+    for key in ("must_hold_ppm", "must_lose_ppm"):            # check 3c's stimulus (GM8b)
+        if not math.isfinite(abs(c[key]) * 1e-6 * g["check_3c"]["ui_a_run"]):
+            bad.append("%s: pass_lines.M.control_step_per_word.%s, %g ppm, over check 3c's runs of %d UI makes a phase that is not a "
+                       "finite number" % (where, key, c[key], g["check_3c"]["ui_a_run"]))
     dec = g["control_loop"]["decimation"]
     if dec["kind"] == "vote" and c["word_ui"] % dec["group_ui"]:
         bad.append("%s: 'gate_choices.control_loop.decimation', a vote over %d UI, does not divide check 3c's word of %d UI "
@@ -518,7 +567,10 @@ def check_reading(reading, name, auth):
     ui_s, ch = auth["paper_loop"]["ui_ps"] * 1e-12, auth["gate_choices"]["tolerance"]
     for s in auth["paper_loop"]["settings"]:          # check 1b runs at each point's frequency (GM8, the lead's section C)
         for p in reading["curves"][s["name"]]["points"]:
-            if not tolerance_run(p["f_khz"] * 1e3, ui_s, ch) <= MOST_UI:
+            if not p["f_khz"] * 1e3 * ui_s < 0.5:          # (GM8b)
+                bad.append("the gate's file %s: 'curves.%s.points' has a point at %g kHz, not under half the bit rate of paper_loop.ui_ps: "
+                           "bit times cannot carry such a tone" % (where, shown(s["name"]), p["f_khz"]))
+            elif not tolerance_run(p["f_khz"] * 1e3, ui_s, ch) <= MOST_UI:
                 bad.append("the gate's file %s: 'curves.%s.points' has a point at %g kHz, where check 1b's run would be longer than the "
                            "%d UI the gate gives a model" % (where, shown(s["name"]), p["f_khz"], MOST_UI))
     return bad

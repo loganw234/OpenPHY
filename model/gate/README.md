@@ -116,7 +116,13 @@ arrays fit in memory) and a search of at most 64 halvings; a sweep whose run, le
 period of its lowest tone; a vote whose group divides the word it is used in (the paper's, and check 3c's);
 check 2's window of two bit times at least; check 3b's skipped periods of the spread short of its runs (read
 with the rate and the spread of `spec/targets.json`); check 3c's runs longer than its update; a reading's
-point at which check 1b's run would be longer than `MOST_UI`. Check 3b's runs must also be longer than the
+point at which check 1b's run would be longer than `MOST_UI`. Since 2026-12-10 (GM8b, after a ramp of 5e-324
+stopped check 3a on a division by 0) it also refuses each figure where a check divides by what it makes or
+makes a stimulus of it (`check_arithmetic`): a tone of 1a, 1c or a reading's point not under half the bit
+rate; a tone's peak under 1e-290 UI or so large that its sum over a run is not finite; a search of 1b whose
+two ends' product is not a finite number above 0; an offset of check 2 or 3c, or check 3a's ramp, that makes
+a phase that is not finite over the check's runs; and a ramp whose closed-form error in check 3a is not a
+finite number above 0. Check 3b's runs must also be longer than the
 setting's update (a refusal of the setting, a `FAIL` line of 3b, as the setting's other faults are). The
 block `paper_loop.config`, which is handed whole to the model, may hold only the keys the gate reads (a key
 outside them is refused, not dropped: dropped, the file would say one thing and the model be given another),
@@ -429,8 +435,9 @@ the plan and the budget, and is put here so that it can be argued with:
 - A model that hangs. There is no timeout: a model that never answers holds the gate forever.
 - A figure of the gate's files far past any the checks were built for. The reading bounds the lengths of runs,
   the halvings and the bins, and the combinations above; it does not bound a gain, an offset, a bit time or a
-  tone's size, and one of 1e300 may make the stimulus or the model's own arithmetic not finite, which stops
-  the gate with no verdict (the model's result not finite) or makes the model raise. Nor does it bound the
+  tone's size as such: it refuses those that make the gate's own stimulus or closed forms not finite or 0
+  (above), but a figure inside them may still make the model's own arithmetic not finite, which stops the gate
+  with no verdict (the model's result not finite) or makes the model raise. Nor does it bound the
   time a figure asks for: a sweep of 20 million points, or 1b's runs of 20 million bit times at every step of
   its search, is taken, and would run for days or years. Such a figure is guarded by the registry's hash.
 - The rotator the setting declares. The gate does not hold the model to it: a model may run at any steps a UI

@@ -3006,6 +3006,11 @@ def simulate(config, x, seed):
         answers = sys._getframe(1).f_locals["answers"]
         answers.write(struct.pack("<I", 5) + b"\\xff\\xfe{{{")
         answers.flush()
+    if w in ("bighead", "notobject"):          # a head over 1 MiB, or one that is not an object (GM8b)
+        answers = sys._getframe(1).f_locals["answers"]
+        answers.write(struct.pack("<I", (1 << 20) + 1) if w == "bighead" else struct.pack("<I", 2) + b"[]")
+        answers.flush()
+        os._exit(0)
     if w == "printed":
         print("hello from the model")
     return {"phase_out_ui": x, "freq_ppm": x * 0}
@@ -3266,6 +3271,8 @@ class EighthRound(unittest.TestCase):
             ("sysexit", "the model raised SystemExit: 4"),
             ("end", "the model's process ended before it answered (it exited, or it crashed)"),
             ("garbage", "the model's process wrote something that is not an answer on the gate's pipe for answers (UnicodeDecodeError)"),
+            ("bighead", "the model's process wrote something that is not an answer on the gate's pipe for answers (a head of 1048577 bytes)"),
+            ("notobject", "the model's process wrote something that is not an answer on the gate's pipe for answers (a head that is not an object)"),
             ("printed", None),
         )
         where = tempfile.mkdtemp(prefix="openphy-gm8-")
@@ -3394,10 +3401,107 @@ class EighthRound(unittest.TestCase):
                       "- A trace of one update or less, with the step limit: it has no whole span, and `steps_moved` gives 0 for it.",
                       "No run of the gate's is that short: since the gate's eighth round the reading refuses",
                       "A figure of the gate's files far past any the checks were built for.",
-                      "returned nothing (None)"):
+                      "returned nothing (None)",
+                      "it also refuses each figure where a check divides by what it makes or makes a stimulus of it"):
             self.assertIn(words, text)
         for words in ("`env/run`", "container", "first process"):
             self.assertNotIn(words, text)
+
+
+class TheMendOfTheEighthRound(unittest.TestCase):
+    """(Added 2026-12-10, GM8b.) Each figure where a check divides by what it makes, or makes a stimulus of it, at both
+    sides of what the reading takes; and the least values that stopped the gate, through main."""
+
+    setUp = SixthRound.setUp
+    main_with = SixthRound.main_with
+    stop_on = SeventhRound.stop_on
+    authority_with = SeventhRound.authority_with
+    rule_sides = EighthRound.rule_sides
+    authority_rule = EighthRound.authority_rule
+
+    def test_each_figure_the_checks_arithmetic_needs_is_held_at_both_sides(self):
+        g = lambda a: a["gate_choices"]
+        BIG = sys.float_info.max
+
+        def edge(holds, start):
+            # the largest float at which holds() is true, near start (holds is true below its edge, false above)
+            x = start
+            while holds(x):
+                x = math.nextafter(x, INF)
+            while not holds(x):
+                x = math.nextafter(x, 0)
+            return x
+        ui_s = self.auth["paper_loop"]["ui_ps"] * 1e-12
+        top = edge(lambda f: f * ui_s < 0.5, 0.5 / ui_s)
+        n1 = g(self.auth)["transfer"]["ui_a_run"]
+        n2 = g(self.auth)["check_2"]["ui_a_run"]
+        n3 = g(self.auth)["check_3a"]["ui_a_run"]
+        most_tone = edge(lambda t: math.isfinite(2.0 * t * n1), 0.5 * BIG / n1)
+        most_ppm = edge(lambda p: math.isfinite(abs(p) * 1e-6 * n2), BIG / (1e-6 * n2))
+        most_ramp = edge(lambda r: math.isfinite(0.5 * (r * 1e-6 * ui_s / 1e-6) * n3 * n3), BIG / (0.5 * ui_s * n3 * n3))
+        for v in (top, most_tone, most_ppm, most_ramp):
+            self.assertTrue(math.isfinite(math.nextafter(v, INF)), v)
+        rules = (
+            ("'gate_choices.transfer.to_hz'", [lambda a: g(a)["transfer"].update(to_hz=top)],
+             [lambda a: g(a)["transfer"].update(to_hz=math.nextafter(top, INF)), lambda a: g(a)["transfer"].update(to_hz=BIG)]),
+            ("'gate_choices.transfer.tone_ui_peak'", [lambda a: g(a)["transfer"].update(tone_ui_peak=1e-290), lambda a: g(a)["transfer"].update(tone_ui_peak=most_tone)],
+             [lambda a: g(a)["transfer"].update(tone_ui_peak=math.nextafter(1e-290, 0)), lambda a: g(a)["transfer"].update(tone_ui_peak=TINY),
+              lambda a: g(a)["transfer"].update(tone_ui_peak=math.nextafter(most_tone, INF)), lambda a: g(a)["transfer"].update(tone_ui_peak=BIG)]),
+            ("'gate_choices.tolerance.search_ui_pp'", [lambda a: g(a)["tolerance"].update(search_ui_pp=[1, BIG]),
+                                                      lambda a: g(a)["tolerance"].update(search_ui_pp=[TINY, 1])],
+             [lambda a: g(a)["tolerance"].update(search_ui_pp=[2, BIG]), lambda a: g(a)["tolerance"].update(search_ui_pp=[TINY, math.nextafter(TINY, 1)])]),
+            ("'gate_choices.offsets_ppm' holds", [lambda a: g(a).update(offsets_ppm=[most_ppm, -most_ppm])],
+             [lambda a: g(a).update(offsets_ppm=[math.nextafter(most_ppm, INF)]), lambda a: g(a).update(offsets_ppm=[100, -BIG])]),
+            ("ppm per microsecond, over check 3a's runs", [lambda a: g(a).update(ramp_ppm_per_us=most_ramp), lambda a: g(a).update(ramp_ppm_per_us=1e-250)],
+             [lambda a: g(a).update(ramp_ppm_per_us=math.nextafter(most_ramp, INF)), lambda a: g(a).update(ramp_ppm_per_us=BIG)]),
+        )
+        for words, taken, refused in rules:
+            self.rule_sides(self.authority_rule, taken, refused, words)
+        # the closed form alone: a ramp it takes, and the same ramp with a loop gain that makes the closed form 0
+        self.rule_sides(self.authority_rule, [lambda a: g(a).update(ramp_ppm_per_us=1e-250)],
+                        [lambda a: g(a).update(ramp_ppm_per_us=TINY),
+                         lambda a: (g(a).update(ramp_ppm_per_us=1e-250), a["paper_loop"]["linear"].update(loop_gain_per_word=BIG))],
+                        "gives check 3a a closed-form error")
+        # check 3c's stimulus, from pass_lines.M
+        a3c = copy.deepcopy(self.auth)                 # runs of MOST_UI: past 1e6 UI a finite offset can make a phase that is not
+        g(a3c)["check_3c"]["ui_a_run"] = n3c = self.check.MOST_UI      # finite (at the file's own 600000 UI none can)
+
+        def together(change):
+            lines = copy.deepcopy(self.lines)
+            change(lines["control_step_per_word"])
+            return self.check.check_together(a3c, lines)
+        most_3c = edge(lambda p: math.isfinite(abs(p) * 1e-6 * n3c), BIG / (1e-6 * n3c))
+        self.rule_sides(together, [lambda c_: c_.update(must_lose_ppm=most_3c)],
+                        [lambda c_: c_.update(must_lose_ppm=math.nextafter(most_3c, INF)), lambda c_: c_.update(must_hold_ppm=-BIG)],
+                        "pass_lines.M.control_step_per_word.must_")
+        # a reading's point at half the bit rate
+        name = self.auth["jitter_tolerance"]["readings"][0]
+        reading = read(os.path.join(GATE, name))
+        top_khz = edge(lambda f: f * 1e3 * ui_s < 0.5, top / 1e3)
+
+        def at(f_khz):
+            def change(r):
+                r["curves"]["frug=2^-11"]["points"][0].update(f_khz=f_khz)
+            return change
+
+        def reading_rule(change):
+            r = copy.deepcopy(reading)
+            change(r)
+            return refused_by(self, self.check.check_reading, r, name, self.auth)
+        self.rule_sides(reading_rule, [at(top_khz)], [at(math.nextafter(top_khz, INF)), at(BIG)], "not under half the bit rate")
+        # whole_periods itself, past half a cycle a UI
+        self.assertEqual(self.check.whole_periods(100, 0, 0.25, 1.0), 25)
+        self.assertEqual(refused_by(self, self.check.whole_periods, 100, 0, BIG, BIG), 0)
+
+    def test_the_least_values_that_stopped_the_gate_are_each_a_fail_line_of_m_and_run_no_model(self):
+        A = "FAIL    M   the gate's file model/gate/authority.json: "
+        for change, words in (
+                (lambda a: a["gate_choices"].update(ramp_ppm_per_us=TINY), A + "'gate_choices.ramp_ppm_per_us', 4.94066e-324 ppm per microsecond, gives check 3a"),
+                (lambda a: a["gate_choices"]["transfer"].update(tone_ui_peak=TINY), A + "'gate_choices.transfer.tone_ui_peak', 4.94066e-324 UI, is outside"),
+                (lambda a: a["gate_choices"]["transfer"].update(to_hz=1e300), A + "'gate_choices.transfer.to_hz', 1e+300 Hz, is not under half the bit rate"),
+                (lambda a: a["paper_loop"].update(ui_ps=1e300), A + "'gate_choices.transfer.to_hz'")):
+            self.check = load_check()
+            self.stop_on(self.authority_with(change), words)
 
 
 if __name__ == "__main__":
