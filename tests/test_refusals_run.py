@@ -917,17 +917,21 @@ class Refusals(unittest.TestCase):
     def test_a_pycache_beside_a_source_and_one_beside_none_are_gone_after_a_gate_has_been_run(self):
         # (TR6, WOC4's finding 15: the name said "a compiled file beside its source", which the test no longer
         # planted.) What it plants: model/__pycache__ holding the compiled file of model/loop.py, which is there,
-        # and a __pycache__ under the gate whose file has no source. (OC4) tests/stray.pyc was taken out: since the
+        # and a __pycache__ whose file has no source beside it. (OC4) tests/stray.pyc was taken out: since the
         # fourth round a .pyc outside a __pycache__ is refused, beside its source or not, and the run does not
-        # pass; the next test holds that it is removed and named.
+        # pass; the next test holds that it is removed and named. (TR6) The second is no longer under the gate:
+        # since the fifth round a gate's hash covers a compiled file under it, --hash (which clears nothing) takes
+        # it in, and the run's first clearing then changes the gate, so the gate is not run.
         self.gate_copy()
         self.assertTrue(os.path.isfile(self.c.path("model/loop.py")))
         self.c.write("model/__pycache__/loop.cpython-312.pyc", "x")
-        self.c.write("model/gate/stubs/__pycache__/s.pyo", "x")
+        self.c.write("model/no_source/__pycache__/s.cpython-312.pyc", "x")
+        self.assertFalse(os.path.exists(self.c.path("model/no_source/s.py")))
         code, out = self.c.run("--no-tests")
         self.assertIn("gate M passes", out)
+        self.assertNotIn("FAIL", out)
         self.assertFalse(os.path.exists(self.c.path("model/__pycache__")), "the directory is left")
-        self.assertFalse(os.path.exists(self.c.path("model/gate/stubs/__pycache__")), "the directory is left")
+        self.assertFalse(os.path.exists(self.c.path("model/no_source/__pycache__")), "the directory is left")
 
     def test_a_compiled_file_is_cleared_before_anything_is_run_even_when_no_gate_is_run(self):
         # (OC4) was: not cleared when no gate is run. The fourth round clears before anything runs (D1c), and a
