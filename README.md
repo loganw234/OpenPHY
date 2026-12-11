@@ -65,7 +65,12 @@ Its rules, each held by a test in `tests/test_run.py`:
   first word of every registered gate's `command` and of every control's `command`, and every `kept`, must be a
   regular file under that gate's own registered `gate` directory (and so under its hash), and every other argument
   that names a file must be a file or directory inside the tree; a registry that does not meet this is refused,
-  each fault a FAIL line naming the gate and the entry, exit code 1, nothing run.
+  each fault a FAIL line naming the gate and the entry, exit code 1, nothing run. That promise is of R3's fields
+  (`gate`, `command`, a control's `command` and `kept`): a field of the wrong shape elsewhere in the registry is a
+  FAIL that names the check it broke (`registry could not be checked: ...`), not always the gate or the entry. The
+  entries of a registered gate whose directory does not exist are not looked at by R3 (the registry's check names
+  the gate as missing). A key given twice in one object, in the registry or in any JSON file the command reads, is a
+  FAIL by name.
 - **R4. An expected failure is not a pass.** The lead's tests and a gate's own tests pass only if unittest's last
   count is followed by `OK` alone or `OK (skipped=N)`, the exit code is 0 and not every test counted was skipped;
   `expected failures` or `unexpected successes` beside `OK` is a FAIL that says which, and the line for tests all
@@ -137,8 +142,10 @@ is a failure as any failure to clear is. The clearing stays: every compiled Pyth
 fetched directories is removed at each of those points; under `--jobs` each gate's thread does the same before
 each of its controls, while the others run: a file another thread or process removed first is passed over, and a
 `__pycache__` directory that a file has just been written into is emptied and tried, three times in all, then left,
-its new file removed by the next clearing. A symbolic link is named (R1) and neither followed nor removed. Any
-other error (a file or directory that cannot be removed or listed) is a FAIL line naming the path and the error,
+its new file removed by the next clearing. A name that a process makes a directory between the clearing's look
+and its remove (a `__pycache__` written again just after it was taken), or a file where a directory was, is
+removed as what it is then; one that changes kind at each of three tries is a FAIL by name. A symbolic link is
+named (R1) and neither followed nor removed. Any other error (a file or directory that cannot be removed or listed) is a FAIL line naming the path and the error,
 exit code 1. Before the lead's tests or a gate's own tests, those tests are then not run and the run goes on.
 Before a control or a gate, the walk of the gates stops there: in a serial run no control of that gate or of a
 later one is run; under `--jobs`, R5. Because the run ends with a clearing, `python -I -B gates/run` leaves no
@@ -179,8 +186,16 @@ lead's (`sim/`, `spec/`, `tests/`, `env/`) changed by one gate's parcel is named
 gate may already have imported it. What stays open: a file changed and changed back within one step (what a gate
 leaves in its process group is ended when it returns, so a change after that is by a process outside the group, or
 by the command's own); a file under a name the listing leaves out (below, "What the listing leaves out"), which is
-not listed; and under `--jobs` the step named, which is the one after which the change was seen, not always the
-one that made it. The one command's own children put the tree's top on `sys.path`: the frame's (`gates/run`, `FRAME`) and
+not listed; and under `--jobs` the step named, which is
+the one after which the change was seen, not always the one that made it. The comparison takes in neither a file's mode nor an empty directory. The tree's top `.git` is
+passed over by the listing; that it appears, goes or changes kind after the first taking is a FAIL at the next
+comparison, but a file written into a `.git` directory that was there from the start is not seen. If the first
+taking fails (a file of the tree cannot be read), that is a FAIL and no later comparison is made in that run. A
+listed file that a step makes a link, a FIFO or unreadable makes that comparison one FAIL that names it, and the
+other changes of that step are then not named one by one. With
+`--jobs` above 1 two gates' steps run at the same time, so one gate's child can change another gate's files after
+that gate's hash is taken and while it loads them; the run that counts is one with `--jobs 1`, as the lead's
+deciding run is made. The one command's own children put the tree's top on `sys.path`: the frame's (`gates/run`, `FRAME`) and
 `spec/budget.py` (its line 48), each run after the first clearing and before the lead's tests or any gate, so
 before any parcel's process can have written into the tree; a gate that puts the tree's top on its own `sys.path`
 imports what is there when it runs, which is that gate's to close.
@@ -194,7 +209,13 @@ with `-I -B`, which runs a stub's `write_profile.py` by `runpy` in its own proce
 temporary directory outside it). No two write the same file. A gate registered later is to be read for the same
 before it is run with others.
 
-What it cannot show. A run without `--controls` runs no control, and can pass. A registered gate whose parcel's
+What it cannot show. A pass shows what the command saw at its looks, and no more: a process a gate's or a
+control's child starts that leaves its process group stays alive into the next steps, and between two looks of
+the command it can change and put back anything a later step reads (the next gate's files after their hash is
+taken, a file of the lead's the next gate imports, a kept run before it is compared, `build/`), or stop the command
+with a signal and let it go on at a moment it chooses; nothing the command checks sees such a change once it is
+undone, so a pass is worth what each step is known to have left nothing alive behind it.
+A run without `--controls` runs no control, and can pass. A registered gate whose parcel's
 work is not there yet is not run: a note says so, and the run can still pass. The registry
 (`gates/parcels.json`) and `gates/run` itself are under no hash: they are the lead's, held by review and by
 version control. A gate's run on a parcel's work has no kept run to be compared with: only its verdict and exit
@@ -225,7 +246,9 @@ that holds its output, or that waits for the gate to be gone, is ended then, and
 the gate's last line is not read (a test with each kind of leftover). A gate's own tests and the lead's tests are
 not so held: they run in no process group of their own, their output is read to its end before their process is
 waited for, with no limit, so a process they leave that holds it holds the run. Of a run of tests that does not
-pass, only its last 40 lines are shown (behind `    | `); what it printed before them is not. R5's lock is held
+pass, only its last 40 lines are shown (behind `    | `); what it printed before them is not, and unittest's own
+lines for the failure may not be among them (a test's prints that reach the pipe after unittest's report fill the
+40). R5's lock is held
 by reading: no test fails with the lock taken out and the look at the stop kept (the window between the two is too
 short to be hit). A device under the tree is named by R1 in a test that fakes what `lstat` says; no test makes one
 (it needs root). The tree is listed by one walk, in the image and outside it, in a git checkout or not: `git` is
@@ -243,9 +266,17 @@ container's input, and that process closes itself to other processes before the 
 What the listing leaves out. The walk reads three shapes of rule in the top `.gitignore`, and any other (a `!`, a
 path with a `/` inside it, a plain name, a pattern with `*`, `?` or `[` elsewhere, `.` or `..`) is a FAIL by name
 and nothing of the tree is listed: `name/` and `/name/` leave out a directory of that name at the tree's top only,
-never below it; `*.ending` leaves out a file of that ending anywhere. With the `.gitignore` of today, a file can
-hide under these names and no others, each one by one:
-- `.git` at the tree's top (a directory, or a worktree's file); a `.git` anywhere below the top is refused by R1;
+never below it; `*.ending` leaves out a file whose name ends with the dot and the ending, anywhere (`catalog` is not
+left out by `*.log`). A line is read as it stands: one that is empty or begins `#` is passed over, and any other
+that is not exactly one of the three shapes, with white space before or after it (git would read `' *.py'` as a
+pattern beginning with a space, and drops a trailing space), a byte-order mark or a line separator in front, is a
+FAIL by name. A `.gitignore` that cannot be read as rules (not UTF-8, a NUL in it, not a regular file, unreadable,
+gone between the look and the open) is a FAIL that says which, wherever the tree is listed. Every listing of a run
+uses the rules as they stood at the run's first listing: a rule added or changed during the run hides nothing from
+the later checks (and `.gitignore` itself, a listed file, is named as changed). With the `.gitignore` of today, a
+file can hide under these names and no others, each one by one:
+- `.git` at the tree's top, as a directory or a regular file (a worktree's); a top `.git` of any other kind (a link,
+  a FIFO, a socket, a device) is refused by R1, and a `.git` anywhere below the top is refused by R1;
 - `__pycache__`, a directory of that name anywhere (it is left out whatever `.gitignore` says; the clearing
   removes every one outside the fetched directories before each step);
 - `.ledger/` at the top (`.ledger/` in `.gitignore`); a `.ledger` below the top is listed;
@@ -301,7 +332,11 @@ clearing and of R5 under `--jobs` do show it.
 
 It needs Python 3 (3.12 is what it has been run on) with numpy. It lists the tree by walking it with the top
 `.gitignore`'s rules, in a git checkout or not, and never runs `git`. Gates that need a simulator run
-inside the pinned tool image, through `env/run`.
+inside the pinned tool image, through `env/run`. Started without `-I`, or with a compiled-file prefix (`-X
+pycache_prefix=...`), it refuses by name, exit code 2, before it imports anything but `sys`: without `-I` its own
+directory, `PYTHONPATH` and the user's site directory are on its path, and under a prefix a compiled module written
+there would be read. Started without `-B`, or with `-X dev`, `-X importtime` or `-X frozen_modules=off`, it goes on.
+Imported as a module, or by `runpy` under another name, it runs nothing.
 
 ## The programs a command finds by name
 

@@ -41,6 +41,16 @@ It needs Python 3 with numpy. It lists the tree by walking it with the top
 .gitignore's rules, in a git checkout or not; it never runs git.
 Gates that need a simulator run inside the pinned image, through env/run.
 """
+import sys
+# OC8, C.4: before anything else is imported, the command's own start is looked at. Without -I, Python puts this
+# script's directory and PYTHONPATH on the path and reads the user's site directory, so a module written there
+# would be imported in place of the standard one; with a compiled-file prefix (-X pycache_prefix, or
+# PYTHONPYCACHEPREFIX, which -I ignores), a compiled module written under that prefix would be. Either is refused.
+if __name__ == "__main__" and (not sys.flags.isolated or sys.pycache_prefix is not None):
+    sys.stdout.write("gates/run refused: it is started with -I and without a compiled-file prefix (-X pycache_prefix); "
+                     "started %s, a module it imports could come from a place a process can write; nothing was run\n"
+                     % ("without -I" if not sys.flags.isolated else "with the prefix %r" % sys.pycache_prefix))
+    sys.exit(2)
 import errno
 import hashlib
 import io
@@ -152,11 +162,21 @@ def note(msg):
 
 
 def read_json(rel):
+    """A JSON file of the tree, or a failure by name. OC8, A.5: a key given twice in one object is a failure by
+    name (json would keep the last value, and the first would never be seen)."""
     path = os.path.join(ROOT, rel)
     if not os.path.lexists(path):
         raise Named("%s does not exist" % rel)
+
+    def once(pairs):
+        seen = {}
+        for key, value in pairs:
+            if key in seen:
+                raise Named("%s has the key '%s' twice in one object; a key is given once" % (rel, key))
+            seen[key] = value
+        return seen
     try:
-        return json.loads(read_text(path))
+        return json.loads(read_text(path), object_pairs_hook=once)
     except ValueError as exc:
         raise Named("%s is not JSON: %s" % (rel, exc))
 
@@ -182,23 +202,39 @@ def ignore_rules():
     ('name/' or '/name/') is left out at the tree's top only, so never more than the rule's own pattern says; a
     file whose name ends as a '*.ending' rule says is left out anywhere; a __pycache__ is left out anywhere (R1
     removes every one before each step). A rule of any other shape (a '!', a path, a pattern) is a failure by name,
-    never passed over: the listing is these rules and only these."""
+    never passed over: the listing is these rules and only these. OC8, A.2: a line is read as it stands, nothing
+    stripped: one that is empty, or begins '#', is passed over; any other must be exactly one of the three shapes,
+    its name every character printable and none white space, or it is a failure by name (' *.py' is no '*.py').
+    OC8, A.1: every way the reading can fail (not UTF-8, a NUL, not a regular file, unreadable, gone) is a failure
+    by name (Named) saying which."""
     dirs_any, dirs_top, suffixes = {"__pycache__"}, set(), set()
     path = os.path.join(ROOT, ".gitignore")
     if os.path.lexists(path):
-        for line in read_text(path).split("\n"):
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            directory, ending = IGNORE_DIRECTORY.match(line), IGNORE_ENDING.match(line)
-            if directory and directory.group(1) not in (".", ".."):
-                dirs_top.add(directory.group(1))
-            elif ending:
-                suffixes.add(ending.group(1))
-            else:
-                raise Named(".gitignore has the rule '%s', which is not one this command reads ('name/', '/name/' or "
-                            "'*.ending'), so the tree is not listed" % line)
+        try:
+            for line in read_text(path).split("\n"):
+                read_rule(line, dirs_top, suffixes)
+        except UnicodeDecodeError as exc:
+            raise Named(".gitignore is not UTF-8 (%s), so the tree is not listed" % exc)
     return dirs_any, dirs_top, tuple(suffixes)
+
+
+def read_rule(line, dirs_top, suffixes):
+    """One line of the top .gitignore, as it stands (ignore_rules)."""
+    if "\0" in line:
+        raise Named(".gitignore holds a NUL byte, so the tree is not listed")
+    if not line or line.startswith("#"):
+        return
+    directory, ending = IGNORE_DIRECTORY.match(line), IGNORE_ENDING.match(line)
+    name = (directory or ending).group(1) if (directory or ending) else ""
+    if not all(c.isprintable() and not c.isspace() for c in name):
+        directory = ending = None
+    if directory and directory.group(1) not in (".", ".."):
+        dirs_top.add(directory.group(1))
+    elif ending:
+        suffixes.add(ending.group(1))
+    else:
+        raise Named(".gitignore has the rule '%s', which is not one this command reads ('name/', '/name/' or "
+                    "'*.ending'), so the tree is not listed" % line)
 
 
 def in_tree(path):
@@ -276,15 +312,20 @@ def tree_files():
     """The tree's files, listed by one walk wherever the command runs (OC7, C): in the image and outside it alike,
     and whether or not the tree is a git repository. git is never asked: its listing also obeys a .gitignore below
     the top, .git/info/exclude and a user's core.excludesFile, by which a process could hide a file it adds. It is
-    called after the first clearing and leans on R1 (clear_bytecode): there is no link under the tree."""
-    return walked_files()
+    called after the first clearing and leans on R1 (clear_bytecode): there is no link under the tree. OC8, A.4:
+    in a run, every listing uses the rules of .gitignore as they stood at the run's first listing (RULES_AT_START),
+    so what a rule added during the run would hide is still listed, owned, line-checked and compared."""
+    return walked_files(RULES_AT_START[0] if RULES_AT_START else None)
 
 
-def walked_files():
-    """The tree's files by a walk that passes over the tree's own .git at its top (a directory, or a worktree's
-    file) and what ignore_rules leaves out, and nothing else: a .git below the top is listed like any directory
-    (and R1 refuses it by name)."""
-    dirs_any, dirs_top, suffixes = ignore_rules()
+RULES_AT_START = []     # in a run (main): ignore_rules() as read for the first listing
+
+
+def walked_files(rules=None):
+    """The tree's files by a walk that passes over the tree's own .git at its top (R1 holds it to a directory or a
+    regular file, a worktree's) and what ignore_rules leaves out (or rules, if given), and nothing else: a .git
+    below the top is listed like any directory (and R1 refuses it by name)."""
+    dirs_any, dirs_top, suffixes = rules if rules is not None else ignore_rules()
     found = []
     for base, dirs, files in walk(ROOT):
         at_top = os.path.normcase(base) == os.path.normcase(ROOT)
@@ -1190,6 +1231,11 @@ def clear_bytecode():
             for top in [d for d in dirs if d == ".git"]:
                 dirs.remove(top)
             names = [n for n in names if n != ".git"]          # a worktree's .git is a file: passed over all the same
+            # OC8, A.3: the top .git is passed over only as a directory or a regular file (a worktree's)
+            kind = top_git_kind()
+            if kind not in ("absent", "a directory", "a regular file"):
+                shapes.append((os.path.join(ROOT, ".git"), "the tree's top .git is %s; it is passed over only as a "
+                                                           "directory or a regular file" % kind))
         for name in dirs + names:
             full = os.path.join(base, name)
             try:
@@ -1250,24 +1296,40 @@ def remove_quietly(path, tries=3):
     gate's process may be writing into it. A file or directory gone before it is reached is not an error (another
     clearing took it). A directory that a file has just appeared in, so that it cannot be removed, is emptied and
     tried again, three times in all; if it still cannot be removed it is left, and what appeared in it is removed
-    by the next clearing (before the next control). Every other error is raised, and cleared() names it. Returns 1 if it is
-    gone."""
+    by the next clearing (before the next control). OC8, A.8: a name that another process makes a directory between
+    the look and the remove (a gate's process writing a __pycache__ again just after a clearing took it), or makes a
+    file where a directory was, is removed as what it now is; one that changes kind every time, three times over,
+    is an error. Every other error is raised, and cleared() names it. Returns 1 if it is gone."""
     try:
-        if not os.path.isdir(path) or os.path.islink(path):
-            os.remove(path)
-            return 1
         for _ in range(tries):
-            for name in os.listdir(path):
-                remove_quietly(os.path.join(path, name), tries)
+            if not os.path.isdir(path) or os.path.islink(path):
+                try:
+                    os.remove(path)
+                    return 1
+                except IsADirectoryError:          # a directory since the look: removed as one
+                    continue
             try:
-                os.rmdir(path)
-                return 1
-            except OSError as exc:
-                if exc.errno not in (errno.ENOTEMPTY, errno.EEXIST):
-                    raise
-        return 0
+                return remove_directory(path, tries)
+            except NotADirectoryError:             # a file since the look: removed as one
+                continue
+        raise OSError(errno.EISDIR, "changed between a file and a directory each of %d times it was to be removed"
+                      % tries, path)
     except FileNotFoundError:
         return 1
+
+
+def remove_directory(path, tries):
+    """remove_quietly's part for a directory: emptied and removed, three times in all (see there)."""
+    for _ in range(tries):
+        for name in os.listdir(path):
+            remove_quietly(os.path.join(path, name), tries)
+        try:
+            os.rmdir(path)
+            return 1
+        except OSError as exc:
+            if exc.errno not in (errno.ENOTEMPTY, errno.EEXIST):
+                raise
+    return 0
 
 
 ZIP_SIGNATURES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
@@ -1564,9 +1626,25 @@ def bytes_of_the_tree():
     return seen
 
 
+def top_git_kind():
+    """What the tree's top .git is: 'absent', 'a directory', 'a regular file' or another kind (kind_of)."""
+    try:
+        mode = os.lstat(os.path.join(ROOT, ".git")).st_mode
+    except FileNotFoundError:
+        return "absent"
+    except OSError as exc:
+        return "a name that cannot be looked at (%s)" % (exc.strerror or exc)
+    return "a regular file" if stat.S_ISREG(mode) else kind_of(mode)
+
+
+TOP_GIT = []        # the top .git's kind when the tree's bytes were first taken (OC8, A.3)
+
+
 def note_the_tree():
     with TREE_LOCK:
         del TREE_BYTES[:]
+        del TOP_GIT[:]
+        TOP_GIT.append(top_git_kind())
         TREE_BYTES.append(bytes_of_the_tree())
 
 
@@ -1577,6 +1655,12 @@ def tree_unchanged(after):
     with TREE_LOCK:
         if not TREE_BYTES:
             return
+        # OC8, A.3: the top .git is passed over by the listing; that it came, went or changed kind is named here
+        git_now = top_git_kind()
+        if TOP_GIT and git_now != TOP_GIT[0]:
+            fail("%s: the tree's top .git was %s and is now %s; no step of a run makes, removes or changes it, and "
+                 "what is in it is passed over" % (after, TOP_GIT[0], git_now))
+            TOP_GIT[0] = git_now
         try:
             now = bytes_of_the_tree()
         except Named as exc:
@@ -1802,7 +1886,11 @@ def main(argv):
         print("")
         print("%d FAILED" % len(FAILS))
         return 1
-    files = guard("the tree's list", tree_files)      # after the clearing, which removes files a listing before it would hold
+    rules = guard("the tree's list", ignore_rules)    # OC8, A.4: the rules every listing of this run uses
+    del RULES_AT_START[:]
+    if rules is not None:
+        RULES_AT_START.append(rules)
+    files = guard("the tree's list", tree_files) if rules is not None else None     # after the clearing
     if files is None:
         print("")
         print("%d FAILED" % len(FAILS))
