@@ -927,6 +927,8 @@ class Refusals(unittest.TestCase):
         self.c.write("model/__pycache__/loop.cpython-312.pyc", "x")
         self.c.write("model/no_source/__pycache__/s.cpython-312.pyc", "x")
         self.assertFalse(os.path.exists(self.c.path("model/no_source/s.py")))
+        self.assertTrue(os.path.isfile(self.c.path("model/__pycache__/loop.cpython-312.pyc")))
+        self.assertTrue(os.path.isfile(self.c.path("model/no_source/__pycache__/s.cpython-312.pyc")))
         code, out = self.c.run("--no-tests")
         self.assertIn("gate M passes", out)
         self.assertNotIn("FAIL", out)
