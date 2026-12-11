@@ -53,7 +53,7 @@ class Measures(unittest.TestCase):
         self.assertEqual(spice.measures_of(noisy, ["tpd"], "a run", "build/sim/x")["tpd"], 9.668e-11)
 
     def test_a_line_of_a_measurements_form_that_holds_no_number_is_no_measurement(self):
-        """SP1e (WSP2's F10): 'tpd = 1.2.3' is not a measurement: alone it leaves tpd missing (refused by name,
+        """SP1e: 'tpd = 1.2.3' is not a measurement: alone it leaves tpd missing (refused by name,
         not an IndexError); beside a real one it is not counted as a second."""
         for log in ("tpd = 1.2.3\n", "tpd = .\n", "tpd = 1..2\n"):
             try:
@@ -166,7 +166,7 @@ class Simulator(unittest.TestCase):
         self.assertIsNone(self.found("dn"))
 
     def test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name(self):
-        """SP1d (WSP1's finding 6), SP1e (WSP2's F8): each member of NAMED, SPICE_... and NGSPICE_... (each set, not
+        """SP1d (WSP1's finding 6), SP1e: each member of NAMED, SPICE_... and NGSPICE_... (each set, not
         empty) are refused; SPICE_USERINIT_DIR, which run() sets itself, and an empty value are not; nor what passes
         as it is (TMPDIR, TZ, LANG, LC_ALL, HOME), nor a name that only begins like one (SPICEX, NGSPICEX)."""
         self.assertEqual(spice.NAMED, ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES"))
@@ -498,7 +498,7 @@ class Apart(unittest.TestCase):
                  ("write", {"rawspice.raw"}), ("write r.raw v(a)", {"r.raw"}), ("wrs2p s.s2p", {"s.s2p"}), ("wrs2p", set()),
                  ("writer x", set()), ("wrdatax y", set()), ("wrs2px y", set()), ("* wrdata c", set()),
                  ("wrdata ../up", set()), ("wrdata /abs/x", set()), ("wrdata .", set()), ("write\nfoo bar", {"rawspice.raw"}),
-                 # SP1e (the planter's finding): a tab before the name and after it; a carriage return after the name and
+                 # SP1e: a tab before the name and after it; a carriage return after the name and
                  # after the word; quotes. A quoted name is taken with its quote, so the file the simulator writes
                  # (without it) is refused after the run as one this call did not write: the safe side.
                  ("wrdata\tt.txt v(a)", {"t.txt"}), ("wrdata t.txt\tv(a)", {"t.txt"}), ("wrdata x\r", {"x"}), ("wrdata x\r\nv", {"x"}),

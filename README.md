@@ -343,7 +343,7 @@ mends, each standing alone:
   `apport_python_hook` at every start, and under `-I` no entry ahead of the relative one has it. So a directory of
   that name made in the tree, holding that module, was run at the start of every `python3 -I` started at the tree's
   top, before its first line: the container's first process while it could still be traced, `gates/run`, each gate's
-  checker, and `env/inside.py check` (a verifier's run). `env/kits.json` now pins every `.pth` file of the image's
+  checker, and `env/inside.py check`. `env/kits.json` now pins every `.pth` file of the image's
   site directories by the sha256 of its bytes (`image.site.pth`), and names that one as masked (`image.site.masked`).
   `env/run` has Docker put `/dev/null` over each masked file, read-only, so every Python of the container reads it
   empty and the name is on no search path. It refuses a pin that is missing or malformed (exit code 3, nothing run).

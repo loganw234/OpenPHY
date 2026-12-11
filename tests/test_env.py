@@ -752,7 +752,7 @@ class Tied(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
     def test_a_command_that_is_there_and_cannot_be_run_gives_126_and_says_so(self):
-        """SP1e (WSP2's W3): a file that is not executable, named by its path: 126, not 127, with its name."""
+        """SP1e: a file that is not executable, named by its path: 126, not 127, with its name."""
         d = tempfile.mkdtemp(prefix="openphy-126-")
         self.addCleanup(shutil.rmtree, d, True)
         f = os.path.join(d, "not-executable")
@@ -762,7 +762,7 @@ class Tied(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
     def test_the_entrys_python_is_started_with_I_and_S_and_reads_no_site_directory(self):
-        """SP1e (WSP2's W2 and F1): the Python above the command (the command's parent) was started with -I and -S,
+        """SP1e: the Python above the command (the command's parent) was started with -I and -S,
         so it read no .pth file and imported no sitecustomize; its search path is the standard library's alone."""
         prog = ("import os, sys; a = open('/proc/%d/cmdline' % os.getppid(), 'rb').read().split(b'\\0'); "
                 "print(a[:5])")
@@ -771,7 +771,7 @@ class Tied(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
     def test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned(self):
-        """SP1e (F1): TIED's site_faults, member by member: a .pth there and not pinned; one pinned and not there; one
+        """SP1e: TIED's site_faults, member by member: a .pth there and not pinned; one pinned and not there; one
         whose bytes are not the pinned ones (the mask not taken); a pin that is not JSON; a PATH entry and a
         PYTHONPATH entry that can be written, first, in the middle and last. Each: exit code 125, the fault named,
         the command not run (it would leave a mark)."""
@@ -959,7 +959,7 @@ class PinnedPath(unittest.TestCase):
     GOODS = (["/a..b"], ["/a/.b"], ["/a/b."], ["/usr/bin", "/bin"], ["/A-Z_0+9.x"], ["/tmp"], ["/headless/.local/bin"])
 
     def test_what_is_not_a_list_of_absolute_plain_directories_is_refused(self):
-        """SP1e (WSP2's W1 and F10): a backquote, a backslash, a newline, a tab and a star each refused; a part that
+        """SP1e: a backquote, a backslash, a newline, a tab and a star each refused; a part that
         is empty (a trailing '/', '/' alone, '//'), '.' or '..'; an entry twice, next to itself or apart. Taken: a
         name with '..' or '.' inside a part, and a directory a user can write (/tmp, the home's: env/run cannot
         see the image's directories; the container's first process refuses them)."""
@@ -1309,7 +1309,7 @@ class InsidePython(unittest.TestCase):
             self.fail("probe_faults raised %r" % exc)
 
     def test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0(self):
-        """SP1e (WSP2's F7): a good line, then an exit code not 0; a good line and a second one; a good line and a
+        """SP1e: a good line, then an exit code not 0; a good line and a second one; a good line and a
         word on the error output; nothing; a line that is not the tuple. Each a fault; the good line alone none."""
         ok = repr((["/usr/lib/python3.12"], False, None, True, True)) + "\n"
         f = self.stand_in(ok)
@@ -1343,7 +1343,7 @@ class InsidePython(unittest.TestCase):
         self.assertTrue(got[1].startswith("%s -I could not say its search path (" % self.py), got)
 
     def test_a_relative_search_path_entry_is_a_fault_whatever_stands_in_the_working_directory(self):
-        """SP1e (WSP2's W6 and F1): the name is taken in whatever directory a Python starts in, so it is a fault with
+        """SP1e: the name is taken in whatever directory a Python starts in, so it is a fault with
         nothing of that name in the working directory, and with a directory, a file, a link, a dangling link and a
         zip there; and wherever it stands on the path (first, in the middle, last). Each flag of the probe's line,
         each with a case."""
@@ -1406,7 +1406,7 @@ PLANT = "import os\nopen(os.path.join(%r, '%%s.%%d' %% (__name__, os.getpid())),
 
 @unittest.skipUnless(os.environ.get("OPENPHY_IN_IMAGE") == "1" and sys.platform.startswith("linux"), "in the image only (env/run sets OPENPHY_IN_IMAGE=1)")
 class NoRelativeEntry(unittest.TestCase):
-    """SP1e (WSP2's F1): in a container env/run started, the file env/kits.json masks reads empty, and no Python of
+    """SP1e: in a container env/run started, the file env/kits.json masks reads empty, and no Python of
     the image (with -I, without it, -I -S, the inside check's two probes) has a relative entry on its search path or
     imports a module put under the relative name, in a directory of the user's own, in a directory reached through a
     link, or with a plant that takes its own directory away when it runs."""
