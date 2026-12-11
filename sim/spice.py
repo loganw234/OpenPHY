@@ -96,7 +96,11 @@ class SpiceError(Exception):
 def can_write(path):
     """True if the user this runs as can write path (which exists): the access check (groups and ACLs counted), or
     ownership (an owner can change the mode). As root everything is writable."""
-    return os.access(path, os.W_OK) or os.stat(path).st_uid == os.geteuid()
+    if os.access(path, os.W_OK):
+        return True
+    if not hasattr(os, "geteuid"):      # off POSIX there is no owner's id to compare: only the access check counts
+        return False
+    return os.stat(path).st_uid == os.geteuid()
 
 
 def writer_of(path):

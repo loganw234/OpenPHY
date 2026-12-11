@@ -418,7 +418,10 @@ it (an owner can change the mode). As root everything can be written, so as root
   `PATH`, whose first entry is `/headless/.local/bin`; the user can make it. In a trace under a near-empty
   environment (`env -i HOME=/headless bash -lc true`), with a planted program of each name there, they started
   `uname` and `id` from it by name, and both planted copies ran. They also started `locale-check`, `tr`, `cat` and
-  `/bin/python3` by absolute path or from other entries, and opened no file under the tree. That trace was not
+  `/bin/python3` by absolute path or from other entries, and opened no file under the tree. The two `python3 -c`
+  they start run in the tree's top (Docker's working directory), before the container's first process: with the
+  relative name's `.pth` not masked, both imported a module planted under that name (a run); with the mask they
+  read it empty, as every Python of the container does. That trace was not
   made under Docker's own environment, which cannot be read from inside a container (its first process is closed).
   In the command's environment the image's setup script is skipped (`FOSS_INIT_DONE=1`), and only two programs
   were started. What holds this is that the container is new at each start: `/headless/.local/bin` is not there
@@ -430,8 +433,8 @@ it (an owner can change the mode). As root everything can be written, so as root
 - A Python of another prefix than the image's `/usr/bin/python3` (another site directory, whose `.pth` files the
   container's first process does not read); none was found under `/foss/tools/*/bin`, `/foss/tools/*/*/bin` or
   `/foss/tools/*/*/*/bin`.
-- KLayout's own Python. In a run (`klayout -b -r`) its search path held the image's relative name (before the mask)
-  and two directories under the home, `/headless/.klayout/salt/KLayoutPluginUtils/python` and
+- KLayout's own Python. In a run (`klayout -b -r`) its search path held the image's relative name before the mask
+  (not with it, in two runs), and two directories under the home, `/headless/.klayout/salt/KLayoutPluginUtils/python` and
   `/headless/.klayout/salt/klayout_em_export/python`, which the user can write. The only KLayout the tree starts is
   `klayout -v` in `env/inside.py check`.
 - A container not started by `env/run` (a caller that sets `OPENPHY_IN_IMAGE=1` on a machine of its own): no mask
@@ -480,6 +483,17 @@ it (an owner can change the mode). As root everything can be written, so as root
   printed twice is refused by name; one printed by `echo` where the `.meas` printed none is taken. A run is taken
   as failed when the simulator's exit code is not 0 or its log holds `fatal`, `simulation interrupted` or
   `could not find include`; a deck can print those words, or fail without them.
+- What the checks walk, and what they leave. The first process reads the `.pth` files of `python3`'s site
+  directories. It does not read the modules those files or `sitecustomize` import: they are root's, in directories
+  it holds unwritable. It does not read a finder such a module installs either: the image's `_distutils_hack`, from
+  a pinned `.pth`, is setuptools' own. Nor does it read a `._pth` file or a `pyvenv.cfg` beside a Python. The
+  probes of `env/inside.py check` look at the settings named above, not at `PYTHONHOME`, `PYTHONSTARTUP`,
+  `PYTHONPLATLIBDIR` and the like: the image sets none, and a gate that sets them for a child has made an environment
+  of its own. The loader's check looks at variables. It does not look at a program's own library paths (`RPATH`,
+  `RUNPATH`, `$ORIGIN`), nor at `/etc/ld.so.preload` (root's). `written_by` reads the deck's own lines. It does not
+  read the lines of a file the deck includes, nor `print >`, `echo >`, `hardcopy` or `wrnoise`. A file any of these
+  writes in the new directory is refused after the run, as one the call did not write. So is a file named in quotes,
+  which is taken with its quote. A file such a line writes elsewhere is not seen.
   Files planted at every place the old way looked, before and after the
   gate's process loads `sim.spice`, and under `/tmp` and the home, did not change the figure. Not covered: a
   process of a parcel's still alive while the simulator runs (first item above); a kit whose relative names go up

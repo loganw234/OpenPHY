@@ -109,7 +109,7 @@ sys.exit(1 if code else 0)          # a remote shell that flattens the exit code
 '''
 
 FAKE_DOCKER = '''import json, os, subprocess, sys, threading
-# stands for docker. "image inspect": the image is there. "run": the command after "env-run" and the tie is run on this
+# stands for docker. "image inspect": the image is there. "run": the command after "env-run", the tie and the pin is run on this
 # machine in the mounted directory, with the variables given by -e, and is stopped when this process's own input
 # ends, which is what the watcher in the container does. What it was asked and what it saw go into notes.
 notes = %r
@@ -128,7 +128,7 @@ for i, a in enumerate(args):
     if a == "-e":
         k, v = args[i + 1].split("=", 1)
         env[k] = v
-child = subprocess.Popen(args[args.index("env-run") + 2:], cwd=mount[:mount.rindex(":")], env=env, stdin=subprocess.DEVNULL)
+child = subprocess.Popen(args[args.index("env-run") + 3:], cwd=mount[:mount.rindex(":")], env=env, stdin=subprocess.DEVNULL)
 def watch():
     try:
         while os.read(0, 65536):
@@ -1322,7 +1322,11 @@ class InsidePython(unittest.TestCase):
                 (ok, "w", 0, "%s said more than its search path (1 lines; 1 bytes on its error output)"),
                 ("", "", 0, "%s said more than its search path (0 lines; 0 bytes on its error output)"),
                 ("(1, 2)\n", "", 0, None),
-                ("not python\n", "", 0, None)):
+                ("not python\n", "", 0, None),
+                ("None\n", "", 0, None),                       # TR8 (C, 1): a literal that is not iterable
+                ("5\n", "", 0, None),
+                ("(5, False, None, True, True)\n", "", 0, None),         # a search path that is no list
+                ("([5], False, None, True, True)\n", "", 0, None)):      # an entry that is no name
             f = self.stand_in(out, err, code)
             got = self.probe(f)
             if want is None:
@@ -1478,6 +1482,128 @@ class InsideCanWrite(unittest.TestCase):
 
     def test_a_path_not_there_under_a_writable_directory_can_be_made(self):
         self.assertEqual(self.inside.writer_of(os.path.join(self.d, "a", "b")), self.d)
+
+    def test_a_link_in_a_writable_directory_to_a_system_one_is_writable_as_written(self):
+        """TR8 (C, 3): writer_of looks at the path as written as well as resolved: a link the user made, in a
+        directory the user can write, to /usr/bin can be replaced, though /usr/bin cannot be written."""
+        link = os.path.join(self.d, "bin")
+        os.symlink("/usr/bin", link)
+        self.assertEqual(self.inside.writer_of(link), self.d)
+        self.assertEqual(self.inside.writer_of(os.path.join(link, "ls")), self.d)
+
+    def test_a_directory_of_a_tools_name_is_passed_over(self):
+        """TR8 (C, 3): find_tool takes only a file: a directory named as the tool (searchable, so X_OK says yes) in
+        an earlier entry is passed over for the file in a later one."""
+        first, second = os.path.join(self.d, "first"), os.path.join(self.d, "second")
+        os.makedirs(os.path.join(first, "tool-sp1e"))
+        write(os.path.join(second, "tool-sp1e"), b"#!/bin/sh\n")
+        os.chmod(os.path.join(second, "tool-sp1e"), 0o755)
+        self.inside.writer_of = lambda p: None
+        self.assertEqual(self.inside.find_tool("tool-sp1e", first + ":" + second), (os.path.join(second, "tool-sp1e"), None))
+        self.assertEqual(self.inside.find_tool("tool-sp1e", first), (None, "is not on the path"))
+
+    def test_without_an_owners_id_only_the_access_check_counts(self):
+        """TR8 (C, 2): off POSIX there is no os.geteuid; can_write then says what the access check says, and
+        writer_of names no writer where nothing can be written (it raised AttributeError before)."""
+        for mod in (self.inside, spice_module()):
+            keep = os.geteuid
+            del os.geteuid
+            try:
+                try:
+                    got = (mod.can_write("/usr/bin"), mod.writer_of("/usr/bin"), mod.can_write(self.d))
+                except Exception as exc:          # a failure of the test, not an error
+                    got = "raised %r" % exc
+                self.assertEqual(got, (False, None, True), mod)
+            finally:
+                os.geteuid = keep
+
+
+def spice_module():
+    sys.path.insert(0, ROOT)
+    try:
+        from sim import spice
+    finally:
+        sys.path.remove(ROOT)
+    return spice
+
+
+@unittest.skipUnless(os.name == "posix" and hasattr(os, "geteuid") and os.geteuid() != 0, "needs POSIX and a user who is not root (the image)")
+class InsideMain(unittest.TestCase):
+    """TR8 (C, 3): main's faults before and beside the new ones, each a FAIL line of its own and exit code 1: no
+    python3 on the PATH; the image's version not the pinned one; a tool not found; a kit not in the image; a kit
+    with no manifest; a kit whose files differ from its manifest."""
+
+    def setUp(self):
+        self.inside = load_inside()
+        self.base = os.path.realpath(tempfile.mkdtemp(prefix="openphy-main-"))
+        self.addCleanup(shutil.rmtree, self.base, True)
+        os.makedirs(os.path.join(self.base, "ro"))
+        self.inside.ROOT = self.base
+        self.inside.python_faults = lambda environ, python, cwd: []
+        self.inside.loader_faults = lambda environ: []
+        self.inside.path_faults = lambda value: []
+        self.inside.find_tool = lambda name, value: ("/the/" + name, None)
+        self.inside.tool_lines = lambda tool: ("/the/" + tool, "a version")
+
+    def main(self, tools=(), kits=(), version="t"):
+        k = os.path.join(self.base, "kits.json")
+        write(k, json.dumps({"image": {"name": "n", "tag": "t", "digest": "d", "pdk_root": os.path.join(self.base, "pdks"), "tools": list(tools)},
+                             "kits": list(kits)}).encode("utf-8"))
+        self.inside.KITS = k
+        out, keep = io.StringIO(), sys.stdout
+        sys.stdout = out
+        try:
+            with mock.patch.dict(os.environ, {"PATH": "/usr/bin", "IIC_OSIC_TOOLS_VERSION": version, "PYTHONPATH": "/a"}, clear=True):
+                code = self.inside.main(["check"])
+        except Exception as exc:                  # a failure of the test, not an error
+            self.fail("main raised %r" % exc)
+        finally:
+            sys.stdout = keep
+        return code, out.getvalue().splitlines()
+
+    def kit(self, files=True, manifest=None):
+        kit = {"id": "k", "source_file": "SRC", "patterns": ["f.txt"], "manifest": "m/k.txt"}
+        if files:
+            write(os.path.join(self.base, "pdks", "k", "SRC"), b"src 1\n")
+            write(os.path.join(self.base, "pdks", "k", "f.txt"), b"f\n")
+        if manifest is not None:
+            write(os.path.join(self.base, "m", "k.txt"), manifest.encode("utf-8"))
+        return kit
+
+    def test_each_fault_of_main_is_a_line_of_its_own_and_fails_the_check(self):
+        good = "%s  2  f.txt\n" % hashlib.sha256(b"f\n").hexdigest()
+        code, lines = self.main(kits=[self.kit(manifest=good)])
+        self.assertEqual((code, lines[-1]), (0, "ENVIRONMENT: as pinned"), lines)
+        self.inside.find_tool = lambda name, value: (None, "is not on the path")
+        code, lines = self.main()
+        self.assertEqual(code, 1, lines)
+        self.assertIn("FAIL   python python3 is not on the path", lines)
+        self.assertEqual(lines[-1], "ENVIRONMENT: NOT AS PINNED (1)")
+        self.inside.find_tool = lambda name, value: ("/the/" + name, None)
+        shutil.rmtree(os.path.join(self.base, "pdks"), True)
+        cases = [
+            (dict(version="u"), ["FAIL   the image says its version is 'u', env/kits.json says 't'"]),
+            (dict(kits=[self.kit(files=False)]), ["FAIL   kit k is not in the image at %s" % os.path.join(self.base, "pdks", "k")]),
+        ]
+        for kw, want in cases:
+            code, lines = self.main(**kw)
+            self.assertEqual(code, 1, (kw, lines))
+            for w in want:
+                self.assertIn(w, lines, kw)
+            self.assertEqual(lines[-1], "ENVIRONMENT: NOT AS PINNED (1)", kw)
+        self.inside.tool_lines = lambda tool: (None, "is not on the path")
+        code, lines = self.main(tools=["ngspice"])
+        self.assertEqual((code, lines[-1]), (1, "ENVIRONMENT: NOT AS PINNED (1)"), lines)
+        self.assertIn("FAIL   tool ngspice is not on the path", lines)
+        self.inside.tool_lines = lambda tool: ("/the/" + tool, "a version")
+        shutil.rmtree(os.path.join(self.base, "m"), True)
+        code, lines = self.main(kits=[self.kit()])
+        self.assertEqual((code, lines[-1]), (1, "ENVIRONMENT: NOT AS PINNED (1)"), lines)
+        self.assertIn("FAIL   kit k has no manifest at m/k.txt", lines)
+        code, lines = self.main(kits=[self.kit(manifest="%s  2  g.txt\n" % hashlib.sha256(b"f\n").hexdigest())])
+        self.assertEqual((code, lines[-1]), (1, "ENVIRONMENT: NOT AS PINNED (1)"), lines)
+        self.assertIn("FAIL   kit k: in the manifest and not in the image as recorded: g.txt", lines)
+        self.assertIn("FAIL   kit k: in the image and not in the manifest as recorded: f.txt", lines)
 
 
 if __name__ == "__main__":

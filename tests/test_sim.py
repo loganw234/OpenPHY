@@ -528,6 +528,51 @@ class Apart(unittest.TestCase):
             with open(target) as f:
                 self.assertEqual(f.read(), "not a directory\n", how)
 
+    def test_a_file_put_at_the_name_after_its_removal_is_not_written_through(self):
+        """TR8 (C, 3): write_new and copy_new open their file as new (O_EXCL): a file that is at the name when the
+        open comes (here: the look that removes what is there is made to see nothing) makes it fail, and the file
+        is left as it was. Their O_NOFOLLOW beside O_EXCL holds nothing more (O_CREAT with O_EXCL never follows a
+        link) and no test holds it."""
+        for how in ("write_new", "copy_new"):
+            at = self.place.p("tree/put-" + how)
+            with open(at, "w") as f:
+                f.write("there first\n")
+            src = self.place.p("tree/src")
+            with open(src, "w") as f:
+                f.write("new text\n")
+            with mock.patch.object(spice.os.path, "lexists", return_value=False):
+                with self.assertRaises(FileExistsError, msg=how):
+                    spice.write_new(at, "new text\n") if how == "write_new" else spice.copy_new(src, at)
+            with open(at) as f:
+                self.assertEqual(f.read(), "there first\n", how)
+
+    def test_copy_new_does_not_copy_through_a_link(self):
+        """TR8 (C, 3): copy_new opens what it copies with O_NOFOLLOW: a link given as the source is refused
+        (OSError), and nothing is made at the destination."""
+        src = self.place.p("tree/link-src")
+        os.symlink(self.place.p("file"), src)
+        dst = self.place.p("tree/dst")
+        with self.assertRaises(OSError):
+            spice.copy_new(src, dst)
+        self.assertFalse(os.path.lexists(dst))
+
+    def test_the_log_is_written_as_a_new_file_never_through_a_link_put_there(self):
+        """TR8 (C, 3): run() writes log.txt into build/sim/<name>-<hash> with write_new; a link put at that name
+        after the copies (as a process still alive could) is replaced, its target left as it was."""
+        target = self.place.p("file")
+        real = spice.copy_new
+
+        def copy_then_plant(src, dst):
+            real(src, dst)
+            log = os.path.join(os.path.dirname(dst), "log.txt")
+            if not os.path.lexists(log):
+                os.symlink(target, log)
+        with mock.patch.object(spice, "copy_new", side_effect=copy_then_plant):
+            r = self.ran(Stand())
+        self.assertFalse(os.path.islink(os.path.join(r.workdir, "log.txt")))
+        with open(target) as f:
+            self.assertEqual(f.read(), "not a directory\n")
+
     def test_a_kit_whose_start_up_file_was_not_read_at_load_is_refused_and_the_file_is_not_read_now(self):
         """SP1d (WSP1's finding 3): no fallback to the file as it is at the run."""
         with open(self.place.p("init"), "w") as f:

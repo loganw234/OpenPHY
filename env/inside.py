@@ -50,7 +50,11 @@ KEEP = ("ngspice-", "creation date", "netgen 1", "klayout", "icarus verilog vers
 
 def can_write(path):
     """True if the user this runs as can write path (which exists): the access check, or ownership. See the top."""
-    return os.access(path, os.W_OK) or os.stat(path).st_uid == os.geteuid()
+    if os.access(path, os.W_OK):
+        return True
+    if not hasattr(os, "geteuid"):      # off POSIX there is no owner's id to compare: only the access check counts
+        return False
+    return os.stat(path).st_uid == os.geteuid()
 
 
 def writer_of(path):
@@ -114,7 +118,9 @@ def probe_faults(argv, environ, cwd):
     try:
         import ast
         path, user_site, prefix, no_write, safe = ast.literal_eval(out.strip())
-    except (ValueError, SyntaxError, TypeError) as exc:
+        if not isinstance(path, list) or not all(isinstance(e, str) for e in path):
+            raise ValueError("its search path is not a list of names: %r" % (path,))
+    except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError) as exc:
         return ["%s could not say its search path (%s)" % (name, exc)]
     faults = []
     if user_site:
