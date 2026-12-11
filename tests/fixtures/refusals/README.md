@@ -71,6 +71,11 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     a compiled file a test plants is gone before the run unless the test takes the hashes before it plants and no
     more (`hashes_fixed`). A `--hash` that fails is a failure of the test by name (TR7), so a test that breaks the
     registry on purpose takes the hashes first and no more.
+17. In tests/test_refusals_env.py a warning raised while env/run's code runs is printed on stderr, as Python prints
+    it, and not into the text the test reads; a test there does not see a warning (TR6: gate M's printer, left in
+    place by tests/test_gate_m.py, had written one into that text).
+18. The tests named for a by-hand removal in a `--names-for` file are those its writer read as catching it; a run
+    on them shows whether they do, not whether another test would.
 19. The fixture of tests/test_refusals_run.py runs the command with OPENPHY_IN_IMAGE and OPENPHY_ENV_HOST taken
     away and OPENPHY_NO_DOCKER=1 (`Tree.env`): the command's branches for the image and for another machine are
     reached only by a test that passes its own environment or its own stand-in for env/run.
@@ -107,8 +112,3 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     (O_NOFOLLOW, O_NONBLOCK) and its two reads through it (docker's env/kits.json, remote_side's argument file); and
     TIED's 125 and 126 and the raise of a prctl that fails; and checked_again's ok withheld beside a failure said
     at the end.
-17. In tests/test_refusals_env.py a warning raised while env/run's code runs is printed on stderr, as Python prints
-    it, and not into the text the test reads; a test there does not see a warning (TR6: gate M's printer, left in
-    place by tests/test_gate_m.py, had written one into that text).
-18. The tests named for a by-hand removal in a `--names-for` file are those its writer read as catching it; a run
-    on them shows whether they do, not whether another test would.
