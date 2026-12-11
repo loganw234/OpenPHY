@@ -194,8 +194,8 @@ table` in stub mode. T6 and T10. None of them fails the gate.
   (`Round9.test_no_import_after_the_first_process`: in stub mode, with a parcel's directory, and on the path of a limit
   reached; the one module Python would load late, the escape codec `esc` uses, is loaded at start; the test fakes every
   tool after the hook is set, so it holds the gate's own code on N, L and E with made-up tool output, and the verifier
-  WD8's run of round 8 with the real tools found the same). `sys.path` begins
-  with `rtl/gate`, then the image's own Python directories, which the parcel's processes (run as the same user, in the
+  WD8's run of round 8 with the real tools found the same). `sys.path` holds
+  the image's own Python directories only (round 10: the gate adds no place to it, next bullet), which the parcel's processes (run as the same user, in the
   gate's temporary directory or, in stub mode, at the root) could write only by opening a file: every Verilog way to a
   file needs a system task (rule 2), a quoted path (rule 3), an include or define (rule 4), an escaped or hierarchical
   name (rules 5 and 6), an attribute or a hot comment (rules 7 and 8), and N1 refuses each. Not covered: a way to a file
@@ -1252,8 +1252,8 @@ its point G added at 23:14) decided what follows. What changed:
   are counted apart; `outcomes.py` marks a test "fail" only for a failed assertion.
   The count of ids: 1421 on this tree (`outcomes.py`, in the image, 2026-12-11 07:01 UTC), and the unit suite's 290
   names the same, in the same order, in two runs. The verifier WD9 counted 1161 on its own copy, where this README and
-  `controls/break_run.txt` say 1162 for round 9's tree; its copy was not round 9's tree as committed, so the two counts
-  are of different trees, and no id of this tree's was found to move.
+  `controls/break_run.txt` say 1162 for round 9's tree (the baseline line of round 9's break run); the one id between
+  the two counts was not traced in round 10.
 - **What the gate runs as its own code** (G): measured in the image with modules planted where a parcel can write
   (a probe of the gate-writer's outside the tree, its output in the ledger's entry for GD10; GD10, 2026-12-11 06:36 UTC,
   on round 9's `check.py` beside round 10's; `Round10.test_g10_a_module_planted_by_a_parcel_is_not_loaded` holds round
