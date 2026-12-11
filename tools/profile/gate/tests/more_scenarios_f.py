@@ -338,7 +338,6 @@ def build(h, S, B, scenario, brk, patched, runr, has):
              'self.forbidden(os.path.expanduser(p)) and os.path.isabs(p)'),
             ("the working directory itself is not looked at", '        if self.forbidden(where):\n            return True\n', ''),
             ("the cwd a Popen is given is not read", '            exe, argv, cwd = args[0], args[1], args[2]', '            exe, argv, cwd = args[0], args[1], None'),
-            ("an option's value is not split off", 'PIECES = re.compile(r"[\\s\'\\";&|()`<>=:]+|\\$\\(")', 'PIECES = re.compile(r"[\\s\'\\";&|()`<>:]+|\\$\\(")'),
             ("under() takes a directory that begins with the gate's path", '    return path == root or path.startswith(root + os.sep)', '    return path.startswith(root)'),
             ("python after a quote is no Python word (WA9's break)", r"""(?:^|[\s/'\";&|(`])python""", r"""(?:^|[\s/;&|(`])python"""),
             ("os.spawn's argv is dropped (WA9's break)", '            exe, argv = args[1], args[2]', '            exe, argv = args[1], ()'),
@@ -349,3 +348,7 @@ def build(h, S, B, scenario, brk, patched, runr, has):
              '        p = os.path.normcase(os.path.realpath(path))', '        p = os.path.normcase(os.path.abspath(path))'),
     ):
         brk(label, "python_and_the_gate_by_word", old, new, "toolworker.py")
+    # GA11: since a path is also read from its first "/" on, --file=<the gate's absolute path> is seen without the split at "=", so
+    # this break is judged by the_word_and_the_pieces, whose case x=gate/libref.py (from the gate's parent) only that split finds
+    brk("an option's value is not split off", "the_word_and_the_pieces", 'PIECES = re.compile(r"[\\s\'\\";&|()`<>=:]+|\\$\\(")',
+        'PIECES = re.compile(r"[\\s\'\\";&|()`<>:]+|\\$\\(")', "toolworker.py")

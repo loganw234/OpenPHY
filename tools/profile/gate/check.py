@@ -1451,6 +1451,13 @@ def guarded(argv):
             check_independence(t)
         emit("GATE A: NOT PASSED")
         return 1
+    except (KeyboardInterrupt, GeneratorExit) as exc:
+        # an exception that is no Exception (a SIGINT's KeyboardInterrupt): after the header, the same FAIL line and verdict
+        if not STATE["header"]:
+            raise
+        say("FAIL", "run", "the gate stopped on %s" % type(exc).__name__)
+        emit("GATE A: NOT PASSED")
+        return 1
     except Exception as exc:
         say("FAIL", "run", "the gate stopped on %s: %s" % (type(exc).__name__, parcel_text(exc, 300)))
         emit("GATE A: NOT PASSED")

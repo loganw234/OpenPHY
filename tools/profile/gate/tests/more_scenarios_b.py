@@ -661,6 +661,13 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
         def ask(content, whole=True):
             with patched(subprocess, run=writing(content, whole)):
                 return tool.ask("lookup", ["p", "c", "o", "r", "t", 1.0, 1.0])
+        r = ask({"ok": True, "value": "3.5"})
+        ok = r["ok"] is True and r["value"] == 3.5 and isinstance(r["value"], float) and tool.unwatched == []
+        r = ask({"ok": True, "value": "abc"})
+        ok = ok and r["ok"] is False and r["type"] == "NoAnswer" and tool.unwatched == []      # a whole record, a value that is no number
+        # (GA11: after the two cases above, so that a guard taken out falls first on the ValueError its mark names)
+        if not ok:
+            return False
         # GA11 (WA10's R1, R4 and finding 16): a whole record that says ok with no value is no answer; ok is the JSON true or
         # it is a refusal (a value beside it is not taken); a record marked complete by 1 is not one the worker finished
         r = ask({"ok": True})
@@ -680,10 +687,6 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
         if not (r["ok"] is False and r["type"] == "NoAnswer" and len(tool.unwatched) == 1 and "not one it finished" in tool.unwatched[0]):
             return False
         tool.unwatched[:] = []
-        r = ask({"ok": True, "value": "3.5"})
-        ok = r["ok"] is True and r["value"] == 3.5 and isinstance(r["value"], float) and tool.unwatched == []
-        r = ask({"ok": True, "value": "abc"})
-        ok = ok and r["ok"] is False and r["type"] == "NoAnswer" and tool.unwatched == []      # a whole record, a value that is no number
         # GA10 (WA9's finding 2): a record that is not whole is no answer, and the call is kept as unwatched, by its cause
         for content, whole, cause in ((None, True, "wrote no record"), ("", True, "is empty"), ("not json", True, "cut short or is not JSON"),
                                       ('{"ok": true, "value": 1, "stands_on": [], "sta', True, "cut short or is not JSON"),

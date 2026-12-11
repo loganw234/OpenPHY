@@ -237,24 +237,26 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         `GATE A: NOT PASSED`, with a FAIL line of run "the gate stopped: ..." and the FAIL line of run "a worker of the tool's left
         no whole record ...: a probe call: <its cause>", and no PASS line of run. A liberty.py without the three names ends the same
         way (no worker line). A lookup whose worker does the same three things on every call ends, with --only 1d, on FAIL lines of
-        1d, the worker's FAIL line naming "a lookup call: <cause>" and NOT PASSED. A SystemExit out of the gate is this scenario's
-        false."""
+        1d, the worker's FAIL line naming "a lookup call: <cause>" and NOT PASSED. A KeyboardInterrupt raised by the environment
+        check (after the header) ends on "FAIL run the gate stopped on KeyboardInterrupt" and NOT PASSED. A SystemExit or a
+        KeyboardInterrupt out of the gate is this scenario's false."""
         scratch = tempfile.mkdtemp(prefix="gateA_stopv_")
         EXIT = "import os\nos._exit(0)\n"
         KILL = "import os, signal\nos.kill(os.getpid(), signal.SIGKILL)\n"
         CUT = "import os, sys\nopen(sys.argv[3], 'w').write('{\"ok\": true, \"sta')\nos._exit(0)\n"
         causes = (("exit", EXIT, "wrote no record"), ("kill", KILL, "wrote no record"), ("cut", CUT, "cut short or is not JSON"))
 
-        def gate(lib, only=True):
-            d = tempfile.mkdtemp(prefix="gateA_stopv_tool_")
-            write(os.path.join(d, "liberty.py"), lib)
-            argv = ["--tool", d, "--work", tempfile.mkdtemp(prefix="gateA_stopv_w_")] + (["--only", "1d"] if only else [])
+        def gate(lib, only=True, checks="1d", tool=None):
+            d = tool or tempfile.mkdtemp(prefix="gateA_stopv_tool_")
+            if tool is None:
+                write(os.path.join(d, "liberty.py"), lib)
+            argv = ["--tool", d, "--work", tempfile.mkdtemp(prefix="gateA_stopv_w_")] + (["--only", checks] if only else [])
             buf = io.StringIO()
             with patched(g, subprocess=Shim(scratch)):
                 with contextlib.redirect_stdout(buf):
                     try:
                         code = g.guarded(argv)
-                    except SystemExit:
+                    except BaseException:
                         return None, []
             return code, buf.getvalue().splitlines()
 
@@ -283,7 +285,14 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             if not (ends(code, lines, "lookup", cause) and any(l.startswith("FAIL    1d ") for l in lines)):
                 h.tell("    a_stop_ends_on_the_verdict: lookup %s %r %r" % (name, code, lines[-4:]))
                 return False
-        return True
+
+        # an exception that is no Exception after the header (a SIGINT's KeyboardInterrupt)
+        def interrupted(*a, **k):
+            raise KeyboardInterrupt()
+        with patched(g, check_env=interrupted):
+            code, lines = gate(None, checks="env", tool=os.path.join(h.STUBS, "pass_tool"))
+        return (code == 1 and bool(lines) and lines[-1] == "GATE A: NOT PASSED"
+                and any(l.startswith("FAIL    run the gate stopped on KeyboardInterrupt") for l in lines))
 
     for label, old, new in (
             ("a stop after the header ends without the verdict (WA10's finding 5)", '    except SystemExit as exc:\n        if not STATE["header"]:\n            raise',
@@ -291,6 +300,8 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             ("a stop does not print the tool's run lines", '        for t in STATE["tools"]:\n            check_independence(t)', '        for t in ():\n            check_independence(t)'),
             ("the Tool started is not kept", '        STATE["tools"].append(self)\n', '\n'),
             ("the header is never marked printed", '    STATE["header"] = True\n', '\n'),
+            ("a KeyboardInterrupt after the header ends without the verdict", '    except (KeyboardInterrupt, GeneratorExit) as exc:',
+             '    except (GeneratorExit,) as exc:'),
     ):
         brk(label, "a_stop_ends_on_the_verdict", old, new)
 

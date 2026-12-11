@@ -26,17 +26,21 @@ subprocess.Popen, os.system, os.exec, os.spawn, os.posix_spawn, os.fork, os.fork
 _posixsubprocess.fork_exec made through the module, which is how multiprocessing's spawn and forkserver start theirs):
 each is written into "started" (its command, cut, with the directory it is given when one is). Into "stands_on" as
 well, so that the gate fails by name, go: any process a lookup or a probe starts (a Liberty reader needs none); and,
-for the profile command, a process that is a Python interpreter (PYTHON_WORD below, or this interpreter's path; a
-fork, which is this interpreter again) or that is given the gate's directory to work in or names a path that, taken
-against the directory it works in, lies under the gate's directory (names_the_gate). This is a tripwire for an honest
+for the profile command, a process that is a Python interpreter (PYTHON_WORD below, or this interpreter's path, or a
+started file whose #! line is one: first_lines), a fork of this interpreter that is not the fork of os.spawn* or
+pty.spawn (those two are judged by the program they are given, read from their own frame: fork_runs; any other fork
+fails whatever it then runs, since the watch does not follow it), or a process that is given the gate's directory to
+work in or names a path that, taken against the directory it works in, lies under the gate's directory
+(names_the_gate). The whole command is judged; it is cut only where it is kept for printing. This is a tripwire for an honest
 mistake, not a wall: what a child does is not watched, a process started from C below the interpreter raises no
 event, and a tool that wants to hide can (README, "What the independence check is").
 The profile command is run here (through runpy, as __main__, with its own argv) for the same watch; its standard
 output and error are the gate's to read, as before, and its exit code is this process's.
 
-The record (the call's result file, the profile command's stands-on file) is written last, after the tool's code has ended: its threads that are not
-daemons are waited for and the exit functions it registered are run while the watch still sees them; then the record
-is written, marked "complete", and the process ends at once (os._exit), so nothing of the tool's runs after it. A
+The record (the call's result file, the profile command's stands-on file) is written last, after the tool's code has
+ended as Python 3.12 ends a program (last_of_the_tool: threading's own exit callbacks, the threads that are not daemons,
+the exit functions, while the watch still sees them); then the record is written, marked "complete", and the process
+ends at once (os._exit), so nothing of the tool's runs after it. A
 tool that ends this process before that (an exit of its own, a signal, os._exit) leaves no whole record, and the gate
 fails `run` by name on that (check.read_record).
 """

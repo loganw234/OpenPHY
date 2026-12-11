@@ -379,7 +379,9 @@ this does.
   edge; the first guess of the driver's load never under **0.1** times the cell's input capacitance (`gridpoint.first_guess`),
   found by **80** halvings between **0** and **1e4** fF;
   check 2's own cases: a near case within **0.02** of the end it passes (`NEAR_RATIO`), a far case **1.4** times the last
-  entry or more, or **0.6** times the first or less (`case_faults`).
+  entry or more, or **0.6** times the first or less (`case_faults`). (GA11, WA10's finding 14: the time a call of the tool
+  and a profile command are given, **300** s and **900** s, are no longer in the code: `authority.json` `time_limits`,
+  standing assumed, each taken from **1** to **3600** s by `check.time_limits`; scenario `time_limits_from_authority`.)
 - **The other numbers in the code that decide a verdict** (round 9; found by a search of every number written in
   `check.py`, `gridpoint.py` and `libref.py`, the Python `ast` module's constants, 411 in all, each read; those that only
   cut a text, count, index or convert units are left out). Each is a tolerance of the gate's own arithmetic on its own
@@ -479,7 +481,7 @@ cannot hear from. Gate A's two parcel files are a Liberty reader and a profile-w
 | the rule | what gate A does, and where |
 |---|---|
 | the writing command is its own process; its standard output is not parsed; only the file it is named to write is read, through `spec/profile.py` | `write_profile.py` is run by `write_profiles` (check 4a) in a process of its own, `python3 -I -B toolworker.py --profile TOOL_DIR KIT OUT STANDS_ON`, which runs it through `runpy` as `__main__` with `sys.argv` `[write_profile.py, KIT, OUT]`, working directory the gate's `tool_cwd`; the gate keeps its text only to quote the last three lines in a FAIL message (non-printable characters turned to `?`), never to find a result; the profile is read by `spec/profile.py` from the named file |
-| the parcel's Liberty reader takes nothing in from the gate's process, and gives nothing but figures | `liberty.py` is never imported by the gate. Each call (`lookup`, `pin_capacitance_ff`, and the probe that the three names exist) runs in a process of its own, `toolworker.py`, started with `-I -B` (as is every Python child the gate starts: the worker, the profile command's worker and `env/inside.py check`; scenario `every_python_child_is_isolated`), standard input, output and error discarded, working directory the gate's own `tool_cwd` under `build/`; it writes one result file (`ok`, a number, or the exception's class, whether it is `OutsideTableError`, and its message); the gate reads that file and nothing else. A call that prints is not a FAIL by itself: its output is discarded and only the result file is read, so a tool that prints on every call (`stubs/fail_speaks/`) passes 1d if its figures are right; a call that exits early or leaves no readable file is a FAIL of that check, by name. The worker also watches what the tool stands on (below) |
+| the parcel's Liberty reader takes nothing in from the gate's process, and gives nothing but figures | `liberty.py` is never imported by the gate. Each call (`lookup`, `pin_capacitance_ff`, and the probe that the three names exist) runs in a process of its own, `toolworker.py`, started with `-I -B` (as is every Python child the gate starts: the worker, the profile command's worker and `env/inside.py check`; scenario `every_python_child_is_isolated`), standard input, output and error discarded, working directory the gate's own `tool_cwd` under `build/`; it writes one result file (`ok`, a number, or the exception's class, whether it is `OutsideTableError`, and its message); the gate reads that file and nothing else. A call that prints is not a FAIL by itself: its output is discarded and only the result file is read, so a tool that prints on every call (`stubs/fail_speaks/`) passes 1d if its figures are right; a call that exits early or leaves no readable file is a FAIL of that check, by name, and of `run` (below, "What the independence check is"). The probe, which no check owns, the same (GA11, WA10's finding 5): a probe that leaves no whole record or refuses stops the gate on `FAIL run the gate stopped: ...`, then the worker's `FAIL run` line, then `GATE A: NOT PASSED`, with or without `--only` (scenario `a_stop_ends_on_the_verdict`). The worker also watches what the tool stands on (below) |
 | the gate's SPICE chain and Liberty reading take from the tool nothing but the figures in the profile | check 6 builds the deck from the gate's own corner (`authority.json`: process section, supply, temperature), the kit's own model lines, and a delay used only as a number; the profile's own corner strings are checked against the contract by 4b and never reach a deck; a profile delay that is not a finite number of ps between 0 and a million fails 6 before any deck is made. Checks 1c, 3 and 5 use the gate's own reader (`libref.py`) on the kit files |
 | no other file the tool writes is read or executed | nothing in the gate opens a file by a name the tool chose; `profiles/<kit>.json` is only compared byte for byte (4c); a file the tool writes without being asked (the stub writes `GATE_A_VERDICT.txt`) lands in `build/gate-A/tool_cwd/` and is not read; `tests/` shows the root of the tree is as it was after the stub has run |
 | a netlist from the parcel is taken as subcircuits only, with an allow-list | not applicable: the parcel provides no netlist and no deck. The one text of the parcel that reaches SPICE is nothing. |
@@ -510,7 +512,17 @@ The rule (a)(b)(c), as the gate keeps it:
 - (b) One place that prints: `emit` (every line, the verdict included) and `stop` (every message that ends the gate) go
   through `printable`, and parcel text is cut by `parcel_text` (200 characters; the tool's refusal message 300). The
   tool's exception messages, the profile's strings and the loader's errors reach lines only through `say`. A non-SystemExit
-  error ends the gate on a FAIL line and `GATE A: NOT PASSED`. Test `unprintable_is_escaped` uses a refusal message with a
+  error ends the gate on a FAIL line and `GATE A: NOT PASSED`. (GA11, WA10's finding 5) So does a `stop` after the header
+  (the probe refused or unanswered, no `liberty.py`, `close_to_others` failing in `Tool`): `FAIL run the gate stopped: ...`,
+  the run lines of the tool started (a worker that left no whole record is named there), `GATE A: NOT PASSED`; and a
+  `KeyboardInterrupt` after the header (`FAIL run the gate stopped on KeyboardInterrupt`). A stop before the header (an
+  unknown check, an option `argparse` refuses, `--help`, the process not closed in `main`, a fault in `authority.json`'s
+  `time_limits` at import) ends as before, with its message on standard error and no header and no verdict. Not mended, and
+  ending with no verdict line: a signal whose own action ends the process (SIGTERM, SIGKILL, SIGHUP from whatever started the
+  gate, the one command's time limit), a fault of the gate's own standard output (a closed pipe: the verdict line cannot be
+  printed), and a fault in the interpreter itself. Every place in `check.py` and the files it loads where the process can end
+  was listed by a script (GA11's report, its table: one `raise SystemExit`, in `stop`; four calls of `stop`; the last line's
+  `sys.exit`; none in `libref.py`, `gridpoint.py`, `sim/chain.py`, `sim/kits.py`, `sim/spice.py` or `spec/profile.py`). Test `unprintable_is_escaped` uses a refusal message with a
   line feed, a carriage return, a form feed and U+2028 followed by `PASS` and `GATE A: PASSED`; split as `splitlines` does,
   no line starts with PASS or the verdict except the gate's own last line; with `printable` taken out of `emit` it fails.
 - (c) `prctl(4, 0, 0, 0, 0)` runs in `main` before the first parcel process and returns 0 or the gate stops (`stop`); test
@@ -606,31 +618,96 @@ What it sees. In the worker, and in the profile command (run through `toolworker
   command's), the command, followed by the directory it was given when one was, cut to 120 characters, at most 8. A
   Liberty reader needs no child, so **any process started by a lookup or the probe fails `run`**; the profile command may start a process
   (a tool may run ngspice through `sim/spice.py`), but these fail `run`:
-  - a Python process: a fork of the interpreter, this interpreter's own path or its real path in the command, or `python`,
-    `python3`, `python3.12` and the like **as a word**: at the start, or after a blank, a `/`, a quote or a shell's
-    separator (`;`, `&`, `|`, `(`, a backquote, and so `&&`, `||`, `$(`), with or without a space, and ended by the end, a
-    blank, a quote or one of those separators. Not a word, so not failed (GA10, WA9's finding 7): after `=` or `-`
-    (`echo --lang=python`, `--python-version`: an option's value names a language and starts nothing), or followed by `-`,
-    `.` and a letter, or a letter (`python3-config`, `python-notes.txt`, `pythonic`), or a directory of that name
-    (`/usr/lib/python3/...`);
+  - a Python process: this interpreter's own path or its real path in the command, or `python`, `python3`, `python3.12`
+    and the like **as a word** (`PYTHON_WORD`, the whole rule, GA11): `python` and then any digits and dots; before it the
+    start of the command, a blank (`\s`: a space, a tab, a line feed, ...), `/`, `'`, `"`, `;`, `&`, `|`, `(` or a
+    backquote (so `&&`, `||` and `$(` too), with or without a space; after it the end of the command, a blank, `'`, `"`, `;`,
+    `&`, `|`, `)`, a backquote, `<` or `>` (GA11, WA10's finding 7: `python3>/dev/null -c pass`, `python3<s.py`). Each member
+    of each side has a case that it alone decides and a break that takes it out (`the_word_and_the_pieces`: the start, a
+    space, a tab, a line feed, `/` (`/opt/x/bin/python3`, not this interpreter's path), each quote and each separator before
+    the word; the end, a space, a tab, each quote, each separator, `)`, `<` and `>` after it). Not a word, so not failed
+    (GA10, WA9's finding 7): after `=` or `-` (`echo --lang=python`, `--python-version`: an option's value names a language
+    and starts nothing), or followed by `-`, `.` and a letter, or a letter (`python3-config`, `python-notes.txt`,
+    `pythonic`), or a directory of that name (`/usr/lib/python3/...`), or after `>` or `<` (`echo x>python3` writes a file
+    of that name). The whole command is judged, however long; it is cut (to 200 characters, and its directory to 100) only
+    where it is kept for printing (GA11, WA10's finding 7: before, the command was cut to 2000 characters before it was
+    judged);
+  - (GA11, WA10's finding 7) a Python process by its `#!` line: a started file whose first line (at most its first 256
+    bytes are read) is `#!` and a Python word or this interpreter's path by the rule above (`#!/usr/bin/env python3`). The
+    files read: the program the command starts (its first piece, found on `PATH` when it holds no `/`, else taken against
+    the directory the process works in) and, when that program is a shell (`sh`, `bash`, `dash`, `zsh` or `ksh`) given
+    `-c`, the first piece after the `-c`. Chosen over stating it because the honest form is common (a helper script made
+    executable and started by its path) and the reading is one small file per start;
+  - (GA11, WA10's finding 8) a fork of this interpreter (`os.fork`, `os.forkpty`) made other than by `os.spawn*` or
+    `pty.spawn`: multiprocessing's fork start method (a `Process` or a `ProcessPoolExecutor` on it) or the tool's own
+    `os.fork`. Such a fork is a copy of the tool's own Python, and the watch does not follow it to what it runs next, so it
+    fails `run` **whatever program the fork then runs, `true` included**, named "started a process by a fork of this
+    interpreter (not through os.spawn* or pty.spawn), which fails whatever the fork then runs"; a tool that wants a program
+    started should start it by `subprocess`, `os.posix_spawn` or `os.spawn*`. The fork of `os.spawn*` and of `pty.spawn`
+    is judged by the program it is given, read from the standard library's own function that made the fork (`os._spawnvef`'s
+    `file` and `args`, `pty.spawn`'s `argv`, known by their code objects): `os.spawnlp(os.P_WAIT, 'true', 'true')` and
+    `pty.spawn(['true'])` start `true`, which is printed and not failed (`forks_are_judged_by_their_program`);
   - a process given the gate's directory, or one under it, to work in; or one with a piece of its command (the command
-    split at blanks, quotes, shell separators and `=`) that, taken against the directory the process works in, lies under
-    the gate's directory, the worker's own file aside. Compared part by part after links and `..` are resolved (GA10, WA9's
+    split at blanks, `'`, `"`, `;`, `&`, `|`, `(`, `)`, a backquote, `<`, `>`, `=`, `:` and `$(`) that, taken against the
+    directory the process works in, lies under the gate's directory, the worker's own file aside. (GA11, WA10's finding 9)
+    A piece is also taken without its first two characters when it begins with a single `-` (a short option's glued value:
+    `-I<gate>`, and `-Igate` from the gate's parent), and from its first `/` on when one stands after its start (an absolute
+    path glued to text before it); a list of paths joined by `:` is split. What an honest command then fails: one that only
+    names the gate's absolute path glued after other text (a message `see/foss/designs/tools/profile/gate`, a URL
+    `http://host/foss/designs/tools/profile/gate/x`), and one with a short option whose glued value, read as a path from the
+    process's directory, lies in the gate's directory. Each member of the split has a case that only it decides (a relative
+    path from the gate's parent after the member, `x;gate/libref.py`) and a break that takes it out
+    (`the_word_and_the_pieces`), but `$(`, which `(` splits anyway. Compared part by part after links and `..` are resolved (GA10, WA9's
     findings 5 and 7): `cat libref.py` given the gate's directory, `cat ../gate/libref.py`, a relative path from the
     worker's directory, a link to the gate and `--file=<gate>/libref.py` are seen; `<the gate's parent>/gatekeeper/notes.txt`
     is not the gate's.
-- (GA10) **until the tool's code has ended**: the worker waits for every thread the tool started that is not a daemon, and
-  runs the exit functions the tool registered (`atexit.register` is the watch's while it watches), so a start from either
-  is seen; then it writes its record, marked complete, and ends at once (`os._exit`), so nothing of the tool's runs after
-  the record (an object freed at exit does not run).
+- (GA10, GA11) **until the tool's code has ended, as Python 3.12 ends a program** (`last_of_the_tool`; WA10's findings 4
+  and 13): first threading's own exit callbacks that the tool's code registered (`threading._register_atexit`, by which a
+  `concurrent.futures` thread pool stops its workers: before GA11 the worker never ran them, and a tool with a
+  module-level `ThreadPoolExecutor` held the worker until its time ran out), last first; then every thread the tool's code
+  started that is not a daemon, waited for in full, again until none is left (a thread started by a thread included); then
+  the exit functions it registered (`atexit.register` is the watch's while it watches), last first; so a start from any of
+  them is seen. Step by step, beside Python's own end, in the table below. Then it writes its record, marked complete,
+  and ends at once (`os._exit`), so nothing of the tool's runs after the record (an object freed at exit does not run).
 - (GA10, WA9's finding 2) **a worker that leaves no whole record**: a tool that ends the worker itself (`os._exit`, a
   signal, `os.exec*` in the worker's own process), cuts the record short, leaves it empty, or has it removed before the gate
   reads it, gives no answer to that call (or no profile), and the gate prints `FAIL run a worker of the tool's left no
   whole record of what the tool did, so what it stood on is not known: ...`, with the call or the kit and the cause. A
-  call or a profile command that runs out of time is named the same way. The record is not taken as nothing seen.
+  call or a profile command that runs out of time is named the same way. The record is not taken as nothing seen. (GA11,
+  WA10's finding 5) The probe's worker the same, with or without `--only`: the gate stops on `FAIL run the gate stopped:
+  ...`, prints this line with "a probe call: ..." and ends on `GATE A: NOT PASSED` (`a_stop_ends_on_the_verdict`: `os._exit`
+  at import, a SIGKILL, the record cut short, for the probe and for a lookup). (GA11, WA10's R3) A whole record whose
+  value is no number, or whose fields cannot otherwise be read, gives no answer to its call (the check fails by name),
+  but is not kept as unwatched: `run` does not name it.
+- (GA11, WA10's findings 10 and 11) **the record and the output as the worker left them**: the profile command's output
+  goes to a file of the tool's working directory (`output_<kit>.txt`), not a pipe, so `write_profiles` waits for the
+  worker's own end and not for every process that holds the output (a leftover `sleep 20` held the gate 20 s before), and
+  it reads the record at once after that end; a leftover that rewrites the record two seconds after the worker has ended
+  (WA10's case, which turned a FAIL into a PASS) is not read (`output_and_record_are_the_workers`). The output is read
+  from that file right after the record; what a leftover writes into it before that is read with the command's own (only
+  its last three lines are ever shown, escaped, in a FAIL line of 4a).
+
+**The end of the tool's code, step by step** (GA11, WA10's findings 4 and 13; Python's side measured on the image's Python
+3.12.3 with plain `python3 -I -B` on a small program for each row, GA11's run 1; the worker's side held by
+`worker_ends_as_python_does`):
+
+| Python 3.12 at its end (`Py_FinalizeEx`) | the worker (`last_of_the_tool`, then `finish`) |
+|---|---|
+| `threading._shutdown`: sets `threading._SHUTTING_DOWN`, so a `threading._register_atexit` after it raises RuntimeError | the same, while the callbacks run; the worker puts it back after (a test that runs the worker in its own process goes on) |
+| threading's exit callbacks, last registered first (a module-level `ThreadPoolExecutor`: its workers stopped, the program ends in 0.04 s) | the same, for the callbacks the tool's code registered (the worker registers none of its own) |
+| a threading callback that raises: printed on standard error, and the rest of `_shutdown` is not done (the other callbacks, the join of the threads); the threads still running are cut off at the end | the same: printed ("Exception ignored in threading._shutdown ..."), the rest not done, the threads cut off by `os._exit` |
+| every thread that is not a daemon joined, again until none is left (a thread started meanwhile included) | the same, for the threads the tool's code started |
+| the atexit functions, last registered first; one unregistered by one that ran before it is not run; one registered while they run is not run | the same |
+| an atexit function that raises, `SystemExit` included: printed ("Exception ignored in atexit callback: <function>") and the next is run; the exit code is not changed | the same |
+| a thread an atexit function starts: started, not waited for, cut off at the end (its body did not run in the measurement) | the same: not waited for, cut off by `os._exit`; what it starts before the record is written is seen, after that it is not |
+| `os.fork` or `subprocess` in an atexit function: done (3.12.3) | done, and seen like any start (the fork fails `run`, as any fork other than `os.spawn*`'s and `pty.spawn`'s) |
+| daemon threads: stopped when they next take the interpreter's lock | cut off by `os._exit` |
+| the standard streams flushed; a flush that fails is printed and makes the exit code 120 | flushed after the record is written; a flush that fails is passed over and the exit code is the command's (not as Python; stated) |
+| the modules' objects freed (their `__del__` runs) | not done: the worker ends by `os._exit`; an object freed at the end does not run (stated, `watch_sees_every_start`) |
 
 Anything noted fails `run` by name ("opened ...", "module libref", "the gate's directory is on sys.path", "started a
-process ...", "started a Python process: ...", "started a process that names the gate's directory: ..."; at most 8 names).
+process ...", "started a Python process: ...", "started a Python process by its #! line: ...", "started a process by a
+fork of this interpreter ...", "started a process that names the gate's directory: ..."; at most 8 names).
 Stubs: `stubs/fail_reads_the_gate/` (wraps `libref.py` in its own process) and `stubs/fail_reads_the_gate_by_a_child/`
 (round 9, the verifier WA8's: each lookup runs a Python child that imports `libref.py`; the worker sees no file of the
 gate's opened, since the child opens it, and before round 9 it passed `run`); scenarios `tool_does_not_stand_on_the_gate`,
@@ -643,19 +720,33 @@ unreadable record).
 What it does not see, by name:
 
 - a process started from C below the interpreter (a compiled extension calling `fork` or `exec`, `ctypes` calling
-  `system`); a copy of `_posixsubprocess.fork_exec` bound before the watch began (the `subprocess` module of Python 3.12
-  holds one of its own, `subprocess._fork_exec`, which a tool could call directly); a tool that puts back or replaces the
-  watch's wrapper or hook;
-- what a daemon thread of the tool's starts after the record is written (it is cut off by the worker's exit; before the
-  record it is seen);
+  `system`); a copy of `_posixsubprocess.fork_exec` bound before the watch began, of which the worker's own process holds
+  none (GA11, WA10's finding 6: the worker imports neither `subprocess` nor `multiprocessing` before the watch, so both bind
+  the wrapper when the tool's code imports them, and `subprocess._fork_exec` is the wrapper); the real function reached
+  through the wrapper (its closure, the watch's own attribute); a tool that puts back or replaces the watch's wrapper or
+  hook, or replaces `subprocess.Popen._execute_child`, whose own call of the wrapper is the one not written down (it raises
+  its own `subprocess.Popen` event; known by its code object, no longer by the caller's module name, so a call made from
+  code whose globals are named `subprocess` is seen);
+- what a daemon thread of the tool's, or a thread an exit function started, starts after the record is written (each is
+  cut off by the worker's exit, as Python cuts it off; before the record it is seen);
 - the gate's directory named by what a shell makes of a command (a variable such as `$G/libref.py`, a glob, a name a
   command builds), a hard link to a file of the gate's, a file opened through `os.open` with a `dir_fd`, a renamed
-  interpreter (a link to `python3` under another name, whose path is neither this interpreter's nor a Python word);
+  interpreter (a link to `python3` under another name, whose path is neither this interpreter's nor a Python word, also
+  in a `#!` line); (GA11) a relative gate path glued to anything but a single `-` and one letter (`--filegate/libref.py`,
+  `xgate/libref.py`), or joined by a character the split does not know (`,`); a script run by its `#!` line that is not
+  the command's program or the first piece after a shell's `-c` (`sh -c 'cd x && ./helper.py'`, `env helper.py`, `xargs`),
+  or that is found on a `PATH` the process is given but the worker does not have;
 - a child's own doings (the watch is in the tool's process only, not in its children), and so a child that is not Python
   and does not name the gate's directory (printed, not failed: whether it reads the gate's files is for the verifier);
 - a tool that reads the reader's text and runs it, or carries a copy of it;
+- (GA11, WA10's W16) a directory under the gate's directory put on `sys.path`: only the gate's own directory is named
+  there (a module then loaded from under it is named, as a module);
 - a tool that writes a whole record itself (`result.json` of a call or `stands_on_<kit>.json` of a profile command, marked
   complete) and then ends the worker: the worker cannot tell it from its own, and the gate takes it (`worker_record_is_whole` holds this as the stated limit);
+  (GA11, WA10's finding 10) and a record that a process the tool left behind rewrites between the worker's end and the
+  gate's reading of it: the gate reads it as soon as `subprocess.run` returns at the worker's exit, so what is left is that
+  window (the return of a wait and the opening of a file; not measured), which a process must watch for the worker's end to
+  hit;
 - reads of the gate's data (only code files are noted): `authority.json`; and (GA10, WA9's finding 10) `stubs/profiles/*.json`,
   which are complete passing profiles, `stubs/chain_delay_ps.json`, and `controls/*.txt`, the kept runs, which hold every
   hand figure and chain figure the gate compares with. A tool that copies its answers from them passes the watch; the lead's
@@ -674,7 +765,10 @@ What it cannot stop:
 - The figures a lookup returns are the tool's to give. The gate can only compare them with the hand's and its own
   reader's, at the points it asks; a tool that recognises the points (the file `authority.json` is readable) is for the
   lead's verifier.
-- The tool's timing: a call is given 300 s and a profile command 900 s; a slower tool fails by name.
+- The tool's timing: a call is given 300 s and a profile command 900 s (`authority.json` `time_limits`, the gate-writer's
+  choice, standing assumed, read by `check.time_limits`, which takes each from 1 to 3600 s; GA11, WA10's finding 14); a
+  slower tool fails by name. (GA11, WA10's finding 11) A process the profile command leaves behind does not hold the gate
+  (above): the limit is the worker's own, and "did not finish" names the worker.
 - That the profile's other strings (`source`, `written_by`, `standing` words) are honest: the gate prints none of them.
   A string of the profile that a later tool of the project puts into a deck is that tool's to check.
 
@@ -764,9 +858,11 @@ of scenarios it listed 334 lines (257 in check.py, 13 in libref.py, 31 in spicec
 round 7's tree (GA7, on 1274269; not run again in round 8) listed 39 (below). `tests/one.py NAME...` runs named scenarios and the breaks aimed at them.
 
 `tests/test_gate.py` and `tests/more_scenarios.py` / `more_scenarios_b.py` / `more_scenarios_c.py` / `more_scenarios_d.py` /
-`more_scenarios_e.py` / `more_scenarios_f.py` hold 74 scenarios and 498 deliberate breaks in all (counted in round 10
-by `tests/anchors.py`, which reads the harness's own lists, `SCENARIOS` and `BREAKS`, and finds each break's text exactly once
-in its file; round 9 had 71 and 449) (round 10 added, in `more_scenarios_f.py`: `worker_record_is_whole`,
+`more_scenarios_e.py` / `more_scenarios_f.py` / `more_scenarios_g.py` hold 80 scenarios and 568 deliberate breaks in all
+(counted in round 11 by `tests/anchors.py`, which reads the harness's own lists, `SCENARIOS` and `BREAKS`, and finds each
+break's text exactly once in its file; round 10 had 74 and 498, round 9 71 and 449) (round 11 added, in
+`more_scenarios_g.py`: `worker_ends_as_python_does`, `forks_are_judged_by_their_program`, `a_stop_ends_on_the_verdict`,
+`the_word_and_the_pieces`, `output_and_record_are_the_workers`, `time_limits_from_authority`; round 10 added, in `more_scenarios_f.py`: `worker_record_is_whole`,
 `watch_sees_every_start`, `python_and_the_gate_by_word`; round 9 added, in `more_scenarios_e.py`: `pin_place`,
 `pin_place_in_a_kit_file`, `grid_rules_at_their_edges`, `settle_cases`, `nan_at_the_call_sites`,
 `neighbour_nan_at_every_index`, `summary_line_form`, `check_2_case_edges`, `causes_are_named`, `nothing_the_parcel_writes_is_imported`; the 71 hold on the gate as it is, GA9's two runs of the baseline; round 8 added `a_figure_that_is_not_a_number_fails` and
@@ -801,8 +897,10 @@ expectation into `false`. **Some scenarios also turn an exception into `false` o
 is not a short list**: the wrappers are `judged` in `more_scenarios_d.py` and `_e.py` (every scenario of those two files), the
 `falls` set and the AssertionError branch (for an AssertionError raised outside `tests/`) in `more_scenarios.build`,
 `worker_answers`' own, `settle_cases`' odd entries, and `run` in `test_gate.py` and `runr` in `more_scenarios.py`, which any
-scenario may call and which turn the gate's exception into a `FELL` line. **The figure: 29 of the 74 scenarios have a wrapper
-of their own that turns any exception into `false`**: the eleven of `more_scenarios_d.py` (`chain_delay_is_held`,
+scenario may call and which turn the gate's exception into a `FELL` line. **The figure: 29 of the 74 scenarios of round 10
+have a wrapper of their own that turns any exception into `false`** (GA11: and of round 11's six, one,
+`a_stop_ends_on_the_verdict`, whose calls of `guarded` turn any exception out of it into `false`, since a `SystemExit` or a
+`KeyboardInterrupt` out of the gate is the fault it looks for: 30 of 80): the eleven of `more_scenarios_d.py` (`chain_delay_is_held`,
 `grid_points_are_held`, `grid_neighbour_self_check`, `grid_entries_and_tuning`, `libref_thresholds_and_grid_cell`,
 `gate_writes_no_compiled_file`, `every_python_child_is_isolated`, `a_figure_that_is_not_a_number_fails`,
 `printed_forms_are_the_masked_ones`, `chain_arcs_are_reported`, `grid_rules_from_authority`), the ten of `more_scenarios_e.py`
@@ -895,7 +993,9 @@ number anywhere else in this README is of the tree it names, or of this file's o
   with stand-ins for `sim/spice.py`, and the decks' text as text; that ngspice reads them and gives the delays is shown by
   the kept runs (`controls/`), by check 6 itself, and by the test of control (ii), which runs the simulator. The agreement
   of the SPICE figures with Liberty is the finding, not a test.
-- The 300 s and 900 s time limits are tested by a stand-in that raises the timeout, not by waiting.
+- The 300 s and 900 s time limits (GA11: `authority.json` `time_limits`) are tested by a stand-in that raises the
+  timeout, not by waiting; that `LIMITS` is read from the file and not written again in the code is held by no case (the
+  values are the same either way).
 - (GA10, section D2 of GA10's report: the rule of each scenario rounds 9 and 10 added or changed, member by member, set
   beside its cases.) **Members of a rule held by no case**, by scenario: `pin_place`: the capacitance line equal to the pin
   line or the pin line equal to the cell line (`<` against `<=`), another cell on the line just before the capacitance, a name
@@ -909,12 +1009,20 @@ number anywhere else in this README is of the tree it names, or of this file's o
   one case of each kind missing; `causes_are_named`: a targets file that is not a table, `pass_lines.A` not a table, the
   other pass lines at 10**400, main's own FAIL line for a grid rule, 1a with the typical or fast file missing;
   `nothing_the_parcel_writes_is_imported`: a tree entry already on the incoming path (`''`, `.`, the tree), the codecs looked
-  up at import, check 6's imports, a planted `re`; `python_and_the_gate_by_word`: `python` followed by the end or by `'`
-  (held only through other cases), the command split at `&`, `|`, `(`, `)`, a backquote, `<`, `>` and `$(`, `~` expanded, a
-  NUL in a piece; `worker_record_is_whole`: an unreadable, empty or listless record (held for the call by
+  up at import, check 6's imports, a planted `re`; `python_and_the_gate_by_word`: `~` expanded, a NUL in a piece (GA11:
+  each member of the word's two sides and of the split is held by `the_word_and_the_pieces`, but `$(`, which `(` splits
+  anyway); `worker_record_is_whole`: an unreadable, empty or listless record (held for the call by
   `tool_answers_are_distrusted`), a profile command that runs out of time; `watch_sees_every_start`: a `fork_exec` call made
-  by the subprocess module not written twice, the wrapper's own error branch, `os.startfile` (Windows only), a daemon thread,
-  `atexit.unregister`; `watch_sees_what_it_must`: the compiled-file suffixes other than `.py`, a path given as a number or
+  by the subprocess module not written twice (its line would be the Popen's own and is kept once anyway, so no case can see
+  it), the wrapper's own error branch, `os.startfile` (Windows only), a daemon thread (`atexit.unregister` is held since
+  GA11 by `worker_ends_as_python_does`); (GA11) `worker_ends_as_python_does`: threading callbacks there before the watch
+  (the worker has none), `threading._SHUTTING_DOWN` put back after, a join that raises; `the_word_and_the_pieces`: a line
+  feed in the split (a tab and a blank have cases; `\s` is one member of the class), the 256 bytes of a `#!` file read, the
+  shells other than `sh` (`bash`, `dash`, `zsh`, `ksh`), a `#!` file that cannot be read; `forks_are_judged_by_their_program`:
+  the eight frames looked through, `os.spawn*` with an environment (`spawnle`, `spawnve`: the same function and frame);
+  `a_stop_ends_on_the_verdict`: `close_to_others` failing in `Tool`, a `GeneratorExit`; `output_and_record_are_the_workers`:
+  the window between the worker's end and the gate's reading of its record (not measured); `time_limits_from_authority`:
+  `LIMITS` read from the file rather than written again (the same values); `watch_sees_what_it_must`: the compiled-file suffixes other than `.py`, a path given as a number or
   as bytes, a tool directory equal to the gate's, `os.system` with a non-text argument, `sys.exit()` with no code, an exit
   code outside 0 to 255; `tool_answers_are_distrusted`: a record of blanks only, a refusal with no type;
   `worker_answers`: an operation that is neither probe nor lookup; `grid_entries_and_tuning`: `first_guess`'s own rule (the
@@ -938,4 +1046,8 @@ run with the root of the tree as its working directory, no self-check in check 6
 `check.py` in memory and its scenario must then fail.
 
 `diagnose.py`, `loads.py` and `pex.py` are not part of the gate. They are kept so the figures in the finding can be read
-from a command.
+from a command. (GA11, WA10's finding 15) Each, and `gridpoint.py` when it is run alone, puts the tree's top
+last on `sys.path` (it put it first before GA11), so a module that a parcel's process planted at the
+tree's top (`json.py`, ...) is never taken for one of Python's own; what they import from the tree (`sim/`, `spec/`, the
+gate's own files) is then read from the tree as it stands, so run them only in a tree no parcel's process has written
+into, with `python3 -I -B`.
