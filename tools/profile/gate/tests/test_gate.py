@@ -77,6 +77,7 @@ def load_file(name, mutation=None):
         src = src.replace(old, new)
     mod = types.ModuleType(module_name(name))
     mod.__file__ = path
+    mod.__source__ = src        # the text as loaded, a break written in (a scenario may run it as a process of its own)
     exec(compile(src, path, "exec"), mod.__dict__)
     return mod
 
@@ -125,7 +126,8 @@ def run(mod, fn, *args):
         except TYPING:
             raise
         except Exception as exc:
-            fell = exc
+            # answering true (judge's second run): the lines the check printed before it fell, as if it had returned there
+            fell = None if answer(exc, "run (a FELL line)") else exc
     return lines_of(buf.getvalue(), fell)
 
 
@@ -250,9 +252,15 @@ def s_clamp_fails_2(g):
 
 
 def s_message_content(g):
-    """A refusal by name whose message does not say which axis, value or end fails 2."""
+    """A refusal by name whose message does not say which axis, value or end fails 2. GA10 (WA9's finding 4): the figures of a
+    message are held to 1e-4 of themselves: the value asked for or the end given 5e-4 off is missed, 5e-5 off is not."""
     bare = case_marks(run(g, g.check_2, kits_of(g), fake_tool(g, 1.0, "raise OutsideTableError('no')")))
-    return len(bare) == 24 and set(bare) == {"FAIL"}
+    ok = len(bare) == 24 and set(bare) == {"FAIL"}
+    msg = "inv_1 cell_rise: input_net_transition %r is above the last entry %r"
+    for v, e, want in ((2.0, 1.5, []), (2.0 * (1 + 5e-5), 1.5, []), (2.0, 1.5 * (1 - 5e-5), []),
+                       (2.0 * (1 + 5e-4), 1.5, ["the value asked for"]), (2.0, 1.5 * (1 - 5e-4), ["the end of the axis it passed"])):
+        ok = ok and g.refusal_misses(msg % (v, e), "inv_1", "cell_rise", "input_net_transition", 2.0, 1.5) == want
+    return ok
 
 
 def s_main_runs_2(g):
@@ -352,14 +360,24 @@ def s_quote_text(g):
 
 
 def s_worksheet_adds_up(g):
-    """A worksheet whose answer is 1 percent off its own numbers fails 1b."""
+    """A worksheet whose answer is 1 percent off its own numbers fails 1b. GA10 (WA9's finding 4): the fixed point's rising
+    slew set so that H3 is 5e-5 of it away fails 1b (the line is 2e-5), and 1e-5 away passes; the same for H4 and the falling
+    slew (the slew is moved, not H3, whose own sum re-adds to 1e-6)."""
     import copy
     a = copy.deepcopy(AUTH)
     kit = next(iter(a["kits"]))
     a["kits"][kit]["hand_lookups"][4]["expected_ps"] *= 1.01
     bad = marks(run(g, g.check_1b, kits_of(g, a)[:1], a), "1b")
     good = marks(run(g, g.check_1b, kits_of(g)[:1], AUTH), "1b")
-    return bad == ["FAIL"] and good == ["PASS"]
+    ok = bad == ["FAIL"] and good == ["PASS"]
+    for hid, key in (("H3", "rise_slew_ps"), ("H4", "fall_slew_ps")):
+        for off, want in ((5e-5, ["FAIL"]), (1e-5, ["PASS"])):
+            a = copy.deepcopy(AUTH)
+            k = a["kits"][kit]
+            r = next(x for x in k["hand_lookups"] if x["id"] == hid)
+            k["hand_fo4_slow"][key] = r["expected_ps"] / (1.0 + off)
+            ok = ok and marks(run(g, g.check_1b, kits_of(g, a)[:1], a), "1b") == want
+    return ok
 
 
 def s_tool_cannot_speak(g):
@@ -631,7 +649,7 @@ BREAKS = [
     ("the tool's calls run with the repository root as their working directory", "root_unchanged",
      ('self.dir, req, res], cwd=self.scratch,', 'self.dir, req, res], cwd=ROOT,')),
     ("the profile command runs with the repository root as its working directory", "root_unchanged",
-     ('dest, stands],\n                               cwd=tool.scratch,', 'dest, stands],\n                               cwd=ROOT,')),
+     ('dest, stands],\n                                   cwd=tool.scratch,', 'dest, stands],\n                                   cwd=ROOT,')),
     ("the tool is imported into the gate's own process again", "tool_cannot_speak",
      ('def ask(self, op, args):\n', 'def ask(self, op, args):\n        _s = importlib.util.spec_from_file_location("lut", os.path.join(self.dir, "liberty.py"))\n        _s.loader.exec_module(importlib.util.module_from_spec(_s))\n')),
     ("the SPICE deck's corner is the profile's, not the gate's", "deck_corner_is_the_gates",
@@ -664,7 +682,21 @@ BREAKS = [
      ('elif lines[n - 1].strip() != q["text"]:', 'elif False:')),
     ("1b does not re-add the arithmetic", "worksheet_adds_up",
      ('if not within(res - r["expected_ps"], 1e-6 * abs(res)):', 'if False:')),
+    # GA10: WA9's two breaks of a number's width, missed on its copy
+    ("1b's 2e-5 on the fixed point is widened to 2e-3 (WA9's break)", "worksheet_adds_up",
+     ('if not within(got - want, 2e-5 * want):', 'if not within(got - want, 2e-3 * want):')),
+    ("check 2's 1e-4 on a message's figures is widened to 1e-2 (WA9's break)", "message_content",
+     ('if not any(within(n - want, 1e-4 * abs(want)) for n in nums):', 'if not any(within(n - want, 1e-2 * abs(want)) for n in nums):')),
 ]
+
+
+def mark(exc_type, file, why):
+    """The mark of a break whose fault is the fall-over (GA10): it may be caught by an exception of this type (raised in this
+    file, when a file is given), and by no other (judge). why says why the fall-over is the fault. Defined here, before the
+    scenarios are built, since their breaks are marked as they are made."""
+    if not (isinstance(exc_type, str) and exc_type and isinstance(why, str) and why.strip()):
+        raise ValueError("a mark needs the exception's type and a reason")
+    return {"type": exc_type, "file": file, "why": why}
 
 
 if HERE not in sys.path:
@@ -683,6 +715,92 @@ SKIPPED = {"scenarios": [], "breaks": []}
 
 MOST_SAID = 20      # lines of what one run of a scenario printed that are shown
 TALLY = []          # the breaks' count line, printed again as the class's last line
+
+# Catches by an exception (GA9d). A wrapper that turns an exception into false (the `judged` of more_scenarios_d and _e, the
+# `falls` list of more_scenarios.build, worker_answers' own, settle_cases' odd entries) or into a FELL line (run, runr) calls
+# turned(); while a scenario runs, TURNED holds (by, type, where it was raised). A break caught while a wrapper turned an
+# exception that the same scenario did not also turn on the gate as it is is a catch "by an exception": it holds only while the
+# code under the break keeps raising. Every other catch is "by its own expectation". Counted and named; still a catch.
+TURNED = []
+BASE_TURNED = {}    # scenario name -> the set of TURNED entries on the gate as it is
+KIND = {}           # (break label, scenario) -> ("expectation", "") or ("exception", what was turned)
+
+
+def last_frame(exc):
+    tb, last = exc.__traceback__, None
+    while tb is not None:
+        last, tb = tb, tb.tb_next
+    return last
+
+
+def raised_path(exc):
+    """The file an exception was raised in (the last frame of its traceback)."""
+    last = last_frame(exc)
+    return last.tb_frame.f_code.co_filename if last is not None else "?"
+
+
+def where_raised(exc):
+    """'file:line' of the frame an exception was raised in."""
+    last = last_frame(exc)
+    if last is None:
+        return "?"
+    return "%s:%d" % (os.path.basename(last.tb_frame.f_code.co_filename), last.tb_lineno)
+
+
+def turned(exc, by):
+    """A wrapper turned this exception into false (or into a FELL line): note it."""
+    TURNED.append((by, type(exc).__name__, where_raised(exc)))
+
+
+# GA10: the kind made exact. A break is caught "by its own expectation" when the scenario is still false on the broken gate
+# with every wrapper answering true for each exception it turns that the scenario did not also turn on the gate as it is: a
+# wrapper around a scenario or a case answers true, and run and runr give back the lines printed before the check fell, with
+# no FELL line (as if it had returned there). Otherwise it was caught "by an exception". ANSWER is true only in that second
+# run of the scenario (judge); CURRENT names the scenario running.
+ANSWER = [False]
+CURRENT = [None]
+
+
+def answer(exc, by):
+    """What a wrapper answers for an exception it turns: false, except in judge's second run, where an exception that the
+    scenario did not also turn on the gate as it is is answered true (and a FELL line is raised on). Noted either way."""
+    turned(exc, by)
+    if not ANSWER[0]:
+        return False
+    return TURNED[-1] not in BASE_TURNED.get(CURRENT[0], set())
+
+
+def mark_allows(m, new):
+    """Whether one of the new turned entries is the exception the mark names (its type, and its file when the mark gives one)."""
+    for _by, typ, where in new:
+        if typ == m["type"] and (m["file"] is None or where.split(":")[0] == os.path.basename(m["file"])):
+            return True
+    return False
+
+
+def kind_of(label, scenario):
+    """How a caught break was caught, for its own line."""
+    kind, what = KIND.get((label, scenario), ("expectation", ""))
+    if kind == "marked":
+        return "by the exception its mark names: " + what
+    return "by an exception: " + what if kind == "exception" else "by its own expectation"
+
+
+def only_by_exception(caught):
+    """Of the breaks caught (a list of (label, scenario)), those caught only by an exception and not marked for it."""
+    return [k for k in caught if KIND.get(k, ("", ""))[0] == "exception"]
+
+
+def kinds_line(caught):
+    """The line after the count line: of the breaks caught (a list of (label, scenario)), how many by an exception, named:
+    unmarked ones (each keeps the run from being 'every break caught') and marked ones."""
+    exc = [(k, KIND[k][1]) for k in only_by_exception(caught)]
+    marked = [(k, KIND[k][1]) for k in caught if KIND.get(k, ("", ""))[0] == "marked"]
+    return ("catches by an exception: %d of %d caught only by an exception, unmarked; %d by the exception their mark names; "
+            "%d by the scenario's own expectation%s%s" % (
+                len(exc), len(caught), len(marked), len(caught) - len(exc) - len(marked),
+                "".join("; UNMARKED %s (%s): %s" % (k[0], k[1], w) for k, w in exc),
+                "".join("; marked %s (%s): %s" % (k[0], k[1], w) for k, w in marked)))
 
 
 def tell(text):
@@ -708,18 +826,20 @@ def quietly(name, fn, g):
             tell("    [scenario %s printed %d lines more]" % (name, len(said) - MOST_SAID))
 
 
-def tally(verdicts):
-    """The suite's last line for the breaks, and whether the suite passes on them: only if at least one break was judged and
-    every judged break was caught. A break whose anchor is not found exactly once is a failure, as missed, typing, raised and
-    no baseline are; a skip (no image) is counted and is not a catch."""
-    kinds = ("caught", "missed", "anchor", "typing", "raised", "no baseline", "skipped")
+def tally(verdicts, only_exc=0):
+    """The suite's last line for the breaks, and whether the suite passes on them: only if at least one break was judged,
+    every judged break was caught, and none was caught only by an exception without a mark for it (only_exc, GA10). A break
+    whose anchor is not found exactly once is a failure, as missed, typing, raised, no baseline and another exception than
+    the marked one are; a skip (no image) is counted and is not a catch."""
+    kinds = ("caught", "missed", "anchor", "typing", "raised", "no baseline", "other exception", "skipped")
     n = dict((k, sum(1 for v in verdicts if v == k)) for k in kinds)
     other = len(verdicts) - sum(n.values())
     judged = len(verdicts) - n["skipped"]
-    ok = judged > 0 and n["caught"] == judged and other == 0
-    line = ("breaks: %d judged: %d caught, %d missed, %d anchor, %d typing, %d raised, %d no baseline (%d skipped for want of the "
-            "image): %s" % (judged, n["caught"], n["missed"], n["anchor"], n["typing"], n["raised"], n["no baseline"], n["skipped"],
-                            "every break caught" if ok else "NOT EVERY BREAK CAUGHT"))
+    ok = judged > 0 and n["caught"] == judged and other == 0 and only_exc == 0
+    line = ("breaks: %d judged: %d caught, %d missed, %d anchor, %d typing, %d raised, %d no baseline, %d other exception than "
+            "the marked; %d caught only by an exception (%d skipped for want of the image): %s"
+            % (judged, n["caught"], n["missed"], n["anchor"], n["typing"], n["raised"], n["no baseline"], n["other exception"],
+               only_exc, n["skipped"], "every break caught" if ok else "NOT EVERY BREAK CAUGHT"))
     return line, ok
 
 
@@ -733,10 +853,13 @@ def take_baseline(scenarios, have_image, g):
             skipped.append(name)
             tell("SKIPPED (no image): scenario %s" % name)
             continue
+        TURNED[:] = []
+        CURRENT[0] = name
         try:
             base[name] = bool(quietly(name, fn, g))
         except Exception as exc:
             base[name] = "raised %s: %s" % (type(exc).__name__, str(exc)[:200])
+        BASE_TURNED[name] = set(TURNED)
     return base, skipped
 
 
@@ -757,12 +880,19 @@ def judge(entry, base, scenarios=None, build=None):
       'anchor'       the break's text is no longer found (or found twice) in the file: not caught
       'typing'       the broken text does not compile or names something that is not there (SyntaxError, NameError): not a sight
       'raised'       the scenario raised on the broken gate instead of returning false: not a sight
+      'other exception'  the break carries a mark (its fault is the fall-over, GA10) and was caught only by an exception
+                     other than the one its mark names: not a catch
       'skipped'      the scenario needs the image and the image is not here
+    A catch is also given its kind (KIND): by the scenario's own expectation, by the exception its mark names, or only by an
+    exception (unmarked; counted by tally, and the run is then not 'every break caught'). The kind is found by running the
+    scenario a second time on the broken gate with every wrapper answering true (see answer).
     """
     scenarios = SCENARIOS if scenarios is None else scenarios
     build = broken_gate if build is None else build
     label, scenario, mutation = entry[:3]
     target = entry[3] if len(entry) > 3 else "check.py"
+    the_mark = entry[4] if len(entry) > 4 else None
+    CURRENT[0] = scenario
     fn, _needs_image = scenarios[scenario]
     if base.get(scenario) is None:
         return "skipped", "scenario %s needs the image" % scenario
@@ -775,13 +905,40 @@ def judge(entry, base, scenarios=None, build=None):
     except Exception as exc:
         return "typing", "%s: %s" % (type(exc).__name__, str(exc)[:150])
     try:
+        TURNED[:] = []
         try:
             judged = quietly(scenario, fn, broken)
         except TYPING as exc:
             return "typing", "%s: %s" % (type(exc).__name__, str(exc)[:150])
         except Exception as exc:
             return "raised", "%s: %s" % (type(exc).__name__, str(exc)[:150])
-        return ("missed", "scenario %s still holds" % scenario) if judged else ("caught", scenario)
+        if judged:
+            return "missed", "scenario %s still holds" % scenario
+        new = [t for t in TURNED if t not in BASE_TURNED.get(scenario, set())]
+        what = ", ".join("%s at %s by %s" % (t[1], t[2], t[0]) for t in new)
+        by_expectation = True
+        if new:
+            # the second run: every wrapper answers true for a new exception; still false is the scenario's own expectation
+            TURNED[:] = []
+            ANSWER[0] = True
+            try:
+                again = quietly(scenario, fn, broken)
+            except Exception:
+                again = "raised"
+            finally:
+                ANSWER[0] = False
+            by_expectation = again is False
+        if by_expectation:
+            KIND[(label, scenario)] = ("expectation", "")
+        elif the_mark is not None and mark_allows(the_mark, new):
+            KIND[(label, scenario)] = ("marked", "%s (%s)" % (what, the_mark["why"]))
+        elif the_mark is not None:
+            KIND[(label, scenario)] = ("other", what)
+            return "other exception", "scenario %s fell over on %s, not on the %s%s its mark names" % (
+                scenario, what, the_mark["type"], "" if the_mark["file"] is None else " in " + the_mark["file"])
+        else:
+            KIND[(label, scenario)] = ("exception", what)
+        return "caught", scenario
     finally:
         restore()
         # a broken gate may let the speaking stub write its file where the gate runs; take it away
@@ -826,12 +983,14 @@ class TestGate(unittest.TestCase):
                     tell("SKIPPED (no image): break '%s' (scenario %s)" % (label, scenario))
                     continue
                 judged_n += 1
-                tell("%-11s %s  [%s]" % (verdict, label, detail if verdict != "caught" else "scenario " + detail))
+                tell("%-11s %s  [%s]" % (verdict, label, detail if verdict != "caught" else "scenario " + detail + "; " + kind_of(label, scenario)))
                 caught += verdict == "caught"
                 self.assertEqual(verdict, "caught", "the break '%s' (scenario %s) is not caught: %s: %s" % (label, scenario, verdict, detail))
         tell("breaks: %d of %d caught, each by a scenario that held on the gate as it is (baseline %d of %d; %d breaks skipped for want of the image)"
               % (caught, judged_n, sum(1 for v in base.values() if v is True), len(base), len(SKIPPED["breaks"])))
-        line, ok = tally(verdicts)
+        caught_list = [(e[0], e[1]) for e, v in zip(BREAKS, verdicts) if v == "caught"]
+        line, ok = tally(verdicts, len(only_by_exception(caught_list)))
+        tell(kinds_line(caught_list))
         tell(line)
         TALLY[:] = [line]
         self.assertTrue(ok, line)
@@ -875,6 +1034,133 @@ class TestGate(unittest.TestCase):
         for scenario, mutation, want in cases:
             verdict, detail = judge(("a break", scenario, mutation), base, scen)
             self.assertEqual(verdict, want, "%s with %r: %s" % (scenario, mutation[0][:20], detail))
+
+    def test_harness_counts_catches_by_kind(self):
+        """A break caught by the scenario's own returned false is counted 'by its own expectation'; one caught because a
+        wrapper turned an exception into false is counted 'by an exception', with the exception's type and where it was raised;
+        an exception the scenario also turns on the gate as it is is not counted against the break. The count line is unchanged."""
+        def turning(fn):
+            def wrapped(g):
+                try:
+                    return fn(g)
+                except Exception as exc:
+                    return answer(exc, "test wrapper")
+            return wrapped
+
+        def falls_on_flag(g):
+            if hasattr(g, "HARNESS_FLAG"):
+                return {}["fell over"]
+            return True
+
+        def always_turns(g):
+            try:
+                {}["as it is too"]
+            except KeyError as exc:
+                turned(exc, "test wrapper")
+            return not hasattr(g, "HARNESS_FLAG")
+        scen = {"own": (lambda g: not hasattr(g, "HARNESS_FLAG"), False), "turned": (turning(falls_on_flag), False),
+                "both": (always_turns, False)}
+        with contextlib.redirect_stdout(io.StringIO()):
+            base, _ = take_baseline(scen, True, types.SimpleNamespace())
+        self.assertEqual(base, {"own": True, "turned": True, "both": True})
+        flag = ("LINES = []\n", "LINES = []\nHARNESS_FLAG = 1\n")
+        for name in scen:
+            self.assertEqual(judge(("a break of " + name, name, flag), base, scen)[0], "caught", name)
+        self.assertEqual(KIND[("a break of own", "own")], ("expectation", ""))
+        self.assertEqual(KIND[("a break of both", "both")], ("expectation", ""))
+        kind, what = KIND[("a break of turned", "turned")]
+        self.assertEqual(kind, "exception")
+        self.assertTrue(what.startswith("KeyError at test_gate.py:") and what.endswith(" by test wrapper"), what)
+        self.assertEqual(kind_of("a break of turned", "turned"), "by an exception: " + what)
+        self.assertEqual(kind_of("a break of own", "own"), "by its own expectation")
+        caught = [("a break of " + n, n) for n in scen]
+        line = kinds_line(caught)
+        self.assertTrue(line.startswith("catches by an exception: 1 of 3 caught only by an exception, unmarked; 0 by the exception "
+                                        "their mark names; 2 by the scenario's own expectation; UNMARKED a break of turned (turned): "
+                                        "KeyError at test_gate.py:"), line)
+        self.assertEqual(only_by_exception(caught), [("a break of turned", "turned")])
+        line, ok = tally(["caught"] * 3, 1)
+        self.assertFalse(ok)
+        self.assertTrue(line.startswith("breaks: 3 judged: 3 caught, 0 missed, 0 anchor, 0 typing, 0 raised, 0 no baseline, 0 other "
+                                        "exception than the marked; 1 caught only by an exception") and line.endswith("NOT EVERY BREAK CAUGHT"), line)
+        self.assertTrue(tally(["caught"] * 3, 0)[1])
+
+    def test_harness_marks_and_the_exact_kind(self):
+        """GA10. A break marked as one whose fault is the fall-over is a catch when the exception its mark names (type, and file
+        when given) turns the scenario false, and is 'other exception', not a catch, when another does. An unmarked break caught
+        by an exception is caught only by an exception, which keeps the run from 'every break caught'; an unmarked break caught
+        by the scenario's own expectation is not. The kind is exact: a scenario that is false on the broken gate whatever the
+        wrapper answers (its own expectation fails too) is 'by its own expectation', though an exception was also turned."""
+        def turning(fn):
+            def wrapped(g):
+                try:
+                    return fn(g)
+                except Exception as exc:
+                    return answer(exc, "test wrapper")
+            return wrapped
+
+        def falls_on_flag(g):
+            if hasattr(g, "HARNESS_FLAG"):
+                return {}["fell over"]          # a KeyError raised in this file
+            return True
+
+        def falls_and_is_false(g):
+            # a wrapper of its own inside, as settle_cases has: the exception is turned, and the scenario's own case is false
+            ok = not hasattr(g, "HARNESS_FLAG")
+            try:
+                if hasattr(g, "HARNESS_FLAG"):
+                    [][1]
+            except IndexError as exc:
+                if not answer(exc, "inner wrapper"):
+                    ok = False
+            return ok
+        scen = {"own": (lambda g: not hasattr(g, "HARNESS_FLAG"), False), "turned": (turning(falls_on_flag), False),
+                "exact": (turning(falls_and_is_false), False)}
+        with contextlib.redirect_stdout(io.StringIO()):
+            base, _ = take_baseline(scen, True, types.SimpleNamespace())
+        self.assertEqual(base, {"own": True, "turned": True, "exact": True})
+        flag = ("LINES = []\n", "LINES = []\nHARNESS_FLAG = 1\n")
+        right = mark("KeyError", "test_gate.py", "the fault is that it falls over")
+        wrong_type = mark("IndexError", None, "the fault is that it falls over")
+        wrong_file = mark("KeyError", "check.py", "the fault is that it falls over")
+        self.assertRaises(ValueError, mark, "KeyError", None, " ")
+        # marked, caught by the exception its mark names
+        self.assertEqual(judge(("marked right", "turned", flag, "check.py", right), base, scen)[0], "caught")
+        self.assertEqual(KIND[("marked right", "turned")][0], "marked")
+        self.assertTrue(kind_of("marked right", "turned").startswith("by the exception its mark names: KeyError at test_gate.py:"))
+        # marked, caught by another exception (another type; the type it names, but raised in another file)
+        for m in (wrong_type, wrong_file):
+            verdict, detail = judge(("marked wrong", "turned", flag, "check.py", m), base, scen)
+            self.assertEqual(verdict, "other exception", detail)
+        # unmarked, caught by an exception
+        self.assertEqual(judge(("unmarked exc", "turned", flag), base, scen)[0], "caught")
+        self.assertEqual(KIND[("unmarked exc", "turned")][0], "exception")
+        # unmarked, caught by expectation (no exception at all; and one with an exception that is false whatever is answered)
+        self.assertEqual(judge(("unmarked own", "own", flag), base, scen)[0], "caught")
+        self.assertEqual(KIND[("unmarked own", "own")], ("expectation", ""))
+        self.assertEqual(judge(("unmarked exact", "exact", flag), base, scen)[0], "caught")
+        self.assertEqual(KIND[("unmarked exact", "exact")], ("expectation", ""))
+        self.assertFalse(ANSWER[0])
+        caught = [("marked right", "turned"), ("unmarked exc", "turned"), ("unmarked own", "own"), ("unmarked exact", "exact")]
+        self.assertEqual(only_by_exception(caught), [("unmarked exc", "turned")])
+        self.assertTrue(kinds_line(caught).startswith("catches by an exception: 1 of 4 caught only by an exception, unmarked; 1 by "
+                                                      "the exception their mark names; 2 by the scenario's own expectation"))
+        self.assertFalse(tally(["caught"] * 4, 1)[1])
+        self.assertFalse(tally(["caught", "other exception"], 0)[1])
+        self.assertTrue(tally(["caught"] * 3, 0)[1])
+
+    def test_comparisons_read_the_syntax_tree(self):
+        """GA10 (WA9's finding 11): comparisons.py takes a call of within() or apart() from the syntax tree: a call in code (also
+        one spread over two lines, and one inside another call) is counted with its line; the name in a docstring, a comment, a
+        string, a definition or an attribute (x.within(...)) is not."""
+        import comparisons
+        src = ('def within(d, line):\n    """within(d, line) is True when |d| <= line."""\n    return abs(d) <= line\n'
+               '# within(a, b) in a comment\n'
+               'x = "apart(1, 2) in a string"\n'
+               'ok = within(1.0 - 2.0,\n            3.0)\n'
+               'y = obj.within(1, 2)\n'
+               'z = f(apart(abs(4.0), 5.0))\n')
+        self.assertEqual(comparisons.calls_in(src), [(6, "within(1.0 - 2.0,\n            3.0)"), (9, "apart(abs(4.0), 5.0)")])
 
     def test_harness_counts_and_fails_on_anchor_and_missed(self):
         """The suite's last line counts each verdict, and passes only when every judged break is caught: one anchor (a break

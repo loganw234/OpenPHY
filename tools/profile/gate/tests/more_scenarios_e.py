@@ -8,8 +8,10 @@
     neighbour_nan_at_every_index      the grid self-check with a NaN at each of the eight entries in turn
     summary_line_form                 the run's summary line ends " in N s", the form gates/run masks
     check_2_case_edges                check 2's own cases at each edge of its rule (near, far, past, the other coordinate, finite)
-    causes_are_named                  odd inputs end on the gate's own FAIL line naming the cause: no pass_lines.A, 10**400 as a
-                                      line or a value, a timing file missing, a far case at inf
+    causes_are_named                  odd inputs end on the gate's own FAIL line naming the cause: no pass_lines.A (or one that is
+                                      a list or a text), 10**400 as a line; the five values of authority.json at 10**400 are
+                                      refused by grid_rules by name (main's FAIL line for them is not asked); a timing file
+                                      missing at each corner (a far case at inf is check_2_case_edges')
 
 The simulator is never run here: gridpoint.measure gets a stand-in that answers each deck from the entry it was made for.
 """
@@ -47,8 +49,8 @@ def build(h, S, B, scenario, brk, patched, runr, has):
                 return fn(g)
             except h.TYPING:
                 raise
-            except Exception:
-                return False
+            except Exception as exc:
+                return h.answer(exc, "judged (more_scenarios_e)")
         wrapped.__doc__ = fn.__doc__
         return wrapped
 
@@ -86,7 +88,11 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         """confirm_pin_place on a text shaped as the kits' files (every pin and cell line indented, as in all three): the quoted
         capacitance in place gives nothing; another pin between the pin line and the capacitance, another cell between the cell
         line and the capacitance, the lines out of order, each of the three line numbers off by one either way, a cell or pin line
-        that names another (or a longer name that begins with it) and a line that is not a capacitance are each named."""
+        that names another (or a longer name that begins with it) and a line that is not a capacitance are each named. GA10: a
+        cell line that holds the name only inside a longer one (nand2_1), another cell on the line right after the cell line,
+        another pin on the line right before the capacitance, a rise_capacitance line, and a pin line with one quote alone
+        (either side) are each named too; and the cases the list holds beyond these: the quoted pin as "A", text at column 0,
+        a cell line 0 and a capacitance line past the end."""
         def at(cl, pl, nl):
             return {"cell_line": cl, "pin_line": pl, "line": nl}
 
@@ -125,6 +131,23 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         flat = [l.lstrip() for l in TEXT]
         ok = ok and says(g.confirm_pin_place(flat, at(2, 4, 10), "A", "nand2"), "another pin starts")
         ok = ok and says(g.confirm_pin_place(flat, at(2, 14, 15), "A", "nand2"), "another cell starts")
+        # GA10 (WA9's five missed breaks): the cell named as a word, not inside a longer name; another cell on the line just
+        # after the cell line; another pin on the line just before the capacitance; a rise_capacitance line is not the
+        # capacitance; a pin line with one quote only is not the pin's
+        word = list(TEXT)
+        word[1] = "  cell (nand2_1) {"
+        ok = ok and says(g.confirm_pin_place(word, at(2, 4, 6), "A", "nand2"), "the cell line does not name nand2")
+        next_cell = ["library (t) {", "  cell (nand2) {", "  cell (inv) {", "    pin (A) {", "      capacitance : 0.003;", "    }", "  }", "}"]
+        ok = ok and says(g.confirm_pin_place(next_cell, at(2, 4, 5), "A", "nand2"), "another cell starts between the cell line and the capacitance")
+        pin_before = ["library (t) {", "  cell (nand2) {", "    pin (A) {", "    pin (B) {", "      capacitance : 0.002;", "    }", "  }", "}"]
+        ok = ok and says(g.confirm_pin_place(pin_before, at(2, 3, 5), "A", "nand2"), "another pin starts between the pin line and the capacitance")
+        rise = list(TEXT)
+        rise[5] = "      rise_capacitance : 0.002;"
+        ok = ok and says(g.confirm_pin_place(rise, at(2, 4, 6), "A", "nand2"), "line 6 is not a capacitance")
+        for one_quote in ('    pin ("A) {', '    pin (A") {'):
+            half = list(TEXT)
+            half[3] = one_quote
+            ok = ok and says(g.confirm_pin_place(half, at(2, 4, 6), "A", "nand2"), "the pin line does not name it")
         return ok
 
     for label, old, new in (
@@ -137,14 +160,26 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             ("confirm_pin_place looks for another pin only up to the line before the capacitance's", 'if [i for i in range(pl, nl - 1) if re.match(r"^\\s*pin\\s*\\(", lines[i])]:',
              'if [i for i in range(pl, nl - 3) if re.match(r"^\\s*pin\\s*\\(", lines[i])]:'),
             ("the cell, pin and capacitance lines may be in any order", 'if not (1 <= cl < pl < nl <= len(lines)):', 'if not (1 <= cl and nl <= len(lines)):'),
-            ("a capacitance line beyond the file is taken", 'if not (1 <= cl < pl < nl <= len(lines)):', 'if not (1 <= cl < pl < nl <= len(lines) + 5):'),
             ("the pin capacitance's cell line is not read", 'if not re.search(r"\\b%s\\b" % re.escape(cell), lines[cl - 1]):', 'if False:'),
-            ("the pin line is not read", 'if not re.match(r"^\\s*pin\\s*\\(\\s*\\"?%s\\"?\\s*\\)" % re.escape(pin), lines[pl - 1]):', 'if False:'),
-            ("a pin line whose name begins with the pin's is taken", 'if not re.match(r"^\\s*pin\\s*\\(\\s*\\"?%s\\"?\\s*\\)" % re.escape(pin), lines[pl - 1]):',
+            ("the pin line is not read", 'if not re.match(r"^\\s*pin\\s*\\(\\s*(?:\\"%s\\"|%s)\\s*\\)" % (re.escape(pin), re.escape(pin)), lines[pl - 1]):', 'if False:'),
+            ("a pin line whose name begins with the pin's is taken", 'if not re.match(r"^\\s*pin\\s*\\(\\s*(?:\\"%s\\"|%s)\\s*\\)" % (re.escape(pin), re.escape(pin)), lines[pl - 1]):',
              'if not re.match(r"^\\s*pin\\s*\\(\\s*\\"?%s" % re.escape(pin), lines[pl - 1]):'),
             ("the capacitance line is not read", 'if not re.match(r"^\\s*capacitance\\s*:", lines[nl - 1]):', 'if False:'),
+            # GA10: WA9's five breaks of confirm_pin_place, missed on its copy
+            ("the cell line need not name the cell as a word (WA9's break)", 'if not re.search(r"\\b%s\\b" % re.escape(cell), lines[cl - 1]):',
+             'if not re.search(r"%s" % re.escape(cell), lines[cl - 1]):'),
+            ("another cell is looked for only from the second line after the cell line (WA9's break)",
+             'if [i for i in range(cl, nl - 1) if re.match(r"^\\s*cell\\s*\\(", lines[i])]:', 'if [i for i in range(cl + 1, nl - 1) if re.match(r"^\\s*cell\\s*\\(", lines[i])]:'),
+            ("another pin is not looked for on the line just before the capacitance (WA9's break)",
+             'if [i for i in range(pl, nl - 1) if re.match(r"^\\s*pin\\s*\\(", lines[i])]:', 'if [i for i in range(pl, nl - 2) if re.match(r"^\\s*pin\\s*\\(", lines[i])]:'),
+            ("a rise_capacitance line is taken as the capacitance (WA9's break)", 'if not re.match(r"^\\s*capacitance\\s*:", lines[nl - 1]):',
+             'if not re.match(r"^\\s*\\w*capacitance\\s*:", lines[nl - 1]):'),
+            ("a pin line with one quote is taken (WA9's break)", 'if not re.match(r"^\\s*pin\\s*\\(\\s*(?:\\"%s\\"|%s)\\s*\\)" % (re.escape(pin), re.escape(pin)), lines[pl - 1]):',
+             'if not re.match(r"^\\s*pin\\s*\\(\\s*\\"?%s\\"?\\s*\\)" % re.escape(pin), lines[pl - 1]):'),
     ):
         brk(label, "pin_place", old, new)
+    brk("a capacitance line beyond the file is taken", "pin_place", 'if not (1 <= cl < pl < nl <= len(lines)):', 'if not (1 <= cl < pl < nl <= len(lines) + 5):',
+        falls=("IndexError", "check.py", "GA10, read: the break's only effect is this raise, there is no answer it could give instead: " + "a line number past the file's end is looked up in the file"))
 
     @scenario("pin_place_in_a_kit_file", True)
     @judged
@@ -179,8 +214,8 @@ def build(h, S, B, scenario, brk, patched, runr, has):
     @judged
     def s_rule_edges(g):
         """Each bound of grid_rules, the value at it taken and the next float past it refused (not 3.01 for 3.0); the kinds each
-        value must not be (a bool, -inf, an integer too large for a float, a string, a tuple for the sweep); a sweep of 20 taken
-        and of 21 refused; a sweep with a bool in it refused."""
+        value must not be, as the list has them (a bool, -inf for tune and margin, an integer too large for a float, a string, None,
+        a tuple or a text for the sweep); a sweep of 20 taken and of 21 refused; a sweep with a bool in it refused."""
         def refused(key, v):
             a = copy.deepcopy(h.AUTH)
             a["grid_points"][key]["value"] = v
@@ -217,10 +252,12 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             ("a sweep that is not a list is taken", 'if not (isinstance(sw, list) and 3 <= len(sw)', 'if not (isinstance(sw, (list, tuple)) and 3 <= len(sw)'),
             ("a sweep's multiples are not asked to be finite numbers", 'and all(finite(x) for x in sw) and sw[0] == 0', 'and sw[0] == 0'),
             ("a sweep that starts just above 0 is taken", 'and sw[0] == 0\n', 'and abs(sw[0]) < 1e-300\n'),
-            ("an integer too large for a float stops the gate (WA8's finding 9)", '    try:\n        return math.isfinite(v)\n    except OverflowError:\n        return False',
-             '    return math.isfinite(v)'),
     ):
         brk(label, "grid_rules_at_their_edges", old, new)
+    brk("an integer too large for a float stops the gate (WA8's finding 9)", "grid_rules_at_their_edges",
+        '    try:\n        return math.isfinite(v)\n    except OverflowError:\n        return False', '    return math.isfinite(v)',
+        falls=("OverflowError", "check.py", "the fault is the fall-over: 10**400 must be named as no finite number, and without the "
+               "guard math.isfinite raises on it"))
 
     # ------------------------------------------------------------------ D and E: gridpoint.measure with a stand-in simulator
     def stand_in(es, answer):
@@ -264,9 +301,12 @@ def build(h, S, B, scenario, brk, patched, runr, has):
     def s_settle(g):
         """gridpoint.measure, case by case against a stand-in: a deck whose delay alone is NaN, or whose slew alone is NaN, is never
         the one taken (the entry: no figure, not reached); an entry that every deck of the sweep leaves under its slew is reached
-        by a driver load that grows; an input exactly at the tolerance is reached and the next float above it is not; the deck
+        by a driver load that grows; an input exactly at the tolerance is reached, and with the tolerance one float lower it is not; the deck
         with no load giving no figure while every other is slower than the entry ends that entry, for that cause, named on the
-        gate's line; a table entry of 0, inf or NaN is named before any deck."""
+        gate's line; a table entry of 0, inf or NaN in its delay, slew or load, and a slew or load of -1, is named before any
+        deck (any other end of such a case fails it); a delay of -1 is taken (only its size is divided by). GA10: a NaN slew at
+        the deck with no load alone is never taken (asked first, and the scenario ends there if it fails; so do the odd
+        entries, each)."""
         G, L = gp(), lr()
         kit = [x for x in h.kits_of(g) if x.id == KIT][0]
         rules = g.grid_rules(h.AUTH)
@@ -281,6 +321,16 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             res = G.measure(KIT, {}, lib, inv, "x", run, rules=rules)
             ok = ok and len(es) == 8 and all(res[i]["reached"] for i in slow_i)
             y, z, w, x = 1, 2, 5, 6          # two entries of each arc
+            # GA10, asked first: a NaN slew at the deck with no load alone (its delay finite) is never taken, and the entry is
+            # reached by its loaded decks (a deck with that NaN taken would be the "best" of every round, and nothing settles)
+            def nan_unloaded(i, c):
+                s, d = base(i, c)
+                return (math.nan, d) if (i == z and c == 0.0) else (s, d)
+            run, _st = stand_in(es, nan_unloaded)
+            res = G.measure(KIT, {}, lib, inv, "x", run, rules=rules)
+            ok = ok and res[z]["reached"] is True and res[z]["unsettled"] is False and not res[z].get("no_figure")
+            if not ok:
+                return False
             # a NaN in the delay alone (WA8's M5), in the slew alone
             for which, at in (("delay", y), ("slew", z)):
                 def ans(i, c, which=which, at=at):
@@ -345,8 +395,14 @@ def build(h, S, B, scenario, brk, patched, runr, has):
                 except ValueError as exc:
                     ok = ok and not (field == "table_ps" and v == -1.0)
                     ok = ok and ("the table's %s is %s" % (what, word)) in str(exc) and st["decks"] == 0
-                except Exception:
-                    ok = ok and field == "table_ps" and v == -1.0
+                except Exception as exc:
+                    if field == "table_ps" and v == -1.0:
+                        # a delay of -1 is taken: the stand-in may then fail on it, which is no fault of the gate's
+                        h.answer(exc, "settle_cases (odd entries)")
+                    else:
+                        ok = False      # (GA10) an entry that must be refused by name before any deck was not
+                if not ok:
+                    return False
         # a Liberty number too large for a float reads as inf (float of text), which the line above names
         ok = ok and math.isinf(float("1" + "0" * 400))
         return ok
@@ -359,12 +415,17 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             ("the driver's load does not grow when every deck is under the entry (WA8's M6)", 'return below[-1][0] * 2.0 + 1.0', 'return below[-1][0] * 1.0', "gridpoint.py"),
             ("an input exactly at the tolerance is not reached (WA8's M7)", '* 100.0 <= tune_within:', '* 100.0 < tune_within:', "gridpoint.py"),
             ("an input a little past the tolerance is reached", '* 100.0 <= tune_within:', '* 100.0 <= tune_within * 1.000001:', "gridpoint.py"),
-            ("no figure at no load ends on a list index (WA8's finding 8)", 'if not below and t[0][0] != 0.0:', 'if False:', "gridpoint.py"),
             ("a table entry of 0, inf or NaN is not named", 'if not (isinstance(v, float) and math.isfinite(v) and ok(v)):', 'if False:', "gridpoint.py"),
             ("a delay of 0 is taken", '("table_ps", "delay", lambda v: v != 0)', '("table_ps", "delay", lambda v: True)', "gridpoint.py"),
+            ("a negative slew or load entry is taken (WA9's break)", '("slew_ps", "slew entry", lambda v: v > 0), ("load_ff", "load entry", lambda v: v > 0)',
+             '("slew_ps", "slew entry", lambda v: v != 0), ("load_ff", "load entry", lambda v: v != 0)', "gridpoint.py"),
+            ("a negative delay entry is refused (WA9's break)", '("table_ps", "delay", lambda v: v != 0)', '("table_ps", "delay", lambda v: v > 0)', "gridpoint.py"),
             ("the gate's line does not name the missing no-load figure", 'if e.get("no_load_missing")', 'if False', "check.py"),
     ):
         brk(label, "settle_cases", old, new, target)
+    brk("no figure at no load ends on a list index (WA8's finding 8)", "settle_cases", 'if not below and t[0][0] != 0.0:', 'if False:', "gridpoint.py",
+        falls=("IndexError", "gridpoint.py", "the fault is the fall-over (WA8's finding 8): with no deck below the entry and the "
+               "no-load deck giving no figure, the bracket looks for an entry below that is not there"))
 
     # ------------------------------------------------------------------ D: the call sites of 1d and check 5 with a NaN
     class Prof(object):
@@ -479,10 +540,12 @@ def build(h, S, B, scenario, brk, patched, runr, has):
     @scenario("check_2_case_edges")
     @judged
     def s_case_edges(g):
-        """case_faults at each edge of its rule, one case moved at a time: far at exactly 1.4 times the last entry taken and at the
-        float below refused (WA8's M13), at exactly 0.6 times the first taken and the float above refused; near at the largest
-        ratio within 0.02 taken and the next refused; a point at the end itself refused (not beyond), the float past it taken; the
-        other coordinate at its axis's end taken and the float past refused; a point at inf, -inf or NaN refused by name."""
+        """case_faults at each edge of its rule, one case moved at a time, every case on the slew axis (the load axis is asked at
+        no edge: stated in the README): far at exactly 1.4 times the last entry taken and at the float below refused (WA8's M13),
+        at exactly 0.6 times the first taken and the float above refused; near at the largest ratio within 0.02 taken and the next
+        refused; a point at the end itself refused (not beyond), and a point a part in 1e12 past it taken; the other coordinate (the
+        load of a slew-axis case) at its axis's end taken and the float past refused; a point at inf, -inf, NaN or 10**400 refused
+        by name."""
         k0 = [x for x in h.kits_of(g) if x.id == KIT][0]
         a1, a2, _rows = g.worksheet_numbers(k0.hand("H1"))
         ends = {"input_net_transition": (a1[0] * 1000.0, a1[-1] * 1000.0), "total_output_net_capacitance": (a2[0] * 1000.0, a2[-1] * 1000.0)}
@@ -571,7 +634,9 @@ def build(h, S, B, scenario, brk, patched, runr, has):
     def s_causes(g):
         """Each ends on a FAIL line of the gate's that names the cause, and NOT PASSED, never on "the gate stopped on" an exception:
         a targets file with no pass_lines.A; a pass line of 10**400 (an integer JSON holds and a float cannot); each of the five
-        values of authority.json at 10**400 (refused by its name); a slow timing file that is not in the image, through main."""
+        values of authority.json at 10**400 (refused by grid_rules by its name; main's own FAIL line for it is not asked); a slow timing file that is not in the image, through main.
+        GA10: pass_lines that is a list or a text (named as no pass_lines.A); the typical file missing, and the fast file
+        missing, each alone through main (the one FAIL line names that corner)."""
         real_read = g.read_json
 
         def with_read(mutate):
@@ -595,6 +660,15 @@ def build(h, S, B, scenario, brk, patched, runr, has):
                 d["pass_lines"].pop("A")
         code, fails, _l = main_lines(drop_a)
         ok = code == 1 and len(fails) == 1 and "has no pass_lines.A" in fails[0]
+        # GA10 (WA9's finding 4): pass_lines that is not a table (a list, a text) is named the same way, not fallen over on
+        for odd in (["A"], "A"):
+            def odd_lines(path, d, odd=odd):
+                if path.endswith("targets.json"):
+                    d["pass_lines"] = odd
+            code, fails, _l = main_lines(odd_lines)
+            ok = ok and code == 1 and len(fails) == 1 and "has no pass_lines.A" in fails[0]
+            if not ok:
+                return False
 
         def big_line(path, d):
             if path.endswith("targets.json"):
@@ -617,6 +691,17 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         code, fails, _l = main_lines(no_slow)
         ok = ok and code == 1 and any("a timing file the gate reads is not in the image: %s slow" % KIT in x for x in fails)
         ok = ok and not any("stopped on" in x for x in fails)
+        # GA10 (WA9's finding 4): the typical and the fast file missing are named the same way, each alone
+        for corner in ("typical", "fast"):
+            other_file = h.AUTH["kits"][KIT]["corners"][corner]["file"]
+
+            def no_file(path, d, corner=corner, other_file=other_file):
+                if path.endswith("authority.json"):
+                    d["kits"][KIT]["corners"][corner]["file"] = other_file.replace(".lib", ".absent.lib")
+            code, fails, _l = main_lines(no_file)
+            ok = ok and code == 1 and len(fails) == 1 and ("a timing file the gate reads is not in the image: %s %s" % (KIT, corner)) in fails[0]
+            if not ok:
+                return False
         # check 1a on its own, the slow file missing: named, and 1a does not fall over on it
         a = copy.deepcopy(h.AUTH)
         a["kits"][KIT]["corners"]["slow"]["file"] = slow_file.replace(".lib", ".absent.lib")
@@ -632,6 +717,10 @@ def build(h, S, B, scenario, brk, patched, runr, has):
              '    def number(v):\n        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0'),
             ("a missing timing file is not looked for before the checks", '    if absent:\n        for a in absent:', '    if False:\n        for a in absent:'),
             ("1a falls over on a missing slow file", '        if not os.path.isfile(k.path("slow")):\n            # the worksheet', '        if False:\n            # the worksheet'),
+            ("a missing timing file is looked for at the slow corner only (WA9's break)",
+             'absent = ["%s %s: %s" % (k.id, c, k.path(c)) for k in kits for c in CORNERS if not', 'absent = ["%s %s: %s" % (k.id, c, k.path(c)) for k in kits for c in ("slow",) if not'),
+            ("pass_lines that is not a table stops the gate (WA9's break)",
+             'if isinstance(targets, dict) and isinstance(targets.get("pass_lines"), dict) else None', 'if isinstance(targets, dict) else None'),
     ):
         brk(label, "causes_are_named", old, new)
 

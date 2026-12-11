@@ -60,6 +60,9 @@ import libref   # noqa: E402  (the gate's own reader and its text edits)
 ORDER = ["env", "1a", "1b", "1c", "1d", "2", "3a", "3b", "4a", "4b", "4c", "5", "6", "7"]
 CALLS_AT = ("H1", "H7")           # the points the two controls read: off the grid and on it, in the reference inverter's cell_rise
 LINES = []
+# GA11 (WA10's finding 5): whether the header has been printed (a stop after it ends on a FAIL line and the verdict, in
+# guarded), and the Tool main started (its run lines are printed then)
+STATE = {"header": False, "tools": []}
 
 
 def printable(text):
@@ -77,6 +80,21 @@ def emit(text):
     """The one place the gate prints: every line, the verdict included, goes through the escape and a bound."""
     print(printable(text)[:2000])
     sys.stdout.flush()
+
+
+def time_limits(auth):
+    """(GA11, WA10's finding 14) The time a call of the tool and a profile command are given, in s, from `authority.json`
+    `time_limits` (the gate-writer's choice, standing assumed): each a finite number from 1 to 3600, or ValueError."""
+    t = auth.get("time_limits") if isinstance(auth, dict) else None
+    if not isinstance(t, dict):
+        raise ValueError("authority.json has no time_limits")
+    out = {}
+    for key in ("call_s", "profile_command_s"):
+        v = t.get(key)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not (1 <= v <= 3600):
+            raise ValueError("authority.json time_limits.%s is not a number of seconds from 1 to 3600: %r" % (key, v))
+        out[key] = float(v)
+    return out
 
 
 def stop(message):
@@ -103,6 +121,10 @@ def close_to_others():
 def read_json(path):
     with io.open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+# the time limits, read with the rest of the gate's own files before anything of the parcel's runs (GA11)
+LIMITS = time_limits(read_json(os.path.join(HERE, "authority.json")))
 
 
 def pct(got, want):
@@ -209,6 +231,8 @@ class Tool(object):
         os.makedirs(self.scratch, exist_ok=True)
         self.stood_on = []      # what the tool's processes touched of the gate's own Python files (toolworker.py watches)
         self.started = []       # (what started it, its command): every process the tool's code started, as the worker saw it
+        self.unwatched = []     # a call or profile command whose worker left no whole record of what it saw (see read_record)
+        STATE["tools"].append(self)
         r = self.ask("probe", [])
         if not r["ok"]:
             stop("%s/liberty.py: %s" % (tool_dir, parcel_text(r["message"])))
@@ -225,17 +249,22 @@ class Tool(object):
             json.dump({"op": op, "args": list(args)}, f)
         try:
             subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "toolworker.py"), self.dir, req, res], cwd=self.scratch,
-                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=LIMITS["call_s"])
         except subprocess.TimeoutExpired:
-            return {"ok": False, "outside": False, "type": "Timeout", "message": "the call did not finish in 300 s"}
+            self.note_unwatched("a %s call did not finish in %g s" % (op, LIMITS["call_s"]))
+            return {"ok": False, "outside": False, "type": "Timeout", "message": "the call did not finish in %g s" % LIMITS["call_s"]}
+        got, why = read_record(res)
+        if got is None:
+            self.note_unwatched("a %s call: %s" % (op, why))
+            return {"ok": False, "outside": False, "type": "NoAnswer", "message": "the call left no readable result (%s)" % why}
         try:
-            with open(res, encoding="utf-8") as f:
-                got = json.load(f)
             self.note_stands(got.get("stands_on"))
             self.note_started(got.get("started"), "lookup" if op != "probe" else "probe")
-            if got["ok"]:
+            # GA11 (WA10's finding 16): an answer is ok only when ok is the JSON true
+            if got["ok"] is True:
                 got["value"] = float(got["value"])
             else:
+                got["ok"] = False
                 got["type"] = str(got.get("type", ""))[:60]
                 got["message"] = str(got.get("message", ""))[:300]
                 got["outside"] = got.get("outside") is True
@@ -250,6 +279,11 @@ class Tool(object):
                 t = parcel_text(x, 120)
                 if t not in self.stood_on and len(self.stood_on) < 8:
                     self.stood_on.append(t)
+
+    def note_unwatched(self, text):
+        """A worker that left no whole record: what the tool did in it is not known, so check_independence fails by name."""
+        if text not in self.unwatched and len(self.unwatched) < 8:
+            self.unwatched.append(text)
 
     def note_started(self, items, kind):
         """The processes a worker saw the tool start: kept, each cut and escaped, at most 8 in all, printed as report lines
@@ -419,7 +453,8 @@ def confirm_pin_place(lines, x, pin, cell):
         bad.append("pin %s: another pin starts between the pin line and the capacitance" % pin)
     if not re.search(r"\b%s\b" % re.escape(cell), lines[cl - 1]):
         bad.append("pin %s: the cell line does not name %s" % (pin, cell))
-    if not re.match(r"^\s*pin\s*\(\s*\"?%s\"?\s*\)" % re.escape(pin), lines[pl - 1]):
+    # the pin's name bare or in a pair of quotes (GA10: one quote alone is not a pin line of the file's)
+    if not re.match(r"^\s*pin\s*\(\s*(?:\"%s\"|%s)\s*\)" % (re.escape(pin), re.escape(pin)), lines[pl - 1]):
         bad.append("pin %s: the pin line does not name it" % pin)
     if not re.match(r"^\s*capacitance\s*:", lines[nl - 1]):
         bad.append("pin %s: line %d is not a capacitance" % (pin, nl))
@@ -802,6 +837,30 @@ def check_3b(kits, tool, line, work):
 
 # ------------------------------------------------------------------ the profile
 
+def read_record(path):
+    """A worker's record (result.json of a call, stands_on_<kit>.json of a profile command): (the dict, "") when it is
+    whole, else (None, why). Whole means a JSON object that the worker marked complete, with stands_on and started as lists; the worker writes it last, after the
+    tool's code has ended, so a tool that exits, kills or cuts the worker before that leaves no whole record."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except FileNotFoundError:
+        return None, "the worker wrote no record of what it saw (the tool's code ended the worker first)"
+    except Exception as exc:
+        return None, "the worker's record could not be read (%s)" % type(exc).__name__
+    if not data.strip():
+        return None, "the worker's record is empty"
+    try:
+        got = json.loads(data.decode("utf-8"))
+    except Exception:
+        return None, "the worker's record is cut short or is not JSON"
+    if not isinstance(got, dict) or got.get("complete") is not True:
+        return None, "the worker's record is not one it finished"
+    if not isinstance(got.get("stands_on"), list) or not isinstance(got.get("started"), list):
+        return None, "the worker's record has no list of what it saw"
+    return got, ""
+
+
 def write_profiles(kits, tool, work):
     """Run the tool's command for each kit. Returns {kit: (path or None, message)}."""
     out = {}
@@ -812,22 +871,27 @@ def write_profiles(kits, tool, work):
         stands = os.path.join(tool.scratch, "stands_on_%s.json" % k.id)
         if os.path.exists(stands):
             os.remove(stands)
+        # GA11 (WA10's findings 10 and 11): the command's output goes to a file, so the gate waits for the worker's end and
+        # not for every process that holds the output; the record is read at once after that end
+        said = os.path.join(tool.scratch, "output_%s.txt" % k.id)
         try:
-            # the command is write_profile.py run as __main__ by toolworker.py, which watches what it touches of the gate's files
-            p = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "toolworker.py"), "--profile", tool.dir, k.id, dest, stands],
-                               cwd=tool.scratch, stdin=subprocess.DEVNULL,
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
+            with open(said, "wb") as said_f:
+                # the command is write_profile.py run as __main__ by toolworker.py, which watches what it touches of the gate's files
+                p = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "toolworker.py"), "--profile", tool.dir, k.id, dest, stands],
+                                   cwd=tool.scratch, stdin=subprocess.DEVNULL,
+                                   stdout=said_f, stderr=subprocess.STDOUT, timeout=LIMITS["profile_command_s"])
         except subprocess.TimeoutExpired:
-            out[k.id] = (None, "the command did not finish in 900 s")
+            tool.note_unwatched("the profile command for %s did not finish in %g s" % (k.id, LIMITS["profile_command_s"]))
+            out[k.id] = (None, "the command did not finish in %g s" % LIMITS["profile_command_s"])
             continue
-        try:
-            with open(stands, encoding="utf-8") as f:
-                seen = json.load(f)
-            tool.note_stands(seen.get("stands_on") if isinstance(seen, dict) else None)
-            tool.note_started(seen.get("started") if isinstance(seen, dict) else None, "profile command")
-        except Exception:
-            pass
-        text = p.stdout.decode("utf-8", "replace")
+        seen, why = read_record(stands)
+        if seen is None:
+            tool.note_unwatched("the profile command for %s: %s" % (k.id, why))
+        else:
+            tool.note_stands(seen.get("stands_on"))
+            tool.note_started(seen.get("started"), "profile command")
+        with open(said, "rb") as said_f:
+            text = said_f.read().decode("utf-8", "replace")
         if p.returncode != 0 or not os.path.isfile(dest):
             out[k.id] = (None, "the command exited %d: %s" % (p.returncode, re.sub(r"[^ -~]", "?", " | ".join(text.strip().splitlines()[-3:]))[:200]))
         else:
@@ -1219,10 +1283,13 @@ def check_7(kits, loaded):
 def check_independence(tool):
     """The tool must not stand on the gate's own reader: toolworker.py watched every call and every profile command and
     wrote what each touched of the gate's Python files (a module, a source or compiled file opened, the gate's directory
-    on sys.path). Any of it fails the gate, by name."""
+    on sys.path). Any of it fails the gate, by name; so does a worker that left no whole record of what it saw (the
+    watch's word is then missing, and is not taken as nothing seen)."""
+    if tool.unwatched:
+        say("FAIL", "run", "a worker of the tool's left no whole record of what the tool did, so what it stood on is not known: %s" % "; ".join(tool.unwatched))
     if tool.stood_on:
         say("FAIL", "run", "the tool stands on the gate's own files, so the gate's reader and the tool's are not two readers: %s" % "; ".join(tool.stood_on))
-    else:
+    elif not tool.unwatched:
         say("PASS", "run", "the tool's calls and profile commands touched no Python file of the gate's (no module of it, no source or compiled file of it opened, its directory not on the path)")
     # every process the tool's code started, as the worker saw it (a tripwire, not a wall: README, "What the independence
     # check is"); a Python child, a child naming the gate's directory, or any process of a lookup is on the FAIL line above
@@ -1233,6 +1300,7 @@ def check_independence(tool):
 # ------------------------------------------------------------------ main
 
 def main(argv):
+    STATE["header"], STATE["tools"] = False, []
     close_to_others()
     ap = argparse.ArgumentParser(description="The gate of parcel A.")
     ap.add_argument("--tool", default=os.path.join(ROOT, "tools", "profile"), help="the directory with liberty.py and write_profile.py")
@@ -1306,6 +1374,7 @@ def main(argv):
     emit("gate A  tool: %s  profiles: %s" % (shown(os.path.abspath(args.tool)), shown(os.path.abspath(args.profiles))))
     # the interpreter alone on its line: gates/run masks a line that begins "python " whole, so nothing else goes on it
     emit("        python %s" % sys.version.split()[0])
+    STATE["header"] = True
     emit("        lookup line %g percent; SPICE line %g percent, held to (none = reported only) %s; chain_delay_ps line %g percent" % (
         look_line, spice_line, ", ".join("%s %s" % (k, "none" if v is None else v) for k, v in sorted(against.items())), chain_line))
     t0 = time.time()
@@ -1367,9 +1436,28 @@ def main(argv):
 
 
 def guarded(argv):
-    """main, with an error that is not a SystemExit shown through the same escape and ending the gate on NOT PASSED."""
+    """main, with an error that is not a SystemExit shown through the same escape and ending the gate on NOT PASSED; and
+    (GA11, WA10's finding 5) a stop after the header (the probe's refusal or no answer, no liberty.py, the process not
+    closed) ended the same way: a FAIL line of run with the stop's message, then the run lines of the Tool started (a
+    worker that left no whole record is named there), then the verdict. A stop before the header (an unknown check, an
+    option argparse refuses, --help) ends as before, with its message and no verdict."""
     try:
         return main(argv)
+    except SystemExit as exc:
+        if not STATE["header"]:
+            raise
+        say("FAIL", "run", "the gate stopped: %s" % parcel_text(exc.code, 600))
+        for t in STATE["tools"]:
+            check_independence(t)
+        emit("GATE A: NOT PASSED")
+        return 1
+    except (KeyboardInterrupt, GeneratorExit) as exc:
+        # an exception that is no Exception (a SIGINT's KeyboardInterrupt): after the header, the same FAIL line and verdict
+        if not STATE["header"]:
+            raise
+        say("FAIL", "run", "the gate stopped on %s" % type(exc).__name__)
+        emit("GATE A: NOT PASSED")
+        return 1
     except Exception as exc:
         say("FAIL", "run", "the gate stopped on %s: %s" % (type(exc).__name__, parcel_text(exc, 300)))
         emit("GATE A: NOT PASSED")

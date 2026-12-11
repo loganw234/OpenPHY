@@ -22,6 +22,8 @@ import more_scenarios_b
 import more_scenarios_c
 import more_scenarios_d
 import more_scenarios_e
+import more_scenarios_f
+import more_scenarios_g
 
 
 def slurp(path, mode="r"):
@@ -38,8 +40,13 @@ def build(h):
             return fn
         return deco
 
-    def brk(label, scenario_name, old, new, target="check.py"):
-        B.append((label, scenario_name, (old, new), target))
+    def brk(label, scenario_name, old, new, target="check.py", falls=None):
+        """falls: the mark of a break whose fault is the fall-over itself (GA10), (exception type, file or None, reason); such a
+        break may be caught by that exception (raised in that file), and by no other (test_gate.judge)."""
+        if falls is None:
+            B.append((label, scenario_name, (old, new), target))
+        else:
+            B.append((label, scenario_name, (old, new), target, h.mark(*falls)))
 
     # ------------------------------------------------------------------ helpers
     @contextlib.contextmanager
@@ -64,7 +71,8 @@ def build(h):
             except h.TYPING:
                 raise
             except Exception as exc:
-                fell = exc
+                # answering true (judge's second run): what was printed before it fell, and no FELL line
+                fell = None if h.answer(exc, "runr (a FELL line)") else exc
         return ret, h.lines_of(buf.getvalue(), fell)
 
     def has(lines, name, mark, sub):
@@ -175,7 +183,7 @@ def build(h):
     brk("a stale file of an earlier run is taken for this run's", "profile_is_written_and_loaded",
         'if os.path.exists(dest):\n            os.remove(dest)', 'if False:\n            os.remove(dest)')
     brk("a command that does not finish is let through", "profile_is_written_and_loaded",
-        'out[k.id] = (None, "the command did not finish in 900 s")', 'out[k.id] = (dest, "")')
+        'out[k.id] = (None, "the command did not finish in %g s" % LIMITS["profile_command_s"])', 'out[k.id] = (dest, "")')
     brk("the command's output is shown with its non-ASCII characters", "profile_is_written_and_loaded",
         're.sub(r"[^ -~]", "?", " | ".join(text.strip().splitlines()[-3:]))[:200]', '" | ".join(text.strip().splitlines()[-3:])')
     brk("4a does not name a missing profile", "profile_is_written_and_loaded",
@@ -360,10 +368,14 @@ def build(h):
     brk("7 falls over on a profile with no delay", "reports_never_judge", 'except Exception:\n                got = None', 'except ZeroDivisionError:\n                got = None')
     brk("7 falls over on a profile with no metal", "reports_never_judge",
         'except Exception as exc:\n                parts.append("%s: %s" % (field, str(exc)[:60]))',
-        'except ZeroDivisionError as exc:\n                parts.append("%s: %s" % (field, str(exc)[:60]))')
+        'except ZeroDivisionError as exc:\n                parts.append("%s: %s" % (field, str(exc)[:60]))',
+        falls=("AttributeError", "check.py", "the fault is the fall-over: check 7 reports, it does not judge, so a profile with no "
+               "metal must be a part named in its report line, and without the guard the missing metal is raised out of the gate"))
     brk("7 shows the metal difference as zero", "reports_never_judge", 'lef[field]["line"], want, pct(got, want)))', 'lef[field]["line"], want, 0.0))')
 
     # ------------------------------------------------------------------ 6, the parts that do not simulate
+    ONLY_RAISE = "GA10, read: the break's only effect is this raise, there is no answer it could give instead: "
+
     def fake_spice(fn):
         fake = types.ModuleType("sim.chain")
         fake.chain_delay = fn
@@ -404,11 +416,14 @@ def build(h):
     brk("6 does not name a missing profile", "spice_errors_and_resolution",
         'say("FAIL", "6", "%s %s: there is no loaded profile" % (k.id, cname))', 'pass')
     brk("the neighbour reading falls over on a missing chain", "spice_errors_and_resolution",
-        'if spice_corner not in chains:\n            continue', 'if False:\n            continue')
+        'if spice_corner not in chains:\n            continue', 'if False:\n            continue',
+        falls=("KeyError", "check.py", "the fault is the fall-over: neighbour_effect must work on the chains it has, and without the "
+               "guard it looks up the missing corner's chain"))
     brk("the neighbour reading is made for a kit with a chain missing", "spice_errors_and_resolution",
         'if line is None or len(chains) < 3:', 'if line is None:')
     brk("the neighbour reading is made for a kit with no line", "spice_errors_and_resolution",
-        'if line is None or len(chains) < 3:', 'if len(chains) < 3:')
+        'if line is None or len(chains) < 3:', 'if len(chains) < 3:',
+        falls=("TypeError", "check.py", ONLY_RAISE + "with no line the report's '%g' of the line meets None"))
 
     # ------------------------------------------------------------------ main
     @scenario("main_runs_what_is_named")
@@ -534,6 +549,8 @@ def build(h):
     more_scenarios_c.build(h, S, B, scenario, brk, patched, runr, has, mini_liberty)
     more_scenarios_d.build(h, S, B, scenario, brk, patched, runr, has)
     more_scenarios_e.build(h, S, B, scenario, brk, patched, runr, has)
+    more_scenarios_f.build(h, S, B, scenario, brk, patched, runr, has)
+    more_scenarios_g.build(h, S, B, scenario, brk, patched, runr, has)
 
     # A scenario judges: its own failed expectation (AssertionError) is "does not hold", never an exception that the harness would have
     # to count. These scenarios also judge that the gate does not fall over (a break that makes it fall over, on the very thing the
@@ -547,11 +564,14 @@ def build(h):
                 return fn(g)
             except h.TYPING:
                 raise
-            except AssertionError:
+            except AssertionError as exc:
+                # the scenario's own assert is its expectation; an AssertionError raised in the gate's code is not
+                if not os.path.abspath(h.raised_path(exc)).startswith(h.HERE + os.sep):
+                    return h.answer(exc, "judging (AssertionError)")
                 return False
-            except Exception:
+            except Exception as exc:
                 if falling:
-                    return False
+                    return h.answer(exc, "judging (falls)")
                 raise
         wrapped.__doc__ = fn.__doc__
         return wrapped

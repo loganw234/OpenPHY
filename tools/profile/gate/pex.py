@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 for p in (ROOT, HERE):
     if p not in sys.path:
-        sys.path.insert(0, p)
+        sys.path.append(p)  # GA11 (WA10's finding 15): last, after Python's own directories, so a module planted at the tree's top is never taken for one of Python's
 
 import libref   # noqa: E402
 from sim import chain as spicechain   # noqa: E402  (the chain builder, moved to sim/chain.py in round 6)

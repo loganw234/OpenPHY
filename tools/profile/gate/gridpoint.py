@@ -27,7 +27,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
+    sys.path.append(ROOT)  # GA11 (WA10's finding 15): last, after Python's own directories, so a module planted at the tree's top is never taken for one of Python's
 
 # The values that decide the tuning (the tolerance on the driven input's transition, the rounds allowed, the sweep of
 # C_drv) are not here: they are the gate's own lines in authority.json (grid_points), read by check.grid_rules and
