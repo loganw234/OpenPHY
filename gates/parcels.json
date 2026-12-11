@@ -427,7 +427,7 @@
         "tb/"
       ],
       "gate": "rtl/gate",
-      "gate_sha256": "b6f7c84332401bf6db0339564c3f84ee7a19e31f64ca3cbcfa9ee14179706d75",
+      "gate_sha256": "0a349a9707c6353588cd2cdcd442cb279e9722d3332822f300307131fa637406",
       "pass_lines_sha256": "55068ad5ce66ea8b2b7e4490cc01de6b010431f398cdbe0c59ea85fc9a9ccfca",
       "work": "rtl/enc8b10b.v",
       "in_image": true,
@@ -706,6 +706,32 @@
           ],
           "must": "fail",
           "kept": "rtl/gate/controls/fail_unsized_packed.txt"
+        },
+        {
+          "name": "failing stub: the checker saturates its count with an unsized 'hFFFF_FFFF that Yosys builds as 0 (WD7)",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_saturate_unsized"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_saturate_unsized.txt"
+        },
+        {
+          "name": "failing stub: the checker's synced falls for one cycle in the error-free run (WD7)",
+          "command": [
+            "rtl/gate/check.py",
+            "--stub",
+            "--rtl",
+            "rtl/gate/stubs/pass",
+            "--rtl",
+            "rtl/gate/stubs/fail_synced_falls"
+          ],
+          "must": "fail",
+          "kept": "rtl/gate/controls/fail_synced_falls.txt"
         },
         {
           "name": "passing stub",
