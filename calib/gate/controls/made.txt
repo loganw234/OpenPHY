@@ -1,5 +1,26 @@
 Which machine made each kept run under calib/gate/controls/, and when. The gate does not print this file.
 
+Round 10 (GX10): every one of the ten control runs was made afresh, because the header changed (round 10, A and
+B: the closed line now comes before the version lines, and a line follows it, "the gate's own process is the reaper
+of what its flows leave: a process that leaves the session is still found below it"). Sent from the desktop by GX10
+through env/run with OPENPHY_ENV_HOST=aibox, so run on aibox in the pinned image, with python3 -I -B, one at a time,
+from a fixed copy of the round-10 commit d3d8c24 (git archive, plus an untracked gx10probe/ directory holding the
+driver), its output written under build/gx10/K1/ and brought back when the whole run had ended. A second fresh run
+of each (build/gx10/K2/), made right after the first ten, equals it under gates/run's own steady() (ten of ten).
+Each run's end in the container's clock (UTC+1), its time and the load average (1 min) beside it:
+controls/pass.txt: 2026-12-11 14:50:18 +0100, 86 s, load 13.43; exit 0
+controls/fail_gap.txt: 14:52:00, 102 s, load 8.77; exit 1
+controls/fail_overclaim.txt: 14:53:27, 87 s, load 7.44; exit 1
+controls/fail_voice.txt: 14:54:26, 58 s, load 20.80; exit 1
+controls/fail_ignores_copy.txt: 14:55:50, 84 s, load 10.65; exit 1
+controls/fail_table.txt: 14:56:49, 60 s, load 7.32; exit 1
+controls/fail_one_number.txt: 14:58:09, 79 s, load 5.90; exit 1
+controls/fail_mean.txt: 14:59:32, 83 s, load 5.37; exit 1
+controls/fail_perimeter.txt: 15:00:54, 82 s, load 5.87; exit 1
+controls/fail_sideoverlap.txt: 15:02:14, 80 s, load 5.24; exit 1
+(the second runs: 15:02:14 to 15:15:17 +0100, the same exits.) The round-9 commits made no kept run afresh; what
+follows is round 8's record, kept as it was.
+
 Round 8 (GX8): every one of the ten control runs was made afresh, because the header line changed (round 8, B: "the
 gate's own process is closed to the parcel's processes (/proc/<gate>; ...)" in place of "the gate's output is
 closed ..."). Sent from the desktop by GX8 through env/run with OPENPHY_ENV_HOST=aibox, so run on aibox in the pinned
