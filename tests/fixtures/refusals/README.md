@@ -3,8 +3,8 @@
 - `mutate.py`: the harness that removes each refusal in turn; its head says how it is run and what each word means.
 - `breaks.py`: breaks of `mutate.py`, each with the harness tests that must fail under it (a break marked "assert"
   only when each of them fails an assertion, not by an error); and (OTHER, TR6) breaks of the refusal tests' own
-  helpers in tests/test_refusals_run.py and tests/test_refusals_env.py, each with the tests that must fail an
-  assertion under it.
+  helpers in tests/test_refusals_run.py and tests/test_refusals_env.py, and (TR7, F12) one of env/run's, each with
+  the tests that must fail an assertion under it (an error is no catch there).
 
 ## Records kept
 
@@ -54,10 +54,12 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     those fails on the unbroken tree and stops the run.
 13. The runner is started with `-I -B`, and so are the Python children of the refusal tests (tests/test_refusals_*.py;
     since TR6 tests/test_refusals_run.py starts gates/run itself rather than through tests/test_run.py's Copy.run)
-    and the six of tests/test_env.py that the verifier WTR4 named; the stand-ins for Docker and ssh that
-    tests/test_env.py starts at its lines 219 and 226 (and the shell command at its line 53) have `-I` and not `-B`,
-    and the children of other writers' tests (tests/test_run.py, tests/test_gate_m.py, tests/breaks_gate_m.py) are
-    theirs: the harness does not make any of them so.
+    and most of tests/test_env.py's. Four children tests/test_env.py starts have `-I` and not `-B` (TR7: named by
+    their words, as its lines move): the stand-in for Docker (`"DOCKER = %r" % [sys.executable, "-I", fake]`), the
+    stand-in for ssh (`OPENPHY_ENV_SSH=json.dumps([sys.executable, "-I", self.fake])`), the shell command
+    (`command.replace("python -I", ...)`) and env/run started under `-X dev` (`[sys.executable, "-I", "-X", "dev",
+    ...`). Those, and the children of other writers' tests (tests/test_env.py, tests/test_run.py,
+    tests/test_gate_m.py, tests/breaks_gate_m.py), are theirs: the harness does not make any of them so.
 14. Each removal takes out one statement or one text; a refusal held twice (a second guard) is shown by neither
     removal alone.
 15. `breaks.py` breaks `mutate.py` and (OTHER) a few helpers of the refusal tests, not the tests' assertions
@@ -65,9 +67,49 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
 16. In tests/test_refusals_run.py the copy's registry is given the made-up gates' hashes again before every run of
     the command (gate_copy, TR6: the fifth round's R3 wants each control's script and kept run under its gate, and
     so under its hash). A test built on gate_copy therefore never sees a gate's files change as a change of its
-    hash; the tests of a changed gate are built without it.
+    hash; the tests of a changed gate are built without it. Since the sixth round `--hash` clears the tree first, so
+    a compiled file a test plants is gone before the run unless the test takes the hashes before it plants and no
+    more (`hashes_fixed`). A `--hash` that fails is a failure of the test by name (TR7), so a test that breaks the
+    registry on purpose takes the hashes first and no more.
 17. In tests/test_refusals_env.py a warning raised while env/run's code runs is printed on stderr, as Python prints
     it, and not into the text the test reads; a test there does not see a warning (TR6: gate M's printer, left in
     place by tests/test_gate_m.py, had written one into that text).
 18. The tests named for a by-hand removal in a `--names-for` file are those its writer read as catching it; a run
     on them shows whether they do, not whether another test would.
+19. The fixture of tests/test_refusals_run.py runs the command with OPENPHY_IN_IMAGE and OPENPHY_ENV_HOST taken
+    away and OPENPHY_NO_DOCKER=1 (`Tree.env`): the command's branches for the image and for another machine are
+    reached only by a test that passes its own environment or its own stand-in for env/run.
+20. Compiled files are cleared twice before a gate runs: by main before anything runs and by run_one before each
+    gate or control. The test that plants them
+    (`test_a_pycache_beside_a_source_and_one_beside_none_are_gone_after_a_run_by_either_clearing_neither_held_alone`)
+    holds the two only together: a removal of either alone ("run_one: compiled files are cleared before a gate is
+    run" or "main: the tree is cleared before anything is run", WTR6's H65 and H240, H64 and H238 since TR7 took
+    an entry out above them) leaves the other to do it, and survives.
+21. The exit-code rule (EXIT_CODE_FUNCTIONS) takes `return N`, N > 0, in gates/run's main, env/run's main, on_host
+    and docker, and spec/budget.py's main. It leaves out: gates/run's three `return 1` in remove_quietly (a count of
+    what was removed, which nothing reads); env/run's `return NOT_HERE` in docker (a name, not a number: held by
+    hand in MANUAL); env/inside.py's `return 1` (env/inside.py is not one of FILES); and every `return` of a number
+    in any other function (a count, a flag or a value, not an exit code).
+22. A `--names-for` map is keyed by the removals' names, and each entry carries its removal's signature (the
+    sha256 of its file, name and the text it takes out and puts in): an entry made for another list or another
+    text of the removal is refused, not run under another removal. The map's file is not in the tree hash; its
+    own sha256 is on the record's second line. A removal whose name or text changes needs its entry made again.
+23. A by-hand removal's name says what it removes, and nothing checks the name against the code: it is read by
+    its writer and its verifier only (TR7 renamed nine WTR6 found narrower than their code; the others were not
+    all read again).
+24. The counts of a run are of the machine it ran on. Many tests of gates/run and env/run are skipped off Linux,
+    as root (directories closed with chmod), or without /bin/bash; a removal held only by those reads SURVIVED
+    where they skip. `list` is the same everywhere; what a run catches is not.
+25. `list` prints, beside each file's removals, a raw count of the forms it found by text (the cross-check); it
+    prints it and never refuses on it, so a difference there stops nothing.
+26. The removals of the one command's sixth round and its mend (TR7) for which no test was found, by reading, that
+    would fail with them gone, each with its reason in its MANUAL comment ("none found"): read_bytes' O_NOFOLLOW;
+    kind_of's character device, block device and directory; the regular-file reads of ignore_rules,
+    check_line_endings, manifest_hash, check_as_fetched, check_interface, check_controls, controls_of and
+    not_source_text, and not_source_text's refusal of a script that cannot be read so; tree_files' core.fsmonitor
+    for rev-parse; run_one's drive letter (R2); still_registered for a gate whose files, or whose pass lines, cannot
+    all be read; last_line_shown's three characters; the comparisons of the tree after the lead's tests, after a
+    gate's own tests and at the end, and checked_again's fetched files and its stop; env/run's read_plain
+    (O_NOFOLLOW, O_NONBLOCK) and its two reads through it (docker's env/kits.json, remote_side's argument file); and
+    TIED's 125 and 126 and the raise of a prctl that fails; and checked_again's ok withheld beside a failure said
+    at the end.

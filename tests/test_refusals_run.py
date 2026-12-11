@@ -64,7 +64,16 @@ class Tree(Copy):
         its own copies, with --hash). A test about a gate's files changing does not call this."""
         self.rehash = True
 
+    def hashes_fixed(self):
+        """(TR7) The gates' hashes registered now, and no longer followed: for a test that then breaks the
+        registry on purpose, which --hash could not read."""
+        self.register_hashes()
+        self.rehash = False
+
     def env(self):
+        """The command's environment (README item 19): OPENPHY_IN_IMAGE and OPENPHY_ENV_HOST taken away and
+        OPENPHY_NO_DOCKER set, so the image's and the other machine's branches are reached only by a test that
+        passes its own environment."""
         env = dict(os.environ)
         env.pop("OPENPHY_IN_IMAGE", None)      # the command as run outside the image, wherever these tests run
         env["OPENPHY_NO_DOCKER"] = "1"         # no test here may start a container or reach another machine
@@ -72,10 +81,13 @@ class Tree(Copy):
         return env
 
     def register_hashes(self):
+        """Each registered gate's hash made the one `gates/run --hash` prints. (TR7: WTR6's finding 12) A --hash
+        that fails is a failure of the test, by name, with what --hash printed."""
         p = subprocess.run([sys.executable, "-I", "-B", self.path("gates/run"), "--hash"], stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, cwd=self.root, env=self.env())
         if p.returncode != 0:
-            return                             # a registry --hash cannot read: the run that follows names it
+            raise AssertionError("the fixture's gates/run --hash failed (exit %d), so no hash was registered: %s"
+                                 % (p.returncode, p.stdout.decode("utf-8", "replace")))
         hashes = dict(l.split() for l in p.stdout.decode("utf-8").splitlines() if len(l.split()) == 2)
         reg = self.json("gates/parcels.json")
         changed = False
@@ -180,6 +192,29 @@ class Refusals(unittest.TestCase):
         self.assertEqual({p["id"]: p["gate_sha256"] for p in self.c.json("gates/parcels.json")["registered"]}, hashes)
         self.assertNotIn("before anything was run", out)
         self.assertNotIn("has changed", out)
+
+    def test_the_fixture_fails_by_name_when_its_hash_cannot_be_taken(self):
+        # (TR7: WTR6's finding 12, register_hashes returned in silence) a registry --hash cannot read
+        self.gate_copy()
+        reg = self.c.json("gates/parcels.json")
+        del reg["registered"][0]["gate"]
+        self.c.put_json("gates/parcels.json", reg)
+        with self.assertRaisesRegex(AssertionError, r"the fixture's gates/run --hash failed \(exit [1-9]\d*\), so no hash was registered"):
+            self.c.register_hashes()
+        with self.assertRaisesRegex(AssertionError, r"the fixture's gates/run --hash failed"):
+            self.c.run("--no-tests")
+
+    def test_a_made_up_gate_changed_between_two_runs_is_registered_again_before_the_second(self):
+        # (TR7: WTR6's FB6, the hashes taken once before the first run only, was caught by nothing) the hashes are
+        # taken again before every run: the script changed after the first run passes the second as registered
+        self.gate_copy()
+        code, out = self.c.run("--no-tests")
+        self.assertIn("ok    gate M passes", out)
+        self.c.write(self.fake, FAKE_GATE + "# changed after the first run\n")
+        code, out = self.c.run("--no-tests")
+        self.assertIn("ok    gate M passes", out)
+        self.assertNotIn("not the registered ones", out)
+        self.assertNotIn("FAIL", out)
 
     # --- the made-up gates are themselves clean
 
@@ -293,11 +328,14 @@ class Refusals(unittest.TestCase):
         self.assertEqual(code, 3, out)
 
     def test_a_registry_that_cannot_be_read_stops_the_gates_being_run(self):
+        # (TR7) Since the one command's sixth round a registered entry with no gate is named before anything runs.
         self.gate_copy()
+        self.c.hashes_fixed()
         reg = self.c.json("gates/parcels.json")
         del reg["registered"][0]["gate"]
         self.c.put_json("gates/parcels.json", reg)
-        self.refuses("registry could not be checked: an entry is missing", absent=["gates could not be checked", "gate M passes"])
+        self.refuses("FAIL  before anything was run: registry: a registered parcel (M) has no gate written as a path",
+                     absent=["ok    registry", "gates could not be checked", "gate M passes", "GATE M:"])
 
     # --- the exit code of the command
 
@@ -529,7 +567,9 @@ class Refusals(unittest.TestCase):
         self.c.write("env/run", "import subprocess, sys\n"
                                 "a = sys.argv[1:]\n"
                                 "if a == ['--check']:\n"
-                                "    open('asked.txt', 'a').write('x')\n"
+                                "    import os\n"
+                                "    os.makedirs('build', exist_ok=True)\n"
+                                "    open('build/asked.txt', 'a').write('x')\n"
                                 "    print('ENVIRONMENT: as pinned')\n"
                                 "    sys.exit(0)\n"
                                 "cmd = a[a.index('--') + 1:]\n"
@@ -539,7 +579,9 @@ class Refusals(unittest.TestCase):
         self.c.put_json("gates/parcels.json", reg)
         code, out = self.c.run("--no-tests", "--controls")
         self.assertNotIn("FAIL", out)
-        self.assertEqual(self.c.read("asked.txt"), "x")
+        # (TR7) the mark is written under build/, the one place a step of a run may change (the one command's
+        # sixth round compares the tree's other files after every step)
+        self.assertEqual(self.c.read("build/asked.txt"), "x")
 
     # --- no ok beside a failure
 
@@ -912,17 +954,66 @@ class Refusals(unittest.TestCase):
                                absent=["ok    registry", "gate M passes"])
             self.assertNotIn("gate M, control", out)
 
+    def test_a_control_entry_that_is_a_list_a_string_a_number_or_null_is_named_before_anything_runs(self):
+        # (TR7: WTR6's M9 made "not an object" mean None only, and no test noticed) registry_faults' rule is
+        # `not isinstance(c, dict)`; one case for each JSON value that is not an object
+        reg = self.gate_copy()
+        for bad in ([self.fake, "passed"], "c-pass", 7, None):
+            reg["registered"][0]["controls"][1] = bad
+            self.c.put_json("gates/parcels.json", reg)
+            out = self.refuses("FAIL  before anything was run: registry: parcel M, control #2: the entry is not an object",
+                               absent=["ok    registry", "gate M passes"])
+            self.assertNotIn("gate M, control", out)
+
+    def test_a_control_with_a_faulty_command_and_a_missing_kept_run_is_named_for_both(self):
+        # (TR7: WTR6's M6, the kept run checked only when the command has no fault, survived) both faults of one
+        # control, each named before anything runs
+        self.gate_copy()
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][0]["controls"][1]["command"] = [self.fake, 3]
+        self.c.put_json("gates/parcels.json", reg)
+        os.remove(self.c.path(self.kept(1)))
+        out = self.refuses(["FAIL  before anything was run: registry: parcel M, control 'c-pass': its command is not a list of words",
+                            "FAIL  before anything was run: registry: parcel M, control 'c-pass': its kept run (%s) is not a "
+                            "regular file under the gate's directory" % self.kept(1)],
+                           absent=["ok    registry", "gate M passes"])
+        self.assertNotIn("gate M, control", out)
+
+    def test_a_kept_run_that_differs_after_its_first_line_is_named_at_that_line(self):
+        # (TR7: WTR6's M3, the kept run compared on its first line only, survived the test above, whose difference
+        # is at line 1) the same first line, a line more at line 2, and the verdict last
+        self.gate_copy()
+        self.c.write(self.kept(1), "PASS  x 1.25\nPASS  x 9.99\nGATE M: PASSED\n")
+        self.refuses("FAIL  gate M, control 'c-pass': the kept run %s is not what the gate prints now (first difference at line 2)" % self.kept(1),
+                     "--controls", absent=["control 'c-pass': the kept run %s is what the gate prints now" % self.kept(1)])
+
+    def test_an_empty_kept_run_is_named_in_a_plain_run_and_the_run_does_not_pass(self):
+        # (TR7: H174's check is gone, the empty kept run now reaches the last-line comparison with "") an empty
+        # kept-run file is named in a plain run, with the verdict it lacks, and the run fails (exit 1); the gate
+        # itself is still run, as for every entry check of check_controls, and no control is
+        self.gate_copy()
+        self.c.write(self.kept(1), "")
+        out = self.refuses("FAIL  registry: parcel M, control 'c-pass': its kept run %s does not end with 'GATE M: PASSED', "
+                           "the verdict a control that must pass ends with" % self.kept(1), absent=["ok    registry"])
+        self.assertNotIn("gate M, control", out)
+
     # --- compiled files are cleared before a gate is run
 
-    def test_a_pycache_beside_a_source_and_one_beside_none_are_gone_after_a_gate_has_been_run(self):
+    def test_a_pycache_beside_a_source_and_one_beside_none_are_gone_after_a_run_by_either_clearing_neither_held_alone(self):
         # (TR6, WOC4's finding 15: the name said "a compiled file beside its source", which the test no longer
         # planted.) What it plants: model/__pycache__ holding the compiled file of model/loop.py, which is there,
         # and a __pycache__ whose file has no source beside it. (OC4) tests/stray.pyc was taken out: since the
         # fourth round a .pyc outside a __pycache__ is refused, beside its source or not, and the run does not
         # pass; the next test holds that it is removed and named. (TR6) The second is no longer under the gate:
-        # since the fifth round a gate's hash covers a compiled file under it, --hash (which clears nothing) takes
-        # it in, and the run's first clearing then changes the gate, so the gate is not run.
+        # since the fifth round a gate's hash covers a compiled file under it, --hash (which then cleared nothing)
+        # took it in, and the run's first clearing then changes the gate, so the gate is not run. (TR7: WTR6's finding
+        # 2) Both clearings would remove what is planted here, main's before anything runs and run_one's before the
+        # gate: a removal of either alone leaves the other to do it, so this test holds the two only together
+        # (WTR6's H65 and H240, now H64 and H238, survive it), and its name says so; README item 20. Since the sixth round --hash clears the
+        # tree first (OC6, M): the hashes are taken here, before the plants, and not again, or the fixture's own
+        # --hash would be what removed them.
         self.gate_copy()
+        self.c.hashes_fixed()
         self.assertTrue(os.path.isfile(self.c.path("model/loop.py")))
         self.c.write("model/__pycache__/loop.cpython-312.pyc", "x")
         self.c.write("model/no_source/__pycache__/s.cpython-312.pyc", "x")

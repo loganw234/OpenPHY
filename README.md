@@ -53,10 +53,10 @@ Its rules, each held by a test in `tests/test_run.py`:
 
 - **R1. Under the tree there are regular files and directories, and nothing else.** At the start of a run and at
   every clearing the whole tree is walked, passing over the tree's own top-level `.git` and nothing else of that
-  name (a `.git` deeper down, and the directories of fetched files, are walked too), and a symbolic link of any
-  kind, a regular file with more than one link, a FIFO, a socket or a device is a FAIL naming each, and nothing
-  more is run. A gate's hash covers every file under its directory, whatever its name (one ending `.pyc`, one in a
-  `__pycache__` or under a `.git` included).
+  name (the directories of fetched files are walked too), and a symbolic link of any kind, a regular file with
+  more than one link, a FIFO, a socket, a device, or a `.git` below the top (a directory or a file: nothing in this
+  tree has one) is a FAIL naming each, and nothing more is run. A gate's hash covers every file under its
+  directory, whatever its name (one ending `.pyc`, one in a `__pycache__` or under a `.git` included).
 - **R2. What the command hands to Python as a script is source text.** Just before each run of a gate's command or
   a control's script, the file is read and refused by name unless it is a regular file, decodes as UTF-8, holds no
   NUL byte, and begins neither as a compiled file does (two bytes, then a carriage return and a line feed) nor as
@@ -78,10 +78,21 @@ Its rules, each held by a test in `tests/test_run.py`:
   of each line a space, a tab and a carriage return are dropped, and no other character; a time written ` in N s`
   (N ASCII digits) at the very end of a line is masked; and a line that is, whole, eight spaces, `python`, one
   space and a version of ASCII digits and dots (two numbers at least) with nothing after (as gates print
-  `        python 3.12.3`) is masked whole; every other difference is seen.**
+  `        python 3.12.3`) is masked whole; every other difference is seen.** A byte of the output that is not UTF-8
+  is compared as itself (never as U+FFFD). A gate's verdict is read from the same lines a reader is shown: the last
+  that is not blank, cut at line feeds only, a space, a tab and a carriage return dropped from its ends and nothing
+  else; a kept run's last line is read so too.
 
 A path in the registry is written from the tree's root with `/`: one that is empty, absolute, has a `..`, `.` or
-empty part, or has a backslash is a failure by name. An argument names a file when its value (the whole argument;
+empty part, or has a backslash is a failure by name. A gate's path so too (it may end with one `/`; one holding
+white space, or naming no directory, is a failure too), before anything runs, and the registry is read once a run:
+every check and the walk use that reading, and a change to it during the run is a failure at its end. The script a
+command names is worked out once, and R2 judges the file Python is then started on; an absolute one is refused.
+With `-I` Python does not put the script's own directory on its path (measured on 2026-12-10 in Python 3.12.15 on
+the desktop: `json.py` beside a script is not imported in its place), so a module of the tree shadows a standard
+one only in a process that puts the tree on its own path (below); a gate's process that does is the gate's. A
+file a control's other arguments name need only be inside the tree: one outside the gate's directory is under no
+hash of that gate. An argument names a file when its value (the whole argument;
 for one beginning with `-`, what follows its first `=`; a `-` argument with no `=` names nothing) holds a `/` or a
 `\`, or ends with a dot, an ASCII letter and ASCII letters or digits (`absent.py` does; `1.5`, `3c`, `x.7z` and
 `absent.pý` do not). Every run also checks each control's entry: a name that is not blank once stripped and is no
@@ -125,13 +136,54 @@ of the third way stops the run (exit code 1, nothing that runs Python from the t
 is a failure as any failure to clear is. The clearing stays: every compiled Python file in the tree outside the
 fetched directories is removed at each of those points; under `--jobs` each gate's thread does the same before
 each of its controls, while the others run: a file another thread or process removed first is passed over, and a
-`__pycache__` directory that a file has just been written into is emptied and tried again three times, then left,
+`__pycache__` directory that a file has just been written into is emptied and tried, three times in all, then left,
 its new file removed by the next clearing. A symbolic link is named (R1) and neither followed nor removed. Any
 other error (a file or directory that cannot be removed or listed) is a FAIL line naming the path and the error,
 exit code 1. Before the lead's tests or a gate's own tests, those tests are then not run and the run goes on.
 Before a control or a gate, the walk of the gates stops there: in a serial run no control of that gate or of a
 later one is run; under `--jobs`, R5. Because the run ends with a clearing, `python -I -B gates/run` leaves no
-compiled file in the tree that was written before its end.
+compiled file in the tree outside the fetched directories that was written before its end: every walk names a
+directory it cannot list, so none is passed over (below).
+
+Every walk of the tree (R1's and the clearing, the gates' hashes, the tree's list, the fetched files') fails by name
+on a directory it cannot list and on a file it cannot read: no pass, and at the start nothing of that tree is run.
+R1 names too a file whose mode forbids reading and a name that is not UTF-8. A file or directory gone between the
+listing of its directory and the look at it is passed over (another clearing took it); one that appears in a
+directory after that directory was listed is not seen by that walk, and is by the next. No file of the tree is
+opened by `gates/run` unless it is a regular file: every read (the registry and the other JSON files, `.gitignore`,
+`docs/interface.md`, a kept run, a script R2 judges, the line endings, the manifests, the hashes and the comparison
+of the tree's bytes) looks at the name without following a link, opens it without following a link and without
+waiting (a FIFO opened so returns at once), and looks again at what it opened; a link, a FIFO, a socket, a device
+or a directory there is a failure by name, never a wait. So a FIFO that takes a regular file's place between a
+walk's listing and its open is named, not waited on. That is of `gates/run`'s own reads only: the processes it
+starts (the lead's tests and a gate's own tests, which unittest finds and loads; a gate and a control, with the
+modules and data they open; the frame's and the budget's children; `env/inside.py`, which reads `env/kits.json`
+and the manifests) open files of the tree with plain opens, guarded only by the clearing just before their step
+(R1 then finds the tree holds nothing but regular files and directories); a FIFO put in place after that
+clearing, by a process still running, can make one of them wait. `env/run` reads two files of the tree itself
+(`env/kits.json` and the command it carries) the same way; it copies the tree to another machine with `tar`, which stores a FIFO
+or a link as what it is without opening it: the far side's unpacking (its `data` filter) refuses a FIFO or a
+device, and a link that stays inside the tree arrives as a link, which the run there names (R1). What stays open
+there: `tar` looks at a file and then opens it, so a FIFO that takes a regular file's place in between makes that
+copy wait. After the last step, what
+was checked at the start is checked again: the registry is still the reading the run was judged by, and the tree is
+listed again and its owners, its line endings, its fetched files and the registry's checks are taken again; a
+failure the start did not give is a failure of that run, `at the end of the run: ` and the start's words (on the
+tree as it stood on 2026-12-10, 405 files, that took 0.08 s; it is not done between gates). Between gates the
+bytes are compared: once the start's checks have read the tree, the hash of every listed file outside `build/` is
+taken, and after the start's other checks (the frame's and the budget's children run from the tree), after every
+step that runs a process of a gate (its own command or a control) or of tests (the lead's, a gate's own), and at
+the end, it is taken again; a file changed, added or removed is a FAIL naming the file and the
+step after which it was seen (`after gate M, control 'fail 0': sim/chain.py was changed; ...`), so a file of the
+lead's (`sim/`, `spec/`, `tests/`, `env/`) changed by one gate's parcel is named before the end, though the next
+gate may already have imported it. What stays open: a file changed and changed back within one step (what a gate
+leaves in its process group is ended when it returns, so a change after that is by a process outside the group, or
+by the command's own); a file under a name the listing leaves out (below, "What the listing leaves out"), which is
+not listed; and under `--jobs` the step named, which is the one after which the change was seen, not always the
+one that made it. The one command's own children put the tree's top on `sys.path`: the frame's (`gates/run`, `FRAME`) and
+`spec/budget.py` (its line 48), each run after the first clearing and before the lead's tests or any gate, so
+before any parcel's process can have written into the tree; a gate that puts the tree's top on its own `sys.path`
+imports what is there when it runs, which is that gate's to close.
 
 Gates whose controls run at the same time must not write the same files. Read from their code on the seam at
 ae11624 (2026-12-10), during its controls: gate M writes nothing in the tree (it and its child process run with
@@ -158,14 +210,57 @@ R1 or the third way refuses that is written after a clearing, before the process
 not seen; nor is a process that one of those starts and leaves running, which can write into the tree after the
 run's last clearing. R2 judges the script handed to Python and nothing that script then loads (that is the
 prefix's and the clearing's), and it holds a script to being text, not to being what it should be: UTF-8 text that
-loads code by other means (`exec`, `marshal`) is run. An empty directory is in no hash. `--hash` does not walk the
-tree for R1: on a tree with a link under a gate it prints a hash that leaves out what is behind the link, and
-on one with a FIFO under a gate it waits for ever on reading it (a run refuses either tree). A caller who sets `OPENPHY_IN_IMAGE=1` makes the machine it runs on count as the image: the
+loads code by other means (`exec`, `marshal`) is run. A file's mode and an empty directory are in no hash; each
+file goes into its gate's hash as the length of its path, the path, the length of its bytes and the bytes, so no
+two different sets of files give the same hash input. `--hash` walks the tree for R1 and clears it first, as a run
+does: on a tree a run refuses (a link or a FIFO under a gate, a directory that cannot be listed) it fails by name and
+prints no hash. No step of a run has a time limit: a gate, a test or a control that never ends holds the run (the
+lead's own tests, `tests/test_run.py` and `tests/test_env.py`, end any child they start that has not ended in 300 s
+and fail by name). Where process groups hold (Linux, Python 3.11 or later), a
+process a gate or a control leaves behind, outside its process group, that holds the gate's output open does not:
+10 s after the gate's process has returned that gate's step is a failure by name, with no verdict; elsewhere the
+gate's output is read to its end with no limit, so such a process holds the run. The gate's own
+process is waited for apart from its output, so it is reaped as soon as it returns: a process left in its group
+that holds its output, or that waits for the gate to be gone, is ended then, and what it would have written after
+the gate's last line is not read (a test with each kind of leftover). A gate's own tests and the lead's tests are
+not so held: they run in no process group of their own, their output is read to its end before their process is
+waited for, with no limit, so a process they leave that holds it holds the run. Of a run of tests that does not
+pass, only its last 40 lines are shown (behind `    | `); what it printed before them is not. R5's lock is held
+by reading: no test fails with the lock taken out and the look at the stop kept (the window between the two is too
+short to be hit). A device under the tree is named by R1 in a test that fakes what `lstat` says; no test makes one
+(it needs root). The tree is listed by one walk, in the image and outside it, in a git checkout or not: `git` is
+never run, so no ignore rule but the top `.gitignore`'s is obeyed (not a `.gitignore` below the top, which is a
+file like any other, nor `.git/info/exclude`, nor a user's `core.excludesFile`), and a file git tracks that the
+top `.gitignore`'s rules leave out is not listed.
+A caller who sets `OPENPHY_IN_IMAGE=1` makes the machine it runs on count as the image: the
 environment check and the gates that need the image are then run there directly. Inside the image `env/run`
-starts the command under a login shell (`bash -lc`), so the image's own login files run before it; they are the
-pinned image's. Outside a git checkout the tree is listed by a walk that applies only some of `.gitignore`'s
-rules: a line ending `/` (a directory of that name anywhere, or at the top if it begins `/`) and a line `*.ext` (a
-suffix); a negation (`!`), a pattern with a `/` or a `*` elsewhere, and a plain file name are not applied. What
+starts the command under a login shell (`bash -lc`), so the image's own login files run before it, in the
+container's first process before it closes itself; they are the pinned image's. That shell then sets `PATH` and
+`PYTHONPATH` to the lists `env/kits.json` pins (below), turns off Python's user site directory and its compiled-file
+prefix, and becomes (the same process) the Python, found on that list, that watches the
+container's input, and that process closes itself to other processes before the command is started.
+
+What the listing leaves out. The walk reads three shapes of rule in the top `.gitignore`, and any other (a `!`, a
+path with a `/` inside it, a plain name, a pattern with `*`, `?` or `[` elsewhere, `.` or `..`) is a FAIL by name
+and nothing of the tree is listed: `name/` and `/name/` leave out a directory of that name at the tree's top only,
+never below it; `*.ending` leaves out a file of that ending anywhere. With the `.gitignore` of today, a file can
+hide under these names and no others, each one by one:
+- `.git` at the tree's top (a directory, or a worktree's file); a `.git` anywhere below the top is refused by R1;
+- `__pycache__`, a directory of that name anywhere (it is left out whatever `.gitignore` says; the clearing
+  removes every one outside the fetched directories before each step);
+- `.ledger/` at the top (`.ledger/` in `.gitignore`); a `.ledger` below the top is listed;
+- `build/` at the top (`/build/`); a `build` below the top is listed; the comparison of the tree's bytes leaves out
+  `build/` at the top too, and only it;
+- `__pycache__/` at the top (`__pycache__/`; already left out above);
+- a file whose name ends `.pyc`, `.raw` or `.log`, anywhere (`*.pyc`, `*.raw`, `*.log`).
+
+A file so hidden is not listed: it has no owner, its line endings are not checked, it is in no comparison of the
+tree's bytes, and a change to it is never named, but under a gate's directory, whose hash takes in every file
+whatever its name. Can a gate or a test be made to load it? Not by the one command: unittest discovers only
+`test*.py`, and every Python process the command starts reads no `__pycache__` (the prefix). A process the
+command does not start itself, without the prefix, can load a compiled file from a `__pycache__` written since the
+last clearing; a gate's code can read a hidden file by name, or put `build/` on its path (a module a gate's process
+writes under `build/` is one): that is the gate's, its code under its hash. What
 counts as tests passing is read from unittest's own summary and the exit code: a test that prints a summary of its
 own (`Ran 635 tests ... OK`) after unittest's and ends its process with exit code 0 is believed; the tests are the
 lead's and the gate-writers' own code. A command argument that holds no `/` or `\` and has no ending by the rule
@@ -174,16 +269,170 @@ loads in place of a source, and R2, are of what was found in the image's Python 
 Windows); two names that differ only in case, on a file system that does not tell them apart, are not looked for.
 The environment is checked once a run, before the first gate that needs it. A file is checked for line endings as
 text unless its name ends in a known binary type (`.png`, `.pdf`, `.gds`, `.gz` and the like) or a NUL byte is in
-its first 8192 bytes: a text file under such a name, or with a NUL near its start, is not checked. The one command
-closes its own process to other processes (so that what it runs cannot write into its output) on Linux only. Two
+its first 8192 bytes: a text file under such a name, or with a NUL near its start, is not checked.
+
+What its output can be trusted for. The one command closes its own process to other processes on Linux only, and
+in a container started by `env/run` the process above it (the container's first, which watches its input) is
+closed too (tests in `tests/test_env.py`, class `Tied`): a process a gate or a control starts, of the same user,
+cannot reach the run's output through `/proc` or a device file, nor open the memory of either process for writing.
+It can still send either a signal (they are of the same user): the one command then ends with a code that is not 0
+(137 for SIGKILL), whatever it printed last, or stop it (SIGSTOP), which holds the run; process 1 of a container ignores every signal sent from inside it,
+so no process a gate starts can make the run's exit code 0. A transcript saved by whoever started the run,
+outside the container (from `env/run`'s own output, or that of ssh or Docker), may be relied on for the exit code
+and for the last line, and only those are the command's beyond doubt. A gate's output is printed whole, with no
+mark, between the command's own lines: what the gate's processes wrote into it, the gate's own children included,
+is printed as theirs, and they can print whole lines that read exactly as the command's own (`ok    gate M
+passes`, `all checks passed (0 notes)`). So any line before the last may be a gate's, whatever it says. Not
+covered: a person watching at a terminal, where a process can write to the terminal itself (on a machine with no
+container, or with `OPENPHY_IN_IMAGE=1`); output saved to a file that a parcel's process can name and write (a
+file under the tree, or under `/tmp` inside the container); a process with the right to trace others (root with
+`CAP_SYS_PTRACE`, which Docker does not give by default); and a command that is not the one command (`env/run --
+sh -c '...'`, a run of the tests), whose own processes (the shell, the test runner) hold its output and are open
+to their children unless they close themselves. When a gate's or a control's process returns, every process left in
+its process group is ended (Linux, Python 3.11 or later); one that left the group (`setsid`) is not, and can go on
+while later gates run, as can one started by the lead's tests. Inside a container, everything left is ended when
+the container's first process ends.
+
+Two
 of the tests under `--jobs` ("a selection can never give a pass", "the environment is asked once") do not depend on
 controls running at the same time and do not show that they did: the first because a part run is worked out after
 every thread has ended, the second because the environment is asked before any thread starts; the tests of the
 clearing and of R5 under `--jobs` do show it.
 
-It needs Python 3 (3.12 is what it has been run on) with numpy. It lists the tree with git when the tree is a
-git checkout, and by walking it with `.gitignore`'s rules when it is not. Gates that need a simulator run
+It needs Python 3 (3.12 is what it has been run on) with numpy. It lists the tree by walking it with the top
+`.gitignore`'s rules, in a git checkout or not, and never runs `git`. Gates that need a simulator run
 inside the pinned tool image, through `env/run`.
+
+## The programs a command finds by name
+
+The rule: no gate and no command of the project runs code from a place a parcel's process can write. In the
+pinned image a gate runs as uid 1000, whose home `/headless` (and `/headless/.local`) is mode 777, and the image's
+login shell puts `/headless/.local/bin`, which does not exist, first on `PATH`. A parcel's process could make it and
+put a program there named as a tool, and everything the gate started by name after that process would run it (the
+simulator, which `sim/spice.py` started as `ngspice`, among them). Python has the same door: the image's
+`PYTHONPATH` puts `/headless/.local/lib/python3.12/site-packages` (which does not exist and can be made) first, the
+same directory is the user's site directory (a `.pth` file there runs at every start of Python), and its
+`PYTHONPYCACHEPREFIX` is `/tmp/pycache`, where anyone can put a compiled file that Python loads in place of a
+module's source; every Python started without `-I` (or `-E`) would load what a parcel's process put there. Two
+mends, each standing alone:
+
+- **`env/run`** sets, after the login shell's own and before that shell becomes the container's Python, the `PATH`
+  that `env/kits.json` pins beside the image's digest
+  (`image.path`: the image's own `PATH` less `/headless/.local/bin`; 11 entries, each a directory root owns, mode
+  755, or a link root owns in `/` to one). It refuses, with exit code 3 and nothing run, a pinned list that is
+  missing, empty, or has an entry that is not absolute, holds a character other than a letter, a digit or one of
+  `/ . _ + -`, or holds `..`. **`env/inside.py check`** then fails by name (`FAIL   path   ...`), before it looks at
+  any tool, on a `PATH` entry that is empty or relative, does not exist, is not a directory, or that the user it runs
+  as can write, itself or through a directory above it (as written or as resolved); it finds each tool on that
+  `PATH` itself and runs it by the absolute path found, failing (`FAIL   tool ...`) one whose file or a directory
+  above it the user can write. In the same way and at the same place `env/run` sets `PYTHONPATH` to the list
+  `env/kits.json` pins (`image.pythonpath`: the image's own, in its order, less the home's directory and two
+  entries that are not directories; 10 entries, each a directory root owns, mode 755), sets `PYTHONNOUSERSITE=1` and
+  `PYTHONDONTWRITEBYTECODE=1`, and takes `PYTHONPYCACHEPREFIX` away; it refuses a bad `pythonpath` as it does a bad
+  `path` (exit code 3, nothing run). `env/inside.py check` fails by name (`FAIL   python ...`) on a `PYTHONPATH`
+  entry as on a `PATH` entry, on either setting missing or the prefix set, and on what `python3` (found on the
+  `PATH`, started without `-I` in the working directory) says of itself: its user site on, a compiled-file prefix,
+  or an entry of its search path after the first (the script's own directory) that the user can write or make, or
+  that is relative and names something in the working directory; and (`FAIL   loader ...`) on `LD_PRELOAD` or
+  `LD_AUDIT` set or an `LD_LIBRARY_PATH` entry empty, relative, or one the user can write or make.
+- **`sim/spice.py`** finds the simulator once, when it is loaded (each gate that simulates loads it before its
+  first process of a parcel's), and refuses each run by name (`SpiceError`) when none was found, when its file or a
+  directory above it can be written, when a `PATH` entry ahead of the one it was found in is not absolute, does not
+  exist, is not a directory, or can be written or made, when `LD_PRELOAD` is set, when an `LD_LIBRARY_PATH` entry is
+  empty, not absolute or can be written or made, or when `LD_AUDIT`, `GCONV_PATH` or a variable named `SPICE_...` or
+  `NGSPICE_...` other than `SPICE_USERINIT_DIR` is set (each names something the loader or the simulator reads; the
+  image sets none). It starts the simulator by its absolute path, with a `PATH` of the entries that exist and
+  cannot be written or made, and the rest of the gate's environment as it is (the home, `HOME`, among it). It reads
+  the kits' start-up files (`.spiceinit`) when loaded, and only then (a kit whose file could not be read at load is
+  refused by name at each run), and writes the deck,
+  the start-up file and the log as new files, removing whatever was in their place (a link, say). Under the image's
+  own `PATH` (not through `env/run`) every simulation is refused, since its first entry can be made.
+
+"Can write" is either of: the access check says so (`os.access`, which counts groups and ACLs), or the user owns
+it (an owner can change the mode). As root everything can be written, so as root both refuse.
+
+### What this does not cover
+
+- A process of a parcel's that is still alive while the gate goes on. Running as the same user, it can rewrite the
+  deck or the start-up file between `sim/spice.py`'s writing and the simulator's reading of them, and any other
+  file the gate writes and reads back. Stopping such processes is each gate's. For the simulator's new directory
+  (below): such a process can list `/tmp`, find it, and write into it whatever its mode, since it runs as the same
+  user. The listing before the start refuses what it put there by then; the listing after the end refuses what it
+  left there and a change to the deck or the start-up file; neither sees a file it put there and took away again
+  between the two listings, which the simulator may have read. It can also rewrite the copy under `build/sim/`
+  after `run()` returns (no caller in the tree reads files there; `Result.workdir` names it), or put a link in place
+  of the directory there between its making and the copies into it, which then land where the link points.
+- A gate that loads `sim/spice.py` after a parcel's process has run: the checks above still refuse a simulator or a
+  `PATH` the parcel could have made, but a start-up file the parcel changed in the home before the load (one kit's,
+  sky130A's, is `/headless/.spiceinit`, mode 666) would be the one taken; one the parcel removed before the load
+  leaves that kit refused at every run of that gate.
+- Programs that gates start themselves by name (`calib/gate/check.py`, `calib/gate/fieldsolve.py`,
+  `rtl/gate/check.py` through `shutil.which`): they are the gates' files. Under `env/run` they are found on the
+  pinned `PATH`, which no parcel's process can add to; run any other way, they are not covered.
+- Files a tool reads at start from a place the user can write, other than the simulator's start-up file: the
+  home's other files (`.magicrc`, `.klayout/`, `.xschem/` and the like, all writable) are read by the tools that
+  use them. A login or
+  interactive shell started after a parcel's process would read the home's `.bashrc` (mode 666) or a `.profile`
+  the process made; no command of `env/run`, `env/inside.py` or `sim/spice.py` starts one then (`env/run`'s login
+  shell is the container's first process and runs before the command exists, then becomes Python; `env/inside.py`
+  no longer asks `bash` where a tool is).
+- What the image's login files start by name, before the pinned `PATH` is set: they run with the login shell's own
+  `PATH`, whose first entry `/headless/.local/bin` can be made. The container is new at each start, so nothing a
+  parcel's process wrote in an earlier container is there; the tree is mounted, and a login file that read or ran a
+  file of the tree would take it as it is.
+- A Python that a gate's process starts with an environment of its own making, or with `-E` and without `-I`
+  (`-E` drops `PYTHONNOUSERSITE` and turns the user site directory in the home back on): it is the gate's to start
+  its children with `-I`. And a name the image puts on the search path of every Python, `-I` or not, through a `.pth`
+  file of root's: `__editable__.kqcircuits-4.9.14.finder.__path_hook__`, relative, so taken in the working
+  directory. A directory of that name made there (at the tree's top, where commands run) is searched after
+  `/usr/local/lib/python3.12/dist-packages` and before `/usr/lib/python3/dist-packages`: a module put in it is
+  imported when no earlier entry has one of its name (a run showed one imported by `python3 -I`). `env/inside.py
+  check` fails by name while it is there; one made after the check is not seen by this, only as a new file of the
+  tree.
+- Other places the image's environment names that the user can write: `KLAYOUT_HOME` and the first entry of
+  `KLAYOUT_PATH`, `/headless/.klayout` (mode 777), where KLayout looks for macros; the only KLayout the tree starts
+  is `klayout -v` in `env/inside.py check`, which in a run did not run an autorun macro planted there.
+  `XDG_RUNTIME_DIR` (`/tmp/runtime-1000`, the user's own) and `HOME` (above). `CPATH` and `LIBRARY_PATH` end with an
+  empty entry (the working directory) for a C compiler, which nothing in the tree starts.
+- The tree itself, under `/foss/designs`, which a parcel's process can write: a gate that starts a Python child
+  on a file of the tree after such a process runs that file as it is then. Holding a gate's files to what was
+  registered is the gate's and `gates/run`'s (hashes, the clearing), not this.
+- **The files a kit names by relative name: mended in `sim/spice.py`, within these limits.** The kits' files the
+  deck reads are root's, but they name further model files by relative names (`cap_cmomf.lib`,
+  `../../../../libs.ref/...`), and ngspice-47 in the image looks for each, before the kit's own, in its working
+  directory, in the deck's directory and in the start-up file's directory (`SPICE_USERINIT_DIR`), and up to four
+  levels above them (sky130A); one trace with each of the three moved alone showed each followed. Until SP1b all
+  three were the run's directory under `build/sim/`, whose name (the run's name and the deck's hash) a parcel can
+  work out, so a file a parcel's process put there or in the tree above it was read in place of the kit's. Now each
+  `run()` makes a new directory (`tempfile.mkdtemp`, prefix `openphy-sim-`, mode 700, refused if inside the tree)
+  and runs the simulator 8 levels below it (each level mode 700; the deepest a kit was seen to go is 4, the margin
+  is 4 more), with the deck, the start-up file, the working directory and `SPICE_USERINIT_DIR` there. Directly
+  before the start the new directory is listed whole: anything but what the call made (real directories of mode
+  700 and two regular files with one link, all the user's) is refused by name and the simulator is not started.
+  Directly after it ends it is listed again: a file the call did not write and the deck does not name in a line
+  that writes one (`wrdata`, `write`, `wrs2p`), or a deck or start-up file changed since, is refused by name. The
+  deck, the start-up file, the files the deck wrote and the log are then copied as new files into
+  `build/sim/<name>-<hash>`, which the call empties or makes first (a link or a file there, or at `build/` or
+  `build/sim/`, is removed, never followed), and the new directory is removed (also on a refusal; a run killed
+  outright leaves it, mode 700, in the temporary directory). Tests: `tests/test_sim.py` `Apart` (a stand-in
+  simulator that looks for six relative names, up to 8 levels up, from each of the three directories) and
+  `ApartInTheImage` (the real simulator, files planted where it used to run). In the image, for the three kits'
+  decks and a deck of standard cells each, every name looked for was under the new directory or in a place this
+  user can neither write nor make, but for `/tmp` itself and the simulator's own scratch file in it, the home's
+  `.ngspice_history` and `.terminfo` (below), and the process's own `/proc/self/statm`; for those decks none was
+  under the tree. A deck that includes a file of the tree by its path has that file, and what it names, read where
+  they are: two of the tree's callers do, `calib/gate/tie.py` and `tools/profile/gate/pex.py`, each a file its gate
+  wrote under `build/` just before (a process still alive could change it: first item above).
+  Files planted at every place the old way looked, before and after the
+  gate's process loads `sim.spice`, and under `/tmp` and the home, did not change the figure. Not covered: a
+  process of a parcel's still alive while the simulator runs (first item above); a kit whose relative names go up
+  more than 8 levels (they would leave the new directory for `/tmp` and above); a kit that names a file by an
+  absolute path a parcel's process can write; any machine but the pinned image.
+- The kits' own files (found under `PDK_ROOT`, which root owns; `env/inside.py check` holds them to their
+  manifests) and the simulator's own libraries and code models (under `/foss/tools`, root's). The simulator also
+  looks in the home for `.ngspice_history` and `.terminfo` (absent in the image, and makeable), and makes its own
+  scratch file in `/tmp`.
+- Any machine but the pinned image, and a user who is root.
 
 ## Licence
 

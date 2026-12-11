@@ -22,6 +22,34 @@ A container does not outlive its caller. The command gets an empty standard inpu
 input is a pipe this script holds open and never writes to. When this script ends, however it ends, or when the
 machine that called it goes away, the pipe ends, a watcher in the container stops the command, and the
 container ends with it. Every container started here carries the label in LABEL, so they can be listed.
+Nothing above the command in the container holds its output where the command's processes can reach it: the
+container's first process (the watcher, see ENTRY and TIED) closes itself to other processes before the command
+starts, and passes the command nothing but its output and error. The command's own processes are its own affair.
+
+The programs a command finds by name. The rule: no command of the project runs code from a place a parcel's
+process can write. In the image the PATH is the list env/kits.json pins ("path"), set after the image's login
+shell has built its own and before the entry's exec, so that the container's first process (python3, found on
+that list), the command and everything it starts see that list and nothing of the login shell's; that list is the image's own PATH less /headless/.local/bin, which does not exist and
+which the image's user can create, so that a program put there by a parcel's process would otherwise be found ahead
+of the image's own (the simulator among them) by everything the gate started by name after that process. The
+modules a Python finds are held the same way, at the same place: PYTHONPATH is the list env/kits.json pins
+("pythonpath": the image's own less its first entry, /headless/.local/lib/python3.12/site-packages, which does not
+exist and which that user can create, and less two entries that are not directories), PYTHONNOUSERSITE=1 (no user
+site directory, so no .pth file there is run), PYTHONDONTWRITEBYTECODE=1, and the image's PYTHONPYCACHEPREFIX
+(/tmp/pycache, which anyone can write, and from which compiled files would be read in place of a module's source)
+is taken away. A "path" or "pythonpath" that is missing, empty, or has an entry that is not absolute or holds
+another character than a letter, a digit or one of / . _ + - is refused (exit code 3) and nothing is run.
+env/inside.py check refuses a PATH any entry of which the user can write or create, and a Python whose search path
+or settings are not so (see there); sim/spice.py holds the simulator to the same rule by itself. What this does
+NOT cover: what the image's login files start by name before the pin (with the login
+shell's own PATH: the container is new at each start, so nothing a parcel's process wrote in an earlier one is
+there, but the tree is mounted), a Python started with -E and without -I or with an environment of a process's
+own making, the relative name a .pth file of the image's puts on every Python's search path (-I included; a
+directory of that name in the working directory would be searched: env/inside.py check refuses one there when it
+runs), a program started by an absolute path the parcel chose, a process of the
+parcel's still alive while the gate goes on (it can write the files the gate writes and reads, the deck among
+them), a file in a writable place that a tool reads at start other than the ones sim/spice.py fixes (the
+simulator's start-up file), and any machine but the pinned image.
 
 No container on this machine. With OPENPHY_NO_DOCKER=1 in the environment this script starts no container on
 the machine it is called on: it says so and ends with exit code 5, having run nothing. It is for a machine
@@ -34,6 +62,7 @@ import io
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -54,12 +83,80 @@ OPENMP_THREADS = 1                                 # threads one program may mak
                                                    # OMP_NUM_THREADS; this limit it obeys, and its results are the same.
 DOCKER = ["docker"]                                # the Docker command; a test puts a stand-in here, in its own copy
 LABEL = "org.openphy.env-run=1"                    # on every container this script starts
-# What the container runs in place of the command alone: the command with an empty input of its own, and a
-# watcher on the container's input that stops the command when that input ends (see the last paragraph above).
-# The watcher holds nothing of the command's output, and is ended when the command ends by itself.
-TIED = ('exec 3<&0 0</dev/null; "$@" 3<&- & c=$!; '
-        '(cat <&3; kill "$c"; sleep 5; kill -9 "$c") >/dev/null 2>&1 & w=$!; '
-        'wait "$c"; r=$?; kill "$w" 2>/dev/null; exit "$r"')
+# What the container runs in place of the command alone. The entry is a login shell (the image's own login files
+# set the tools' paths), which sets PATH and PYTHONPATH to the pinned lists (in_image_script, below) and at once replaces itself
+# (exec, the same process 1) with Python, found on that list, running TIED: the
+# command with an empty input of its own, and a watcher (a thread of the same process) on the container's input
+# that stops the command when that input ends (see the last paragraph above). Before the command exists, that
+# process closes itself to other processes (prctl: not dumpable), so no process of the same user can reach its
+# descriptors through /proc: not the run's output, not the container's input. It holds no other descriptor.
+ENTRY = 'exec python3 -I -B -X pycache_prefix=/tmp/openphy-pycache-entry-$$ -c "$1" env-run "${@:2}"'
+TIED = r'''
+import ctypes, os, signal, subprocess, sys, threading
+try:
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(4, 0, 0, 0, 0) != 0:                       # PR_SET_DUMPABLE, 0
+        raise OSError(ctypes.get_errno(), os.strerror(ctypes.get_errno()))
+except (OSError, AttributeError) as exc:
+    sys.stderr.write("env-run: the container's first process could not close itself to other processes (%s); nothing was run\n" % exc)
+    sys.exit(125)
+signal.signal(signal.SIGINT, signal.SIG_DFL)                 # as process 1 of a container, it then ignores it too
+argv = sys.argv[2:]
+if not argv:
+    sys.stderr.write("env-run: no command was given; nothing was run\n")
+    sys.exit(127)
+try:
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, close_fds=True)
+except OSError as exc:
+    sys.stderr.write("env-run: %s: %s\n" % (argv[0] if argv else "", exc.strerror or exc))
+    sys.exit(127 if isinstance(exc, FileNotFoundError) else 126)
+def watch():
+    try:
+        while os.read(0, 65536):
+            pass
+    except OSError:
+        pass
+    if child.poll() is None:
+        child.send_signal(signal.SIGTERM)
+        try:
+            child.wait(5)
+        except subprocess.TimeoutExpired:
+            child.kill()
+threading.Thread(target=watch, daemon=True).start()
+code = child.wait()
+sys.exit(128 - code if code < 0 else code)
+'''
+PATH_SAFE = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._+-")     # the characters an entry may have
+
+
+def pinned_list(value):
+    """value (a list from env/kits.json) joined with ':', or None if it is not a list that can be used: empty, or an
+    entry not a string, not absolute, with a character outside PATH_SAFE (no ':', no quote, no space), or '..' in it."""
+    if not isinstance(value, list) or not value:
+        return None
+    for d in value:
+        if (not isinstance(d, str) or not d.startswith("/") or any(ch not in PATH_SAFE for ch in d)
+                or ".." in d.split("/")):
+            return None
+    return ":".join(value)
+
+
+def in_image_script(path, pythonpath):
+    """What bash -lc runs in the container: PATH and PYTHONPATH set to the lists env/kits.json pins (path and
+    pythonpath), PYTHONNOUSERSITE=1 and PYTHONDONTWRITEBYTECODE=1 set, PYTHONPYCACHEPREFIX taken away, then ENTRY.
+    The image's login shell builds a PATH and a PYTHONPATH of its own first; the first entry of each is a directory
+    under the home that does not exist and that the image's user can create, and the image's PYTHONPYCACHEPREFIX is
+    /tmp/pycache, which anyone can write: a program or a module (or a compiled file, or a .pth file in the user's
+    site directory) a parcel's process put there would be found ahead of the image's own by every later program
+    found by name or Python started without -I, the simulator included. With the pin in front of ENTRY, the python3
+    that ENTRY starts, the command TIED starts (the first word of the command) and everything the command starts
+    are found on the pinned lists only, and process 1 is Python with that environment and no other (the watcher is
+    a thread of it and starts no program). Returns None if either list is not one (pinned_list)."""
+    p, pp = pinned_list(path), pinned_list(pythonpath)
+    if p is None or pp is None:
+        return None
+    return ("PATH=%s; export PATH; PYTHONPATH=%s; export PYTHONPATH; PYTHONNOUSERSITE=1; export PYTHONNOUSERSITE; "
+            "PYTHONDONTWRITEBYTECODE=1; export PYTHONDONTWRITEBYTECODE; unset PYTHONPYCACHEPREFIX; %s" % (p, pp, ENTRY))
 
 
 def run_tied(cmd, env=None, watch=None):
@@ -98,15 +195,43 @@ def own_input():
         return None
 
 
+def read_plain(path):
+    """A regular file's text (UTF-8). OC6b, A: the name is opened without following a link and without waiting (a
+    FIFO opened so returns at once), and what was opened is looked at; anything but a regular file ends this script
+    with its name, never a wait."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError as exc:
+        raise SystemExit("env/run: %s cannot be read as a regular file (%s)" % (path, exc.strerror or exc))
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise SystemExit("env/run: %s is not a regular file, so it is not read" % path)
+        chunks = []
+        while True:
+            piece = os.read(fd, 1 << 20)
+            if not piece:
+                return b"".join(chunks).decode("utf-8")
+            chunks.append(piece)
+    finally:
+        os.close(fd)
+
+
 def docker(inner, watch=None):
     """Run inner (a list) in the image, here. Returns the exit code. The container ends when this process does,
     and when watch does (see run_tied)."""
     if os.environ.get("OPENPHY_NO_DOCKER") == "1":
         print("env/run: OPENPHY_NO_DOCKER is set, so no container is started on this machine; nothing was run.")
         return NOT_HERE
-    with io.open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
-        image = json.load(f)["image"]
+    image = json.loads(read_plain(os.path.join(ROOT, "env", "kits.json")))["image"]
     ref = "%s@%s" % (image["name"], image["digest"])
+    script = in_image_script(image.get("path"), image.get("pythonpath"))
+    if pinned_list(image.get("path")) is None:
+        print("env/run: env/kits.json pins no PATH for the image that can be used (\"path\": a list of absolute directories); nothing was run.")
+        return 3
+    if script is None:
+        print("env/run: env/kits.json pins no PYTHONPATH for the image that can be used (\"pythonpath\": a list of absolute directories); nothing was run.")
+        return 3
     have = subprocess.run(DOCKER + ["image", "inspect", ref], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if have.returncode:
         print("env/run: Docker does not have %s. Pulling it is the owner's call; this script never pulls." % ref)
@@ -115,7 +240,7 @@ def docker(inner, watch=None):
     cmd = DOCKER + ["run", "--rm", "-i", "--network", "none", "--label", LABEL,
            "-e", "IIC_OSIC_TOOLS_QUIET=1", "-e", "OPENPHY_IN_IMAGE=1", "-e", "OMP_THREAD_LIMIT=%d" % OPENMP_THREADS,
            "-v", "%s:%s" % (ROOT, image["mount"]), "-w", image["mount"],
-           "--entrypoint", "/bin/bash", ref, "-lc", TIED, "env-run"] + inner
+           "--entrypoint", "/bin/bash", ref, "-lc", script, "env-run", TIED] + inner
     sys.stdout.flush()
     return run_tied(cmd, env, watch)
 
@@ -192,8 +317,7 @@ def remote_side(mark):
     The command's output goes straight out. After it, on a line of its own, comes the mark this run was given,
     then the exit code, then the files the command wrote as a tar in base64. The exit code travels in the
     stream because a remote shell may flatten it to 0 or 1."""
-    with io.open(os.path.join(ROOT, ARGV_FILE), encoding="utf-8") as f:
-        argv = json.load(f)
+    argv = json.loads(read_plain(os.path.join(ROOT, ARGV_FILE)))
     os.remove(os.path.join(ROOT, ARGV_FILE))        # the command then sees the tree and nothing else
     before = snapshot(ROOT)
     inner = inner_of(argv)
@@ -250,6 +374,7 @@ def on_host(host, argv):
             out.flush()
             owed = line[len(body):]
         proc.wait()
+        proc.stdout.close()
         sender.join(10)               # with the other end gone a write still under way fails at once
         try:
             proc.stdin.close()
