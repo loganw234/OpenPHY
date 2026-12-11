@@ -9,6 +9,7 @@ a skipped check, a fixed factor or size, a reader that takes a card it should re
 not hold to, each makes a test fail. Nothing here needs Magic, FasterCap or ngspice; the figures the gate's own field
 solve would give are put in by hand. tests/breaks.py breaks the gate one way at a time and shows which test fails.
 """
+import collections
 import contextlib
 import hashlib
 import io
@@ -32,6 +33,7 @@ import doubling  # noqa: E402
 
 AUTH = check.read_json(os.path.join(GATE, "authority.json"))
 TARGETS = check.read_json(os.path.join(ROOT, "spec", "targets.json"))
+check.NUMBERS.update(check.numbers_of(AUTH))      # as run() sets them from authority.json 'numbers' (GX7, F4)
 SOLVED = {"ok": True, "pair_af_per_um": 127.58, "wire_af_per_um": 84.75}
 SEED = 25            # the controls' seed: every kind's factor away from 2 and from the others, every wire away from
                      # the worked example's length
@@ -65,6 +67,11 @@ else:
     orig = vals(cfg["tech"])
     used = orig
     copy = len(sys.argv) > 7
+    if cfg.get("sleep"):
+        import time
+        time.sleep(cfg["sleep"])
+    if copy and cfg.get("fail_on_copy"):
+        sys.exit(3)
     if copy and cfg["uses_copy"]:
         used = vals(json.load(open(sys.argv[7]))["replace"][cfg["tech"]])
     kw = {w: used[w] / orig[w] for w in WORDS}
@@ -99,13 +106,17 @@ else:
     if cell == "plate_large":
         cards, port = ["C0 top bot " + F(b["c1"] * m["plate"] * k["c1"])], "top bot"
     elif cell == "plate_small":
-        cards, port = ["C0 top bot " + F(b["c2"] * m["plate"] * k["c2"])], "top bot"
+        c2m = cfg.get("c2_mult", 1.0) * (cfg.get("c2_copy_mult", 1.0) if copy else 1.0)
+        cards, port = ["C0 top bot " + F(b["c2"] * m["plate"] * k["c2"] * c2m)], "top bot"
     elif cell == "wire_r":
-        cards = ["R0 a m %.9f" % (b["r"] / 2 * m["r"] * rk), "R1 m b %.9f" % (b["r"] / 2 * m["r"] * rk), "C0 m 0 " + F(b["rc"] * k["rc"])]
+        cards = ["R0 a m %.9f" % (b["r"] / 2 * m["r"] * rk), "R1 m b %.9f" % (b["r"] / 2 * m["r"] * rk)]
+        if not (cfg.get("no_rc") or (copy and cfg.get("no_rc_on_copy"))):
+            cards.append("C0 m 0 " + F(b["rc"] * k["rc"]))
         port = "a b"
     elif cell in ("sub_large", "sub_small"):
         n = "s1" if cell == "sub_large" else "s2"
-        cards, port = ["C0 top 0 " + F(b[n + "a"] * k["sa"] + b[n + "p"] * k["sp"])], "top"
+        sm = cfg.get("s2_mult", 1.0) * (cfg.get("s2_copy_mult", 1.0) if copy else 1.0) if n == "s2" else 1.0
+        cards, port = ["C0 top 0 " + F((b[n + "a"] * k["sa"] + b[n + "p"] * k["sp"]) * sm)], "top"
     elif cell == "side":
         # as Magic 8.3.706 does (GX6's probe), the side's fringe also grows with the overlap kind's figure: by
         # 1.0931 at 2.97 on SG13G2; here by 1 + 0.1 x (f_overlap - 1), so that only a second copy whose overlap kind
@@ -119,7 +130,7 @@ else:
         cards += ["C1 p 0 " + F(b["pg"] * k["pg"]), "C2 n 0 " + F(b["pg"] * k["pg"])]
         port = "p n"
     with io.open(out, "w", encoding="utf-8", newline="\n") as f:
-        f.write(".subckt %s %s\n%s\n.ends\n" % (cell, port, "\n".join(cards + cfg.get("extra", []))))
+        f.write(".subckt %s %s\n%s\n.ends\n" % (cell, port, "\n".join(cards + cfg.get("extra", []) + (cfg.get("extra_on_copy", []) if copy else []))))
 '''
 
 TECH = "extract\n defaultoverlap m2 m1 67.2262\n defaultsideoverlap m2 m1 8.0\n defaultperimeter m1 sub 84.75\n" \
@@ -227,6 +238,15 @@ def quiet(fn, *a, **k):
 
 def fails(lines):
     return [t for m, _, t in lines if m == "FAIL"]
+
+
+def call(test, fn, *a, **k):
+    """fn(*a, **k); an exception from it fails the test by assertion (GX7, F3: a test that errors is not a catch, so
+    a test written to show that the gate raises nothing must fail, not error, when it does)."""
+    try:
+        return fn(*a, **k)
+    except Exception as exc:          # noqa: B902
+        test.fail("%s raised %s: %s" % (getattr(fn, "__name__", fn), type(exc).__name__, str(exc)[:300]))
 
 
 class Comparison(unittest.TestCase):
@@ -482,7 +502,8 @@ class PairChecks(unittest.TestCase):
         self.assertEqual(result, "not passed")
         # at seed 25 SG13G2's wire_c is drawn at 100 um, the worked example's own length: there (c) cannot miss
         self.assertEqual(check.draw(AUTH, SEED)["sizes"]["ihp-sg13g2"]["wire_c"], AUTH["kits"]["ihp-sg13g2"]["structures"]["wire_c"]["length_um"])
-        self.assertEqual(missed, ["(a) plate", "(b) resistance", "(d) coupling"])
+        # its plate per area at the drawn sizes is below zero: refused by name (GX7, F7), and the gate goes on
+        self.assertEqual(missed, ["(a) plate: per area not above zero", "(b) resistance", "(d) coupling"])
 
     def test_extra_cards_refused(self):
         result, missed, gate_fail, lines = quiet(run_fake, extra=[".meas tran x param='1'"])
@@ -620,7 +641,7 @@ class ChangedFileControl(unittest.TestCase):
         self.assertEqual(result, "not passed")
         self.assertEqual(gate_fail, 1)
         self.assertEqual([t for t in fails(lines) if "control" in t],
-                         ["fake on ihp-sg13g2 control: the changed extraction file could not be run through the flow: CannotDouble: the flow names no extraction file"])
+                         ["fake on ihp-sg13g2 control: the control could not go on: the flow's list of extraction files (files.json): the flow names no extraction file"])
 
     def test_two_extraction_files_one_name(self):
         """WX3's break wx3_two_files_one_name: two files of one name would be copied onto one path."""
@@ -633,7 +654,7 @@ class ChangedFileControl(unittest.TestCase):
         self.assertEqual(result, "not passed")
         self.assertEqual(gate_fail, 1)
         self.assertEqual([t for t in fails(lines) if "control" in t],
-                         ["fake on ihp-sg13g2 control: the changed extraction file could not be run through the flow: CannotDouble: two extraction files share a name"])
+                         ["fake on ihp-sg13g2 control: the control could not go on: the flow's list of extraction files (files.json): two extraction files share a name"])
 
 
 class ExtractionFiles(unittest.TestCase):
@@ -727,12 +748,13 @@ class Offers(unittest.TestCase):
 
     def expected(self, offers, absent):
         check.LINES[:] = []
-        quiet(check.check_expected, AUTH, offers, absent)
+        call(self, quiet, check.check_expected, AUTH, offers, absent)
         return [(m, t) for m, _, t in check.LINES]
 
     def test_magic_on_sg13g2_must_be_offered(self):
         out = self.expected([("magic", "sky130A")], {("magic", "ihp-sg13g2"): "r", ("kpex", "sky130A"): "r", ("kpex", "ihp-sg13g2"): "r"})
-        self.assertEqual([t for m, t in out if m == "FAIL"][0][:24], "magic on ihp-sg13g2 is n")
+        self.assertEqual([t for m, t in out if m == "FAIL"],
+                         ["magic on ihp-sg13g2 is not offered, and the plan asks for it: " + [e["why"] for e in AUTH["expected_pairs"] if e["must_be_run"]][0]])
 
     def test_an_expected_pair_neither_offered_nor_declared(self):
         out = self.expected([("magic", "sky130A"), ("magic", "ihp-sg13g2")], {("kpex", "sky130A"): "r"})
@@ -874,7 +896,7 @@ class PassedFile(unittest.TestCase):
             json.dump({"results": records}, f)
         self.addCleanup(os.remove, p)
         check.LINES[:] = []
-        quiet(check.part_passed, p, results)
+        call(self, quiet, check.part_passed, p, results)
         return [(m, t) for m, _, t in check.LINES]
 
     def rec(self, ext, kit, result, version="v1"):
@@ -964,14 +986,30 @@ class KilledGate(unittest.TestCase):
 class Forged(unittest.TestCase):
     """The lead's stub (tests/forge_ring.py, a copy of round1/gx_forge_ring.py), given as --ring with --only ring."""
 
+    def copy_tree(self):
+        """What check.py --only ring reads, copied: the gate (with its controls, not their breaks), spec/ and
+        third_party/. The gate writes build/gateX/ring_predict under the copy, not the tree (GX7, F9; WX6 finding 14)."""
+        tmp = tempfile.mkdtemp(prefix="gx_forged_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        skip = shutil.ignore_patterns("__pycache__", "*.pyc", "breaks")
+        shutil.copytree(GATE, os.path.join(tmp, "calib", "gate"), ignore=skip)
+        for top in ("spec", "third_party"):
+            shutil.copytree(os.path.join(ROOT, top), os.path.join(tmp, top), ignore=skip)
+        return tmp
+
     def run_gate(self, forge_tie):
         taps = check.measured_fit(AUTH)[0]
-        env = dict(os.environ, GX_ROOT=ROOT, GX_TAPS=",".join(str(t) for t in sorted(taps)))
+        before = os.path.exists(os.path.join(ROOT, "build", "gateX", "ring_predict"))
+        root = self.copy_tree()
+        env = dict(os.environ, GX_ROOT=root, GX_TAPS=",".join(str(t) for t in sorted(taps)))
         if forge_tie:
             env["FORGE_TIE"] = "1"
-        p = subprocess.run([sys.executable, "-I", "-B", os.path.join(GATE, "check.py"), "--only", "ring",
+        p = subprocess.run([sys.executable, "-I", "-B", os.path.join(root, "calib", "gate", "check.py"), "--only", "ring",
                             "--ring", os.path.join(HERE, "forge_ring.py")],
-                           cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
+                           cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
+        self.assertTrue(before or not os.path.exists(os.path.join(ROOT, "build", "gateX", "ring_predict")),
+                        "the test left build/gateX/ring_predict in the tree")
+        self.tie = os.path.join(root, "calib", "gate", "controls", "tie.json")
         return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
 
     def test_an_unexpected_error_ends_on_the_gates_own_lines(self):
@@ -984,7 +1022,7 @@ class Forged(unittest.TestCase):
         buf = io.StringIO()
         try:
             with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
-                rc = check.main(["--only", "inputs"])
+                rc = call(self, check.main, ["--only", "inputs"])
         finally:
             check.part_inputs = old
             check.output_files = old_files
@@ -1015,9 +1053,10 @@ class Forged(unittest.TestCase):
 
     def test_forged_tie_is_not_believed_and_the_guard_fails(self):
         if os.path.exists(check.TIE):
-            self.skipTest("a kept tie exists; the test would overwrite it")
-        self.addCleanup(lambda: os.path.exists(check.TIE) and os.remove(check.TIE))
+            self.skipTest("a kept tie exists; the test would be of another tie")
         rc, out = self.run_gate(True)
+        self.assertTrue(os.path.exists(self.tie), "the forged tie was written in the copy")
+        self.assertFalse(os.path.exists(check.TIE), "the tree's own controls/ is not written")
         self.assertNotIn("tie kept", out)
         self.assertIn("tie not run", out)
         self.assertIn("FAIL    guard", out)
@@ -1067,11 +1106,14 @@ class ReadFirst(unittest.TestCase):
             ran.append(1)            # in a whole run the flow's processes have run by now (part 'extract')
             return old[4](*a, **k)
         check.measured_fit, check.run_part_process, check.output_files, check.sha256, check.part_ring = fit, proc, (lambda: []), sha, ring
+        work, check.WORK = check.WORK, tempfile.mkdtemp(prefix="gx_readfirst_")
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 check.run(["--only", "ring", "--ring", os.path.join(GATE, "stubs", "pass_ring.py")])
         finally:
             check.measured_fit, check.run_part_process, check.output_files, check.sha256, check.part_ring = old
+            shutil.rmtree(check.WORK, ignore_errors=True)
+            check.WORK = work
             del check.LINES[:]
         self.assertTrue(ran, "the ring's prediction ran")
         self.assertIn(("fit", False), calls)
@@ -1086,11 +1128,14 @@ class ReadFirst(unittest.TestCase):
             seen.append(list(files))
             return old[0](files)
         check.guarded_hashes, check.output_files = gh, (lambda: [])
+        work, check.WORK = check.WORK, tempfile.mkdtemp(prefix="gx_readfirst_")
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 check.run(["--only", "ring", "--ring", os.path.join(GATE, "stubs", "pass_ring.py")])
         finally:
             check.guarded_hashes, check.output_files = old
+            shutil.rmtree(check.WORK, ignore_errors=True)
+            check.WORK = work
             del check.LINES[:]
         self.assertEqual(len(seen), 2)
         for files in seen:
@@ -1235,6 +1280,40 @@ class NotOwned(unittest.TestCase):
             kept = [l.rstrip("\n") for l in f if l.startswith("PASS    guard")]
         self.assertEqual(kept, [want.replace("MANIFEST.json)", "MANIFEST.json; the run's layouts)")])
 
+    def test_the_guard_line_of_a_part_extract_run(self):
+        """GX7, F2 (WX6 break wx6_guard_line_without_the_layouts): a run with part 'extract' prints the kept runs'
+        guard line, which names the run's layouts. The layouts and the flow's part are stood in for here."""
+        work = tempfile.mkdtemp(prefix="gx_guardline_")
+        self.addCleanup(shutil.rmtree, work, True)
+
+        def layouts(auth, dr):
+            p = os.path.join(work, "layout", "k.gds")
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "wb") as f:
+                f.write(b"x")
+            return {"k": p}, {}
+        old = check.ROOT, check.output_files, check.write_layouts, check.part_extract
+        check.ROOT, check.output_files, check.write_layouts, check.part_extract = self.root, (lambda: []), layouts, (lambda *a: ({}, None))
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                call(self, check.main, ["--only", "extract", "--seed", "25", "--flow", os.path.join(work, "none.py")])
+        finally:
+            check.ROOT, check.output_files, check.write_layouts, check.part_extract = old
+            del check.LINES[:]
+        guard = [l for l in buf.getvalue().split("\n") if l.startswith("PASS    guard") or l.startswith("FAIL    guard")]
+        with io.open(os.path.join(GATE, "controls", "pass.txt"), encoding="utf-8") as f:
+            kept = [l.rstrip("\n") for l in f if l.startswith("PASS    guard")]
+        self.assertEqual(guard, kept)
+
+    def test_targets_with_1e999(self):
+        """GX7, F1 and F5: a line of 1e999 in spec/targets.json is refused by name before anything runs."""
+        with io.open(os.path.join(self.root, "spec/targets.json"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(text.count('"plate_within_percent": 10.0'), 1)
+        self.write("spec/targets.json", text.replace('"plate_within_percent": 10.0', '"plate_within_percent": 1e999'))
+        self.assert_named(["the pass lines cannot be read: spec/targets.json is not JSON the gate can read"], part="lines")
+
     def test_the_tree_as_it_is(self):
         rc, out = self.gate()
         self.assertFalse([l for l in out if l.startswith("FAIL    inputs") and ("third_party" in l or "env/manifests" in l)], out)
@@ -1295,7 +1374,7 @@ class NotOwned(unittest.TestCase):
         old = check.ROOT
         check.ROOT = self.root
         try:
-            fit, _ = check.read_ring(AUTH)
+            fit, _ = call(self, check.read_ring, AUTH)
         finally:
             check.ROOT = old
         self.assertTrue(isinstance(fit, str) and "cannot be read as the measured table" in fit, fit)
@@ -1380,7 +1459,7 @@ class MagicTerms(unittest.TestCase):
         old_pdk, check.LINES[:] = os.environ.get("PDK_ROOT"), []
         os.environ["PDK_ROOT"] = tmp
         try:
-            quiet(check.part_inputs, AUTH)
+            call(self, quiet, check.part_inputs, AUTH)
             lines = list(check.LINES)
         finally:
             del check.LINES[:]
@@ -1446,7 +1525,8 @@ class KeptRuns(unittest.TestCase):
 
 
 class Harness(unittest.TestCase):
-    """breaks.py writes no kept file from a baseline that failed (WX2, finding 3)."""
+    """breaks.py writes no kept file from a baseline that failed (WX2, finding 3); a test that ERRORS on a break is
+    not a catch, and the harness says which tests failed and which errored, apart (GX7, F3; WX6 finding 10)."""
 
     def load(self):
         import importlib.util
@@ -1455,36 +1535,597 @@ class Harness(unittest.TestCase):
         spec.loader.exec_module(mod)
         return mod
 
-    def run_harness(self, baseline):
+    def run_harness(self, baseline, broken=None, breaks=()):
+        """breaks.py's main on a scratch tree with its run_tests replaced: the first call gives baseline, every later
+        call broken. Returns (exit, the kept files, what it printed)."""
         mod = self.load()
         d = tempfile.mkdtemp(prefix="gx_harness_")
         try:
             root, out = os.path.join(d, "root"), os.path.join(d, "out")
             os.makedirs(root)
             os.makedirs(out)
+            with io.open(os.path.join(root, "f.txt"), "w", encoding="utf-8") as f:
+                f.write("x\n")
             with io.open(os.path.join(out, "baseline.txt"), "w", encoding="utf-8") as f:
                 f.write("the kept baseline\n")
-            mod.ROOT, mod.OUT, mod.BREAKS = root, out, []
-            mod.run_tests = lambda copy: baseline
-            rc = quiet(mod.main)
+            mod.ROOT, mod.OUT, mod.BREAKS = root, out, list(breaks)
+            calls = []
+
+            def tests(copy):
+                calls.append(copy)
+                return baseline if len(calls) == 1 else broken
+            mod.run_tests = tests
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = call(self, mod.main)
             kept = {}
             for name in sorted(os.listdir(out)):
                 with io.open(os.path.join(out, name), encoding="utf-8") as f:
                     kept[name] = f.read()
-            return rc, kept
+            return rc, kept, buf.getvalue().rstrip("\n").split("\n")
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    GOOD = (0, "test_x (a.B.test_x) ... ok\ntest_y (a.B.test_y) ... ok\nRan 2 tests\n\nOK", {"a.B.test_x", "a.B.test_y"}, [], [], "Ran 2 tests")
+
     def test_failed_baseline_writes_nothing(self):
-        rc, kept = self.run_harness((1, "FAIL: test_x (a.B)\nRan 1 test\n\nFAILED (failures=1)", {"test_x"}, ["a.B"], "Ran 1 test"))
+        rc, kept, _ = self.run_harness((1, "FAIL: test_x (a.B.test_x)\nRan 1 test\n\nFAILED (failures=1)", {"a.B.test_x"}, ["a.B.test_x"], [], "Ran 1 test"))
+        self.assertEqual(rc, 1)
+        self.assertEqual(kept, {"baseline.txt": "the kept baseline\n"})
+
+    def test_errored_baseline_writes_nothing(self):
+        rc, kept, _ = self.run_harness((1, "ERROR: test_x (a.B.test_x)\nRan 1 test\n\nFAILED (errors=1)", {"a.B.test_x"}, [], ["a.B.test_x"], "Ran 1 test"))
         self.assertEqual(rc, 1)
         self.assertEqual(kept, {"baseline.txt": "the kept baseline\n"})
 
     def test_passed_baseline_is_kept_with_the_last_line(self):
-        rc, kept = self.run_harness((0, "test_x (a.B) ... ok\nRan 1 test\n\nOK", {"test_x"}, [], "Ran 1 test"))
+        rc, kept, _ = self.run_harness(self.GOOD)
         self.assertEqual(rc, 0)
-        self.assertIn("tests exit 0; Ran 1 test; OK", kept["baseline.txt"])
+        self.assertIn("tests exit 0; Ran 2 tests; OK", kept["baseline.txt"])
         self.assertEqual(kept["result.txt"].split("\n")[-2], "breaks: 0 of 0 caught")
+
+    def test_an_error_is_not_a_catch(self):
+        brk = [("b", "f.txt", "x\n", "y\n")]
+        rc, kept, said = self.run_harness(self.GOOD, (1, "ERROR: test_x (a.B.test_x)\nRan 2 tests\n\nFAILED (errors=1)", {"a.B.test_x", "a.B.test_y"},
+                                                      [], ["a.B.test_x"], "Ran 2 tests"), brk)
+        self.assertEqual(rc, 1)
+        self.assertEqual(said[-2:], ["%-36s NOT CAUGHT; errored, not a catch: B.test_x" % "b", "breaks: 0 of 1 caught"])
+
+    def test_a_fail_is_a_catch_and_errors_are_said_apart(self):
+        brk = [("b", "f.txt", "x\n", "y\n")]
+        rc, kept, said = self.run_harness(self.GOOD, (1, "FAIL: test_y (a.B.test_y)\nERROR: test_x (a.B.test_x)\nRan 2 tests", {"a.B.test_x", "a.B.test_y"},
+                                                      ["a.B.test_y"], ["a.B.test_x"], "Ran 2 tests"), brk)
+        self.assertEqual(rc, 0)
+        self.assertEqual(said[-2:], ["%-36s caught by B.test_y; errored, not a catch: B.test_x" % "b", "breaks: 1 of 1 caught"])
+        self.assertIn("caught by (FAIL): a.B.test_y; errored (not a catch): a.B.test_x", kept["b.txt"])
+
+
+def refused(test, fn, *a, **k):
+    """fn(*a, **k) must raise strict.Refused (or check.LinesRefused / check.NumbersRefused); returns its text. Any other
+    exception, or none, fails the test by assertion (GX7, F3)."""
+    try:
+        fn(*a, **k)
+    except (strict.Refused, check.LinesRefused, check.NumbersRefused) as exc:
+        return str(exc)
+    except Exception as exc:          # noqa: B902
+        test.fail("%s raised %s, not a refusal by name: %s" % (getattr(fn, "__name__", fn), type(exc).__name__, str(exc)[:300]))
+    test.fail("%s refused nothing" % getattr(fn, "__name__", fn))
+
+
+class Numbers(object):
+    """check.NUMBERS changed for one test and put back."""
+
+    def __init__(self, **change):
+        self.change = change
+
+    def __enter__(self):
+        self.old = dict(check.NUMBERS)
+        check.NUMBERS.update(self.change)
+
+    def __exit__(self, *exc):
+        check.NUMBERS.clear()
+        check.NUMBERS.update(self.old)
+
+
+class Readers(unittest.TestCase):
+    """GX7, F1 (WX6 finding 1): no value a flow, a kit or the parcel writes stops the gate. Every error a reader can
+    raise is its named refusal."""
+
+    def write(self, data, binary=False):
+        fd, p = tempfile.mkstemp(prefix="gx_read_")
+        os.close(fd)
+        self.addCleanup(os.remove, p)
+        with open(p, "wb") as f:
+            f.write(data if binary else data.encode("utf-8"))
+        return p
+
+    def test_spice_value_beyond_a_float(self):
+        for tok in ("1e309", "1e999", "1e-400", "9" * 400, "1e309meg"):
+            with self.subTest(tok=tok):
+                try:
+                    strict.spice_value(tok)
+                except ValueError as exc:
+                    self.assertIn("is not a positive finite value", str(exc))
+                except Exception as exc:          # noqa: B902
+                    self.fail("spice_value(%r) raised %s: %s" % (tok, type(exc).__name__, exc))
+                else:
+                    self.fail("spice_value(%r) took it" % tok)
+
+    def test_json_beyond_a_float_or_too_deep(self):
+        for why, text in (("1e999", '{"a": 1e999}'), ("1e309", '{"a": [1e309]}'), ("a whole number of 400 digits", '{"a": 1%s}' % ("0" * 400)),
+                          ("a whole number of 5000 digits", '{"a": 1%s}' % ("0" * 5000)),
+                          ("nested past Python's limit", "[" * 100000 + "]" * 100000), ("not UTF-8", None)):
+            with self.subTest(why=why):
+                p = self.write(b"{\"a\": \"\xff\"}" if text is None else text, binary=text is None)
+                said = refused(self, strict.load_json, p)
+                self.assertTrue(said.startswith(p), said)
+
+    def test_netlist_not_utf8(self):
+        p = self.write(b".subckt plate_large top bot\nC0 top bot 1e-15 \xff\n.ends\n", binary=True)
+        self.assertIn("cannot be read", refused(self, strict.read_rc_netlist, p, "plate_large", ["top", "bot"]))
+
+    def test_netlist_value_beyond_a_float(self):
+        p = self.write(".subckt plate_large top bot\nC0 top bot 1e309\n.ends\n")
+        self.assertEqual(refused(self, strict.read_rc_netlist, p, "plate_large", ["top", "bot"]),
+                         "%s line 2: '1e309' is not a positive finite value" % p)
+
+    def test_ring_netlist_subckt_without_a_name(self):
+        p = self.write(".subckt\n.ends\n")
+        self.assertEqual(refused(self, strict.check_ring_netlist, p, []), "%s line 1: a .subckt with no name" % p)
+
+    def test_ring_netlist_not_utf8(self):
+        p = self.write(b".subckt a x\nC0 x 0 1e-15\n* \xff\n.ends\n", binary=True)
+        self.assertIn("cannot be read", refused(self, strict.check_ring_netlist, p, []))
+
+    def test_offers_that_are_not_lists(self):
+        for offers in (3, "x", None, {"a": 1}):
+            with self.subTest(offers=offers):
+                p = self.write(json.dumps({"offers": offers, "not_offered": []}))
+                self.assertIn("each a list", refused(self, check.read_offers, p))
+
+    def test_1e309_in_an_unclaimed_pair_is_a_report(self):
+        """The lead's test: 1e309 in a netlist of a pair not claimed is a report line, and no FAIL (the verdict is
+        the count of FAIL lines: the gate passes on it)."""
+        result, missed, gate_fail, lines = call(self, quiet, run_fake, claimed=False, extra=["C9 top 0 1e309"])
+        self.assertEqual(fails(lines), [])
+        said = [t for m, _, t in lines if m == "report" and "refused" in t]
+        self.assertEqual(len(said), 1, said)
+        self.assertTrue(said[0].startswith("fake on ihp-sg13g2, plate_large [not claimed in passed.json]: refused: "), said[0])
+        self.assertTrue(said[0].endswith("line 3: '1e309' is not a positive finite value"), said[0])
+        self.assertEqual(result, "not passed")
+
+    def test_1e309_in_a_claimed_pair_is_its_fail(self):
+        result, missed, gate_fail, lines = call(self, quiet, run_fake, claimed=True, extra=["C9 top 0 1e309"])
+        f = fails(lines)
+        self.assertEqual(len(f), 1, f)
+        self.assertTrue(f[0].startswith("fake on ihp-sg13g2, plate_large: refused: "), f[0])
+        self.assertTrue(f[0].endswith("line 3: '1e309' is not a positive finite value"), f[0])
+
+    def test_1e309_on_the_copy_only(self):
+        result, missed, gate_fail, lines = call(self, quiet, run_fake, claimed=True, extra_on_copy=["C9 top 0 1e309"])
+        f = fails(lines)
+        self.assertEqual(len(f), 1, f)
+        self.assertTrue(f[0].startswith("fake on ihp-sg13g2 control: the control could not go on: plate_large extracted with the changed copies: "
+                                        "the flow was refused: "), f[0])
+        self.assertTrue(f[0].endswith("line 3: '1e309' is not a positive finite value"), f[0])
+
+
+class Causes(unittest.TestCase):
+    """GX7, F6 (WX6 finding 8): a printed cause is the cause. No capacitance before or after is a FAIL by name; the
+    flow failing in the control is a FAIL that says so; any other error in the control is the gate's own, named so."""
+
+    def test_no_capacitance_before(self):
+        result, missed, gate_fail, lines = call(self, quiet, run_fake, no_rc=True)
+        f = fails(lines)
+        self.assertEqual(len(f), 1, f)
+        self.assertTrue(f[0].startswith("fake on ihp-sg13g2 control: wire_r, its capacitance 0.0 aF: the figure before is 0, not above zero and finite"), f[0])
+        self.assertEqual((result, gate_fail), ("not passed", 1))     # the line is not only printed: the pair fails
+
+    def test_no_capacitance_after(self):
+        result, missed, gate_fail, lines = call(self, quiet, run_fake, no_rc_on_copy=True)
+        f = fails(lines)
+        self.assertEqual(len(f), 1, f)
+        self.assertTrue(f[0].startswith("fake on ihp-sg13g2 control: wire_r, its capacitance 0.0 aF: the figure with the changed copies is 0, not above zero and finite"), f[0])
+        self.assertEqual((result, gate_fail), ("not passed", 1))
+
+    def test_the_flow_failing_in_the_control(self):
+        result, missed, gate_fail, lines = call(self, quiet, run_fake, fail_on_copy=True)
+        f = fails(lines)
+        self.assertEqual(len(f), 1, f)
+        self.assertTrue(f[0].startswith("fake on ihp-sg13g2 control: the control could not go on: plate_large extracted with the changed copies: "
+                                        "the flow was refused: flow.py extract exited 3"), f[0])
+
+    def test_the_gates_own_error_is_named_and_fails_unclaimed(self):
+        old = check.wire_ratio
+
+        def broken(*a):
+            raise KeyError("the gate's own fault")
+        check.wire_ratio = broken
+        try:
+            result, missed, gate_fail, lines = call(self, quiet, run_fake, claimed=False)
+        finally:
+            check.wire_ratio = old
+        f = fails(lines)
+        self.assertEqual(len(f), 1, f)
+        self.assertTrue(f[0].startswith("fake on ihp-sg13g2 control [not claimed in passed.json]: an error the gate does not expect, in its own control "
+                                        "(the gate's fault, not the flow's): KeyError: "), f[0])
+
+
+class PerArea(unittest.TestCase):
+    """GX7, F7 (WX6 finding 9): a per area of zero or below is refused: by name if claimed, a report if not; for the
+    plates and the squares, before and with the changed copies."""
+
+    def test_plates_before(self):
+        for claimed in (True, False):
+            with self.subTest(claimed=claimed):
+                result, missed, gate_fail, lines = call(self, quiet, run_fake, claimed=claimed, c2_mult=10.0)
+                said = [t for m, _, t in lines if "per area (Metal2 over Metal1, top-bot) is" in t]
+                self.assertEqual(len(said), 1, lines)
+                self.assertIn("not above zero and finite, which no plate has; refused", said[0])
+                if claimed:
+                    self.assertIn(said[0], fails(lines))
+                else:
+                    self.assertEqual(fails(lines), [])
+                self.assertEqual(missed[:1], ["(a) plate: per area not above zero"])
+
+    def test_squares_before(self):
+        for claimed in (True, False):
+            with self.subTest(claimed=claimed):
+                result, missed, gate_fail, lines = call(self, quiet, run_fake, claimed=claimed, s2_mult=10.0)
+                said = [t for m, _, t in lines if "the Metal1 squares' per area to the substrate is" in t]
+                self.assertEqual(len(said), 1, lines)
+                if claimed:
+                    self.assertIn(said[0], fails(lines))
+                else:
+                    self.assertEqual(fails(lines), [])
+                self.assertIn("Metal1 squares: per area not above zero", missed)
+
+    def test_plates_with_the_changed_copies(self):
+        result, missed, gate_fail, lines = call(self, quiet, run_fake, c2_copy_mult=10.0)
+        f = fails(lines)
+        self.assertEqual(len(f), 1, f)
+        self.assertTrue(f[0].startswith("fake on ihp-sg13g2 control: plate per area -"), f[0])
+        self.assertIn(": the figure with the changed copies is -", f[0])
+        self.assertEqual((result, gate_fail), ("not passed", 1))
+
+    def test_squares_with_the_changed_copies(self):
+        result, missed, gate_fail, lines = call(self, quiet, run_fake, s2_copy_mult=10.0)
+        f = fails(lines)
+        self.assertEqual(len(f), 1, f)
+        self.assertTrue(f[0].startswith("fake on ihp-sg13g2 control: Metal1 square to the substrate per area -"), f[0])
+        self.assertIn(": the figure with the changed copies is -", f[0])
+        self.assertEqual((result, gate_fail), ("not passed", 1))
+
+
+class WX6Breaks(unittest.TestCase):
+    """GX7, F2: WX6's five breaks that no test caught, each now caught by a test here that fails by assertion."""
+
+    def test_square_control_per_area_is_the_squares(self):
+        """wx6_squares_per_area_with_the_plates_sides: the squares' per area is worked with the squares' sides."""
+        fa = check.draw(AUTH, SEED)["factors"]["area"]
+        result, missed, gate_fail, lines = call(self, quiet, run_fake)
+        said = [t for m, _, t in lines if "Metal1 square to the substrate per area" in t]
+        self.assertEqual(said, ["fake on ihp-sg13g2 control: Metal1 square to the substrate per area %.2f aF/um^2, %.3f times before (the area kind's %.2f: must be that within 10 %%)"
+                                % (35.0 * fa, fa, fa)])
+
+    def test_kinds_held_to_doubling(self):
+        """wx6_kinds_not_held_to_doubling: authority.json's kinds must be doubling.KINDS, in its order."""
+        a = json.loads(json.dumps(AUTH))
+        a["draw"]["kinds"] = list(reversed(a["draw"]["kinds"]))
+        try:
+            check.draw(a, SEED)
+        except ValueError as exc:
+            self.assertIn("is not doubling.py's", str(exc))
+        except Exception as exc:          # noqa: B902
+            self.fail("draw raised %s: %s" % (type(exc).__name__, exc))
+        else:
+            self.fail("draw took kinds in another order than doubling.KINDS")
+
+
+class NineteenFigures(unittest.TestCase):
+    """GX7, F2 (WX6 break wx6_perimeter_not_read_again): each of the 19 figures authority.json says it read is read
+    again from the kit's file in part inputs: a file that says another figure for that one is a FAIL naming it. The
+    kit files are written here from the authority's own figures, one changed at a time."""
+
+    def figures(self):
+        sg, sk = AUTH["kits"]["ihp-sg13g2"], AUTH["kits"]["sky130A"]
+        p, sp = sg["plate"]["inputs_as_read"], sk["plate"]["inputs_as_read"]
+        return [("SG13G2 ox1 THICKNESS", p["ox1_thickness_um"]), ("SG13G2 ox1 ER", p["ox1_er"]),
+                ("SG13G2 Metal1 THICKNESS", p["metal1_thickness_um"]), ("SG13G2 Metal1 RPSQ", sg["wire_r"]["inputs_as_read"]["rpsq_ohm"]),
+                ("sky130A met2-over-met1 (Magic)", sp["magic_m2_over_m1_af_per_um2"]), ("sky130A height allm1", sp["met1_bottom_um"]),
+                ("sky130A met1 thickness", sp["met1_thickness_um"]), ("sky130A height allm2", sp["met2_bottom_um"]),
+                ("sky130A rm1", sk["wire_r"]["inputs_as_read"]["rpsq_ohm"]),
+                ("SG13G2 defaultareacap Metal1 (Magic)", sg["magic_terms"]["area_af_per_um2"]),
+                ("SG13G2 defaultperimeter Metal1 (Magic)", sg["magic_terms"]["perimeter_af_per_um"]),
+                ("sky130A defaultareacap met1 (Magic)", sk["magic_terms"]["area_af_per_um2"]),
+                ("sky130A defaultperimeter met1 (Magic)", sk["magic_terms"]["perimeter_af_per_um"]),
+                ("ihp-sg13g2 LEF Metal1 CPERSQDIST", sg["wire_c"]["inputs_as_read"]["cpersqdist_pf_per_um2"]),
+                ("ihp-sg13g2 LEF Metal1 EDGECAPACITANCE", sg["wire_c"]["inputs_as_read"]["edgecapacitance_pf_per_um"]),
+                ("ihp-sg13g2 LEF Metal1 WIDTH", sg["rules"]["Metal1"]["min_width_um"]),
+                ("sky130A LEF met1 CPERSQDIST", sk["wire_c"]["inputs_as_read"]["cpersqdist_pf_per_um2"]),
+                ("sky130A LEF met1 EDGECAPACITANCE", sk["wire_c"]["inputs_as_read"]["edgecapacitance_pf_per_um"]),
+                ("sky130A LEF met1 WIDTH", sk["rules"]["met1"]["min_width_um"])]
+
+    def inputs(self, change=None, **numbers):
+        """part inputs on kit files that say the authority's figures, the one named by change times 1.5."""
+        v = {n: (x * 1.5 if n == change else x) for n, x in self.figures()}
+        sg, sk = AUTH["kits"]["ihp-sg13g2"]["files"], AUTH["kits"]["sky130A"]["files"]
+        tmp = tempfile.mkdtemp(prefix="gx_19_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        r = repr
+        text = {
+            sg["itf_typ"]["path"]: "DIELECTRIC ox1 { THICKNESS=%s ER=%s }\nCONDUCTOR Metal1 { THICKNESS=%s WMIN=0.16 SMIN=0.18 RPSQ=%s }\n"
+            % (r(v["SG13G2 ox1 THICKNESS"]), r(v["SG13G2 ox1 ER"]), r(v["SG13G2 Metal1 THICKNESS"]), r(v["SG13G2 Metal1 RPSQ"])),
+            sg["magic_extract"]["path"]: "extract\n defaultareacap allm1 metal1 %s\n defaultperimeter allm1 metal1 %s\nend\n"
+            % (r(v["SG13G2 defaultareacap Metal1 (Magic)"]), r(v["SG13G2 defaultperimeter Metal1 (Magic)"])),
+            sk["magic_tech"]["path"]: "height allm1 %s %s\nheight allm2 %s 0.36\nextract\n defaultoverlap allm2 metal2 allm1 metal1 %s\n"
+            " defaultareacap allm1 metal1 %s\n defaultperimeter allm1 metal1 %s\nend\n"
+            % (r(v["sky130A height allm1"]), r(v["sky130A met1 thickness"]), r(v["sky130A height allm2"]), r(v["sky130A met2-over-met1 (Magic)"]),
+               r(v["sky130A defaultareacap met1 (Magic)"]), r(v["sky130A defaultperimeter met1 (Magic)"])),
+            sk["rc_typical"]["path"]: "+ rm1 = %s\n" % r(v["sky130A rm1"]),
+        }
+        for kit, lay, files in (("ihp-sg13g2", "Metal1", sg), ("sky130A", "met1", sk)):
+            text[files["tech_lef"]["path"]] = "LAYER %s\n  WIDTH %s ;\n  CAPACITANCE CPERSQDIST %s ;\n  EDGECAPACITANCE %s ;\nEND %s\n" % (
+                lay, r(v["%s LEF %s WIDTH" % (kit, lay)]), r(v["%s LEF %s CPERSQDIST" % (kit, lay)]), r(v["%s LEF %s EDGECAPACITANCE" % (kit, lay)]), lay)
+        for rel, t in text.items():
+            os.makedirs(os.path.dirname(os.path.join(tmp, rel)), exist_ok=True)
+            with io.open(os.path.join(tmp, rel), "w", encoding="utf-8", newline="\n") as f:
+                f.write(t)
+        old_pdk, check.LINES[:] = os.environ.get("PDK_ROOT"), []
+        os.environ["PDK_ROOT"] = tmp
+        try:
+            with Numbers(**numbers):
+                call(self, quiet, check.part_inputs, AUTH)
+            return list(check.LINES)
+        finally:
+            del check.LINES[:]
+            if old_pdk is None:
+                del os.environ["PDK_ROOT"]
+            else:
+                os.environ["PDK_ROOT"] = old_pdk
+
+    def said(self, lines):
+        return [t for m, _, t in lines if m == "FAIL" and ": the file says " in t]
+
+    def test_the_authoritys_figures_pass(self):
+        lines = self.inputs()
+        self.assertEqual(self.said(lines), [])
+        self.assertIn(("PASS", "inputs", "the 19 figures authority.json says it read are what the files say"), lines)
+
+    def test_each_figure_is_read_again(self):
+        for name, x in self.figures():
+            with self.subTest(figure=name):
+                self.assertEqual(self.said(self.inputs(name)), ["%s: the file says %g, authority.json says %g" % (name, float(repr(x * 1.5)), x)])
+
+    def test_the_tolerance_is_the_authoritys(self):
+        """GX7, F4: numbers.figures_as_read_relative, not a number typed in check.py, decides (0.6 of 0.96 takes 1.44)."""
+        self.assertEqual(self.said(self.inputs("SG13G2 ox1 THICKNESS", figures_as_read_relative=0.6)), [])
+
+    def test_the_hand_tolerance_is_the_authoritys(self):
+        """GX7, F4: numbers.hand_arithmetic_relative decides the hand arithmetic's lines (at 1e-15 some must fail)."""
+        hand = [t for m, _, t in self.inputs(hand_arithmetic_relative=1e-15) if m == "FAIL" and "(authority.json: " in t]
+        self.assertTrue(hand)
+
+
+class AuthorityNumbers(unittest.TestCase):
+    """GX7, F4 (WX6 finding 6): every number that can decide a verdict is in authority.json 'numbers', read whole, and
+    is the one the gate uses."""
+
+    def auth_with(self, **change):
+        a = json.loads(json.dumps(AUTH))
+        for k, v in change.items():
+            if v is None:
+                del a["numbers"][k]
+            else:
+                a["numbers"][k] = v
+        return a
+
+    def test_the_numbers(self):
+        self.assertEqual(check.numbers_of(AUTH), {"flow_process_timeout_s": 1200, "ring_process_timeout_s": 600, "fastercap_timeout_s": 900,
+                                                  "tool_probe_timeout_s": 60, "figures_as_read_relative": 1e-12,
+                                                  "hand_arithmetic_relative": 1e-4, "field_solve_halfwidth_um": 30.0})
+        for k, v in AUTH["numbers"].items():
+            if k != "what":
+                self.assertTrue(v["why"].strip() and v["measured"].strip() and "TO BE MEASURED" not in v["measured"], k)
+
+    def test_refusals(self):
+        for why, change, words in (
+                ("an unknown key", {"spare_s": {"value": 1}}, "numbers holds spare_s, which the gate does not use"),
+                ("absent", {"ring_process_timeout_s": None}, "numbers.ring_process_timeout_s has no 'value'"),
+                ("infinite", {"fastercap_timeout_s": {"value": float("inf")}}, "numbers.fastercap_timeout_s has no 'value'"),
+                ("zero", {"field_solve_halfwidth_um": {"value": 0}}, "numbers.field_solve_halfwidth_um has no 'value'"),
+                ("not whole", {"flow_process_timeout_s": {"value": 1.5}}, "numbers.flow_process_timeout_s has no 'value' that is a finite positive whole number"),
+                ("text", {"tool_probe_timeout_s": {"value": "60"}}, "numbers.tool_probe_timeout_s has no 'value'")):
+            with self.subTest(why=why):
+                self.assertIn(words, refused(self, check.numbers_of, self.auth_with(**change)))
+
+    def test_the_flows_timeout(self):
+        with Numbers(flow_process_timeout_s=1):
+            result, missed, gate_fail, lines = call(self, quiet, run_fake, sleep=2)
+        self.assertEqual(fails(lines)[:1], ["fake on ihp-sg13g2, plate_large: refused: flow.py extract did not finish in 1 s"])
+
+    def test_the_rings_timeout(self):
+        seen = []
+
+        def proc(script, args, workdir, out_name, timeout=None):
+            seen.append(timeout)
+            raise check.FlowError("stopped by the test")
+        old, check.run_part_process = check.run_part_process, proc
+        try:
+            with Numbers(ring_process_timeout_s=7):
+                try:
+                    check.read_prediction(os.path.join(GATE, "stubs", "pass_ring.py"), {3: 1e-9})
+                except (check.FlowError, strict.Refused):
+                    pass
+        finally:
+            check.run_part_process = old
+        self.assertEqual(seen, [7])
+
+    def test_fastercap_timeout_and_halfwidth(self):
+        seen = []
+
+        def solve(stack, conductors, workdir, mesh, timeout):
+            seen.append((stack["halfwidth"], timeout))
+            v = 1e-10 * (1.0 + sum(c.get("x1", 0.0) - c.get("x0", 0.0) for c in conductors) + mesh * 1e-3)
+            return collections.defaultdict(lambda: v)
+        old, check.fieldsolve.solve = check.fieldsolve.solve, solve
+        work, check.WORK = check.WORK, tempfile.mkdtemp(prefix="gx_solve_")
+        try:
+            with Numbers(fastercap_timeout_s=7, field_solve_halfwidth_um=31.0):
+                call(self, quiet, check.part_solve, AUTH, check.Lines(TARGETS, AUTH))
+        finally:
+            check.fieldsolve.solve = old
+            shutil.rmtree(check.WORK, ignore_errors=True)
+            check.WORK = work
+            del check.LINES[:]
+        self.assertEqual(len(seen), 9)
+        self.assertEqual(set(seen), {(31.0, 7)})
+
+    def test_the_tool_probes_timeout(self):
+        seen = []
+
+        class Done(object):
+            stdout = b"tool 1.2.3 version"
+
+        def run(cmd, **k):
+            seen.append(k.get("timeout"))
+            return Done()
+        old, check.subprocess.run = check.subprocess.run, run
+        try:
+            with Numbers(tool_probe_timeout_s=7):
+                call(self, check.tool_versions)
+        finally:
+            check.subprocess.run = old
+        self.assertEqual(seen, [7, 7, 7])
+
+
+class LinesWhole(unittest.TestCase):
+    """GX7, F5 (WX6 finding 7): spec/targets.json pass_lines.X is read whole, before anything runs."""
+
+    def targets_with(self, rests=True, **change):
+        t = json.loads(json.dumps(TARGETS))
+        x = t["pass_lines"]["X"]
+        for k, v in change.items():
+            if v is None:
+                del x[k]
+                if rests:
+                    del x["rests_on"][k]
+            else:
+                if k not in x and rests:
+                    x["rests_on"][k] = "a reason"
+                x[k] = v
+        return t
+
+    def test_refusals(self):
+        for why, change, words in (
+                ("an unknown key", {"spare_within_percent": 5.0}, "holds 'spare_within_percent', which the gate does not know"),
+                ("a line of 1e999 (inf)", {"plate_within_percent": float("inf")}, "has no line 'plate_within_percent'"),
+                ("a line of NaN", {"wire_within_percent": float("nan")}, "has no line 'wire_within_percent'"),
+                ("a line of 100 per cent", {"coupling_within_percent": 100.0}, "has no line 'coupling_within_percent'"),
+                ("a line of 0", {"resistance_within_percent": 0}, "has no line 'resistance_within_percent'"),
+                ("a line that is true", {"doubled_ratio_within_percent": True}, "has no line 'doubled_ratio_within_percent'"),
+                ("wire_against_by_kit absent", {"wire_against_by_kit": None}, "has no 'wire_against_by_kit'"),
+                ("wire_against another", {"wire_against": "lef"}, "wire_against must be"),
+                ("the plate figure absent", {PLATE: None}, "has no 'sg13g2_metal2_over_metal1_af_um2'"),
+                ("the plate figure infinite", {PLATE: float("inf")}, "has no 'sg13g2_metal2_over_metal1_af_um2'"),
+                ("the plate figure another", {PLATE: 67.3}, "which is not that to the 1 decimal(s) it is written with"),
+                ("the plate figure another to two decimals", {PLATE: 67.22}, "which is not that to the 2 decimal(s) it is written with")):
+            with self.subTest(why=why):
+                self.assertIn(words, refused(self, check.Lines, self.targets_with(**change), AUTH))
+
+    def test_rests_on_for_exactly_the_others(self):
+        t = self.targets_with()
+        del t["pass_lines"]["X"]["rests_on"]["wire_within_percent"]
+        self.assertIn("rests_on must give a reason, as text, for exactly", refused(self, check.Lines, t, AUTH))
+
+    def test_the_plate_figure_to_its_own_decimals(self):
+        for fig in (67.2, 67.23, 67.226):
+            with self.subTest(fig=fig):
+                call(self, check.Lines, self.targets_with(**{PLATE: fig}), AUTH)
+
+
+PLATE = "sg13g2_metal2_over_metal1_af_um2"
+
+
+class ChanceAndGap(unittest.TestCase):
+    """GX7, F8 (WX6 finding 13 and finding 3's arithmetic): the README's counts over seeds 0 to 9999 of how often WX's
+    table meets (b), (c) and (d) at the drawn sizes, and how often the two wire-only flows meet both wire lines of the
+    changed-file control, are what the gate's own draw and arithmetic give; and the control fails the table at every
+    draw. Worked from the drawn sizes alone (no copy of the authority per draw), with the field solve's figures as
+    the kept pass run prints them (84.75 and 127.58 aF/um)."""
+
+    N = 10000
+
+    def counts(self):
+        sg, sk = AUTH["kits"]["ihp-sg13g2"], AUTH["kits"]["sky130A"]
+        line = check.Lines(TARGETS, AUTH)
+        rl, wl, cl, dl, pl = (line(k) for k in ("resistance_within_percent", "wire_within_percent", "coupling_within_percent",
+                                                 "doubled_ratio_within_percent", "plate_within_percent"))
+        w = {"ihp-sg13g2": sg["rules"]["Metal1"]["min_width_um"], "sky130A": sk["rules"]["met1"]["min_width_um"]}
+        rpsq = {k: AUTH["kits"][k]["wire_r"]["inputs_as_read"]["rpsq_ohm"] for k in w}
+        lef = {k: AUTH["kits"][k]["wire_c"]["inputs_as_read"] for k in w}
+        terms = {k: AUTH["kits"][k]["magic_terms"] for k in w}
+        within = check.within
+        n = collections.Counter()
+        for seed in range(self.N):
+            dr = check.draw(AUTH, seed)
+            f = dr["factors"]
+            # the table's control lines: side, square and coupling stay at 1.000; the plate moves 2.0 (magic) or 1.15
+            self.assertFalse(within(1.0, f["sideoverlap"], dl) or within(1.0, f["area"], dl) or within(1.0, f["sidewall"], dl)
+                             or within(2.0, f["overlap"], dl) or within(1.15, f["overlap"], dl), seed)
+            both = {"P": True, "A": True}
+            for kit, sz in dr["sizes"].items():
+                wd = w[kit]
+                b = within({"ihp-sg13g2": 137.5, "sky130A": 178.571}[kit], rpsq[kit] * sz["wire_r"] / wd, rl)
+                if kit == "ihp-sg13g2":
+                    c = within(8475.0, 84.75 * sz["wire_c"], cl)
+                    d = within(12758.0, 127.58 * sz["pair"], cl)
+                    s1, s2 = float(sz["plate_large"]), float(sz["plate_small"])
+                    cap = lambda s0: 67.2262 * s0 * s0 + 32.0 * s0
+                    a = (cap(100.0) * s2 - cap(50.0) * s1) / (s1 * s1 * s2 - s2 * s2 * s1)
+                    n[(kit, "a")] += within(a, sg["plate"]["hand_af_per_um2"], pl)
+                    n[(kit, "per area not above zero")] += not a > 0
+                    n[(kit, "d")] += d
+                    n[(kit, "bcd")] += b and c and d
+                else:
+                    ln = sz["wire_c"]
+                    hc = lef[kit]["cpersqdist_pf_per_um2"] * 1e6 * wd * ln + lef[kit]["edgecapacitance_pf_per_um"] * 1e6 * 2 * (wd + ln)
+                    c = within(8485.66, hc, wl)
+                    n[(kit, "bc")] += b and c
+                n[(kit, "b")] += b
+                n[(kit, "c")] += c
+                for name in ("P", "A"):
+                    ok = True
+                    for cell in ("wire_c", "wire_r"):
+                        ln = sz[cell]
+                        A = terms[kit]["area_af_per_um2"] * wd * ln
+                        P = terms[kit]["perimeter_af_per_um"] * 2 * (wd + ln)
+                        want = (f["area"] * A + f["perimeter"] * P) / (A + P)
+                        got = f["perimeter"] if name == "P" else (A + f["perimeter"] * P) / (A + P)
+                        ok = ok and within(got, want, dl)
+                    n[(kit, "wires " + name)] += ok
+                    both[name] = both[name] and ok
+            for name in ("P", "A"):
+                n[("both", "wires " + name)] += both[name]
+        return n
+
+    def test_the_readmes_counts(self):
+        n = self.counts()
+        with io.open(os.path.join(GATE, "README.md"), encoding="utf-8") as f:
+            text = " ".join(f.read().split())
+        said = ("WX's table meets (b) at %d, (c) at %d and (d) at %d of 10000 draws on SG13G2, all three together at %d; "
+                "(b) at %d and (c) at %d on sky130A, both together at %d"
+                % (n[("ihp-sg13g2", "b")], n[("ihp-sg13g2", "c")], n[("ihp-sg13g2", "d")], n[("ihp-sg13g2", "bcd")],
+                   n[("sky130A", "b")], n[("sky130A", "c")], n[("sky130A", "bc")]))
+        self.assertIn(said, text)
+        said = ("its plate per area is at or below zero at %d of them on SG13G2, and its (a) meets the line at %d"
+                % (n[("ihp-sg13g2", "per area not above zero")], n[("ihp-sg13g2", "a")]))
+        self.assertIn(said, text)
+        said = ("the wires moved by the perimeter kind's factor alone meet both wire lines at %d of 10000 draws on SG13G2, %d on sky130A, %d on both; "
+                "the wires with the area kind left at 1 at %d, %d and %d"
+                % (n[("ihp-sg13g2", "wires P")], n[("sky130A", "wires P")], n[("both", "wires P")],
+                   n[("ihp-sg13g2", "wires A")], n[("sky130A", "wires A")], n[("both", "wires A")]))
+        self.assertIn(said, text)
 
 
 class Ring(unittest.TestCase):
