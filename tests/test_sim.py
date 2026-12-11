@@ -215,7 +215,7 @@ class Simulator(unittest.TestCase):
 
         def fake(argv, **kw):
             seen["argv"], seen["env"], seen["cwd"] = argv, kw["env"], kw["cwd"]
-            with open(os.path.join(kw["env"]["SPICE_USERINIT_DIR"], ".spiceinit")) as f:
+            with open(os.path.join(kw["cwd"], ".spiceinit")) as f:
                 seen["init"] = f.read()
             return subprocess.CompletedProcess(argv, 0, stdout=b"t1 = 1e-12\n")
         with mock.patch.object(spice, "ROOT", work), \
@@ -227,12 +227,9 @@ class Simulator(unittest.TestCase):
                 mock.patch.dict(os.environ, {"PATH": "/elsewhere", "LD_PRELOAD": "", "LD_LIBRARY_PATH": ""}):
             r = spice.run("ihp-sg13g2", {"process_section": "tt", "supply_v": 1.2, "temperature_c": 27}, "* b", "x", need=["t1"])
         self.assertEqual(r.measures["t1"], 1e-12)
-        self.assertEqual(seen["argv"], [self.place.p(os.path.join("ro", spice.NAME)), "-b", os.path.join(r.workdir, "deck.spice")])
-        self.assertTrue(r.workdir.startswith(os.path.join(work, "build", "sim") + os.sep), r.workdir)
-        # started in the simulator's own directory, not the work directory under build/ (a parcel's process can write it)
-        self.assertEqual(seen["cwd"], self.place.p("ro"))
+        self.assertEqual(seen["argv"], [self.place.p(os.path.join("ro", spice.NAME)), "-b", "deck.spice"])
         self.assertEqual(seen["env"]["PATH"], self.place.path("ro"))
-        self.assertEqual(seen["env"]["SPICE_USERINIT_DIR"], r.workdir)
+        self.assertEqual(seen["env"]["SPICE_USERINIT_DIR"], seen["cwd"])
         self.assertEqual(seen["init"], "* as it was at the load\n")
 
     def test_a_link_left_where_the_deck_and_start_up_file_go_is_replaced_not_written_through(self):

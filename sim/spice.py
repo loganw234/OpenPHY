@@ -31,11 +31,7 @@ gate loads this module before the first process of a parcel's, and a parcel's pr
   /headless/.spiceinit, in the home a parcel's process can write. The copy taken at load is the one each run
   writes beside its deck. A kit whose start-up file could not be read at load is read at the run, as before;
 - the deck, the start-up file and the log are written as new files, each one that is there already (a link a
-  parcel's process left, say) removed first;
-- the simulator is started in its own directory, not in the deck's: ngspice looks for a file a kit's file names
-  as relative first in the directory it runs in (SP1's run in the image saw it look for sky130A's models under
-  build/libs.ref/ and for ihp-sg13g2's in the work directory, both places a parcel's process can make), and that
-  directory is held to be one the user can neither write nor make. The deck is named by its absolute path.
+  parcel's process left, say) removed first.
 "Can write" is the access check or ownership (writer_of). Under env/run the PATH is the pinned one and none of this
 refuses; under the image's own PATH, whose first entry /headless/.local/bin does not exist and can be made, every
 run refuses. What this does NOT cover: a process of the parcel's still alive during the run (it can rewrite the deck
@@ -195,13 +191,8 @@ def run(kit, corner, body, name, cells=True, seed=None, need=(), timeout=600):
             init = f.read()
     write_new(os.path.join(work, ".spiceinit"), init)
     program, env = simulator(dict(os.environ, PDK=kit, SPICE_USERINIT_DIR=work))
-    # Started in its own directory (held above to be one this user can neither write nor make), not in the work
-    # directory: ngspice looks for a name a kit's file gives as relative (sky130A's ../../libs.ref/..., ihp-sg13g2's
-    # cap_cmomf.lib and the like) first where it runs, and the work directory is under build/, which a parcel's process
-    # can write. The deck is named by its absolute path; the start-up file is read from SPICE_USERINIT_DIR.
     try:
-        p = subprocess.run([program, "-b", os.path.join(work, "deck.spice")], cwd=os.path.dirname(program), env=env,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+        p = subprocess.run([program, "-b", "deck.spice"], cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
     except subprocess.TimeoutExpired:
         raise SpiceError("%s: the simulator did not finish in %d s (deck in %s)" % (name, timeout, work))
     log = p.stdout.decode("utf-8", "replace")
