@@ -1,19 +1,27 @@
 Which machine made each kept run under calib/gate/controls/, and when. The gate does not print this file.
-Every run but fail_table.txt (round 7, below): sent from the desktop by GX6 (round 6) through env/run with OPENPHY_ENV_HOST=aibox, so run on aibox in
-the pinned image, with python3 -I -B, one at a time, on the committed tree at d4c44b3 (clean); its output redirected
-on the desktop into a scratch directory and copied here when every run had ended (so nothing in the tree changed
-while a run copied it). A second fresh run of each, made right after, equals it under gates/run's steady().
 
-Round 7 (GX7): only fail_table.txt changed. The other nine were run afresh by GX7 on aibox in the image (2026-12-10 13:32 to 14:41 -0700, on the round-7 tree before its commit, which differs from 76f1661 only in README.md and tests/test_gate.py) and each equals its kept run below under steady(), so they are kept as round 6 made them.
+Round 8 (GX8): every one of the ten control runs was made afresh, because the header line changed (round 8, B: "the
+gate's own process is closed to the parcel's processes (/proc/<gate>; ...)" in place of "the gate's output is
+closed ..."). Sent from the desktop by GX8 through env/run with OPENPHY_ENV_HOST=aibox, so run on aibox in the pinned
+image, with python3 -I -B, one at a time, from a second worktree checked out at the round-8 commit 23ddbfa (clean but
+for an untracked gx8probe/ directory holding the driver), its output written under build/gx8/ on aibox and brought
+back when the whole run had ended (so nothing in the tree changed while a run copied it). A second fresh run of each,
+made right after the first ten, equals it under gates/run's steady() (ten of ten). Against the round-7 kept runs each
+differs under steady() only in that header line.
 
-controls/pass.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX6), one run at a time; 2026-12-10 10:22:26 -0700 to 2026-12-10 10:24:25 -0700; exit 0
-controls/fail_gap.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX6), one run at a time; 2026-12-10 10:24:26 -0700 to 2026-12-10 10:26:40 -0700; exit 1
-controls/fail_overclaim.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX6), one run at a time; 2026-12-10 10:26:40 -0700 to 2026-12-10 10:28:22 -0700; exit 1
-controls/fail_voice.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX6), one run at a time; 2026-12-10 10:28:22 -0700 to 2026-12-10 10:29:29 -0700; exit 1
-controls/fail_ignores_copy.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX6), one run at a time; 2026-12-10 10:29:29 -0700 to 2026-12-10 10:31:04 -0700; exit 1
-controls/fail_table.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX7, round 7), on the committed tree at 76f1661 (clean); 2026-12-10 17:07:30 -0700 to 2026-12-10 17:08:47 -0700; exit 1. A second fresh run made right after equals it under steady().
-controls/fail_one_number.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX6), one run at a time; 2026-12-10 10:32:15 -0700 to 2026-12-10 10:33:48 -0700; exit 1
-controls/fail_mean.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX6), one run at a time; 2026-12-10 10:33:48 -0700 to 2026-12-10 10:35:27 -0700; exit 1
-controls/fail_perimeter.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX6), one run at a time; 2026-12-10 10:35:28 -0700 to 2026-12-10 10:37:24 -0700; exit 1
-controls/fail_sideoverlap.txt: aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox, sent from the desktop by GX6), one run at a time; 2026-12-10 10:37:24 -0700 to 2026-12-10 10:39:17 -0700; exit 1
-controls/breaks/*.txt (baseline.txt, result.txt and one file for each break): aibox, the same way (tests/breaks.py, two processes) on the committed tree at 5d7b67e; 2026-12-10 10:00:06 -0700 to 2026-12-10 10:22:10 -0700; exit 0
+controls/pass.txt: 2026-12-10 21:57:59 to 21:59:47 -0700; exit 0
+controls/fail_gap.txt: 2026-12-10 21:59:47 to 22:01:49 -0700; exit 1
+controls/fail_overclaim.txt: 2026-12-10 22:01:49 to 22:03:22 -0700; exit 1
+controls/fail_voice.txt: 2026-12-10 22:03:22 to 22:04:30 -0700; exit 1
+controls/fail_ignores_copy.txt: 2026-12-10 22:04:30 to 22:06:10 -0700; exit 1
+controls/fail_table.txt: 2026-12-10 22:06:10 to 22:07:25 -0700; exit 1
+controls/fail_one_number.txt: 2026-12-10 22:07:25 to 22:09:05 -0700; exit 1
+controls/fail_mean.txt: 2026-12-10 22:09:05 to 22:10:55 -0700; exit 1
+controls/fail_perimeter.txt: 2026-12-10 22:10:55 to 22:12:44 -0700; exit 1
+controls/fail_sideoverlap.txt: 2026-12-10 22:12:44 to 22:14:20 -0700; exit 1
+(the second runs: 22:14:20 to 22:30:06 -0700, the same exits.)
+
+controls/breaks/*.txt (baseline.txt, result.txt and one file for each break): aibox, in the pinned image through
+env/run (sent from the desktop by GX6), tests/breaks.py with two processes, on the committed tree at 5d7b67e;
+2026-12-10 10:00:06 -0700 to 2026-12-10 10:22:10 -0700; exit 0. Not remade since: rounds 7 and 8 ran only the breaks
+they added or touched, with --only, which writes no kept file.
