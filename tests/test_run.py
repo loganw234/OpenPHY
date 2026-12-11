@@ -843,6 +843,16 @@ class TheOneCommand(unittest.TestCase):
         self.assertIn("ok    gate M's own tests (model/gate/tests) pass: 1 tests", out)
         self.assertEqual(code, 3, out)
 
+    def test_a_file_a_gates_own_tests_write_is_named_after_those_tests(self):
+        """OC6, I (WOC6's finding 6, W7): the tree's bytes are compared after a gate's own tests, and a file they
+        add is named after them, not only at a later step."""
+        self.only_m_has_tests("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n"
+                              "        with open('spec/zz_written.txt', 'w') as f:\n            f.write('x\\n')\n")
+        code, out = self.c.run("--gate-tests")
+        self.assertIn("ok    gate M's own tests (model/gate/tests) pass: 1 tests", out)
+        self.assertIn("FAIL  after gate M's own tests (model/gate/tests): spec/zz_written.txt was added; outside build/", out)
+        self.assertEqual(code, 1, out)
+
     def test_a_gates_own_test_that_fails_is_a_failure_by_name(self):
         self.only_m_has_tests(self.A_TEST % 2)
         self.traceback_allowed = self.c.run("--gate-tests")[1]     # the failing test's own report is printed
@@ -2076,16 +2086,6 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         self.assertNotIn("FAIL", out)
         self.assertTrue(os.path.exists(self.c.path(".git/zz.pyc")))
         self.assertEqual(code, 3, out)
-
-    def test_a_file_a_gates_own_tests_write_is_named_after_those_tests(self):
-        """OC6, I (WOC6's finding 6, W7): the tree's bytes are compared after a gate's own tests, and a file they
-        add is named after them, not only at a later step."""
-        self.only_m_has_tests("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n"
-                              "        with open('spec/zz_written.txt', 'w') as f:\n            f.write('x\\n')\n")
-        code, out = self.c.run("--gate-tests")
-        self.assertIn("ok    gate M's own tests (model/gate/tests) pass: 1 tests", out)
-        self.assertIn("FAIL  after gate M's own tests (model/gate/tests): spec/zz_written.txt was added; outside build/", out)
-        self.assertEqual(code, 1, out)
 
     def test_an_as_fetched_directory_is_compared_by_whole_components(self):
         """WOC4's finding 10: third_party2/ is not third_party/. A compiled file in the sibling is refused; one in
