@@ -18,19 +18,25 @@ import test_gate as h   # noqa: E402
 
 def main(names):
     bad = 0
+    verdicts = []
     g = h.load_check()
     scenarios = {n: h.SCENARIOS[n] for n in names}
     base, _skipped = h.take_baseline(scenarios, h.HAVE_IMAGE, g)
     for name in names:
-        print("%-45s as it is: %s" % (name, base[name]))
+        h.tell("%-45s as it is: %s" % (name, base[name]))
         bad += base[name] is not True
         for entry in h.BREAKS:
             if entry[1] != name:
                 continue
             verdict, detail = h.judge(entry, base)
-            print("    %-11s %s%s" % (verdict, entry[0], "" if verdict == "caught" else "  [%s]" % detail))
+            verdicts.append(verdict)
+            h.tell("    %-11s %s%s" % (verdict, entry[0], "" if verdict == "caught" else "  [%s]" % detail))
             bad += verdict != "caught"
-    return 1 if bad else 0
+    line, ok = h.tally(verdicts)
+    held = sum(1 for n in names if base[n] is True)
+    h.tell("baseline: %d of %d named scenarios hold on the gate as it is" % (held, len(names)))
+    h.tell(line)
+    return 1 if (bad or not ok) else 0
 
 
 if __name__ == "__main__":

@@ -21,6 +21,7 @@ import types
 import more_scenarios_b
 import more_scenarios_c
 import more_scenarios_d
+import more_scenarios_e
 
 
 def slurp(path, mode="r"):
@@ -532,6 +533,7 @@ def build(h):
     more_scenarios_b.build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, mini_liberty)
     more_scenarios_c.build(h, S, B, scenario, brk, patched, runr, has, mini_liberty)
     more_scenarios_d.build(h, S, B, scenario, brk, patched, runr, has)
+    more_scenarios_e.build(h, S, B, scenario, brk, patched, runr, has)
 
     # A scenario judges: its own failed expectation (AssertionError) is "does not hold", never an exception that the harness would have
     # to count. These scenarios also judge that the gate does not fall over (a break that makes it fall over, on the very thing the

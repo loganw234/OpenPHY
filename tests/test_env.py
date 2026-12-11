@@ -244,7 +244,7 @@ class OneCall(unittest.TestCase):
 
     def call(self, host, *args):
         env = self.environment(host)
-        p = subprocess.run([sys.executable, "-I", os.path.join(self.tree, "env", "run")] + list(args),
+        p = subprocess.run([sys.executable, "-I", "-B", os.path.join(self.tree, "env", "run")] + list(args),
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=self.home, env=env)
         return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
 
@@ -290,7 +290,7 @@ class OneCall(unittest.TestCase):
         prog = ("import os, sys, time; sys.stdout.write(open('in.txt').read()); time.sleep(1.5); os.makedirs('build'); "
                 "open('build/made.txt', 'w').write('made there'); sys.stdout.write('threads ' + os.environ['OMP_THREAD_LIMIT']); "
                 "sys.stdout.flush(); sys.exit(7)")
-        code, out = self.call("other", "--", sys.executable, "-c", prog)
+        code, out = self.call("other", "--", sys.executable, "-I", "-B", "-c", prog)
         self.assertEqual(code, 7, out)
         self.assertEqual(out, "carried over\nthreads 1", out)
         self.assertEqual(slurp(os.path.join(self.tree, "build", "made.txt")), b"made there")
@@ -308,7 +308,7 @@ class OneCall(unittest.TestCase):
         started = os.path.join(self.notes, "started")
         prog = "import time; open(%r, 'w').write('x'); time.sleep(60)" % started
         env = self.environment("other")
-        caller = subprocess.Popen([sys.executable, "-I", os.path.join(self.tree, "env", "run"), "--", sys.executable, "-c", prog],
+        caller = subprocess.Popen([sys.executable, "-I", "-B", os.path.join(self.tree, "env", "run"), "--", sys.executable, "-I", "-B", "-c", prog],
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=self.home, env=env)
         try:
             self.assertTrue(self.wait_until(lambda: os.path.exists(started)), "the command never started")
@@ -331,7 +331,7 @@ class NotHere(unittest.TestCase):
         self.dir = tempfile.mkdtemp(prefix="openphy-nodocker-")
         self.mark = os.path.join(self.dir, "docker-was-called")
         # a stand-in for the Docker command that leaves a mark if it is ever started
-        self.run.DOCKER = [sys.executable, "-c", "import sys; open(sys.argv[1], 'w').close()", self.mark]
+        self.run.DOCKER = [sys.executable, "-I", "-B", "-c", "import sys; open(sys.argv[1], 'w').close()", self.mark]
         self.before = dict((k, os.environ.get(k)) for k in ("OPENPHY_NO_DOCKER", "OPENPHY_ENV_HOST"))
         os.environ.pop("OPENPHY_ENV_HOST", None)        # these tests are of this machine: no other is called
 
@@ -378,13 +378,13 @@ class Tied(unittest.TestCase):
         self.run = load_run()
 
     def test_run_tied_gives_the_exit_code_of_a_command_that_ends_by_itself(self):
-        self.assertEqual(self.run.run_tied([sys.executable, "-c", "import sys; sys.exit(5)"]), 5)
+        self.assertEqual(self.run.run_tied([sys.executable, "-I", "-B", "-c", "import sys; sys.exit(5)"]), 5)
 
     def test_run_tied_ends_the_commands_input_when_what_it_watches_ends(self):
         r, w = os.pipe()
         threading.Timer(0.5, os.close, [w]).start()
         t0 = time.time()
-        code = self.run.run_tied([sys.executable, "-c", "import os, sys, threading; threading.Timer(15, os._exit, [3]).start(); "
+        code = self.run.run_tied([sys.executable, "-I", "-B", "-c", "import os, sys, threading; threading.Timer(15, os._exit, [3]).start(); "
                                   "sys.stdin.buffer.read(); os._exit(9)"], watch=r)     # 3: its input never ended
         os.close(r)
         self.assertEqual(code, 9)                   # the command saw its input end, which it took as its cue

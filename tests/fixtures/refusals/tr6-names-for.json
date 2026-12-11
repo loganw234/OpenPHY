@@ -1,0 +1,299 @@
+{
+ "H142": [
+  "tests.test_run.TheOneCommand.test_the_alternative_must_lie_below_the_band"
+ ],
+ "H148": [
+  "tests.test_run.TheOneCommand.test_a_standing_outside_the_list",
+  "tests.test_run.TheOneCommand.test_the_schema_and_the_list_of_standings_must_be_one_list"
+ ],
+ "H152": [
+  "tests.test_run.ThePieces.test_names_a_file_takes_each_form"
+ ],
+ "H153": [
+  "tests.test_run.ThePieces.test_names_a_file_takes_each_form"
+ ],
+ "H155": [
+  "tests.test_run.ThePieces.test_path_in_tree_names_each_reason"
+ ],
+ "H158": [
+  "tests.test_run.ThePieces.test_path_in_tree_names_each_reason"
+ ],
+ "H160": [
+  "tests.test_run.ThePieces.test_path_in_tree_names_each_reason"
+ ],
+ "H161": [
+  "tests.test_run.ThePieces.test_path_in_tree_names_each_reason"
+ ],
+ "H162": [
+  "tests.test_run.TheOneCommand.test_a_control_whose_command_is_not_there_is_refused_before_anything_runs",
+  "tests.test_run.TheOneCommand.test_a_control_with_no_kept_run",
+  "tests.test_run.TheOneCommand.test_a_controls_entry_is_checked_in_a_plain_run",
+  "tests.test_run.ThePieces.test_path_in_tree_names_each_reason"
+ ],
+ "H163": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_symbolic_link_of_any_kind_is_refused_by_name_and_never_followed",
+  "tests.test_run.ThePieces.test_path_in_tree_names_each_reason"
+ ],
+ "H164": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_directory_named_as_a_script_is_refused_before_anything_runs",
+  "tests.test_run.TheOneCommand.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate",
+  "tests.test_run.TheOneCommand.test_a_controls_kept_run_is_judged_by_its_last_line_and_must_be_a_file_under_its_gate",
+  "tests.test_run.ThePieces.test_path_in_tree_names_each_reason"
+ ],
+ "H166": [
+  "tests.test_run.TheOneCommand.test_a_controls_name_is_not_blank_and_not_another_controls"
+ ],
+ "H171": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_directory_named_as_a_script_is_refused_before_anything_runs",
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_script_or_kept_run_outside_its_gate_is_refused_before_anything_runs",
+  "tests.test_run.TheOneCommand.test_a_control_whose_command_is_not_there_is_refused_before_anything_runs",
+  "tests.test_run.TheOneCommand.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate",
+  "tests.test_run.TheOneCommand.test_a_controls_entry_is_checked_in_a_plain_run",
+  "tests.test_run.TheOneCommand.test_a_gates_own_command_is_held_as_a_controls_is"
+ ],
+ "H172": [
+  "tests.test_run.TheOneCommand.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate",
+  "tests.test_run.TheOneCommand.test_a_controls_entry_is_checked_in_a_plain_run",
+  "tests.test_run.TheOneCommand.test_a_controls_name_is_not_blank_and_not_another_controls",
+  "tests.test_run.TheOneCommand.test_a_gates_own_command_is_held_as_a_controls_is"
+ ],
+ "H173": [
+  "tests.test_run.TheOneCommand.test_a_controls_entry_is_checked_in_a_plain_run",
+  "tests.test_run.TheOneCommand.test_a_controls_kept_run_is_judged_by_its_last_line_and_must_be_a_file_under_its_gate"
+ ],
+ "H174": [
+  "tests.test_run.TheOneCommand.test_a_controls_kept_run_is_judged_by_its_last_line_and_must_be_a_file_under_its_gate"
+ ],
+ "H186": [
+  "tests.test_run.TheOneCommand.test_tests_that_end_with_exit_code_zero_and_a_count_but_no_ok_are_not_a_pass",
+  "tests.test_run.TheOneCommand.test_the_last_count_unittest_prints_is_the_one_read"
+ ],
+ "H187": [
+  "tests.test_run.TheOneCommand.test_a_skip_count_beside_a_passing_test_is_said_as_it_is",
+  "tests.test_run.TheOneCommand.test_a_skipped_test_is_named_in_the_count",
+  "tests.test_run.TheOneCommand.test_tests_of_which_every_one_was_skipped_are_a_failure",
+  "tests.test_run.TheOneCommand.test_the_last_count_unittest_prints_is_the_one_read"
+ ],
+ "H188": [
+  "tests.test_run.TheOneCommand.test_a_skip_count_beside_a_passing_test_is_said_as_it_is",
+  "tests.test_run.TheOneCommand.test_tests_of_which_every_one_was_skipped_are_a_failure",
+  "tests.test_run.TheOneCommand.test_the_last_count_unittest_prints_is_the_one_read"
+ ],
+ "H189": [
+  "tests.test_run.TheOneCommand.test_the_leads_tests_that_fail_are_a_failure_and_what_they_print_is_behind_a_mark"
+ ],
+ "H194": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_gates_files_or_pass_lines_changed_by_a_control_stop_its_next_control"
+ ],
+ "H199": [
+  "tests.test_run.TheOneCommand.test_a_kept_runs_comparison_masks_what_the_readme_says_and_nothing_else"
+ ],
+ "H200": [
+  "tests.test_run.TheOneCommand.test_a_kept_runs_comparison_masks_what_the_readme_says_and_nothing_else"
+ ],
+ "H216": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_with_jobs_no_control_starts_after_the_walk_has_stopped"
+ ],
+ "H222": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_gates_files_or_pass_lines_changed_by_a_control_stop_its_next_control"
+ ],
+ "H225": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_gates_files_or_pass_lines_changed_by_a_control_stop_its_next_control"
+ ],
+ "H226": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_gates_files_or_pass_lines_changed_by_a_control_stop_its_next_control"
+ ],
+ "H228": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_gates_command_rewritten_after_the_registry_check_is_not_run"
+ ],
+ "H229": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_gates_command_rewritten_after_the_registry_check_is_not_run",
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_gates_files_or_pass_lines_changed_by_a_control_stop_its_next_control"
+ ],
+ "H24": [
+  "tests.test_refusals_run.Refusals.test_the_lead_s_tests_that_say_ok_and_exit_non_zero_do_not_pass"
+ ],
+ "H25": [
+  "tests.test_refusals_run.Refusals.test_the_lead_s_tests_whose_last_count_is_none_are_not_a_pass_though_ok_follows"
+ ],
+ "H253": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_script_or_kept_run_outside_its_gate_is_refused_before_anything_runs",
+  "tests.test_run.TheOneCommand.test_a_control_whose_command_is_not_there_is_refused_before_anything_runs",
+  "tests.test_run.TheOneCommand.test_a_controls_entry_is_checked_in_a_plain_run"
+ ],
+ "H255": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_script_or_kept_run_outside_its_gate_is_refused_before_anything_runs",
+  "tests.test_run.TheOneCommand.test_a_gates_own_command_is_held_as_a_controls_is"
+ ],
+ "H258": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_directory_named_as_a_script_is_refused_before_anything_runs",
+  "tests.test_run.TheOneCommand.test_a_control_whose_command_is_not_there_is_refused_before_anything_runs",
+  "tests.test_run.TheOneCommand.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate",
+  "tests.test_run.TheOneCommand.test_a_controls_entry_is_checked_in_a_plain_run"
+ ],
+ "H259": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_script_or_kept_run_outside_its_gate_is_refused_before_anything_runs",
+  "tests.test_run.TheOneCommand.test_a_control_that_must_pass_is_held_to_its_kept_run_too",
+  "tests.test_run.TheOneCommand.test_a_control_with_no_kept_run",
+  "tests.test_run.TheOneCommand.test_a_controls_entry_is_checked_in_a_plain_run",
+  "tests.test_run.TheOneCommand.test_a_controls_kept_run_is_judged_by_its_last_line_and_must_be_a_file_under_its_gate"
+ ],
+ "H26": [
+  "tests.test_refusals_run.Refusals.test_the_lead_s_tests_that_exit_zero_with_a_count_but_no_ok_after_it_do_not_pass",
+  "tests.test_run.TheOneCommand.test_tests_that_end_with_exit_code_zero_and_a_count_but_no_ok_are_not_a_pass"
+ ],
+ "H260": [
+  "tests.test_run.TheOneCommand.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate",
+  "tests.test_run.TheOneCommand.test_a_controls_entry_is_checked_in_a_plain_run",
+  "tests.test_run.TheOneCommand.test_a_controls_name_is_not_blank_and_not_another_controls",
+  "tests.test_run.TheOneCommand.test_a_gates_own_command_is_held_as_a_controls_is"
+ ],
+ "H261": [
+  "tests.test_refusals_run.Refusals.test_a_control_whose_command_is_not_a_list_of_words_is_named_in_a_plain_run",
+  "tests.test_run.TheOneCommand.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate"
+ ],
+ "H262": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_script_or_kept_run_outside_its_gate_is_refused_before_anything_runs",
+  "tests.test_run.TheOneCommand.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate",
+  "tests.test_run.TheOneCommand.test_a_controls_kept_run_is_judged_by_its_last_line_and_must_be_a_file_under_its_gate",
+  "tests.test_run.TheOneCommand.test_a_gates_own_command_is_held_as_a_controls_is"
+ ],
+ "H263": [
+  "tests.test_run.TheOneCommand.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate",
+  "tests.test_run.TheOneCommand.test_a_controls_kept_run_is_judged_by_its_last_line_and_must_be_a_file_under_its_gate"
+ ],
+ "H264": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_symbolic_link_of_any_kind_is_refused_by_name_and_never_followed",
+  "tests.test_run.SomeGatesAndManyAtOnce.test_what_r1_refuses_is_refused_at_every_clearing_not_only_at_the_start",
+  "tests.test_run.ThePieces.test_not_plain_names_each_kind"
+ ],
+ "H265": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_hard_link_a_fifo_or_a_socket_is_refused_by_name",
+  "tests.test_run.ThePieces.test_not_plain_names_each_kind"
+ ],
+ "H266": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_hard_link_a_fifo_or_a_socket_is_refused_by_name",
+  "tests.test_run.ThePieces.test_not_plain_names_each_kind"
+ ],
+ "H267": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_hard_link_a_fifo_or_a_socket_is_refused_by_name",
+  "tests.test_run.SomeGatesAndManyAtOnce.test_what_r1_refuses_is_refused_at_every_clearing_not_only_at_the_start",
+  "tests.test_run.ThePieces.test_not_plain_names_each_kind"
+ ],
+ "H268": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_hard_link_a_fifo_or_a_socket_is_refused_by_name",
+  "tests.test_run.ThePieces.test_not_plain_names_each_kind"
+ ],
+ "H269": [
+  "tests.test_run.ThePieces.test_not_plain_names_each_kind"
+ ],
+ "H270": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_hard_link_a_fifo_or_a_socket_is_refused_by_name",
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_symbolic_link_of_any_kind_is_refused_by_name_and_never_followed",
+  "tests.test_run.SomeGatesAndManyAtOnce.test_what_r1_refuses_is_refused_at_every_clearing_not_only_at_the_start"
+ ],
+ "H271": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_symbolic_link_of_any_kind_is_refused_by_name_and_never_followed"
+ ],
+ "H272": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_git_directory_below_the_top_is_walked_and_cleared_like_any_other"
+ ],
+ "H273": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_an_as_fetched_directory_is_compared_by_whole_components"
+ ],
+ "H274": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_gate_whose_files_change_in_its_last_step_is_a_failure_by_name_at_the_end"
+ ],
+ "H275": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_what_is_run_as_a_script_must_be_source_text"
+ ],
+ "H276": [
+  "tests.test_run.ThePieces.test_not_source_text_names_each_kind"
+ ],
+ "H277": [
+  "tests.test_run.ThePieces.test_not_source_text_names_each_kind"
+ ],
+ "H278": [
+  "tests.test_run.ThePieces.test_not_source_text_names_each_kind"
+ ],
+ "H279": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_what_is_run_as_a_script_must_be_source_text",
+  "tests.test_run.ThePieces.test_not_source_text_names_each_kind"
+ ],
+ "H280": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_what_is_run_as_a_script_must_be_source_text",
+  "tests.test_run.ThePieces.test_not_source_text_names_each_kind"
+ ],
+ "H281": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_what_is_run_as_a_script_must_be_source_text",
+  "tests.test_run.ThePieces.test_not_source_text_names_each_kind"
+ ],
+ "H284": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_what_is_run_as_a_script_must_be_source_text",
+  "tests.test_run.ThePieces.test_not_source_text_names_each_kind"
+ ],
+ "H285": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_what_is_run_as_a_script_must_be_source_text",
+  "tests.test_run.ThePieces.test_not_source_text_names_each_kind"
+ ],
+ "H286": [
+  "tests.test_run.TheOneCommand.test_an_expected_failure_or_an_unexpected_success_is_not_a_pass"
+ ],
+ "H289": [
+  "tests.test_run.ThePieces.test_summary_counts_reads_only_its_form"
+ ],
+ "H290": [
+  "tests.test_run.ThePieces.test_summary_counts_reads_only_its_form"
+ ],
+ "H291": [
+  "tests.test_run.ThePieces.test_summary_counts_reads_only_its_form"
+ ],
+ "H292": [
+  "tests.test_run.ThePieces.test_summary_counts_reads_only_its_form"
+ ],
+ "H293": [
+  "tests.test_run.ThePieces.test_summary_counts_reads_only_its_form"
+ ],
+ "H294": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_with_jobs_no_control_starts_after_the_walk_has_stopped"
+ ],
+ "H297": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_with_jobs_no_control_starts_after_the_walk_has_stopped"
+ ],
+ "H299": [
+  "tests.test_run.TheOneCommand.test_a_kept_runs_comparison_masks_what_the_readme_says_and_nothing_else"
+ ],
+ "H300": [
+  "tests.test_run.TheOneCommand.test_a_kept_runs_comparison_masks_what_the_readme_says_and_nothing_else"
+ ],
+ "H301": [
+  "tests.test_run.TheOneCommand.test_a_kept_runs_comparison_masks_what_the_readme_says_and_nothing_else"
+ ],
+ "H302": [
+  "tests.test_run.TheOneCommand.test_a_kept_runs_comparison_masks_what_the_readme_says_and_nothing_else"
+ ],
+ "H303": [
+  "tests.test_run.TheOneCommand.test_a_kept_runs_comparison_masks_what_the_readme_says_and_nothing_else"
+ ],
+ "H304": [
+  "tests.test_run.TheOneCommand.test_a_kept_runs_comparison_masks_what_the_readme_says_and_nothing_else"
+ ],
+ "H305": [
+  "tests.test_run.ThePieces.test_steady_is_the_rule_the_readme_says"
+ ],
+ "H306": [
+  "tests.test_run.ThePieces.test_steady_is_the_rule_the_readme_says"
+ ],
+ "H65": [
+  "tests.test_run.SomeGatesAndManyAtOnce.test_a_compiled_file_that_cannot_be_removed_is_a_failure_by_name_and_no_control_runs_after_it",
+  "tests.test_run.SomeGatesAndManyAtOnce.test_what_python_would_load_in_place_of_a_source_is_refused_at_every_clearing",
+  "tests.test_run.SomeGatesAndManyAtOnce.test_with_jobs_no_control_starts_after_the_walk_has_stopped",
+  "tests.test_run.SomeGatesAndManyAtOnce.test_with_jobs_the_tree_is_cleared_before_every_control_as_in_a_serial_run"
+ ],
+ "H67": [
+  "tests.test_refusals_run.Refusals.test_a_compiled_file_is_cleared_before_anything_is_run_even_when_no_gate_is_run"
+ ],
+ "H75": [
+  "tests.test_run.TheOneCommand.test_a_gate_that_needs_the_image_is_not_run_in_another_environment"
+ ]
+}

@@ -575,6 +575,7 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             with io.open(rs, encoding="utf-8") as f:
                 got = json.load(f)
             got.pop("stands_on", None)      # what the watch found is judged by watch_sees_what_it_must
+            got.pop("started", None)
             return code, got
         try:
             def lk(s):

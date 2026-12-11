@@ -20,12 +20,22 @@ tool is a stub kept under the gate's directory):
   - the gate's directory itself put on sys.path.
 Each is written into "stands_on" (and into STANDS_ON.json for the profile command), and the gate fails by name on
 any. It watches and does not block, so that the tool goes on and everything else it does is judged as before.
+
+The watch also sees every process the tool's code starts in this process (the interpreter's audit events
+subprocess.Popen, os.system, os.exec, os.spawn, os.posix_spawn, os.fork, os.forkpty, os.startfile): each is written
+into "started" (its command, cut). Into "stands_on" as well, so that the gate fails by name, go: any process a
+lookup or a probe starts (a Liberty reader needs none); and, for the profile command, a process that is a Python
+interpreter (its program, or a word of its command, is python...; a fork, which is this interpreter again) or whose
+command names a path under the gate's directory. This is a tripwire for an honest mistake, not a wall: what a
+child does is not watched (a process started by a library in C, below the interpreter, raises no event), and a
+tool that wants to hide can (README, "What the independence check is").
 The profile command is run here (through runpy, as __main__, with its own argv) for the same watch; its standard
 output and error are the gate's to read, as before, and its exit code is this process's.
 """
 import importlib.util
 import json
 import os
+import re
 import runpy
 import sys
 
@@ -33,6 +43,8 @@ WORKER = os.path.realpath(os.path.abspath(__file__))
 GATE_DIR = os.path.dirname(WORKER)
 CODE_SUFFIXES = (".py", ".pyc", ".pyo", ".pyd", ".so")
 MOST = 8      # names kept
+STARTS = {"subprocess.Popen", "os.system", "os.exec", "os.spawn", "os.posix_spawn", "os.fork", "os.forkpty", "os.startfile"}
+PYTHON_WORD = re.compile(r"(?:^|[\s/'\"=])python[0-9.]*(?:$|[\s'\"])")
 
 
 def under(path, root):
@@ -42,7 +54,7 @@ def under(path, root):
 class Watch(object):
     """What the tool's code touches of the gate's own Python files, from the moment it is started until it is stopped."""
 
-    def __init__(self, tool_dir):
+    def __init__(self, tool_dir, any_start_is_a_fault=True):
         self.gate = os.path.normcase(os.path.realpath(GATE_DIR))
         self.worker = os.path.normcase(WORKER)
         tool = os.path.normcase(os.path.realpath(tool_dir))
@@ -50,6 +62,8 @@ class Watch(object):
         # directory and so allows nothing of it
         self.tool_area = tool if (under(tool, self.gate) and tool != self.gate) else None
         self.found = []
+        self.started = []       # every process the tool's code started here: its command, cut
+        self.any_start = any_start_is_a_fault
         self.modules_before = set(sys.modules)
         self.path_before = list(sys.path)
         self.active = True
@@ -65,8 +79,58 @@ class Watch(object):
         if text not in self.found and len(self.found) < MOST:
             self.found.append(text[:200])
 
+    def command_of(self, event, args):
+        """The command of a process-starting audit event, as text."""
+        if event in ("os.fork", "os.forkpty"):
+            return "fork of this interpreter"
+        if event == "os.system":
+            return os.fsdecode(args[0]) if isinstance(args[0], (str, bytes)) else repr(args[0])
+        if event in ("subprocess.Popen", "os.exec", "os.posix_spawn"):
+            exe, argv = args[0], args[1]
+        elif event == "os.spawn":
+            exe, argv = args[1], args[2]
+        else:
+            exe, argv = args[0], ()
+        if isinstance(argv, (str, bytes)):
+            words = [os.fsdecode(argv)]
+        else:
+            words = [os.fsdecode(a) if isinstance(a, (str, bytes)) else str(a) for a in (argv or ())]
+        if isinstance(exe, (str, bytes)):
+            e = os.fsdecode(exe)
+            if not words or words[0] != e:
+                words = [e] + words
+        return " ".join(words)
+
+    def is_python(self, event, cmd):
+        """A fork is this interpreter again; otherwise a word of the command that is python..., or this interpreter's path."""
+        if event in ("os.fork", "os.forkpty"):
+            return True
+        return bool(PYTHON_WORD.search(cmd)) or sys.executable in cmd or os.path.realpath(sys.executable) in cmd
+
+    def names_the_gate(self, cmd):
+        return GATE_DIR in cmd or self.gate in cmd
+
+    def _started(self, event, args):
+        cmd = self.command_of(event, args)[:200]
+        if cmd not in self.started and len(self.started) < MOST:
+            self.started.append(cmd)
+        if self.any_start:
+            self.note("started a process, which a Liberty reader does not need: %s" % cmd)
+        elif self.is_python(event, cmd):
+            self.note("started a Python process: %s" % cmd)
+        elif self.names_the_gate(cmd):
+            self.note("started a process that names the gate's directory: %s" % cmd)
+
     def _hook(self, event, args):
-        if not self.active or event != "open":
+        if not self.active:
+            return
+        if event in STARTS:
+            try:
+                self._started(event, args)
+            except Exception:
+                self.note("started a process the watch could not read (%s)" % event)
+            return
+        if event != "open":
             return
         try:
             path = args[0]
@@ -95,10 +159,13 @@ class Watch(object):
         self.active = False
         return list(self.found)
 
+    def starts(self):
+        return list(self.started)
+
 
 def profile(tool_dir, kit, out, stands_path):
     """The parcel's write_profile.py as __main__, watched; returns the exit code."""
-    watch = Watch(tool_dir)
+    watch = Watch(tool_dir, any_start_is_a_fault=False)
     code = 0
     try:
         script = os.path.join(tool_dir, "write_profile.py")
@@ -112,7 +179,7 @@ def profile(tool_dir, kit, out, stands_path):
     finally:
         found = watch.stop()
         with open(stands_path, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(found, f)
+            json.dump({"stands_on": found, "started": watch.starts()}, f)
     return code
 
 
@@ -145,6 +212,7 @@ def main(argv):
     except BaseException as exc:
         res = {"ok": False, "outside": False, "type": type(exc).__name__, "message": str(exc)[:2000]}
     res["stands_on"] = watch.stop()
+    res["started"] = watch.starts()
     with open(res_path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(res, f)
     return 0
