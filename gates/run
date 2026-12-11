@@ -1815,6 +1815,9 @@ def main(argv):
     guard("standings", check_standings)
     guard("the interface", check_interface)
     reg = guard("registry", check_registry, files, rates)
+    # OC7 (TR7's second claim): the frame's child (check_rates) and the budget's (check_targets) run from the tree
+    # after the bytes were taken; what they change is named here, after them, not after the next step
+    tree_unchanged("after the start's checks (the frame's and the budget's children)")
     if "--no-tests" not in argv:
         run_tests()
     if reg is not None and ("--no-tests" not in argv or "--gate-tests" in argv):

@@ -171,8 +171,9 @@ listed again and its owners, its line endings, its fetched files and the registr
 failure the start did not give is a failure of that run, `at the end of the run: ` and the start's words (on the
 tree as it stood on 2026-12-10, 405 files, that took 0.08 s; it is not done between gates). Between gates the
 bytes are compared: once the start's checks have read the tree, the hash of every listed file outside `build/` is
-taken, and after every step that runs a process of a gate (its own command or a control) or of tests (the lead's,
-a gate's own), and at the end, it is taken again; a file changed, added or removed is a FAIL naming the file and the
+taken, and after the start's other checks (the frame's and the budget's children run from the tree), after every
+step that runs a process of a gate (its own command or a control) or of tests (the lead's, a gate's own), and at
+the end, it is taken again; a file changed, added or removed is a FAIL naming the file and the
 step after which it was seen (`after gate M, control 'fail 0': sim/chain.py was changed; ...`), so a file of the
 lead's (`sim/`, `spec/`, `tests/`, `env/`) changed by one gate's parcel is named before the end, though the next
 gate may already have imported it. What stays open: a file changed and changed back within one step (what a gate

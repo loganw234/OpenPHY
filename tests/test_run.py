@@ -853,6 +853,26 @@ class TheOneCommand(unittest.TestCase):
         self.assertIn("FAIL  after gate M's own tests (model/gate/tests): spec/zz_written.txt was added; outside build/", out)
         self.assertEqual(code, 1, out)
 
+    def test_a_listing_that_fails_after_the_first_clearing_is_a_fail_line_not_a_traceback(self):
+        """OC7 (TR7's first claim): the tree's list, taken in main after the first clearing, can fail by name (here a
+        .gitignore rule of a shape the walk does not read); the run ends in a FAIL line naming it, exit 1."""
+        self.c.write(".gitignore", self.c.read(".gitignore") + "!keep.log\n")
+        code, out = self.c.run()
+        self.assertIn("FAIL  the tree's list: .gitignore has the rule '!keep.log', which is not one this command reads", out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(code, 1, out)
+
+    def test_a_file_the_start_checks_children_write_is_named_after_them(self):
+        """OC7 (TR7's second claim): the frame's and the budget's children run from the tree after its bytes are
+        taken; a file one of them adds is named after the start's checks, before any test or gate runs."""
+        self.c.write("spec/budget.py", self.c.read("spec/budget.py") + "\nwith open(__import__('os').path.join("
+                     "__import__('os').path.dirname(__import__('os').path.abspath(__file__)), 'zz_by_budget.txt'), 'w') as _f:\n"
+                     "    _f.write('x\\n')\n")
+        code, out = self.c.run()
+        self.assertIn("FAIL  after the start's checks (the frame's and the budget's children): spec/zz_by_budget.txt was "
+                      "added; outside build/", out)
+        self.assertEqual(code, 1, out)
+
     def test_a_gates_own_test_that_fails_is_a_failure_by_name(self):
         self.only_m_has_tests(self.A_TEST % 2)
         self.traceback_allowed = self.c.run("--gate-tests")[1]     # the failing test's own report is printed
