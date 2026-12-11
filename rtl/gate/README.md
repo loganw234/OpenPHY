@@ -212,8 +212,11 @@ table` in stub mode. T6 and T10. None of them fails the gate.
   Python process. The files of `rtl/gate/` the gate loads, `check.py`, `gatelib.py`, `table8b10b.py`, and those it reads
   (`authority.json`, `tb/`, `vectors/`, `stubs/`), are the gate's: a parcel's merge request may not change or add a file
   under `rtl/gate/`, and the registry's hash of the gate is what holds that. **Not covered:** what Python loads before
-  the gate's first line: started without `-I`, Python reads `sitecustomize` and `usercustomize` from its path at its own
-  start; `python3 -I -B` (the README's command, and `gates/run`'s) does not. The image's Python directories are not
+  the gate's first line: Python imports `sitecustomize` (and, without `-I`, `usercustomize`)
+  from its path at its own start, before the gate can look. Measured (round 10): started without `-I`, a
+  `usercustomize.py` in a directory named as the image's relative path entry, where the gate starts, was loaded; under
+  `python3 -I -B` (the README's command, and `gates/run`'s) none of the planted files was, a `sitecustomize.py` there
+  among them (why not was not established), and the gate then stopped at `G3`. The image's Python directories are not
   writable by the user the gate runs as (measured, round 10). The tests and the measurement scripts of `tests/` put
   `rtl/gate/` on their path: they are run on the gate's own tree, not on a parcel's. **Not the gate's to close**
   (round 10, measured): `/foss/tools/bin/yosys` is a bash script that starts `$TOOLS/yosys/bin/yosys` (`$TOOLS` from the
