@@ -235,8 +235,21 @@ it (an owner can change the mode). As root everything can be written, so as root
 - The tree itself, under `/foss/designs`, which a parcel's process can write: a gate that starts a Python child
   on a file of the tree after such a process runs that file as it is then. Holding a gate's files to what was
   registered is the gate's and `gates/run`'s (hashes, the clearing), not this.
-- The kits' files the deck reads (found under `PDK_ROOT`, which root owns; `env/inside.py check` holds them to
-  their manifests) and the simulator's own libraries and code models (under `/foss/tools`, root's).
+- **Open, not mended:** the files a kit names as relative. The kits' files the deck reads are root's, but they
+  name further model files by relative names (`cap_cmomf.lib`, `../../libs.ref/...`), and ngspice looks for each in
+  places a parcel's process can make before it finds the kit's own: SP1's runs in the image saw it look in the
+  run's work directory under `build/sim/` (19 names for ihp-sg13g2, 97 for sky130A, 1 for gf180mcuD), elsewhere
+  under `build/` (61, sky130A) and at the tree's top (`libs.ref/`, `libs.tech/`: 178, sky130A). A file put at one
+  of those places by a parcel's process (the work directory's name is the run's name and the deck's hash, which a
+  parcel can work out) is read in place of the kit's: with one planted at each, the run failed and its log held the
+  planted text (ihp-sg13g2, sky130A). Starting the simulator in its own directory, or giving it the deck on its
+  input, did not change where it looked. Until this is mended, a gate must not simulate after a parcel's process
+  has had the chance to write the tree, or must first clear `build/` and the tree's `libs.ref/` and `libs.tech/`
+  (and anything else the kits name: the list above is what three small decks looked for, not every deck's).
+- The kits' own files (found under `PDK_ROOT`, which root owns; `env/inside.py check` holds them to their
+  manifests) and the simulator's own libraries and code models (under `/foss/tools`, root's). The simulator also
+  looks in the home for `.ngspice_history` and `.terminfo` (absent in the image, and makeable), and makes its own
+  scratch file in `/tmp`.
 - Any machine but the pinned image, and a user who is root.
 
 ## Licence

@@ -38,7 +38,10 @@ run refuses. What this does NOT cover: a process of the parcel's still alive dur
 or the start-up file between their writing and the simulator's reading of them); a parcel's process that ran before
 this module was loaded (what it did to PATH's directories is refused, as above, but a start-up file it changed in
 the home before the load would be the one taken); the files the deck reads (the kit's models, found under PDK_ROOT,
-which env/inside.py checks against their manifests).
+which env/inside.py checks against their manifests). OPEN, not mended: those kit files name further files by
+relative names, and the simulator looks for each first in places a parcel's process can make (the run's work
+directory under build/sim/, elsewhere under build/, the tree's libs.ref/ and libs.tech/); a file put there is read
+in place of the kit's (README, "What this does not cover").
 """
 import hashlib
 import io
