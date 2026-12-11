@@ -1009,7 +1009,7 @@ class Refusals(unittest.TestCase):
         # took it in, and the run's first clearing then changes the gate, so the gate is not run. (TR7: WTR6's finding
         # 2) Both clearings would remove what is planted here, main's before anything runs and run_one's before the
         # gate: a removal of either alone leaves the other to do it, so this test holds the two only together
-        # (H65 and H240 survive it), and its name says so; README item 20. Since the sixth round --hash clears the
+        # (WTR6's H65 and H240, now H64 and H238, survive it), and its name says so; README item 20. Since the sixth round --hash clears the
         # tree first (OC6, M): the hashes are taken here, before the plants, and not again, or the fixture's own
         # --hash would be what removed them.
         self.gate_copy()

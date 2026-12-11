@@ -82,8 +82,9 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
 20. Compiled files are cleared twice before a gate runs: by main before anything runs and by run_one before each
     gate or control. The test that plants them
     (`test_a_pycache_beside_a_source_and_one_beside_none_are_gone_after_a_run_by_either_clearing_neither_held_alone`)
-    holds the two only together: a removal of either alone (H65's and H240's kind) leaves the other to do it, and
-    survives.
+    holds the two only together: a removal of either alone ("run_one: compiled files are cleared before a gate is
+    run" or "main: the tree is cleared before anything is run", WTR6's H65 and H240, H64 and H238 since TR7 took
+    an entry out above them) leaves the other to do it, and survives.
 21. The exit-code rule (EXIT_CODE_FUNCTIONS) takes `return N`, N > 0, in gates/run's main, env/run's main, on_host
     and docker, and spec/budget.py's main. It leaves out: gates/run's three `return 1` in remove_quietly (a count of
     what was removed, which nothing reads); env/run's `return NOT_HERE` in docker (a name, not a number: held by
