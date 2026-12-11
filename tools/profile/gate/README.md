@@ -645,8 +645,10 @@ What it sees. In the worker, and in the profile command (run through `toolworker
     interpreter (not through os.spawn* or pty.spawn), which fails whatever the fork then runs"; a tool that wants a program
     started should start it by `subprocess`, `os.posix_spawn` or `os.spawn*`. The fork of `os.spawn*` and of `pty.spawn`
     is judged by the program it is given, read from the standard library's own function that made the fork (`os._spawnvef`'s
-    `file` and `args`, `pty.spawn`'s `argv`, known by their code objects): `os.spawnlp(os.P_WAIT, 'true', 'true')` and
-    `pty.spawn(['true'])` start `true`, which is printed and not failed (`forks_are_judged_by_their_program`);
+    `file` and `args`, `pty.spawn`'s `argv`, known by their code objects as the worker took them at its start, before any
+    of the tool's code ran, so a function the tool puts in `os._spawnvef`'s place, with the same locals, is not taken for
+    it and its fork fails as any other): `os.spawnlp(os.P_WAIT, 'true', 'true')` and `pty.spawn(['true'])` start `true`,
+    which is printed and not failed (`forks_are_judged_by_their_program`);
   - a process given the gate's directory, or one under it, to work in; or one with a piece of its command (the command
     split at blanks, `'`, `"`, `;`, `&`, `|`, `(`, `)`, a backquote, `<`, `>`, `=`, `:` and `$(`) that, taken against the
     directory the process works in, lies under the gate's directory, the worker's own file aside. (GA11, WA10's finding 9)
@@ -858,7 +860,7 @@ of scenarios it listed 334 lines (257 in check.py, 13 in libref.py, 31 in spicec
 round 7's tree (GA7, on 1274269; not run again in round 8) listed 39 (below). `tests/one.py NAME...` runs named scenarios and the breaks aimed at them.
 
 `tests/test_gate.py` and `tests/more_scenarios.py` / `more_scenarios_b.py` / `more_scenarios_c.py` / `more_scenarios_d.py` /
-`more_scenarios_e.py` / `more_scenarios_f.py` / `more_scenarios_g.py` hold 80 scenarios and 568 deliberate breaks in all
+`more_scenarios_e.py` / `more_scenarios_f.py` / `more_scenarios_g.py` hold 80 scenarios and 569 deliberate breaks in all
 (counted in round 11 by `tests/anchors.py`, which reads the harness's own lists, `SCENARIOS` and `BREAKS`, and finds each
 break's text exactly once in its file; round 10 had 74 and 498, round 9 71 and 449) (round 11 added, in
 `more_scenarios_g.py`: `worker_ends_as_python_does`, `forks_are_judged_by_their_program`, `a_stop_ends_on_the_verdict`,

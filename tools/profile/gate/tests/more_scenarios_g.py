@@ -204,7 +204,8 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         """GA11 (WA10's finding 8). In real worker processes: os.spawnlp(P_WAIT, 'true', 'true') and pty.spawn(['true']) start
         `true`, which is no Python process and names no gate path: the record holds no name and the start `true`; os.spawnlp of
         `cat <gate>/README.md` names the gate's directory; os.spawnv of this interpreter is a Python process; a bare os.fork is
-        named as a fork (watch_sees_every_start holds that)."""
+        named as a fork (watch_sees_every_start holds that), and so is a fork from a function the tool puts in os._spawnvef's
+        place, with the locals os._spawnvef has (file, args: `true`), whose child is free to run anything."""
         scratch = tempfile.mkdtemp(prefix="gateA_forks_")
         ok = True
         for kit, body, names, started in (
@@ -213,19 +214,26 @@ def build(h, S, B, scenario, brk, patched, runr, has):
                 ("gate", "import os\nos.spawnlp(os.P_WAIT, 'cat', 'cat', %r)\n" % os.path.join(h.GATE, "README.md"),
                  ["started a process that names the gate's directory: cat %s" % os.path.join(h.GATE, "README.md")], None),
                 ("python", "import os\nos.spawnv(os.P_WAIT, sys.executable, [sys.executable, '-c', 'pass'])\n",
-                 ["started a Python process: %s -c pass" % sys.executable], None)):
+                 ["started a Python process: %s -c pass" % sys.executable], None),
+                ("replaced", "import os\ndef _spawnvef(mode, file, args, env, func):\n    pid = os.fork()\n    if pid == 0:\n"
+                 "        os._exit(0)\n    os.waitpid(pid, 0)\n    return 0\nos._spawnvef = _spawnvef\nos.spawnlp(os.P_WAIT, 'true', 'true')\n",
+                 "started a process by a fork of this interpreter", None)):
             code, rec, why, said, log, took = profile(body, kit, scratch)
-            this = code == 0 and rec is not None and rec["stands_on"] == names and (started is None or rec["started"] == started)
+            if isinstance(names, str):
+                this = code == 0 and rec is not None and len(rec["stands_on"]) == 1 and rec["stands_on"][0].startswith(names)
+            else:
+                this = code == 0 and rec is not None and rec["stands_on"] == names and (started is None or rec["started"] == started)
             if not this:
                 h.tell("    forks_are_judged_by_their_program: %s %r %r %r" % (kit, code, why, rec))
             ok = ok and this
         return ok
 
     for label, old, new in (
-            ("a fork's program is never read (WA10's finding 8)", '        code = getattr(fn, "__code__", None)', '        code = None'),
+            ("a fork's program is never read (WA10's finding 8)", '        code, names = FORK_CODE.get(event, (None, None))', '        code, names = None, (None, None)'),
             ("the program read from a fork is not used", '            if ran is not None:\n                event, args = "os.spawn"', '            if False:\n                event, args = "os.spawn"'),
-            ("pty.spawn's program is not read", '            fn, names = getattr(sys.modules.get("pty"), "spawn", None), (None, "argv")',
-             '            fn, names = None, (None, "argv")'),
+            ("pty.spawn's program is not read", '"os.forkpty": (pty.spawn.__code__, (None, "argv"))', '"os.forkpty": (None, (None, "argv"))'),
+            ("a function the tool puts in os._spawnvef's place is taken for it", '        code, names = FORK_CODE.get(event, (None, None))',
+             '        code, names = (getattr(getattr(sys.modules.get("os"), "_spawnvef", None), "__code__", None), ("file", "args")) if event == "os.fork" else FORK_CODE.get(event, (None, None))'),
     ):
         brk(label, "forks_are_judged_by_their_program", old, new, "toolworker.py")
 

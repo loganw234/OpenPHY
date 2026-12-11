@@ -47,6 +47,7 @@ fails `run` by name on that (check.read_record).
 import importlib.util
 import json
 import os
+import pty
 import re
 import runpy
 import shutil
@@ -68,6 +69,9 @@ PYTHON_WORD = re.compile(r"(?:^|[\s/'\";&|(`])python[0-9.]*(?=$|[\s'\";&|)`<>])"
 PIECES = re.compile(r"[\s'\";&|()`<>=:]+|\$\(")
 SHELLS = ("sh", "bash", "dash", "zsh", "ksh")
 FIRST_LINE = 256    # bytes of a started file read for its #! line
+# the code of the standard library's own fork-and-exec, taken when the worker starts, before any code of the tool's runs, so
+# that a function the tool puts in their place is not taken for them
+FORK_CODE = {"os.fork": (os._spawnvef.__code__, ("file", "args")), "os.forkpty": (pty.spawn.__code__, (None, "argv"))}
 
 
 def under(path, root):
@@ -154,13 +158,10 @@ class Watch(object):
 
     def fork_runs(self, event):
         """What a fork made by the standard library's own fork-and-exec will run, read from that function's frame (its code
-        object, not its name): os.spawn* (os._spawnvef, whose child runs `file` with `args`) for os.fork, and pty.spawn (whose
-        child runs argv[0] found on PATH, with argv) for os.forkpty; (program or None, argv). None for any other fork."""
-        if event == "os.fork":
-            fn, names = getattr(sys.modules.get("os"), "_spawnvef", None), ("file", "args")
-        else:
-            fn, names = getattr(sys.modules.get("pty"), "spawn", None), (None, "argv")
-        code = getattr(fn, "__code__", None)
+        object as the worker found it at its start, not its name nor what the module holds now): os.spawn* (os._spawnvef,
+        whose child runs `file` with `args`) for os.fork, and pty.spawn (whose child runs argv[0] found on PATH, with argv)
+        for os.forkpty; (program or None, argv). None for any other fork."""
+        code, names = FORK_CODE.get(event, (None, None))
         f = sys._getframe(1)
         for _ in range(8):
             if f is None or code is None:
