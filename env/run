@@ -23,6 +23,19 @@ input is a pipe this script holds open and never writes to. When this script end
 machine that called it goes away, the pipe ends, a watcher in the container stops the command, and the
 container ends with it. Every container started here carries the label in LABEL, so they can be listed.
 
+The programs a command finds by name. The rule: no command of the project runs code from a place a parcel's
+process can write. In the image the command's PATH is the list env/kits.json pins ("path"), set after the image's
+login shell has built its own; that list is the image's own PATH less /headless/.local/bin, which does not exist and
+which the image's user can create, so that a program put there by a parcel's process would otherwise be found ahead
+of the image's own (the simulator among them) by everything the gate started by name after that process. A
+"path" that is missing, empty, or has an entry that is not absolute or holds another character than a letter, a
+digit or one of / . _ + - is refused (exit code 3) and nothing is run. env/inside.py check refuses a PATH any
+entry of which the user can write or create (see there); sim/spice.py holds the simulator to the same rule by
+itself. What this does NOT cover: a program started by an absolute path the parcel chose, a process of the
+parcel's still alive while the gate goes on (it can write the files the gate writes and reads, the deck among
+them), a file in a writable place that a tool reads at start other than the ones sim/spice.py fixes (the
+simulator's start-up file), and any machine but the pinned image.
+
 No container on this machine. With OPENPHY_NO_DOCKER=1 in the environment this script starts no container on
 the machine it is called on: it says so and ends with exit code 5, having run nothing. It is for a machine
 where the image must not be run, and the lead's tests set it for every copy of the one command they run, so
@@ -60,6 +73,23 @@ LABEL = "org.openphy.env-run=1"                    # on every container this scr
 TIED = ('exec 3<&0 0</dev/null; "$@" 3<&- & c=$!; '
         '(cat <&3; kill "$c"; sleep 5; kill -9 "$c") >/dev/null 2>&1 & w=$!; '
         'wait "$c"; r=$?; kill "$w" 2>/dev/null; exit "$r"')
+PATH_SAFE = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._+-")     # the characters an entry may have
+
+
+def in_image_script(path):
+    """What bash -lc runs in the container: PATH set to the list env/kits.json pins (path), then TIED. The image's
+    login shell builds a PATH of its own first, and its first entry is a directory that does not exist and that the
+    image's user can create: a program a parcel's process put there would be found ahead of the image's own by
+    every later command found by name, the simulator included. So the command, and the watcher's own commands,
+    are found on the pinned list only. Returns None if the list is not one: empty, or an entry not absolute, or with
+    a character outside PATH_SAFE (no ':', no quote, no space), or '..' in it."""
+    if not isinstance(path, list) or not path:
+        return None
+    for d in path:
+        if (not isinstance(d, str) or not d.startswith("/") or any(ch not in PATH_SAFE for ch in d)
+                or ".." in d.split("/")):
+            return None
+    return "PATH=%s; export PATH; %s" % (":".join(path), TIED)
 
 
 def run_tied(cmd, env=None, watch=None):
@@ -107,6 +137,10 @@ def docker(inner, watch=None):
     with io.open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
         image = json.load(f)["image"]
     ref = "%s@%s" % (image["name"], image["digest"])
+    script = in_image_script(image.get("path"))
+    if script is None:
+        print("env/run: env/kits.json pins no PATH for the image that can be used (\"path\": a list of absolute directories); nothing was run.")
+        return 3
     have = subprocess.run(DOCKER + ["image", "inspect", ref], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if have.returncode:
         print("env/run: Docker does not have %s. Pulling it is the owner's call; this script never pulls." % ref)
@@ -115,7 +149,7 @@ def docker(inner, watch=None):
     cmd = DOCKER + ["run", "--rm", "-i", "--network", "none", "--label", LABEL,
            "-e", "IIC_OSIC_TOOLS_QUIET=1", "-e", "OPENPHY_IN_IMAGE=1", "-e", "OMP_THREAD_LIMIT=%d" % OPENMP_THREADS,
            "-v", "%s:%s" % (ROOT, image["mount"]), "-w", image["mount"],
-           "--entrypoint", "/bin/bash", ref, "-lc", TIED, "env-run"] + inner
+           "--entrypoint", "/bin/bash", ref, "-lc", script, "env-run"] + inner
     sys.stdout.flush()
     return run_tied(cmd, env, watch)
 

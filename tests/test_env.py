@@ -18,6 +18,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -301,7 +302,10 @@ class OneCall(unittest.TestCase):
         self.assertIn("-i", args)                                               # the container has an input to watch
         self.assertEqual(args[args.index("--label") + 1], run.LABEL)
         self.assertEqual(args[args.index("--network") + 1], "none")
-        self.assertEqual(args[args.index("-lc") + 1], run.TIED)                 # and is started with the watcher
+        with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+            pinned = json.load(f)["image"]["path"]
+        # and is started with the watcher, behind the PATH env/kits.json pins
+        self.assertEqual(args[args.index("-lc") + 1], "PATH=%s; export PATH; %s" % (":".join(pinned), run.TIED))
 
     def test_when_the_caller_is_killed_the_other_side_stops_the_command_and_leaves_nothing(self):
         self.stand_in_for_docker()
@@ -447,6 +451,190 @@ class Tied(unittest.TestCase):
             self.assertEqual(self.to_the_end(p.stdout, 10), b"")
         finally:
             p.stdout.close()
+
+
+class PinnedPath(unittest.TestCase):
+    """env/run's PATH in the image: in_image_script's list of conditions (a list; not empty; each entry a string,
+    absolute, of PATH_SAFE's characters, without '..') each with a case on both sides, and docker()'s refusal when
+    env/kits.json pins none."""
+
+    def setUp(self):
+        self.run = load_run()
+
+    def test_the_pinned_list_is_set_before_the_watcher(self):
+        self.assertEqual(self.run.in_image_script(["/usr/bin", "/foss/tools/bin", "/a/b_c.d+e-f"]),
+                         "PATH=/usr/bin:/foss/tools/bin:/a/b_c.d+e-f; export PATH; " + self.run.TIED)
+
+    def test_what_is_not_a_list_of_absolute_plain_directories_is_refused(self):
+        for bad in (None, "/usr/bin", [], ["usr/bin"], [""], ["/usr/bin", "bin"], ["/a:/b"], ["/a b"], ["/a;b"], ["/a'b"],
+                    ['/a"b'], ["/a$b"], ["/a/../b"], ["/.."], [None]):
+            self.assertIsNone(self.run.in_image_script(bad), bad)
+        for good in (["/a..b"], ["/a/.b"], ["/"]):
+            self.assertIsNotNone(self.run.in_image_script(good), good)
+
+    def test_docker_refuses_when_env_kits_json_pins_no_path_and_starts_nothing(self):
+        d = tempfile.mkdtemp(prefix="openphy-pinned-")
+        self.addCleanup(shutil.rmtree, d, True)
+        with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+            kits = json.load(f)
+        mark = os.path.join(d, "docker-was-called")
+        self.run.DOCKER = [sys.executable, "-I", "-B", "-c", "import sys; open(sys.argv[1], 'w').close()", mark]
+        self.run.ROOT = d
+        before = os.environ.pop("OPENPHY_NO_DOCKER", None)
+        try:
+            for value in (None, [], ["bin"]):
+                image = dict(kits["image"])
+                if value is None:
+                    del image["path"]
+                else:
+                    image["path"] = value
+                write(os.path.join(d, "env", "kits.json"), json.dumps(dict(kits, image=image)).encode("utf-8"))
+                out, keep = io.StringIO(), sys.stdout
+                sys.stdout = out
+                try:
+                    code = self.run.docker(["true"])
+                finally:
+                    sys.stdout = keep
+                self.assertEqual(code, 3, value)
+                self.assertEqual(out.getvalue(), "env/run: env/kits.json pins no PATH for the image that can be used (\"path\": a list "
+                                                 "of absolute directories); nothing was run.\n")
+                self.assertFalse(os.path.exists(mark))
+        finally:
+            if before is not None:
+                os.environ["OPENPHY_NO_DOCKER"] = before
+
+    @unittest.skipUnless(os.environ.get("OPENPHY_IN_IMAGE") == "1", "in the image only (env/run sets OPENPHY_IN_IMAGE=1)")
+    def test_in_the_image_the_path_is_the_pinned_one_and_every_entry_passes_the_check(self):
+        with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+            pinned = json.load(f)["image"]["path"]
+        self.assertEqual(os.environ["PATH"], ":".join(pinned))
+        self.assertEqual(load_inside().path_faults(os.environ["PATH"]), [])
+
+
+def load_inside():
+    loader = importlib.machinery.SourceFileLoader("env_inside_under_test", os.path.join(ROOT, "env", "inside.py"))
+    spec = importlib.util.spec_from_loader("env_inside_under_test", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+@unittest.skipUnless(os.name == "posix", "needs links and execute bits (the image)")
+class InsideCheck(unittest.TestCase):
+    """env/inside.py's check of the PATH and of each tool's file. Its conditions, in order: path_faults (PATH empty;
+    an entry empty or relative; not there; not a directory; writable, itself or by a directory above it as written
+    or as resolved); find_tool (the first runnable file of the name; it, or a directory above it, writable); main
+    (a fault in the PATH ends the check before any tool is looked at). Which paths are writable is a set the test
+    gives (can_write replaced); the real can_write is tested in the class after."""
+
+    def setUp(self):
+        self.inside = load_inside()
+        self.base = os.path.realpath(tempfile.mkdtemp(prefix="openphy-inside-"))
+        self.addCleanup(shutil.rmtree, self.base, True)
+        for d in ("ro", "rw", "rwe/sub", "ro2"):
+            os.makedirs(self.p(d))
+        for f in ("ro/tool", "rw/tool"):
+            write(self.p(f), b"#!/bin/sh\nexit 0\n")
+            os.chmod(self.p(f), 0o755)
+        write(self.p("ro2/tool"), b"not runnable\n")
+        os.chmod(self.p("ro2/tool"), 0o644)
+        write(self.p("file"), b"x\n")
+        os.symlink(self.p("rwe"), self.p("linke"))
+        self.writable = {self.p("rw"), self.p("rwe")}
+        self.inside.can_write = lambda path: path in self.writable
+
+    def p(self, rel):
+        return os.path.join(self.base, *rel.split("/"))
+
+    def path(self, *rels):
+        return ":".join(r[1:] if r.startswith("@") else self.p(r) for r in rels)
+
+    def test_an_entry_that_exists_and_cannot_be_written_has_no_fault(self):
+        self.assertEqual(self.inside.path_faults(self.path("ro", "ro2")), [])
+
+    def test_each_kind_of_entry_that_could_hold_a_program_of_a_parcels_is_named(self):
+        self.assertEqual(self.inside.path_faults(""), ["the PATH is empty"])
+        cases = [("@", "PATH entry '' is not an absolute directory (an empty or relative entry is the working directory)"),
+                 ("@bin", "PATH entry 'bin' is not an absolute directory (an empty or relative entry is the working directory)"),
+                 ("absent", "PATH entry %s does not exist" % self.p("absent")),
+                 ("file", "PATH entry %s is not a directory" % self.p("file")),
+                 ("rw", "PATH entry %s can be written by this user (the entry itself)" % self.p("rw")),
+                 ("rwe/sub", "PATH entry %s can be written by this user (%s)" % (self.p("rwe/sub"), self.p("rwe"))),
+                 ("linke", "PATH entry %s can be written by this user (%s)" % (self.p("linke"), self.p("rwe")))]
+        for rel, want in cases:
+            self.assertEqual(self.inside.path_faults(self.path("ro", rel)), [want], rel)
+
+    def test_a_tool_is_found_in_the_first_entry_that_has_it_runnable_and_is_refused_if_writable(self):
+        self.assertEqual(self.inside.find_tool("tool", self.path("ro2", "ro", "rw")), (self.p("ro/tool"), None))
+        self.assertEqual(self.inside.find_tool("tool", self.path("rw", "ro")),
+                         (None, "is refused: %s can be written by this user (%s)" % (self.p("rw/tool"), self.p("rw"))))
+        self.writable.add(self.p("ro/tool"))
+        self.assertEqual(self.inside.find_tool("tool", self.path("ro")),
+                         (None, "is refused: %s can be written by this user (the file itself)" % self.p("ro/tool")))
+        self.assertEqual(self.inside.find_tool("nothing", self.path("ro")), (None, "is not on the path"))
+
+    def test_a_tool_is_started_by_the_absolute_path_found(self):
+        seen = []
+
+        def fake(argv, **kw):
+            seen.append(argv)
+            return subprocess.CompletedProcess(argv, 0, stdout=b"ngspice-47 : made up\n")
+        os_path = os.environ.get("PATH")
+        os.environ["PATH"] = self.path("ro2", "ro")
+        self.inside.VERSION_COMMANDS = dict(self.inside.VERSION_COMMANDS, ngspice=["tool", "--version"])
+        try:
+            with mock.patch.object(self.inside.subprocess, "run", side_effect=fake):
+                path, text = self.inside.tool_lines("ngspice")
+        finally:
+            os.environ["PATH"] = os_path
+        self.assertEqual(seen, [[self.p("ro/tool"), "--version"]])
+        self.assertEqual(path, self.p("ro/tool"))
+        self.assertTrue(text.startswith("ngspice-47 : made up"), text)
+
+    def test_a_tool_found_in_a_later_entry_while_an_earlier_one_could_be_made_fails_the_check_before_any_tool(self):
+        """The earlier entry does not exist and its directory is writable: main refuses by the PATH and looks at no tool."""
+        looked = []
+        self.inside.tool_lines = lambda tool: looked.append(tool) or ("/x", "y")
+        out, keep = io.StringIO(), sys.stdout
+        os_path = os.environ.get("PATH")
+        os.environ["PATH"] = self.path("rwe/new", "ro")
+        sys.stdout = out
+        try:
+            code = self.inside.main(["check"])
+        finally:
+            sys.stdout = keep
+            os.environ["PATH"] = os_path
+        lines = out.getvalue().splitlines()
+        self.assertEqual(code, 1)
+        self.assertEqual(looked, [])
+        self.assertIn("FAIL   path   PATH entry %s does not exist" % self.p("rwe/new"), lines)
+        self.assertTrue(lines[-1].startswith("ENVIRONMENT: NOT AS PINNED ("), lines[-1])
+
+
+@unittest.skipUnless(os.name == "posix" and hasattr(os, "geteuid") and os.geteuid() != 0, "needs POSIX and a user who is not root (the image)")
+class InsideCanWrite(unittest.TestCase):
+    """env/inside.py's can_write and writer_of on the real file system."""
+
+    def setUp(self):
+        self.inside = load_inside()
+        self.d = os.path.realpath(tempfile.mkdtemp(prefix="openphy-inside-"))
+        self.addCleanup(shutil.rmtree, self.d, True)
+
+    def test_a_system_directory_cannot_be_written_and_has_no_writer_above(self):
+        self.assertFalse(self.inside.can_write("/usr/bin"))
+        self.assertIsNone(self.inside.writer_of("/usr/bin"))
+
+    def test_a_directory_of_the_users_own_at_mode_555_can_be_written_by_its_owner(self):
+        os.chmod(self.d, 0o555)
+        self.addCleanup(os.chmod, self.d, 0o755)
+        self.assertTrue(self.inside.can_write(self.d))
+
+    def test_a_directory_of_another_users_that_the_access_check_allows_can_be_written(self):
+        self.assertNotEqual(os.stat("/tmp").st_uid, os.geteuid())
+        self.assertTrue(self.inside.can_write("/tmp"))
+
+    def test_a_path_not_there_under_a_writable_directory_can_be_made(self):
+        self.assertEqual(self.inside.writer_of(os.path.join(self.d, "a", "b")), self.d)
 
 
 if __name__ == "__main__":

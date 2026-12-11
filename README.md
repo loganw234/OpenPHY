@@ -185,6 +185,54 @@ It needs Python 3 (3.12 is what it has been run on) with numpy. It lists the tre
 git checkout, and by walking it with `.gitignore`'s rules when it is not. Gates that need a simulator run
 inside the pinned tool image, through `env/run`.
 
+## The programs a command finds by name
+
+The rule: no gate and no command of the project runs code from a place a parcel's process can write. In the
+pinned image a gate runs as uid 1000, whose home `/headless` (and `/headless/.local`) is mode 777, and the image's
+login shell puts `/headless/.local/bin`, which does not exist, first on `PATH`. A parcel's process could make it and
+put a program there named as a tool, and everything the gate started by name after that process would run it (the
+simulator, which `sim/spice.py` started as `ngspice`, among them). Two mends, each standing alone:
+
+- **`env/run`** sets, after the login shell's own, the `PATH` that `env/kits.json` pins beside the image's digest
+  (`image.path`: the image's own `PATH` less `/headless/.local/bin`; 11 entries, each a directory root owns, mode
+  755, or a link root owns in `/` to one). It refuses, with exit code 3 and nothing run, a pinned list that is
+  missing, empty, or has an entry that is not absolute, holds a character other than a letter, a digit or one of
+  `/ . _ + -`, or holds `..`. **`env/inside.py check`** then fails by name (`FAIL   path   ...`), before it looks at
+  any tool, on a `PATH` entry that is empty or relative, does not exist, is not a directory, or that the user it runs
+  as can write, itself or through a directory above it (as written or as resolved); it finds each tool on that
+  `PATH` itself and runs it by the absolute path found, failing (`FAIL   tool ...`) one whose file or a directory
+  above it the user can write.
+- **`sim/spice.py`** finds the simulator once, when it is loaded (each gate that simulates loads it before its
+  first process of a parcel's), and refuses each run by name (`SpiceError`) when none was found, when its file or a
+  directory above it can be written, when a `PATH` entry ahead of the one it was found in is not absolute, does not
+  exist or can be written or made, when `LD_PRELOAD` is set, or when an `LD_LIBRARY_PATH` entry is not absolute or
+  can be written or made. It starts the simulator by its absolute path, with a `PATH` of the entries that exist and
+  cannot be written or made. It reads the kits' start-up files (`.spiceinit`) when loaded, and writes the deck,
+  the start-up file and the log as new files, removing whatever was in their place (a link, say). Under the image's
+  own `PATH` (not through `env/run`) every simulation is refused, since its first entry can be made.
+
+"Can write" is either of: the access check says so (`os.access`, which counts groups and ACLs), or the user owns
+it (an owner can change the mode). As root everything can be written, so as root both refuse.
+
+### What this does not cover
+
+- A process of a parcel's that is still alive while the gate goes on. Running as the same user, it can rewrite the
+  deck or the start-up file between `sim/spice.py`'s writing and the simulator's reading of them, and any other
+  file the gate writes and reads back. Stopping such processes is each gate's.
+- A gate that loads `sim/spice.py` after a parcel's process has run: the checks above still refuse a simulator or a
+  `PATH` the parcel could have made, but a start-up file the parcel changed in the home before the load (one kit's,
+  sky130A's, is `/headless/.spiceinit`, mode 666) would be the one taken. A kit whose start-up file could not be
+  read at load is read at the run.
+- Programs that gates start themselves by name (`calib/gate/check.py`, `calib/gate/fieldsolve.py`,
+  `rtl/gate/check.py` through `shutil.which`): they are the gates' files. Under `env/run` they are found on the
+  pinned `PATH`, which no parcel's process can add to; run any other way, they are not covered.
+- Files a tool reads at start from a place the user can write, other than the simulator's start-up file: the
+  home's other files (`.magicrc`, `.klayout/`, `.xschem/` and the like, all writable) are read by the tools that
+  use them; `PYTHONPATH` in the image names `/headless/.local/...`, which `python3 -I` does not read.
+- The kits' files the deck reads (found under `PDK_ROOT`, which root owns; `env/inside.py check` holds them to
+  their manifests) and the simulator's own libraries and code models (under `/foss/tools`, root's).
+- Any machine but the pinned image, and a user who is root.
+
 ## Licence
 
 Not yet chosen (PLAN O1). Until it is, nothing here is offered under any licence.
