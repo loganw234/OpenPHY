@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,9 @@ sys.path.insert(0, GATE)
 import gatelib as G  # noqa: E402
 import table8b10b as T  # noqa: E402
 import check as C  # noqa: E402
+
+# the gate reads its limits in main (brief-GD9 B.1); the tests that call its parts read them as main would
+C.LIMITS.update(C.load_limits())
 
 
 # brief-GD8 H11: every temporary directory the tests make is under this one, which tearDownModule removes, so a run of the
@@ -841,12 +845,17 @@ class SourceScan(unittest.TestCase):
 
     def test_a_pasted_data_column_fails_in_the_ten_bit_forms_and_only_there(self):
         # the 256 data words of the RD- column: N1 fails in every ten-bit form; in the other forms it passes (round 6,
-        # the lead's decision A: no line on the count of every form), and the count of every form says 256
+        # the lead's decision A: no line on the count of every form), and the count of every form says 256. Round 9: the
+        # two real forms fail by rule 12 (no real literal), and by nothing else
         for name, form in self.FORMS.items():
             with self.subTest(form=name):
                 mark = self.scan({"a.v": self.pasted(form, 256)})[0]
-                self.assertEqual(mark, "FAIL" if name in self.TEN_BIT else "PASS", self.text[:300])
+                self.assertEqual(mark, "FAIL" if name in self.TEN_BIT or name.startswith("real") else "PASS", self.text[:300])
                 self.assertEqual(self.counts()[2], 256)
+                if name.startswith("real"):
+                    n1 = [l for l in self.text.splitlines() if l.startswith("FAIL   N1")][0]
+                    self.assertIn("no real is allowed (N1's rule 12", n1)
+                    self.assertNotIn("distinct code words", n1)
 
     def test_fifteen_ten_bit_data_words_pass_and_sixteen_fail(self):
         with self.subTest(n=15):
@@ -1354,7 +1363,7 @@ class OutputHonesty(unittest.TestCase):
         def boom(*a, **k):
             raise subprocess.TimeoutExpired(a[0], 1)
         sims = C.Sims([], tempfile.mkdtemp(dir=_TMP), None, "iverilog", "vvp")
-        with mock.patch.object(C.subprocess, "run", boom):
+        with mock.patch.object(C, "tool_run", boom):
             with self.assertRaises(G.SimFail) as cm:
                 sims.run("/tmp/tb_align_3.vvp")
         self.assertIn("tb_align", str(cm.exception))
@@ -1369,7 +1378,7 @@ class OutputHonesty(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, 0, b"E 0 0 1\n", None)
         sims = C.Sims([], tempfile.mkdtemp(dir=_TMP), None, "iverilog", "vvp", netlists={}, cells="cells.v")
         sims.net["/x/tb_comb_1.vvp"] = ("/x/tb_comb_1_net.vvp", "tb_comb")
-        with mock.patch.object(C.subprocess, "run", run):
+        with mock.patch.object(C, "tool_run", run):
             text = sims.run("/x/tb_comb_1.vvp")           # the source's run is kept: its own check is judged as before
         self.assertEqual(text, "E 0 0 1\n")
         kept = list(C.LINES)
@@ -1405,7 +1414,7 @@ class OutputHonesty(unittest.TestCase):
         d, paths = write_files(FIVE)
         kept = list(C.LINES)
         try:
-            with mock.patch.dict(C.LIMITS, {"simulation_s": 7, "compile_s": 8, "yosys_s": 9}), mock.patch.object(C.subprocess, "run", run):
+            with mock.patch.dict(C.LIMITS, {"simulation_s": 7, "compile_s": 8, "yosys_s": 9}), mock.patch.object(C, "tool_run", run):
                 sims = C.Sims([], d, None, "iverilog", "vvp")
                 with self.subTest(what="a compile"):
                     self.assertIn("did not finish in 8 s", sims.compile(os.path.join(d, "x.vvp"), "tb_comb", {}, []))
@@ -1793,7 +1802,7 @@ class TheRule(unittest.TestCase):
                 # what this holds: when a simulation returns, a guarded file that changed meanwhile fails the run. Round 7
                 # used sys.executable as vvp (it exits at once on "-n"); GD8 H11: a stand-in that returns at once, by name
                 sims = C.Sims([], d, None, "iverilog", "vvp")
-                with mock.patch.object(C.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, b"", None)):
+                with mock.patch.object(C, "tool_run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, b"", None)):
                     with self.assertRaises(G.SimFail) as cm:
                         sims.run(os.path.join(d, "none.vvp"))
                 self.assertIn("changed while the simulation ran", str(cm.exception))
@@ -1853,7 +1862,7 @@ class Language(unittest.TestCase):
         d, paths = write_files(FIVE)
         mods = C.modules_in(paths)
         before = len(C.LINES)
-        with mock.patch.object(C.subprocess, "run", fake_tools(yosys)):
+        with mock.patch.object(C, "tool_run", fake_tools(yosys)):
             text = capture(lambda: C.language_checks(paths, mods, {"iverilog": "iverilog", "yosys": "yosys"}, AUTH, d, d, False))
         marks = [(m, c) for m, c in C.LINES[before:] if c == "L2"]
         return marks, text
@@ -1894,7 +1903,7 @@ class Language(unittest.TestCase):
                 scripts.append(cmd[2])
             return inner(cmd, **kw)
         d, paths = write_files(FIVE)
-        with mock.patch.object(C.subprocess, "run", run):
+        with mock.patch.object(C, "tool_run", run):
             capture(lambda: C.language_checks(paths, C.modules_in(paths), {"iverilog": "iverilog", "yosys": "yosys"}, AUTH, d, d, False))
         self.assertTrue(scripts)
         for i, s in enumerate(scripts):
@@ -1915,7 +1924,7 @@ class Language(unittest.TestCase):
             with mock.patch.object(C, "close_process", lambda: (True, "not closed: a test")), \
                     mock.patch.object(C.shutil, "which", lambda n: n), \
                     mock.patch.object(C.T, "table_bounds", lambda table: bounds()), \
-                    mock.patch.object(C.subprocess, "run", fake_tools()):
+                    mock.patch.object(C, "tool_run", fake_tools()):
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
                     rc = C.main(["--only", "L", "--rtl", d])
@@ -2057,7 +2066,7 @@ class Round8(unittest.TestCase):
 
     def test_b8_a_yosys_datdir_with_no_simcells_is_refused(self):
         d = tempfile.mkdtemp(dir=_TMP)
-        with mock.patch.object(C.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, (d + "\n").encode("utf-8"), None)):
+        with mock.patch.object(C, "tool_run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, (d + "\n").encode("utf-8"), None)):
             path, why = C.cell_models("yosys-config")
         self.assertIsNone(path)
         self.assertIn("holds no simcells.v", why)
@@ -2071,7 +2080,7 @@ class Round8(unittest.TestCase):
         self.assertEqual(C.MONITORS, {"tb_chain": "mon_chain", "tb_prbs": "mon_prbs"})
         for tb, mon in (("tb_chain", "mon_chain"), ("tb_prbs", "mon_prbs")):
             cmds = []
-            with mock.patch.object(C.subprocess, "run", lambda cmd, **kw: cmds.append(cmd) or subprocess.CompletedProcess(cmd, 0, b"", None)):
+            with mock.patch.object(C, "tool_run", lambda cmd, **kw: cmds.append(cmd) or subprocess.CompletedProcess(cmd, 0, b"", None)):
                 C.Sims([], tempfile.mkdtemp(dir=_TMP), None, "iverilog", "vvp").compile("x.vvp", tb, {"W": 10, "ORDER": 7}, [])
             with self.subTest(tb=tb):
                 self.assertIn(mon, cmds[0])
@@ -2200,7 +2209,7 @@ class NotRunAtN1(unittest.TestCase):
             with mock.patch.object(C, "close_process", lambda: (True, "not closed: a test")), \
                     mock.patch.object(C.shutil, "which", lambda n: n), \
                     mock.patch.object(C.T, "table_bounds", lambda table: bounds()), \
-                    mock.patch.object(C.subprocess, "run", fake_tools()), \
+                    mock.patch.object(C, "tool_run", fake_tools()), \
                     mock.patch.object(C, "source_scan", lambda *a: C.say(n1, "N1", "a test's N1")), \
                     mock.patch.object(C, "language_checks", lambda *a: {"enc8b10b": ("ok", "nl.v")}), \
                     mock.patch.object(C, "cell_models", lambda y: (paths[C.REQUIRED[0] + ".v"], "")), \
@@ -2300,10 +2309,10 @@ class NetlistCheck(unittest.TestCase):
             for d in (outside, inside):
                 with io.open(os.path.join(d, "simcells.v"), "w") as f:
                     f.write("module x; endmodule\n")
-            with mock.patch.object(C.subprocess, "run", self.fake_config(outside)):
+            with mock.patch.object(C, "tool_run", self.fake_config(outside)):
                 with self.subTest(where="outside the tree"):
                     self.assertEqual(C.cell_models("yosys-config"), (os.path.realpath(os.path.join(outside, "simcells.v")), None))
-            with mock.patch.object(C.subprocess, "run", self.fake_config(inside)):
+            with mock.patch.object(C, "tool_run", self.fake_config(inside)):
                 with self.subTest(where="inside the tree (a parcel's or a stub's directory)"):
                     path, why = C.cell_models("yosys-config")
                     self.assertIsNone(path)
@@ -2338,7 +2347,7 @@ class NetlistCheck(unittest.TestCase):
                 return subprocess.CompletedProcess(cmd, 0, ("L2 part\n%s\nEnd of script.\n" % C.L3_MARK).encode("utf-8"), None)
             return subprocess.CompletedProcess(cmd, 0, b"", None)
         d, paths = write_files(FIVE)
-        with mock.patch.object(C.subprocess, "run", run):
+        with mock.patch.object(C, "tool_run", run):
             nets = capture(lambda: setattr(self, "nets", C.language_checks(paths, C.modules_in(paths), {"iverilog": "iverilog", "yosys": "yosys"}, AUTH, d, d, False)))
         ys = [c for c in calls if os.path.basename(c[0]) == "yosys"]
         self.assertEqual(len(ys), 17)                       # one run of Yosys per configuration, L2 and the netlist
@@ -2351,7 +2360,7 @@ class NetlistCheck(unittest.TestCase):
                 return subprocess.CompletedProcess(cmd, 0, ("Latch inferred for signal `\\m.\\q' from process\n%s\n" % C.L3_MARK).encode("utf-8"), None)
             return subprocess.CompletedProcess(cmd, 0, b"", None)
         d, paths = write_files(FIVE)
-        with mock.patch.object(C.subprocess, "run", run):
+        with mock.patch.object(C, "tool_run", run):
             capture(lambda: setattr(self, "nets", C.language_checks(paths, C.modules_in(paths), {"iverilog": "iverilog", "yosys": "yosys"}, AUTH, d, d, False)))
         self.assertTrue(all(v[0] == "l2" for v in self.nets.values()), self.nets)
 
@@ -2405,7 +2414,7 @@ class NetlistCheck(unittest.TestCase):
 
         def run(cmd, **kw):
             return subprocess.CompletedProcess(cmd, 1, ("%s/nl_enc8b10b_100.v:302: error: Unknown module type: $print\n" % d).encode("utf-8"), None)
-        with mock.patch.object(C.subprocess, "run", run):
+        with mock.patch.object(C, "tool_run", run):
             err = sims.compile(os.path.join(d, "x.vvp"), "tb_comb", {}, [])
         self.assertIn("<tmp>/nl_enc8b10b_100.v:302", err)
         self.assertNotIn(d, err)
@@ -2554,6 +2563,436 @@ class Authority(unittest.TestCase):
                         if b"\r" in fh.read():
                             bad.append(os.path.relpath(os.path.join(d, f), GATE))
         self.assertEqual(bad, [])
+
+
+# Round 9's tests (brief-GD9): each holds a decision, and each has a break of tests/mutate.py it catches.
+SPIN = ("  function integer spin; input integer a; integer i; begin i = 0; while (a > 0) i = i + 1; spin = i; end endfunction\n"
+        "  localparam SPIN = spin(1);\n")
+
+# The child the import test (E.1) runs: the gate with an audit hook, every tool faked after the hook is set, so that each
+# import the gate makes and each process it would start are written down in order (brief-GD9 E.1).
+AUDIT_CHILD = r'''
+import json, os, subprocess, sys
+gate, mode, out = sys.argv[1], sys.argv[2], sys.argv[3]
+events = []
+sys.addaudithook(lambda ev, args: events.append(["import", str(args[0])]) if ev == "import" else None)
+sys.path.insert(0, gate)
+import check
+def fake(cmd, cwd=None, timeout=None):
+    events.append(["process", os.path.basename(cmd[0])])
+    if cmd[1:] == ["-V"]:
+        o = {"iverilog": "Icarus Verilog version 14.0 (devel) (test)", "yosys": "Yosys 0.71 (test)"}.get(os.path.basename(cmd[0]), "")
+        return subprocess.CompletedProcess(cmd, 0, o.encode("utf-8"), None)
+    if mode == "limit" and timeout is not None:
+        raise subprocess.TimeoutExpired(cmd, timeout)
+    if "null" in cmd:
+        return subprocess.CompletedProcess(cmd, 1, b"x.v:1: syntax error\tnear here", None)
+    return subprocess.CompletedProcess(cmd, 0, b"", None)
+check.tool_run = fake
+check.shutil.which = lambda n: "/fake/" + n
+check.close_process = lambda: (True, "not closed in this test")
+stubs = os.path.join(gate, "stubs", "pass")
+argv = (["--stub"] if mode == "stub" else []) + ["--rtl", stubs, "--only", "N,L,E"]
+try:
+    check.run(argv)
+finally:
+    with open(out, "w") as f:
+        json.dump(events, f)
+'''
+
+
+def proc_groups():
+    """pid -> (state, process group), read from /proc by the test itself."""
+    out = {}
+    for p in os.listdir("/proc"):
+        if p.isdigit():
+            try:
+                with io.open("/proc/%s/stat" % p, "rb") as f:
+                    rest = f.read().rsplit(b")", 1)[1].split()
+                out[int(p)] = (rest[0].decode(), int(rest[2]))
+            except (OSError, IndexError, ValueError):
+                pass
+    return out
+
+
+class Round9(unittest.TestCase):
+    """brief-GD9 A to E."""
+
+    def scan_one(self, src):
+        return SourceScan.scan(self, {"a.v": src})
+
+    def bad_auth(self, change):
+        a = json.loads(json.dumps(AUTH))
+        change(a["gate_choices"])
+        return a
+
+    # ---- A: nothing the gate starts outlives it ----
+    @unittest.skipUnless(IVERILOG and shutil.which("yosys") and sys.platform.startswith("linux"), "needs iverilog, yosys and /proc")
+    def test_a_hung_tool_leaves_no_process_of_its_group(self):
+        d, paths = write_files({"enc8b10b.v": "module enc8b10b(input [7:0] data, input k, input rd, output [9:0] code, output rd_next, output k_err);\n" + SPIN +
+                                "  assign code = SPIN; assign rd_next = rd; assign k_err = k;\nendmodule\n",
+                                "dec8b10b.v": "module dec8b10b(input [9:0] code, input rd, output [7:0] data, output k, output rd_next, output code_err, output disp_err);\n"
+                                "  assign data = code[7:0]; assign k = 0; assign rd_next = rd; assign code_err = 0; assign disp_err = 0;\nendmodule\n"})
+        groups = []
+        real = subprocess.Popen
+        real_run = C.tool_run
+
+        def record(*a, **k):
+            p = real(*a, **k)
+            groups.append((p.pid, proc_groups().get(p.pid, ("?", None))[1]))
+            return p
+
+        def limited(cmd, cwd=None, timeout=None):
+            # a compile given no limit would hang this test: it fails at once instead (the break that drops the limit)
+            self.assertIsNotNone(timeout, "the compile was started with no time limit")
+            return real_run(cmd, cwd=cwd, timeout=timeout)
+        try:
+            with mock.patch.dict(C.LIMITS, {"simulation_s": 1, "compile_s": 1, "yosys_s": 1}), mock.patch.object(C.subprocess, "Popen", record):
+                with mock.patch.object(C, "tool_run", limited):
+                    err = C.Sims([], d, d, IVERILOG, VVP).compile(os.path.join(d, "x.vvp"), "tb_comb", {}, list(paths.values()))
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    C.tool_run([shutil.which("yosys"), "-p", "read_verilog -defer %s; hierarchy -check -top enc8b10b; proc" % paths["enc8b10b.v"]], cwd=d, timeout=1)
+            self.assertIn("the compile did not finish in 1 s", err)
+            self.assertEqual(len(groups), 2, groups)
+            left = {}
+            for i, (pid, pgid) in enumerate(groups):
+                with self.subTest(tool=("iverilog", "yosys")[i] if i < 2 else i):      # by name, never by a process id
+                    self.assertEqual(pgid, pid)        # each tool led a group of its own
+                    left[pid] = [q for q, (st, g) in proc_groups().items() if g == pgid and st != "Z"]
+            self.assertEqual(left, {pid: [] for pid, _ in groups})
+        finally:
+            for pid, pgid in groups:                   # a break leaves processes: end them, by the group's id recorded here
+                if pgid == pid:
+                    try:
+                        os.killpg(pgid, signal.SIGKILL)
+                    except OSError:
+                        pass
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs process groups and /proc")
+    def test_a_signal_ends_every_live_group(self):
+        p = subprocess.Popen(["sh", "-c", "sleep 60 & sleep 60"], start_new_session=True)
+        C._LIVE.add(p.pid)
+        try:
+            with self.assertRaises(SystemExit) as cm:
+                C._on_signal(signal.SIGTERM, None)
+            self.assertEqual(cm.exception.code, 128 + signal.SIGTERM)
+            p.wait(5)
+            self.assertEqual([q for q, (st, g) in proc_groups().items() if g == p.pid and st != "Z"], [])
+            self.assertNotIn(p.pid, C._LIVE)
+        finally:
+            C._LIVE.discard(p.pid)
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            p.wait(5)
+
+    def test_run_ends_the_groups_on_every_way_out(self):
+        for name, fn in (("a verdict", lambda argv: 0), ("a refusal", lambda argv: C.stop("refused")),
+                         ("a crash", lambda argv: 1 // 0)):
+            with self.subTest(way=name):
+                ended = []
+                saved = {s: signal.getsignal(getattr(signal, s)) for s in ("SIGTERM", "SIGINT", "SIGHUP") if hasattr(signal, s)}
+                try:
+                    with mock.patch.object(C, "main", fn), mock.patch.object(C, "end_all_groups", lambda: ended.append(1)), \
+                            contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                        try:
+                            C.run([])
+                        except SystemExit:
+                            pass
+                    for s in saved:
+                        self.assertIs(signal.getsignal(getattr(signal, s)), C._on_signal)
+                finally:
+                    for s, h in saved.items():
+                        signal.signal(getattr(signal, s), h)
+                self.assertEqual(ended, [1])
+
+    # ---- B: the gate's settings are read whole; a bad one is a refusal by name, at C2 ----
+    def test_a_bad_setting_is_refused_by_name(self):
+        nan, inf = float("nan"), float("inf")
+        cases = [("no gate_choices", lambda g: g.clear(), "has no object time_limits_s")]
+        for k in ("simulation_s", "compile_s", "yosys_s"):
+            cases += [(k + " absent", lambda g, k=k: g["time_limits_s"].pop(k), "time_limits_s has no %s" % k),
+                      (k + " a string", lambda g, k=k: g["time_limits_s"].__setitem__(k, "900"), 'time_limits_s.%s is "900", not a whole number' % k),
+                      (k + " a bool", lambda g, k=k: g["time_limits_s"].__setitem__(k, True), "time_limits_s.%s is true, not a whole number" % k),
+                      (k + " NaN", lambda g, k=k: g["time_limits_s"].__setitem__(k, nan), "time_limits_s.%s is NaN, not a whole number" % k),
+                      (k + " infinite", lambda g, k=k: g["time_limits_s"].__setitem__(k, inf), "time_limits_s.%s is Infinity, not a whole number" % k),
+                      (k + " 1.5", lambda g, k=k: g["time_limits_s"].__setitem__(k, 1.5), "time_limits_s.%s is 1.5, not a whole number" % k),
+                      (k + " 0", lambda g, k=k: g["time_limits_s"].__setitem__(k, 0), "time_limits_s.%s is 0: it must be 1 or more" % k),
+                      (k + " -1", lambda g, k=k: g["time_limits_s"].__setitem__(k, -1), "time_limits_s.%s is -1: it must be 1 or more" % k)]
+        cases += [("the limits absent", lambda g: g.pop("time_limits_s"), "has no object time_limits_s"),
+                  ("rule 10 absent", lambda g: g.pop("rule_10"), "has no object rule_10"),
+                  ("rule 10 a string", lambda g: g["rule_10"].__setitem__("max_bits", "31"), 'rule_10.max_bits is "31", not a whole number'),
+                  ("rule 10 at 0", lambda g: g["rule_10"].__setitem__("max_bits", 0), "rule_10.max_bits is 0: it must be 1 or more"),
+                  ("the ranges absent", lambda g: g.pop("pass_line_ranges"), "has no object pass_line_ranges")]
+        for n in C.PASS_LINES:
+            cases += [(n + " absent", lambda g, n=n: g["pass_line_ranges"].pop(n), "pass_line_ranges has no object %s" % n),
+                      (n + " min a string", lambda g, n=n: g["pass_line_ranges"][n].__setitem__("min", "1"), 'pass_line_ranges.%s.min is "1", not a whole number' % n),
+                      (n + " max NaN", lambda g, n=n: g["pass_line_ranges"][n].__setitem__("max", nan), "pass_line_ranges.%s.max is NaN, not a whole number" % n),
+                      (n + " max absent", lambda g, n=n: g["pass_line_ranges"][n].pop("max"), "pass_line_ranges.%s has no max" % n),
+                      (n + " min above max", lambda g, n=n: g["pass_line_ranges"][n].__setitem__("min", g["pass_line_ranges"][n]["max"] + 1), "pass_line_ranges.%s has min" % n),
+                      (n + " why absent", lambda g, n=n: g["pass_line_ranges"][n].pop("why"), "pass_line_ranges.%s gives no why" % n),
+                      (n + " why blank", lambda g, n=n: g["pass_line_ranges"][n].__setitem__("why", " "), "pass_line_ranges.%s gives no why" % n)]
+        self.assertEqual(C.load_settings(AUTH), {k: AUTH["gate_choices"]["time_limits_s"][k] for k in ("simulation_s", "compile_s", "yosys_s")})
+        for name, change, want in cases:
+            with self.subTest(case=name):
+                with self.assertRaises(C.BadChoice) as cm:
+                    C.load_settings(self.bad_auth(change))
+                self.assertIn(want, str(cm.exception))
+
+    def gate_with(self, auth):
+        """run() on the tree with authority.json read as `auth`; nothing of the parcel's runs (C2 comes first)."""
+        real = C.read_json
+        saved = {s: signal.getsignal(getattr(signal, s)) for s in ("SIGTERM", "SIGINT", "SIGHUP") if hasattr(signal, s)}
+        out, err = io.StringIO(), io.StringIO()
+        kept_limits, kept_cache, kept_lines = dict(C.LIMITS), dict(C.CACHE), list(C.LINES)
+        try:
+            with mock.patch.object(C, "read_json", lambda p: auth if os.path.basename(p) == "authority.json" else real(p)), \
+                    mock.patch.object(C, "close_process", lambda: (True, "not closed in this test")), \
+                    mock.patch.object(C, "tool_run", lambda *a, **k: self.fail("a process was started")), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                rc = C.run(["--only", "N"])
+        finally:
+            for s, h in saved.items():
+                signal.signal(getattr(signal, s), h)
+            C.LIMITS.clear()
+            C.LIMITS.update(kept_limits)
+            C.CACHE.clear()
+            C.CACHE.update(kept_cache)
+            C.LINES[:] = kept_lines
+            C.FROZEN[0] = False
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_c2_stops_the_gate_on_a_bad_setting(self):
+        for name, change, want in (("a limit of -1", lambda g: g["time_limits_s"].__setitem__("compile_s", -1), "time_limits_s.compile_s is -1: it must be 1 or more"),
+                                   ("a limit absent", lambda g: g["time_limits_s"].pop("simulation_s"), "time_limits_s has no simulation_s"),
+                                   ("a range NaN", lambda g: g["pass_line_ranges"]["codes"].__setitem__("max", float("nan")), "pass_line_ranges.codes.max is NaN")):
+            with self.subTest(case=name):
+                rc, out, err = self.gate_with(self.bad_auth(change))
+                self.assertEqual(rc, 1)
+                lines = out.splitlines()
+                self.assertEqual(len(lines), 2, out)
+                self.assertEqual(lines[1], "GATE D: NOT PASSED")
+                self.assertIn(want, lines[0])
+                self.assertTrue(lines[0].endswith(", so the gate cannot judge: it stops"), lines[0])
+                self.assertTrue(out.startswith("FAIL   C2        authority.json gate_choices."), out)
+                self.assertNotIn("Traceback", out + err)
+                self.assertNotIn("did not finish in", out)
+
+    def test_the_settings_are_held_to_the_figures_their_reasons_give(self):
+        g = AUTH["gate_choices"]
+        r, t = g["pass_line_ranges"], g["time_limits_s"]
+        # (where, the value, the figure the reason gives, words of the reason that give it)
+        held = [("pass_line_ranges.codes.max", r["codes"]["max"], 2 ** 10, (r["codes"]["why"], "ten bits", "1024")),
+                ("pass_line_ranges.disparities.max", r["disparities"]["max"], 2, (r["disparities"]["why"], "two running disparities")),
+                ("pass_line_ranges.max_run_length.max", r["max_run_length"]["max"], 2 * 10, (r["max_run_length"]["why"], "pairs of ten-bit", "20")),
+                ("pass_line_ranges.max_running_sum.max", r["max_running_sum"]["max"], 2 * 10, (r["max_running_sum"]["why"], "pairs of ten-bit", "20")),
+                ("pass_line_ranges.comma_lock_words.max", r["comma_lock_words"]["max"], 32, (r["comma_lock_words"]["why"], "more than 32 words")),
+                ("pass_line_ranges.prbs_sync_words.max", r["prbs_sync_words"]["max"], g["prbs"]["inject_after_words"] - 1, (r["prbs_sync_words"]["why"], "word 16", "inject_after_words")),
+                ("time_limits_s.simulation_s", t["simulation_s"], 900, (t["why"], "did not finish in 900 s", "300 s and 900 s")),
+                ("time_limits_s.compile_s", t["compile_s"], 300, (t["why"], "300 s and 900 s")),
+                ("time_limits_s.yosys_s", t["yosys_s"], 900, (t["why"], "300 s and 900 s", "79.7 s (dec8b10b)", "11 times room")),
+                ("rule_10.max_bits", g["rule_10"]["max_bits"], 31, (g["rule_10"]["why"], "more than 31 bits", "2^31"))]
+        for n in C.PASS_LINES:
+            held.append(("pass_line_ranges.%s.min" % n, r[n]["min"], 1, (r["about"], "a whole number in its range")))
+        for where, value, figure, (why, *words) in held:
+            with self.subTest(setting=where):
+                self.assertEqual(value, figure)
+                for w in words:
+                    self.assertIn(w, why)
+        self.assertEqual(g["alignment"]["words_per_run_bits"] // 40, 150)       # the comma range's reason: 150 words at W=40
+        self.assertIn("150 words at W=40", r["comma_lock_words"]["why"])
+        self.assertEqual(int(round(900 / 79.7)), 11)                              # "11 times room" for Yosys
+        for block in ("time_limits_s", "pass_line_ranges", "rule_10"):
+            with self.subTest(decided=block):
+                self.assertIn("the owner's to overrule", g[block]["decided"])
+
+    def test_rule_10_s_edge_is_read_from_authority_json(self):
+        other = self.bad_auth(lambda g: g["rule_10"].__setitem__("max_bits", 16))
+        with mock.patch.object(C, "read_json", lambda p: other):
+            self.assertEqual(C.wide_unsized_literals("'h1_0000"), [("'h1_0000", 17)])
+            self.assertEqual(C.wide_unsized_literals("'hFFFF"), [])
+        self.assertEqual(C.wide_unsized_literals("'h1_0000"), [])
+        self.assertEqual(C.rule_10_bits(), 31)
+
+    # ---- C.1: rule 10 on unknown digits in every base, at both sides of the edge ----
+    def test_rule_10_counts_unknown_digits_in_every_base(self):
+        # the README's count: a binary digit one bit, an octal three, a hex four, a decimal none; 31 bits pass, 32 do not
+        cases = []
+        for ch in "xz?":
+            cases += [("'b" + ch * 31, "PASS"), ("'b" + ch * 32, "FAIL"),                  # 31 and 32 bits
+                      ("'o" + ch * 10, "PASS"), ("'o" + ch * 11, "FAIL"),                  # 30 and 33 bits
+                      ("'h" + ch * 7, "PASS"), ("'h" + ch * 8, "FAIL"),                    # 28 and 32 bits
+                      ("'d" + ch, "PASS"), ("'sd" + ch, "PASS"),                           # none
+                      ("'sb" + ch * 32, "FAIL"), ("'so" + ch * 11, "FAIL"), ("'sh" + ch * 8, "FAIL")]
+        cases += [("'b1" + "x" * 30, "PASS"), ("'b1" + "x" * 31, "FAIL"), ("'b0_" + "z" * 31, "FAIL"),
+                  ("'o3x77777777", "PASS"), ("'o4??????????", "FAIL"), ("'o3x777777777", "FAIL"), ("'oxxxxxxxxxxx", "FAIL"),
+                  ("'h1zz_zzzz", "PASS"), ("'h7x_xxx_xxxx", "FAIL"), ("'h0000_000x", "FAIL"), ("'o" + "z" * 22, "FAIL")]
+        for lit, want in cases:
+            with self.subTest(lit=lit):
+                self.assertEqual(self.scan_one("module m; localparam [63:0] P = %s; endmodule\n" % lit)[0], want, SourceScan.text[:300])
+
+    # ---- C.2: rule 12, no real literal ----
+    def test_rule_12_refuses_a_real(self):
+        fail = ["1.5", "0.5", "1.0", "3.7E-1", "1e3", "1E3", "1.0e2", "1_0.5", "1.5e+1", "2e-3", "2147483647.0", "2147483648.0", "4294967295.0", "1e10"]
+        for lit in fail:
+            with self.subTest(lit=lit, where="a parameter"):
+                self.assertEqual(self.scan_one("module m; localparam P = %s; endmodule\n" % lit)[0], "FAIL")
+                self.assertIn("the real literal %s: no real is allowed" % lit, SourceScan.text)
+        with self.subTest(where="a delay"):
+            self.assertEqual(self.scan_one("module m(input c, input d, output reg q); always @(posedge c) q <= #1.5 d; endmodule\n")[0], "FAIL")
+        for src in ("module m; localparam P = 10'd15; endmodule\n", "module m; localparam P = 'h1e3; endmodule\n",
+                    "module m; localparam P = 12'h1E3; endmodule\n", "module m; wire a1e3; endmodule\n",
+                    "module m; // version 1.5, 2e3 words\nendmodule\n", "`timescale 1ns/1ps\nmodule m; localparam P = 15; endmodule\n"):
+            with self.subTest(src=src):
+                self.assertEqual(self.scan_one(src)[0], "PASS", SourceScan.text[:300])
+        self.assertEqual(C.real_literals("a = 1.5 + 2e3 + 8'h1e3 + 7;"), ["1.5", "2e3"])
+
+    def test_no_stub_holds_a_real(self):
+        # the rule changes no control's verdict: no stub holds a real literal (comments aside)
+        found = []
+        for d, _, files in os.walk(os.path.join(GATE, "stubs")):
+            for f in files:
+                if f.endswith(".v"):
+                    with io.open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
+                        if C.real_literals(C.strip_comments(fh.read())):
+                            found.append(f)
+        self.assertEqual(found, [])
+
+    # ---- D: round 8's code at its edges ----
+    def test_w5_each_pass_line_at_its_bounds(self):
+        ranges = AUTH["gate_choices"]["pass_line_ranges"]
+        for n in C.PASS_LINES:
+            for v, ok in ((ranges[n]["min"] - 1, False), (ranges[n]["min"], True), (ranges[n]["max"], True), (ranges[n]["max"] + 1, False)):
+                with self.subTest(line=n, value=v):
+                    got, text = Round8.pass_lines(self, lambda d, n=n, v=v: d.__setitem__(n, v))
+                    self.assertEqual(got, ok, text)
+                    if not ok:
+                        self.assertIn("%s is %d, outside %d to %d" % (n, v, ranges[n]["min"], ranges[n]["max"]), text)
+
+    def test_w11_pass_lines_that_are_not_an_object(self):
+        for held in ([1, 2], "codes", 5, None):
+            with self.subTest(held=held):
+                t = json.loads(json.dumps(TARGETS))
+                t["pass_lines"]["D"] = held
+                kept = list(C.LINES)
+                try:
+                    out = io.StringIO()
+                    with contextlib.redirect_stdout(out):
+                        ok = C.check_pass_lines(t, AUTH["gate_choices"]["pass_line_ranges"])
+                finally:
+                    C.LINES[:] = kept
+                self.assertFalse(ok)
+                self.assertIn("spec/targets.json pass_lines.D is not an object", out.getvalue())
+
+    def q_text(self, sy, start=0):
+        return "".join("Q %d 7f 00000000 %s\n" % (i + start, v) for i, v in enumerate(sy))
+
+    def test_w8_w14_h10_synced_over_the_whole_run(self):
+        n = 300
+        late = ["0", "0"] + ["1"] * 299
+        late[250] = "0"
+        cases = [("a fall after cycle 200", late, 300, ["first rose at cycle 2, then was 0 at cycle 250 (cycles where it was not 1 after it rose: 1)"]),
+                 ("a fall at the last cycle", ["0"] + ["1"] * 299 + ["0"], 300, ["then was 0 at cycle 300"]),
+                 ("z after rising", list("0011") + ["z"] + ["1"] * 296, 300, ["then was z at cycle 4"]),
+                 ("x after rising", list("0011") + ["x"] + ["1"] * 296, 300, ["then was x at cycle 4"]),
+                 ("x before rising", list("0x011") + ["1"] * 296, 300, [])]
+        for name, sy, nlong, want in cases:
+            with self.subTest(case=name):
+                got = G.judge_synced_stays(self.q_text(sy), nlong)
+                self.assertEqual(len(got), len(want), got)
+                for w, g in zip(want, got):
+                    self.assertIn(w, g)
+        rise = "Q 0 7f 00000000 0\nQ 1 7f 00000000 1\nQ 2 7f 00000000 0\n"
+        for name, text, want in (("a cycle given twice, the later line hiding the fall", rise + "Q 2 7f 00000000 1\nQ 3 7f 00000000 1\n", "printed cycle 2 of the error-free run twice"),
+                                 ("a cycle given out of order", "Q 0 7f 00000000 0\nQ 2 7f 00000000 1\nQ 1 7f 00000000 1\nQ 3 7f 00000000 1\n", "printed cycle 1 of the error-free run after cycle 2")):
+            with self.subTest(case=name):
+                self.assertEqual(G.judge_synced_stays(text, 3), ["the monitor " + want])
+
+    def test_l16_an_x_before_synced_rises_fails_l3(self):
+        # judge_synced_stays passes it (above); L3 refuses any x or z on a line the testbench prints, in either run
+        text = "Q 0 7f 00000000 x\nQ 1 7f 00000000 1\n"
+        for a, b, side in ((text, text, "source"), (text.replace(" x\n", " 0\n"), text, "netlist")):
+            with self.subTest(side=side):
+                out = G.compare_runs(a, b, "tb_prbs W=10 ORDER=7", C.TB_NAMES["tb_prbs"])
+                self.assertTrue(any("an unknown value (x or z) in the %s's run at 'Q 0'" % side in x for x in out), out)
+
+    def test_w9_rule_11_reads_every_module_of_a_file(self):
+        for name in C.GATE_MODULES:
+            with self.subTest(name=name):
+                src = "module ok_one(input a, output y); assign y = a; endmodule\nmodule %s; endmodule\n" % name
+                self.assertEqual(self.scan_one(src)[0], "FAIL")
+                self.assertIn("a module named %s" % name, SourceScan.text)
+
+    # ---- E.1: no import after the first process ----
+    def test_no_import_after_the_first_process(self):
+        d = tempfile.mkdtemp(dir=_TMP)
+        child = os.path.join(d, "child.py")
+        with io.open(child, "w", encoding="utf-8") as f:
+            f.write(AUDIT_CHILD)
+        for mode in ("stub", "parcel", "limit"):
+            with self.subTest(mode=mode):
+                out = os.path.join(d, mode + ".json")
+                r = subprocess.run([sys.executable, "-I", "-B", child, GATE, mode, out], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=d)
+                text = r.stdout.decode("utf-8", "replace")
+                self.assertTrue(os.path.isfile(out), text[-500:])
+                events = jload(out)
+                kinds = [e[0] for e in events]
+                self.assertIn("process", kinds, text[-500:])
+                first = kinds.index("process")
+                self.assertGreater(kinds.count("process"), 3, events)      # the run went on to the parcel's compiles
+                self.assertEqual([e for e in events[first:] if e[0] == "import"], [])
+                if mode == "limit":
+                    self.assertIn("did not finish in", text)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs process groups and /proc")
+    def test_what_a_tool_leaves_in_its_group_is_ended_when_it_ends(self):
+        groups = []
+        real = subprocess.Popen
+
+        def record(*a, **k):
+            p = real(*a, **k)
+            groups.append(p.pid)
+            return p
+        try:
+            with mock.patch.object(C.subprocess, "Popen", record):
+                r = C.tool_run(["sh", "-c", "sleep 60 >/dev/null 2>&1 & echo left"], timeout=20)
+            self.assertEqual((r.returncode, r.stdout), (0, b"left\n"))
+            self.assertEqual(len(groups), 1)
+            self.assertEqual([q for q, (st, g) in proc_groups().items() if g == groups[0] and st != "Z"], [])
+            self.assertNotIn(groups[0], C._LIVE)
+        finally:
+            for g in groups:
+                try:
+                    os.killpg(g, signal.SIGKILL)
+                except OSError:
+                    pass
+
+    def test_the_limits_round_9_states(self):
+        text = Round8.readme(self)
+        for sentence in ("A process that leaves its group escapes the gate's kill.",
+                         "The whole run has no limit of its own.",
+                         "What the parcel's sources can reach.",
+                         "Before synced first rises, P2 takes any value",
+                         "Rule 11 compares names exactly",
+                         "The breaks are the harness's own.",
+                         "Eight scenarios.",
+                         "N1's rule 12 refuses every real literal"):
+            with self.subTest(sentence=sentence):
+                self.assertIn(sentence, text)
+
+    # ---- F: the README's quote of fail_synced_falls ----
+    def test_the_readme_quotes_fail_synced_falls_as_it_runs(self):
+        with io.open(os.path.join(GATE, "controls", "fail_synced_falls.txt"), encoding="utf-8") as f:
+            p2 = [l for l in f.read().splitlines() if l.startswith("FAIL   P2 ")]
+        self.assertEqual(len(p2), 6)
+        text = Round8.readme(self)
+        got = [re.search(r"P2 W=(\d+) PRBS(\d+) .*first rose at cycle (\d+), then was 0 at cycle 100 ", l + " ") for l in p2]
+        self.assertTrue(all(got), p2)
+        self.assertEqual([(m.group(1), m.group(2)) for m in got], [(w, o) for w in ("10", "20", "40") for o in ("7", "31")])
+        rises = [m.group(3) for m in got]
+        self.assertIn("first rose at cycle %s and %s (W=10, 20 and 40, each at PRBS7 then PRBS31), then was 0 at cycle 100" % (", ".join(rises[:5]), rises[5]), text)
+        self.assertNotIn('first rose at cycle 1, then was 0 at cycle 100")', text)
 
 
 if __name__ == "__main__":
