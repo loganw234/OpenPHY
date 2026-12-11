@@ -45,6 +45,7 @@ import json
 import os
 import re
 import runpy
+import shutil
 import sys
 
 WORKER = os.path.realpath(os.path.abspath(__file__))
@@ -52,13 +53,17 @@ GATE_DIR = os.path.dirname(WORKER)
 CODE_SUFFIXES = (".py", ".pyc", ".pyo", ".pyd", ".so")
 MOST = 8      # names kept
 STARTS = {"subprocess.Popen", "os.system", "os.exec", "os.spawn", "os.posix_spawn", "os.fork", "os.forkpty", "os.startfile"}
+FORKS = ("os.fork", "os.forkpty")
 # "python" as a word that starts a program: at the start, or after a blank, a path's "/", a quote, or a shell's separator
-# (; & | ( ` and so $( && ||), with or without a space; and ended by the end, a blank, a quote, or one of those separators. Not
-# after "=" (an option's value names a language, as in --lang=python, and starts nothing) nor "-" (--python-version), and not
-# followed by "-" or a letter (python3-config, python-notes.txt).
-PYTHON_WORD = re.compile(r"(?:^|[\s/'\";&|(`])python[0-9.]*(?=$|[\s'\";&|)`])")
-# the pieces of a command that may be paths: split at blanks, quotes, shell separators and "=" (an option's value)
-PIECES = re.compile(r"[\s'\";&|()`<>=]+|\$\(")
+# (; & | ( ` and so $( && ||), with or without a space; and ended by the end, a blank, a quote, one of those separators (with ")"
+# for "("), or a redirection (< >). Not after "=" (an option's value names a language, as in --lang=python, and starts nothing)
+# nor "-" (--python-version), and not followed by "-" or a letter (python3-config, python-notes.txt).
+PYTHON_WORD = re.compile(r"(?:^|[\s/'\";&|(`])python[0-9.]*(?=$|[\s'\";&|)`<>])")
+# the pieces of a command that may be paths: split at blanks, quotes, shell separators, redirections, "=" (an option's value)
+# and ":" (a list of paths)
+PIECES = re.compile(r"[\s'\";&|()`<>=:]+|\$\(")
+SHELLS = ("sh", "bash", "dash", "zsh", "ksh")
+FIRST_LINE = 256    # bytes of a started file read for its #! line
 
 
 def under(path, root):
@@ -84,6 +89,9 @@ class Watch(object):
         import atexit
         import threading
         self.threads_before = {t.ident for t in threading.enumerate()}
+        self.reading = threading.local()    # set while the watch itself reads a started file's #! line
+        # threading's own exit callbacks (threading._register_atexit) that were there before the tool's code
+        self.thread_exits_before = len(getattr(threading, "_threading_atexits", ()))
         self.exit_funcs = []    # what the tool's code gave atexit.register: run by last_of_the_tool while watched
         self._atexit = (atexit, atexit.register, atexit.unregister)
 
@@ -100,9 +108,10 @@ class Watch(object):
     def _watch_fork_exec(self):
         """multiprocessing's spawn and forkserver start their process by _posixsubprocess.fork_exec, which raises no audit
         event: the function is wrapped here (multiprocessing looks it up on the module at each call), so that such a start is
-        seen like any other, and so is a tool's own call of it. A Popen raises its own event, so a call made by the subprocess
-        module itself is not written twice. A copy of the function bound before the watch began (subprocess's own name for it
-        in some versions, or the tool's) is not wrapped."""
+        seen like any other, and so is a tool's own call of it. The worker imports neither subprocess nor multiprocessing
+        before this, so both bind the wrapper when the tool's code imports them (subprocess._fork_exec is the wrapper). A Popen
+        raises its own event, so the one call that is not written again is the one made by Popen._execute_child of the
+        subprocess module itself (its code object, not its module's name: GA11, WA10's finding 6)."""
         try:
             import _posixsubprocess
         except ImportError:
@@ -111,8 +120,13 @@ class Watch(object):
         self._fork_exec = (_posixsubprocess, real)
         watch = self
 
+        def by_popen(frame):
+            popen = getattr(sys.modules.get("subprocess"), "Popen", None)
+            child = getattr(popen, "_execute_child", None)
+            return child is not None and frame.f_code is getattr(child, "__code__", None)
+
         def fork_exec(*a, **k):
-            if watch.active and sys._getframe(1).f_globals.get("__name__") != "subprocess":
+            if watch.active and not by_popen(sys._getframe(1)):
                 try:
                     watch._started("_posixsubprocess.fork_exec", a)
                 except Exception:
@@ -134,9 +148,28 @@ class Watch(object):
         """The command of a process-starting event, as text."""
         return self.start_of(event, args)[0]
 
+    def fork_runs(self, event):
+        """What a fork made by the standard library's own fork-and-exec will run, read from that function's frame (its code
+        object, not its name): os.spawn* (os._spawnvef, whose child runs `file` with `args`) for os.fork, and pty.spawn (whose
+        child runs argv[0] found on PATH, with argv) for os.forkpty; (program or None, argv). None for any other fork."""
+        if event == "os.fork":
+            fn, names = getattr(sys.modules.get("os"), "_spawnvef", None), ("file", "args")
+        else:
+            fn, names = getattr(sys.modules.get("pty"), "spawn", None), (None, "argv")
+        code = getattr(fn, "__code__", None)
+        f = sys._getframe(1)
+        for _ in range(8):
+            if f is None or code is None:
+                return None
+            if f.f_code is code:
+                loc = f.f_locals
+                return (loc.get(names[0]) if names[0] else None), loc.get(names[1])
+            f = f.f_back
+        return None
+
     def start_of(self, event, args):
         """(the command as text, the working directory the process is given or None for this process's own)."""
-        if event in ("os.fork", "os.forkpty"):
+        if event in FORKS:
             return "fork of this interpreter", None
         if event == "os.system":
             return (os.fsdecode(args[0]) if isinstance(args[0], (str, bytes)) else repr(args[0])), None
@@ -174,34 +207,84 @@ class Watch(object):
     def names_the_gate(self, cmd, cwd=None):
         """The process is given the gate's directory (or one under it) to work in, or a piece of its command is a path that,
         taken against the directory it works in, lies there: compared part by part after links and '..' are resolved, so a
-        path that only begins with the gate's path (gatekeeper/) is not the gate's."""
+        path that only begins with the gate's path (gatekeeper/) is not the gate's. (GA11, WA10's finding 9) A piece is also
+        taken without its first two characters when it begins with a single "-" (a short option's value glued to it, -I<path>),
+        and from its first "/" on when it holds one after its start (an absolute path glued to anything before it)."""
         here = os.getcwd()
         where = os.path.join(here, cwd) if cwd else here
         if self.forbidden(where):
             return True
         for piece in PIECES.split(cmd):
-            try:
-                if piece and self.forbidden(os.path.join(where, os.path.expanduser(piece))):
-                    return True
-            except ValueError:      # a piece no path can be (a NUL in it)
-                continue
+            ways = [piece]
+            if piece.startswith("-") and not piece.startswith("--"):
+                ways.append(piece[2:])
+            if "/" in piece[1:]:
+                ways.append(piece[piece.index("/", 1):])
+            for p in ways:
+                try:
+                    if p and self.forbidden(os.path.join(where, os.path.expanduser(p))):
+                        return True
+                except ValueError:      # a piece no path can be (a NUL in it)
+                    continue
         return False
 
+    def first_lines(self, cmd, cwd):
+        """(GA11, WA10's finding 7) The #! line of the program a command starts, when that program is a file that begins
+        with one: the command's first piece (found on PATH when it holds no "/", else taken against the directory the
+        process works in), and, when that is a shell (sh, bash, dash, zsh, ksh) given -c, the first piece after the -c."""
+        pieces = [p for p in PIECES.split(cmd) if p]
+        progs = pieces[:1]
+        if progs and os.path.basename(progs[0]) in SHELLS and "-c" in pieces[1:]:
+            i = pieces.index("-c", 1)
+            progs += pieces[i + 1:i + 2]
+        here = os.getcwd()
+        where = os.path.join(here, cwd) if cwd else here
+        out = []
+        self.reading.on = True
+        try:
+            for p in progs:
+                try:
+                    if "/" in p:
+                        path = os.path.join(where, os.path.expanduser(p))
+                    else:
+                        path = shutil.which(p)
+                    if not path or not os.path.isfile(path):
+                        continue
+                    with open(path, "rb") as f:
+                        head = f.read(FIRST_LINE)
+                except (OSError, ValueError):
+                    continue
+                if head.startswith(b"#!"):
+                    out.append(head[2:].split(b"\n", 1)[0].decode("utf-8", "replace").strip())
+        finally:
+            self.reading.on = False
+        return out
+
     def _started(self, event, args):
+        if event in FORKS:
+            # GA11 (WA10's finding 8): the fork of os.spawn* or pty.spawn is judged by the program it is given
+            ran = self.fork_runs(event)
+            if ran is not None:
+                event, args = "os.spawn", (None, ran[0], ran[1], None)
         cmd, cwd = self.start_of(event, args)
-        cmd = cmd[:2000]
+        # GA11 (WA10's finding 7): the whole command is judged; it is cut only where it is kept for printing
         shown = cmd[:200] + ("" if cwd is None else " (in %s)" % cwd[:100])
         if shown not in self.started and len(self.started) < MOST:
             self.started.append(shown)
         if self.any_start:
             self.note("started a process, which a Liberty reader does not need: %s" % shown)
+        elif event in FORKS and self.is_python(event, cmd):
+            self.note("started a process by a fork of this interpreter (not through os.spawn* or pty.spawn), which fails "
+                      "whatever the fork then runs: %s" % shown)
         elif self.is_python(event, cmd):
             self.note("started a Python process: %s" % shown)
+        elif any(self.is_python("#!", line) for line in self.first_lines(cmd, cwd)):
+            self.note("started a Python process by its #! line: %s" % shown)
         elif self.names_the_gate(cmd, cwd):
             self.note("started a process that names the gate's directory: %s" % shown)
 
     def _hook(self, event, args):
-        if not self.active:
+        if not self.active or getattr(self.reading, "on", False):
             return
         if event in STARTS:
             try:
@@ -249,25 +332,72 @@ class Watch(object):
         return list(self.started)
 
 
+def unraisable(where):
+    """What Python prints on standard error for an exception it passes over at its end, and goes on."""
+    import traceback
+    try:
+        print("Exception ignored %s" % where, file=sys.stderr)
+        traceback.print_exc()
+    except BaseException:
+        pass
+
+
 def last_of_the_tool(watch):
-    """Let what the tool's code left running end while the watch still sees it: every thread it started that is not a
-    daemon is waited for, and the exit functions it registered (atexit.register, taken by the watch) are run now, last
-    first. The worker then ends by os._exit, so nothing of the tool's runs after the watch has written what it saw. A
-    daemon thread still running is cut off by that exit; what it starts before the record is written is seen."""
+    """Let what the tool's code left running end while the watch still sees it, in the order Python 3.12 ends a program
+    (Py_FinalizeEx: threading._shutdown, then the atexit functions; GA11, WA10's findings 4 and 13; README, "What the
+    independence check is", has the table):
+      1. threading's own exit callbacks that the tool's code registered (threading._register_atexit, by which a
+         concurrent.futures thread pool stops its workers), last first, with threading._SHUTTING_DOWN set so that one
+         registered now is refused; one that raises is printed on standard error and the rest of this step and step 2 are
+         not done, as threading._shutdown does;
+      2. every thread the tool's code started that is not a daemon is waited for, in full, again and again until none is
+         left (a thread started by a thread is waited for too);
+      3. the exit functions the tool's code registered (atexit.register, taken by the watch), last first, each that is
+         still registered when its turn comes; one registered while they run is not run; one that raises (SystemExit too)
+         is printed on standard error ("Exception ignored in atexit callback") and the next is run. A thread one of them
+         starts is not waited for (Python does not wait for it either).
+    The worker then writes its record, flushes the standard streams and ends by os._exit, so nothing of the tool's runs
+    after the record: a daemon thread, or a thread an exit function started, is cut off (what it started before the record
+    is seen), and an object freed at the end does not run."""
     import threading
     me = threading.current_thread()
-    for t in list(threading.enumerate()):
-        if t is not me and t.ident not in watch.threads_before and not t.daemon and t.is_alive():
+    calls = getattr(threading, "_threading_atexits", None)
+    shutting = getattr(threading, "_SHUTTING_DOWN", False)
+    threading._SHUTTING_DOWN = True
+    joined = True
+    try:
+        if calls is not None:
+            mine = calls[watch.thread_exits_before:]
+            del calls[watch.thread_exits_before:]
+            for call in reversed(mine):
+                try:
+                    call()
+                except BaseException:
+                    unraisable("in threading._shutdown (the worker's step 1)")
+                    joined = False
+                    break
+        while joined:
+            left = [t for t in threading.enumerate()
+                    if t is not me and t.ident not in watch.threads_before and not t.daemon and t.is_alive()]
+            if not left:
+                break
+            for t in left:
+                try:
+                    t.join()
+                except Exception:
+                    pass
+        funcs = list(watch.exit_funcs)
+        for entry in reversed(funcs):
+            if not any(e is entry for e in watch.exit_funcs):
+                continue        # unregistered by an exit function that ran before it
+            fn, a, k = entry
             try:
-                t.join()
-            except Exception:
-                pass
-    while watch.exit_funcs:
-        fn, a, k = watch.exit_funcs.pop()
-        try:
-            fn(*a, **k)
-        except BaseException:
-            pass
+                fn(*a, **k)
+            except BaseException:
+                unraisable("in atexit callback: %r" % (fn,))
+        del watch.exit_funcs[:]
+    finally:
+        threading._SHUTTING_DOWN = shutting
 
 
 def finish(path, record, code):

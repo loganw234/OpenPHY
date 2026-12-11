@@ -23,6 +23,7 @@ import more_scenarios_c
 import more_scenarios_d
 import more_scenarios_e
 import more_scenarios_f
+import more_scenarios_g
 
 
 def slurp(path, mode="r"):
@@ -182,7 +183,7 @@ def build(h):
     brk("a stale file of an earlier run is taken for this run's", "profile_is_written_and_loaded",
         'if os.path.exists(dest):\n            os.remove(dest)', 'if False:\n            os.remove(dest)')
     brk("a command that does not finish is let through", "profile_is_written_and_loaded",
-        'out[k.id] = (None, "the command did not finish in 900 s")', 'out[k.id] = (dest, "")')
+        'out[k.id] = (None, "the command did not finish in %g s" % LIMITS["profile_command_s"])', 'out[k.id] = (dest, "")')
     brk("the command's output is shown with its non-ASCII characters", "profile_is_written_and_loaded",
         're.sub(r"[^ -~]", "?", " | ".join(text.strip().splitlines()[-3:]))[:200]', '" | ".join(text.strip().splitlines()[-3:])')
     brk("4a does not name a missing profile", "profile_is_written_and_loaded",
@@ -549,6 +550,7 @@ def build(h):
     more_scenarios_d.build(h, S, B, scenario, brk, patched, runr, has)
     more_scenarios_e.build(h, S, B, scenario, brk, patched, runr, has)
     more_scenarios_f.build(h, S, B, scenario, brk, patched, runr, has)
+    more_scenarios_g.build(h, S, B, scenario, brk, patched, runr, has)
 
     # A scenario judges: its own failed expectation (AssertionError) is "does not hold", never an exception that the harness would have
     # to count. These scenarios also judge that the gate does not fall over (a break that makes it fall over, on the very thing the

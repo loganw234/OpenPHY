@@ -661,6 +661,25 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
         def ask(content, whole=True):
             with patched(subprocess, run=writing(content, whole)):
                 return tool.ask("lookup", ["p", "c", "o", "r", "t", 1.0, 1.0])
+        # GA11 (WA10's R1, R4 and finding 16): a whole record that says ok with no value is no answer; ok is the JSON true or
+        # it is a refusal (a value beside it is not taken); a record marked complete by 1 is not one the worker finished
+        r = ask({"ok": True})
+        if not (r["ok"] is False and r["type"] == "NoAnswer"):
+            return False
+        r = ask({"ok": "no", "value": 7.0})
+        if r["ok"] is not False:
+            return False
+        try:
+            with patched(subprocess, run=writing({"ok": "no", "value": 7.0, "type": "T", "message": "m"})):
+                tool.lookup("p", "c", "o", "r", "t", 1.0, 1.0)
+            return False
+        except RuntimeError:
+            pass
+        tool.unwatched[:] = []
+        r = ask({"ok": True, "value": 1.0, "complete": 1})
+        if not (r["ok"] is False and r["type"] == "NoAnswer" and len(tool.unwatched) == 1 and "not one it finished" in tool.unwatched[0]):
+            return False
+        tool.unwatched[:] = []
         r = ask({"ok": True, "value": "3.5"})
         ok = r["ok"] is True and r["value"] == 3.5 and isinstance(r["value"], float) and tool.unwatched == []
         r = ask({"ok": True, "value": "abc"})
@@ -729,7 +748,7 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             ("a record the worker did not finish is taken", 'if not isinstance(got, dict) or got.get("complete") is not True:', 'if not isinstance(got, dict):'),
             ("a record with no lists is taken", 'if not isinstance(got.get("stands_on"), list) or not isinstance(got.get("started"), list):', 'if False:'),
             ("a call with no whole record is not kept as unwatched", 'self.note_unwatched("a %s call: %s" % (op, why))', 'pass'),
-            ("a call that times out is not kept as unwatched", 'self.note_unwatched("a %s call did not finish in 300 s" % op)', 'pass'),
+            ("a call that times out is not kept as unwatched", 'self.note_unwatched("a %s call did not finish in %g s" % (op, LIMITS["call_s"]))', 'pass'),
     ):
         brk(label, "tool_answers_are_distrusted", old, new)
     brk("a result that cannot be read falls over the gate", "tool_answers_are_distrusted",

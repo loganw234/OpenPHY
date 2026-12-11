@@ -2721,5 +2721,11 @@
    "set_in": "round 6, by GA6, written in gridpoint.py before the first grid-point result (as rounds); not changed after",
    "takes": "3 to 20 multiples, strictly rising, the first 0 and the last at most 20 (the deck's own long-load end is 20 times the entry, gridpoint.deck): 0 first so that an entry faster than the driver with nothing added is seen as not reached; a repeated multiple adds nothing (WA7 found [0.0, 0.0] taken). Set in round 8, after results"
   }
+ },
+ "time_limits": {
+  "call_s": 300,
+  "profile_command_s": 900,
+  "standing": "assumed (the gate-writer's choice, in the gate's first commit e22f2de of 2026-12-09; moved here from check.py in GA11 on WA10's finding 14)",
+  "note": "The time a call of the tool's liberty.py (lookup, pin_capacitance_ff, the probe) and a profile command (write_profile.py, one kit) are given, in s, each in a worker process of its own. A call or a command that has not ended by then is stopped and fails `run` by name ('did not finish in N s'); a call that times out also gives no answer to its check. check.time_limits takes each as a number from 1 to 3600. Neither is a pass line and neither is a figure of OpenPHY's."
  }
 }

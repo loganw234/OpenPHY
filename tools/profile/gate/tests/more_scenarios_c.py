@@ -443,8 +443,8 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
                     ("os.exec", ("/usr/bin/python3", ["python3", "y.py"], {}), "py"),
                     ("os.posix_spawn", ("/usr/local/bin/python3.12", ["python3.12"], {}), "py"),
                     ("os.spawn", (0, "/usr/bin/python3", ["python3", "z"], {}), "py"),
-                    ("os.fork", (), "py"),
-                    ("os.forkpty", (), "py"),
+                    ("os.fork", (), "fork"),
+                    ("os.forkpty", (), "fork"),
                     ("subprocess.Popen", ("ls", ["ls", tw.GATE_DIR], None, None), "gate"),
                     ("os.system", ("cat %s" % lib_path,), "gate"),
                     ("subprocess.Popen", ("ngspice", ["ngspice", "-b", "deck.spice"], None, None), ""),
@@ -456,6 +456,7 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
                 finally:
                     found = w.stop()
                 kind = ("py" if found and found[0].startswith("started a Python process: ") else
+                        "fork" if found and found[0].startswith("started a process by a fork of this interpreter ") else
                         "gate" if found and found[0].startswith("started a process that names the gate's directory: ") else
                         "" if not found else "other")
                 ok = ok and kind == want and len(found) <= 1 and len(w.started) == 1
@@ -480,7 +481,7 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
              'if self.forbidden(path):', "the watch names a data file of the gate's"),
             ('if (path.endswith(CODE_SUFFIXES) or os.path.realpath(path).endswith(CODE_SUFFIXES)) and self.forbidden(path):',
              'if (path.endswith(CODE_SUFFIXES) or os.path.realpath(path).endswith(CODE_SUFFIXES)):', "the watch names every Python file opened"),
-            ('        if not self.active:\n            return\n        if event in STARTS:', '        if event in STARTS:', "the watch goes on listening after it is stopped"),
+            ('        if not self.active or getattr(self.reading, "on", False):\n            return\n        if event in STARTS:', '        if event in STARTS:', "the watch goes on listening after it is stopped"),
             ('        if event in STARTS:', '        if False:', "the watch does not see a process the tool starts"),
             ('        if self.any_start:\n', '        if False:\n', "a lookup may start any process"),
             ('        elif self.is_python(event, cmd):', '        elif False:', "a Python child of the profile command is let pass"),

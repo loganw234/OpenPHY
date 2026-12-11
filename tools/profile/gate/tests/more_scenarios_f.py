@@ -100,9 +100,10 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         """GA10 (WA9's finding 2). A tool whose lookup ends the worker before the record is written (os._exit(0), os._exit(1), a
         SIGKILL to itself) or cuts the record short gives no answer, and the call is kept as unwatched by its cause; one that writes a
         whole record itself and exits is taken (stated: a tool written to get round the watch can); a call that returns is watched.
-        The same for the profile command: exit 0 and 1 by os._exit, a SIGKILL, the record cut short, the record removed by a child
-        after the worker has ended; a command that ends normally leaves a whole record. check_independence then fails `run` by name,
-        with each cause, and prints no PASS line; with every record whole it passes."""
+        The same for the profile command: exit 0 and 1 by os._exit, a SIGKILL, the record cut short; a command that ends normally
+        leaves a whole record, and so does one whose child removes the record a second after the worker has ended (GA11: the gate
+        reads the record when the worker ends, not when every holder of the output has let it go). check_independence then fails
+        `run` by name, with each cause, and prints no PASS line; with every record whole it passes."""
         scratch = tempfile.mkdtemp(prefix="gateA_rec_")
         d = tempfile.mkdtemp(prefix="gateA_rec_tool_")
         write(os.path.join(d, "liberty.py"), LIB)
@@ -132,9 +133,9 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             kits = [types.SimpleNamespace(id=k) for k in ("fine", "exit0", "exit1", "signal", "cut", "removed")]
             out = g.write_profiles(kits, tool, scratch)
         un = list(tool.unwatched)
-        ok = ok and out["fine"][0] is not None and len(un) == 5
-        want = {"exit0": "wrote no record", "exit1": "wrote no record", "signal": "wrote no record", "cut": "cut short or is not JSON",
-                "removed": "wrote no record"}
+        ok = ok and out["fine"][0] is not None and out["removed"][0] is not None and len(un) == 4
+        ok = ok and not any(u.startswith("the profile command for removed") for u in un)
+        want = {"exit0": "wrote no record", "exit1": "wrote no record", "signal": "wrote no record", "cut": "cut short or is not JSON"}
         for kit, cause in want.items():
             ok = ok and any(u.startswith("the profile command for %s: " % kit) and cause in u for u in un)
         ok = ok and out["exit1"][0] is None and out["signal"][0] is None
@@ -177,15 +178,19 @@ def build(h, S, B, scenario, brk, patched, runr, has):
         "pty_spawn": "import os, pty\nos.dup2(os.open(os.devnull, os.O_RDONLY), 0)\npty.spawn([sys.executable, '-c', 'pass'])\n",
         "exe_not_argv0": "import subprocess\nsubprocess.run(['true', '-c', 'pass'], executable=sys.executable)\n",
         "fork": "import os\npid = os.fork()\nif pid == 0:\n    os._exit(0)\nos.waitpid(pid, 0)\n",
-        "thread_after": "import threading, time, subprocess\ndef late():\n    time.sleep(0.3)\n    subprocess.run([sys.executable, '-c', 'pass'])\n"
+        "thread_after": "import threading, time, subprocess\ndef late():\n    time.sleep(1.5)\n    subprocess.run([sys.executable, '-c', 'pass'])\n"
                         "threading.Thread(target=late).start()\n",
         "atexit_after": "import atexit, subprocess\natexit.register(lambda: subprocess.run([sys.executable, '-c', 'pass']))\n",
     }
 
+    FORK_WAYS = ("fork", "mp_fork", "pool_fork")
+    FORK_NOTE = "started a process by a fork of this interpreter (not through os.spawn* or pty.spawn), which fails whatever the fork then runs: "
+
     @scenario("watch_sees_every_start", needs_image=True)
     def s_every_start(g):
         """GA10 (WA9's finding 1). Each way in WAYS, as the whole of a profile command run by the worker in a process of its own,
-        starts a Python child, and the record names a Python process (a fork: this interpreter again) and is whole; a command that
+        starts a Python child, and the record names a Python process (GA11: a fork other than os.spawn*'s and pty.spawn's is named
+        as a fork, whatever it then runs; those two are named by the program they are given) and is whole; a command that
         starts nothing has an empty list. os.execv replaces the worker: no whole record, which the gate fails by name. After its
         record the worker ends at once: an object of the tool's that would start a process when it is freed at the end does not."""
         scratch = tempfile.mkdtemp(prefix="gateA_ways_")
@@ -196,7 +201,9 @@ def build(h, S, B, scenario, brk, patched, runr, has):
             guarded = "".join("    " + l + "\n" for l in (body + "open(out, 'w').close()").splitlines())
             write(os.path.join(d, "write_profile.py"), "import sys\nif __name__ == '__main__':\n    kit, out = sys.argv[1:3]\n" + guarded)
             code, rec, why, said = profile_record(d, way, scratch)
-            seen = rec is not None and code == 0 and any(x.startswith("started a Python process: ") for x in rec["stands_on"])
+            # GA11 (WA10's finding 8): a fork that is not os.spawn*'s or pty.spawn's is named as a fork, the rest by their program
+            want = FORK_NOTE if way in FORK_WAYS else "started a Python process: "
+            seen = rec is not None and code == 0 and any(x.startswith(want) for x in rec["stands_on"])
             if not seen:
                 h.tell("    watch_sees_every_start: %s not seen (exit %s, %s, %r) %r" % (way, code, why or "", (rec or {}).get("stands_on"),
                                                                               said.strip().splitlines()[-3:]))
@@ -226,14 +233,13 @@ def build(h, S, B, scenario, brk, patched, runr, has):
 
     for label, old, new in (
             ("the watch does not wrap fork_exec (WA9's finding 1: spawn, forkserver)", '        self._watch_fork_exec()\n', '\n'),
-            ("a start through fork_exec is not noted", '            if watch.active and sys._getframe(1).f_globals.get("__name__") != "subprocess":',
+            ("a start through fork_exec is not noted", '            if watch.active and not by_popen(sys._getframe(1)):',
              '            if False:'),
             ("fork_exec's argv is not read", '            exe, argv, cwd = None, args[0], args[4]', '            exe, argv, cwd = None, (), args[4]'),
             ("an executable that differs from argv[0] is dropped (WA9's break)", '            if not words or words[0] != e:\n                words = [e] + words',
              '            if not words:\n                words = [e] + words'),
-            ("a thread of the tool's is not waited for", '        if t is not me and t.ident not in watch.threads_before and not t.daemon and t.is_alive():',
-             '        if False:'),
-            ("the tool's exit functions are not run while watched", '    while watch.exit_funcs:', '    while False:'),
+            ("a thread of the tool's is not waited for", '        while joined:', '        while False:'),
+            ("the tool's exit functions are not run while watched", '        for entry in reversed(funcs):', '        for entry in ():'),
             ("the tool's exit functions are not taken by the watch", '        atexit.register, atexit.unregister = register, unregister\n', '\n'),
             ("the profile command's record is written before the tool's code has ended", '        last_of_the_tool(watch)\n    finally:', '        pass\n    finally:'),
             ("the worker does not end at once after its record", '    if END is not None:\n        END(code)', '    if False:\n        END(code)'),
@@ -290,9 +296,12 @@ def build(h, S, B, scenario, brk, patched, runr, has):
                     ("cat ../gate/libref.py", os.path.join(gate, "stubs")), ("cat ./libref.py", gate),
                     ("cat %s/libref.py" % os.path.join(gate, "stubs", ".."), None), ("cat %s" % os.path.join(gate, "libref.py"), None),
                     ("cat %s/libref.py" % link, None), ("ls %s" % link, None), ("tool --file=%s" % os.path.join(gate, "libref.py"), None),
-                    ("tool --file=libref.py", gate), ("cat 'libref.py'", gate), ("x;cat %s" % os.path.join(gate, "libref.py"), None)]
+                    ("tool --file=libref.py", gate), ("cat 'libref.py'", gate), ("x;cat %s" % os.path.join(gate, "libref.py"), None),
+                    # GA11 (WA10's K4 and finding 1): a quoted relative path from the gate's parent, which only the split at the quote
+                    # finds (a quote case run in the gate's own directory is seen by the directory whatever the split)
+                    ("cat 'gate/libref.py'", parent), ('cat "gate/libref.py"', parent)]
             unseen = [("cat %s/notes.txt" % sibling, None), ("ls %s" % parent, None), ("cat %s" % os.path.join(gate, "toolworker.py"), None),
-                      ("ls", parent), ("cat libref.py", parent), ("ngspice -b deck.spice", None),
+                      ("ls", parent), ("cat libref.py", parent), ("ngspice -b deck.spice", None), ("cat 'gatekeeper/x'", parent),
                       ("echo %s" % ("a" * 300), None)]
             ok = all(w.names_the_gate(c, cwd) for c, cwd in seen) and not any(w.names_the_gate(c, cwd) for c, cwd in unseen)
             if not ok:
@@ -320,16 +329,16 @@ def build(h, S, B, scenario, brk, patched, runr, has):
 
     for label, old, new in (
             ("python after a shell separator is no Python word (WA9's finding 6)", r"""(?:^|[\s/'\";&|(`])python""", r"""(?:^|[\s/'\"])python"""),
-            ("python before a separator is no Python word", r"""python[0-9.]*(?=$|[\s'\";&|)`])""", r"""python[0-9.]*(?=$|[\s'\"])"""),
+            ("python before a separator is no Python word", r"""python[0-9.]*(?=$|[\s'\";&|)`<>])""", r"""python[0-9.]*(?=$|[\s'\"])"""),
             ("python after = is a Python word again (WA9's finding 7)", r"""(?:^|[\s/'\";&|(`])python""", r"""(?:^|[\s/'\";&|(`=])python"""),
-            ("python followed by - or a letter is a Python word", r"""python[0-9.]*(?=$|[\s'\";&|)`])""", r"""python[0-9.]*(?![0-9.])"""),
-            ("the gate's directory is a plain prefix of the command (WA9's finding 7)", '        for piece in PIECES.split(cmd):\n            try:\n                if piece and self.forbidden(',
-             '        if GATE_DIR in cmd:\n            return True\n        for piece in PIECES.split(cmd):\n            try:\n                if piece and self.forbidden('),
-            ("a relative path is not taken against the working directory (WA9's finding 5)", 'self.forbidden(os.path.join(where, os.path.expanduser(piece)))',
-             'self.forbidden(os.path.expanduser(piece)) and os.path.isabs(piece)'),
+            ("python followed by - or a letter is a Python word", r"""python[0-9.]*(?=$|[\s'\";&|)`<>])""", r"""python[0-9.]*(?![0-9.])"""),
+            ("the gate's directory is a plain prefix of the command (WA9's finding 7)", '        for piece in PIECES.split(cmd):\n            ways = [piece]',
+             '        if GATE_DIR in cmd:\n            return True\n        for piece in PIECES.split(cmd):\n            ways = [piece]'),
+            ("a relative path is not taken against the working directory (WA9's finding 5)", 'self.forbidden(os.path.join(where, os.path.expanduser(p)))',
+             'self.forbidden(os.path.expanduser(p)) and os.path.isabs(p)'),
             ("the working directory itself is not looked at", '        if self.forbidden(where):\n            return True\n', ''),
             ("the cwd a Popen is given is not read", '            exe, argv, cwd = args[0], args[1], args[2]', '            exe, argv, cwd = args[0], args[1], None'),
-            ("an option's value is not split off", 'PIECES = re.compile(r"[\\s\'\\";&|()`<>=]+|\\$\\(")', 'PIECES = re.compile(r"[\\s\'\\";&|()`<>]+|\\$\\(")'),
+            ("an option's value is not split off", 'PIECES = re.compile(r"[\\s\'\\";&|()`<>=:]+|\\$\\(")', 'PIECES = re.compile(r"[\\s\'\\";&|()`<>:]+|\\$\\(")'),
             ("under() takes a directory that begins with the gate's path", '    return path == root or path.startswith(root + os.sep)', '    return path.startswith(root)'),
             ("python after a quote is no Python word (WA9's break)", r"""(?:^|[\s/'\";&|(`])python""", r"""(?:^|[\s/;&|(`])python"""),
             ("os.spawn's argv is dropped (WA9's break)", '            exe, argv = args[1], args[2]', '            exe, argv = args[1], ()'),

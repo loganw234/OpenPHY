@@ -649,7 +649,7 @@ BREAKS = [
     ("the tool's calls run with the repository root as their working directory", "root_unchanged",
      ('self.dir, req, res], cwd=self.scratch,', 'self.dir, req, res], cwd=ROOT,')),
     ("the profile command runs with the repository root as its working directory", "root_unchanged",
-     ('dest, stands],\n                               cwd=tool.scratch,', 'dest, stands],\n                               cwd=ROOT,')),
+     ('dest, stands],\n                                   cwd=tool.scratch,', 'dest, stands],\n                                   cwd=ROOT,')),
     ("the tool is imported into the gate's own process again", "tool_cannot_speak",
      ('def ask(self, op, args):\n', 'def ask(self, op, args):\n        _s = importlib.util.spec_from_file_location("lut", os.path.join(self.dir, "liberty.py"))\n        _s.loader.exec_module(importlib.util.module_from_spec(_s))\n')),
     ("the SPICE deck's corner is the profile's, not the gate's", "deck_corner_is_the_gates",
