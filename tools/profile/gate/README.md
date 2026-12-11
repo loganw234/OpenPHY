@@ -1005,7 +1005,9 @@ number anywhere else in this README is of the tree it names, or of this file's o
   its rising rule, though cases hold each); `settle_cases`: a deck exactly at the entry's slew (which side of the bracket),
   an entry that is not a float, and the gate's lines for "no figure", "not settled" and "faster than the driver" (the last
   is held by `grid_entries_and_tuning`); `nan_at_the_call_sites`: the branches where the tool raises; `check_2_case_edges`:
-  **every edge on the load axis**, an unknown axis or side, a limit that is not the quoted end, a case neither near nor far,
+  the edges of the four cases on the load axis, each in its own coordinate (no case on that axis is moved; the load
+  axis's two ends are held only as the other coordinate of a case on the slew axis, taken at the end and refused at the
+  float past it), an unknown axis or side, a limit that is not the quoted end, a case neither near nor far,
   one case of each kind missing; `causes_are_named`: a targets file that is not a table, `pass_lines.A` not a table, the
   other pass lines at 10**400, main's own FAIL line for a grid rule, 1a with the typical or fast file missing;
   `nothing_the_parcel_writes_is_imported`: a tree entry already on the incoming path (`''`, `.`, the tree), the codecs looked
