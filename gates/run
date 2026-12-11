@@ -890,6 +890,7 @@ def run_tests():
     proc = python_child(["-m", "unittest", "discover", "-s", os.path.join(ROOT, "tests"), "-t", ROOT, "-q"],
                         cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     judge_tests("the lead's tests (tests/)", proc)
+    tree_unchanged("after the lead's tests (tests/)")
 
 
 def run_gate_tests(reg):
@@ -919,6 +920,7 @@ def run_gate_tests(reg):
                 args = [os.path.join(ROOT, "env", "run"), "--"] + image_python() + args
         proc = python_child(args, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         judge_tests("gate %s's own tests (%s)" % (p["id"], rel), proc)
+        tree_unchanged("after gate %s's own tests (%s)" % (p["id"], rel))
 
 
 STEADY_END = " \t\r"                                       # the characters dropped from the end of a line, and no others
@@ -1304,6 +1306,7 @@ def run_one(parcel, command, label, step, then):
     if proc is None:
         return "stopped", ""
     pass_on(proc.stdout.decode("utf-8", "replace"))
+    tree_unchanged("after " + label)
     if getattr(proc, "held_open", False):
         fail("%s: a process it left, outside its process group, still held its output open %d s after it returned; "
              "what came after was not read, and the gate reached no verdict" % (label, HELD_OPEN_SECONDS))
@@ -1500,6 +1503,54 @@ def hashes_at_the_end(reg):
            % len(reg["registered"]))
 
 
+# OC6, I (the lead's case of 2026-12-10: a parcel's process that changes a file the lead owns, which no owner, line
+# ending, manifest, R1 or gate's hash sees, and which the next gate imports): the bytes of every listed file outside
+# build/ are taken once the start's checks have read the tree, and compared after every step that runs a process of
+# a gate or of tests, and at the end. A file changed, added or removed is a failure by name, with the step after
+# which it was seen; the tree as it then stands is what the next comparison is made with, so each change is named
+# once.
+TREE_BYTES = []
+TREE_LOCK = threading.Lock()
+
+
+def bytes_of_the_tree():
+    """{path: sha256 of its bytes} for every file tree_files lists, but those under build/."""
+    seen = {}
+    for rel in tree_files():
+        if rel.split("/")[0] == "build":
+            continue
+        seen[rel] = hashlib.sha256(read_bytes(os.path.join(ROOT, *rel.split("/")))).hexdigest()
+    return seen
+
+
+def note_the_tree():
+    with TREE_LOCK:
+        del TREE_BYTES[:]
+        TREE_BYTES.append(bytes_of_the_tree())
+
+
+def tree_unchanged(after):
+    """Compare the tree's files outside build/ with the last taking; each difference a FAIL naming the file and
+    the step after which it was seen (after). Under --jobs, gates' steps run at the same time, so the step named
+    is the one after which it was seen, which need not be the one that made it."""
+    with TREE_LOCK:
+        if not TREE_BYTES:
+            return
+        try:
+            now = bytes_of_the_tree()
+        except Named as exc:
+            fail("%s: the tree's files could not all be read again to compare them with the start (%s)" % (after, exc))
+            return
+        old = TREE_BYTES[0]
+        for rel in sorted(set(old) | set(now)):
+            what = ("removed" if rel not in now else "added" if rel not in old
+                    else "changed" if old[rel] != now[rel] else None)
+            if what is not None:
+                fail("%s: %s was %s; outside build/, no step of a run changes, adds or removes a file of the tree"
+                     % (after, rel, what))
+        TREE_BYTES[0] = now
+
+
 def checked_again(rates):
     """OC6, I: after the last step (and hashes_at_the_end's clearing, which is R1 again), what was checked at the
     start is checked again: the registry is still the one reading the run was judged by; the tree is listed again,
@@ -1508,6 +1559,7 @@ def checked_again(rates):
     the run: '. What it cannot see: a file written and taken away again within the run."""
     first = registry()
     before = len(FAILS)
+    tree_unchanged("at the end of the run")
     try:
         now = read_json("gates/parcels.json")
     except Named as exc:
@@ -1712,6 +1764,7 @@ def main(argv):
         return 1
     files = tree_files()          # listed after the clearing, which removes files a listing before it would hold
     guard("line endings", check_line_endings, files, fetched)
+    guard("the tree's files", note_the_tree)      # OC6, I: compared after every step that runs a gate or tests
     guard("as fetched", check_as_fetched, reg0.get("as_fetched_directories", []), reg0.get("as_fetched_manifest_sha256", {}))
     rates = guard("spec/rates.json", check_rates)
     guard("spec/targets.json", check_targets)

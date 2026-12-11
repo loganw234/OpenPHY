@@ -152,11 +152,18 @@ listing of its directory and the look at it is passed over (another clearing too
 directory after that directory was listed is not seen by that walk, and is by the next. After the last step, what
 was checked at the start is checked again: the registry is still the reading the run was judged by, and the tree is
 listed again and its owners, its line endings, its fetched files and the registry's checks are taken again; a
-failure the start did not give is a failure of that run, `at the end of the run: ` and the start's words. What
-stays open there: a file written and taken away again within the run, and one present only between two gates (the
-same is not done between gates; on the tree as it stood on 2026-12-10, 405 files, the whole of it took 0.08 s, so
-it would cost little). The one command's own children put the tree's top on `sys.path`: the frame's
-(`gates/run`, `FRAME`) and
+failure the start did not give is a failure of that run, `at the end of the run: ` and the start's words (on the
+tree as it stood on 2026-12-10, 405 files, that took 0.08 s; it is not done between gates). Between gates the
+bytes are compared: once the start's checks have read the tree, the hash of every listed file outside `build/` is
+taken, and after every step that runs a process of a gate (its own command or a control) or of tests (the lead's,
+a gate's own), and at the end, it is taken again; a file changed, added or removed is a FAIL naming the file and the
+step after which it was seen (`after gate M, control 'fail 0': sim/chain.py was changed; ...`), so a file of the
+lead's (`sim/`, `spec/`, `tests/`, `env/`) changed by one gate's parcel is named before the end, though the next
+gate may already have imported it. What stays open: a file changed and changed back within one step (what a gate
+leaves in its process group is ended when it returns, so a change after that is by a process outside the group, or
+by the command's own); one `.gitignore` ignores (`*.log`, `*.raw`, a `__pycache__`), which is not listed; and under
+`--jobs` the step named, which is the one after which the change was seen, not always the one that made it. The
+one command's own children put the tree's top on `sys.path`: the frame's (`gates/run`, `FRAME`) and
 `spec/budget.py` (its line 48), each run after the first clearing and before the lead's tests or any gate, so
 before any parcel's process can have written into the tree; a gate that puts the tree's top on its own `sys.path`
 imports what is there when it runs, which is that gate's to close.

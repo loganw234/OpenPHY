@@ -2889,6 +2889,38 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         self.assertNotIn("ok    at the end of the run: ", out)
         self.assertEqual(code, 1, out)
 
+    def test_a_file_of_the_lead_changed_added_or_removed_by_a_gate_is_named_after_that_gate(self):
+        """OC6, I (the lead's case of 2026-12-10): M's first control changes a file the lead owns in place
+        (sim/chain.py), adds one (sim/zz_added.py) or removes one (sim/smoke.py), each in a run of its own. Each is a
+        FAIL naming the file, what happened to it and the step after which it was seen, said once though later steps
+        compare too; a file under build/ written by the same control is not named. The other side: a run whose
+        controls touch nothing outside build/ names no file."""
+        build = "os.makedirs(os.path.join(ROOT, 'build'), exist_ok=True)\nopen(os.path.join(ROOT, 'build', 'zz_out.txt'), 'w').write('x')\n"
+        self.fake_controls(before={("M", 0): build})
+        code, out = self.c.run("--controls")
+        self.assertNotIn(" was changed; ", out)
+        self.assertNotIn(" was added; ", out)
+        self.assertNotIn(" was removed; ", out)
+        self.assertIn("ok    at the end of the run: ", out)                                      # the other side
+        first = {rel: self.c.read(rel) for rel in ("sim/chain.py", "sim/smoke.py")}
+        for touch, rel, what in (("open(os.path.join(ROOT, 'sim', 'chain.py'), 'a').write('# zz\\n')\n", "sim/chain.py", "changed"),
+                                 ("open(os.path.join(ROOT, 'sim', 'zz_added.py'), 'w').write('x = 1\\n')\n", "sim/zz_added.py", "added"),
+                                 ("os.remove(os.path.join(ROOT, 'sim', 'smoke.py'))\n", "sim/smoke.py", "removed")):
+            with self.subTest(what=what):
+                for back, text in first.items():                    # the copy as it was before the last run
+                    self.c.write(back, text)
+                if os.path.exists(self.c.path("sim/zz_added.py")):
+                    os.remove(self.c.path("sim/zz_added.py"))
+                self.fake_controls(before={("M", 0): build + touch})
+                code, out = self.c.run("--controls")
+                said = ("FAIL  after gate M, control 'fail 0': %s was %s; outside build/, no step of a run changes, adds "
+                        "or removes a file of the tree" % (rel, what))
+                self.assertIn(said, out)
+                self.assertEqual(out.count(" %s was %s; " % (rel, what)), 1, out)
+                self.assertNotIn("build/zz_out.txt", out)
+                self.assertNotIn("ok    at the end of the run: ", out)
+                self.assertEqual(code, 1, out)
+
     CHANGED_LATER = ("checked = run.check_rates\n"
                      "def then_changed():\n"
                      "    got = checked()\n"
