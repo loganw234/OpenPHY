@@ -275,11 +275,23 @@
     "about": "The gate's own choices of stimulus, and of how many words alignment and the checker's sync may take (the plan gives no figure; 4 and 8 are the lead's decision, the owner's to overrule). They are the lead's. The ones that read as pass lines are now in spec/targets.json pass_lines.D, which is their one source.",
     "standing": "assumed",
     "seed": 20261209,
-    "timeout_s": {
-      "value": 900,
+    "pass_line_ranges": {
       "standing": "assumed",
-      "decided": "the lead, 2026-12-10 (GD7, 10:15), the owner's to overrule",
-      "why": "A limit of the gate, stated as one (check.py TIMEOUT_S). Every simulation, of the source or of the netlist L3 simulates, that does not finish in 900 s is a FAIL line: 'did not finish in 900 s: an endless loop in the parcel's logic, or a netlist too slow to simulate (README, L3)'. A correct parcel whose netlist simulates too slowly therefore fails L3. Measured on aibox in the image, 2026-12-10: the longest netlist simulation of the passing stub is 47.0 s (tb_chain at W=40) and of the honest k24 parcel 46.6 s, so the passing designs have about 19 times room; all 42 netlist simulations of a whole run take 252 s for each. The whole table as one 5360-bit literal read by a part-select (stubs/fail_unsized_packed) did not finish S1 W=10's netlist simulations in 19 minutes, twice, its E sweep's netlist simulation took 23.7 s where the passing stub's takes 0.3 s (about 80 times), and L2's Yosys run about 200 s where the passing stub's takes about 15 s."
+      "about": "brief-GD8 H6: spec/targets.json pass_lines.D is read whole before anything runs; each line must be a whole number in its range, for the reason given, or the gate stops at P0.",
+      "codes": {"min": 1, "max": 1024, "why": "a code word is ten bits, so there are at most 1024"},
+      "disparities": {"min": 1, "max": 2, "why": "8b/10b has two running disparities, RD- and RD+"},
+      "max_run_length": {"min": 1, "max": 20, "why": "T9 walks pairs of ten-bit code words, so no run is longer than 20"},
+      "max_running_sum": {"min": 1, "max": 20, "why": "T9 walks pairs of ten-bit code words, so the sum cannot move by more than 20"},
+      "comma_lock_words": {"min": 1, "max": 32, "why": "an alignment run is 6000 bits, 150 words at W=40; a lock allowed more than 32 words would leave too little of a run to judge that it stays aligned"},
+      "prbs_sync_words": {"min": 1, "max": 15, "why": "errors are injected from word 16 (gate_choices.prbs.inject_after_words) and counted from the first word after synced, so a checker allowed to sync at word 16 or later would not be held to count them"}
+    },
+    "time_limits_s": {
+      "simulation_s": 900,
+      "compile_s": 300,
+      "yosys_s": 900,
+      "standing": "assumed",
+      "decided": "the lead, 2026-12-10 (GD7 10:15, GD8 H5), the owner's to overrule",
+      "why": "Limits of the gate, read from here by check.py (LIMITS). A simulation (of the source or of the netlist L3 simulates), a compile by iverilog and a run of Yosys that do not finish in their limit are a FAIL line; the simulation's says 'did not finish in 900 s: an endless loop in the parcel's logic, or a netlist too slow to simulate (README, L3)'. A correct parcel whose netlist simulates too slowly therefore fails L3. Room under the simulation's limit, two measurements: GD7 (aibox, 2026-12-10 about 10:20, a second gate run beside it, load not recorded) the passing stub's longest netlist run 47.0 s (tb_chain at W=40) and the honest k24 parcel's 46.6 s, about 19 times room; WD7 (aibox at a load of 11 to 12.5 on 12 processors) the same run 59.2, 58.5 and 55.2 s, about 15 times room. The whole table as one 5360-bit literal (stubs/fail_unsized_packed) made a netlist about 80 times slower: its E sweep 23.7 s against 0.3 s, and S1 W=10 did not finish in 19 minutes, twice. Compiles and Yosys, measured by GD8 on aibox in the image, 2026-12-10 13:28 to 13:41 (Pacific), one process of GD8's beside other agents' runs, the load not recorded: on the passing stub the longest compile was 0.3 s (tb_chain at W=40 on the netlist; on the source 0.1 s, L1's under 0.1 s) and the longest Yosys run 1.3 s (prbs_chk at W=40), so 300 s and 900 s leave several hundred times room; on stubs/fail_unsized_packed (the whole table as one 5360-bit literal) the compiles took 0.1 s and Yosys 79.7 s (dec8b10b) and 70.0 s (enc8b10b), 11 times room."
     },
     "l3_not_run_at_n1": {
       "standing": "assumed",
