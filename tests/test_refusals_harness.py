@@ -10,7 +10,12 @@ it must not get wrong, by its behaviour and not by its text:
   - that the unbroken tree, the harness's own tests with it, must pass before anything is removed;
   - that a run's record says which tree it is of, and a record of another tree is refused;
   - that two removals of one text, or a removal that changes nothing, are refused;
-  - that a run not asked for exactly starts nothing.
+  - that a run not asked for exactly starts nothing;
+  - (TR5) that the unbroken run is made twice for every group and its names compared in every group; that the date
+    is the time in UTC; that a LIMITED name of no removal or of two is refused by `run` as by `list`, that LIMITED's
+    tests are run on the unbroken tree in every mode, and that a part run goes before LIMITED; that a removal in
+    NOT_REFUSALS is left out of the count; that an exit code is a return of main's; that a match's cases are walked;
+    that --names-for runs each removal on its own tests; and that a CENTRAL test the run does not run is named.
 Only one test starts a process (a run of the runner on two made-up tests, a second or so); the rest replace the
 runner, the copy of the tree and the temporary directory with stand-ins. No removal is made in the real tree.
 """
@@ -88,19 +93,37 @@ class Runner(unittest.TestCase):
             f.write("import unittest\n\n\nclass T(unittest.TestCase):\n"
                     "    def test_a(self):\n        print('ok tests.test_x.T.test_c')\n        self.assertEqual(1, 2)\n\n"
                     "    def test_b(self):\n        print('FAIL tests.test_x.T.test_c')\n\n"
-                    "    def test_c(self):\n        for i in (1, 2):\n            with self.subTest(i=i):\n                self.assertEqual(i, 1)\n")
+                    "    def test_c(self):\n        for i in (1, 2):\n            with self.subTest(i=i):\n                self.assertEqual(i, 1)\n\n"
+                    "    def test_d(self):\n        import sys\n"
+                    "        self.assertEqual((sys.flags.isolated, sys.flags.dont_write_bytecode), (1, 1))\n")
         code, out, secs, results = m.run_tests(os.path.join(d, "tree"), ["tests.test_x"], 60)
         self.assertEqual(code, 1, out)
-        self.assertEqual(sorted(set(results)), [("FAIL", A), ("FAIL", C), ("ok", B)], out)
+        # test_d passes only in a runner started with -I and -B (TR5: WTR4's K9 took -I out and no test failed)
+        self.assertEqual(sorted(set(results)), [("FAIL", A), ("FAIL", C), ("ok", B), ("ok", "tests.test_x.T.test_d")], out)
         self.assertEqual(m.failing(results), [A, C])
         self.assertFalse(os.path.exists(os.path.join(d, "tree.marks.txt")))
         left = [p for p, dirs, files in os.walk(d) if "__pycache__" in dirs or any(f.endswith(".pyc") for f in files)]
         self.assertEqual(left, [], "the runner left compiled files (it runs with -I -B)")
 
 
-def fake(i, text, central=()):
-    return {"id": "Z%d" % i, "name": "made-up removal %d" % i, "file": "spec/pad.py", "text": text, "auto": False,
+def fake(i, text, central=(), rel="spec/pad.py", name=None):
+    return {"id": "Z%d" % i, "name": name or "made-up removal %d" % i, "file": rel, "text": text, "auto": False,
             "central": tuple(central)}
+
+
+class FakeClock(object):
+    """A stand-in for the datetime module: the time in UTC is 2026-01-02 03:04:05, and the machine's own clock, asked
+    with no zone, says 2026-01-01 20:04:05 (seven hours behind), so a local time cannot pass for UTC."""
+    import datetime as _real
+    timezone = _real.timezone
+
+    class datetime(object):
+        @staticmethod
+        def now(tz=None):
+            import datetime as real
+            if tz is not None:
+                return real.datetime(2026, 1, 2, 3, 4, 5, tzinfo=real.timezone.utc).astimezone(tz)
+            return real.datetime(2026, 1, 1, 20, 4, 5)
 
 
 class Run(unittest.TestCase):
@@ -110,6 +133,8 @@ class Run(unittest.TestCase):
     def setUp(self):
         self.m = harness()
         self.m.CENTRAL = []
+        self.m.LIMITED = {}             # the real list's names are no made-up removal's, and would be refused
+        self.m.NOT_REFUSALS = []
         self.base = tempfile.mkdtemp(prefix="openphy-harness-")
         self.addCleanup(shutil.rmtree, self.base, True)
         self.calls = []
@@ -272,6 +297,167 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 1, printed)
         self.assertIn("MISSED    Z1", text)
 
+    # ---- TR5: what WTR4 broke and no test saw (its finding 8), and what this round added
+
+    def test_names_that_change_in_the_second_group_only_stop_the_run(self):
+        """The first group's names are the same both times; only the harness's own (the second group) change."""
+        cleans = []
+
+        def run_tests(tree, modules, timeout):
+            self.calls.append((os.path.basename(tree), tuple(modules)))
+            if os.path.basename(tree) == "clean":
+                if tuple(modules) == (self.m.HARNESS_TESTS,):
+                    cleans.append(1)
+                    return 0, "", 0.0, [("ok", "tests.test_refusals_harness.T.test_h (path='/tmp/t%d')" % len(cleans))]
+                return 0, "", 0.0, [("ok", A), ("ok", B)]
+            return 1, "", 0.0, [("FAIL", A)]
+        self.m.run_tests = run_tests
+        code, text, printed = self.run_it([fake(1, "X1")], "--workers", "1")
+        self.assertEqual(code, 4, printed)
+        self.assertIn("NOT CLEAN the harness", text)
+        self.assertIn("the two unbroken runs name different tests", text)
+        self.assertEqual([t for t, m in self.calls if t != "clean"], [])
+
+    def test_the_unbroken_run_is_made_twice_for_every_group(self):
+        self.stand_in({"X1": (1, [("FAIL", A)])})
+        try:
+            self.run_it([fake(1, "X1")], "--workers", "1")
+        except Exception:
+            pass                        # a run made once may stop by an error; what was run is the assertion
+        cleans = {}
+        for tree, mods in self.calls:
+            if tree == "clean":
+                cleans[mods] = cleans.get(mods, 0) + 1
+        self.assertEqual(cleans, {tuple(self.m.TEST_FILES["spec/pad.py"]): 2, (self.m.HARNESS_TESTS,): 2}, self.calls)
+
+    def two_files(self, answers):
+        """A run of removals in two files, spec/budget.py's group first: its unbroken tests answer B, spec/pad.py's A,
+        the harness's C. A worker's answer is looked up by whichever file of its copy holds a removal's text."""
+        groups = {tuple(sorted(set(self.m.TEST_FILES["spec/budget.py"] + self.m.NEW_FILES["spec/budget.py"]))): B,
+                  tuple(sorted(set(self.m.TEST_FILES["spec/pad.py"] + self.m.NEW_FILES["spec/pad.py"]))): A,
+                  (self.m.HARNESS_TESTS,): C}
+
+        def copy_tree(dst):
+            os.makedirs(os.path.join(dst, "spec"))
+        self.m.copy_tree = copy_tree
+
+        def run_tests(tree, modules, timeout):
+            self.calls.append((os.path.basename(tree), tuple(modules)))
+            if os.path.basename(tree) == "clean":
+                return 0, "", 0.0, [("ok", groups[tuple(sorted(set(modules)))])]
+            for name in ("pad.py", "budget.py"):
+                path = os.path.join(tree, "spec", name)
+                if os.path.exists(path):
+                    with io.open(path, encoding="utf-8") as f:
+                        said = answers.get(f.read())
+                    if said:
+                        return said[0], "", 0.0, list(said[1])
+            raise AssertionError("no removal in the copy")
+        self.m.run_tests = run_tests
+        muts = [fake(1, "X1"), fake(2, "X2", rel="spec/budget.py")]
+        self.m.all_mutants = lambda: muts
+        out = os.path.join(self.base, "out.txt")
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            code = self.m.cmd_run(["--tests", "all", "--workers", "1", "--out", out])
+        with io.open(out, encoding="utf-8") as f:
+            return code, f.read(), buf.getvalue()
+
+    def test_a_test_that_passed_in_any_group_is_one_a_removal_can_be_caught_by(self):
+        code, text, printed = self.two_files({"X1": (1, [("FAIL", A)]), "X2": (1, [("FAIL", B)])})
+        self.assertIn("CAUGHT    Z1", text)
+        self.assertIn("CAUGHT    Z2", text)
+        self.assertEqual((code, text.rstrip().splitlines()[-1]), (0, "2 of 2 caught"), text)
+
+    def test_a_limited_name_of_no_removal_is_refused_by_run_as_by_list(self):
+        self.stand_in({"X1": (1, [("FAIL", A)])})
+        self.m.LIMITED = {"no such removal": [A]}
+        self.assertEqual(self.m.list_refusals([fake(1, "X1")]), ["LIMITED  'no such removal' is the name of no removal"])
+        code, text, printed = self.run_it([fake(1, "X1")], "--workers", "1")
+        self.assertEqual(code, 2, printed)
+        self.assertIn("LIMITED  'no such removal' is the name of no removal", printed)
+        self.assertEqual(self.calls, [])
+
+    def test_a_part_run_runs_the_tests_it_names_for_a_limited_removal_and_its_line_does_not_say_limited(self):
+        self.stand_in({"X1": (1, [("FAIL", A)])})
+        self.m.LIMITED = {"made-up removal 1": [B]}
+        code, text, printed = self.run_it([fake(1, "X1")], "--workers", "1", "--names", A)
+        self.assertEqual([m for t, m in self.calls if t != "clean"], [(A,)], self.calls)
+        self.assertIn("CAUGHT    Z1", text)
+        self.assertNotIn("LIMITED", text)
+
+    def test_the_tests_limited_names_are_run_on_the_unbroken_tree_and_must_pass_there(self):
+        lim = "tests.test_refusals_run.Refusals.test_q"
+        self.m.LIMITED = {"made-up removal 1": [lim]}
+        for passes in (True, False):
+            with self.subTest(passes=passes):
+                self.calls = []
+                self.stand_in({"X1": (1, [("FAIL", lim)])},
+                              clean=(0, [("ok", A), ("ok", B)] + ([("ok", lim)] if passes else [])))
+                code, text, printed = self.run_it([fake(1, "X1")], "--workers", "1", "--tests", "existing")
+                ran = [m for t, m in self.calls if t == "clean"]
+                self.assertIn(tuple(self.m.TEST_FILES["spec/pad.py"]) + (lim,), ran, self.calls)
+                if passes:
+                    self.assertEqual(code, 0, text)
+                    self.assertEqual([m for t, m in self.calls if t != "clean"], [(lim,)])
+                else:
+                    self.assertEqual(code, 4, text)
+                    self.assertIn("LIMITED names %s, and that test did not pass on the unbroken tree" % lim, text)
+                    self.assertEqual([m for t, m in self.calls if t != "clean"], [])
+
+    def test_the_record_s_date_is_the_time_in_utc_and_not_the_machine_s_own(self):
+        self.stand_in({"X1": (1, [("FAIL", A)])})
+        self.m.datetime = FakeClock
+        code, text, printed = self.run_it([fake(1, "X1")], "--workers", "1")
+        self.assertEqual(text.splitlines()[0], "date: 2026-01-02T03:04:05Z (UTC)")
+
+    def test_only_openphy_in_image_set_to_1_says_the_run_is_in_the_image(self):
+        host = os.environ.get("COMPUTERNAME") or os.uname().nodename
+        before = os.environ.get("OPENPHY_IN_IMAGE")
+        try:
+            for value in ("0", "yes", ""):
+                with self.subTest(value=value):
+                    os.environ["OPENPHY_IN_IMAGE"] = value
+                    self.assertEqual(self.m.machine(), "%s (not in the pinned image)" % host)
+        finally:
+            if before is None:
+                os.environ.pop("OPENPHY_IN_IMAGE", None)
+            else:
+                os.environ["OPENPHY_IN_IMAGE"] = before
+
+    def test_a_removal_that_is_not_a_refusal_is_left_out_of_what_was_chosen_and_said_so(self):
+        self.stand_in({"X1": (1, [("FAIL", A)]), "X2": (0, [("ok", A)])})
+        self.m.NOT_REFUSALS = [("made-up removal 2", "it cannot be reached")]
+        code, text, printed = self.run_it([fake(1, "X1"), fake(2, "X2")], "--workers", "1")
+        self.assertEqual(code, 0, text)
+        self.assertIn("NOT A REFUSAL  Z2  made-up removal 2: it cannot be reached; left out of this run", text)
+        self.assertTrue(text.splitlines()[3].startswith("chosen: 1 removals: Z1"), text)
+        self.assertEqual(text.rstrip().splitlines()[-1], "1 of 1 caught")
+        self.assertEqual(len([t for t, m in self.calls if t != "clean"]), 1)
+
+    def test_names_for_runs_each_removal_on_its_own_tests_and_the_unbroken_tree_on_all_of_them(self):
+        self.stand_in({"X1": (1, [("FAIL", A)]), "X2": (1, [("FAIL", B)])})
+        path = os.path.join(self.base, "names.json")
+        with io.open(path, "w", encoding="utf-8") as f:
+            f.write('{"Z1": ["%s"], "Z2": ["%s"]}' % (A, B))
+        code, text, printed = self.run_it([fake(1, "X1"), fake(2, "X2")], "--workers", "1", "--names-for", path)
+        self.assertEqual(code, 0, text)
+        self.assertEqual([m for t, m in self.calls if t != "clean"], [(A,), (B,)])
+        self.assertIn(("clean", (A, B)), self.calls)
+        self.assertIn("each removal on the tests named for it in %s (a part run)" % path, text.splitlines()[1])
+        with io.open(path, "w", encoding="utf-8") as f:
+            f.write('{"Z1": ["%s"]}' % A)
+        self.calls = []
+        code, text, printed = self.run_it([fake(1, "X1"), fake(2, "X2")], "--workers", "1", "--names-for", path)
+        self.assertEqual(code, 2, printed)
+        self.assertIn("--names-for: no tests are named for Z2", printed)
+        self.assertEqual(self.calls, [])
+
+    def test_a_central_test_of_a_module_the_run_does_not_run_is_named_and_not_asked_for(self):
+        self.stand_in({"X1": (1, [("FAIL", A)])})
+        code, text, printed = self.run_it([fake(1, "X1", central=["tests.test_elsewhere.T.test_z"])], "--workers", "1")
+        self.assertEqual(code, 0, text)
+        self.assertRegex(text, r"CAUGHT    Z1  .*; CENTRAL not in this run: tests\.test_elsewhere\.T\.test_z")
+
 
 class Tally(unittest.TestCase):
     def setUp(self):
@@ -302,10 +488,13 @@ class TheList(unittest.TestCase):
     def setUp(self):
         self.m = harness()
 
+    def made_up_only(self):
+        self.m.CENTRAL, self.m.LIMITED, self.m.NOT_REFUSALS = [], {}, []
+
     def test_two_removals_of_one_text_are_refused_by_list_and_by_run_both_named(self):
         same = [fake(1, "X"), fake(2, "X")]
         self.m.all_mutants = lambda: same
-        self.m.CENTRAL = []
+        self.made_up_only()
         self.assertEqual(self.m.list_refusals(same), ["SAME TEXT  Z1 and Z2 (spec/pad.py): the two removals make the same file; one must go or be mended"])
         with contextlib.redirect_stdout(io.StringIO()) as buf:
             self.assertEqual(self.m.cmd_run(["--file", "spec/pad.py"]), 2)
@@ -313,13 +502,59 @@ class TheList(unittest.TestCase):
 
     def test_a_removal_that_changes_nothing_is_refused(self):
         unbroken = self.m.read("spec/pad.py")
-        self.m.CENTRAL = []
+        self.made_up_only()
         self.assertEqual(self.m.list_refusals([fake(1, unbroken)]),
                          ["SAME TEXT  Z1 and the unbroken file (spec/pad.py): the two removals make the same file; one must go or be mended"])
 
     def test_a_central_entry_that_names_no_removal_is_refused(self):
+        self.made_up_only()
         self.m.CENTRAL = [("no such removal", ["tests.x.T.test_y"])]
         self.assertEqual(self.m.list_refusals([fake(1, "X")]), ["CENTRAL  'no such removal' is found in 0 removals' names, not one"])
+
+    def test_a_limited_name_of_more_than_one_removal_is_refused(self):
+        self.made_up_only()
+        self.m.LIMITED = {"twice": [A]}
+        self.assertEqual(self.m.list_refusals([fake(1, "X", name="twice"), fake(2, "Y", name="twice")]),
+                         ["LIMITED  'twice' is the name of more than one removal"])
+
+    def test_a_not_a_refusal_entry_that_names_no_removal_or_two_is_refused(self):
+        self.made_up_only()
+        self.m.NOT_REFUSALS = [("no such removal", "x"), ("made-up", "y")]
+        self.assertEqual(self.m.list_refusals([fake(1, "X"), fake(2, "Y")]),
+                         ["NOT A REFUSAL  'no such removal' is found in 0 removals' names, not one",
+                          "NOT A REFUSAL  'made-up' is found in 2 removals' names, not one"])
+
+    def sites(self, rel, source):
+        self.m.read = lambda r: source
+        return [(kind, a) for kind, a, b, first in self.m.auto_sites(rel)[1]]
+
+    def test_a_return_of_a_number_is_an_exit_code_only_in_a_function_whose_result_is_the_exit_code(self):
+        source = ("def remove_quietly(p):\n    return 1\n\n\ndef main(argv):\n    if argv:\n        return 2\n"
+                  "    return 0\n\n\ndef helper():\n    def inner():\n        return 3\n    return inner\n")
+        self.assertEqual(self.sites("gates/run", source), [("exit code", 7)])
+        self.assertEqual(self.sites("spec/pad.py", source), [])
+
+    def test_a_raise_inside_a_match_case_is_found(self):
+        source = "def f(x):\n    match x:\n        case 1:\n            raise ValueError('one')\n        case _:\n            pass\n"
+        self.assertEqual(self.sites("spec/pad.py", source), [("raise", 4)])
+
+    def test_the_list_as_it_stands_leaves_out_what_cannot_be_caught_and_says_why(self):
+        muts = self.m.all_mutants()
+        nots = [m["id"] for m in muts if self.m.not_a_refusal(m)]
+        self.assertEqual(len(nots), len(self.m.NOT_REFUSALS))
+        import ast
+        tree = ast.parse(self.m.read("gates/run"))
+        main = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main"][0]
+        codes = [int(m["name"].split(":")[1].split()[0]) for m in muts
+                 if m["auto"] and m["file"] == "gates/run" and " exit code " in m["name"]]
+        self.assertTrue(codes)
+        self.assertEqual([x for x in codes if not main.lineno <= x <= main.end_lineno], [])
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            self.m.cmd_list()
+        printed = buf.getvalue()
+        for i in nots:
+            self.assertIn("NOT A REFUSAL %-6s" % i, printed)
+        self.assertIn("not refusals (left out of every run): %d" % len(nots), printed)
 
     def test_the_list_as_it_stands_has_no_text_twice_no_entry_that_does_not_apply_and_each_central_entry_once(self):
         muts = self.m.all_mutants()
@@ -327,6 +562,24 @@ class TheList(unittest.TestCase):
         self.assertEqual([m["id"] for m in muts if m["text"] is None], [])
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(self.m.cmd_list(), 0)
+
+    def test_every_test_central_and_limited_name_is_a_test_in_the_tree(self):
+        # (TR6) the one command's fifth round renamed and removed tests; a CENTRAL or LIMITED test that is gone
+        # would be "not among those that passed" only in a run, after its minutes. Read here from the sources.
+        import ast
+        defined = set()
+        for name in os.listdir(os.path.join(ROOT, "tests")):
+            if name.startswith("test_") and name.endswith(".py"):
+                with io.open(os.path.join(ROOT, "tests", name), encoding="utf-8") as f:
+                    body = ast.parse(f.read()).body
+                for node in body:
+                    if isinstance(node, ast.ClassDef):
+                        defined.update("tests.%s.%s.%s" % (name[:-3], node.name, f.name) for f in node.body
+                                       if isinstance(f, ast.FunctionDef) and f.name.startswith("test"))
+        named = sorted(set(t for sub, tests in self.m.CENTRAL for t in tests)
+                       | set(t for tests in self.m.LIMITED.values() for t in tests))
+        self.assertGreater(len(named), 40)
+        self.assertEqual([t for t in named if t not in defined], [])
 
 
 class Guards(unittest.TestCase):
