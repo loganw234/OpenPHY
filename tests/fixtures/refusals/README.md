@@ -3,8 +3,9 @@
 - `mutate.py`: the harness that removes each refusal in turn; its head says how it is run and what each word means.
 - `breaks.py`: breaks of `mutate.py`, each with the harness tests that must fail under it (a break marked "assert"
   only when each of them fails an assertion, not by an error); and (OTHER, TR6) breaks of the refusal tests' own
-  helpers in tests/test_refusals_run.py and tests/test_refusals_env.py, and (TR7, F12) one of env/run's, each with
-  the tests that must fail an assertion under it (an error is no catch there).
+  helpers in tests/test_refusals_run.py and tests/test_refusals_env.py, (TR7, F12) one of env/run's and (TR8, F13
+  and F14) two of gates/run's, each with the tests that must fail an assertion under it (an error is no catch
+  there).
 
 ## Records kept
 
@@ -16,9 +17,10 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
 
 ## What the harness cannot see
 
-1. Only the seven files of FILES are searched. In them, a refusal that is not a `fail()`, a `raise`, an
-   `errors.append()` or an exit code of a function whose result is the exit code (EXIT_CODE_FUNCTIONS), and not
-   written out by hand in MANUAL, is never removed, so no run says whether a test holds it.
+1. Only the eight files of FILES are searched (env/inside.py the eighth since TR8). In them, a refusal that is not a
+   `fail()`, a `raise`, an `errors.append()` or an exit code of a function whose result is the exit code
+   (EXIT_CODE_FUNCTIONS), and not written out by hand in MANUAL, is never removed, so no run says whether a test
+   holds it.
 2. A removal that cannot change what the code does is SURVIVED, the same word as a refusal no test holds. Those
    known (a refusal that cannot be reached) go in NOT_REFUSALS: `list` prints them and a run leaves them out of its
    count. (gates/run's "the entry is not an object" was one until the one command's fifth round; it is reachable
@@ -62,8 +64,8 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     tests/test_gate_m.py, tests/breaks_gate_m.py), are theirs: the harness does not make any of them so.
 14. Each removal takes out one statement or one text; a refusal held twice (a second guard) is shown by neither
     removal alone.
-15. `breaks.py` breaks `mutate.py` and (OTHER) a few helpers of the refusal tests, not the tests' assertions
-    themselves; the harness tests that hold `breaks.py` itself are none.
+15. `breaks.py` breaks `mutate.py` and (OTHER) a few helpers of the refusal tests and three lines of env/run and
+    gates/run, not the tests' assertions themselves; the harness tests that hold `breaks.py` itself are none.
 16. In tests/test_refusals_run.py the copy's registry is given the made-up gates' hashes again before every run of
     the command (gate_copy, TR6: the fifth round's R3 wants each control's script and kept run under its gate, and
     so under its hash). A test built on gate_copy therefore never sees a gate's files change as a change of its
@@ -86,10 +88,12 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     run" or "main: the tree is cleared before anything is run", WTR6's H65 and H240, H64 and H238 since TR7 took
     an entry out above them) leaves the other to do it, and survives.
 21. The exit-code rule (EXIT_CODE_FUNCTIONS) takes `return N`, N > 0, in gates/run's main, env/run's main, on_host
-    and docker, and spec/budget.py's main. It leaves out: gates/run's three `return 1` in remove_quietly (a count of
-    what was removed, which nothing reads); env/run's `return NOT_HERE` in docker (a name, not a number: held by
-    hand in MANUAL); env/inside.py's `return 1` (env/inside.py is not one of FILES); and every `return` of a number
-    in any other function (a count, a flag or a value, not an exit code).
+    and docker, spec/budget.py's main, and (since TR8) env/inside.py's main. It leaves out: gates/run's three
+    `return 1` in remove_quietly (a count of what was removed, which nothing reads); env/run's `return NOT_HERE` in
+    docker (a name, not a number: held by hand in MANUAL); and every `return` of a number in any other function (a
+    count, a flag or a value, not an exit code). A `sys.exit(N)` is no `return` and is not taken by the rule
+    either: env/run's TIED program's `sys.exit(125)`, `sys.exit(127)` and its 127-or-126 are held by hand, and a
+    code that leaves main by an exception (a traceback, exit 1) is no line of the list at all.
 22. A `--names-for` map is keyed by the removals' names, and each entry carries its removal's signature (the
     sha256 of its file, name and the text it takes out and puts in): an entry made for another list or another
     text of the removal is refused, not run under another removal. The map's file is not in the tree hash; its
@@ -107,9 +111,37 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     kind_of's character device, block device and directory; the regular-file reads of ignore_rules,
     check_line_endings, manifest_hash, check_as_fetched, check_interface, check_controls, controls_of and
     not_source_text, and not_source_text's refusal of a script that cannot be read so; tree_files' core.fsmonitor
-    for rev-parse; run_one's drive letter (R2); still_registered for a gate whose files, or whose pass lines, cannot
+    for rev-parse (gone in TR8 with git: the walk starts no program); run_one's drive letter (R2); still_registered for a gate whose files, or whose pass lines, cannot
     all be read; last_line_shown's three characters; the comparisons of the tree after the lead's tests, after a
     gate's own tests and at the end, and checked_again's fetched files and its stop; env/run's read_plain
     (O_NOFOLLOW, O_NONBLOCK) and its two reads through it (docker's env/kits.json, remote_side's argument file); and
     TIED's 125 and 126 and the raise of a prctl that fails; and checked_again's ok withheld beside a failure said
     at the end.
+27. The removals of the one command's seventh round and the simulator path (TR8, seam a0c5959) for which no test
+    was found, by reading, that would fail with them gone, each with its reason in its MANUAL comment ("none
+    found"): sim/spice.py's write_new (O_EXCL, O_NOFOLLOW), copy_new's two (O_NOFOLLOW on what is copied, O_EXCL and
+    O_NOFOLLOW on the copy), strays' "missing" and the log written as a new file; env/inside.py's writer_of
+    looking at a path as written too, find_tool taking only a file, and main's six faults that come before or
+    beside the new ones (no python3 on the PATH, the image's version, a tool, a kit not there, a kit with no
+    manifest, a kit whose files differ). Thirteen in all.
+28. Nothing in the list removes a value of data the code reads: env/kits.json's pinned `path` and `pythonpath`
+    lists, gates/parcels.json and the image's own files are read by the eight files and refused there, but a
+    wrong entry in them is no removal (a removal changes code, not data), and the shell the image starts is held
+    only through env/run's own text.
+29. The copies the refusal tests and `mutate.py` make leave out .git at every depth and keep the top .gitignore
+    (since OC7 the one command reads it in three shapes, `name/`, `/name/` and `*.ending`, and fails the tree's
+    list by name on any other). So no copy of theirs holds a .git below its top, and the one command's refusal of
+    one (R1) is held by tests/test_run.py only; a .gitignore below the top is in a copy only if the tree has one,
+    and the command reads none there.
+30. The test of a .gitignore rule the command does not read
+    (`test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name`) has five rules: a
+    '!', a path with a '/' inside, a '*' not at the front of an ending, a '**' path and a '?'. A '[', a ']', a
+    backslash, and '.' or '..' as a directory's name are refused by the same two patterns and have no case of
+    their own.
+31. A test that a map names, or that a removal's module holds, and that is skipped where the run is (off Linux, as
+    root, or where the image's Python lacks what it needs) passes there; one member of a loop of subtests that
+    fails is reported as the test's failure, and the members after it are still run, but a removal caught by one
+    member does not say which others would have caught it.
+32. The temporary directory's check of a refusal run lists the directory's top entries before and after: a file
+    left inside an entry that was there before, or left outside it (under the copy's build/, in the home
+    directory), is not seen.

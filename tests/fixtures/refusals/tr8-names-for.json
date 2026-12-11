@@ -111,6 +111,18 @@
    "tests.test_env.InsideCheck.test_a_tool_is_started_by_the_absolute_path_found"
   ]
  },
+ "gates/run:1809 exit code  return 1": {
+  "sha256": "069d3b5bb7dca8e04046f503bc6d77b04f9c9a8b3a4d049daf94600c6bb25bdc",
+  "tests": [
+   "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name"
+  ]
+ },
+ "gates/run:199 raise  raise Named(\".gitignore has the rule '%s', which is not one this command reads ('name/', '": {
+  "sha256": "9dd1f79a193ed6830dfb993bc59c1703ba2cf8d3b6a84a029da8c82733f7e867",
+  "tests": [
+   "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name"
+  ]
+ },
  "ignore_rules: a directory rule leaves a directory out at the tree's top only": {
   "sha256": "8af8c83dfdd9806b9868d156dceb408d47f1299e5b50e3237f27c29ca1e0377a",
   "tests": [
@@ -120,6 +132,7 @@
  "ignore_rules: a directory rule names one directory, with no '/', '*', '?', '[', ']', '!' or backslash in it": {
   "sha256": "3bfd02fcd5c0a146e2bfbc22c8dcc49e9ce54df2662bcfb4ff99ad91eb33591c",
   "tests": [
+   "tests.test_refusals_run.Refusals.test_a_gitignore_rule_of_a_shape_the_command_does_not_read_fails_the_tree_list_by_name",
    "tests.test_run.ThePieces.test_every_listing_is_the_walk_and_hides_only_what_the_top_gitignore_says"
   ]
  },

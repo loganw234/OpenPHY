@@ -33,7 +33,8 @@ What is listed. A refusal is found by reading the syntax tree, not by text searc
   errors.append(...)  the loader's list of what is wrong     (spec/profile.py)
   return N, N > 0     an exit code that refuses, and return UNREACHED, in a function whose result is the exit code
                       (EXIT_CODE_FUNCTIONS: gates/run's main; env/run's main, on_host and docker; spec/budget.py's
-                      main, whose --check returns 1); a `return N` in any other function is not taken (README
+                      main, whose --check returns 1; since TR8 env/inside.py's main, whose check returns 1 when
+                      the image is not as pinned); a `return N` in any other function is not taken (README
                       item 21 lists those returns, each with its reason)
 and then the ones that are not a call, a raise or an exit code, written out by hand in MANUAL below: a condition of
 a verdict, a branch that withholds an ok, a check that must come before what it guards, a figure. Beside MANUAL,
