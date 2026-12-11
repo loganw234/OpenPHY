@@ -192,7 +192,12 @@ two different sets of files give the same hash input. `--hash` walks the tree fo
 does: on a tree a run refuses (a link or a FIFO under a gate, a directory that cannot be listed) it fails by name and
 prints no hash. No step of a run has a time limit: a gate, a test or a control that never ends holds the run. A
 process a gate or a control leaves behind, outside its process group, that holds the gate's output open does not:
-10 s after the gate's process has returned that gate's step is a failure by name, with no verdict. R5's lock is held
+10 s after the gate's process has returned that gate's step is a failure by name, with no verdict. The gate's own
+process is waited for apart from its output, so it is reaped as soon as it returns: a process left in its group
+that holds its output, or that waits for the gate to be gone, is ended then, and what it would have written after
+the gate's last line is not read (a test with each kind of leftover). A gate's own tests and the lead's tests are
+not so held: they run in no process group of their own, their output is read to its end before their process is
+waited for, with no limit, so a process they leave that holds it holds the run. R5's lock is held
 by reading: no test fails with the lock taken out and the look at the stop kept (the window between the two is too
 short to be hit). A device under the tree is named by R1 in a test that fakes what `lstat` says; no test makes one
 (it needs root). Under git, a file `.gitignore` ignores is neither listed nor owned, as outside git (below): a

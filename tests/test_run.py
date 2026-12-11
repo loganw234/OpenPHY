@@ -2793,6 +2793,34 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
                 except OSError:
                     pass
 
+    WAITS_FOR_THE_GATE = ("import subprocess\n"
+                          "code = 'import os, sys, time\\nwhile os.path.exists(\"/proc/%%s\" %% sys.argv[1]):\\n    time.sleep(0.05)\\ntime.sleep(60)\\n'\n"
+                          "h = subprocess.Popen([sys.executable, '-I', '-B', '-c', code, str(os.getpid())])\n"
+                          "open(%r, 'w').write(str(h.pid))\n")
+
+    @unittest.skipUnless(hasattr(os, "killpg") and sys.version_info >= (3, 11) and os.path.isdir("/proc/self"),
+                         "process groups and /proc: Linux, Python 3.11 or later")
+    def test_a_process_in_the_gates_group_that_holds_its_output_and_waits_for_it_to_be_gone_does_not_hold_the_run(self):
+        """OC6, E.1 (the lead's measured case of 2026-12-10, from gate X's verifier): M's first control, which must
+        fail and prints NOT PASSED, leaves a process in its own process group that keeps the control's output open
+        and waits until the control's process is gone from /proc, then 60 s more. The control is reaped before its
+        output is read to the end, its group is ended, its verdict is read, and the run ends well inside 30 s."""
+        pid_file = os.path.join(self.c.base, "waiter.pid")
+        self.fake_controls(before={("M", 0): self.WAITS_FOR_THE_GATE % pid_file})
+        try:
+            t0 = time.time()
+            code, out = self.run_with_limit(30, "--no-tests", "--controls=M")
+            self.assertIsNotNone(code, "the run had not ended after 30 s: " + out)
+            self.assertIn("ok    gate M, control 'fail 0': not passed, as it must", out)
+            self.assertNotIn("still held its output open", out)
+            self.assertLess(time.time() - t0, 30)
+        finally:
+            if os.path.exists(pid_file):
+                try:
+                    os.kill(int(open(pid_file).read()), 9)      # the number the control recorded
+                except OSError:
+                    pass
+
     SEPARATORS = ("\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", " ", " ")
 
     def test_a_verdict_is_read_from_the_lines_a_reader_sees(self):
