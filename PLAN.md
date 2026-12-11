@@ -962,6 +962,12 @@ error. This section names the file's keys so that a reader can find each one. It
 file, not a copy of it.
 
 A test, `tests/test_plan_amendments.py`, holds this plan to the file and to the approved text in seven ways, and in no other:
+*[The lead's note, 2026-12-10: the test now holds the plan in fourteen ways. The seven listed below are those it
+had before the public repository was decided. Checks 8 to 10 were added on 2026-12-10 in the second round of the
+amendment on the public repository; checks 11 to 13 with the amendment on its history; check 14, added with
+this note, holds the count the newest such note gives to the number of checks the test holds. The list below
+stops at seven: the test file's own account at its head describes all fourteen and is the record of what each
+holds. (Section 12: A10, A11.)]*
 1. wherever the plan has the opening words of the owner's two later answers, his words go on exactly and whole,
    and end where his end: what follows them is a line's end, a closing quotation mark or a closing bracket;
 2. every key of `limits_of_this_budget` is named in this section;
@@ -1429,6 +1435,12 @@ the owner's user folder, and his computer's name.
 - The rewrite is made by a tool and checked by a second tool that shares no code with it; both, and the rules
   they read, are kept by the lead outside this repository for now and go past a verifier before they are used.
   Whether they join the repository is not decided.
+- What is sensitive, the owner's second message leaves to the lead ("if needed"). The lead counts as such the
+  owner's own computer's name and the paths into his user folder, and nothing that A10 said is kept: the names
+  of his tools and method repositories, the build machine's name and run times stay, as A10 says, and nothing
+  of A10's first decision is withdrawn. The build machine is the machine the runs are made on, which this plan
+  and the gates' files name (aibox). The owner's own computer is another machine, a Windows computer; its name
+  is in this repository's history only where the output of a run made on it was kept (four old test fixtures).
 - The rest of A10 stands: the main branch only; the licence, the notice, the three files of `research/`; the
   source location.
 
@@ -1438,8 +1450,9 @@ every commit leaves out what the decisions above name, that each rewritten commi
 and the tools that would show them are not in this repository. A search of this tree (every file outside
 `third_party/`, read by a script as bytes, on 2026-12-10) found no other sentence of this plan that says the
 public repository has one commit or a squashed or cleaned history, and no commit hash cited in this plan or the
-README. A10's first decision keeps "the build machine's name"; the name these decisions take out is that of the
-owner's computer. The test of this section holds the two messages above as it holds A10's three (its checks 11
+README. Which machine's name stays and which is taken out is the lead's decision above on what is sensitive: the
+build machine's name stays, as A10's first decision says, and the owner's own computer's name is taken out. The
+test of this section holds the two messages above as it holds A10's three (its checks 11
 and 12) and holds the lead's note at A10's sentence (its check 13); it holds nothing else of this amendment.
 
 **The budget's other limits.** The targets file states 33 limits of the budget under

@@ -59,6 +59,9 @@ What this holds, and nothing else:
    repository starts from one commit that holds the tree, made by the lead.", and that sentence is followed at
    once by a lead's note of the form "*[The lead's note, YYYY-MM-DD: ... (Section 12: An.)]*" with a real date,
    whose pointer names A11; A11 is a heading in section 12.
+14. Of the lead's notes anywhere in the plan whose words say the test "holds the plan in N ways" (N a number word
+   up to twenty, or digits), the newest (the latest date, then the latest place in the file) gives N equal to the
+   number of checks this test class holds (its methods whose names begin "test_"). There must be one such note.
 
 What it cannot see: it holds names, exact quotations and the approved lines, not whether any sentence is
 true. A key named in the wrong place, a figure copied wrongly, a figure changed in spec/targets.json while its
@@ -96,6 +99,10 @@ question, the decisions) to anything. Check 13 holds that A10's sentence is foll
 not what the note says, and holds the sentence only as written: a sentence reworded or taken out fails its first
 assertion. None of checks 11 to 13 holds that a rewritten history exists, that any commit of it leaves out what A11
 names, that a commit carries its "Original-commit:" line, or that what the README says of the history is true.
+Check 14 (PP3's mend, 2026-12-10) holds a count and nothing else: not the plan's list under the sentence the
+note follows, not what the note says of when each check was added, and not that this account describes every
+check. A note that gives the count in other words than "holds the plan in N ways" is not seen; a check added
+under a name that does not begin "test_", or two checks made one, is not counted.
 """
 import datetime
 import hashlib
@@ -683,6 +690,23 @@ class PlanAmendments(unittest.TestCase):
         self.assertTrue(note, "A10's sentence on one commit is not followed by a lead's note: %r" % after[:80])
         datetime.date.fromisoformat(note.group(1))
         self.assertIn("A11", re.findall(r"A\d+", note.group(3)), "the lead's note at A10's sentence does not point to A11")
+
+    def test_14_the_newest_lead_s_note_on_the_count_of_checks_gives_the_count_this_test_holds(self):
+        words = {w: i for i, w in enumerate(
+            "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+            "seventeen eighteen nineteen twenty".split())}
+        note = re.compile(r"\*\[The lead's\s+note,\s+(\d{4}-\d{2}-\d{2}):((?:(?!\]\*).)+?)\]\*", re.S)
+        counts = []
+        for m in note.finditer(self.plan):
+            said = re.search(r"holds\s+the\s+plan\s+in\s+(\w+)\s+ways", m.group(2))
+            if said:
+                n = said.group(1).lower()
+                counts.append((m.group(1), m.start(), words.get(n, int(n) if n.isdigit() else -1), said.group(1)))
+        self.assertTrue(counts, "no lead's note gives the number of ways the test holds the plan; the test reads nothing")
+        date, at, given, word = max(counts)
+        held = sorted(n for n in dir(type(self)) if n.startswith("test_") and callable(getattr(self, n)))
+        self.assertEqual(given, len(held), "PLAN.md:%d: the newest lead's note on the count says %r ways; this test holds "
+                                           "%d checks: %s" % (self.plan.count("\n", 0, at) + 1, word, len(held), held))
 
     def test_9_the_notice_s_lines_in_the_readme_are_the_notice_s_own(self):
         notice = read("docs", "licence", "NOTICE")
