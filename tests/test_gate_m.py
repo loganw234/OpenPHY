@@ -2907,7 +2907,7 @@ class SeventhRound(unittest.TestCase):
                       "read at every bit time of every run of 3b",
                       "this line measures everything it speaks of",
                       "A phase that stands off the code grid by the same fraction at every bit time, in the report to F4.",
-                      "The rest of `spec/targets.json`, key by key.",
+                      "That a figure of `spec/targets.json` is the right one.",       # (GM9: every figure 3b reads there is now read)
                       "That the same seed gives the same result. The gate requires it of a model and does not check it.",
                       "A whole number is at most 2^53"):
             self.assertIn(words, text)
@@ -4046,7 +4046,7 @@ class NinthRound(unittest.TestCase):
         _, bw = self.check.peak_and_bandwidth_db(freqs, np.array([0.0, over, -10.0, -10.0] + rest))
         self.assertTrue(10 ** lf[1] <= bw < 10 ** lf[2], bw)
         _, bw = self.check.peak_and_bandwidth_db(freqs, np.array([0.0, under, -10.0, -10.0] + rest))
-        self.assertTrue(10 ** lf[0] < bw < 10 ** lf[1], bw)
+        self.assertTrue(10 ** lf[0] < bw <= 10 ** lf[1], bw)       # (the crossing at the first pair: t rounds to 1)
 
     def test_the_readme_states_the_ninth_rounds_rules_and_limits(self):
         with io.open(os.path.join(GATE, "README.md"), encoding="utf-8") as f:
