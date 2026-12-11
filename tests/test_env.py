@@ -18,6 +18,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -236,11 +237,33 @@ time.sleep(60)
 '''
 
 
+def entry_path():
+    """The list the_entry pins: env/kits.json's, when python3 is found on it on this machine (in the image it is);
+    otherwise the directory of the Python running the tests, /usr/bin and /bin. The script is in_image_script's
+    either way; only the list differs."""
+    with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+        pinned = json.load(f)["image"]["path"]
+    if shutil.which("python3", path=":".join(pinned)):
+        return pinned
+    return [os.path.dirname(os.path.realpath(sys.executable)), "/usr/bin", "/bin"]
+
+
+def entry_pythonpath():
+    """The PYTHONPATH the_entry pins: env/kits.json's, when each of its entries is a directory on this machine (in
+    the image they are); otherwise the directory of the standard library of the Python running the tests."""
+    with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+        pinned = json.load(f)["image"]["pythonpath"]
+    if all(os.path.isdir(d) for d in pinned):
+        return pinned
+    return [os.path.dirname(os.__file__)]
+
+
 def the_entry(run, command):
-    """The container's start as env/run gives it to Docker, run here: the shell, the entry, the tie, the command (a
-    stand-in for `docker run ... --entrypoint /bin/bash <image> -lc ENTRY env-run TIED COMMAND`; without -l, so
-    that the image's login files, which may print, do not run in a test)."""
-    return ["/bin/bash", "-c", run.ENTRY, "env-run", run.TIED] + command
+    """The container's start as env/run gives it to Docker, run here: the shell, the pinned PATH and PYTHONPATH, the
+    entry, the tie, the command (a stand-in for `docker run ... --entrypoint /bin/bash <image> -lc 'PATH=...; export
+    PATH; PYTHONPATH=...; ...; ENTRY' env-run TIED COMMAND`; without -l, so that the image's login files, which may
+    print, do not run in a test)."""
+    return ["/bin/bash", "-c", run.in_image_script(entry_path(), entry_pythonpath()), "env-run", run.TIED] + command
 
 
 class Copying(unittest.TestCase):
@@ -449,8 +472,13 @@ class OneCall(unittest.TestCase):
         self.assertIn("-i", args)                                               # the container has an input to watch
         self.assertEqual(args[args.index("--label") + 1], run.LABEL)
         self.assertEqual(args[args.index("--network") + 1], "none")
-        at = args.index("-lc")                                                  # and is started with the watcher:
-        self.assertEqual(args[at:at + 4], ["-lc", run.ENTRY, "env-run", run.TIED])
+        with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+            image = json.load(f)["image"]
+        at = args.index("-lc")                     # and is started with the pinned PATH and Python, the entry, the watcher
+        self.assertEqual(args[at:], ["-lc", "PATH=%s; export PATH; PYTHONPATH=%s; export PYTHONPATH; PYTHONNOUSERSITE=1; "
+                                     "export PYTHONNOUSERSITE; PYTHONDONTWRITEBYTECODE=1; export PYTHONDONTWRITEBYTECODE; "
+                                     "unset PYTHONPYCACHEPREFIX; %s" % (":".join(image["path"]), ":".join(image["pythonpath"]), run.ENTRY),
+                                     "env-run", run.TIED, sys.executable, "-I", "-B", "-c", prog])  # and the command: all of it
         self.assertEqual(args[args.index("--entrypoint") + 1], "/bin/bash")
 
     def test_when_the_caller_is_killed_the_other_side_stops_the_command_and_leaves_nothing(self):
@@ -612,10 +640,10 @@ class Tied(unittest.TestCase):
     # ---- OC6: the entry passes the command's output on as it is, and nothing above the command holds it open
 
     @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
-    def held(self, argv, seconds=60):
+    def held(self, argv, seconds=60, env=None):
         """Run argv with an input that stays open (as the container's does while its caller is there) until its
         output has ended; returns (exit code, output). Output not ended in time: (None, None)."""
-        p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+        p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, env=env)
         try:
             out = self.to_the_end(p.stdout, seconds)
             code = p.wait(seconds) if out is not None else None
@@ -634,10 +662,60 @@ class Tied(unittest.TestCase):
                          (4, b"first\nsecond\na\x00b\r\nc\xff"))
 
     @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
+    def test_the_entrys_python3_the_command_and_what_it_starts_are_found_on_the_pinned_list_only(self):
+        """SP1c. A directory first on the PATH the shell is given (as the login shell's own first entry is in the
+        image), holding a python3 and a program of the command's name that each leave a mark: neither is run, the
+        command sees the pinned list and nothing else, and a name only that directory has is not found."""
+        d = tempfile.mkdtemp(prefix="openphy-pin-")
+        self.addCleanup(shutil.rmtree, d, True)
+        for name in ("python3", "pinprobe-sp1c"):
+            write(os.path.join(d, name), ("#!/bin/sh\n: > %s/ran-%s\nexec %s \"$@\"\n" % (d, name, sys.executable)).encode("utf-8"))
+            os.chmod(os.path.join(d, name), 0o755)
+        env = dict(os.environ, PATH=d + os.pathsep + os.environ.get("PATH", ""))
+        prog = "import os, shutil; print(os.environ['PATH']); print(shutil.which('pinprobe-sp1c'))"
+        code, out = self.held(the_entry(self.run, [sys.executable, "-I", "-B", "-c", prog]), env=env)
+        self.assertEqual((code, out), (0, (":".join(entry_path()) + "\nNone\n").encode("utf-8")))
+        code, out = self.held(the_entry(self.run, ["pinprobe-sp1c", "-c", "print('ran')"]), env=env)
+        self.assertEqual(code, 127)
+        self.assertEqual(sorted(os.listdir(d)), ["pinprobe-sp1c", "python3"])     # no mark: neither was run
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
+    def test_a_python_the_command_starts_finds_no_module_site_file_or_compiled_file_put_in_the_images_places(self):
+        """SP1d. The shell is given the image's three doors, each holding something of a parcel's: a PYTHONPATH
+        entry with a module, a user site directory (PYTHONUSERBASE) with a .pth that leaves a mark, a compiled-file
+        prefix (PYTHONPYCACHEPREFIX). A python3 the command starts by name, without -I, imports none of it, runs no
+        .pth, has no prefix and writes no compiled file, and sees the pinned PYTHONPATH. The same Python started
+        with that environment but not through the entry finds all three (the case can see the hole)."""
+        d = tempfile.mkdtemp(prefix="openphy-pypin-")
+        self.addCleanup(shutil.rmtree, d, True)
+        pp, ub, prefix = (os.path.join(d, n) for n in ("pp", "ub", "prefix"))
+        site_dir = os.path.join(ub, "lib", "python%d.%d" % sys.version_info[:2], "site-packages")
+        for x in (pp, site_dir, prefix):
+            os.makedirs(x)
+        write(os.path.join(pp, "zz_planted_sp1d.py"), b"")
+        write(os.path.join(site_dir, "zz.pth"), ("import os; open(%r, 'w').close()\n" % os.path.join(d, "pth-ran")).encode("utf-8"))
+        env = dict(os.environ, PYTHONPATH=pp, PYTHONUSERBASE=ub, PYTHONPYCACHEPREFIX=prefix)
+        for k in ("PYTHONNOUSERSITE", "PYTHONDONTWRITEBYTECODE"):
+            env.pop(k, None)
+        prog = ("import os, site, sys\ntry:\n    import zz_planted_sp1d\n    print('imported')\nexcept ImportError:\n    print('not found')\n"
+                "print(site.ENABLE_USER_SITE, sys.pycache_prefix, sys.flags.dont_write_bytecode, os.environ['PYTHONPATH'])")
+        code, out = self.held(the_entry(self.run, ["python3", "-c", prog]), env=env)
+        self.assertEqual((code, out), (0, ("not found\nFalse None 1 %s\n" % ":".join(entry_pythonpath())).encode("utf-8")))
+        self.assertFalse(os.path.exists(os.path.join(d, "pth-ran")))
+        code, out = self.held([sys.executable, "-c", prog], env=env)
+        self.assertEqual((code, out), (0, ("imported\nTrue %s 0 %s\n" % (prefix, pp)).encode("utf-8")))
+        self.assertTrue(os.path.exists(os.path.join(d, "pth-ran")))
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
     def test_a_command_that_is_not_there_gives_127_and_says_so(self):
         code, out = self.held(the_entry(self.run, ["no-such-command-oc6"]))
         self.assertEqual(code, 127)
         self.assertIn(b"no-such-command-oc6", out)
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
+    def test_no_command_at_all_gives_127_and_says_so(self):
+        """SP1d B.9: an empty command is refused by name before any start (Popen([]) would raise IndexError)."""
+        self.assertEqual(self.held(the_entry(self.run, [])), (127, b"env-run: no command was given; nothing was run\n"))
 
     def walked(self, mode):
         """The entry, run as a container's start (its own session), with the closed command under it and the
@@ -708,6 +786,23 @@ class Tied(unittest.TestCase):
         sys.stderr.write("\n[signals: (signal, to whom, the run's exit code)] %r\n" % seen)
 
     @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
+    def test_a_command_ended_by_a_signal_gives_128_and_the_signals_number(self):
+        """SP1d (WOC6's finding 6): the exit code itself, for a command ended by SIGKILL (137) and by SIGTERM (143),
+        each sent by the command to itself, and by a process below it (the KILLER above) to the command."""
+        d = tempfile.mkdtemp(prefix="openphy-sig-")
+        self.addCleanup(shutil.rmtree, d, True)
+        write(os.path.join(d, "killer.py"), self.KILLER.encode("utf-8"))
+        below = "import subprocess, sys, time; subprocess.run([sys.executable, '-I', '-B'] + sys.argv[1:]); time.sleep(5); sys.exit(5)"
+        seen = []
+        for sig, want in (("SIGKILL", 137), ("SIGTERM", 143)):
+            code, out = self.held(the_entry(self.run, [sys.executable, "-I", "-B", "-c", "import os, signal; os.kill(os.getpid(), signal.%s)" % sig]))
+            seen.append((sig, "itself", code))
+            code2, out2 = self.held(the_entry(self.run, [sys.executable, "-I", "-B", "-c", below, os.path.join(d, "killer.py"), sig, "command"]))
+            seen.append((sig, "below", code2))
+            self.assertEqual((code, code2), (want, want), (sig, out, out2))
+        sys.stderr.write("\n[signals: (signal, from, the run's exit code)] %r\n" % seen)
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
     def test_a_process_below_the_command_cannot_hold_the_containers_input_open(self):
         """Decision A and B: the walker opens for writing every descriptor it can and keeps them, and stays. When
         the container's input then ends (the caller has gone), the command is still stopped, as the tie says: a
@@ -737,6 +832,372 @@ class Tied(unittest.TestCase):
                 except OSError:
                     pass
             p.stdout.close()
+
+
+class PinnedPath(unittest.TestCase):
+    """env/run's PATH and PYTHONPATH in the image: pinned_list's conditions (a list; not empty; each entry a string,
+    absolute, of PATH_SAFE's characters, without '..') each with a case on both sides, for each of the two lists
+    in_image_script takes; the script in full; and docker()'s refusal when env/kits.json pins either badly."""
+
+    GOOD = ["/usr/bin"]
+
+    def setUp(self):
+        self.run = load_run()
+
+    def script(self, path, pythonpath):
+        """in_image_script(path, pythonpath); anything it raises is a failure of the test, not an error."""
+        try:
+            return self.run.in_image_script(path, pythonpath)
+        except Exception as exc:
+            self.fail("in_image_script(%r, %r) raised %r" % (path, pythonpath, exc))
+
+    def test_the_pinned_list_is_set_before_the_entry(self):
+        self.assertEqual(self.script(["/usr/bin", "/foss/tools/bin", "/a/b_c.d+e-f"], ["/usr/lib/python3.12", "/p/q"]),
+                         "PATH=/usr/bin:/foss/tools/bin:/a/b_c.d+e-f; export PATH; PYTHONPATH=/usr/lib/python3.12:/p/q; export PYTHONPATH; "
+                         "PYTHONNOUSERSITE=1; export PYTHONNOUSERSITE; PYTHONDONTWRITEBYTECODE=1; export PYTHONDONTWRITEBYTECODE; "
+                         "unset PYTHONPYCACHEPREFIX; " + self.run.ENTRY)
+
+    def test_what_is_not_a_list_of_absolute_plain_directories_is_refused(self):
+        for bad in (None, "/usr/bin", "/", ("/usr/bin",), [],["usr/bin"], [""], ["/usr/bin", "bin"], ["/a:/b"], ["/a b"], ["/a;b"], ["/a'b"],
+                    ['/a"b'], ["/a$b"], ["/a/../b"], ["/.."], [None]):
+            self.assertIsNone(self.script(bad, self.GOOD), ("path", bad))
+            self.assertIsNone(self.script(self.GOOD, bad), ("pythonpath", bad))
+        for good in (["/a..b"], ["/a/.b"], ["/"]):
+            self.assertIsNotNone(self.script(good, self.GOOD), ("path", good))
+            self.assertIsNotNone(self.script(self.GOOD, good), ("pythonpath", good))
+
+    def test_docker_refuses_when_env_kits_json_pins_no_pythonpath_and_starts_nothing(self):
+        d = tempfile.mkdtemp(prefix="openphy-pinned-")
+        self.addCleanup(shutil.rmtree, d, True)
+        with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+            kits = json.load(f)
+        mark = os.path.join(d, "docker-was-called")
+        self.run.DOCKER = [sys.executable, "-I", "-B", "-c", "import sys; open(sys.argv[1], 'w').close()", mark]
+        self.run.ROOT = d
+        before = os.environ.pop("OPENPHY_NO_DOCKER", None)
+        try:
+            for value in (None, [], ["lib"], "/usr/lib/python3.12"):
+                image = dict(kits["image"])
+                if value is None:
+                    del image["pythonpath"]
+                else:
+                    image["pythonpath"] = value
+                write(os.path.join(d, "env", "kits.json"), json.dumps(dict(kits, image=image)).encode("utf-8"))
+                out, keep = io.StringIO(), sys.stdout
+                sys.stdout = out
+                try:
+                    code = self.run.docker(["true"])
+                except Exception as exc:          # a failure of the test, not an error
+                    code = "raised %r" % exc
+                finally:
+                    sys.stdout = keep
+                self.assertEqual(code, 3, value)
+                self.assertEqual(out.getvalue(), "env/run: env/kits.json pins no PYTHONPATH for the image that can be used (\"pythonpath\": "
+                                                 "a list of absolute directories); nothing was run.\n")
+                self.assertFalse(os.path.exists(mark))
+        finally:
+            if before is not None:
+                os.environ["OPENPHY_NO_DOCKER"] = before
+
+    def test_docker_refuses_when_env_kits_json_pins_no_path_and_starts_nothing(self):
+        d = tempfile.mkdtemp(prefix="openphy-pinned-")
+        self.addCleanup(shutil.rmtree, d, True)
+        with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+            kits = json.load(f)
+        mark = os.path.join(d, "docker-was-called")
+        self.run.DOCKER = [sys.executable, "-I", "-B", "-c", "import sys; open(sys.argv[1], 'w').close()", mark]
+        self.run.ROOT = d
+        before = os.environ.pop("OPENPHY_NO_DOCKER", None)
+        try:
+            for value in (None, [], ["bin"]):
+                image = dict(kits["image"])
+                if value is None:
+                    del image["path"]
+                else:
+                    image["path"] = value
+                write(os.path.join(d, "env", "kits.json"), json.dumps(dict(kits, image=image)).encode("utf-8"))
+                out, keep = io.StringIO(), sys.stdout
+                sys.stdout = out
+                try:
+                    code = self.run.docker(["true"])
+                except Exception as exc:          # a failure of the test, not an error
+                    code = "raised %r" % exc
+                finally:
+                    sys.stdout = keep
+                self.assertEqual(code, 3, value)
+                self.assertEqual(out.getvalue(), "env/run: env/kits.json pins no PATH for the image that can be used (\"path\": a list "
+                                                 "of absolute directories); nothing was run.\n")
+                self.assertFalse(os.path.exists(mark))
+        finally:
+            if before is not None:
+                os.environ["OPENPHY_NO_DOCKER"] = before
+
+    @unittest.skipUnless(os.environ.get("OPENPHY_IN_IMAGE") == "1", "in the image only (env/run sets OPENPHY_IN_IMAGE=1)")
+    def test_in_the_image_the_path_is_the_pinned_one_and_every_entry_passes_the_check(self):
+        with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+            pinned = json.load(f)["image"]["path"]
+        self.assertEqual(os.environ["PATH"], ":".join(pinned))
+        self.assertEqual(load_inside().path_faults(os.environ["PATH"]), [])
+
+    @unittest.skipUnless(os.environ.get("OPENPHY_IN_IMAGE") == "1", "in the image only (env/run sets OPENPHY_IN_IMAGE=1)")
+    def test_in_the_image_python_is_the_pinned_one_and_passes_the_check(self):
+        with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+            pinned = json.load(f)["image"]["pythonpath"]
+        self.assertEqual([os.environ.get(k) for k in ("PYTHONPATH", "PYTHONNOUSERSITE", "PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX")],
+                         [":".join(pinned), "1", "1", None])
+        inside = load_inside()
+        self.assertEqual(inside.python_faults(os.environ, shutil.which("python3"), ROOT), [])
+        self.assertEqual(inside.loader_faults(os.environ), [])
+
+
+def load_inside():
+    loader = importlib.machinery.SourceFileLoader("env_inside_under_test", os.path.join(ROOT, "env", "inside.py"))
+    spec = importlib.util.spec_from_loader("env_inside_under_test", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+@unittest.skipUnless(os.name == "posix", "needs links and execute bits (the image)")
+class InsideCheck(unittest.TestCase):
+    """env/inside.py's check of the PATH and of each tool's file. Its conditions, in order: path_faults (PATH empty;
+    an entry empty or relative; not there; not a directory; writable, itself or by a directory above it as written
+    or as resolved); find_tool (the first runnable file of the name; it, or a directory above it, writable); main
+    (a fault in the PATH ends the check before any tool is looked at). Which paths are writable is a set the test
+    gives (can_write replaced); the real can_write is tested in the class after."""
+
+    def setUp(self):
+        self.inside = load_inside()
+        self.base = os.path.realpath(tempfile.mkdtemp(prefix="openphy-inside-"))
+        self.addCleanup(shutil.rmtree, self.base, True)
+        for d in ("ro", "rw", "rwe/sub", "ro2"):
+            os.makedirs(self.p(d))
+        for f in ("ro/tool", "rw/tool"):
+            write(self.p(f), b"#!/bin/sh\nexit 0\n")
+            os.chmod(self.p(f), 0o755)
+        write(self.p("ro2/tool"), b"not runnable\n")
+        os.chmod(self.p("ro2/tool"), 0o644)
+        write(self.p("file"), b"x\n")
+        os.symlink(self.p("rwe"), self.p("linke"))
+        self.writable = {self.p("rw"), self.p("rwe")}
+        self.inside.can_write = lambda path: path in self.writable
+
+    def p(self, rel):
+        return os.path.join(self.base, *rel.split("/"))
+
+    def path(self, *rels):
+        return ":".join(r[1:] if r.startswith("@") else self.p(r) for r in rels)
+
+    def test_an_entry_that_exists_and_cannot_be_written_has_no_fault(self):
+        self.assertEqual(self.inside.path_faults(self.path("ro", "ro2")), [])
+
+    def test_each_kind_of_entry_that_could_hold_a_program_of_a_parcels_is_named(self):
+        self.assertEqual(self.inside.path_faults(""), ["the PATH is empty"])
+        cases = [("@", "PATH entry '' is not an absolute directory (an empty or relative entry is the working directory)"),
+                 ("@bin", "PATH entry 'bin' is not an absolute directory (an empty or relative entry is the working directory)"),
+                 ("absent", "PATH entry %s does not exist" % self.p("absent")),
+                 ("file", "PATH entry %s is not a directory" % self.p("file")),
+                 ("rw", "PATH entry %s can be written by this user (the entry itself)" % self.p("rw")),
+                 ("rwe/sub", "PATH entry %s can be written by this user (%s)" % (self.p("rwe/sub"), self.p("rwe"))),
+                 ("linke", "PATH entry %s can be written by this user (%s)" % (self.p("linke"), self.p("rwe")))]
+        for rel, want in cases:
+            self.assertEqual(self.inside.path_faults(self.path("ro", rel)), [want], rel)
+
+    def test_a_tool_is_found_in_the_first_entry_that_has_it_runnable_and_is_refused_if_writable(self):
+        self.assertEqual(self.inside.find_tool("tool", self.path("ro2", "ro", "rw")), (self.p("ro/tool"), None))
+        self.assertEqual(self.inside.find_tool("tool", self.path("rw", "ro")),
+                         (None, "is refused: %s can be written by this user (%s)" % (self.p("rw/tool"), self.p("rw"))))
+        self.writable.add(self.p("ro/tool"))
+        self.assertEqual(self.inside.find_tool("tool", self.path("ro")),
+                         (None, "is refused: %s can be written by this user (the file itself)" % self.p("ro/tool")))
+        self.assertEqual(self.inside.find_tool("nothing", self.path("ro")), (None, "is not on the path"))
+
+    def test_a_tool_is_started_by_the_absolute_path_found(self):
+        seen = []
+
+        def fake(argv, **kw):
+            seen.append(argv)
+            return subprocess.CompletedProcess(argv, 0, stdout=b"ngspice-47 : made up\n")
+        os_path = os.environ.get("PATH")
+        os.environ["PATH"] = self.path("ro2", "ro")
+        self.inside.VERSION_COMMANDS = dict(self.inside.VERSION_COMMANDS, ngspice=["tool", "--version"])
+        try:
+            with mock.patch.object(self.inside.subprocess, "run", side_effect=fake):
+                path, text = self.inside.tool_lines("ngspice")
+        finally:
+            os.environ["PATH"] = os_path
+        self.assertEqual(seen, [[self.p("ro/tool"), "--version"]])
+        self.assertEqual(path, self.p("ro/tool"))
+        self.assertTrue(text.startswith("ngspice-47 : made up"), text)
+
+    def test_a_tool_found_in_a_later_entry_while_an_earlier_one_could_be_made_fails_the_check_before_any_tool(self):
+        """The earlier entry does not exist and its directory is writable: main refuses by the PATH and looks at no tool."""
+        looked = []
+        self.inside.tool_lines = lambda tool: looked.append(tool) or ("/x", "y")
+        out, keep = io.StringIO(), sys.stdout
+        os_path = os.environ.get("PATH")
+        os.environ["PATH"] = self.path("rwe/new", "ro")
+        sys.stdout = out
+        try:
+            code = self.inside.main(["check"])
+        finally:
+            sys.stdout = keep
+            os.environ["PATH"] = os_path
+        lines = out.getvalue().splitlines()
+        self.assertEqual(code, 1)
+        self.assertEqual(looked, [])
+        self.assertIn("FAIL   path   PATH entry %s does not exist" % self.p("rwe/new"), lines)
+        self.assertTrue(lines[-1].startswith("ENVIRONMENT: NOT AS PINNED ("), lines[-1])
+
+    def test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check(self):
+        """SP1d. main: python_faults (given python3 as find_tool finds it on the PATH, and the working directory) and
+        loader_faults each give one FAIL line a fault, counted; with none, one line each and the check passes."""
+        kits = os.path.join(self.base, "kits.json")
+        write(kits, json.dumps({"image": {"name": "n", "tag": "t", "digest": "d", "pdk_root": self.base, "tools": []},
+                                "kits": []}).encode("utf-8"))
+        self.inside.KITS = kits
+        found, given = [], []
+        self.inside.find_tool = lambda name, value: found.append(name) or ("/the/python3", None)
+        env = {"PATH": self.path("ro"), "IIC_OSIC_TOOLS_VERSION": "t", "PYTHONPATH": "/a:/b", "LD_LIBRARY_PATH": "/l::/m"}
+        for py, ld, code, want in (
+                (["one", "two"], ["three"], 1, ["FAIL   python one", "FAIL   python two", "FAIL   loader three", "ENVIRONMENT: NOT AS PINNED (3)"]),
+                ([], [], 0, ["python 2 entries on PYTHONPATH; no user site, no compiled-file prefix; no entry of its search path after the first "
+                             "can be written or created by this user",
+                             "loader no LD_PRELOAD, no LD_AUDIT; 2 entries on LD_LIBRARY_PATH, none this user can write or create",
+                             "ENVIRONMENT: as pinned"])):
+            self.inside.python_faults = lambda environ, python, cwd, py=py: given.append((environ.get("PYTHONPATH"), python, cwd)) or py
+            self.inside.loader_faults = lambda environ, ld=ld: ld
+            out, keep = io.StringIO(), sys.stdout
+            sys.stdout = out
+            try:
+                with mock.patch.dict(os.environ, env, clear=True):
+                    got = self.inside.main(["check"])
+            finally:
+                sys.stdout = keep
+            self.assertEqual((got, out.getvalue().splitlines()[3:]), (code, want))
+        self.assertEqual(found, ["python3", "python3"])
+        self.assertEqual(given, [("/a:/b", "/the/python3", os.getcwd())] * 2)
+
+
+@unittest.skipUnless(os.name == "posix" and hasattr(os, "geteuid") and os.geteuid() != 0, "needs POSIX and a user who is not root (the image)")
+class InsidePython(unittest.TestCase):
+    """SP1d: env/inside.py's python_faults and loader_faults on the real file system, with this Python. python_faults'
+    conditions, member by member: PYTHONPATH not set; an entry of it as path_faults names it; PYTHONNOUSERSITE not 1;
+    PYTHONDONTWRITEBYTECODE not 1; PYTHONPYCACHEPREFIX set; the Python could not say its path; its user site on; its
+    compiled-file prefix; its writing compiled files; an absolute search path entry this user can write or create;
+    a relative one that names something in the working directory. loader_faults': LD_PRELOAD set; LD_AUDIT set; an
+    LD_LIBRARY_PATH entry empty, relative, or writable or creatable."""
+
+    def setUp(self):
+        self.inside = load_inside()
+        self.d = os.path.realpath(tempfile.mkdtemp(prefix="openphy-python-"))
+        self.addCleanup(shutil.rmtree, self.d, True)
+        self.cwd = os.path.join(self.d, "cwd")
+        os.makedirs(self.cwd)
+        self.good = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONPATH": ":".join(entry_pythonpath()),
+                     "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+        self.py = sys.executable
+
+    def faults(self, **change):
+        env = dict(self.good)
+        for k, v in change.items():
+            if v is None:
+                env.pop(k, None)
+            else:
+                env[k] = v
+        try:
+            return self.inside.python_faults(env, self.py, self.cwd)
+        except Exception as exc:                      # a failure of the test, not an error
+            self.fail("python_faults raised %r" % exc)
+
+    def test_the_pinned_python_has_no_fault(self):
+        self.assertEqual(self.faults(), [])
+
+    def test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named(self):
+        rw = os.path.join(self.d, "rw")
+        os.makedirs(rw)
+        py = self.py
+        cases = [
+            (dict(PYTHONPATH=None), ["PYTHONPATH is not set (env/run sets the list env/kits.json pins)"]),
+            (dict(PYTHONPATH=self.good["PYTHONPATH"] + ":" + rw),
+             ["PYTHONPATH entry %s can be written by this user (the entry itself)" % rw,
+              "%s search path entry %s can be written or created by this user (%s)" % (py, rw, rw)]),
+            (dict(PYTHONPATH=self.good["PYTHONPATH"] + ":" + os.path.join(rw, "new")),
+             ["PYTHONPATH entry %s does not exist" % os.path.join(rw, "new"),
+              "%s search path entry %s can be written or created by this user (%s)" % (py, os.path.join(rw, "new"), rw)]),
+            (dict(PYTHONNOUSERSITE=None), ["PYTHONNOUSERSITE is not 1, so the user's site directory is on the path",
+                                           "%s has the user's site directory on (site.ENABLE_USER_SITE)" % py]),
+            (dict(PYTHONDONTWRITEBYTECODE=None), ["PYTHONDONTWRITEBYTECODE is not 1",
+                                                  "%s writes compiled files (sys.flags.dont_write_bytecode is off)" % py]),
+            (dict(PYTHONPYCACHEPREFIX=rw), ["PYTHONPYCACHEPREFIX is set (%s): compiled files would be read from there" % rw,
+                                            "%s reads compiled files from %s (sys.pycache_prefix)" % (py, rw)]),
+        ]
+        for change, want in cases:
+            self.assertEqual(self.faults(**change), want, change)
+
+    def test_a_python_that_cannot_say_its_path_is_a_fault(self):
+        self.py = os.path.join(self.d, "absent-python3")
+        got = self.faults()
+        self.assertEqual(len(got), 1, got)
+        self.assertTrue(got[0].startswith("%s could not say its search path (" % self.py), got)
+
+    def test_a_relative_search_path_entry_is_a_fault_only_when_it_names_something_in_the_working_directory(self):
+        """The image's own site directory has a .pth that puts a relative name (a path hook's) on every Python's
+        search path, -I or not; a test cannot add one of its own there (a .pth runs only in a site directory, which
+        is root's). So the case is the image's name: absent from the working directory, no fault; a directory of
+        that name made there, the fault. Where this Python has no relative entry, the test is skipped and says so."""
+        out = subprocess.run([self.py, "-c", "import json, sys; print(json.dumps([p for p in sys.path[1:] if p and not p.startswith('/')]))"],
+                             env=dict(self.good), cwd=self.cwd, stdout=subprocess.PIPE, timeout=120).stdout.decode()
+        rel = json.loads(out)
+        if not rel:
+            self.skipTest("no relative entry on this Python's search path (the image has one, from a .pth of its own)")
+        self.assertEqual(self.faults(), [])
+        os.makedirs(os.path.join(self.cwd, rel[0]))
+        self.assertEqual(self.faults(), ["%s search path entry %r is not absolute and names %s, which would be searched"
+                                         % (self.py, rel[0], os.path.join(self.cwd, rel[0]))])
+
+    def test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library(self):
+        rw = os.path.join(self.d, "rw")
+        os.makedirs(rw)
+        self.assertEqual(self.inside.loader_faults({"LD_LIBRARY_PATH": "/usr/lib:/lib"}), [])
+        self.assertEqual(self.inside.loader_faults({}), [])
+        self.assertEqual(self.inside.loader_faults({"LD_PRELOAD": "", "LD_AUDIT": ""}), [])
+        cases = [({"LD_PRELOAD": "/x.so"}, ["LD_PRELOAD is set (/x.so)"]),
+                 ({"LD_PRELOAD": " "}, ["LD_PRELOAD is set ( )"]),
+                 ({"LD_AUDIT": "/x.so"}, ["LD_AUDIT is set (/x.so)"]),
+                 ({"LD_LIBRARY_PATH": "/usr/lib:"}, ["LD_LIBRARY_PATH entry '' is not absolute (an empty or relative entry is the working directory)"]),
+                 ({"LD_LIBRARY_PATH": "lib:/usr/lib"}, ["LD_LIBRARY_PATH entry 'lib' is not absolute (an empty or relative entry is the working directory)"]),
+                 ({"LD_LIBRARY_PATH": "/usr/lib:" + rw}, ["LD_LIBRARY_PATH entry %s can be written or created by this user (%s)" % (rw, rw)]),
+                 ({"LD_LIBRARY_PATH": os.path.join(rw, "new")}, ["LD_LIBRARY_PATH entry %s can be written or created by this user (%s)"
+                                                                 % (os.path.join(rw, "new"), rw)])]
+        for env, want in cases:
+            self.assertEqual(self.inside.loader_faults(env), want, env)
+
+
+@unittest.skipUnless(os.name == "posix" and hasattr(os, "geteuid") and os.geteuid() != 0, "needs POSIX and a user who is not root (the image)")
+class InsideCanWrite(unittest.TestCase):
+    """env/inside.py's can_write and writer_of on the real file system."""
+
+    def setUp(self):
+        self.inside = load_inside()
+        self.d = os.path.realpath(tempfile.mkdtemp(prefix="openphy-inside-"))
+        self.addCleanup(shutil.rmtree, self.d, True)
+
+    def test_a_system_directory_cannot_be_written_and_has_no_writer_above(self):
+        self.assertFalse(self.inside.can_write("/usr/bin"))
+        self.assertIsNone(self.inside.writer_of("/usr/bin"))
+
+    def test_a_directory_of_the_users_own_at_mode_555_can_be_written_by_its_owner(self):
+        os.chmod(self.d, 0o555)
+        self.addCleanup(os.chmod, self.d, 0o755)
+        self.assertTrue(self.inside.can_write(self.d))
+
+    def test_a_directory_of_another_users_that_the_access_check_allows_can_be_written(self):
+        self.assertNotEqual(os.stat("/tmp").st_uid, os.geteuid())
+        self.assertTrue(self.inside.can_write("/tmp"))
+
+    def test_a_path_not_there_under_a_writable_directory_can_be_made(self):
+        self.assertEqual(self.inside.writer_of(os.path.join(self.d, "a", "b")), self.d)
 
 
 if __name__ == "__main__":

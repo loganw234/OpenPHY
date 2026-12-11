@@ -235,9 +235,10 @@ top `.gitignore`'s rules leave out is not listed.
 A caller who sets `OPENPHY_IN_IMAGE=1` makes the machine it runs on count as the image: the
 environment check and the gates that need the image are then run there directly. Inside the image `env/run`
 starts the command under a login shell (`bash -lc`), so the image's own login files run before it, in the
-container's first process before it closes itself; they are the pinned image's. That shell then becomes (the same
-process) the Python that watches the container's input, and that process closes itself to other processes before
-the command is started.
+container's first process before it closes itself; they are the pinned image's. That shell then sets `PATH` and
+`PYTHONPATH` to the lists `env/kits.json` pins (below), turns off Python's user site directory and its compiled-file
+prefix, and becomes (the same process) the Python, found on that list, that watches the
+container's input, and that process closes itself to other processes before the command is started.
 
 What the listing leaves out. The walk reads three shapes of rule in the top `.gitignore`, and any other (a `!`, a
 path with a `/` inside it, a plain name, a pattern with `*`, `?` or `[` elsewhere, `.` or `..`) is a FAIL by name
@@ -301,6 +302,137 @@ clearing and of R5 under `--jobs` do show it.
 It needs Python 3 (3.12 is what it has been run on) with numpy. It lists the tree by walking it with the top
 `.gitignore`'s rules, in a git checkout or not, and never runs `git`. Gates that need a simulator run
 inside the pinned tool image, through `env/run`.
+
+## The programs a command finds by name
+
+The rule: no gate and no command of the project runs code from a place a parcel's process can write. In the
+pinned image a gate runs as uid 1000, whose home `/headless` (and `/headless/.local`) is mode 777, and the image's
+login shell puts `/headless/.local/bin`, which does not exist, first on `PATH`. A parcel's process could make it and
+put a program there named as a tool, and everything the gate started by name after that process would run it (the
+simulator, which `sim/spice.py` started as `ngspice`, among them). Python has the same door: the image's
+`PYTHONPATH` puts `/headless/.local/lib/python3.12/site-packages` (which does not exist and can be made) first, the
+same directory is the user's site directory (a `.pth` file there runs at every start of Python), and its
+`PYTHONPYCACHEPREFIX` is `/tmp/pycache`, where anyone can put a compiled file that Python loads in place of a
+module's source; every Python started without `-I` (or `-E`) would load what a parcel's process put there. Two
+mends, each standing alone:
+
+- **`env/run`** sets, after the login shell's own and before that shell becomes the container's Python, the `PATH`
+  that `env/kits.json` pins beside the image's digest
+  (`image.path`: the image's own `PATH` less `/headless/.local/bin`; 11 entries, each a directory root owns, mode
+  755, or a link root owns in `/` to one). It refuses, with exit code 3 and nothing run, a pinned list that is
+  missing, empty, or has an entry that is not absolute, holds a character other than a letter, a digit or one of
+  `/ . _ + -`, or holds `..`. **`env/inside.py check`** then fails by name (`FAIL   path   ...`), before it looks at
+  any tool, on a `PATH` entry that is empty or relative, does not exist, is not a directory, or that the user it runs
+  as can write, itself or through a directory above it (as written or as resolved); it finds each tool on that
+  `PATH` itself and runs it by the absolute path found, failing (`FAIL   tool ...`) one whose file or a directory
+  above it the user can write. In the same way and at the same place `env/run` sets `PYTHONPATH` to the list
+  `env/kits.json` pins (`image.pythonpath`: the image's own, in its order, less the home's directory and two
+  entries that are not directories; 10 entries, each a directory root owns, mode 755), sets `PYTHONNOUSERSITE=1` and
+  `PYTHONDONTWRITEBYTECODE=1`, and takes `PYTHONPYCACHEPREFIX` away; it refuses a bad `pythonpath` as it does a bad
+  `path` (exit code 3, nothing run). `env/inside.py check` fails by name (`FAIL   python ...`) on a `PYTHONPATH`
+  entry as on a `PATH` entry, on either setting missing or the prefix set, and on what `python3` (found on the
+  `PATH`, started without `-I` in the working directory) says of itself: its user site on, a compiled-file prefix,
+  or an entry of its search path after the first (the script's own directory) that the user can write or make, or
+  that is relative and names something in the working directory; and (`FAIL   loader ...`) on `LD_PRELOAD` or
+  `LD_AUDIT` set or an `LD_LIBRARY_PATH` entry empty, relative, or one the user can write or make.
+- **`sim/spice.py`** finds the simulator once, when it is loaded (each gate that simulates loads it before its
+  first process of a parcel's), and refuses each run by name (`SpiceError`) when none was found, when its file or a
+  directory above it can be written, when a `PATH` entry ahead of the one it was found in is not absolute, does not
+  exist, is not a directory, or can be written or made, when `LD_PRELOAD` is set, when an `LD_LIBRARY_PATH` entry is
+  empty, not absolute or can be written or made, or when `LD_AUDIT`, `GCONV_PATH` or a variable named `SPICE_...` or
+  `NGSPICE_...` other than `SPICE_USERINIT_DIR` is set (each names something the loader or the simulator reads; the
+  image sets none). It starts the simulator by its absolute path, with a `PATH` of the entries that exist and
+  cannot be written or made, and the rest of the gate's environment as it is (the home, `HOME`, among it). It reads
+  the kits' start-up files (`.spiceinit`) when loaded, and only then (a kit whose file could not be read at load is
+  refused by name at each run), and writes the deck,
+  the start-up file and the log as new files, removing whatever was in their place (a link, say). Under the image's
+  own `PATH` (not through `env/run`) every simulation is refused, since its first entry can be made.
+
+"Can write" is either of: the access check says so (`os.access`, which counts groups and ACLs), or the user owns
+it (an owner can change the mode). As root everything can be written, so as root both refuse.
+
+### What this does not cover
+
+- A process of a parcel's that is still alive while the gate goes on. Running as the same user, it can rewrite the
+  deck or the start-up file between `sim/spice.py`'s writing and the simulator's reading of them, and any other
+  file the gate writes and reads back. Stopping such processes is each gate's. For the simulator's new directory
+  (below): such a process can list `/tmp`, find it, and write into it whatever its mode, since it runs as the same
+  user. The listing before the start refuses what it put there by then; the listing after the end refuses what it
+  left there and a change to the deck or the start-up file; neither sees a file it put there and took away again
+  between the two listings, which the simulator may have read. It can also rewrite the copy under `build/sim/`
+  after `run()` returns (no caller in the tree reads files there; `Result.workdir` names it), or put a link in place
+  of the directory there between its making and the copies into it, which then land where the link points.
+- A gate that loads `sim/spice.py` after a parcel's process has run: the checks above still refuse a simulator or a
+  `PATH` the parcel could have made, but a start-up file the parcel changed in the home before the load (one kit's,
+  sky130A's, is `/headless/.spiceinit`, mode 666) would be the one taken; one the parcel removed before the load
+  leaves that kit refused at every run of that gate.
+- Programs that gates start themselves by name (`calib/gate/check.py`, `calib/gate/fieldsolve.py`,
+  `rtl/gate/check.py` through `shutil.which`): they are the gates' files. Under `env/run` they are found on the
+  pinned `PATH`, which no parcel's process can add to; run any other way, they are not covered.
+- Files a tool reads at start from a place the user can write, other than the simulator's start-up file: the
+  home's other files (`.magicrc`, `.klayout/`, `.xschem/` and the like, all writable) are read by the tools that
+  use them. A login or
+  interactive shell started after a parcel's process would read the home's `.bashrc` (mode 666) or a `.profile`
+  the process made; no command of `env/run`, `env/inside.py` or `sim/spice.py` starts one then (`env/run`'s login
+  shell is the container's first process and runs before the command exists, then becomes Python; `env/inside.py`
+  no longer asks `bash` where a tool is).
+- What the image's login files start by name, before the pinned `PATH` is set: they run with the login shell's own
+  `PATH`, whose first entry `/headless/.local/bin` can be made. The container is new at each start, so nothing a
+  parcel's process wrote in an earlier container is there; the tree is mounted, and a login file that read or ran a
+  file of the tree would take it as it is.
+- A Python that a gate's process starts with an environment of its own making, or with `-E` and without `-I`
+  (`-E` drops `PYTHONNOUSERSITE` and turns the user site directory in the home back on): it is the gate's to start
+  its children with `-I`. And a name the image puts on the search path of every Python, `-I` or not, through a `.pth`
+  file of root's: `__editable__.kqcircuits-4.9.14.finder.__path_hook__`, relative, so taken in the working
+  directory. A directory of that name made there (at the tree's top, where commands run) is searched after
+  `/usr/local/lib/python3.12/dist-packages` and before `/usr/lib/python3/dist-packages`: a module put in it is
+  imported when no earlier entry has one of its name (a run showed one imported by `python3 -I`). `env/inside.py
+  check` fails by name while it is there; one made after the check is not seen by this, only as a new file of the
+  tree.
+- Other places the image's environment names that the user can write: `KLAYOUT_HOME` and the first entry of
+  `KLAYOUT_PATH`, `/headless/.klayout` (mode 777), where KLayout looks for macros; the only KLayout the tree starts
+  is `klayout -v` in `env/inside.py check`, which in a run did not run an autorun macro planted there.
+  `XDG_RUNTIME_DIR` (`/tmp/runtime-1000`, the user's own) and `HOME` (above). `CPATH` and `LIBRARY_PATH` end with an
+  empty entry (the working directory) for a C compiler, which nothing in the tree starts.
+- The tree itself, under `/foss/designs`, which a parcel's process can write: a gate that starts a Python child
+  on a file of the tree after such a process runs that file as it is then. Holding a gate's files to what was
+  registered is the gate's and `gates/run`'s (hashes, the clearing), not this.
+- **The files a kit names by relative name: mended in `sim/spice.py`, within these limits.** The kits' files the
+  deck reads are root's, but they name further model files by relative names (`cap_cmomf.lib`,
+  `../../../../libs.ref/...`), and ngspice-47 in the image looks for each, before the kit's own, in its working
+  directory, in the deck's directory and in the start-up file's directory (`SPICE_USERINIT_DIR`), and up to four
+  levels above them (sky130A); one trace with each of the three moved alone showed each followed. Until SP1b all
+  three were the run's directory under `build/sim/`, whose name (the run's name and the deck's hash) a parcel can
+  work out, so a file a parcel's process put there or in the tree above it was read in place of the kit's. Now each
+  `run()` makes a new directory (`tempfile.mkdtemp`, prefix `openphy-sim-`, mode 700, refused if inside the tree)
+  and runs the simulator 8 levels below it (each level mode 700; the deepest a kit was seen to go is 4, the margin
+  is 4 more), with the deck, the start-up file, the working directory and `SPICE_USERINIT_DIR` there. Directly
+  before the start the new directory is listed whole: anything but what the call made (real directories of mode
+  700 and two regular files with one link, all the user's) is refused by name and the simulator is not started.
+  Directly after it ends it is listed again: a file the call did not write and the deck does not name in a line
+  that writes one (`wrdata`, `write`, `wrs2p`), or a deck or start-up file changed since, is refused by name. The
+  deck, the start-up file, the files the deck wrote and the log are then copied as new files into
+  `build/sim/<name>-<hash>`, which the call empties or makes first (a link or a file there, or at `build/` or
+  `build/sim/`, is removed, never followed), and the new directory is removed (also on a refusal; a run killed
+  outright leaves it, mode 700, in the temporary directory). Tests: `tests/test_sim.py` `Apart` (a stand-in
+  simulator that looks for six relative names, up to 8 levels up, from each of the three directories) and
+  `ApartInTheImage` (the real simulator, files planted where it used to run). In the image, for the three kits'
+  decks and a deck of standard cells each, every name looked for was under the new directory or in a place this
+  user can neither write nor make, but for `/tmp` itself and the simulator's own scratch file in it, the home's
+  `.ngspice_history` and `.terminfo` (below), and the process's own `/proc/self/statm`; for those decks none was
+  under the tree. A deck that includes a file of the tree by its path has that file, and what it names, read where
+  they are: two of the tree's callers do, `calib/gate/tie.py` and `tools/profile/gate/pex.py`, each a file its gate
+  wrote under `build/` just before (a process still alive could change it: first item above).
+  Files planted at every place the old way looked, before and after the
+  gate's process loads `sim.spice`, and under `/tmp` and the home, did not change the figure. Not covered: a
+  process of a parcel's still alive while the simulator runs (first item above); a kit whose relative names go up
+  more than 8 levels (they would leave the new directory for `/tmp` and above); a kit that names a file by an
+  absolute path a parcel's process can write; any machine but the pinned image.
+- The kits' own files (found under `PDK_ROOT`, which root owns; `env/inside.py check` holds them to their
+  manifests) and the simulator's own libraries and code models (under `/foss/tools`, root's). The simulator also
+  looks in the home for `.ngspice_history` and `.terminfo` (absent in the image, and makeable), and makes its own
+  scratch file in `/tmp`.
+- Any machine but the pinned image, and a user who is root.
 
 ## Licence
 
