@@ -86,8 +86,13 @@ Its rules, each held by a test in `tests/test_run.py`:
 A path in the registry is written from the tree's root with `/`: one that is empty, absolute, has a `..`, `.` or
 empty part, or has a backslash is a failure by name. A gate's path so too (it may end with one `/`; one holding
 white space, or naming no directory, is a failure too), before anything runs, and the registry is read once a run:
-every check and the walk use that reading, and a file changed during the run is a failure at its end. The script a
-command names is worked out once, and R2 judges the file Python is then started on; an absolute one is refused. An argument names a file when its value (the whole argument;
+every check and the walk use that reading, and a change to it during the run is a failure at its end. The script a
+command names is worked out once, and R2 judges the file Python is then started on; an absolute one is refused.
+With `-I` Python does not put the script's own directory on its path (measured on 2026-12-10 in Python 3.12.15 on
+the desktop: `json.py` beside a script is not imported in its place), so a module of the tree shadows a standard
+one only in a process that puts the tree on its own path (below); a gate's process that does is the gate's. A
+file a control's other arguments name need only be inside the tree: one outside the gate's directory is under no
+hash of that gate. An argument names a file when its value (the whole argument;
 for one beginning with `-`, what follows its first `=`; a `-` argument with no `=` names nothing) holds a `/` or a
 `\`, or ends with a dot, an ASCII letter and ASCII letters or digits (`absent.py` does; `1.5`, `3c`, `x.7z` and
 `absent.pý` do not). Every run also checks each control's entry: a name that is not blank once stripped and is no
