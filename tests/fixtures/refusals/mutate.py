@@ -2179,7 +2179,9 @@ MANUAL = [
     ("probe_faults: a line that does not unpack into five, or names no list, is a fault by name (ValueError)", "env/inside.py",
      "except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError) as exc:",
      "except (SyntaxError, TypeError, MemoryError, RecursionError) as exc:"),
-    # L123, member. Caught by: IP.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0 ('not python').
+    # L123, member. none found (TR9 run G2: SURVIVED under IP.test_what_a_probe_says_is_taken_only_from_one_line_and_an_
+    # exit_code_of_0): its 'not python' is no SyntaxError to literal_eval (it parses, and is refused as a malformed
+    # node, a ValueError); no case of that test is a line that does not parse.
     ("probe_faults: a line that is not a literal is a fault by name (SyntaxError)", "env/inside.py",
      "except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError) as exc:",
      "except (ValueError, TypeError, MemoryError, RecursionError) as exc:"),

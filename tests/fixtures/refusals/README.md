@@ -170,7 +170,12 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     at the first process's own flags, at a PATH or PYTHONPATH entry that is not absolute and at a site directory
     the user can write or make, and its reads of a .pth file without following a link and without waiting;
     TIED's writable for what the user owns and for an entry as resolved; pinned_site's masked name that is not a
-    string; probe_faults' search path that is not a list, and a line too large or too deep to read. Eleven in all.
+    string; probe_faults' search path that is not a list, and a line too large or too deep to read. Eleven in all;
+    and a twelfth that the survey took as held and TR9's run G2 showed SURVIVED: probe_faults' line that is not a
+    literal (SyntaxError), whose test's 'not python' parses and is refused as a ValueError.
+40. A run of `breaks.py` leaves a directory `openphy-mut-*` in the temporary directory for each break under which a
+    harness test stops before its own cleanup (TR9 run G2: 22 entries left, 1 before and 23 after); the unbroken
+    runs leave none. Which breaks leave one was not looked at.
 38. A member of a tuple of named things (the loader's LOADER_NAMED, sim/spice.py's NAMED, the .pth pin) is one
     removal only where a test names that member; for the others the tuple's first member stands for them, so a
     member no test names is not removed on its own.

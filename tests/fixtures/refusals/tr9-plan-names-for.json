@@ -852,12 +852,6 @@
    "tests.test_env.InsidePython.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0"
   ]
  },
- "probe_faults: a line that is not a literal is a fault by name (SyntaxError)": {
-  "sha256": "e0e6c61e756f716989f0d3a2a9235d85c0d06ca87db30ae21958e2c01012eeed",
-  "tests": [
-   "tests.test_env.InsidePython.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0"
-  ]
- },
  "probe_faults: a line that is not the five-tuple is a fault": {
   "sha256": "3be5ccb1054562db002556a128439ce935b02daba36e897790b432b5b6958528",
   "tests": [
