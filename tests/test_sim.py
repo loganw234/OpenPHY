@@ -5,6 +5,7 @@ POSIX system and a user who is not root (the image's uid 1000), and are skipped 
 
     python -I -m unittest discover -s tests -t . -p "test_sim.py"
 """
+import hashlib
 import io
 import os
 import shutil
@@ -51,6 +52,19 @@ class Measures(unittest.TestCase):
         """The log has other lines of this form (the simulator's own); only what the caller needs is held to once."""
         noisy = LOG + "t2                  =  5.0e-10\n"
         self.assertEqual(spice.measures_of(noisy, ["tpd"], "a run", "build/sim/x")["tpd"], 9.668e-11)
+
+    def test_a_line_of_a_measurements_form_that_holds_no_number_is_no_measurement(self):
+        """SP1e: 'tpd = 1.2.3' is not a measurement: alone it leaves tpd missing (refused by name,
+        not an IndexError); beside a real one it is not counted as a second."""
+        for log in ("tpd = 1.2.3\n", "tpd = .\n", "tpd = 1..2\n"):
+            try:
+                spice.measures_of(log, ["tpd"], "a run", "build/sim/x")
+            except Exception as exc:           # anything but SpiceError is a failure of this test, not an error
+                self.assertIsInstance(exc, spice.SpiceError, repr(exc))
+                self.assertIn("no measurement named tpd", str(exc))
+            else:
+                self.fail("not refused: %r" % log)
+        self.assertEqual(spice.measures_of("tpd = 1.2.3\n" + LOG, ["tpd"], "a run", "build/sim/x")["tpd"], 9.668e-11)
 
 
 POSIX = os.name == "posix"
@@ -153,12 +167,16 @@ class Simulator(unittest.TestCase):
         self.assertIsNone(self.found("dn"))
 
     def test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name(self):
-        """SP1d (WSP1's finding 6): LD_AUDIT, GCONV_PATH, SPICE_... and NGSPICE_... (each set, not empty) are
-        refused; SPICE_USERINIT_DIR, which run() sets itself, and an empty value are not."""
-        for k in ("LD_AUDIT", "GCONV_PATH", "SPICE_LIB_DIR", "SPICE_SCRIPTS", "NGSPICE_INPUT_DIR"):
+        """SP1d (WSP1's finding 6), SP1e: each member of NAMED, SPICE_... and NGSPICE_... (each set, not
+        empty) are refused; SPICE_USERINIT_DIR, which run() sets itself, and an empty value are not; nor what passes
+        as it is (TMPDIR, TZ, LANG, LC_ALL, HOME), nor a name that only begins like one (SPICEX, NGSPICEX)."""
+        self.assertEqual(spice.NAMED, ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES"))
+        for k in ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES",
+                  "SPICE_LIB_DIR", "SPICE_SCRIPTS", "SPICE_", "NGSPICE_INPUT_DIR", "NGSPICE_"):
             self.refusal("%s is set (/x/y): it names what the simulator or its loader would read, so it is refused" % k, "ro", **{k: "/x/y"})
             self.allowed("ro", **{k: ""})
-        self.allowed("ro", SPICE_USERINIT_DIR="/x/y", HOME="/x", SPICEX="/x/y")
+        self.allowed("ro", SPICE_USERINIT_DIR="/x/y", HOME="/x", SPICEX="/x/y", NGSPICEX="/x/y", TMPDIR="/x", TZ="Europe/Vienna",
+                     LANG="en_US.UTF-8", LC_ALL="en_US.UTF-8")
 
     def test_a_relative_entry_is_not_searched_though_the_simulator_is_there(self):
         relative = os.path.relpath(self.place.p("ro"))
@@ -453,6 +471,19 @@ class Apart(unittest.TestCase):
             with open(os.path.join(cwd, ".spiceinit"), "a") as f:
                 f.write("* more\n")
         self.refused(Stand(then=more_init), ["8/.spiceinit (changed since this call wrote it)"])
+        for name in ("deck.spice", ".spiceinit"):              # SP1e: a change that keeps the length, and the first byte or the last
+            for at in (0, -2):
+                def same_length(cwd, name=name, at=at):
+                    p = os.path.join(cwd, name)
+                    with open(p, "rb") as f:
+                        data = bytearray(f.read())
+                    data[at] = ord("X") if data[at] != ord("X") else ord("Y")
+                    with open(p, "r+b") as f:
+                        f.write(bytes(data))
+                text = self.refused(Stand(then=same_length), ["8/%s (changed since this call wrote it)" % name])
+                self.assertNotIn("8/%s (changed" % ("deck.spice" if name == ".spiceinit" else ".spiceinit"), text)
+        for name in ("deck.spice", ".spiceinit"):              # SP1e: one taken away during the run
+            self.refused(Stand(then=lambda cwd, name=name: os.unlink(os.path.join(cwd, name))), ["8/%s (missing)" % name])
         r = self.ran(Stand(then=put("out.txt")), body="* b\n.control\nwrdata out.txt v(a)\n.endc")
         self.assertIn("out.txt", os.listdir(r.workdir))
         self.refused(Stand(then=put("out.txt")), ["8/out.txt (a file this call did not write)"], body="* b\n* wrdata out.txt v(a)")
@@ -467,7 +498,13 @@ class Apart(unittest.TestCase):
         cases = [("wrdata out.txt v(a)", {"out.txt"}), ("  WRDATA Out.TXT v(a)", {"Out.TXT"}), ("wrdata", set()),
                  ("write", {"rawspice.raw"}), ("write r.raw v(a)", {"r.raw"}), ("wrs2p s.s2p", {"s.s2p"}), ("wrs2p", set()),
                  ("writer x", set()), ("wrdatax y", set()), ("wrs2px y", set()), ("* wrdata c", set()),
-                 ("wrdata ../up", set()), ("wrdata /abs/x", set()), ("wrdata .", set()), ("write\nfoo bar", {"rawspice.raw"})]
+                 ("wrdata ../up", set()), ("wrdata /abs/x", set()), ("wrdata .", set()), ("write\nfoo bar", {"rawspice.raw"}),
+                 # SP1e: a tab before the name and after it; a carriage return after the name and
+                 # after the word; quotes. A quoted name is taken with its quote, so the file the simulator writes
+                 # (without it) is refused after the run as one this call did not write: the safe side.
+                 ("wrdata\tt.txt v(a)", {"t.txt"}), ("wrdata t.txt\tv(a)", {"t.txt"}), ("wrdata x\r", {"x"}), ("wrdata x\r\nv", {"x"}),
+                 ("write\r", {"rawspice.raw"}), ("wrdata 'q x'", {"'q"}), ('wrdata "q.txt" v(a)', {'"q.txt"'}), ("wrdata\t", set()),
+                 ("wrdata..", set()), ("wrdata ..", set())]
         for deck, want in cases:
             self.assertEqual(spice.written_by(deck), want, deck)
 
@@ -492,6 +529,51 @@ class Apart(unittest.TestCase):
             with open(target) as f:
                 self.assertEqual(f.read(), "not a directory\n", how)
 
+    def test_a_file_put_at_the_name_after_its_removal_is_not_written_through(self):
+        """TR8 (C, 3): write_new and copy_new open their file as new (O_EXCL): a file that is at the name when the
+        open comes (here: the look that removes what is there is made to see nothing) makes it fail, and the file
+        is left as it was. Their O_NOFOLLOW beside O_EXCL holds nothing more (O_CREAT with O_EXCL never follows a
+        link) and no test holds it."""
+        for how in ("write_new", "copy_new"):
+            at = self.place.p("tree/put-" + how)
+            with open(at, "w") as f:
+                f.write("there first\n")
+            src = self.place.p("tree/src")
+            with open(src, "w") as f:
+                f.write("new text\n")
+            with mock.patch.object(spice.os.path, "lexists", return_value=False):
+                with self.assertRaises(FileExistsError, msg=how):
+                    spice.write_new(at, "new text\n") if how == "write_new" else spice.copy_new(src, at)
+            with open(at) as f:
+                self.assertEqual(f.read(), "there first\n", how)
+
+    def test_copy_new_does_not_copy_through_a_link(self):
+        """TR8 (C, 3): copy_new opens what it copies with O_NOFOLLOW: a link given as the source is refused
+        (OSError), and nothing is made at the destination."""
+        src = self.place.p("tree/link-src")
+        os.symlink(self.place.p("file"), src)
+        dst = self.place.p("tree/dst")
+        with self.assertRaises(OSError):
+            spice.copy_new(src, dst)
+        self.assertFalse(os.path.lexists(dst))
+
+    def test_the_log_is_written_as_a_new_file_never_through_a_link_put_there(self):
+        """TR8 (C, 3): run() writes log.txt into build/sim/<name>-<hash> with write_new; a link put at that name
+        after the copies (as a process still alive could) is replaced, its target left as it was."""
+        target = self.place.p("file")
+        real = spice.copy_new
+
+        def copy_then_plant(src, dst):
+            real(src, dst)
+            log = os.path.join(os.path.dirname(dst), "log.txt")
+            if not os.path.lexists(log):
+                os.symlink(target, log)
+        with mock.patch.object(spice, "copy_new", side_effect=copy_then_plant):
+            r = self.ran(Stand())
+        self.assertFalse(os.path.islink(os.path.join(r.workdir, "log.txt")))
+        with open(target) as f:
+            self.assertEqual(f.read(), "not a directory\n")
+
     def test_a_kit_whose_start_up_file_was_not_read_at_load_is_refused_and_the_file_is_not_read_now(self):
         """SP1d (WSP1's finding 3): no fallback to the file as it is at the run."""
         with open(self.place.p("init"), "w") as f:
@@ -502,6 +584,51 @@ class Apart(unittest.TestCase):
                                         "so it is not read now" % self.place.p("init")])
         self.assertEqual(stand.calls, [])
         self.assertNotIn(MARK, text)
+
+    def test_a_start_up_file_that_is_not_the_pinned_one_is_left_out_at_the_load_and_named(self):
+        """SP1e: read_inits, kit by kit: the file as pinned is taken; a marker appended, the same length with a byte
+        changed, no pin, and a file of CRLF lines pinned by its bytes each as stated; a kit whose file is not there is
+        in neither."""
+        files = dict((k, self.place.p("init-" + k)) for k in ("good", "longer", "same", "nopin", "crlf", "gone"))
+        texts = {"good": b"* a start-up file\nset x\n", "longer": b"* a start-up file\nset x\n", "same": b"* a start-up file\nset x\n",
+                 "nopin": b"* a start-up file\n", "crlf": b"* a start-up file\r\nset x\r\n"}
+        for k, data in texts.items():
+            with open(files[k], "wb") as f:
+                f.write(data)
+        pins = dict((k, hashlib.sha256(data).hexdigest()) for k, data in texts.items() if k != "nopin")
+        pins["gone"] = "0" * 64
+        with open(files["longer"], "ab") as f:
+            f.write(b"* " + MARK.encode("utf-8") + b"\n")
+        with open(files["same"], "r+b") as f:
+            f.write(b"X")
+        with mock.patch.object(spice.kits, "KITS", dict((k, {}) for k in files)), \
+                mock.patch.object(spice.kits, "path_of", side_effect=lambda kit, what: files[kit]):
+            got, faults = spice.read_inits(pins)
+        self.assertEqual(got, {files["good"]: "* a start-up file\nset x\n", files["crlf"]: "* a start-up file\nset x\n"})
+        def h(p):
+            with open(p, "rb") as f:
+                return hashlib.sha256(f.read()).hexdigest()
+        self.assertEqual(faults, {
+            files["longer"]: "its sha256 is %s; env/kits.json pins %s for kit longer" % (h(files["longer"]), pins["longer"]),
+            files["same"]: "its sha256 is %s; env/kits.json pins %s for kit same" % (h(files["same"]), pins["same"]),
+            files["nopin"]: "its sha256 is %s; env/kits.json pins none for kit nopin" % h(files["nopin"])})
+
+    def test_a_kit_whose_start_up_file_is_not_the_pinned_one_is_refused_and_nothing_is_started(self):
+        """SP1e: run() refuses by name a kit read_inits found unpinned, before the simulator is started."""
+        stand = Stand()
+        init = self.place.p("init")
+        with mock.patch.object(spice, "INIT_FAULTS", {init: "its sha256 is a; env/kits.json pins b for kit ihp-sg13g2"}):
+            self.refused(stand, ["x: the start-up file %s of kit ihp-sg13g2 is not the one env/kits.json pins (its sha256 is a; "
+                                 "env/kits.json pins b for kit ihp-sg13g2), so it is not taken" % init])
+        self.assertEqual(stand.calls, [])
+
+    def test_every_kit_has_a_pin_for_its_start_up_file(self):
+        """SP1e: env/kits.json pins a sha256 for the start-up file of each kit sim/kits.py knows."""
+        with mock.patch.object(spice, "ROOT", os.path.dirname(os.path.dirname(os.path.abspath(spice.__file__)))):
+            pins = spice.init_pins()                  # the tree's env/kits.json (this class points ROOT elsewhere)
+        self.assertEqual(sorted(pins), sorted(spice.kits.KITS))
+        for kit, pin in pins.items():
+            self.assertRegex(pin or "", r"^[0-9a-f]{64}$", kit)
 
     def test_a_link_at_build_is_removed_never_followed(self):
         """SP1d (WSP1's finding 5, G3): build/ itself a link to a directory elsewhere."""
@@ -574,6 +701,27 @@ class ApartInTheImage(unittest.TestCase):
             shutil.rmtree(old, ignore_errors=True)
         self.assertEqual(again.measures["t1"], clean.measures["t1"])
         self.assertNotIn(MARK, again.log)
+
+    def test_in_the_image_every_kits_start_up_file_is_the_pinned_one(self):
+        """SP1e: at this load each kit's start-up file was there and its sha256 the pinned one."""
+        self.assertEqual(spice.INIT_FAULTS, {})
+        self.assertEqual(sorted(spice.INITS), sorted(spice.kits.path_of(k, "init") for k in spice.kits.KITS))
+
+    def test_a_marker_a_parcels_process_appended_to_the_home_start_up_file_is_refused_at_the_next_load(self):
+        """SP1e: process 1 appends a line to /headless/.spiceinit (sky130A's); process 2 loads sim/spice.py afresh and
+        asks for a sky130A run: refused by name, the simulator not started. The file is put back."""
+        path = spice.kits.path_of("sky130A", "init")
+        with open(path, "rb") as f:
+            saved = f.read()
+        self.addCleanup(lambda: open(path, "wb").write(saved))
+        subprocess.run([sys.executable, "-I", "-c", "open(%r, 'a').write('* %s\\n')" % (path, MARK)], check=True)
+        prog = ("import sys; sys.path.insert(0, %r)\nfrom sim import spice\ntry:\n"
+                "    spice.run('sky130A', {'process_section': 'tt', 'supply_v': 1.8, 'temperature_c': 27}, 'R1 a 0 1k', 'sp1e_marker', cells=False)\n"
+                "except spice.SpiceError as exc:\n    print(str(exc).splitlines()[0])\n" % spice.ROOT)
+        out = subprocess.run([sys.executable, "-I", "-B", "-c", prog], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+        text = out.stdout.decode("utf-8", "replace")
+        self.assertIn("sp1e_marker: the start-up file %s of kit sky130A is not the one env/kits.json pins (its sha256 is " % path, text)
+        self.assertIn("), so it is not taken", text)
 
 
 @unittest.skipUnless(POSIX and hasattr(os, "geteuid") and os.geteuid() != 0, "needs POSIX and a user who is not root (the image)")

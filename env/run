@@ -37,19 +37,31 @@ modules a Python finds are held the same way, at the same place: PYTHONPATH is t
 exist and which that user can create, and less two entries that are not directories), PYTHONNOUSERSITE=1 (no user
 site directory, so no .pth file there is run), PYTHONDONTWRITEBYTECODE=1, and the image's PYTHONPYCACHEPREFIX
 (/tmp/pycache, which anyone can write, and from which compiled files would be read in place of a module's source)
-is taken away. A "path" or "pythonpath" that is missing, empty, or has an entry that is not absolute or holds
-another character than a letter, a digit or one of / . _ + - is refused (exit code 3) and nothing is run.
-env/inside.py check refuses a PATH any entry of which the user can write or create, and a Python whose search path
-or settings are not so (see there); sim/spice.py holds the simulator to the same rule by itself. What this does
-NOT cover: what the image's login files start by name before the pin (with the login
-shell's own PATH: the container is new at each start, so nothing a parcel's process wrote in an earlier one is
+is taken away, and PYTHONSAFEPATH=1 (a Python started without -I puts neither the script's directory nor the
+working directory on its search path). A "path" or "pythonpath" that is missing, empty, or has an entry that is not
+absolute, holds another character than a letter, a digit or one of / . _ + -, has a part that is empty, '.' or
+'..', or is there twice, is refused (exit code 3) and nothing is run. The .pth files of the image's site
+directories are pinned too ("site"): one of them (__editable__.kqcircuits-4.9.14.pth) puts a RELATIVE name on
+every Python's search path, -I included, which is taken in whatever directory a Python starts in, so a directory
+of that name made in the tree would be imported from at the start of every Python started there, before its first
+line (the image's sitecustomize imports apport_python_hook at every start). Docker puts /dev/null, read-only, over
+each file "site" masks, so every Python of the container reads it empty and the name is on no search path; the
+editable package it served (kqcircuits) cannot be imported in the container. The container's first process
+(python3 -I -S: no site directory, no .pth file, no sitecustomize) reads every .pth file of the site directories
+and starts nothing (exit code 125) unless each is the one pinned by its hash and none other is there, unless no
+entry of PATH or PYTHONPATH and no site directory can be written or made by the user, and unless it was itself
+started with -I and -S. env/inside.py check refuses a PATH any entry of which the user can write or create, and a
+Python whose search path or settings are not so (see there); sim/spice.py holds the simulator to the same rule by
+itself. What this does NOT cover: what the image's login files start by name before the pin (with the login
+shell's own PATH, whose first entry /headless/.local/bin they start uname and id from by name: the container is
+new at each start, so that directory is not there and nothing a parcel's process wrote in an earlier one is
 there, but the tree is mounted), a Python started with -E and without -I or with an environment of a process's
-own making, the relative name a .pth file of the image's puts on every Python's search path (-I included; a
-directory of that name in the working directory would be searched: env/inside.py check refuses one there when it
-runs), a program started by an absolute path the parcel chose, a process of the
-parcel's still alive while the gate goes on (it can write the files the gate writes and reads, the deck among
-them), a file in a writable place that a tool reads at start other than the ones sim/spice.py fixes (the
-simulator's start-up file), and any machine but the pinned image.
+own making, a Python that is not the image's /usr/bin/python3 (another prefix has other site directories, which
+the first process does not read; KLayout's own Python puts /headless/.klayout/salt/... on its path), a program
+started by an absolute path the parcel chose, a process of the parcel's still alive while the gate goes on (it can
+write the files the gate writes and reads, the deck among them), a file in a writable place that a tool reads at
+start other than the ones sim/spice.py fixes (the simulator's start-up file), a container not started by this
+script (OPENPHY_IN_IMAGE=1 on a machine of its own), and any machine but the pinned image.
 
 No container on this machine. With OPENPHY_NO_DOCKER=1 in the environment this script starts no container on
 the machine it is called on: it says so and ends with exit code 5, having run nothing. It is for a machine
@@ -90,9 +102,15 @@ LABEL = "org.openphy.env-run=1"                    # on every container this scr
 # that stops the command when that input ends (see the last paragraph above). Before the command exists, that
 # process closes itself to other processes (prctl: not dumpable), so no process of the same user can reach its
 # descriptors through /proc: not the run's output, not the container's input. It holds no other descriptor.
-ENTRY = 'exec python3 -I -B -X pycache_prefix=/tmp/openphy-pycache-entry-$$ -c "$1" env-run "${@:2}"'
+# SP1e: that Python is started with -S as well as -I: no site directory is looked at, so no .pth file is read and no
+# start-up module (sitecustomize) is imported, and its search path is the standard library's three entries, root's.
+# It reads no compiled file but the standard library's own (no pycache prefix: a name under /tmp that a process of
+# the command could fill before a module is first imported). Before the command exists it looks, by reading and not
+# by importing, at what every other Python of the container will take at its start (site_faults in TIED), and
+# starts nothing if that is not as env/kits.json pins it.
+ENTRY = 'exec python3 -I -S -B -c "$1" env-run "${@:2}"'
 TIED = r'''
-import ctypes, os, signal, subprocess, sys, threading
+import ctypes, hashlib, json, os, signal, site, subprocess, sys, threading
 try:
     libc = ctypes.CDLL(None, use_errno=True)
     if libc.prctl(4, 0, 0, 0, 0) != 0:                       # PR_SET_DUMPABLE, 0
@@ -100,8 +118,58 @@ try:
 except (OSError, AttributeError) as exc:
     sys.stderr.write("env-run: the container's first process could not close itself to other processes (%s); nothing was run\n" % exc)
     sys.exit(125)
+def writable(path):
+    """The first of path and the directories above it, as written and as resolved, that exists and that this user
+    can write or owns; None if there is none (for a path not there: whether it can be made)."""
+    for p in (os.path.abspath(path), os.path.realpath(path)):
+        while True:
+            if os.path.exists(p) and (os.access(p, os.W_OK) or os.stat(p).st_uid == os.geteuid()):
+                return p
+            up = os.path.dirname(p)
+            if up == p:
+                break
+            p = up
+    return None
+def site_faults(pinned):
+    """What every Python of the container takes at its start, against the pin: this process's own start (-I and -S),
+    each entry of PATH and PYTHONPATH (absolute, neither writable nor makeable), each site directory (neither
+    writable nor makeable), and the .pth files in them, each read as bytes, every one pinned by its hash (a masked
+    one reads empty) and none other there."""
+    faults = []
+    if not (sys.flags.isolated and sys.flags.no_site):
+        faults.append("this process was not started with -I and -S")
+    for var in ("PATH", "PYTHONPATH"):
+        for d in os.environ.get(var, "").split(os.pathsep):
+            if not d.startswith("/"):
+                faults.append("%s entry %r is not absolute" % (var, d))
+            elif writable(d) is not None:
+                faults.append("%s entry %s can be written or made by this user (%s)" % (var, d, writable(d)))
+    seen = {}
+    for d in site.getsitepackages():
+        if writable(d) is not None:
+            faults.append("site directory %s can be written or made by this user (%s)" % (d, writable(d)))
+        if not os.path.isdir(d):
+            continue
+        for n in sorted(os.listdir(d)):
+            if n.endswith(".pth"):
+                fd = os.open(os.path.join(d, n), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                try:
+                    seen[os.path.join(d, n)] = hashlib.sha256(os.read(fd, 1 << 20)).hexdigest()
+                finally:
+                    os.close(fd)
+    for f in sorted(set(seen) | set(pinned)):
+        if seen.get(f) != pinned.get(f):
+            faults.append("%s is %s, pinned %s" % (f, seen.get(f, "not there"), pinned.get(f, "nowhere")))
+    return faults
+try:
+    faults = site_faults(json.loads(sys.argv[2]))
+except (OSError, ValueError, IndexError, AttributeError, TypeError) as exc:
+    faults = ["it could not be looked at (%r)" % (exc,)]
+if faults:
+    sys.stderr.write("env-run: what the container's Pythons take at their start is not as env/kits.json pins it: %s; nothing was run\n" % "; ".join(faults))
+    sys.exit(125)
 signal.signal(signal.SIGINT, signal.SIG_DFL)                 # as process 1 of a container, it then ignores it too
-argv = sys.argv[2:]
+argv = sys.argv[3:]
 if not argv:
     sys.stderr.write("env-run: no command was given; nothing was run\n")
     sys.exit(127)
@@ -131,13 +199,17 @@ PATH_SAFE = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234
 
 def pinned_list(value):
     """value (a list from env/kits.json) joined with ':', or None if it is not a list that can be used: empty, or an
-    entry not a string, not absolute, with a character outside PATH_SAFE (no ':', no quote, no space), or '..' in it."""
+    entry not a string, not absolute, with a character outside PATH_SAFE (no ':', no quote, no space), or with a
+    part after its first '/' that is empty ('/' alone, '//', a trailing '/'), '.' or '..', or an entry twice. Whether
+    an entry can be written is not known here (it is the image's): the container's first process refuses one."""
     if not isinstance(value, list) or not value:
         return None
     for d in value:
         if (not isinstance(d, str) or not d.startswith("/") or any(ch not in PATH_SAFE for ch in d)
-                or ".." in d.split("/")):
+                or any(part in ("", ".", "..") for part in d.split("/")[1:])):
             return None
+    if len(set(value)) != len(value):
+        return None
     return ":".join(value)
 
 
@@ -156,7 +228,28 @@ def in_image_script(path, pythonpath):
     if p is None or pp is None:
         return None
     return ("PATH=%s; export PATH; PYTHONPATH=%s; export PYTHONPATH; PYTHONNOUSERSITE=1; export PYTHONNOUSERSITE; "
-            "PYTHONDONTWRITEBYTECODE=1; export PYTHONDONTWRITEBYTECODE; unset PYTHONPYCACHEPREFIX; %s" % (p, pp, ENTRY))
+            "PYTHONDONTWRITEBYTECODE=1; export PYTHONDONTWRITEBYTECODE; PYTHONSAFEPATH=1; export PYTHONSAFEPATH; "
+            "unset PYTHONPYCACHEPREFIX; %s" % (p, pp, ENTRY))
+
+
+HEX = frozenset("0123456789abcdef")
+
+
+def pinned_site(value):
+    """(the .pth pin as JSON for TIED, the files to mask), from env/kits.json's "site", or None if it is not one that
+    can be used: an object whose "pth" maps each .pth file of the image's site directories (an absolute name that
+    pinned_list takes) to the sha256 of its bytes, and whose "masked" lists some of those files, each pinned as
+    empty (the hash of no bytes): Docker puts /dev/null, read-only, over each, so every Python reads it empty."""
+    if not isinstance(value, dict) or not isinstance(value.get("pth"), dict) or not isinstance(value.get("masked"), list):
+        return None
+    pth, masked = value["pth"], value["masked"]
+    for name, digest in pth.items():
+        if pinned_list([name]) is None or not isinstance(digest, str) or len(digest) != 64 or not set(digest) <= HEX:
+            return None
+    for name in masked:
+        if not isinstance(name, str) or pth.get(name) != hashlib.sha256(b"").hexdigest():
+            return None
+    return json.dumps(pth, sort_keys=True), sorted(set(masked))
 
 
 def run_tied(cmd, env=None, watch=None):
@@ -232,6 +325,12 @@ def docker(inner, watch=None):
     if script is None:
         print("env/run: env/kits.json pins no PYTHONPATH for the image that can be used (\"pythonpath\": a list of absolute directories); nothing was run.")
         return 3
+    site = pinned_site(image.get("site"))
+    if site is None:
+        print("env/run: env/kits.json pins no .pth files for the image that can be used (\"site\": \"pth\", each file's sha256, and "
+              "\"masked\", those pinned empty); nothing was run.")
+        return 3
+    pin, masked = site
     have = subprocess.run(DOCKER + ["image", "inspect", ref], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if have.returncode:
         print("env/run: Docker does not have %s. Pulling it is the owner's call; this script never pulls." % ref)
@@ -239,8 +338,10 @@ def docker(inner, watch=None):
     env = dict(os.environ, MSYS_NO_PATHCONV="1")
     cmd = DOCKER + ["run", "--rm", "-i", "--network", "none", "--label", LABEL,
            "-e", "IIC_OSIC_TOOLS_QUIET=1", "-e", "OPENPHY_IN_IMAGE=1", "-e", "OMP_THREAD_LIMIT=%d" % OPENMP_THREADS,
-           "-v", "%s:%s" % (ROOT, image["mount"]), "-w", image["mount"],
-           "--entrypoint", "/bin/bash", ref, "-lc", script, "env-run", TIED] + inner
+           "-v", "%s:%s" % (ROOT, image["mount"]), "-w", image["mount"]]
+    for name in masked:
+        cmd += ["-v", "/dev/null:%s:ro" % name]
+    cmd += ["--entrypoint", "/bin/bash", ref, "-lc", script, "env-run", TIED, pin] + inner
     sys.stdout.flush()
     return run_tied(cmd, env, watch)
 

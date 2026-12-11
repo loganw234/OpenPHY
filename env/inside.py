@@ -13,11 +13,15 @@ misses a case of the other: a directory of the user's own at mode 555 passes the
 through a group does not belong to the user. As root everything is writable, so as root the check refuses.
 
 Then the Python every process of the command gets (python_faults: env/run's PYTHONPATH, env/kits.json
-"pythonpath", checked entry by entry as PATH is; PYTHONNOUSERSITE=1; PYTHONDONTWRITEBYTECODE=1; no
-PYTHONPYCACHEPREFIX; and python3, found on the PATH, run without -I in the working directory, whose search path after
-its first entry must hold nothing this user can write or create), one line "FAIL   python ..." for each fault; and
-what the dynamic loader is told (loader_faults: no LD_PRELOAD or LD_AUDIT, no LD_LIBRARY_PATH entry empty, relative,
-or one this user can write or create), one line "FAIL   loader ..." for each.
+"pythonpath", checked entry by entry as PATH is; PYTHONNOUSERSITE=1; PYTHONDONTWRITEBYTECODE=1; PYTHONSAFEPATH=1; no
+PYTHONPYCACHEPREFIX; and python3, found on the PATH, started without -I and with it in the working directory, each of
+which must end with exit code 0, print its one line, and have no entry of its search path relative or one this user
+can write or create), one line "FAIL   python ..." for each fault; and what the dynamic loader and the C library are
+told (loader_faults: none of LOADER_NAMED set, no LD_LIBRARY_PATH entry empty, relative, or one this user can write
+or create), one line "FAIL   loader ..." for each. What a probe says is believed only as far as the probe is the
+image's own: in a container env/run started, nothing of a parcel's is on its search path when it starts (env/run's
+first process has read the .pth files and the entries), but a Python started some other way could be made to print
+anything.
 """
 import glob
 import hashlib
@@ -46,7 +50,11 @@ KEEP = ("ngspice-", "creation date", "netgen 1", "klayout", "icarus verilog vers
 
 def can_write(path):
     """True if the user this runs as can write path (which exists): the access check, or ownership. See the top."""
-    return os.access(path, os.W_OK) or os.stat(path).st_uid == os.geteuid()
+    if os.access(path, os.W_OK):
+        return True
+    if not hasattr(os, "geteuid"):      # off POSIX there is no owner's id to compare: only the access check counts
+        return False
+    return os.stat(path).st_uid == os.geteuid()
 
 
 def writer_of(path):
@@ -87,18 +95,59 @@ def path_faults(value):
 
 
 PYTHON_PROBE = ("import sys, site; print(repr((sys.path, bool(site.ENABLE_USER_SITE), sys.pycache_prefix, "
-                "bool(sys.flags.dont_write_bytecode))))")
+                "bool(sys.flags.dont_write_bytecode), bool(sys.flags.safe_path))))")
+
+
+def probe_faults(argv, environ, cwd):
+    """What is wrong with the Python argv starts (argv + ['-c', PYTHON_PROBE], in environ, in cwd), by what it says
+    of itself, as lines. It must end with exit code 0 and print one line and nothing else; then: no user site, no
+    compiled-file prefix, safe_path on (neither the script's directory nor the working directory put on the path),
+    and every entry of its search path absolute and neither writable nor makeable by this user (writer_of). A
+    relative entry is a fault whatever stands in cwd: it is taken in whatever directory a Python starts in."""
+    name = " ".join(argv)
+    try:
+        p = subprocess.run(argv + ["-c", PYTHON_PROBE], env=dict(environ), cwd=cwd, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return ["%s could not say its search path (%s)" % (name, exc)]
+    out = p.stdout.decode("utf-8", "replace")
+    if p.returncode != 0:
+        return ["%s ended with exit code %d when asked its search path" % (name, p.returncode)]
+    if len(out.splitlines()) != 1 or p.stderr:
+        return ["%s said more than its search path (%d lines; %d bytes on its error output)" % (name, len(out.splitlines()), len(p.stderr))]
+    try:
+        import ast
+        path, user_site, prefix, no_write, safe = ast.literal_eval(out.strip())
+        if not isinstance(path, list) or not all(isinstance(e, str) for e in path):
+            raise ValueError("its search path is not a list of names: %r" % (path,))
+    except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError) as exc:
+        return ["%s could not say its search path (%s)" % (name, exc)]
+    faults = []
+    if user_site:
+        faults.append("%s has the user's site directory on (site.ENABLE_USER_SITE)" % name)
+    if prefix:
+        faults.append("%s reads compiled files from %s (sys.pycache_prefix)" % (name, prefix))
+    if not no_write and "-I" not in argv:          # -I does not read PYTHONDONTWRITEBYTECODE; the tree's -I starts add -B
+        faults.append("%s writes compiled files (sys.flags.dont_write_bytecode is off)" % name)
+    if not safe:
+        faults.append("%s puts the script's directory or the working directory on its search path (sys.flags.safe_path is off)" % name)
+    for entry in path:
+        if not os.path.isabs(entry):
+            faults.append("%s search path entry %r is not absolute: it is taken in whatever directory a Python starts in" % (name, entry))
+            continue
+        w = writer_of(entry)
+        if w is not None:
+            faults.append("%s search path entry %s can be written or created by this user (%s)" % (name, entry, w))
+    return faults
 
 
 def python_faults(environ, python, cwd):
     """What is wrong with the Python that every process of the command gets, as lines; empty if nothing is. The
     environment env/run gives (environ): PYTHONPATH set, every entry as a PATH entry must be (path_faults);
     PYTHONNOUSERSITE=1 (no user site: a .pth file in a site directory runs at every start of Python);
-    PYTHONDONTWRITEBYTECODE=1; no PYTHONPYCACHEPREFIX (a place compiled files are read from in place of a module's
-    source). Then python (a file) is run in that environment, without -I, in cwd, and what it says is looked at:
-    no user site, no compiled-file prefix, and every entry of its search path but the first (the script's own
-    directory, or for -c the working directory) absolute and neither writable nor creatable by this user
-    (writer_of), or, if not absolute (a name a path hook of the image claims), naming nothing in cwd."""
+    PYTHONDONTWRITEBYTECODE=1; PYTHONSAFEPATH=1; no PYTHONPYCACHEPREFIX (a place compiled files are read from in
+    place of a module's source). Then python (a file) is started twice in that environment, in cwd, without -I and
+    with it, and what each says of itself is held to probe_faults."""
     faults = []
     value = environ.get("PYTHONPATH", "")
     if not value:
@@ -109,36 +158,28 @@ def python_faults(environ, python, cwd):
         faults.append("PYTHONNOUSERSITE is not 1, so the user's site directory is on the path")
     if environ.get("PYTHONDONTWRITEBYTECODE") != "1":
         faults.append("PYTHONDONTWRITEBYTECODE is not 1")
+    if environ.get("PYTHONSAFEPATH") != "1":
+        faults.append("PYTHONSAFEPATH is not 1, so a Python started without -I puts the working directory on its path")
     if environ.get("PYTHONPYCACHEPREFIX"):
         faults.append("PYTHONPYCACHEPREFIX is set (%s): compiled files would be read from there" % environ["PYTHONPYCACHEPREFIX"])
-    try:
-        out = subprocess.run([python, "-c", PYTHON_PROBE], env=dict(environ), cwd=cwd, stdin=subprocess.DEVNULL,
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120).stdout.decode("utf-8", "replace")
-        import ast
-        path, user_site, prefix, no_write = ast.literal_eval(out.strip().splitlines()[-1])
-    except (OSError, subprocess.TimeoutExpired, ValueError, SyntaxError, IndexError) as exc:
-        return faults + ["%s could not say its search path (%s)" % (python, exc)]
-    if user_site:
-        faults.append("%s has the user's site directory on (site.ENABLE_USER_SITE)" % python)
-    if prefix:
-        faults.append("%s reads compiled files from %s (sys.pycache_prefix)" % (python, prefix))
-    if not no_write:
-        faults.append("%s writes compiled files (sys.flags.dont_write_bytecode is off)" % python)
-    for entry in path[1:]:
-        if not os.path.isabs(entry):
-            if os.path.lexists(os.path.join(cwd, entry)):
-                faults.append("%s search path entry %r is not absolute and names %s, which would be searched" % (python, entry, os.path.join(cwd, entry)))
-            continue
-        w = writer_of(entry)
-        if w is not None:
-            faults.append("%s search path entry %s can be written or created by this user (%s)" % (python, entry, w))
+    for argv in ([python], [python, "-I"]):
+        faults += probe_faults(argv, environ, cwd)
     return faults
 
 
+# The variables by which the C library or a library every tool of the image links (glibc's loader, iconv, the locale
+# and message-catalogue code, the time-zone and host-alias code; libgomp's tool interface) is told to load code or
+# read a file or directory of the caller's naming. The image sets none of them. LD_LIBRARY_PATH is held entry by
+# entry (below). Other variables of the environment are passed as they are (TZ among them: the image's
+# Europe/Vienna names a file under /usr/share/zoneinfo, root's).
+LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")
+
+
 def loader_faults(environ):
-    """What is wrong with what the dynamic loader is told, as lines: LD_PRELOAD or LD_AUDIT set to anything but the
-    empty string, or an entry of LD_LIBRARY_PATH empty, not absolute, or one this user can write or create (writer_of)."""
-    faults = ["%s is set (%s)" % (k, environ[k]) for k in ("LD_PRELOAD", "LD_AUDIT") if environ.get(k)]
+    """What is wrong with what the dynamic loader and the C library are told, as lines: a variable of LOADER_NAMED set
+    to anything but the empty string, or an entry of LD_LIBRARY_PATH empty, not absolute, or one this user can write
+    or create (writer_of)."""
+    faults = ["%s is set (%s)" % (k, environ[k]) for k in LOADER_NAMED if environ.get(k)]
     value = environ.get("LD_LIBRARY_PATH")
     for d in value.split(os.pathsep) if value is not None else []:
         if not d or not os.path.isabs(d):
@@ -225,13 +266,13 @@ def main(argv):
     for f in faults:
         print("FAIL   python %s" % f)
     if not faults:
-        print("python %d entries on PYTHONPATH; no user site, no compiled-file prefix; no entry of its search path after the first can be written or created by this user"
+        print("python %d entries on PYTHONPATH; no user site, no compiled-file prefix; no entry of its search path, with -I or without, is relative or can be written or created by this user"
               % len(os.environ["PYTHONPATH"].split(os.pathsep)))
     lfaults = loader_faults(os.environ)
     for f in lfaults:
         print("FAIL   loader %s" % f)
     if not lfaults:
-        print("loader no LD_PRELOAD, no LD_AUDIT; %d entries on LD_LIBRARY_PATH, none this user can write or create"
+        print("loader none of " + ", ".join(LOADER_NAMED) + " set; %d entries on LD_LIBRARY_PATH, none this user can write or create"
               % len([d for d in os.environ.get("LD_LIBRARY_PATH", "").split(os.pathsep) if d]))
     bad += len(faults) + len(lfaults)
     for tool in image["tools"]:

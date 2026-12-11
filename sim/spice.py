@@ -27,13 +27,17 @@ gate loads this module before the first process of a parcel's, and a parcel's pr
   absolute, exist, and that the user can neither write nor make (ngspice in the image is a program, not a script,
   but it can start others by name). LD_PRELOAD set, or an entry of LD_LIBRARY_PATH that is not absolute or that
   the user can write or make, is refused by name, since either would load a library of the parcel's choosing; so is
-  LD_AUDIT or GCONV_PATH set, or any variable named SPICE_... or NGSPICE_... but SPICE_USERINIT_DIR (which run sets)
-  set, since each names a file or a directory the loader or the simulator would read (the image sets none of them).
-  The rest of the environment is passed on as it is: the home (HOME) among it (below);
+  any variable of NAMED set (LD_AUDIT, GCONV_PATH, LOCPATH, NLSPATH, TZDIR, HOSTALIASES, OMP_TOOL_LIBRARIES), or any
+  variable named SPICE_... or NGSPICE_... but SPICE_USERINIT_DIR (which run sets) set, since each names a file or a
+  directory the loader, the C library or the simulator would read (the image sets none of them). The rest of the
+  environment is passed on as it is (TMPDIR, TZ, LANG, LC_ALL, the home HOME among it: below);
 - the kit's start-up file (.spiceinit) is read once, when this module is loaded: one kit's (sky130A) is
-  /headless/.spiceinit, in the home a parcel's process can write. The copy taken at load is the one each run
-  writes beside its deck. A kit whose start-up file could not be read at load is refused by name at each run, and
-  its file is not read then;
+  /headless/.spiceinit, in the home a parcel's process can write (mode 666, root's). At each load its bytes'
+  sha256 is compared with the one env/kits.json pins for the kit (init_sha256); a kit whose file is not the pinned
+  one is refused by name at each run (INIT_FAULTS), since every process that loads this module, the next gate's or
+  a later child's in the same container, reads the file again. The copy taken at load is the one each run writes
+  beside its deck. A kit whose start-up file could not be read at load is refused by name at each run, and its
+  file is not read then;
 - where it runs. The kits' model files name further files by relative names (cap_cmomf.lib,
   ../../../../libs.ref/...), and ngspice-47 looks for each, before the kit's own, in its working directory, in the
   deck's directory and in the start-up file's directory, and up to four levels above them (sky130A). Each run
@@ -54,6 +58,9 @@ gate loads this module before the first process of a parcel's, and a parcel's pr
   tree (traced for the kits' own decks); a deck that names a file of the tree by its path has it, and what it names
   in turn, read as they are then (two of the tree's callers'
   decks include files their gate wrote under build/ just before: calib/gate/tie.py, tools/profile/gate/pex.py).
+  A file a deck includes is code to the simulator as the deck is: a .control block in it can run a command
+  (shell), load a library (pre_osdi, codemodel) or read further files (source), and it can print a line of a
+  measurement's form (echo). What holds it is whatever holds its writer (above); this module does not.
 "Can write" is the access check or ownership (writer_of). Under env/run the PATH is the pinned one and none of this
 refuses; under the image's own PATH, whose first entry /headless/.local/bin does not exist and can be made, every
 run refuses. What this does NOT cover: a process of the parcel's still alive during the run (running as the same
@@ -61,8 +68,9 @@ user it can list the temporary directory, find the new directory and write into 
 listings catch what it leaves there or changes in the two files, not a file it puts there and takes away again
 between them, and it can rewrite the files under build/sim/ after the copy, or swap the directory there for a link
 between kept_in making it and the copies, which then land where the link points); a parcel's process that ran before
-this module was loaded (what it did to PATH's directories is refused, as above, but a start-up file it changed in
-the home before the load would be the one taken); what the simulator looks for in the home (.ngspice_history,
+this module was loaded (what it did to PATH's directories and to a kit's start-up file is refused, as above; a
+file the kits' model lines name is held only by env/inside.py check against the manifests, at the container's
+start); what the simulator looks for in the home (.ngspice_history,
 .terminfo); the files the deck reads (the kit's models, found under PDK_ROOT,
 which env/inside.py checks against their manifests); a kit whose relative names reach more than 8 levels up (they
 would land in the temporary directory's parent or above), or that names a file by an absolute path a parcel's
@@ -70,6 +78,7 @@ process can write; any machine but the pinned image (README, "What this does not
 """
 import hashlib
 import io
+import json
 import os
 import re
 import shutil
@@ -92,7 +101,11 @@ class SpiceError(Exception):
 def can_write(path):
     """True if the user this runs as can write path (which exists): the access check (groups and ACLs counted), or
     ownership (an owner can change the mode). As root everything is writable."""
-    return os.access(path, os.W_OK) or os.stat(path).st_uid == os.geteuid()
+    if os.access(path, os.W_OK):
+        return True
+    if not hasattr(os, "geteuid"):      # off POSIX there is no owner's id to compare: only the access check counts
+        return False
+    return os.stat(path).st_uid == os.geteuid()
 
 
 def writer_of(path):
@@ -136,21 +149,46 @@ def entry_fault(d):
     return None
 
 
-def read_inits():
-    """The kits' start-up files, read now: {path: text}. A kit whose file cannot be found or read is left out."""
-    got = {}
+def init_pins():
+    """{kit: the sha256 env/kits.json pins for its start-up file ("init_sha256")}; {} if env/kits.json cannot be read,
+    so that every kit's file is then a fault."""
+    try:
+        with io.open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+            return dict((k["id"], k.get("init_sha256")) for k in json.load(f)["kits"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def read_inits(pins=None):
+    """The kits' start-up files, read now: ({path: text}, {path: fault}). A file whose bytes' sha256 is not the one
+    env/kits.json pins for its kit is a fault by name and is left out of the texts; a kit whose file cannot be found
+    or read is left out of both. Each process that loads this module reads them again, so the pin is compared at each
+    load: a file a parcel's process rewrote in an earlier process of the same container is refused, not taken."""
+    pins = init_pins() if pins is None else pins
+    got, faults = {}, {}
     for kit in kits.KITS:
         try:
             path = kits.path_of(kit, "init")
-            with io.open(path, encoding="utf-8") as f:
-                got[path] = f.read()
+            with io.open(path, "rb") as f:
+                data = f.read()
+            text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
         except (OSError, RuntimeError, KeyError, UnicodeDecodeError):
-            pass
-    return got
+            continue
+        h = hashlib.sha256(data).hexdigest()
+        if h != pins.get(kit):
+            faults[path] = "its sha256 is %s; env/kits.json pins %s for kit %s" % (h, pins.get(kit) or "none", kit)
+        else:
+            got[path] = text
+    return got, faults
 
 
+# The variables by which the C library or a library the simulator links (glibc's loader, iconv, the locale and
+# message-catalogue code, the time-zone and host-alias code; libgomp's tool interface) is told to load code or read a
+# file or directory of the caller's naming (env/inside.py's LOADER_NAMED, less LD_PRELOAD, refused above with its
+# own words). Each is refused when set; the image sets none.
+NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")
 SIMULATOR = find(NAME, os.environ.get("PATH", ""))
-INITS = read_inits()
+INITS, INIT_FAULTS = read_inits()
 
 
 def simulator(environ):
@@ -169,7 +207,7 @@ def simulator(environ):
     if environ.get("LD_PRELOAD"):
         raise SpiceError("LD_PRELOAD is set (%s): the simulator would load it" % environ["LD_PRELOAD"])
     for k in sorted(environ):
-        if environ[k] and (k in ("LD_AUDIT", "GCONV_PATH") or (k.startswith(("SPICE_", "NGSPICE_")) and k != "SPICE_USERINIT_DIR")):
+        if environ[k] and (k in NAMED or (k.startswith(("SPICE_", "NGSPICE_")) and k != "SPICE_USERINIT_DIR")):
             raise SpiceError("%s is set (%s): it names what the simulator or its loader would read, so it is refused" % (k, environ[k]))
     for d in environ.get("LD_LIBRARY_PATH", "").split(os.pathsep) if environ.get("LD_LIBRARY_PATH") else []:
         if not d or not os.path.isabs(d):
@@ -305,6 +343,9 @@ def run(kit, corner, body, name, cells=True, seed=None, need=(), timeout=600):
     tag = hashlib.sha256(deck.encode("utf-8")).hexdigest()[:10]
     keep = os.path.join(ROOT, "build", "sim", "%s-%s" % (re.sub(r"[^A-Za-z0-9_.-]", "_", name), tag))
     init_path = kits.path_of(kit, "init")
+    if init_path in INIT_FAULTS:
+        raise SpiceError("%s: the start-up file %s of kit %s is not the one env/kits.json pins (%s), so it is not taken"
+                         % (name, init_path, kit, INIT_FAULTS[init_path]))
     if init_path not in INITS:
         raise SpiceError("%s: the start-up file %s of kit %s was not read when sim/spice.py was loaded, so it is not read "
                          "now (a process that ran before the load could have removed it to put its own there later)"
@@ -373,9 +414,10 @@ def measures_of(log, need, name, work):
         m = MEAS.match(line)
         if m:
             try:
-                found.setdefault(m.group(1).lower(), []).append(float(m.group(2)))
-            except ValueError:
-                pass
+                value = float(m.group(2))
+            except ValueError:            # '1.2.3' has a number's characters and is none: not a measurement
+                continue
+            found.setdefault(m.group(1).lower(), []).append(value)
     tail = "\n".join(log.splitlines()[-15:])
     missing = [n for n in need if n.lower() not in found]
     if missing:

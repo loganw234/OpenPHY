@@ -5,6 +5,7 @@ directory, and, for the tests of what happens when a caller goes away, against a
 copy of env/run under test. One test needs Docker with the pinned image and is skipped without it; one needs
 /bin/bash on Linux (the image has it) and is skipped elsewhere.
 """
+import hashlib
 import importlib.machinery
 import importlib.util
 import io
@@ -108,7 +109,7 @@ sys.exit(1 if code else 0)          # a remote shell that flattens the exit code
 '''
 
 FAKE_DOCKER = '''import json, os, subprocess, sys, threading
-# stands for docker. "image inspect": the image is there. "run": the command after "env-run" and the tie is run on this
+# stands for docker. "image inspect": the image is there. "run": the command after "env-run", the tie and the pin is run on this
 # machine in the mounted directory, with the variables given by -e, and is stopped when this process's own input
 # ends, which is what the watcher in the container does. What it was asked and what it saw go into notes.
 notes = %r
@@ -127,7 +128,7 @@ for i, a in enumerate(args):
     if a == "-e":
         k, v = args[i + 1].split("=", 1)
         env[k] = v
-child = subprocess.Popen(args[args.index("env-run") + 2:], cwd=mount[:mount.rindex(":")], env=env, stdin=subprocess.DEVNULL)
+child = subprocess.Popen(args[args.index("env-run") + 3:], cwd=mount[:mount.rindex(":")], env=env, stdin=subprocess.DEVNULL)
 def watch():
     try:
         while os.read(0, 65536):
@@ -258,12 +259,37 @@ def entry_pythonpath():
     return [os.path.dirname(os.__file__)]
 
 
-def the_entry(run, command):
+def site_here():
+    """{.pth file: sha256 of its bytes} for every .pth file in the site directories of this machine's python3 (the
+    one the entry starts), read as TIED reads them."""
+    out = subprocess.run(["python3", "-I", "-S", "-c", "import json, site; print(json.dumps(site.getsitepackages()))"],
+                         stdout=subprocess.PIPE, timeout=60).stdout.decode("utf-8")
+    got = {}
+    for d in json.loads(out):
+        if os.path.isdir(d):
+            for n in sorted(os.listdir(d)):
+                if n.endswith(".pth"):
+                    with open(os.path.join(d, n), "rb") as f:
+                        got[os.path.join(d, n)] = hashlib.sha256(f.read()).hexdigest()
+    return got
+
+
+def entry_site():
+    """The .pth pin the_entry gives TIED: env/kits.json's, when it is what this machine has (in a container env/run
+    started it is: the masked file reads empty there); otherwise what this machine has."""
+    with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+        pinned = json.load(f)["image"]["site"]["pth"]
+    here = site_here()
+    return json.dumps(pinned if pinned == here else here, sort_keys=True)
+
+
+def the_entry(run, command, pin=None, path=None, pythonpath=None):
     """The container's start as env/run gives it to Docker, run here: the shell, the pinned PATH and PYTHONPATH, the
-    entry, the tie, the command (a stand-in for `docker run ... --entrypoint /bin/bash <image> -lc 'PATH=...; export
-    PATH; PYTHONPATH=...; ...; ENTRY' env-run TIED COMMAND`; without -l, so that the image's login files, which may
-    print, do not run in a test)."""
-    return ["/bin/bash", "-c", run.in_image_script(entry_path(), entry_pythonpath()), "env-run", run.TIED] + command
+    entry, the tie, the .pth pin, the command (a stand-in for `docker run ... --entrypoint /bin/bash <image> -lc
+    'PATH=...; export PATH; PYTHONPATH=...; ...; ENTRY' env-run TIED PIN COMMAND`; without -l, so that the image's
+    login files, which may print, do not run in a test)."""
+    return (["/bin/bash", "-c", run.in_image_script(path or entry_path(), pythonpath or entry_pythonpath()), "env-run", run.TIED,
+             entry_site() if pin is None else pin] + command)
 
 
 class Copying(unittest.TestCase):
@@ -477,9 +503,16 @@ class OneCall(unittest.TestCase):
         at = args.index("-lc")                     # and is started with the pinned PATH and Python, the entry, the watcher
         self.assertEqual(args[at:], ["-lc", "PATH=%s; export PATH; PYTHONPATH=%s; export PYTHONPATH; PYTHONNOUSERSITE=1; "
                                      "export PYTHONNOUSERSITE; PYTHONDONTWRITEBYTECODE=1; export PYTHONDONTWRITEBYTECODE; "
+                                     "PYTHONSAFEPATH=1; export PYTHONSAFEPATH; "
                                      "unset PYTHONPYCACHEPREFIX; %s" % (":".join(image["path"]), ":".join(image["pythonpath"]), run.ENTRY),
-                                     "env-run", run.TIED, sys.executable, "-I", "-B", "-c", prog])  # and the command: all of it
+                                     "env-run", run.TIED, json.dumps(image["site"]["pth"], sort_keys=True),
+                                     sys.executable, "-I", "-B", "-c", prog])  # and the command: all of it
         self.assertEqual(args[args.index("--entrypoint") + 1], "/bin/bash")
+        # SP1e: each .pth file env/kits.json masks has /dev/null put over it, read-only, before the image is named
+        self.assertEqual(image["site"]["masked"], ["/usr/local/lib/python3.12/dist-packages/__editable__.kqcircuits-4.9.14.pth"])
+        mounts = [args[i + 1] for i in range(args.index("--entrypoint")) if args[i] == "-v"]
+        self.assertEqual(mounts[1:], ["/dev/null:%s:ro" % m for m in image["site"]["masked"]])
+        self.assertEqual(run.ENTRY, 'exec python3 -I -S -B -c "$1" env-run "${@:2}"')
 
     def test_when_the_caller_is_killed_the_other_side_stops_the_command_and_leaves_nothing(self):
         self.stand_in_for_docker()
@@ -717,6 +750,67 @@ class Tied(unittest.TestCase):
         """SP1d B.9: an empty command is refused by name before any start (Popen([]) would raise IndexError)."""
         self.assertEqual(self.held(the_entry(self.run, [])), (127, b"env-run: no command was given; nothing was run\n"))
 
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
+    def test_a_command_that_is_there_and_cannot_be_run_gives_126_and_says_so(self):
+        """SP1e: a file that is not executable, named by its path: 126, not 127, with its name."""
+        d = tempfile.mkdtemp(prefix="openphy-126-")
+        self.addCleanup(shutil.rmtree, d, True)
+        f = os.path.join(d, "not-executable")
+        write(f, b"#!/bin/sh\necho ran\n")
+        os.chmod(f, 0o644)
+        self.assertEqual(self.held(the_entry(self.run, [f])), (126, ("env-run: %s: Permission denied\n" % f).encode("utf-8")))
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
+    def test_the_entrys_python_is_started_with_I_and_S_and_reads_no_site_directory(self):
+        """SP1e: the Python above the command (the command's parent) was started with -I and -S,
+        so it read no .pth file and imported no sitecustomize; its search path is the standard library's alone."""
+        prog = ("import os, sys; a = open('/proc/%d/cmdline' % os.getppid(), 'rb').read().split(b'\\0'); "
+                "print(a[:5])")
+        code, out = self.held(the_entry(self.run, [sys.executable, "-I", "-B", "-c", prog]))
+        self.assertEqual((code, out), (0, b"[b'python3', b'-I', b'-S', b'-B', b'-c']\n"))
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.path.exists("/bin/bash"), "needs /bin/bash on Linux (the image has it)")
+    def test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned(self):
+        """SP1e: TIED's site_faults, member by member: a .pth there and not pinned; one pinned and not there; one
+        whose bytes are not the pinned ones (the mask not taken); a pin that is not JSON; a PATH entry and a
+        PYTHONPATH entry that can be written, first, in the middle and last. Each: exit code 125, the fault named,
+        the command not run (it would leave a mark)."""
+        d = tempfile.mkdtemp(prefix="openphy-site-")
+        self.addCleanup(shutil.rmtree, d, True)
+        rw = os.path.join(d, "rw")
+        os.makedirs(rw)
+        mark = os.path.join(d, "ran")
+        cmd = [sys.executable, "-I", "-B", "-c", "open(%r, 'w').close()" % mark]
+        here = json.loads(entry_site())
+        some = sorted(here)[0]
+        other = dict(here)
+        del other[some]
+        wrong = dict(here, **{some: "0" * 64})
+        extra = dict(here, **{"/usr/lib/python3/dist-packages/not-there.pth": "1" * 64})
+        P, PP = entry_path(), entry_pythonpath()
+        cases = [
+            (json.dumps(other), P, PP, "%s is %s, pinned nowhere" % (some, here[some])),
+            (json.dumps(extra), P, PP, "/usr/lib/python3/dist-packages/not-there.pth is not there, pinned %s" % ("1" * 64)),
+            (json.dumps(wrong), P, PP, "%s is %s, pinned %s" % (some, here[some], "0" * 64)),
+            ("not json", P, PP, "it could not be looked at (JSONDecodeError("),
+            (entry_site(), [rw] + P, PP, "PATH entry %s can be written or made by this user (%s)" % (rw, rw)),
+            (entry_site(), P[:1] + [rw] + P[1:], PP, "PATH entry %s can be written or made by this user (%s)" % (rw, rw)),
+            (entry_site(), P + [rw], PP, "PATH entry %s can be written or made by this user (%s)" % (rw, rw)),
+            (entry_site(), P, [rw] + PP, "PYTHONPATH entry %s can be written or made by this user (%s)" % (rw, rw)),
+            (entry_site(), P, PP[:1] + [rw] + PP[1:], "PYTHONPATH entry %s can be written or made by this user (%s)" % (rw, rw)),
+            (entry_site(), P, PP + [os.path.join(rw, "new")], "PYTHONPATH entry %s can be written or made by this user (%s)" % (os.path.join(rw, "new"), rw)),
+        ]
+        for pin, path, pythonpath, fault in cases:
+            code, out = self.held(the_entry(self.run, cmd, pin=pin, path=path, pythonpath=pythonpath))
+            self.assertEqual(code, 125, (fault, out))
+            self.assertTrue(out.startswith(b"env-run: what the container's Pythons take at their start is not as env/kits.json pins it: "), out)
+            self.assertIn(fault.encode("utf-8"), out)
+            self.assertTrue(out.endswith(b"; nothing was run\n"), out)
+            self.assertFalse(os.path.exists(mark), fault)
+        code, out = self.held(the_entry(self.run, cmd))          # and with the pin as it is, the command runs
+        self.assertEqual((code, out), (0, b""))
+        self.assertTrue(os.path.exists(mark))
+
     def walked(self, mode):
         """The entry, run as a container's start (its own session), with the closed command under it and the
         walker under that. Returns (the entry's process, the mark, the walker's report path, the directory)."""
@@ -855,14 +949,24 @@ class PinnedPath(unittest.TestCase):
         self.assertEqual(self.script(["/usr/bin", "/foss/tools/bin", "/a/b_c.d+e-f"], ["/usr/lib/python3.12", "/p/q"]),
                          "PATH=/usr/bin:/foss/tools/bin:/a/b_c.d+e-f; export PATH; PYTHONPATH=/usr/lib/python3.12:/p/q; export PYTHONPATH; "
                          "PYTHONNOUSERSITE=1; export PYTHONNOUSERSITE; PYTHONDONTWRITEBYTECODE=1; export PYTHONDONTWRITEBYTECODE; "
+                         "PYTHONSAFEPATH=1; export PYTHONSAFEPATH; "
                          "unset PYTHONPYCACHEPREFIX; " + self.run.ENTRY)
 
+    BAD = (None, "/usr/bin", "/", ("/usr/bin",), [], ["usr/bin"], [""], ["/usr/bin", "bin"], ["/a:/b"], ["/a b"], ["/a;b"], ["/a'b"],
+           ['/a"b'], ["/a$b"], ["/a`b"], ["/a\\b"], ["/a\nb"], ["/a\tb"], ["/a*b"], ["/a/../b"], ["/.."], [None], [3],
+           ["/usr/bin/"], ["/"], ["//"], ["//usr/bin"], ["/usr//bin"], ["/usr/./bin"], ["/."], ["/usr/bin", "/usr/bin"],
+           ["/usr/bin", "/bin", "/usr/bin"])
+    GOODS = (["/a..b"], ["/a/.b"], ["/a/b."], ["/usr/bin", "/bin"], ["/A-Z_0+9.x"], ["/tmp"], ["/headless/.local/bin"])
+
     def test_what_is_not_a_list_of_absolute_plain_directories_is_refused(self):
-        for bad in (None, "/usr/bin", "/", ("/usr/bin",), [],["usr/bin"], [""], ["/usr/bin", "bin"], ["/a:/b"], ["/a b"], ["/a;b"], ["/a'b"],
-                    ['/a"b'], ["/a$b"], ["/a/../b"], ["/.."], [None]):
+        """SP1e: a backquote, a backslash, a newline, a tab and a star each refused; a part that
+        is empty (a trailing '/', '/' alone, '//'), '.' or '..'; an entry twice, next to itself or apart. Taken: a
+        name with '..' or '.' inside a part, and a directory a user can write (/tmp, the home's: env/run cannot
+        see the image's directories; the container's first process refuses them)."""
+        for bad in self.BAD:
             self.assertIsNone(self.script(bad, self.GOOD), ("path", bad))
             self.assertIsNone(self.script(self.GOOD, bad), ("pythonpath", bad))
-        for good in (["/a..b"], ["/a/.b"], ["/"]):
+        for good in self.GOODS:
             self.assertIsNotNone(self.script(good, self.GOOD), ("path", good))
             self.assertIsNotNone(self.script(self.GOOD, good), ("pythonpath", good))
 
@@ -894,6 +998,52 @@ class PinnedPath(unittest.TestCase):
                 self.assertEqual(code, 3, value)
                 self.assertEqual(out.getvalue(), "env/run: env/kits.json pins no PYTHONPATH for the image that can be used (\"pythonpath\": "
                                                  "a list of absolute directories); nothing was run.\n")
+                self.assertFalse(os.path.exists(mark))
+        finally:
+            if before is not None:
+                os.environ["OPENPHY_NO_DOCKER"] = before
+
+    def test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing(self):
+        """SP1e: pinned_site's conditions, each with a case: "site" missing or not an object; "pth" or "masked"
+        missing or of another kind; a .pth name not absolute, with a character outside PATH_SAFE, or with an empty
+        part; a hash not 64 characters, not lower-case hex, not a string; a masked name not pinned, or pinned as
+        anything but empty. Each: exit code 3, its words, Docker not called."""
+        d = tempfile.mkdtemp(prefix="openphy-pinned-")
+        self.addCleanup(shutil.rmtree, d, True)
+        with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+            kits = json.load(f)
+        mark = os.path.join(d, "docker-was-called")
+        self.run.DOCKER = [sys.executable, "-I", "-B", "-c", "import sys; open(sys.argv[1], 'w').close()", mark]
+        self.run.ROOT = d
+        E, H = hashlib.sha256(b"").hexdigest(), "a" * 64
+        good = {"pth": {"/s/a.pth": E, "/s/b.pth": H}, "masked": ["/s/a.pth"]}
+        self.assertEqual(self.run.pinned_site(good), (json.dumps(good["pth"], sort_keys=True), ["/s/a.pth"]))
+        self.assertEqual(self.run.pinned_site({"pth": {"/s/b.pth": H}, "masked": []}), (json.dumps({"/s/b.pth": H}), []))
+        before = os.environ.pop("OPENPHY_NO_DOCKER", None)
+        try:
+            for value in (None, [], "x", {"masked": []}, {"pth": {}}, {"pth": [], "masked": []}, {"pth": {}, "masked": {}},
+                          {"pth": {"s/a.pth": E}, "masked": []}, {"pth": {"/s/a b.pth": E}, "masked": []},
+                          {"pth": {"/s//a.pth": E}, "masked": []}, {"pth": {"/s/a.pth": E[:63]}, "masked": []},
+                          {"pth": {"/s/a.pth": E.upper()}, "masked": []}, {"pth": {"/s/a.pth": "g" * 64}, "masked": []},
+                          {"pth": {"/s/a.pth": None}, "masked": []}, {"pth": {"/s/b.pth": H}, "masked": ["/s/a.pth"]},
+                          {"pth": {"/s/b.pth": H}, "masked": ["/s/b.pth"]}, {"pth": {"/s/a.pth": E}, "masked": [None]}):
+                image = dict(kits["image"])
+                if value is None:
+                    del image["site"]
+                else:
+                    image["site"] = value
+                write(os.path.join(d, "env", "kits.json"), json.dumps(dict(kits, image=image)).encode("utf-8"))
+                out, keep = io.StringIO(), sys.stdout
+                sys.stdout = out
+                try:
+                    code = self.run.docker(["true"])
+                except Exception as exc:          # a failure of the test, not an error
+                    code = "raised %r" % exc
+                finally:
+                    sys.stdout = keep
+                self.assertEqual(code, 3, value)
+                self.assertEqual(out.getvalue(), "env/run: env/kits.json pins no .pth files for the image that can be used (\"site\": "
+                                                 "\"pth\", each file's sha256, and \"masked\", those pinned empty); nothing was run.\n", value)
                 self.assertFalse(os.path.exists(mark))
         finally:
             if before is not None:
@@ -1061,9 +1211,10 @@ class InsideCheck(unittest.TestCase):
         env = {"PATH": self.path("ro"), "IIC_OSIC_TOOLS_VERSION": "t", "PYTHONPATH": "/a:/b", "LD_LIBRARY_PATH": "/l::/m"}
         for py, ld, code, want in (
                 (["one", "two"], ["three"], 1, ["FAIL   python one", "FAIL   python two", "FAIL   loader three", "ENVIRONMENT: NOT AS PINNED (3)"]),
-                ([], [], 0, ["python 2 entries on PYTHONPATH; no user site, no compiled-file prefix; no entry of its search path after the first "
-                             "can be written or created by this user",
-                             "loader no LD_PRELOAD, no LD_AUDIT; 2 entries on LD_LIBRARY_PATH, none this user can write or create",
+                ([], [], 0, ["python 2 entries on PYTHONPATH; no user site, no compiled-file prefix; no entry of its search path, with -I or "
+                             "without, is relative or can be written or created by this user",
+                             "loader none of LD_PRELOAD, LD_AUDIT, GCONV_PATH, LOCPATH, NLSPATH, TZDIR, HOSTALIASES, OMP_TOOL_LIBRARIES set; "
+                             "2 entries on LD_LIBRARY_PATH, none this user can write or create",
                              "ENVIRONMENT: as pinned"])):
             self.inside.python_faults = lambda environ, python, cwd, py=py: given.append((environ.get("PYTHONPATH"), python, cwd)) or py
             self.inside.loader_faults = lambda environ, ld=ld: ld
@@ -1081,12 +1232,15 @@ class InsideCheck(unittest.TestCase):
 
 @unittest.skipUnless(os.name == "posix" and hasattr(os, "geteuid") and os.geteuid() != 0, "needs POSIX and a user who is not root (the image)")
 class InsidePython(unittest.TestCase):
-    """SP1d: env/inside.py's python_faults and loader_faults on the real file system, with this Python. python_faults'
-    conditions, member by member: PYTHONPATH not set; an entry of it as path_faults names it; PYTHONNOUSERSITE not 1;
-    PYTHONDONTWRITEBYTECODE not 1; PYTHONPYCACHEPREFIX set; the Python could not say its path; its user site on; its
-    compiled-file prefix; its writing compiled files; an absolute search path entry this user can write or create;
-    a relative one that names something in the working directory. loader_faults': LD_PRELOAD set; LD_AUDIT set; an
-    LD_LIBRARY_PATH entry empty, relative, or writable or creatable."""
+    """SP1d, SP1e: env/inside.py's python_faults, probe_faults and loader_faults on the real file system, with this
+    Python and with stand-ins. python_faults' conditions, member by member: PYTHONPATH not set; an entry of it as
+    path_faults names it (first, in the middle, last); PYTHONNOUSERSITE not 1; PYTHONDONTWRITEBYTECODE not 1;
+    PYTHONSAFEPATH not 1; PYTHONPYCACHEPREFIX set; then a probe without -I and one with it. probe_faults': it could
+    not start; it ended with a code not 0; it printed more than one line, or anything on its error output; its line is
+    not a tuple; its user site on; its compiled-file prefix; its writing compiled files (without -I); safe_path off; a
+    search path entry relative (whatever stands in the working directory: nothing, a directory, a file, a link, a
+    dangling link, a zip), or absolute and writable or creatable (first, in the middle, last). loader_faults':
+    each member of LOADER_NAMED set; an LD_LIBRARY_PATH entry empty, relative, or writable or creatable."""
 
     def setUp(self):
         self.inside = load_inside()
@@ -1095,7 +1249,7 @@ class InsidePython(unittest.TestCase):
         self.cwd = os.path.join(self.d, "cwd")
         os.makedirs(self.cwd)
         self.good = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONPATH": ":".join(entry_pythonpath()),
-                     "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+                     "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONSAFEPATH": "1"}
         self.py = sys.executable
 
     def faults(self, **change):
@@ -1117,61 +1271,191 @@ class InsidePython(unittest.TestCase):
         rw = os.path.join(self.d, "rw")
         os.makedirs(rw)
         py = self.py
+        pp = self.good["PYTHONPATH"].split(":")
+        writable = ["PYTHONPATH entry %s can be written by this user (the entry itself)" % rw,
+                    "%s search path entry %s can be written or created by this user (%s)" % (py, rw, rw)]
         cases = [
             (dict(PYTHONPATH=None), ["PYTHONPATH is not set (env/run sets the list env/kits.json pins)"]),
-            (dict(PYTHONPATH=self.good["PYTHONPATH"] + ":" + rw),
-             ["PYTHONPATH entry %s can be written by this user (the entry itself)" % rw,
-              "%s search path entry %s can be written or created by this user (%s)" % (py, rw, rw)]),
-            (dict(PYTHONPATH=self.good["PYTHONPATH"] + ":" + os.path.join(rw, "new")),
+            (dict(PYTHONPATH=":".join(pp + [rw])), writable),
+            (dict(PYTHONPATH=":".join([rw] + pp)), writable),
+            (dict(PYTHONPATH=":".join(pp[:1] + [rw] + pp[1:])), writable),
+            (dict(PYTHONPATH=":".join(pp + [os.path.join(rw, "new")])),
              ["PYTHONPATH entry %s does not exist" % os.path.join(rw, "new"),
               "%s search path entry %s can be written or created by this user (%s)" % (py, os.path.join(rw, "new"), rw)]),
             (dict(PYTHONNOUSERSITE=None), ["PYTHONNOUSERSITE is not 1, so the user's site directory is on the path",
                                            "%s has the user's site directory on (site.ENABLE_USER_SITE)" % py]),
             (dict(PYTHONDONTWRITEBYTECODE=None), ["PYTHONDONTWRITEBYTECODE is not 1",
                                                   "%s writes compiled files (sys.flags.dont_write_bytecode is off)" % py]),
+            (dict(PYTHONSAFEPATH=None), ["PYTHONSAFEPATH is not 1, so a Python started without -I puts the working directory on its path",
+                                         "%s puts the script's directory or the working directory on its search path (sys.flags.safe_path is off)" % py,
+                                         "%s search path entry '' is not absolute: it is taken in whatever directory a Python starts in" % py]),
             (dict(PYTHONPYCACHEPREFIX=rw), ["PYTHONPYCACHEPREFIX is set (%s): compiled files would be read from there" % rw,
                                             "%s reads compiled files from %s (sys.pycache_prefix)" % (py, rw)]),
         ]
         for change, want in cases:
             self.assertEqual(self.faults(**change), want, change)
 
+    def stand_in(self, out, err="", code=0):
+        """A python3 stand-in that prints out (and err on its error output) and ends with code, whatever it is asked."""
+        f = os.path.join(self.d, "fake-python3-%d" % len(os.listdir(self.d)))
+        write(f, ("#!%s -I\nimport sys\nsys.stdout.write(%r)\nsys.stderr.write(%r)\nsys.exit(%d)\n" % (sys.executable, out, err, code)).encode("utf-8"))
+        os.chmod(f, 0o755)
+        return f
+
+    def probe(self, f, argv_tail=()):
+        try:
+            return self.inside.probe_faults([f] + list(argv_tail), self.good, self.cwd)
+        except Exception as exc:                      # a failure of the test, not an error
+            self.fail("probe_faults raised %r" % exc)
+
+    def test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0(self):
+        """SP1e: a good line, then an exit code not 0; a good line and a second one; a good line and a
+        word on the error output; nothing; a line that is not the tuple. Each a fault; the good line alone none."""
+        ok = repr((["/usr/lib/python3.12"], False, None, True, True)) + "\n"
+        f = self.stand_in(ok)
+        self.assertEqual(self.probe(f), [])
+        for out, err, code, want in (
+                (ok, "", 1, "%s ended with exit code 1 when asked its search path"),
+                (ok, "", 2, "%s ended with exit code 2 when asked its search path"),
+                (ok + ok, "", 0, "%s said more than its search path (2 lines; 0 bytes on its error output)"),
+                ("x\n" + ok, "", 0, "%s said more than its search path (2 lines; 0 bytes on its error output)"),
+                (ok, "w", 0, "%s said more than its search path (1 lines; 1 bytes on its error output)"),
+                ("", "", 0, "%s said more than its search path (0 lines; 0 bytes on its error output)"),
+                ("(1, 2)\n", "", 0, None),
+                ("not python\n", "", 0, None),
+                ("None\n", "", 0, None),                       # TR8 (C, 1): a literal that is not iterable
+                ("5\n", "", 0, None),
+                ("(5, False, None, True, True)\n", "", 0, None),         # a search path that is no list
+                ("([5], False, None, True, True)\n", "", 0, None)):      # an entry that is no name
+            f = self.stand_in(out, err, code)
+            got = self.probe(f)
+            if want is None:
+                self.assertEqual(len(got), 1, got)
+                self.assertTrue(got[0].startswith("%s could not say its search path (" % f), got)
+            else:
+                self.assertEqual(got, [want % f], (out, err, code))
+
     def test_a_python_that_cannot_say_its_path_is_a_fault(self):
         self.py = os.path.join(self.d, "absent-python3")
         got = self.faults()
-        self.assertEqual(len(got), 1, got)
+        self.assertEqual(len(got), 2, got)              # without -I and with it
         self.assertTrue(got[0].startswith("%s could not say its search path (" % self.py), got)
+        self.assertTrue(got[1].startswith("%s -I could not say its search path (" % self.py), got)
 
-    def test_a_relative_search_path_entry_is_a_fault_only_when_it_names_something_in_the_working_directory(self):
-        """The image's own site directory has a .pth that puts a relative name (a path hook's) on every Python's
-        search path, -I or not; a test cannot add one of its own there (a .pth runs only in a site directory, which
-        is root's). So the case is the image's name: absent from the working directory, no fault; a directory of
-        that name made there, the fault. Where this Python has no relative entry, the test is skipped and says so."""
-        out = subprocess.run([self.py, "-c", "import json, sys; print(json.dumps([p for p in sys.path[1:] if p and not p.startswith('/')]))"],
-                             env=dict(self.good), cwd=self.cwd, stdout=subprocess.PIPE, timeout=120).stdout.decode()
-        rel = json.loads(out)
-        if not rel:
-            self.skipTest("no relative entry on this Python's search path (the image has one, from a .pth of its own)")
-        self.assertEqual(self.faults(), [])
-        os.makedirs(os.path.join(self.cwd, rel[0]))
-        self.assertEqual(self.faults(), ["%s search path entry %r is not absolute and names %s, which would be searched"
-                                         % (self.py, rel[0], os.path.join(self.cwd, rel[0]))])
+    def test_a_relative_search_path_entry_is_a_fault_whatever_stands_in_the_working_directory(self):
+        """SP1e: the name is taken in whatever directory a Python starts in, so it is a fault with
+        nothing of that name in the working directory, and with a directory, a file, a link, a dangling link and a
+        zip there; and wherever it stands on the path (first, in the middle, last). Each flag of the probe's line,
+        each with a case."""
+        rel = "__editable__.kqcircuits-4.9.14.finder.__path_hook__"
+        want = "%s search path entry %r is not absolute: it is taken in whatever directory a Python starts in"
+        for there in ("nothing", "directory", "file", "link", "dangling link", "zip"):
+            at = os.path.join(self.cwd, rel)
+            if os.path.lexists(at):
+                (shutil.rmtree if os.path.isdir(at) and not os.path.islink(at) else os.unlink)(at)
+            if there == "directory":
+                os.makedirs(at)
+            elif there == "file":
+                write(at, b"")
+            elif there == "link":
+                os.symlink(self.d, at)
+            elif there == "dangling link":
+                os.symlink(os.path.join(self.d, "absent"), at)
+            elif there == "zip":
+                import zipfile
+                with zipfile.ZipFile(at, "w") as z:
+                    z.writestr("apport_python_hook.py", "")
+            for path in ([rel, "/usr/lib/python3.12"], ["/usr/lib/python3.12", rel, "/usr/lib"], ["/usr/lib/python3.12", rel]):
+                f = self.stand_in(repr((path, False, None, True, True)) + "\n")
+                self.assertEqual(self.probe(f), [want % (f, rel)], (there, path))
+        for flags, fault in (((True, None, True, True), "%s has the user's site directory on (site.ENABLE_USER_SITE)"),
+                             ((False, "/p", True, True), "%s reads compiled files from /p (sys.pycache_prefix)"),
+                             ((False, None, False, True), "%s writes compiled files (sys.flags.dont_write_bytecode is off)"),
+                             ((False, None, True, False), "%s puts the script's directory or the working directory on its search path (sys.flags.safe_path is off)")):
+            f = self.stand_in(repr((["/usr/lib/python3.12"],) + flags) + "\n")
+            self.assertEqual(self.probe(f), [fault % f], flags)
+        f = self.stand_in(repr((["/usr/lib/python3.12"], False, None, False, True)) + "\n")
+        self.assertEqual(self.probe(f, ["-I"]), [], "-I does not read PYTHONDONTWRITEBYTECODE: not a fault of -I's probe")
 
     def test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library(self):
         rw = os.path.join(self.d, "rw")
         os.makedirs(rw)
         self.assertEqual(self.inside.loader_faults({"LD_LIBRARY_PATH": "/usr/lib:/lib"}), [])
         self.assertEqual(self.inside.loader_faults({}), [])
-        self.assertEqual(self.inside.loader_faults({"LD_PRELOAD": "", "LD_AUDIT": ""}), [])
-        cases = [({"LD_PRELOAD": "/x.so"}, ["LD_PRELOAD is set (/x.so)"]),
-                 ({"LD_PRELOAD": " "}, ["LD_PRELOAD is set ( )"]),
-                 ({"LD_AUDIT": "/x.so"}, ["LD_AUDIT is set (/x.so)"]),
-                 ({"LD_LIBRARY_PATH": "/usr/lib:"}, ["LD_LIBRARY_PATH entry '' is not absolute (an empty or relative entry is the working directory)"]),
-                 ({"LD_LIBRARY_PATH": "lib:/usr/lib"}, ["LD_LIBRARY_PATH entry 'lib' is not absolute (an empty or relative entry is the working directory)"]),
-                 ({"LD_LIBRARY_PATH": "/usr/lib:" + rw}, ["LD_LIBRARY_PATH entry %s can be written or created by this user (%s)" % (rw, rw)]),
-                 ({"LD_LIBRARY_PATH": os.path.join(rw, "new")}, ["LD_LIBRARY_PATH entry %s can be written or created by this user (%s)"
-                                                                 % (os.path.join(rw, "new"), rw)])]
+        self.assertEqual(self.inside.loader_faults(dict((k, "") for k in self.inside.LOADER_NAMED)), [])
+        self.assertEqual(self.inside.loader_faults({"TZ": "Europe/Vienna", "TMPDIR": rw, "LANG": "en_US.UTF-8"}), [])   # passed as they are
+        self.assertEqual(self.inside.LOADER_NAMED, ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES",
+                                                    "OMP_TOOL_LIBRARIES"))
+        cases = [({k: "/x.so"}, ["%s is set (/x.so)" % k]) for k in ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR",
+                                                                     "HOSTALIASES", "OMP_TOOL_LIBRARIES")]
+        cases += [({"LD_PRELOAD": " "}, ["LD_PRELOAD is set ( )"]),
+                  ({"LD_LIBRARY_PATH": "/usr/lib:"}, ["LD_LIBRARY_PATH entry '' is not absolute (an empty or relative entry is the working directory)"]),
+                  ({"LD_LIBRARY_PATH": "lib:/usr/lib"}, ["LD_LIBRARY_PATH entry 'lib' is not absolute (an empty or relative entry is the working directory)"]),
+                  ({"LD_LIBRARY_PATH": "/usr/lib:" + rw}, ["LD_LIBRARY_PATH entry %s can be written or created by this user (%s)" % (rw, rw)]),
+                  ({"LD_LIBRARY_PATH": os.path.join(rw, "new")}, ["LD_LIBRARY_PATH entry %s can be written or created by this user (%s)"
+                                                                  % (os.path.join(rw, "new"), rw)])]
         for env, want in cases:
             self.assertEqual(self.inside.loader_faults(env), want, env)
+
+
+RELATIVE_NAME = "__editable__.kqcircuits-4.9.14.finder.__path_hook__"
+# A plant of a parcel's: modules of the names a Python start asks for by itself (apport_python_hook by the image's
+# sitecustomize; msvcrt by whoever imports subprocess; _wmi by platform), each leaving a mark when imported.
+PLANT = "import os\nopen(os.path.join(%r, '%%s.%%d' %% (__name__, os.getpid())), 'w').close()\n"
+
+
+@unittest.skipUnless(os.environ.get("OPENPHY_IN_IMAGE") == "1" and sys.platform.startswith("linux"), "in the image only (env/run sets OPENPHY_IN_IMAGE=1)")
+class NoRelativeEntry(unittest.TestCase):
+    """SP1e: in a container env/run started, the file env/kits.json masks reads empty, and no Python of
+    the image (with -I, without it, -I -S, the inside check's two probes) has a relative entry on its search path or
+    imports a module put under the relative name, in a directory of the user's own, in a directory reached through a
+    link, or with a plant that takes its own directory away when it runs."""
+
+    def setUp(self):
+        with open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8") as f:
+            self.site = json.load(f)["image"]["site"]
+        self.d = os.path.realpath(tempfile.mkdtemp(prefix="openphy-norel-"))
+        self.addCleanup(shutil.rmtree, self.d, True)
+        self.marks = os.path.join(self.d, "marks")
+        os.makedirs(self.marks)
+
+    def plant(self, where, vanish=False):
+        p = os.path.join(where, RELATIVE_NAME)
+        os.makedirs(p)
+        for m in ("apport_python_hook", "msvcrt", "_wmi"):
+            text = PLANT % self.marks
+            if vanish:
+                text += "import shutil\nshutil.rmtree(%r, True)\n" % p
+            write(os.path.join(p, m + ".py"), text.encode("utf-8"))
+
+    def test_the_masked_file_reads_empty_and_every_pth_is_the_pinned_one(self):
+        self.assertEqual(self.site["masked"], ["/usr/local/lib/python3.12/dist-packages/__editable__.kqcircuits-4.9.14.pth"])
+        for m in self.site["masked"]:
+            self.assertEqual(slurp(m), b"")
+        self.assertEqual(site_here(), self.site["pth"])
+
+    def test_no_python_has_a_relative_entry_or_imports_a_plant_of_that_name(self):
+        here = os.path.join(self.d, "here")
+        gone = os.path.join(self.d, "gone")
+        for w, vanish in ((here, False), (gone, True)):
+            os.makedirs(w)
+            self.plant(w, vanish)
+        link = os.path.join(self.d, "link")
+        os.symlink(here, link)
+        prog = "import json, subprocess, platform, sys; print(json.dumps([p for p in sys.path if not p.startswith('/')]))"
+        for cwd in (here, link, gone):
+            for flags in (["-I"], [], ["-I", "-S"], ["-s"]):
+                out = subprocess.run(["python3"] + flags + ["-c", prog], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+                self.assertEqual((out.returncode, out.stdout, out.stderr), (0, b"[]\n", b""), (cwd, flags))
+        inside = load_inside()
+        for cwd in (here, link):
+            self.assertEqual(inside.python_faults(os.environ, shutil.which("python3"), cwd), [])
+        self.assertEqual(os.listdir(self.marks), [])
+        self.assertTrue(os.path.isdir(os.path.join(gone, RELATIVE_NAME)))     # it never ran: it would have taken itself away
+
+    def test_this_container_was_started_by_a_python_with_I_and_S(self):
+        with open("/proc/1/cmdline", "rb") as f:
+            self.assertEqual(f.read().split(b"\0")[:5], [b"python3", b"-I", b"-S", b"-B", b"-c"])
 
 
 @unittest.skipUnless(os.name == "posix" and hasattr(os, "geteuid") and os.geteuid() != 0, "needs POSIX and a user who is not root (the image)")
@@ -1198,6 +1482,128 @@ class InsideCanWrite(unittest.TestCase):
 
     def test_a_path_not_there_under_a_writable_directory_can_be_made(self):
         self.assertEqual(self.inside.writer_of(os.path.join(self.d, "a", "b")), self.d)
+
+    def test_a_link_in_a_writable_directory_to_a_system_one_is_writable_as_written(self):
+        """TR8 (C, 3): writer_of looks at the path as written as well as resolved: a link the user made, in a
+        directory the user can write, to /usr/bin can be replaced, though /usr/bin cannot be written."""
+        link = os.path.join(self.d, "bin")
+        os.symlink("/usr/bin", link)
+        self.assertEqual(self.inside.writer_of(link), self.d)
+        self.assertEqual(self.inside.writer_of(os.path.join(link, "ls")), self.d)
+
+    def test_a_directory_of_a_tools_name_is_passed_over(self):
+        """TR8 (C, 3): find_tool takes only a file: a directory named as the tool (searchable, so X_OK says yes) in
+        an earlier entry is passed over for the file in a later one."""
+        first, second = os.path.join(self.d, "first"), os.path.join(self.d, "second")
+        os.makedirs(os.path.join(first, "tool-sp1e"))
+        write(os.path.join(second, "tool-sp1e"), b"#!/bin/sh\n")
+        os.chmod(os.path.join(second, "tool-sp1e"), 0o755)
+        self.inside.writer_of = lambda p: None
+        self.assertEqual(self.inside.find_tool("tool-sp1e", first + ":" + second), (os.path.join(second, "tool-sp1e"), None))
+        self.assertEqual(self.inside.find_tool("tool-sp1e", first), (None, "is not on the path"))
+
+    def test_without_an_owners_id_only_the_access_check_counts(self):
+        """TR8 (C, 2): off POSIX there is no os.geteuid; can_write then says what the access check says, and
+        writer_of names no writer where nothing can be written (it raised AttributeError before)."""
+        for mod in (self.inside, spice_module()):
+            keep = os.geteuid
+            del os.geteuid
+            try:
+                try:
+                    got = (mod.can_write("/usr/bin"), mod.writer_of("/usr/bin"), mod.can_write(self.d))
+                except Exception as exc:          # a failure of the test, not an error
+                    got = "raised %r" % exc
+                self.assertEqual(got, (False, None, True), mod)
+            finally:
+                os.geteuid = keep
+
+
+def spice_module():
+    sys.path.insert(0, ROOT)
+    try:
+        from sim import spice
+    finally:
+        sys.path.remove(ROOT)
+    return spice
+
+
+@unittest.skipUnless(os.name == "posix" and hasattr(os, "geteuid") and os.geteuid() != 0, "needs POSIX and a user who is not root (the image)")
+class InsideMain(unittest.TestCase):
+    """TR8 (C, 3): main's faults before and beside the new ones, each a FAIL line of its own and exit code 1: no
+    python3 on the PATH; the image's version not the pinned one; a tool not found; a kit not in the image; a kit
+    with no manifest; a kit whose files differ from its manifest."""
+
+    def setUp(self):
+        self.inside = load_inside()
+        self.base = os.path.realpath(tempfile.mkdtemp(prefix="openphy-main-"))
+        self.addCleanup(shutil.rmtree, self.base, True)
+        os.makedirs(os.path.join(self.base, "ro"))
+        self.inside.ROOT = self.base
+        self.inside.python_faults = lambda environ, python, cwd: []
+        self.inside.loader_faults = lambda environ: []
+        self.inside.path_faults = lambda value: []
+        self.inside.find_tool = lambda name, value: ("/the/" + name, None)
+        self.inside.tool_lines = lambda tool: ("/the/" + tool, "a version")
+
+    def main(self, tools=(), kits=(), version="t"):
+        k = os.path.join(self.base, "kits.json")
+        write(k, json.dumps({"image": {"name": "n", "tag": "t", "digest": "d", "pdk_root": os.path.join(self.base, "pdks"), "tools": list(tools)},
+                             "kits": list(kits)}).encode("utf-8"))
+        self.inside.KITS = k
+        out, keep = io.StringIO(), sys.stdout
+        sys.stdout = out
+        try:
+            with mock.patch.dict(os.environ, {"PATH": "/usr/bin", "IIC_OSIC_TOOLS_VERSION": version, "PYTHONPATH": "/a"}, clear=True):
+                code = self.inside.main(["check"])
+        except Exception as exc:                  # a failure of the test, not an error
+            self.fail("main raised %r" % exc)
+        finally:
+            sys.stdout = keep
+        return code, out.getvalue().splitlines()
+
+    def kit(self, files=True, manifest=None):
+        kit = {"id": "k", "source_file": "SRC", "patterns": ["f.txt"], "manifest": "m/k.txt"}
+        if files:
+            write(os.path.join(self.base, "pdks", "k", "SRC"), b"src 1\n")
+            write(os.path.join(self.base, "pdks", "k", "f.txt"), b"f\n")
+        if manifest is not None:
+            write(os.path.join(self.base, "m", "k.txt"), manifest.encode("utf-8"))
+        return kit
+
+    def test_each_fault_of_main_is_a_line_of_its_own_and_fails_the_check(self):
+        good = "%s  2  f.txt\n" % hashlib.sha256(b"f\n").hexdigest()
+        code, lines = self.main(kits=[self.kit(manifest=good)])
+        self.assertEqual((code, lines[-1]), (0, "ENVIRONMENT: as pinned"), lines)
+        self.inside.find_tool = lambda name, value: (None, "is not on the path")
+        code, lines = self.main()
+        self.assertEqual(code, 1, lines)
+        self.assertIn("FAIL   python python3 is not on the path", lines)
+        self.assertEqual(lines[-1], "ENVIRONMENT: NOT AS PINNED (1)")
+        self.inside.find_tool = lambda name, value: ("/the/" + name, None)
+        shutil.rmtree(os.path.join(self.base, "pdks"), True)
+        cases = [
+            (dict(version="u"), ["FAIL   the image says its version is 'u', env/kits.json says 't'"]),
+            (dict(kits=[self.kit(files=False)]), ["FAIL   kit k is not in the image at %s" % os.path.join(self.base, "pdks", "k")]),
+        ]
+        for kw, want in cases:
+            code, lines = self.main(**kw)
+            self.assertEqual(code, 1, (kw, lines))
+            for w in want:
+                self.assertIn(w, lines, kw)
+            self.assertEqual(lines[-1], "ENVIRONMENT: NOT AS PINNED (1)", kw)
+        self.inside.tool_lines = lambda tool: (None, "is not on the path")
+        code, lines = self.main(tools=["ngspice"])
+        self.assertEqual((code, lines[-1]), (1, "ENVIRONMENT: NOT AS PINNED (1)"), lines)
+        self.assertIn("FAIL   tool ngspice is not on the path", lines)
+        self.inside.tool_lines = lambda tool: ("/the/" + tool, "a version")
+        shutil.rmtree(os.path.join(self.base, "m"), True)
+        code, lines = self.main(kits=[self.kit()])
+        self.assertEqual((code, lines[-1]), (1, "ENVIRONMENT: NOT AS PINNED (1)"), lines)
+        self.assertIn("FAIL   kit k has no manifest at m/k.txt", lines)
+        code, lines = self.main(kits=[self.kit(manifest="%s  2  g.txt\n" % hashlib.sha256(b"f\n").hexdigest())])
+        self.assertEqual((code, lines[-1]), (1, "ENVIRONMENT: NOT AS PINNED (1)"), lines)
+        self.assertIn("FAIL   kit k: in the manifest and not in the image as recorded: g.txt", lines)
+        self.assertIn("FAIL   kit k: in the image and not in the manifest as recorded: f.txt", lines)
 
 
 if __name__ == "__main__":
