@@ -207,8 +207,11 @@ simulator, which `sim/spice.py` started as `ngspice`, among them). Two mends, ea
   directory above it can be written, when a `PATH` entry ahead of the one it was found in is not absolute, does not
   exist, is not a directory, or can be written or made, when `LD_PRELOAD` is set, or when an `LD_LIBRARY_PATH` entry is not absolute or
   can be written or made. It starts the simulator by its absolute path, with a `PATH` of the entries that exist and
-  cannot be written or made. It reads the kits' start-up files (`.spiceinit`) when loaded, and writes the deck,
-  the start-up file and the log as new files, removing whatever was in their place (a link, say). Under the image's
+  cannot be written or made, in the simulator's own directory (not the deck's, which is under `build/`: ngspice looks
+  for a file a kit's file names as relative first in the directory it runs in, and in the image it looked there for
+  ihp-sg13g2's and, by `../../libs.ref/`, for sky130A's models). It reads the kits' start-up files (`.spiceinit`)
+  when loaded, and writes the deck, the start-up file and the log as new files, removing whatever was in their place
+  (a link, say). Under the image's
   own `PATH` (not through `env/run`) every simulation is refused, since its first entry can be made.
 
 "Can write" is either of: the access check says so (`os.access`, which counts groups and ACLs), or the user owns
@@ -228,7 +231,8 @@ it (an owner can change the mode). As root everything can be written, so as root
   pinned `PATH`, which no parcel's process can add to; run any other way, they are not covered.
 - Files a tool reads at start from a place the user can write, other than the simulator's start-up file: the
   home's other files (`.magicrc`, `.klayout/`, `.xschem/` and the like, all writable) are read by the tools that
-  use them; `PYTHONPATH` in the image names `/headless/.local/...`, which `python3 -I` does not read. A login or
+  use them; the simulator itself looks in the home for `.ngspice_history` and `.terminfo` (absent in the image, and
+  makeable); `PYTHONPATH` in the image names `/headless/.local/...`, which `python3 -I` does not read. A login or
   interactive shell started after a parcel's process would read the home's `.bashrc` (mode 666) or a `.profile`
   the process made; no command of `env/run`, `env/inside.py` or `sim/spice.py` starts one then (`env/run`'s login
   shell is the container's first process, and `env/inside.py` no longer asks `bash` where a tool is).
