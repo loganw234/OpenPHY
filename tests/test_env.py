@@ -461,16 +461,23 @@ class PinnedPath(unittest.TestCase):
     def setUp(self):
         self.run = load_run()
 
+    def script(self, value):
+        """in_image_script(value); anything it raises is a failure of the test, not an error."""
+        try:
+            return self.run.in_image_script(value)
+        except Exception as exc:
+            self.fail("in_image_script(%r) raised %r" % (value, exc))
+
     def test_the_pinned_list_is_set_before_the_watcher(self):
-        self.assertEqual(self.run.in_image_script(["/usr/bin", "/foss/tools/bin", "/a/b_c.d+e-f"]),
+        self.assertEqual(self.script(["/usr/bin", "/foss/tools/bin", "/a/b_c.d+e-f"]),
                          "PATH=/usr/bin:/foss/tools/bin:/a/b_c.d+e-f; export PATH; " + self.run.TIED)
 
     def test_what_is_not_a_list_of_absolute_plain_directories_is_refused(self):
         for bad in (None, "/usr/bin", "/", ("/usr/bin",), [],["usr/bin"], [""], ["/usr/bin", "bin"], ["/a:/b"], ["/a b"], ["/a;b"], ["/a'b"],
                     ['/a"b'], ["/a$b"], ["/a/../b"], ["/.."], [None]):
-            self.assertIsNone(self.run.in_image_script(bad), bad)
+            self.assertIsNone(self.script(bad), bad)
         for good in (["/a..b"], ["/a/.b"], ["/"]):
-            self.assertIsNotNone(self.run.in_image_script(good), good)
+            self.assertIsNotNone(self.script(good), good)
 
     def test_docker_refuses_when_env_kits_json_pins_no_path_and_starts_nothing(self):
         d = tempfile.mkdtemp(prefix="openphy-pinned-")
@@ -493,6 +500,8 @@ class PinnedPath(unittest.TestCase):
                 sys.stdout = out
                 try:
                     code = self.run.docker(["true"])
+                except Exception as exc:          # a failure of the test, not an error
+                    code = "raised %r" % exc
                 finally:
                     sys.stdout = keep
                 self.assertEqual(code, 3, value)
