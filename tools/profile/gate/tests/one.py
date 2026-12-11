@@ -19,6 +19,7 @@ import test_gate as h   # noqa: E402
 def main(names):
     bad = 0
     verdicts = []
+    caught = []
     g = h.load_check()
     scenarios = {n: h.SCENARIOS[n] for n in names}
     base, _skipped = h.take_baseline(scenarios, h.HAVE_IMAGE, g)
@@ -30,12 +31,15 @@ def main(names):
                 continue
             verdict, detail = h.judge(entry, base)
             verdicts.append(verdict)
-            h.tell("    %-11s %s%s" % (verdict, entry[0], "" if verdict == "caught" else "  [%s]" % detail))
+            if verdict == "caught":
+                caught.append((entry[0], entry[1]))
+            h.tell("    %-11s %s  [%s]" % (verdict, entry[0], h.kind_of(entry[0], entry[1]) if verdict == "caught" else detail))
             bad += verdict != "caught"
     line, ok = h.tally(verdicts)
     held = sum(1 for n in names if base[n] is True)
     h.tell("baseline: %d of %d named scenarios hold on the gate as it is" % (held, len(names)))
     h.tell(line)
+    h.tell(h.kinds_line(caught))
     return 1 if (bad or not ok) else 0
 
 

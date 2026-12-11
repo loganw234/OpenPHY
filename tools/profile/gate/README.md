@@ -716,6 +716,23 @@ so one miss hides no other. The harness itself is tested (`harness_judges_a_brea
 expectation into `false`; some scenarios also turn "the gate fell over on this" into `false` (a list in `more_scenarios.build`);
 an exception from a break's text that is not a typing error and not in those scenarios is `raised`, not a catch. What it cannot
 tell: a break text with a typing error that surfaces as another exception inside one of those listed scenarios counts as a catch.
+**Catches by an exception, counted (round 9, GA9d).** A wrapper that turns an exception into `false` (`judged` in
+`more_scenarios_d.py` and `_e.py`; the `falls` list and the AssertionError branch, for an AssertionError raised outside
+`tests/`, in `more_scenarios.build`; `worker_answers`' own; `settle_cases`' odd entries) or into a `FELL` line (`run` in
+`test_gate.py`, `runr` in `more_scenarios.py`) notes the exception's type and the file and line it was raised at. A break
+caught while such an exception was noted, one the same scenario does not also note on the gate as it is, is caught **by an
+exception**; every other catch is **by the scenario's own expectation**. Each caught break's line says which (`caught` first, as
+before), and a line after the count line, `catches by an exception: N of M caught (...)`, counts and names them; the count line
+and the rule of pass and fail are unchanged, and a catch by an exception is still a catch (test
+`harness_counts_catches_by_kind`). Such a catch holds only while the code under the break keeps raising: one went quiet in round 9,
+"the sweep is the code's" (GA9c), when round 8's and round 9's guards in `gridpoint.settle` stopped the fall-over that had been
+its catch. Some are sound all the same: where the break's fault is the fall-over itself ("... falls over the gate", "... stops
+the gate on KeyError"), or where the exception is a stand-in's own signal (`RuntimeError("the gate went on")`). Measured on
+8f60ea4's code (GA9d, `one.py`, all 71 scenarios in two runs, every break judged): **46 of the 449 catches are by an
+exception** and 403 by the scenarios' own expectation; 28 of the 46 are in the 29 scenarios with a wrapper of their own (`judged`,
+`falls`, `worker_answers`, `settle_cases`), 18 in the other 42 by a `FELL` line. Most of the 18 are breaks whose fault is the
+fall-over ("4b does not look for a missing corner"); the list, by break, with the exception and its line, is in GA9d's report and
+is the next round's to look at.
 The last full run: 345 of 345 caught, baseline 59 of 59, 0 skipped; 8 tests, OK, exit 0 (`controls/tests.txt`, GA7, on
 1274269, the tree of round 7). In rounds 8 and 9 (GA8, GA9) only the scenarios each touched were run with their breaks
 (`one.py`, named in the ledger), and the baseline of all without breaks; the whole run is the lead's. So `controls/tests.txt`

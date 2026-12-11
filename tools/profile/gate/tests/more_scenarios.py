@@ -65,6 +65,7 @@ def build(h):
                 raise
             except Exception as exc:
                 fell = exc
+                h.turned(exc, "runr (a FELL line)")
         return ret, h.lines_of(buf.getvalue(), fell)
 
     def has(lines, name, mark, sub):
@@ -547,10 +548,14 @@ def build(h):
                 return fn(g)
             except h.TYPING:
                 raise
-            except AssertionError:
+            except AssertionError as exc:
+                # the scenario's own assert is its expectation; an AssertionError raised in the gate's code is not
+                if not os.path.abspath(h.raised_path(exc)).startswith(h.HERE + os.sep):
+                    h.turned(exc, "judging (AssertionError)")
                 return False
-            except Exception:
+            except Exception as exc:
                 if falling:
+                    h.turned(exc, "judging (falls)")
                     return False
                 raise
         wrapped.__doc__ = fn.__doc__

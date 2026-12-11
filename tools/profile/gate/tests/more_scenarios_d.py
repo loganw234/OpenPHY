@@ -27,7 +27,8 @@ def build(h, S, B, scenario, brk, patched, runr, has):
                 return fn(g)
             except h.TYPING:
                 raise
-            except Exception:
+            except Exception as exc:
+                h.turned(exc, "judged (more_scenarios_d)")
                 return False
         wrapped.__doc__ = fn.__doc__
         return wrapped

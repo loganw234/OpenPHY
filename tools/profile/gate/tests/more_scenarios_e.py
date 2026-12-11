@@ -47,7 +47,8 @@ def build(h, S, B, scenario, brk, patched, runr, has):
                 return fn(g)
             except h.TYPING:
                 raise
-            except Exception:
+            except Exception as exc:
+                h.turned(exc, "judged (more_scenarios_e)")
                 return False
         wrapped.__doc__ = fn.__doc__
         return wrapped
@@ -345,7 +346,8 @@ def build(h, S, B, scenario, brk, patched, runr, has):
                 except ValueError as exc:
                     ok = ok and not (field == "table_ps" and v == -1.0)
                     ok = ok and ("the table's %s is %s" % (what, word)) in str(exc) and st["decks"] == 0
-                except Exception:
+                except Exception as exc:
+                    h.turned(exc, "settle_cases (odd entries)")
                     ok = ok and field == "table_ps" and v == -1.0
         # a Liberty number too large for a float reads as inf (float of text), which the line above names
         ok = ok and math.isinf(float("1" + "0" * 400))

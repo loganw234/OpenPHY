@@ -126,6 +126,7 @@ def run(mod, fn, *args):
             raise
         except Exception as exc:
             fell = exc
+            turned(exc, "run (a FELL line)")
     return lines_of(buf.getvalue(), fell)
 
 
@@ -684,6 +685,54 @@ SKIPPED = {"scenarios": [], "breaks": []}
 MOST_SAID = 20      # lines of what one run of a scenario printed that are shown
 TALLY = []          # the breaks' count line, printed again as the class's last line
 
+# Catches by an exception (GA9d). A wrapper that turns an exception into false (the `judged` of more_scenarios_d and _e, the
+# `falls` list of more_scenarios.build, worker_answers' own, settle_cases' odd entries) or into a FELL line (run, runr) calls
+# turned(); while a scenario runs, TURNED holds (by, type, where it was raised). A break caught while a wrapper turned an
+# exception that the same scenario did not also turn on the gate as it is is a catch "by an exception": it holds only while the
+# code under the break keeps raising. Every other catch is "by its own expectation". Counted and named; still a catch.
+TURNED = []
+BASE_TURNED = {}    # scenario name -> the set of TURNED entries on the gate as it is
+KIND = {}           # (break label, scenario) -> ("expectation", "") or ("exception", what was turned)
+
+
+def last_frame(exc):
+    tb, last = exc.__traceback__, None
+    while tb is not None:
+        last, tb = tb, tb.tb_next
+    return last
+
+
+def raised_path(exc):
+    """The file an exception was raised in (the last frame of its traceback)."""
+    last = last_frame(exc)
+    return last.tb_frame.f_code.co_filename if last is not None else "?"
+
+
+def where_raised(exc):
+    """'file:line' of the frame an exception was raised in."""
+    last = last_frame(exc)
+    if last is None:
+        return "?"
+    return "%s:%d" % (os.path.basename(last.tb_frame.f_code.co_filename), last.tb_lineno)
+
+
+def turned(exc, by):
+    """A wrapper turned this exception into false (or into a FELL line): note it."""
+    TURNED.append((by, type(exc).__name__, where_raised(exc)))
+
+
+def kind_of(label, scenario):
+    """How a caught break was caught, for its own line."""
+    kind, what = KIND.get((label, scenario), ("expectation", ""))
+    return "by an exception: " + what if kind == "exception" else "by its own expectation"
+
+
+def kinds_line(caught):
+    """The line after the count line: of the breaks caught (a list of (label, scenario)), how many by an exception, named."""
+    exc = [(k, KIND[k][1]) for k in caught if KIND.get(k, ("", ""))[0] == "exception"]
+    return "catches by an exception: %d of %d caught (%d by the scenario's own expectation)%s" % (
+        len(exc), len(caught), len(caught) - len(exc), "".join("; %s (%s): %s" % (k[0], k[1], w) for k, w in exc))
+
 
 def tell(text):
     """A line of the suite's own, flushed at once: unittest writes its count to standard error, and a line kept in standard
@@ -733,10 +782,12 @@ def take_baseline(scenarios, have_image, g):
             skipped.append(name)
             tell("SKIPPED (no image): scenario %s" % name)
             continue
+        TURNED[:] = []
         try:
             base[name] = bool(quietly(name, fn, g))
         except Exception as exc:
             base[name] = "raised %s: %s" % (type(exc).__name__, str(exc)[:200])
+        BASE_TURNED[name] = set(TURNED)
     return base, skipped
 
 
@@ -775,12 +826,17 @@ def judge(entry, base, scenarios=None, build=None):
     except Exception as exc:
         return "typing", "%s: %s" % (type(exc).__name__, str(exc)[:150])
     try:
+        TURNED[:] = []
         try:
             judged = quietly(scenario, fn, broken)
         except TYPING as exc:
             return "typing", "%s: %s" % (type(exc).__name__, str(exc)[:150])
         except Exception as exc:
             return "raised", "%s: %s" % (type(exc).__name__, str(exc)[:150])
+        if not judged:
+            new = [t for t in TURNED if t not in BASE_TURNED.get(scenario, set())]
+            KIND[(label, scenario)] = (("exception", ", ".join("%s at %s by %s" % (t[1], t[2], t[0]) for t in new))
+                                       if new else ("expectation", ""))
         return ("missed", "scenario %s still holds" % scenario) if judged else ("caught", scenario)
     finally:
         restore()
@@ -826,13 +882,14 @@ class TestGate(unittest.TestCase):
                     tell("SKIPPED (no image): break '%s' (scenario %s)" % (label, scenario))
                     continue
                 judged_n += 1
-                tell("%-11s %s  [%s]" % (verdict, label, detail if verdict != "caught" else "scenario " + detail))
+                tell("%-11s %s  [%s]" % (verdict, label, detail if verdict != "caught" else "scenario " + detail + "; " + kind_of(label, scenario)))
                 caught += verdict == "caught"
                 self.assertEqual(verdict, "caught", "the break '%s' (scenario %s) is not caught: %s: %s" % (label, scenario, verdict, detail))
         tell("breaks: %d of %d caught, each by a scenario that held on the gate as it is (baseline %d of %d; %d breaks skipped for want of the image)"
               % (caught, judged_n, sum(1 for v in base.values() if v is True), len(base), len(SKIPPED["breaks"])))
         line, ok = tally(verdicts)
         tell(line)
+        tell(kinds_line([(e[0], e[1]) for e, v in zip(BREAKS, verdicts) if v == "caught"]))
         TALLY[:] = [line]
         self.assertTrue(ok, line)
 
@@ -875,6 +932,51 @@ class TestGate(unittest.TestCase):
         for scenario, mutation, want in cases:
             verdict, detail = judge(("a break", scenario, mutation), base, scen)
             self.assertEqual(verdict, want, "%s with %r: %s" % (scenario, mutation[0][:20], detail))
+
+    def test_harness_counts_catches_by_kind(self):
+        """A break caught by the scenario's own returned false is counted 'by its own expectation'; one caught because a
+        wrapper turned an exception into false is counted 'by an exception', with the exception's type and where it was raised;
+        an exception the scenario also turns on the gate as it is is not counted against the break. The count line is unchanged."""
+        def turning(fn):
+            def wrapped(g):
+                try:
+                    return fn(g)
+                except Exception as exc:
+                    turned(exc, "test wrapper")
+                    return False
+            return wrapped
+
+        def falls_on_flag(g):
+            if hasattr(g, "HARNESS_FLAG"):
+                return {}["fell over"]
+            return True
+
+        def always_turns(g):
+            try:
+                {}["as it is too"]
+            except KeyError as exc:
+                turned(exc, "test wrapper")
+            return not hasattr(g, "HARNESS_FLAG")
+        scen = {"own": (lambda g: not hasattr(g, "HARNESS_FLAG"), False), "turned": (turning(falls_on_flag), False),
+                "both": (always_turns, False)}
+        with contextlib.redirect_stdout(io.StringIO()):
+            base, _ = take_baseline(scen, True, types.SimpleNamespace())
+        self.assertEqual(base, {"own": True, "turned": True, "both": True})
+        flag = ("LINES = []\n", "LINES = []\nHARNESS_FLAG = 1\n")
+        for name in scen:
+            self.assertEqual(judge(("a break of " + name, name, flag), base, scen)[0], "caught", name)
+        self.assertEqual(KIND[("a break of own", "own")], ("expectation", ""))
+        self.assertEqual(KIND[("a break of both", "both")], ("expectation", ""))
+        kind, what = KIND[("a break of turned", "turned")]
+        self.assertEqual(kind, "exception")
+        self.assertTrue(what.startswith("KeyError at test_gate.py:") and what.endswith(" by test wrapper"), what)
+        self.assertEqual(kind_of("a break of turned", "turned"), "by an exception: " + what)
+        self.assertEqual(kind_of("a break of own", "own"), "by its own expectation")
+        caught = [("a break of " + n, n) for n in scen]
+        line = kinds_line(caught)
+        self.assertTrue(line.startswith("catches by an exception: 1 of 3 caught (2 by the scenario's own expectation); "
+                                        "a break of turned (turned): KeyError at test_gate.py:"), line)
+        self.assertTrue(tally(["caught"] * 3)[0].startswith("breaks: 3 judged: 3 caught, 0 missed, 0 anchor, 0 typing, 0 raised, 0 no baseline"))
 
     def test_harness_counts_and_fails_on_anchor_and_missed(self):
         """The suite's last line counts each verdict, and passes only when every judged break is caught: one anchor (a break

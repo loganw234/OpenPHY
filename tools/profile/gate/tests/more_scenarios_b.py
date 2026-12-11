@@ -609,7 +609,8 @@ def build(h, S, B, scenario, brk, patched, runr, has, good_profile, with_data, m
             code, r = call(e, "probe", [])
             ok = ok and code == 0 and r["ok"] is False and r["type"] == "RuntimeError" and len(r["message"]) == 2000
             return ok
-        except BaseException:
+        except BaseException as exc:
+            h.turned(exc, "worker_answers")
             return False
         finally:
             sys.path[:] = saved
