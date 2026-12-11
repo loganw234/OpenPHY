@@ -1,30 +1,94 @@
 {
+ "ENTRY: the container's first Python is started with -I": {
+  "sha256": "967fd936c7c2e5f5bd2cd0f8b12b6767cb9c90808a7e3428deddba4061c89dbe",
+  "tests": [
+   "tests.test_env.OneCall.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends",
+   "tests.test_env.Tied.test_a_command_ended_by_a_signal_gives_128_and_the_signals_number",
+   "tests.test_env.Tied.test_a_command_that_is_not_there_gives_127_and_says_so",
+   "tests.test_env.Tied.test_a_command_that_is_there_and_cannot_be_run_gives_126_and_says_so",
+   "tests.test_env.Tied.test_a_process_below_the_command_cannot_hold_the_containers_input_open",
+   "tests.test_env.Tied.test_a_process_below_the_command_cannot_put_a_byte_into_the_runs_output",
+   "tests.test_env.Tied.test_a_python_the_command_starts_finds_no_module_site_file_or_compiled_file_put_in_the_images_places",
+   "tests.test_env.Tied.test_no_command_at_all_gives_127_and_says_so",
+   "tests.test_env.Tied.test_the_entry_passes_the_commands_bytes_in_their_order_and_its_exit_code",
+   "tests.test_env.Tied.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned",
+   "tests.test_env.Tied.test_the_entrys_python3_the_command_and_what_it_starts_are_found_on_the_pinned_list_only",
+   "tests.test_env.Tied.test_the_entrys_python_is_started_with_I_and_S_and_reads_no_site_directory",
+   "tests.test_env.Tied.test_the_watcher_gives_the_command_an_empty_input_and_its_own_exit_code",
+   "tests.test_env.Tied.test_the_watcher_stops_the_command_when_its_input_ends"
+  ]
+ },
+ "ENTRY: the container's first Python is started with -S (no site directory, no .pth file, no sitecustomize)": {
+  "sha256": "290afd92ea0f3d2d3f479b5cf747d03c9a0a1385ca252c15b4c3191bbc3a0ac6",
+  "tests": [
+   "tests.test_env.OneCall.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends",
+   "tests.test_env.Tied.test_a_command_ended_by_a_signal_gives_128_and_the_signals_number",
+   "tests.test_env.Tied.test_a_command_that_is_not_there_gives_127_and_says_so",
+   "tests.test_env.Tied.test_a_command_that_is_there_and_cannot_be_run_gives_126_and_says_so",
+   "tests.test_env.Tied.test_a_process_below_the_command_cannot_hold_the_containers_input_open",
+   "tests.test_env.Tied.test_a_process_below_the_command_cannot_put_a_byte_into_the_runs_output",
+   "tests.test_env.Tied.test_a_python_the_command_starts_finds_no_module_site_file_or_compiled_file_put_in_the_images_places",
+   "tests.test_env.Tied.test_no_command_at_all_gives_127_and_says_so",
+   "tests.test_env.Tied.test_the_entry_passes_the_commands_bytes_in_their_order_and_its_exit_code",
+   "tests.test_env.Tied.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned",
+   "tests.test_env.Tied.test_the_entrys_python3_the_command_and_what_it_starts_are_found_on_the_pinned_list_only",
+   "tests.test_env.Tied.test_the_entrys_python_is_started_with_I_and_S_and_reads_no_site_directory",
+   "tests.test_env.Tied.test_the_watcher_gives_the_command_an_empty_input_and_its_own_exit_code",
+   "tests.test_env.Tied.test_the_watcher_stops_the_command_when_its_input_ends"
+  ]
+ },
+ "TIED: a pin or a site that cannot be read is a fault by name, not a traceback": {
+  "sha256": "b5424cc6c63b04e9bd5c1cb3507cb5a39342502b2423d7e4cee4b7b56e29907d",
+  "tests": [
+   "tests.test_env.Tied.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned"
+  ]
+ },
  "TIED: an empty command is refused with 127 before anything is started": {
   "sha256": "dd4e15387a705ce1bbb834fb37423443e448e498917e91587ce3df7fe1946b1f",
   "tests": [
    "tests.test_env.Tied.test_no_command_at_all_gives_127_and_says_so"
   ]
  },
- "can_write: what the access check allows can be written (env/inside.py)": {
-  "sha256": "388123abefeb8ee8d4a52b3895c601a8ba40ea3075d14bf6467333b5fa8c97b9",
+ "TIED: what the Pythons take not as pinned runs nothing and ends with 125": {
+  "sha256": "4c53a8d8bbd0efc49318278b3a0755fcdcfd264194ef3c48581fb65ba2dd229d",
   "tests": [
-   "tests.test_env.InsideCanWrite.test_a_directory_of_another_users_that_the_access_check_allows_can_be_written"
+   "tests.test_env.Tied.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned"
+  ]
+ },
+ "can_write: off POSIX only the access check counts (env/inside.py)": {
+  "sha256": "60b5f95ee8e85fd6188f07fc4c63fd028792302b9aca7b3fe0246d9a0d7338d5",
+  "tests": [
+   "tests.test_env.InsideCanWrite.test_without_an_owners_id_only_the_access_check_counts"
+  ]
+ },
+ "can_write: off POSIX only the access check counts (sim/spice.py)": {
+  "sha256": "e6b022bd2021fcc2056a0b70c9ab46d78048b93512d914544c1af69453461549",
+  "tests": [
+   "tests.test_env.InsideCanWrite.test_without_an_owners_id_only_the_access_check_counts"
+  ]
+ },
+ "can_write: what the access check allows can be written (env/inside.py)": {
+  "sha256": "8cfeb9287cde3c0dd6736d192ba50d814418fd04151393934157c91d62ff9448",
+  "tests": [
+   "tests.test_env.InsideCanWrite.test_a_directory_of_another_users_that_the_access_check_allows_can_be_written",
+   "tests.test_env.InsideCanWrite.test_without_an_owners_id_only_the_access_check_counts"
   ]
  },
  "can_write: what the access check allows can be written (sim/spice.py)": {
-  "sha256": "a29e6abd11c1a3dfaa2e858bd3559e72e16a42e1af3aa169ef92b7bcef16cfaf",
+  "sha256": "f75b40216ead7a4f752d91e4537ae298ad25d97ef88f371373e7fdb872976f8d",
   "tests": [
+   "tests.test_env.InsideCanWrite.test_without_an_owners_id_only_the_access_check_counts",
    "tests.test_sim.CanWrite.test_a_directory_of_another_users_that_the_access_check_allows_can_be_written"
   ]
  },
  "can_write: what the user owns can be written (env/inside.py)": {
-  "sha256": "1cb93304fc274a5680a6d8dec2fdd2d3e52db01bc6004c4637f8f334ee3d0f74",
+  "sha256": "6a414142002ba3b4ec01e628fe6bfff72d45ffcf4aca7656ba3238e9bbe8d543",
   "tests": [
    "tests.test_env.InsideCanWrite.test_a_directory_of_the_users_own_at_mode_555_can_be_written_by_its_owner"
   ]
  },
  "can_write: what the user owns can be written (sim/spice.py)": {
-  "sha256": "19d451e367240b436b39f80bcd55f5696eb3fa98cae081eedd7e74ee00005601",
+  "sha256": "562ec18d7dc1543e8171399dd639d2c8efe67ddc9adc5010a4426abe0e2a4d5e",
   "tests": [
    "tests.test_sim.CanWrite.test_a_directory_of_the_users_own_at_mode_555_can_be_written_by_its_owner"
   ]
@@ -51,8 +115,32 @@
    "tests.test_run.ThePieces.test_every_walk_fails_by_name_on_a_directory_it_cannot_list"
   ]
  },
+ "copy_new: the copy is made new, never written through what is there (O_EXCL, O_NOFOLLOW)": {
+  "sha256": "f13ecc8e5bbe91af443f7c10bfa36634f5e94c926fe2038b62f44af65817b5e6",
+  "tests": [
+   "tests.test_sim.Apart.test_a_file_put_at_the_name_after_its_removal_is_not_written_through"
+  ]
+ },
+ "copy_new: what is copied is not followed if it is a link (O_NOFOLLOW)": {
+  "sha256": "5d93eb6f2fdef8f328a197fd2fd557317061f5b565cc5cce5d431714c431fb70",
+  "tests": [
+   "tests.test_sim.Apart.test_copy_new_does_not_copy_through_a_link"
+  ]
+ },
+ "docker: each masked .pth file has /dev/null put over it": {
+  "sha256": "a57425bebc43e6c93bda8d95d4b73f8e701d9c59ce590fa595f6ce57af5284c3",
+  "tests": [
+   "tests.test_env.OneCall.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends"
+  ]
+ },
  "docker: the container's shell is given the pinned script, not the bare entry": {
   "sha256": "d54016b50159c58bf923fcddbb9562ebac22a7782fbab72191545e403ed62818",
+  "tests": [
+   "tests.test_env.OneCall.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends"
+  ]
+ },
+ "docker: the mask is read-only": {
+  "sha256": "60b3d7849ebb6792fe51c7dcd736a62833fbe93afe8e61363947ce4b1d8e9ca2",
   "tests": [
    "tests.test_env.OneCall.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends"
   ]
@@ -108,6 +196,12 @@
   "sha256": "3a037d9aa386f9c06b0432b2e16d98cfae6a51d4d19ca65de7c1287555037308",
   "tests": [
    "tests.test_env.InsideCheck.test_a_tool_is_found_in_the_first_entry_that_has_it_runnable_and_is_refused_if_writable"
+  ]
+ },
+ "find_tool: only a file is taken for a tool": {
+  "sha256": "7d6a54c467ffd0de37153a11bf5e73bb029ee8cc51d752eaec136080c4619e7f",
+  "tests": [
+   "tests.test_env.InsideCanWrite.test_a_directory_of_a_tools_name_is_passed_over"
   ]
  },
  "find_tool: only a file the user may run is taken for a tool": {
@@ -227,6 +321,13 @@
    "tests.test_env.Tied.test_a_python_the_command_starts_finds_no_module_site_file_or_compiled_file_put_in_the_images_places"
   ]
  },
+ "in_image_script: PYTHONSAFEPATH=1 is set": {
+  "sha256": "6214a1231f0ed13397289205082c05444510f2442b85da3652b498b0be2af295",
+  "tests": [
+   "tests.test_env.OneCall.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends",
+   "tests.test_env.PinnedPath.test_the_pinned_list_is_set_before_the_entry"
+  ]
+ },
  "in_image_script: no script without a pinned PATH": {
   "sha256": "58d8274253fa2e21b513717132ebe554f259eb832ee46b17436b840832725796",
   "tests": [
@@ -253,15 +354,59 @@
    "tests.test_sim.Apart.test_what_comes_back_under_build_sim_replaces_a_planted_link_and_a_planted_file"
   ]
  },
- "loader_faults: LD_AUDIT set is a fault": {
-  "sha256": "79c68498a08881b667c9953b476d66ee00f99ab186670634aa0f7afd06ee5bee",
+ "loader_faults: GCONV_PATH set is a fault": {
+  "sha256": "170aea63871fe1eaac7250e86c5e3e726cb9261d84fe5dd2519b6d3283c5011e",
   "tests": [
+   "tests.test_env.InsideCheck.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check",
+   "tests.test_env.InsidePython.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library"
+  ]
+ },
+ "loader_faults: HOSTALIASES set is a fault": {
+  "sha256": "2049a2e07cd4c3377b9af64ed99ca0929e19f53141891d45f7c90742477e0729",
+  "tests": [
+   "tests.test_env.InsideCheck.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check",
+   "tests.test_env.InsidePython.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library"
+  ]
+ },
+ "loader_faults: LD_AUDIT set is a fault": {
+  "sha256": "94071d139f8f97578c77c6f1abfac6edc2eefe48fec3a0590020306e3245af81",
+  "tests": [
+   "tests.test_env.InsideCheck.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check",
    "tests.test_env.InsidePython.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library"
   ]
  },
  "loader_faults: LD_PRELOAD set is a fault": {
-  "sha256": "4ba1c9faa65613566f7287a8a8371c1903dcc430e1446ef8fc1c0c3a8d9f5d4d",
+  "sha256": "7d5e138850c73150362e3485ea5d8885a858a9b7203c1ac693f69af780f78a89",
   "tests": [
+   "tests.test_env.InsideCheck.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check",
+   "tests.test_env.InsidePython.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library"
+  ]
+ },
+ "loader_faults: LOCPATH set is a fault": {
+  "sha256": "f94af83b2552611c62a8a95dcbd6cba11455329eb66f4666a49b719d37a6342f",
+  "tests": [
+   "tests.test_env.InsideCheck.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check",
+   "tests.test_env.InsidePython.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library"
+  ]
+ },
+ "loader_faults: NLSPATH set is a fault": {
+  "sha256": "f5b3ac5b8db00b2ed9213a2512e9607ff502e03f112500a6feffaf58fcdd2cdc",
+  "tests": [
+   "tests.test_env.InsideCheck.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check",
+   "tests.test_env.InsidePython.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library"
+  ]
+ },
+ "loader_faults: OMP_TOOL_LIBRARIES set is a fault": {
+  "sha256": "9cd6905c06b14c2f0511041a92f878a85ec05e9d7e576958eb29f9f3db6233e4",
+  "tests": [
+   "tests.test_env.InsideCheck.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check",
+   "tests.test_env.InsidePython.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library"
+  ]
+ },
+ "loader_faults: TZDIR set is a fault": {
+  "sha256": "b35e656880d13dc2743be47553cc2104b10856ebe593a6c113f996ca05c58f32",
+  "tests": [
+   "tests.test_env.InsideCheck.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check",
    "tests.test_env.InsidePython.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library"
   ]
  },
@@ -275,6 +420,42 @@
   "sha256": "c9bff0d7cadda0899d911a27e24bf1fbe6663f80240e4e6faac536aee22429db",
   "tests": [
    "tests.test_env.InsidePython.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library"
+  ]
+ },
+ "main: a kit not in the image fails the check": {
+  "sha256": "052da459a9e43cb4a0bbb25dfc564fd9346f8628f8252c95b12c7dacb70c9095",
+  "tests": [
+   "tests.test_env.InsideMain.test_each_fault_of_main_is_a_line_of_its_own_and_fails_the_check"
+  ]
+ },
+ "main: a kit whose files differ from their manifest fails the check": {
+  "sha256": "28f04d07a41465df6c8bdf44e34a8f0306b6f9d1a8c4b72b3289022d38f3efc6",
+  "tests": [
+   "tests.test_env.InsideMain.test_each_fault_of_main_is_a_line_of_its_own_and_fails_the_check"
+  ]
+ },
+ "main: a kit with no manifest fails the check": {
+  "sha256": "d5a31b6b528a0de7e380279e0092f9b46efc6ced9f3f95990fa41b0ba44a9098",
+  "tests": [
+   "tests.test_env.InsideMain.test_each_fault_of_main_is_a_line_of_its_own_and_fails_the_check"
+  ]
+ },
+ "main: a tool not found or refused fails the check": {
+  "sha256": "2e3454bb79e15ae088aa108635ae5c6dd2333196e0d512b964b1706349a14f5c",
+  "tests": [
+   "tests.test_env.InsideMain.test_each_fault_of_main_is_a_line_of_its_own_and_fails_the_check"
+  ]
+ },
+ "main: an image whose version is not the one pinned fails the check": {
+  "sha256": "3a1c5118ccc8a02fba1d734a621d5aa927c55f7d0df673575f9359abceca77a1",
+  "tests": [
+   "tests.test_env.InsideMain.test_each_fault_of_main_is_a_line_of_its_own_and_fails_the_check"
+  ]
+ },
+ "main: no python3 on the PATH is a fault of the Python": {
+  "sha256": "32ab4633e88a008c4010021c15041a326d6077dedcf3753fcc182d4b17551e0f",
+  "tests": [
+   "tests.test_env.InsideMain.test_each_fault_of_main_is_a_line_of_its_own_and_fails_the_check"
   ]
  },
  "main: the Python's faults are counted": {
@@ -313,6 +494,12 @@
   "sha256": "13672fdcec5868bb4eb401925b12301a45a3a26011029747e98247de6e4de518",
   "tests": [
    "tests.test_run.TheOneCommand.test_a_file_the_start_checks_children_write_is_named_after_them"
+  ]
+ },
+ "measures_of: a line of a measurement's form that holds no number is passed over whole": {
+  "sha256": "d21c816d183f8328a4041add0db5bae30ab7efad1561c8941ff4224439410626",
+  "tests": [
+   "tests.test_sim.Measures.test_a_line_of_a_measurements_form_that_holds_no_number_is_no_measurement"
   ]
  },
  "note_the_tree: the top .git's kind is noted when the tree's bytes are first taken": {
@@ -386,6 +573,12 @@
    "tests.test_env.PinnedPath.test_what_is_not_a_list_of_absolute_plain_directories_is_refused"
   ]
  },
+ "pinned_list: an entry given twice is refused": {
+  "sha256": "a3ef241edc3d1df441fed465d04d2289a38196bbd3dd6f889006f6e363443c68",
+  "tests": [
+   "tests.test_env.PinnedPath.test_what_is_not_a_list_of_absolute_plain_directories_is_refused"
+  ]
+ },
  "pinned_list: an entry that is not a string is refused": {
   "sha256": "94ed6b68cf722468578ad20c24eee7ed6ee973de5ba9523a5afd79ccb64439fc",
   "tests": [
@@ -400,8 +593,14 @@
    "tests.test_env.PinnedPath.test_what_is_not_a_list_of_absolute_plain_directories_is_refused"
   ]
  },
+ "pinned_list: an entry with a '.' part is refused": {
+  "sha256": "dfafdd48d77924018e74aae847b4b8e17da88cf4a3f21282812140fac318dc1b",
+  "tests": [
+   "tests.test_env.PinnedPath.test_what_is_not_a_list_of_absolute_plain_directories_is_refused"
+  ]
+ },
  "pinned_list: an entry with a '..' part is refused": {
-  "sha256": "f36a98bd7cd546d4fa895f6d16a635a6c05a7999e2242d32924905dfcfccc8ec",
+  "sha256": "3a44b6be7e67991b04f7a1d802087b05a89cdb4846f24ecf336a072cf31b326e",
   "tests": [
    "tests.test_env.PinnedPath.test_what_is_not_a_list_of_absolute_plain_directories_is_refused"
   ]
@@ -412,10 +611,126 @@
    "tests.test_env.PinnedPath.test_what_is_not_a_list_of_absolute_plain_directories_is_refused"
   ]
  },
+ "pinned_list: an entry with an empty part is refused": {
+  "sha256": "7097e1ff17683478afccb96cd95cc043efd55e98f7fb6d1501175e995f4f09ff",
+  "tests": [
+   "tests.test_env.PinnedPath.test_what_is_not_a_list_of_absolute_plain_directories_is_refused"
+  ]
+ },
  "pinned_list: what is not a list is not a pinned list": {
   "sha256": "c82136dba83250ada3e0fcdee90f01046ded2dd06a49d6e3b50f343f6909d6c3",
   "tests": [
    "tests.test_env.PinnedPath.test_what_is_not_a_list_of_absolute_plain_directories_is_refused"
+  ]
+ },
+ "pinned_site: a .pth name pinned_list would not take is refused": {
+  "sha256": "740b2dd48e0c658355dbb6383b38a268189872fcf811f1a57e98bff146c96ead",
+  "tests": [
+   "tests.test_env.PinnedPath.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing"
+  ]
+ },
+ "pinned_site: a hash not 64 characters long is refused": {
+  "sha256": "f94190fcae970d2a96c7901e70c4c9a8334d382e0b652cbc8c83dd58ec6b5161",
+  "tests": [
+   "tests.test_env.PinnedPath.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing"
+  ]
+ },
+ "pinned_site: a hash not of lower-case hexadecimal digits is refused": {
+  "sha256": "a5c178d674d8ee9e8d60c8c151c4617758b4765285dafdf84ab3b3a56a252c09",
+  "tests": [
+   "tests.test_env.PinnedPath.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing"
+  ]
+ },
+ "pinned_site: a hash that is not a string is refused": {
+  "sha256": "157566ae8bbc302a6ac49558b81bd3c838f29a98e252a451bd0082fa4def3a96",
+  "tests": [
+   "tests.test_env.PinnedPath.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing"
+  ]
+ },
+ "pinned_site: a masked file not pinned as empty is refused": {
+  "sha256": "6b2d4358263c90f9ae2440e0980fc4483341b8f009e6148092bb8cb21f1e2f91",
+  "tests": [
+   "tests.test_env.PinnedPath.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing"
+  ]
+ },
+ "pinned_site: a masked that is not a list is refused": {
+  "sha256": "32b211b4a8a5bb73ddb563ac1f1d43ff88057cf8ab51378ee82bf5381a4a671d",
+  "tests": [
+   "tests.test_env.PinnedPath.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing"
+  ]
+ },
+ "pinned_site: a pth that is not an object is refused": {
+  "sha256": "8705d257b120637b0cd43d730c628408f09f3daf798edcd85e2dd594529f3e01",
+  "tests": [
+   "tests.test_env.PinnedPath.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing"
+  ]
+ },
+ "pinned_site: a site that is not an object is refused": {
+  "sha256": "9c22b06b5466334f69bf009fbca93a1a0c9d376ac905b8f4fb7c83fdbc5c51b6",
+  "tests": [
+   "tests.test_env.PinnedPath.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing"
+  ]
+ },
+ "probe_faults: a line that does not unpack into five, or names no list, is a fault by name (ValueError)": {
+  "sha256": "d0db40d7de1dc3655b93c2c17b1e86cb9b68f1d3b3838e0e5424cef8bc8758f1",
+  "tests": [
+   "tests.test_env.InsidePython.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0"
+  ]
+ },
+ "probe_faults: a line that is not a literal is a fault by name (SyntaxError)": {
+  "sha256": "e0e6c61e756f716989f0d3a2a9235d85c0d06ca87db30ae21958e2c01012eeed",
+  "tests": [
+   "tests.test_env.InsidePython.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0"
+  ]
+ },
+ "probe_faults: a line that is not the five-tuple is a fault": {
+  "sha256": "3be5ccb1054562db002556a128439ce935b02daba36e897790b432b5b6958528",
+  "tests": [
+   "tests.test_env.InsidePython.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0"
+  ]
+ },
+ "probe_faults: a literal that cannot be unpacked is a fault by name (TypeError)": {
+  "sha256": "8fa39af78e9ef3c01824e5646af2eea3e378da29a4888a9dc2df33ef5671698a",
+  "tests": [
+   "tests.test_env.InsidePython.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0"
+  ]
+ },
+ "probe_faults: a search path entry that is not a string is a fault": {
+  "sha256": "fa0229468c4b6863ff27cfdaa00b2ce38cdbf55dc5cc799e2b18bb1b9c638b91",
+  "tests": [
+   "tests.test_env.InsidePython.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0"
+  ]
+ },
+ "probe_faults: an exit code other than 0 is a fault": {
+  "sha256": "5aaff5c46e3f54fa4a9494dd81c33e0952c7b0ef480cb0dee2154e02771a0734",
+  "tests": [
+   "tests.test_env.InsidePython.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0"
+  ]
+ },
+ "probe_faults: anything on the error output is a fault": {
+  "sha256": "b0ba87b979920513df46b7fb61e2f4c2ee850a6dbbefa1a326fcae3977a94c3e",
+  "tests": [
+   "tests.test_env.InsidePython.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0"
+  ]
+ },
+ "probe_faults: more or fewer than one line is a fault": {
+  "sha256": "cd9b8ca8b1d96f6444b4ca662dc55783307696ce001f629168e21ec25c64a56e",
+  "tests": [
+   "tests.test_env.InsidePython.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0"
+  ]
+ },
+ "probe_faults: safe_path off is a fault": {
+  "sha256": "267797af4b59543fb1b5fa6b3dc77118def36f6766b3b037f9e718f1a588dcc7",
+  "tests": [
+   "tests.test_env.InsidePython.test_a_relative_search_path_entry_is_a_fault_whatever_stands_in_the_working_directory",
+   "tests.test_env.InsidePython.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named"
+  ]
+ },
+ "probe_faults: the first search path entry is held too": {
+  "sha256": "e0a5ce1b630632905496e7e621ba87fa2da0f8322af8704a880fe1cec181a4a6",
+  "tests": [
+   "tests.test_env.InsidePython.test_a_relative_search_path_entry_is_a_fault_whatever_stands_in_the_working_directory",
+   "tests.test_env.InsidePython.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named"
   ]
  },
  "python_faults: PYTHONDONTWRITEBYTECODE not 1 is a fault": {
@@ -442,38 +757,48 @@
    "tests.test_env.InsidePython.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named"
   ]
  },
+ "python_faults: PYTHONSAFEPATH not 1 is a fault": {
+  "sha256": "9bf4bc734de9dd1f5013dd44878fa8f18594b6e7600bfa7022295d2b8f06d2eb",
+  "tests": [
+   "tests.test_env.InsidePython.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named"
+  ]
+ },
  "python_faults: a Python that cannot say its search path is a fault": {
-  "sha256": "ac5510fb48f5e7578ec29aaf434fd0290db6b4a9d4e2c7e066cd4d55110b5d1b",
+  "sha256": "3961f083bb8b21bf3c9f768fe1284b87b034dada763b3900ecd08dc78a326e18",
   "tests": [
    "tests.test_env.InsidePython.test_a_python_that_cannot_say_its_path_is_a_fault"
   ]
  },
  "python_faults: a Python that writes compiled files is a fault": {
-  "sha256": "f5ac87edace29bf998d270c076de716cc358138e2cb95faa6e6207f0d3a03039",
+  "sha256": "aef92c9e36041dc795aa467dff6af2b062c13f085f328a4bc28d8fad12a70e44",
   "tests": [
+   "tests.test_env.InsidePython.test_a_relative_search_path_entry_is_a_fault_whatever_stands_in_the_working_directory",
    "tests.test_env.InsidePython.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named"
   ]
  },
  "python_faults: a Python with a compiled-file prefix is a fault": {
-  "sha256": "0b86ab306d75d2c5f22626af329458048c8fa8ba4e54317371146eaf494bdc24",
+  "sha256": "bbe85996ee7e547daf9a5eacd1cee1eabc6034ca9ea6ecf528e34c2a8c8f652e",
   "tests": [
+   "tests.test_env.InsidePython.test_a_relative_search_path_entry_is_a_fault_whatever_stands_in_the_working_directory",
    "tests.test_env.InsidePython.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named"
   ]
  },
  "python_faults: a Python with the user's site on is a fault": {
-  "sha256": "a4b26cbeacde06aee56c347bd08592970ffc4fc55318f50e55c3cb81c780e837",
+  "sha256": "652730f2b503b3726ce04102c3236b91a0d9ef2f6119ebf667a742fd7c38559b",
   "tests": [
+   "tests.test_env.InsidePython.test_a_relative_search_path_entry_is_a_fault_whatever_stands_in_the_working_directory",
    "tests.test_env.InsidePython.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named"
   ]
  },
  "python_faults: a relative search path entry that names something in the working directory is a fault": {
-  "sha256": "3e81c6691ec1f0597cb59910142a0dafe42021be359835ce1959f1b8ff45d2b7",
+  "sha256": "ba3eee601aa7ef2a05137ac2c0acfac184a102edcaab5106d0070e1eee0f2bf8",
   "tests": [
-   "tests.test_env.InsidePython.test_a_relative_search_path_entry_is_a_fault_only_when_it_names_something_in_the_working_directory"
+   "tests.test_env.InsidePython.test_a_relative_search_path_entry_is_a_fault_whatever_stands_in_the_working_directory",
+   "tests.test_env.InsidePython.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named"
   ]
  },
  "python_faults: a search path entry the user can write or make is a fault": {
-  "sha256": "2c57c13524460e56f0a4a008fb167f02621103c32964744f08f648292bde4590",
+  "sha256": "86d822052eafd068a5c8484159791728b7b11e2ead1d0210cb6b89aa5a73dd07",
   "tests": [
    "tests.test_env.InsidePython.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named"
   ]
@@ -482,6 +807,32 @@
   "sha256": "05497b050c706866f17fe67f704569c2665628b85fa52aae5712c00186161c04",
   "tests": [
    "tests.test_env.InsidePython.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named"
+  ]
+ },
+ "python_faults: the Python is asked with -I too": {
+  "sha256": "065a4922075e109fa816a31b4684a1a1f6506e386d7633ed176fe44a786bc4a0",
+  "tests": [
+   "tests.test_env.InsidePython.test_a_python_that_cannot_say_its_path_is_a_fault"
+  ]
+ },
+ "python_faults: the Python is asked without -I": {
+  "sha256": "8d981b04e588c87bd4b1fee256538f03abc45d63f136ad4f19401e7e5c92443f",
+  "tests": [
+   "tests.test_env.InsidePython.test_a_python_that_cannot_say_its_path_is_a_fault",
+   "tests.test_env.InsidePython.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named"
+  ]
+ },
+ "read_inits: a start-up file that is not the pinned one is left out of the texts": {
+  "sha256": "d124b1689971ccc788349dda610a7aa7c2cd88c0f2f1364b4560526922976816",
+  "tests": [
+   "tests.test_sim.Apart.test_a_start_up_file_that_is_not_the_pinned_one_is_left_out_at_the_load_and_named"
+  ]
+ },
+ "read_inits: a start-up file whose sha256 is not the pinned one is a fault": {
+  "sha256": "7ea5934932c02ce966be8567e774e46656e3f8b735201407f3fac5c5df8fa297",
+  "tests": [
+   "tests.test_sim.Apart.test_a_start_up_file_that_is_not_the_pinned_one_is_left_out_at_the_load_and_named",
+   "tests.test_sim.ApartInTheImage.test_a_marker_a_parcels_process_appended_to_the_home_start_up_file_is_refused_at_the_next_load"
   ]
  },
  "read_json: a JSON file is read only as a regular file": {
@@ -521,6 +872,18 @@
    "tests.test_sim.Apart.test_a_file_the_deck_does_not_account_for_after_the_run_is_refused_and_one_it_names_is_kept"
   ]
  },
+ "run: a deck or start-up file changed during the run is named though its length is the same": {
+  "sha256": "ff241a64b297496ab48676e01f47820f2ed9549477cf72c197f4417fe39d10dc",
+  "tests": [
+   "tests.test_sim.Apart.test_a_file_the_deck_does_not_account_for_after_the_run_is_refused_and_one_it_names_is_kept"
+  ]
+ },
+ "run: the log is written as a new file": {
+  "sha256": "261f5f993634191a3e08313700fbbc314a0110691c69b53a1646eac6be8fdaea",
+  "tests": [
+   "tests.test_sim.Apart.test_the_log_is_written_as_a_new_file_never_through_a_link_put_there"
+  ]
+ },
  "run: the simulator is started by the absolute path found at load": {
   "sha256": "96573e76336b4da8b4333cf51c4fc0968dabc66ff1bc4f47ce3b9da9283bcbbc",
   "tests": [
@@ -550,13 +913,43 @@
   ]
  },
  "simulator: GCONV_PATH set is refused": {
-  "sha256": "445e17ff381409a15e5b4f2dfc95a7dd4738bcc6846507918b8f143c6cadc662",
+  "sha256": "60b46c4b1a1d79a892753c426d106dc7b5a5d433297c461817983a475a2faf63",
+  "tests": [
+   "tests.test_sim.Simulator.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name"
+  ]
+ },
+ "simulator: HOSTALIASES set is refused": {
+  "sha256": "8decb831a7fde8594084fb0af2fe689e3169ede3c02071c71d360485b58daa9b",
   "tests": [
    "tests.test_sim.Simulator.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name"
   ]
  },
  "simulator: LD_AUDIT set is refused": {
-  "sha256": "2332d548c7da85abfad3fef90a5876c297f5cdbd91f7a6cc0bae55d82c8bdef4",
+  "sha256": "9f7d718cffc8d2c449b615188b0309e924e8e36ef9c9dd32c0f40a08187e3615",
+  "tests": [
+   "tests.test_sim.Simulator.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name"
+  ]
+ },
+ "simulator: LOCPATH set is refused": {
+  "sha256": "cefbb85b981dba13cd6c50e2b5a34f0e81f0d9a0b70b7495925d4086ff4b755a",
+  "tests": [
+   "tests.test_sim.Simulator.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name"
+  ]
+ },
+ "simulator: NLSPATH set is refused": {
+  "sha256": "b12d74403781e47f5fc46054b07abcc4212d4cfc11d338d57ed35530bfe04c9c",
+  "tests": [
+   "tests.test_sim.Simulator.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name"
+  ]
+ },
+ "simulator: OMP_TOOL_LIBRARIES set is refused": {
+  "sha256": "545baf99dcf4a266a937c1d55e6fb063c9fc606b35eb49df78b6f2b40345de22",
+  "tests": [
+   "tests.test_sim.Simulator.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name"
+  ]
+ },
+ "simulator: TZDIR set is refused": {
+  "sha256": "27ebb806cb729a00243007cb47a9cfa847069dc7e12ecd1ebccbec901028b9af",
   "tests": [
    "tests.test_sim.Simulator.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name"
   ]
@@ -583,6 +976,42 @@
   "sha256": "1ca9ddf3904e90276b041f84ad393f592266cf1dbcad8224551451c4283c22e4",
   "tests": [
    "tests.test_sim.Simulator.test_the_simulator_found_by_way_of_a_link_in_a_writable_directory_is_refused"
+  ]
+ },
+ "site_faults: a .pth file pinned and not there is a fault": {
+  "sha256": "0b32e874003aa3acf4c8813b431609555917ff21ac60b7f0819c4f5f06e9cc9e",
+  "tests": [
+   "tests.test_env.Tied.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned"
+  ]
+ },
+ "site_faults: a .pth file there and not pinned is a fault": {
+  "sha256": "2240928c4c7b814ab0c2be8c441aba712b2809bdb2be41c45b994d6683e8c339",
+  "tests": [
+   "tests.test_env.Tied.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned"
+  ]
+ },
+ "site_faults: a .pth file whose bytes are not the pinned ones is a fault": {
+  "sha256": "0991f562736128a2d84021fa63ff8f7cbfa5d47db4e4d7c64ef0ea89a08f7e03",
+  "tests": [
+   "tests.test_env.Tied.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned"
+  ]
+ },
+ "site_faults: an entry of PATH or PYTHONPATH the user can write or make is a fault": {
+  "sha256": "e285f3209a51396254c1be023b5ace831cd97ef4a124ef0b65f59f59b9c4243e",
+  "tests": [
+   "tests.test_env.Tied.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned"
+  ]
+ },
+ "site_faults: each PATH entry is looked at": {
+  "sha256": "19f9ee1bf13d68a9ac9ea5a4dd39411bbb9566ef9cf46e9fde3356b08fa0f03a",
+  "tests": [
+   "tests.test_env.Tied.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned"
+  ]
+ },
+ "site_faults: each PYTHONPATH entry is looked at": {
+  "sha256": "52be4400ea99f71dd382ad2b54627a1421f8e59addd272de629697427d6c4cad",
+  "tests": [
+   "tests.test_env.Tied.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned"
   ]
  },
  "start: a refused start ends there, with exit code 2": {
@@ -619,6 +1048,12 @@
   "sha256": "ec56a930743ecac12e1e3fddc6e2eb7e828f699b6db7df5123daf530300bcd74",
   "tests": [
    "tests.test_sim.Apart.test_anything_found_in_the_new_directory_before_the_start_is_refused_and_nothing_is_started"
+  ]
+ },
+ "strays: a directory or a file this call made that is missing is named": {
+  "sha256": "03d3e168567531b94c8396864669c2be5577bec07903c46954343589693db180",
+  "tests": [
+   "tests.test_sim.Apart.test_a_file_the_deck_does_not_account_for_after_the_run_is_refused_and_one_it_names_is_kept"
   ]
  },
  "strays: a directory owned by another user is named": {
@@ -710,6 +1145,18 @@
    "tests.test_run.ThePieces.test_every_listing_is_the_walk_and_hides_only_what_the_top_gitignore_says"
   ]
  },
+ "writable: the directories above an entry are looked at (TIED)": {
+  "sha256": "2c0801dd21b505bfcbf2fdce45ea5c8e1066e12269095b2d9315d347db037791",
+  "tests": [
+   "tests.test_env.Tied.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned"
+  ]
+ },
+ "write_new: the file is made new, never opened through what is there (O_EXCL, O_NOFOLLOW)": {
+  "sha256": "53b3032601769c9ce0838ba9165c2e818a2637ea34f79fc6295c6637521b25b2",
+  "tests": [
+   "tests.test_sim.Apart.test_a_file_put_at_the_name_after_its_removal_is_not_written_through"
+  ]
+ },
  "writer_of: a path is looked at as resolved too (env/inside.py)": {
   "sha256": "bc1226f5f26942cad7d6e08aa1416a71b3b13832b6d8f36968a9fd2d5a611a52",
   "tests": [
@@ -720,6 +1167,12 @@
   "sha256": "7d9ee213e5f2e153fa2f35f3249aee1f6ebe91c4f75f58e03de383e6c2e06767",
   "tests": [
    "tests.test_sim.Simulator.test_an_earlier_entry_that_is_a_link_to_a_writable_directory_is_refused"
+  ]
+ },
+ "writer_of: a path is looked at as written too (env/inside.py)": {
+  "sha256": "b1ecf5fd0d14a0b1aff29e4fe06ee18f7671657f53501d3ab4f78e29f423f0f9",
+  "tests": [
+   "tests.test_env.InsideCanWrite.test_a_link_in_a_writable_directory_to_a_system_one_is_writable_as_written"
   ]
  },
  "writer_of: a path is looked at as written too (sim/spice.py)": {

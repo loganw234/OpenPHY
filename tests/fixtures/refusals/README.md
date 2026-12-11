@@ -131,7 +131,9 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     O_NOFOLLOW on the copy), strays' "missing" and the log written as a new file; env/inside.py's writer_of
     looking at a path as written too, find_tool taking only a file, and main's six faults that come before or
     beside the new ones (no python3 on the PATH, the image's version, a tool, a kit not there, a kit with no
-    manifest, a kit whose files differ). Thirteen in all.
+    manifest, a kit whose files differ). Thirteen in all. (TR9: the simulator path's round SP1e wrote a test for
+    each; their entries keep TR8's comment under a line naming the test, and tr9-names-for.json names it, so a run
+    of that map shows whether it catches.)
 28. Nothing in the list removes a value of data the code reads: env/kits.json's pinned `path` and `pythonpath`
     lists, gates/parcels.json and the image's own files are read by the eight files and refused there, but a
     wrong entry in them is no removal (a removal changes code, not data), and the shell the image starts is held
@@ -162,6 +164,19 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     `-I -B` with no prefix, and the stand-ins for env/run that start it from the line they are given) are listed
     by a search of these files only: a start through another writer's helper (tests/test_run.py's Copy) is that
     writer's, and a stand-in's flags are those of the line it is given.
+37. The removals of the simulator path's mend round (TR9, SP1e, seam 99b3106) for which no test was found, by
+    reading, each with its reason in its MANUAL comment ("none found"): TIED's 125 when the first process cannot
+    close itself (quoted again with the end of its line, as `sys.exit(125)` now stands twice); site_faults' look
+    at the first process's own flags, at a PATH or PYTHONPATH entry that is not absolute and at a site directory
+    the user can write or make, and its reads of a .pth file without following a link and without waiting;
+    TIED's writable for what the user owns and for an entry as resolved; pinned_site's masked name that is not a
+    string; probe_faults' search path that is not a list, and a line too large or too deep to read. Eleven in all.
+38. A member of a tuple of named things (the loader's LOADER_NAMED, sim/spice.py's NAMED, the .pth pin) is one
+    removal only where a test names that member; for the others the tuple's first member stands for them, so a
+    member no test names is not removed on its own.
+39. A '# L<n>' at the head of a MANUAL entry's comment is the line where its quote starts; TR9 brought 334 of them up
+    to date by a script (`tr9-relines.py` in the round's scratch, not kept). Line numbers written inside a
+    comment's prose (a "now at L280") are not checked by it and may have moved.
 31. A test that a map names, or that a removal's module holds, and that is skipped where the run is (off Linux, as
     root, or where the image's Python lacks what it needs) passes there; one member of a loop of subtests that
     fails is reported as the test's failure, and the members after it are still run, but a removal caught by one

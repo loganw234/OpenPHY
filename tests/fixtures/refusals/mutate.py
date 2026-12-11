@@ -418,102 +418,102 @@ MANUAL = [
     # reading). T = tests.test_run.TheOneCommand, S = tests.test_run.SomeGatesAndManyAtOnce, R = tests.test_refusals_run.Refusals,
     # K = tests.test_refusals_run.KeepOut.
     # --- Held.replay, fail
-    # L87, other. Caught by: S.test_a_run_with_many_jobs_prints_the_same_lines_in_the_same_order_as_a_run_with_one
+    # L99, other. Caught by: S.test_a_run_with_many_jobs_prints_the_same_lines_in_the_same_order_as_a_run_with_one
     # (the --jobs run ends with exit 3 and no "2 FAILED", the serial one with exit 1).
     ("Held.replay: a failure held under --jobs is counted", "gates/run",
      '        FAILS.extend(self.fails)\n', ''),
-    # L138, other. Caught by: R.test_a_failure_gives_exit_code_1_and_counts_the_failures (and nearly every test
+    # L150, other. Caught by: R.test_a_failure_gives_exit_code_1_and_counts_the_failures (and nearly every test
     # that wants exit code 1).
     ("fail: a failure is counted", "gates/run",
      '(FAILS if h is None else h.fails).append(msg)', 'pass'),
 
     # --- check_rates
-    # L354, condition (figure). Caught by: R.test_a_rate_whose_arithmetic_is_wrong_is_not_followed_by_an_ok_for_the_rates.
+    # L490, condition (figure). Caught by: R.test_a_rate_whose_arithmetic_is_wrong_is_not_followed_by_an_ok_for_the_rates.
     ("rates: a rate is N x f / D to within 1e-9", "gates/run",
      'if abs(n * r["f_osc_ghz"] / r["divider"] - r["line_rate_gbps"]) > 1e-9:',
      'if abs(n * r["f_osc_ghz"] / r["divider"] - r["line_rate_gbps"]) > 1.0:'),
-    # L357, condition (figure). Caught by: R.test_an_oscillator_outside_the_band_is_not_also_an_arithmetic_error,
+    # L493, condition (figure). Caught by: R.test_an_oscillator_outside_the_band_is_not_also_an_arithmetic_error,
     # T.test_an_oscillator_outside_the_band_is_named.
     ("rates: an oscillator is in the band to within 1e-9", "gates/run",
      'if not lo - 1e-9 <= r["f_osc_ghz"] <= hi + 1e-9:', 'if not lo - 1.0 <= r["f_osc_ghz"] <= hi + 1.0:'),
-    # L362, condition. none found: the one test of it (divider 3) also fails the arithmetic, with the same words.
+    # L498, condition. none found: the one test of it (divider 3) also fails the arithmetic, with the same words.
     ("rates: the alternative's divider is one of the dividers", "gates/run",
      'if alt["divider"] not in dividers or abs(', 'if abs('),
-    # L362, condition. Caught by: R.test_the_committed_alternative_whose_arithmetic_is_wrong.
+    # L498, condition. Caught by: R.test_the_committed_alternative_whose_arithmetic_is_wrong.
     ("rates: the alternative is N x f / D", "gates/run",
      ' or abs(n * alt["f_osc_ghz"] / alt["divider"] - alt["line_rate_gbps"]) > 1e-9:', ':'),
-    # L362, condition (figure). Caught by: R.test_the_committed_alternative_whose_arithmetic_is_wrong.
+    # L498, condition (figure). Caught by: R.test_the_committed_alternative_whose_arithmetic_is_wrong.
     ("rates: the alternative is N x f / D to within 1e-9", "gates/run",
      'alt["line_rate_gbps"]) > 1e-9:', 'alt["line_rate_gbps"]) > 1.0:'),
 
     # --- standings_in, check_standings
-    # L384, condition. Caught by: R.test_a_standing_outside_the_list_is_not_followed_by_an_ok_for_the_standings,
+    # L520, condition. Caught by: R.test_a_standing_outside_the_list_is_not_followed_by_an_ok_for_the_standings,
     # T.test_a_standing_outside_the_list.
     ("standings: a standing in a node is found", "gates/run", 'if "standing" in node:', 'if False:'),
-    # L388, condition. Caught by: the same two (the standing tested is inside services[0].figures[0], a list).
+    # L524, condition. Caught by: the same two (the standing tested is inside services[0].figures[0], a list).
     ("standings: the walk goes into lists", "gates/run", 'elif isinstance(node, list):', 'elif False:'),
-    # L401, filter. Caught by: the same two.
+    # L537, filter. Caught by: the same two.
     ("standings: spec/interface.json's standings are checked", "gates/run",
      'for rel in ("spec/targets.json", "spec/interface.json"):', 'for rel in ("spec/targets.json",):'),
-    # L401, filter. none found (spec/targets.json holds 65 standings; no test changes one).
+    # L537, filter. none found (spec/targets.json holds 65 standings; no test changes one).
     ("standings: spec/targets.json's standings are checked", "gates/run",
      'for rel in ("spec/targets.json", "spec/interface.json"):', 'for rel in ("spec/interface.json",):'),
 
     # --- check_interface
-    # L429, condition. Caught by: R.test_the_first_bit_on_the_line_that_is_true_and_not_a_number.
+    # L564, condition. Caught by: R.test_the_first_bit_on_the_line_that_is_true_and_not_a_number.
     ("interface: a bool is not the first bit's number", "gates/run",
      'if isinstance(first, bool) or not isinstance(first, int):', 'if not isinstance(first, int):'),
-    # L429, condition. Caught by: R.test_the_first_bit_on_the_line_that_is_a_fraction (0.0 == 0 then passes);
+    # L564, condition. Caught by: R.test_the_first_bit_on_the_line_that_is_a_fraction (0.0 == 0 then passes);
     # T.test_the_first_bit_on_the_line_not_stated_in_the_file (None: a crash in the % formatting, guard's words).
     ("interface: the first bit is a whole number", "gates/run",
      'if isinstance(first, bool) or not isinstance(first, int):', 'if isinstance(first, bool):'),
 
     # --- names_a_file: its three conditions, and the value after '='
-    # L469, other. Caught by: T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate (case 5, --setting=...absent.json).
+    # L604, other. Caught by: T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate (case 5, --setting=...absent.json).
     ("names_a_file: an option's value after '=' is checked", "gates/run",
      '        arg = arg.split("=", 1)[1]\n', '        return None\n'),
-    # L470, condition. Caught by: P.test_names_a_file_takes_each_form, in TR6's run C (TR7: this said none found (no test has an argument with '/' and no file-like ending that must fail).)
+    # L605, condition. Caught by: P.test_names_a_file_takes_each_form, in TR6's run C (TR7: this said none found (no test has an argument with '/' and no file-like ending that must fail).)
     ("names_a_file: an argument with a '/' names a file", "gates/run",
      'if "/" in arg or "\\\\" in arg or FILE_LIKE.search(arg):', 'if "\\\\" in arg or FILE_LIKE.search(arg):'),
-    # L470, condition. Caught by: P.test_names_a_file_takes_each_form, in TR6's run C (TR7: this said none found (case 7's backslashed path ends in .json, so FILE_LIKE still finds it).)
+    # L605, condition. Caught by: P.test_names_a_file_takes_each_form, in TR6's run C (TR7: this said none found (case 7's backslashed path ends in .json, so FILE_LIKE still finds it).)
     ("names_a_file: an argument with a backslash names a file", "gates/run",
      'if "/" in arg or "\\\\" in arg or FILE_LIKE.search(arg):', 'if "/" in arg or FILE_LIKE.search(arg):'),
-    # L470, condition (regex). Caught by: T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate (case 6, absent.json).
+    # L605, condition (regex). Caught by: T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate (case 6, absent.json).
     ("names_a_file: an argument ending like a file's name names a file", "gates/run",
      'if "/" in arg or "\\\\" in arg or FILE_LIKE.search(arg):', 'if "/" in arg or "\\\\" in arg:'),
 
     # --- path_in_tree: each reason it gives (a `return "<reason>"` is not listed automatically; each is made
     # `return None`, the path taken as inside the tree, or its condition loses one part)
-    # L480, condition. Caught by: P.test_path_in_tree_names_each_reason, in TR6's run C (TR7: this said none found (no test gives an empty path).)
+    # L616, condition. Caught by: P.test_path_in_tree_names_each_reason, in TR6's run C (TR7: this said none found (no test gives an empty path).)
     ("path_in_tree: an empty path is refused", "gates/run", 'return "it is empty"', 'return None'),
-    # L482, condition. Caught by: T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate (case 7).
+    # L618, condition. Caught by: T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate (case 7).
     ("path_in_tree: a path with a backslash is refused", "gates/run",
      'return "it is written with a backslash; a path in the registry is written with \'/\'"', 'return None'),
-    # L483, condition. The two are one test on POSIX (os.path.isabs is startswith('/') there), so they go together.
+    # L619, condition. The two are one test on POSIX (os.path.isabs is startswith('/') there), so they go together.
     # Caught by: T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate (case 9) and
     # T.test_a_controls_kept_run_is_judged_by_its_last_line_and_must_be_a_file_under_its_gate (case 2): an absolute
     # path then falls to "has an empty part", other words.
     ("path_in_tree: an absolute path is refused", "gates/run",
      'if rel.startswith("/") or os.path.isabs(rel) or re.match(', 'if re.match('),
-    # L483, condition (regex). Caught by: P.test_path_in_tree_names_each_reason, in TR6's run C (TR7: this said none found (no test writes a drive letter; on Windows os.path.isabs holds it too).)
+    # L619, condition (regex). Caught by: P.test_path_in_tree_names_each_reason, in TR6's run C (TR7: this said none found (no test writes a drive letter; on Windows os.path.isabs holds it too).)
     ("path_in_tree: a path with a drive letter is refused", "gates/run",
      ' or re.match(r"\\A[A-Za-z]:", rel):', ':'),
-    # L485, filter. Caught by: T.test_a_controls_kept_run_is_judged_by_its_last_line_and_must_be_a_file_under_its_gate
+    # L621, filter. Caught by: T.test_a_controls_kept_run_is_judged_by_its_last_line_and_must_be_a_file_under_its_gate
     # (case 3, tests/../tests/kept_last.txt then accepted).
     ("path_in_tree: a '..' part is refused", "gates/run", '("..", ".", "")', '(".", "")'),
-    # L485, filter. Caught by: P.test_path_in_tree_names_each_reason, in TR6's run C (TR7: this said none found.)
+    # L621, filter. Caught by: P.test_path_in_tree_names_each_reason, in TR6's run C (TR7: this said none found.)
     ("path_in_tree: a '.' part is refused", "gates/run", '("..", ".", "")', '("..", "")'),
-    # L485, filter. Caught by: P.test_path_in_tree_names_each_reason, in TR6's run C (TR7: this said none found (an absolute path is refused before this on POSIX; no test writes 'a//b').)
+    # L621, filter. Caught by: P.test_path_in_tree_names_each_reason, in TR6's run C (TR7: this said none found (an absolute path is refused before this on POSIX; no test writes 'a//b').)
     ("path_in_tree: an empty part is refused", "gates/run", '("..", ".", "")', '("..", ".")'),
-    # L489, condition. Caught by: T.test_a_controls_entry_is_checked_in_a_plain_run ("it does not exist" becomes
+    # L634, condition. Caught by: T.test_a_controls_entry_is_checked_in_a_plain_run ("it does not exist" becomes
     # "it is not a regular file"). In control_set the change runs no more and no less: a script that is not there
     # is then refused there too (control_set lets only "it does not exist" through).
     ("path_in_tree: a path that is not there is refused", "gates/run",
      '        return "it does not exist"\n    except (OSError, ValueError) as exc:',
      '        return None\n    except (OSError, ValueError) as exc:'),
-    # L490, condition. none found (no test makes a link).
+    # L632, condition. none found (no test makes a link).
     ("path_in_tree: a link is refused", "gates/run", 'mode = os.lstat(full).st_mode', 'mode = os.stat(full).st_mode'),
-    # L490, condition. Caught by: T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate (case 8, model/gate as
+    # L637, condition. Caught by: T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate (case 8, model/gate as
     # the script) and ..._kept_run_is_judged_... (kept "tests": then opened, IsADirectoryError, a traceback).
     ("path_in_tree: a path that is not a regular file is refused", "gates/run",
      'if not (stat.S_ISREG(mode) or (directory_too and stat.S_ISDIR(mode))):', 'if False:'),
@@ -526,16 +526,16 @@ MANUAL = [
     # 'path_in_tree: a link is refused'). The removals are NEW's not_plain and clear_bytecode entries.
 
     # --- check_controls
-    # L513, condition. Caught by: T.test_a_controls_name_is_not_blank_and_not_another_controls (case 11, name ' ').
+    # L722, condition. Caught by: T.test_a_controls_name_is_not_blank_and_not_another_controls (case 11, name ' ').
     ("check_controls: a name that is blank once stripped is none", "gates/run",
      'if not isinstance(name, str) or not name.strip():', 'if not isinstance(name, str) or not name:'),
-    # L516, condition. Caught by: T.test_a_controls_name_is_not_blank_and_not_another_controls, in TR6's run C (TR7: this said none found (the test's two names are both exactly 'same').)
+    # L725, condition. Caught by: T.test_a_controls_name_is_not_blank_and_not_another_controls, in TR6's run C (TR7: this said none found (the test's two names are both exactly 'same').)
     ("check_controls: names that differ only in white space are the same name", "gates/run",
      'elif name.strip() in seen:', 'elif name in seen:'),
-    # L520, other. Caught by: T.test_a_controls_name_is_not_blank_and_not_another_controls (case 12).
+    # L729, other. Caught by: T.test_a_controls_name_is_not_blank_and_not_another_controls (case 12).
     ("check_controls: a second control of the same name is refused", "gates/run",
      'seen.add(name.strip())', 'pass'),
-    # L522, condition (three). Each case still fails, by other words (a path, or guard's 'could not be checked').
+    # L658, condition (three). Each case still fails, by other words (a path, or guard's 'could not be checked').
     # Caught by: R.test_a_control_whose_command_is_not_a_list_of_words_is_named_in_a_plain_run (its three cases:
     # a string, [], a list holding 3).
     ("command_faults: a command that is not a list is refused", "gates/run",
@@ -547,13 +547,13 @@ MANUAL = [
     ("command_faults: a command with a word that is not text is refused", "gates/run",
      'if not isinstance(cmd, list) or not cmd or not all(isinstance(a, str) for a in cmd):',
      'if not isinstance(cmd, list) or not cmd:'),
-    # L526, filter. Caught by: T.test_a_controls_entry_is_checked_in_a_plain_run (model/gate/absent.py as the script).
+    # L661, filter. Caught by: T.test_a_controls_entry_is_checked_in_a_plain_run (model/gate/absent.py as the script).
     ("command_faults: a command's script is checked", "gates/run", 'why = under_gate(cmd[0], gate)', 'why = None'),
-    # L526, filter. Caught by: T.test_a_controls_entry_is_checked_in_a_plain_run (--model .../absent.py),
+    # L664, filter. Caught by: T.test_a_controls_entry_is_checked_in_a_plain_run (--model .../absent.py),
     # T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate.
     ("command_faults: the files a command's arguments name are checked", "gates/run",
      'for a in (names_a_file(y) for y in cmd[1:]):', 'for a in (names_a_file(y) for y in []):'),
-    # L536, condition. Caught by: T.test_a_controls_kept_run_is_judged_by_its_last_line_and_must_be_a_file_under_its_gate, in TR6's run C (TR7: this said none found (no test gives a kept run that is not text; with this removed it still fails, by
+    # L649, condition. Caught by: T.test_a_controls_kept_run_is_judged_by_its_last_line_and_must_be_a_file_under_its_gate, in TR6's run C (TR7: this said none found (no test gives a kept run that is not text; with this removed it still fails, by
     # guard's words, as kept.split raises AttributeError).)
     ("under_gate: a kept run (or a script) that is not text is refused", "gates/run",
      'why = path_in_tree(rel) if isinstance(rel, str) else "it is not a path"',
@@ -566,7 +566,7 @@ MANUAL = [
     # (L764-767, automatic L766), so '' never equals want in a registry that passed.
 
     # --- check_registry
-    # L561, condition (three). Caught by: T.test_a_directory_written_without_its_slash;
+    # L764, condition (three). Caught by: T.test_a_directory_written_without_its_slash;
     # R.test_a_directory_that_starts_with_a_slash_is_not_written_from_the_root;
     # R.test_a_directory_with_a_backslash_is_not_written_from_the_root.
     ("registry: a directory ends with a slash", "gates/run",
@@ -575,137 +575,137 @@ MANUAL = [
      'if not d.endswith("/") or d.startswith("/") or "\\\\" in d:', 'if not d.endswith("/") or "\\\\" in d:'),
     ("registry: a directory has no backslash", "gates/run",
      'if not d.endswith("/") or d.startswith("/") or "\\\\" in d:', 'if not d.endswith("/") or d.startswith("/"):'),
-    # L597, filter. Caught by: R.test_a_parcel_that_does_not_say_what_its_gate_ends_with_when_it_passes.
+    # L800, filter. Caught by: R.test_a_parcel_that_does_not_say_what_its_gate_ends_with_when_it_passes.
     ("registry: a gate says its passed line", "gates/run",
      'for key in ("passed", "not_passed"):', 'for key in ("not_passed",):'),
-    # L597, filter. Caught by: R.test_a_parcel_that_does_not_say_what_its_gate_ends_with.
+    # L800, filter. Caught by: R.test_a_parcel_that_does_not_say_what_its_gate_ends_with.
     ("registry: a gate says its not-passed line", "gates/run",
      'for key in ("passed", "not_passed"):', 'for key in ("passed",):'),
-    # L602, condition. Caught by: R.test_a_parcel_with_a_control_that_must_pass_and_none_that_must_fail.
+    # L805, condition. Caught by: R.test_a_parcel_with_a_control_that_must_pass_and_none_that_must_fail.
     ("registry: a gate needs a control that must fail", "gates/run",
      'if "fail" not in musts or "pass" not in musts:', 'if "pass" not in musts:'),
-    # L602, condition. Caught by: R.test_a_parcel_with_a_control_that_must_fail_and_none_that_must_pass.
+    # L805, condition. Caught by: R.test_a_parcel_with_a_control_that_must_fail_and_none_that_must_pass.
     ("registry: a gate needs a control that must pass", "gates/run",
      'if "fail" not in musts or "pass" not in musts:', 'if "fail" not in musts:'),
-    # L605, other. Caught by: R.test_a_control_whose_command_is_not_a_list_of_words_is_named_in_a_plain_run
+    # L808, other. Caught by: R.test_a_control_whose_command_is_not_a_list_of_words_is_named_in_a_plain_run
     # (absent="ok    registry").
     ("registry: a control's failure withholds the registry's ok", "gates/run",
      'bad += check_controls(p)', 'check_controls(p)'),
-    # L671, condition. Caught by: R.test_a_kit_with_no_list_of_its_files_once_the_image_is_pinned (kit 0 then
+    # L874, condition. Caught by: R.test_a_kit_with_no_list_of_its_files_once_the_image_is_pinned (kit 0 then
     # crashes into guard's words).
     ("registry: a kit with no manifest named is refused once the image is pinned", "gates/run",
      'if not k.get("manifest") or not os.path.isfile(', 'if not os.path.isfile('),
-    # L671, condition. Caught by: the same test (kit 1, a manifest that is not there).
+    # L874, condition. Caught by: the same test (kit 1, a manifest that is not there).
     ("registry: a kit whose manifest is not there is refused once the image is pinned", "gates/run",
      ' or not os.path.isfile(os.path.join(ROOT, k["manifest"])):', ':'),
 
     # --- unittest_said, judge_tests, behind_a_mark
-    # L694, other. Caught by: R.test_the_lead_s_tests_whose_last_count_is_none_are_not_a_pass_though_ok_follows.
+    # L897, other. Caught by: R.test_the_lead_s_tests_whose_last_count_is_none_are_not_a_pass_though_ok_follows.
     ("tests: the last count printed is the one read", "gates/run", 'at, n = counts[-1]', 'at, n = counts[0]'),
-    # L695, filter. Caught by: T.test_the_last_count_unittest_prints_is_the_one_read, in TR6's run C (TR7: this said none found (no test prints an OK before unittest's count and no OK after it).)
+    # L898, filter. Caught by: T.test_the_last_count_unittest_prints_is_the_one_read, in TR6's run C (TR7: this said none found (no test prints an OK before unittest's count and no OK after it).)
     ("tests: an OK before the count is not unittest saying OK", "gates/run",
      'for l in lines[at + 1:] if', 'for l in lines if'),
-    # L711, other. Caught by: T.test_tests_of_which_every_one_was_skipped_are_a_failure.
+    # L935, other. Caught by: T.test_tests_of_which_every_one_was_skipped_are_a_failure.
     ("tests: the skipped count is read", "gates/run", 'skipped = (counts or {}).get("skipped", 0)', 'skipped = 0'),
-    # L712, condition. Caught by: T.test_tests_of_which_every_one_was_skipped_are_a_failure.
+    # L937, condition. Caught by: T.test_tests_of_which_every_one_was_skipped_are_a_failure.
     ("tests: tests of which every one was skipped are no pass", "gates/run",
      'and not others and skipped < n:', 'and not others:'),
-    # L703, other. none found (no test's output holds a character shown() rewrites).
+    # L926, other. none found (no test's output holds a character shown() rewrites).
     ("behind_a_mark: a test's line is shown", "gates/run",
      'sys.stdout.write("    | " + shown(l) + "\\n")', 'sys.stdout.write("    | " + l + "\\n")'),
-    # L703, other. Caught by: T.test_the_leads_tests_that_fail_are_a_failure_and_what_they_print_is_behind_a_mark.
+    # L926, other. Caught by: T.test_the_leads_tests_that_fail_are_a_failure_and_what_they_print_is_behind_a_mark.
     ("behind_a_mark: a test's line is behind the mark", "gates/run",
      'sys.stdout.write("    | " + shown(l) + "\\n")', 'sys.stdout.write(shown(l) + "\\n")'),
 
     # --- run_tests (the earlier verifier's "not run after a failed clearing" and "the clearing before the lead's tests")
-    # L733, clearing. Caught by: S.test_a_failure_to_clear_before_the_leads_tests_is_a_failure_and_they_are_not_run.
+    # L964, clearing. Caught by: S.test_a_failure_to_clear_before_the_leads_tests_is_a_failure_and_they_are_not_run.
     ("run_tests: the tree is cleared before the lead's tests", "gates/run",
      '        cleared()\n    except Named as exc:\n        fail("the lead\'s tests (tests/) were not run',
      '        pass\n    except Named as exc:\n        fail("the lead\'s tests (tests/) were not run'),
-    # L736, other (a bare return). Caught by: the same test (assertNotIn "the lead's tests (tests/) pass").
+    # L966, other (a bare return). Caught by: the same test (assertNotIn "the lead's tests (tests/) pass").
     ("run_tests: the lead's tests are not run after a failed clearing", "gates/run",
      'fail("the lead\'s tests (tests/) were not run: %s" % exc)\n        return\n',
      'fail("the lead\'s tests (tests/) were not run: %s" % exc)\n'),
 
     # --- run_gate_tests
-    # L750, condition (a call of still_registered). Caught by:
+    # L987, condition (a call of still_registered). Caught by:
     # S.test_a_gates_tests_removed_after_the_registry_check_are_a_failure_by_name,
     # S.test_a_gate_whose_directory_goes_after_the_registry_check_is_a_failure_by_name.
     ("run_gate_tests: the gate is looked at again before its own tests", "gates/run",
      'if not still_registered(p, "before its own tests", "its own tests were not run"):', 'if False:'),
-    # L751, continue. none found: in both tests above the tests directory is then not there either, so the step
+    # L987, continue. none found: in both tests above the tests directory is then not there either, so the step
     # prints its "no tests of gate ... to run" ok beside the FAIL, and no assertion looks for that ok.
     ("run_gate_tests: a gate not as registered has its own tests not run", "gates/run",
      '"its own tests were not run"):\n            continue\n', '"its own tests were not run"):\n            pass\n'),
-    # L756, clearing (the earlier verifier's "clearing before a gate's own tests").
+    # L983, clearing (the earlier verifier's "clearing before a gate's own tests").
     # Caught by: S.test_a_failure_to_clear_before_a_gates_own_tests_is_a_failure_and_they_are_not_run.
     ("run_gate_tests: the tree is cleared before a gate's own tests", "gates/run",
      '            cleared()\n        except Named as exc:\n            fail("gate %s\'s own tests',
      '            pass\n        except Named as exc:\n            fail("gate %s\'s own tests'),
-    # L759, continue. Caught by: the same test (assertNotIn "own tests (model/gate/tests) pass").
+    # L985, continue. Caught by: the same test (assertNotIn "own tests (model/gate/tests) pass").
     ("run_gate_tests: a gate's own tests are not run after a failed clearing", "gates/run",
      'were not run: %s" % (p["id"], rel, exc))\n            continue\n', 'were not run: %s" % (p["id"], rel, exc))\n'),
-    # L761, condition. Caught by:
+    # L993, condition. Caught by:
     # R.test_a_gate_s_own_tests_that_need_the_image_are_named_as_not_run_when_the_environment_is_not_as_pinned,
     # T.test_the_tests_of_a_gate_that_needs_the_image_run_through_the_environment.
     ("run_gate_tests: a gate's own tests that need the image are run in it", "gates/run",
      '        if p.get("in_image"):\n            if not environment_as_pinned():',
      '        if False:\n            if not environment_as_pinned():'),
-    # L764, continue. Caught by: R.test_a_gate_s_own_tests_that_need_the_image_are_named_as_not_run_... (its mark
+    # L995, continue. Caught by: R.test_a_gate_s_own_tests_that_need_the_image_are_named_as_not_run_... (its mark
     # tests-were-run.txt).
     ("run_gate_tests: tests that need the image are not run when the environment is not as pinned", "gates/run",
      'they need the image" % (p["id"], rel))\n                continue\n', 'they need the image" % (p["id"], rel))\n'),
 
     # --- steady(): its two patterns (masking is a loosening, NOT_LISTED says so; how narrow each mask is is the
     # refusal, so each removal widens it)
-    # L778, regex. Caught by: T.test_a_kept_runs_comparison_masks_what_the_readme_says_and_nothing_else
+    # L1005, regex. Caught by: T.test_a_kept_runs_comparison_masks_what_the_readme_says_and_nothing_else
     # ("in 5.5 s" against "in 6.5 s" must differ).
     ("steady: only a time in whole seconds at the end of a line is masked", "gates/run",
      'STEADY_TIME = re.compile(r" in [0-9]+ s\\Z")', 'STEADY_TIME = re.compile(r" in .+ s\\Z")'),
-    # L779, regex. Caught by: the same test ("    python 3.12.3 and more" must differ).
+    # L1006, regex. Caught by: the same test ("    python 3.12.3 and more" must differ).
     ("steady: only a line that is nothing but python and a version is masked", "gates/run",
      'STEADY_PYTHON = re.compile(r"        python [0-9]+(\\.[0-9]+)+\\Z")',
      'STEADY_PYTHON = re.compile(r"        python [0-9]+(\\.[0-9]+)+")'),
 
     # --- python_child: its three flags (-B is REQUOTED above, as "python_child: every Python child the command
     # starts ... is run without writing compiled files", named "run_one: ..." until TR7); its refusal of a prefix inside the tree is the raise at L843, listed automatically
-    # L844, flag. Caught by: S.test_every_python_child_of_the_one_command_runs_with_dash_i_and_dash_b.
+    # L1089, flag. Caught by: S.test_every_python_child_of_the_one_command_runs_with_dash_i_and_dash_b.
     ("python_child: a child is started isolated (-I)", "gates/run",
      '[sys.executable, "-I", "-B", "-X", "pycache_prefix=" + prefix]', '[sys.executable, "-B", "-X", "pycache_prefix=" + prefix]'),
-    # L844, flag. Caught by: S.test_every_python_child_..., S.test_a_compiled_file_written_again_and_again_during_a_run_is_never_read.
+    # L1089, flag. Caught by: S.test_every_python_child_..., S.test_a_compiled_file_written_again_and_again_during_a_run_is_never_read.
     ("python_child: a child reads no compiled file from the tree (pycache_prefix)", "gates/run",
      '[sys.executable, "-I", "-B", "-X", "pycache_prefix=" + prefix]', '[sys.executable, "-I", "-B"]'),
 
     # --- image_python: its flags (-B is REQUOTED above, as "run_one: a gate in the image is run without writing
     # compiled files")
-    # L853, flag. Caught by: T.FAKE_ENV's assert (e.g. T.test_a_gate_that_needs_the_image_runs_after_the_environment_check),
+    # L1143, flag. Caught by: T.FAKE_ENV's assert (e.g. T.test_a_gate_that_needs_the_image_runs_after_the_environment_check),
     # S.test_every_python_child_...
     ("image_python: python3 in the image is started isolated (-I)", "gates/run",
      '["python3", "-I", "-B", "-X", "pycache_prefix="', '["python3", "-B", "-X", "pycache_prefix="'),
-    # L853, flag. Caught by: S.test_every_python_child_... (one prefix per python3 after env/run's '--').
+    # L1143, flag. Caught by: S.test_every_python_child_... (one prefix per python3 after env/run's '--').
     ("image_python: python3 in the image reads no compiled file (pycache_prefix)", "gates/run",
      '["python3", "-I", "-B", "-X", "pycache_prefix=" + PREFIX_IN_IMAGE + os.urandom(8).hex()]', '["python3", "-I", "-B"]'),
 
     # --- in_place_of_source: each kind it finds
-    # L869, condition. Caught by: S.test_what_python_would_load_in_place_of_a_source_is_refused_before_anything_runs,
+    # L1161, condition. Caught by: S.test_what_python_would_load_in_place_of_a_source_is_refused_before_anything_runs,
     # R.test_a_compiled_file_is_cleared_before_anything_is_run_even_when_no_gate_is_run.
     ("in_place_of_source: a compiled file outside a __pycache__ is refused", "gates/run",
      'if name.endswith(".pyc") and os.path.isfile(full):', 'if False:'),
-    # L871, condition. Caught by: S.test_what_python_would_load_..._before_anything_runs and ..._at_every_clearing.
+    # L1163, condition. Caught by: S.test_what_python_would_load_..._before_anything_runs and ..._at_every_clearing.
     ("in_place_of_source: an extension module is refused", "gates/run",
      'elif name.endswith(EXTENSION) and os.path.isfile(full):', 'elif False:'),
-    # L856, filter. Caught by: S.test_what_python_would_load_..._before_anything_runs (.so, .abi3.so, ...linux-gnu.so).
+    # L1146, filter. Caught by: S.test_what_python_would_load_..._before_anything_runs (.so, .abi3.so, ...linux-gnu.so).
     ("in_place_of_source: a .so is an extension module", "gates/run",
      'EXTENSION = (".so", ".pyd")', 'EXTENSION = (".pyd",)'),
-    # L856, filter. Caught by: the same test (zz_mod.pyd).
+    # L1146, filter. Caught by: the same test (zz_mod.pyd).
     ("in_place_of_source: a .pyd is an extension module", "gates/run",
      'EXTENSION = (".so", ".pyd")', 'EXTENSION = (".so",)'),
-    # L874, condition. Caught by: the same test (the three package cases).
+    # L1166, condition. Caught by: the same test (the three package cases).
     ("in_place_of_source: a package beside a module of its name is refused", "gates/run",
      'if d != "__pycache__" and d + ".py" in names:', 'if False:'),
-    # L880, condition. Caught by: the same test.
+    # L1172, condition. Caught by: the same test.
     ("in_place_of_source: a package is a directory holding an __init__", "gates/run", 'if inits:', 'if False:'),
-    # L879, filter (three). Caught by: the same test (__init__.py, __init__.pyc, __init__.abi3.so).
+    # L1171, filter (three). Caught by: the same test (__init__.py, __init__.pyc, __init__.abi3.so).
     ("in_place_of_source: an __init__.py makes a package", "gates/run",
      'n.endswith((".py", ".pyc") + EXTENSION)', 'n.endswith((".pyc",) + EXTENSION)'),
     ("in_place_of_source: an __init__.pyc makes a package", "gates/run",
@@ -714,7 +714,7 @@ MANUAL = [
      'n.endswith((".py", ".pyc") + EXTENSION)', 'n.endswith((".py", ".pyc"))'),
 
     # --- remove_quietly
-    # L938, condition (the earlier verifier's islink guard). Caught by:
+    # L1305, condition (the earlier verifier's islink guard). Caught by:
     # none found since the fifth round (TR6): S.test_a_symlinked_pycache_is_removed_and_never_followed is gone; a linked
     # __pycache__ is now named by R1 (not_plain) before it is reached, and only a link inside a real __pycache__
     # reaches remove_quietly; no test makes one.
@@ -722,58 +722,58 @@ MANUAL = [
      'if not os.path.isdir(path) or os.path.islink(path):', 'if not os.path.isdir(path):'),
 
     # --- STOPPED (run_one, control_set)
-    # L961, other. Caught by: S.test_with_jobs_no_control_starts_after_the_walk_has_stopped.
+    # L1374, other. Caught by: S.test_with_jobs_no_control_starts_after_the_walk_has_stopped.
     ("stop_the_walk: once the walk is stopped (a failed clearing, a gate's own stop) no gate or control not yet started starts", "gates/run",
      '        STOPPED.set()\n', '        pass\n'),
-    # L1014, condition. none found: the one test runs four gates with --jobs 4, so every gate's control set has
+    # L1481, condition. none found: the one test runs four gates with --jobs 4, so every gate's control set has
     # started before the clearing fails; it shows only with more gates than jobs.
     ("control_set: a gate whose turn comes after a failed clearing runs no control", "gates/run",
      '    if STOPPED.is_set():\n        return False\n    if not os.path.isdir', '    if False:\n        return False\n    if not os.path.isdir'),
-    # L1020, condition. Caught by: S.test_with_jobs_no_control_starts_after_the_walk_has_stopped.
+    # L1487, condition. Caught by: S.test_with_jobs_no_control_starts_after_the_walk_has_stopped.
     ("control_set: no control starts after a failed clearing", "gates/run",
      '        if STOPPED.is_set():\n            return False\n', '        if False:\n            return False\n'),
 
     # --- run_one
-    # L964, condition. Caught by: T.test_a_gate_that_needs_the_image_is_not_run_in_another_environment,
+    # L1399, condition. Caught by: T.test_a_gate_that_needs_the_image_is_not_run_in_another_environment,
     # R.test_a_gate_that_needs_the_image_is_not_run_when_the_environment_is_not_as_pinned.
     ("run_one: a gate that needs the image is run in it", "gates/run", '    if parcel.get("in_image"):\n', '    if False:\n'),
 
     # --- still_registered: its four failures (the fail lines are listed automatically; each is followed by a
     # `return False`, which the syntax lister does not take, so the automatic removal leaves the step declined
     # with no FAIL)
-    # L989, condition. Caught by: S.test_a_gate_whose_directory_goes_after_the_registry_check_is_a_failure_by_name
+    # L1444, condition. Caught by: S.test_a_gate_whose_directory_goes_after_the_registry_check_is_a_failure_by_name
     # (the gone directory is then named by the hash's words, not "is not there before its own tests").
     ("still_registered: a gate whose directory went is named as gone", "gates/run",
      'if not os.path.isdir(os.path.join(ROOT, *g.split("/"))):', 'if False:'),
-    # L993, condition. Caught by: S.test_a_gates_command_rewritten_after_the_registry_check_is_not_run,
+    # L1452, condition. Caught by: S.test_a_gates_command_rewritten_after_the_registry_check_is_not_run,
     # S.test_a_gates_tests_removed_after_the_registry_check_are_a_failure_by_name,
     # S.test_a_gates_files_or_pass_lines_changed_by_a_control_stop_its_next_control,
     # S.test_a_gate_whose_files_change_in_its_last_step_is_a_failure_by_name_at_the_end.
     ("still_registered: a gate's hash is taken again", "gates/run", 'if now != p.get("gate_sha256"):', 'if False:'),
-    # L995, other (return False). Caught by: S.test_a_gates_command_rewritten_... ("GATE X: PASSED" is printed),
+    # L1453, other (return False). Caught by: S.test_a_gates_command_rewritten_... ("GATE X: PASSED" is printed),
     # S.test_a_gates_files_or_pass_lines_changed_... ("PASS  M 1" is printed).
     ("still_registered: a gate whose hash changed is not passed as registered", "gates/run",
      '(its hash is now %s), so %s" % (p["id"], step, now, then))\n        return False\n',
      '(its hash is now %s), so %s" % (p["id"], step, now, then))\n'),
-    # L1000, other (return False). none found (no test makes spec/targets.json unreadable during a run).
+    # L1458, other (return False). none found (no test makes spec/targets.json unreadable during a run).
     ("still_registered: a gate whose pass lines cannot be read is not passed as registered", "gates/run",
      'pass lines could not be read %s (%s), so %s" % (p["id"], step, exc, then))\n        return False\n',
      'pass lines could not be read %s (%s), so %s" % (p["id"], step, exc, then))\n        lines_now = p.get("pass_lines_sha256")\n'),
-    # L1001, condition. Caught by: S.test_a_gates_files_or_pass_lines_changed_by_a_control_stop_its_next_control
+    # L1460, condition. Caught by: S.test_a_gates_files_or_pass_lines_changed_by_a_control_stop_its_next_control
     # (its second case).
     ("still_registered: a gate's pass lines are hashed again", "gates/run",
      '    if lines_now != p.get("pass_lines_sha256"):\n        fail("gate %s:', '    if False:\n        fail("gate %s:'),
-    # L1004, other (return False). Caught by: the same test ("PASS  M 1" is printed).
+    # L1462, other (return False). Caught by: the same test ("PASS  M 1" is printed).
     ("still_registered: a gate whose pass lines changed is not passed as registered", "gates/run",
      '% (p["id"], step, lines_now, then))\n        return False\n', '% (p["id"], step, lines_now, then))\n'),
 
     # --- control_set
-    # L1022, condition (a call of still_registered). Caught by:
+    # L1390, condition (a call of still_registered). Caught by:
     # S.test_a_gates_files_or_pass_lines_changed_by_a_control_stop_its_next_control.
     ("control_set: the gate is looked at again before each control", "gates/run",
      'if not still_registered(parcel, step, then):',
      'if not step.startswith("before its control") and not still_registered(parcel, step, then):'),
-    # L1023, other (return False). Caught by: the same test ("PASS  M 1" is printed).
+    # L1493, other (return False). Caught by: the same test ("PASS  M 1" is printed).
     ("control_set: a gate not as registered runs no more controls", "gates/run",
      '        if verdict == "unregistered":\n            return False', '        if verdict == "unregistered":\n            continue'),
     # (TR6: the entry this comment was for is gone; see below.)
@@ -785,78 +785,78 @@ MANUAL = [
     # keeps a second FAIL off (not a refusal).
 
     # --- run_gates
-    # L1102, condition (the earlier verifier's `if done:`). Caught by:
+    # L1578, condition (the earlier verifier's `if done:`). Caught by:
     # S.test_a_gate_whose_directory_goes_after_the_registry_check_is_a_failure_by_name (--controls=X: "the controls of
     # no gate were run"), S.test_a_gates_files_or_pass_lines_changed_by_a_control_stop_its_next_control.
     ("run_gates: a gate whose controls did not all run is not counted as run", "gates/run",
      '            if done:\n', '            if True:\n'),
-    # L1111, condition (a call of still_registered). Caught by:
+    # L1390, condition (a call of still_registered). Caught by:
     # S.test_a_gates_command_rewritten_after_the_registry_check_is_not_run.
     ("run_gates: the gate is looked at again before it is run on the work", "gates/run",
      'if not still_registered(parcel, step, then):',
      'if step != "before it was run on the parcel\'s work" and not still_registered(parcel, step, then):'),
-    # L1112, continue. Caught by: the same test ("GATE X: PASSED" is printed).
+    # L1390, continue. Caught by: the same test ("GATE X: PASSED" is printed).
     ("run_one: a gate or a control not as registered is not run", "gates/run",
      '    if not still_registered(parcel, step, then):\n        return "unregistered", ""\n',
      '    if not still_registered(parcel, step, then):\n        pass\n'),
 
     # --- hashes_at_the_end, and its call in main
-    # L1124, filter (a call of still_registered). Caught by:
+    # L1603, filter (a call of still_registered). Caught by:
     # S.test_a_gate_whose_files_change_in_its_last_step_is_a_failure_by_name_at_the_end.
     ("hashes_at_the_end: every gate is looked at once more", "gates/run",
      'if not still_registered(p, "at the end of the run", "the run gives no pass")]', 'if False]'),
-    # L1125, condition. Caught by: the same test (assertNotIn the end's ok).
+    # L1604, condition. Caught by: the same test (assertNotIn the end's ok).
     ("hashes_at_the_end: no ok when a gate is not as registered", "gates/run", '    if not held_up:\n', '    if True:\n'),
-    # L1298, other. Caught by: the same test.
+    # L1915, other. Caught by: the same test.
     ("main: the gates' hashes are taken again at the end", "gates/run",
      '        guard("the gates at the end of the run", hashes_at_the_end, reg)\n', '        pass\n'),
 
     # --- keep_out (MANUAL's "main: the process is closed to others" removes the call; these are inside it)
-    # L1136, condition. Caught by: K.test_on_linux_the_process_is_made_not_dumpable.
+    # L1718, condition. Caught by: K.test_on_linux_the_process_is_made_not_dumpable.
     ("keep_out: on Linux the process is closed", "gates/run", 'if sys.platform.startswith("linux"):', 'if False:'),
-    # L1139, figure. Caught by: K.test_on_linux_the_process_is_made_not_dumpable.
+    # L1721, figure. Caught by: K.test_on_linux_the_process_is_made_not_dumpable.
     ("keep_out: the process is made not dumpable", "gates/run", 'libc.prctl(4, 0, 0, 0, 0)', 'libc.prctl(4, 1, 0, 0, 0)'),
 
     # --- options
-    # L1164, condition. Caught by: S.test_a_selection_given_twice_or_with_the_whole_is_refused
+    # L1746, condition. Caught by: S.test_a_selection_given_twice_or_with_the_whole_is_refused
     # (("--controls", "--controls=A")).
     ("options: --controls=ID after --controls is refused", "gates/run",
      '(given is not ALL or selection is not ALL)', '(selection is not ALL)'),
-    # L1164, condition. Caught by: the same test (("--controls=A", "--controls")).
+    # L1746, condition. Caught by: the same test (("--controls=A", "--controls")).
     ("options: --controls after --controls=ID is refused", "gates/run",
      '(given is not ALL or selection is not ALL)', '(given is not ALL)'),
-    # L1189, condition. Caught by: S.test_jobs_where_no_controls_run_is_refused_before_anything_runs.
+    # L1771, condition. Caught by: S.test_jobs_where_no_controls_run_is_refused_before_anything_runs.
     ("options: --jobs without --controls is refused", "gates/run",
      'if jobs is not None and (selection is None or "--hash" in flags):', 'if jobs is not None and ("--hash" in flags):'),
 
     # --- selected_ids
-    # L1222, other. Caught by: S.test_a_part_run_says_on_a_line_of_its_own_which_gates_controls_were_run_and_which_were_not,
+    # L1804, other. Caught by: S.test_a_part_run_says_on_a_line_of_its_own_which_gates_controls_were_run_and_which_were_not,
     # S.test_a_selection_of_gates_can_never_give_a_pass.
     ("selected_ids: the registered gates are kept to name those whose controls were not run", "gates/run",
      '    REGISTERED[:] = registered\n', '    pass\n'),
-    # L1223, other. Caught by: S.test_a_gate_registered_after_the_selection_was_checked_cannot_turn_a_part_run_into_a_pass.
+    # L1805, other. Caught by: S.test_a_gate_registered_after_the_selection_was_checked_cannot_turn_a_part_run_into_a_pass.
     ("selected_ids: the walk uses the one reading the selection was checked against", "gates/run",
      '    REGISTRY.append(reg)\n', '    pass\n'),
 
     # --- main
-    # L1278, clearing (the clearing at the start). Caught by:
+    # L1874, clearing (the clearing at the start). Caught by:
     # S.test_what_python_would_load_in_place_of_a_source_is_refused_before_anything_runs,
     # R.test_a_compiled_file_is_cleared_before_anything_is_run_even_when_no_gate_is_run.
     ("main: the tree is cleared before anything is run", "gates/run",
      '        cleared()\n    except Named as exc:\n        fail("before anything was run',
      '        pass\n    except Named as exc:\n        fail("before anything was run'),
-    # L1305, condition. Caught by: S.test_a_part_run_says_on_a_line_of_its_own_..., S.test_a_selection_of_gates_can_never_give_a_pass.
+    # L1923, condition. Caught by: S.test_a_part_run_says_on_a_line_of_its_own_..., S.test_a_selection_of_gates_can_never_give_a_pass.
     ("main: a selection whose gates' controls did not all run is a part run", "gates/run",
      '    if isinstance(selected, set):\n', '    if False:\n'),
-    # L1308, condition. Caught by: S.test_a_part_run_says_on_a_line_of_its_own_...
+    # L1926, condition. Caught by: S.test_a_part_run_says_on_a_line_of_its_own_...
     ("main: a part run says which gates' controls were not run", "gates/run",
      '    if not_run:\n        print("PART RUN', '    if False:\n        print("PART RUN'),
-    # L1315, other. Caught by: S.test_a_selection_runs_the_named_gates_controls_only_and_everything_else_as_before
+    # L1933, other. Caught by: S.test_a_selection_runs_the_named_gates_controls_only_and_everything_else_as_before
     # (its last line).
     ("main: a part run of some controls without the tests prints no pass", "gates/run",
      'print("part run (the tests were not run; the controls of %s were not run): no pass given (%d notes)"',
      'print("all checks passed (the controls of %s were not run) (%d notes)"'),
-    # L1322, other. Caught by: S.test_a_selection_of_gates_can_never_give_a_pass (assertNotIn "all checks passed").
+    # L1940, other. Caught by: S.test_a_selection_of_gates_can_never_give_a_pass (assertNotIn "all checks passed").
     ("main: a part run of some controls prints no pass", "gates/run",
      'print("part run (the controls of %s were not run): no pass given (%d notes)" % (shown(gates_named(not_run)), len(NOTES)))',
      'print("all checks passed (%d notes)" % len(NOTES))'),
@@ -891,33 +891,33 @@ MANUAL = [
     # expected to catch it (T, S, P: tests.test_run's TheOneCommand, SomeGatesAndManyAtOnce, ThePieces; R, K:
     # tests.test_refusals_run's Refusals, KeepOut), or 'none found'.
     # --- R3: registry_faults, command_faults, under_gate (read in main before anything runs)
-    # L1508, other. Caught by: T.test_a_control_whose_command_is_not_there_is_refused_before_anything_runs,
+    # L1882, other. Caught by: T.test_a_control_whose_command_is_not_there_is_refused_before_anything_runs,
     # T.test_a_controls_entry_is_checked_in_a_plain_run, S.test_a_script_or_kept_run_outside_its_gate_is_refused_before_anything_runs.
     ("main: what a registered gate runs is held to its directory before anything runs (R3)", "gates/run",
      'faults = registry_faults(reg0) if reg0 else []', 'faults = []'),
-    # L539, other. none found (no test gives a registry with no list of registered parcels; check_registry's guard
+    # L677, other. none found (no test gives a registry with no list of registered parcels; check_registry's guard
     # then fails by other words). A registry that is not an object never gets here: see the faults.
     ("registry_faults: a registry with no list of registered parcels is a fault", "gates/run",
      'return ["registry: gates/parcels.json has no list of registered parcels"]', 'return []'),
-    # L546, other. Caught by: T.test_a_gates_own_command_is_held_as_a_controls_is,
+    # L695, other. Caught by: T.test_a_gates_own_command_is_held_as_a_controls_is,
     # S.test_a_script_or_kept_run_outside_its_gate_is_refused_before_anything_runs (X's own command, two cases).
     ("registry_faults: a gate's own command is held to its directory", "gates/run",
      'said += command_faults("registry: parcel %s, the gate\'s own command" % p.get("id"), p.get("command"), gate)', 'pass'),
-    # L549, other. none found (no test gives controls that are not a list; check_registry then fails by guard's words).
+    # L698, other. none found (no test gives controls that are not a list; check_registry then fails by guard's words).
     ("registry_faults: controls that are not a list are a fault", "gates/run",
      'said.append("registry: parcel %s: its controls are not a list" % p.get("id"))', 'pass'),
-    # L554, other. Was NOT_REFUSALS' fail("%s: the entry is not an object" % what) in check_controls, unreachable
+    # L703, other. Was NOT_REFUSALS' fail("%s: the entry is not an object" % what) in check_controls, unreachable
     # there; now reachable, as registry_faults runs before check_registry. Caught by (TR7, by reading; it said none
     # found): R.test_a_control_entry_that_is_a_list_a_string_a_number_or_null_is_named_before_anything_runs.
     ("registry_faults: a control that is not an object is a fault", "gates/run",
      'said.append("%s: the entry is not an object" % what)', 'pass'),
-    # L556, other. Caught by: T.test_a_controls_entry_is_checked_in_a_plain_run (cases 2, 3),
+    # L705, other. Caught by: T.test_a_controls_entry_is_checked_in_a_plain_run (cases 2, 3),
     # T.test_a_control_whose_command_is_not_there_is_refused_before_anything_runs,
     # T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate,
     # S.test_a_directory_named_as_a_script_is_refused_before_anything_runs.
     ("registry_faults: every control's command is held to its gate's directory", "gates/run",
      'said += command_faults(what, c.get("command"), gate)', 'pass'),
-    # L559, other. CENTRAL ('its kept run (%s) is not a file inside the tree'; the words are now "is not a regular
+    # L708, other. CENTRAL ('its kept run (%s) is not a file inside the tree'; the words are now "is not a regular
     # file under the gate's directory"). With the removal a missing kept run reaches check_controls' open:
     # FileNotFoundError, which guard does not take, a traceback. Caught by:
     # T.test_a_controls_entry_is_checked_in_a_plain_run (case 5, CENTRAL's own), T.test_a_control_with_no_kept_run,
@@ -926,12 +926,12 @@ MANUAL = [
     # S.test_a_script_or_kept_run_outside_its_gate_is_refused_before_anything_runs.
     ("registry_faults: a kept run not under its gate is a fault (CENTRAL: 'its kept run (%s) is not a file inside the tree')", "gates/run",
      'said.append("%s: its kept run (%s) is not a regular file under the gate\'s directory: %s" % (what, c.get("kept"), why))', 'pass'),
-    # L530, other. CENTRAL. Caught by: T.test_a_controls_entry_is_checked_in_a_plain_run (case 2, CENTRAL's own),
+    # L668, other. CENTRAL. Caught by: T.test_a_controls_entry_is_checked_in_a_plain_run (case 2, CENTRAL's own),
     # T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate (5, 6, 7),
     # T.test_a_gates_own_command_is_held_as_a_controls_is, T.test_a_controls_name_is_not_blank_and_not_another_controls (13).
     ("command_faults: a word naming no file inside the tree is a fault (CENTRAL: 'its command names %s, which is not a file inside the tree')", "gates/run",
      'said.append("%s: its command names %s, which is not a file inside the tree: %s" % (what, a, why))', 'pass'),
-    # L521, other. CENTRAL. With the removal a string command is read word by letter (cmd[0] 'm': "does not exist"),
+    # L659, other. CENTRAL. With the removal a string command is read word by letter (cmd[0] 'm': "does not exist"),
     # [] raises IndexError in main (a traceback). Caught by:
     # T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate (its last two cases).
     # CENTRAL's own test, R.test_a_control_whose_command_is_not_a_list_of_words_is_named_in_a_plain_run, a gate_copy
@@ -939,78 +939,78 @@ MANUAL = [
     # this said it failed there, true only before TR6 mended it).
     ("command_faults: a command that is not a list of words is a fault (CENTRAL: 'its command is not a list of words')", "gates/run",
      '        return ["%s: its command is not a list of words" % what]\n', '        pass\n'),
-    # L512, condition. Caught by: T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate
+    # L650, condition. Caught by: T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate
     # (spec/budget.py as the script), T.test_a_controls_kept_run_is_judged_by_its_last_line_and_must_be_a_file_under_its_gate
     # (tests/zz_kept_last.txt), T.test_a_gates_own_command_is_held_as_a_controls_is,
     # S.test_a_script_or_kept_run_outside_its_gate_is_refused_before_anything_runs.
     ("under_gate: a path outside the gate's directory is a fault", "gates/run",
      'if why is None and not rel.startswith(gate.rstrip("/") + "/"):', 'if False:'),
-    # L512, condition. Caught by: T.test_a_controls_kept_run_is_judged_by_its_last_line_and_must_be_a_file_under_its_gate
+    # L650, condition. Caught by: T.test_a_controls_kept_run_is_judged_by_its_last_line_and_must_be_a_file_under_its_gate
     # (model/gate2/zz_kept_last.txt), T.test_a_controls_command_names_files_inside_the_tree_only_and_its_script_under_its_gate
     # (model/gate2/zz.py).
     ("under_gate: the gate's directory is compared by whole components", "gates/run",
      'rel.startswith(gate.rstrip("/") + "/")', 'rel.startswith(gate.rstrip("/"))'),
 
     # --- R1: not_plain and the walk (tree_files and gate_hash refuse nothing of their own: they lean on R1)
-    # L991, other. Caught by: P.test_not_plain_names_each_kind; on Linux also
+    # L1182, other. Caught by: P.test_not_plain_names_each_kind; on Linux also
     # S.test_a_symbolic_link_of_any_kind_is_refused_by_name_and_never_followed,
     # S.test_what_r1_refuses_is_refused_at_every_clearing_not_only_at_the_start.
     ("not_plain: a symbolic link is named", "gates/run", 'return "a symbolic link"', 'return None'),
-    # L995, other. Caught by: P.test_not_plain_names_each_kind; on Linux S.test_a_hard_link_a_fifo_or_a_socket_is_refused_by_name.
+    # L1186, other. Caught by: P.test_not_plain_names_each_kind; on Linux S.test_a_hard_link_a_fifo_or_a_socket_is_refused_by_name.
     ("not_plain: a regular file with more than one link is named", "gates/run",
      'return None if st.st_nlink == 1 else "a regular file with %d links (a hard link)" % st.st_nlink', 'return None'),
-    # L995, figure. Caught by: P.test_not_plain_names_each_kind (2 links), on Linux S.test_a_hard_link_a_fifo_or_a_socket_is_refused_by_name.
+    # L1186, figure. Caught by: P.test_not_plain_names_each_kind (2 links), on Linux S.test_a_hard_link_a_fifo_or_a_socket_is_refused_by_name.
     ("not_plain: one link and no more", "gates/run", 'st.st_nlink == 1 else', 'st.st_nlink <= 2 else'),
-    # L997, other. Caught by: P.test_not_plain_names_each_kind; on Linux S.test_a_hard_link_a_fifo_or_a_socket_is_refused_by_name,
+    # L1188, other. Caught by: P.test_not_plain_names_each_kind; on Linux S.test_a_hard_link_a_fifo_or_a_socket_is_refused_by_name,
     # S.test_what_r1_refuses_is_refused_at_every_clearing_not_only_at_the_start.
     ("not_plain: a FIFO is named", "gates/run", 'return "a FIFO"', 'return None'),
-    # L999, other. Caught by: P.test_not_plain_names_each_kind; on Linux S.test_a_hard_link_a_fifo_or_a_socket_is_refused_by_name.
+    # L1190, other. Caught by: P.test_not_plain_names_each_kind; on Linux S.test_a_hard_link_a_fifo_or_a_socket_is_refused_by_name.
     ("not_plain: a socket is named", "gates/run", 'return "a socket"', 'return None'),
-    # L1000, other. Caught by: P.test_not_plain_names_each_kind (S_IFCHR, S_IFBLK; no test makes a device).
+    # L1191, other. Caught by: P.test_not_plain_names_each_kind (S_IFCHR, S_IFBLK; no test makes a device).
     ("not_plain: a device is named", "gates/run", 'return "a device"', 'return None'),
-    # L1035, other. Caught by (Linux only; each skips elsewhere): S.test_a_symbolic_link_of_any_kind_is_refused_by_name_and_never_followed,
+    # L1252, other. Caught by (Linux only; each skips elsewhere): S.test_a_symbolic_link_of_any_kind_is_refused_by_name_and_never_followed,
     # S.test_a_hard_link_a_fifo_or_a_socket_is_refused_by_name, S.test_what_r1_refuses_is_refused_at_every_clearing_not_only_at_the_start.
     ("clear_bytecode: what not_plain names stops the run", "gates/run", 'shapes.append((full, why))', 'pass'),
-    # L1028, filter. os.walk lists a link to a directory among dirs. Caught by (Linux only):
+    # L1239, filter. os.walk lists a link to a directory among dirs. Caught by (Linux only):
     # S.test_a_symbolic_link_of_any_kind_is_refused_by_name_and_never_followed (calib/gate/spec, tests/zz_dir,
     # tests/linked/__pycache__, third_party/zz_linked).
     ("clear_bytecode: directories are looked at as well as files", "gates/run", 'for name in dirs + names:', 'for name in names:'),
-    # L1024, condition (a loosening widened: every .git passed over). Caught by:
+    # L1230, condition (a loosening widened: every .git passed over). Caught by:
     # S.test_a_git_directory_below_the_top_is_walked_and_cleared_like_any_other.
     ("clear_bytecode: only the tree's own top-level .git is passed over", "gates/run",
      "        if at_top:\n            for top", "        if True:\n            for top"),
-    # L1006, condition (a loosening widened: third_party2/ taken as under third_party/). Caught by:
+    # L1205, condition (a loosening widened: third_party2/ taken as under third_party/). Caught by:
     # S.test_an_as_fetched_directory_is_compared_by_whole_components.
     ("under_component: an as-fetched directory is compared by whole components", "gates/run",
      'base == f or base.startswith(f + os.sep)', 'base.startswith(f)'),
-    # L1337, clearing. none found (no test makes a link, a FIFO or what Python would load in place of a source in
+    # L1602, clearing. none found (no test makes a link, a FIFO or what Python would load in place of a source in
     # the gate's last step; S.test_a_gate_whose_files_change_in_its_last_step_is_a_failure_by_name_at_the_end writes
     # a .txt, which the hash names either way).
     ("hashes_at_the_end: the tree is cleared before the last look", "gates/run",
      '    cleared()\n    held_up', '    pass\n    held_up'),
 
     # --- R2: not_source_text, and its call in run_one
-    # L1156, other. Caught by: S.test_what_is_run_as_a_script_must_be_source_text.
+    # L1394, other. Caught by: S.test_what_is_run_as_a_script_must_be_source_text.
     ("run_one: a script is read and must be source text", "gates/run",
      'else not_source_text(command[0], script)', 'else None'),
-    # L1115, other. Through the command R3 has refused a script that is not there; only one that goes during the
+    # L1349, other. Through the command R3 has refused a script that is not there; only one that goes during the
     # run reaches it. Caught by: P.test_not_source_text_names_each_kind (tests/zz_absent.py).
     ("not_source_text: a script that is not there is refused", "gates/run",
      '        return "it does not exist"\n    if not stat.S_ISREG(st.st_mode):', '        return None\n    if not stat.S_ISREG(st.st_mode):'),
-    # L1117, other. Through the command R3 refuses a directory first. Caught by: P.test_not_source_text_names_each_kind
+    # L1351, other. Through the command R3 refuses a directory first. Caught by: P.test_not_source_text_names_each_kind
     # (tests/zz_dir.py; the link case on Linux).
     ("not_source_text: a script that is not a regular file is refused", "gates/run",
      'return "it is not a regular file"\n    try:\n        data = read_bytes(full)',
      'return None\n    try:\n        data = read_bytes(full)'),
-    # L1113, other. Through the command R1 names a link first. Caught by: P.test_not_source_text_names_each_kind
+    # L1347, other. Through the command R1 names a link first. Caught by: P.test_not_source_text_names_each_kind
     # (its link case, added on Linux only; none found elsewhere).
     ("not_source_text: a link is not followed", "gates/run", '        st = os.lstat(full)\n', '        st = os.stat(full)\n'),
-    # L1120, condition. Caught by: P.test_not_source_text_names_each_kind, S.test_what_is_run_as_a_script_must_be_source_text
+    # L1356, condition. Caught by: P.test_not_source_text_names_each_kind, S.test_what_is_run_as_a_script_must_be_source_text
     # (a compiled file then falls to "it holds a NUL byte": other words).
     ("not_source_text: what begins as a compiled file is refused", "gates/run", 'if data[2:4] == b"\\r\\n":', 'if False:'),
-    # L1122, condition. Caught by: P.test_not_source_text_names_each_kind, S.test_what_is_run_as_a_script_must_be_source_text.
+    # L1358, condition. Caught by: P.test_not_source_text_names_each_kind, S.test_what_is_run_as_a_script_must_be_source_text.
     ("not_source_text: what begins as a zip is refused", "gates/run", 'if data.startswith(ZIP_SIGNATURES):', 'if False:'),
-    # L1102, filter (three). Caught by: P.test_not_source_text_names_each_kind (each member); the first also by
+    # L1335, filter (three). Caught by: P.test_not_source_text_names_each_kind (each member); the first also by
     # S.test_what_is_run_as_a_script_must_be_source_text (zipfile writes PK\x03\x04 first).
     ("not_source_text: a zip's local header is a zip's beginning", "gates/run",
      'ZIP_SIGNATURES = (b"PK\\x03\\x04", b"PK\\x05\\x06", b"PK\\x07\\x08")', 'ZIP_SIGNATURES = (b"PK\\x05\\x06", b"PK\\x07\\x08")'),
@@ -1018,89 +1018,89 @@ MANUAL = [
      'ZIP_SIGNATURES = (b"PK\\x03\\x04", b"PK\\x05\\x06", b"PK\\x07\\x08")', 'ZIP_SIGNATURES = (b"PK\\x03\\x04", b"PK\\x07\\x08")'),
     ("not_source_text: a spanned zip's mark is a zip's beginning", "gates/run",
      'ZIP_SIGNATURES = (b"PK\\x03\\x04", b"PK\\x05\\x06", b"PK\\x07\\x08")', 'ZIP_SIGNATURES = (b"PK\\x03\\x04", b"PK\\x05\\x06")'),
-    # L1124, condition. Caught by: P.test_not_source_text_names_each_kind (zz_nul.py),
+    # L1360, condition. Caught by: P.test_not_source_text_names_each_kind (zz_nul.py),
     # S.test_what_is_run_as_a_script_must_be_source_text (text with a zip after it).
     ("not_source_text: a NUL byte is refused", "gates/run", 'if b"\\0" in data:', 'if False:'),
-    # L1129, other. Caught by: P.test_not_source_text_names_each_kind (zz_latin.py),
+    # L1365, other. Caught by: P.test_not_source_text_names_each_kind (zz_latin.py),
     # S.test_what_is_run_as_a_script_must_be_source_text (latin-1).
     ("not_source_text: text that is not UTF-8 is refused", "gates/run", 'return "it is not UTF-8 (%s)" % exc', 'return None'),
 
     # --- R4: summary_counts and judge_tests
-    # L785, condition. Caught by: T.test_an_expected_failure_or_an_unexpected_success_is_not_a_pass ("OK (expected
+    # L937, condition. Caught by: T.test_an_expected_failure_or_an_unexpected_success_is_not_a_pass ("OK (expected
     # failures=1)" then passes).
     ("judge_tests: an expected failure or an unexpected success is no pass", "gates/run",
      'is not None and not others and skipped', 'is not None and skipped'),
-    # L782, other. none found: no test makes unittest print an OK this command does not read (P holds
+    # L934, other. none found: no test makes unittest print an OK this command does not read (P holds
     # summary_counts alone, not judge_tests).
     ("judge_tests: a summary this command does not read is no pass", "gates/run",
      'counts = summary_counts(said) if said is not None else None',
      'counts = (summary_counts(said) or {}) if said is not None else None'),
-    # L759, condition. none found: P's one unbracketed case ('skipped=2') is refused by the part's pattern all the
+    # L911, condition. none found: P's one unbracketed case ('skipped=2') is refused by the part's pattern all the
     # same; with the removal 'OK (skipped=12' would be read as skipped=1.
     ("summary_counts: only a summary in brackets is read", "gates/run",
      'if not (said.startswith("(") and said.endswith(")")):', 'if False:'),
-    # L764, condition. The removal passes over a part not in the form. Caught by: P.test_summary_counts_reads_only_its_form
+    # L916, condition. The removal passes over a part not in the form. Caught by: P.test_summary_counts_reads_only_its_form
     # ('(skipped=x)', '(Skipped=1)', '(skipped=1,expected failures=1)' give {} where it wants None).
     ("summary_counts: a part not in the form is not read", "gates/run",
      'if not m or m.group(1) in counts:\n            return None',
      'if not m:\n            continue\n        if m.group(1) in counts:\n            return None'),
-    # L764, condition. Caught by: P.test_summary_counts_reads_only_its_form ('(skipped=1, skipped=1)').
+    # L916, condition. Caught by: P.test_summary_counts_reads_only_its_form ('(skipped=1, skipped=1)').
     ("summary_counts: a count given twice is not read", "gates/run", 'if not m or m.group(1) in counts:', 'if not m:'),
-    # L750, regex. Caught by: P.test_summary_counts_reads_only_its_form ('(skipped=1,expected failures=1)').
+    # L902, regex. Caught by: P.test_summary_counts_reads_only_its_form ('(skipped=1,expected failures=1)').
     ("summary_counts: a part ends with its number", "gates/run",
      'SUMMARY_PART = re.compile(r"\\A([a-z][a-z ]*)=([0-9]+)\\Z")', 'SUMMARY_PART = re.compile(r"\\A([a-z][a-z ]*)=([0-9]+)")'),
-    # L750, regex. Caught by: P.test_summary_counts_reads_only_its_form ('(skipped=\u0661)').
+    # L902, regex. Caught by: P.test_summary_counts_reads_only_its_form ('(skipped=\u0661)').
     ("summary_counts: a count's digits are ASCII digits", "gates/run",
      'SUMMARY_PART = re.compile(r"\\A([a-z][a-z ]*)=([0-9]+)\\Z")', 'SUMMARY_PART = re.compile(r"\\A([a-z][a-z ]*)=(\\d+)\\Z")'),
-    # L750, regex. Caught by: P.test_summary_counts_reads_only_its_form ('(Skipped=1)').
+    # L902, regex. Caught by: P.test_summary_counts_reads_only_its_form ('(Skipped=1)').
     ("summary_counts: a count's name is lower case", "gates/run",
      'SUMMARY_PART = re.compile(r"\\A([a-z][a-z ]*)=([0-9]+)\\Z")', 'SUMMARY_PART = re.compile(r"\\A([A-Za-z][A-Za-z ]*)=([0-9]+)\\Z")'),
 
     # --- R5: the lock and the stops
-    # L939, condition. Caught by: S.test_with_jobs_no_control_starts_after_the_walk_has_stopped (the threads that are
+    # L1094, condition. Caught by: S.test_with_jobs_no_control_starts_after_the_walk_has_stopped (the threads that are
     # in their clearing when the walk stops start their control: a start after the stop).
     ("python_child: a gate's process is not started once the walk has stopped", "gates/run",
      '            if STOPPED.is_set():\n                return None\n', '            if False:\n                return None\n'),
-    # L938, other (the lock). none found: the look and the start stop being one step, a race of microseconds no
+    # L1093, other (the lock). none found: the look and the start stop being one step, a race of microseconds no
     # test can make happen.
     ("python_child: the look at the stop and the start are one step under START", "gates/run",
      '        with START:\n            if STOPPED.is_set():', '        if True:\n            if STOPPED.is_set():'),
-    # L1137, other (the lock). none found: the same race, from the side that sets the stop.
+    # L1373, other (the lock). none found: the same race, from the side that sets the stop.
     ("stop_the_walk: the stop is set under START", "gates/run", '    with START:\n        STOPPED.set()', '    if True:\n        STOPPED.set()'),
-    # L1216, other. Caught by: S.test_with_jobs_no_control_starts_after_the_walk_has_stopped (its second part: a
+    # L1475, other. Caught by: S.test_with_jobs_no_control_starts_after_the_walk_has_stopped (its second part: a
     # control with no name stops the walk with a KeyError; with the removal events["stops"] is empty).
     ("control_set: every stop of the walk holds back every control not yet started", "gates/run",
      'except BaseException:\n        stop_the_walk()', 'except BaseException:\n        pass'),
-    # L1231-1232, other (return False). With the removal a gate whose last control was held back by the stop is
+    # L1491-1232, other (return False). With the removal a gate whose last control was held back by the stop is
     # counted as run (one FAIL more, "it must ... did not"). none found: under a stop the run has failed already,
     # and same_but_for_the_stop leaves out control and PART RUN lines; the PART RUN line is the only difference.
     ("control_set: a control held back by the stop is not counted as run", "gates/run",
      '        if verdict == "stopped":\n            return False', '        if verdict == "stopped":\n            continue'),
 
     # --- R6: steady, each masking rule's bounds (each removal widens a mask)
-    # L851, regex (the anchor). Caught by: T.test_a_kept_runs_comparison_masks_what_the_readme_says_and_nothing_else
+    # L1005, regex (the anchor). Caught by: T.test_a_kept_runs_comparison_masks_what_the_readme_says_and_nothing_else
     # ("took in 5 s, then" against "took in 6 s, then").
     ("steady: a time is masked only at the very end of a line", "gates/run",
      'STEADY_TIME = re.compile(r" in [0-9]+ s\\Z")', 'STEADY_TIME = re.compile(r" in [0-9]+ s")'),
-    # L851, regex. Caught by: the same test ("in \u0665 s" against "in 6 s").
+    # L1005, regex. Caught by: the same test ("in \u0665 s" against "in 6 s").
     ("steady: a time's digits are ASCII digits", "gates/run",
      'STEADY_TIME = re.compile(r" in [0-9]+ s\\Z")', 'STEADY_TIME = re.compile(r" in \\d+ s\\Z")'),
-    # L852, regex. Caught by: the same test ("python 3.12.3" and "    python 3.12.3" must differ).
+    # L1006, regex. Caught by: the same test ("python 3.12.3" and "    python 3.12.3" must differ).
     ("steady: the version line begins with eight spaces", "gates/run",
      'STEADY_PYTHON = re.compile(r"        python [0-9]+(\\.[0-9]+)+\\Z")', 'STEADY_PYTHON = re.compile(r"\\s*python [0-9]+(\\.[0-9]+)+\\Z")'),
-    # L852, regex. Caught by: the same test ("        python  3.12.3").
+    # L1006, regex. Caught by: the same test ("        python  3.12.3").
     ("steady: one space between python and its version", "gates/run",
      'STEADY_PYTHON = re.compile(r"        python [0-9]+(\\.[0-9]+)+\\Z")', 'STEADY_PYTHON = re.compile(r"        python +[0-9]+(\\.[0-9]+)+\\Z")'),
-    # L852, regex. Caught by: the same test ("        python \u0663.12.3").
+    # L1006, regex. Caught by: the same test ("        python \u0663.12.3").
     ("steady: a version's digits are ASCII digits", "gates/run",
      'STEADY_PYTHON = re.compile(r"        python [0-9]+(\\.[0-9]+)+\\Z")', 'STEADY_PYTHON = re.compile(r"        python \\d+(\\.\\d+)+\\Z")'),
-    # L852, regex. Caught by: the same test ("        python 3" against "        python 4", WOC4's O4).
+    # L1006, regex. Caught by: the same test ("        python 3" against "        python 4", WOC4's O4).
     ("steady: a version has two numbers at least", "gates/run",
      'STEADY_PYTHON = re.compile(r"        python [0-9]+(\\.[0-9]+)+\\Z")', 'STEADY_PYTHON = re.compile(r"        python [0-9]+(\\.[0-9]+)*\\Z")'),
-    # L866, other. Caught by: the same test ("FAIL  x\u3000", "FAIL  x\x0c"), P.test_steady_is_the_rule_the_readme_says.
+    # L1020, other. Caught by: the same test ("FAIL  x\u3000", "FAIL  x\x0c"), P.test_steady_is_the_rule_the_readme_says.
     ("steady: only a space, a tab and a carriage return are dropped at a line's end", "gates/run",
      'line.rstrip(STEADY_END)', 'line.rstrip()'),
-    # L861, other. Caught by: the same test (its \x0b, \x1c, \x85 cases), P.test_steady_is_the_rule_the_readme_says
+    # L1015, other. Caught by: the same test (its \x0b, \x1c, \x85 cases), P.test_steady_is_the_rule_the_readme_says
     # ("a\n\n" gives ["a"] where it wants ["a", ""]).
     ("steady: lines end at a line feed only", "gates/run", 'lines = text.split("\\n")', 'lines = text.splitlines()'),
     # TR7: the one command's sixth round and its mend (OC6, OC6b, seam 97a6c3e), surveyed by hand: the walks'
@@ -1111,93 +1111,93 @@ MANUAL = [
     # TheOneCommand, SomeGatesAndManyAtOnce, ThePieces; R: tests.test_refusals_run's Refusals; E:
     # tests.test_env's Tied), or 'none found' with why; '(Linux)' where only tests skipped elsewhere hold it.
     # --- OC6 H: every walk fails by name on a directory it cannot list (walk(), L194-201)
-    # L305, other. Caught by: P.test_every_walk_fails_by_name_on_a_directory_it_cannot_list (Linux, not root).
+    # L330, other. Caught by: P.test_every_walk_fails_by_name_on_a_directory_it_cannot_list (Linux, not root).
     ("walked_files: a directory the tree's walk cannot list is a failure by name", "gates/run",
      '    for base, dirs, files in walk(ROOT):', '    for base, dirs, files in os.walk(ROOT):'),
-    # L326, other. Caught by: P.test_every_walk_fails_by_name_on_a_directory_it_cannot_list (Linux, not root).
+    # L353, other. Caught by: P.test_every_walk_fails_by_name_on_a_directory_it_cannot_list (Linux, not root).
     ("gate_hash: a directory the gate's walk cannot list is a failure by name", "gates/run",
      '    for d, dirs, files in walk(base):', '    for d, dirs, files in os.walk(base):'),
-    # L372, other. Caught by: P.test_every_walk_fails_by_name_on_a_directory_it_cannot_list (Linux, not root).
+    # L399, other. Caught by: P.test_every_walk_fails_by_name_on_a_directory_it_cannot_list (Linux, not root).
     ("files_on_disk: a directory the walk of fetched files cannot list is a failure by name", "gates/run",
      '    for base, dirs, names in walk(os.path.join(ROOT, directory)):',
      '    for base, dirs, names in os.walk(os.path.join(ROOT, directory)):'),
 
     # --- OC6b A: only a regular file is read (read_bytes, kind_of, and each place that reads a file of the tree)
-    # L216, flag. none found: read_bytes looks with lstat before it opens, so a link is named there (L231-232); only
+    # L266, flag. none found: read_bytes looks with lstat before it opens, so a link is named there (L231-232); only
     # a link put in place between the look and the open needs O_NOFOLLOW, and P's race case is made with a FIFO.
     ("read_bytes: a name is opened without following a link (O_NOFOLLOW)", "gates/run",
      'OPEN_PLAIN = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | ', 'OPEN_PLAIN = os.O_RDONLY | '),
-    # L216, flag. Caught by: P.test_no_file_but_a_regular_one_is_ever_opened (Linux; its race case: lstat made to say
+    # L266, flag. Caught by: P.test_no_file_but_a_regular_one_is_ever_opened (Linux; its race case: lstat made to say
     # regular, the open of the FIFO then waits for ever and the thread has not returned in 10 s).
     ("read_bytes: a name is opened without waiting (O_NONBLOCK)", "gates/run",
      '| getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)', '| getattr(os, "O_BINARY", 0)'),
-    # L209, words. Every such failure then says "is not a regular file, not a regular file". Caught by:
+    # L259, words. Every such failure then says "is not a regular file, not a regular file". Caught by:
     # P.test_no_file_but_a_regular_one_is_ever_opened, S.test_a_fifo_a_socket_or_a_link_a_control_makes_ends_the_run_by_name_within_seconds (Linux).
     ("kind_of: what is not a regular file is named by its kind", "gates/run",
      '    return next((what for test, what in KINDS if test(mode)), "not a regular file")',
      '    return "not a regular file"'),
-    # L204, words. Caught by: P.test_no_file_but_a_regular_one_is_ever_opened (the two links),
+    # L254, words. Caught by: P.test_no_file_but_a_regular_one_is_ever_opened (the two links),
     # S.test_a_fifo_a_socket_or_a_link_a_control_makes_ends_the_run_by_name_within_seconds (Linux).
     ("kind_of: a symbolic link is named as one", "gates/run",
      'KINDS = ((stat.S_ISLNK, "a symbolic link"), ', 'KINDS = ('),
-    # L204, words. Caught by: as the link's (the FIFO cases, and P's race case).
+    # L254, words. Caught by: as the link's (the FIFO cases, and P's race case).
     ("kind_of: a FIFO is named as one", "gates/run", '(stat.S_ISFIFO, "a FIFO"), ', ''),
-    # L204, words. Caught by: as the link's (the socket cases).
+    # L254, words. Caught by: as the link's (the socket cases).
     ("kind_of: a socket is named as one", "gates/run", ', (stat.S_ISSOCK, "a socket")', ''),
-    # L205, words. none found: no test gives read_bytes a character device.
+    # L255, words. none found: no test gives read_bytes a character device.
     ("kind_of: a character device is named as one", "gates/run", '(stat.S_ISCHR, "a character device"), ', ''),
-    # L205, words. none found: no test gives read_bytes a block device.
+    # L255, words. none found: no test gives read_bytes a block device.
     ("kind_of: a block device is named as one", "gates/run", '(stat.S_ISBLK, "a block device"), ', ''),
-    # L205, words. none found: no test gives read_bytes a directory (not_source_text names a directory itself first).
+    # L255, words. none found: no test gives read_bytes a directory (not_source_text names a directory itself first).
     ("kind_of: a directory is named as one", "gates/run", ', (stat.S_ISDIR, "a directory"))', ')'),
     # L179 (TR9: re-quoted, OC8's key-twice hook beside it). Caught by: P.test_no_file_but_a_regular_one_is_ever_opened
     # (read_json on a FIFO waits; on a link to a regular file it reads; Linux).
     ("read_json: a JSON file is read only as a regular file", "gates/run",
      '        return json.loads(read_text(path), object_pairs_hook=once)\n',
      '        return json.loads(io.open(path, encoding="utf-8").read(), object_pairs_hook=once)\n'),
-    # L179, other. none found: .gitignore is read only by walked_files, after R1 has named a link or a FIFO there.
+    # L214, other. none found: .gitignore is read only by walked_files, after R1 has named a link or a FIFO there.
     ("ignore_rules: .gitignore is read only as a regular file", "gates/run",
      'for line in read_text(path).split("\\n"):', 'for line in io.open(path, encoding="utf-8").read().split("\\n"):'),
-    # L335, other. Caught by: P.test_no_file_but_a_regular_one_is_ever_opened (gate_hash cases),
+    # L362, other. Caught by: P.test_no_file_but_a_regular_one_is_ever_opened (gate_hash cases),
     # P.test_r1_names_a_file_it_cannot_read_and_a_name_that_is_not_utf8 (PermissionError, not Named; Linux, not root).
     ("gate_hash: a gate's file is read only as a regular file", "gates/run",
      '        data = read_bytes(p)\n', '        data = open(p, "rb").read()\n'),
-    # L352, other. none found: the tree is listed and line endings read after a clearing (R1) at the start and at
+    # L379, other. none found: the tree is listed and line endings read after a clearing (R1) at the start and at
     # the end; only a file swapped between the two needs it.
     ("check_line_endings: a file is read only as a regular file", "gates/run",
      '        data = read_bytes(os.path.join(ROOT, rel))\n        if b"\\0" in data[:8192]:',
      '        data = open(os.path.join(ROOT, rel), "rb").read()\n        if b"\\0" in data[:8192]:'),
-    # L383, other. none found: no test makes a MANIFEST.json a link or a FIFO (and R1 would name it first in a run).
+    # L410, other. none found: no test makes a MANIFEST.json a link or a FIFO (and R1 would name it first in a run).
     ("manifest_hash: a manifest is read only as a regular file", "gates/run",
      'return hashlib.sha256(read_bytes(path)).hexdigest()', 'return hashlib.sha256(open(path, "rb").read()).hexdigest()'),
-    # L411, other. none found: as manifest_hash's.
+    # L438, other. none found: as manifest_hash's.
     ("check_as_fetched: a fetched file is read only as a regular file", "gates/run",
      '            data = read_bytes(os.path.join(ROOT, rel))\n            if hashlib',
      '            data = open(os.path.join(ROOT, rel), "rb").read()\n            if hashlib'),
-    # L524, other. none found: as manifest_hash's.
+    # L551, other. none found: as manifest_hash's.
     ("check_interface: docs/interface.md is read only as a regular file", "gates/run",
      'doc = read_text(os.path.join(ROOT, "docs", "interface.md"))',
      'doc = io.open(os.path.join(ROOT, "docs", "interface.md"), encoding="utf-8").read()'),
-    # L702, other. none found: R3 (registry_faults, before anything runs) holds a kept run to a regular file by lstat,
+    # L738, other. none found: R3 (registry_faults, before anything runs) holds a kept run to a regular file by lstat,
     # and the end's check follows a clearing; P.test_the_verdict_and_a_kept_runs_last_line_... gives a regular file.
     ("check_controls: a kept run is read only as a regular file", "gates/run",
      'last = last_line_shown(read_text(os.path.join(ROOT, *kept.split("/")), newline=""))',
      'last = last_line_shown(io.open(os.path.join(ROOT, *kept.split("/")), encoding="utf-8", newline="").read())'),
-    # L1451, other. none found: no test has a control make its own kept run a FIFO or a link (the read comes after
+    # L1511, other. none found: no test has a control make its own kept run a FIFO or a link (the read comes after
     # the control's process and before the next clearing, so only this read stands between it and a wait).
     ("controls_of: a kept run is read only as a regular file after its control has run", "gates/run",
      'old, new = steady(read_text(os.path.join(ROOT, kept), newline="")), steady(text)',
      'old, new = steady(io.open(os.path.join(ROOT, kept), encoding="utf-8", newline="").read()), steady(text)'),
-    # L1565, other. Caught by: P.test_no_file_but_a_regular_one_is_ever_opened (bytes_of_the_tree cases),
+    # L1625, other. Caught by: P.test_no_file_but_a_regular_one_is_ever_opened (bytes_of_the_tree cases),
     # S.test_a_fifo_a_socket_or_a_link_a_control_makes_ends_the_run_by_name_within_seconds (the run waits; Linux).
     ("bytes_of_the_tree: a file of the tree is read only as a regular file", "gates/run",
      'seen[rel] = hashlib.sha256(read_bytes(os.path.join(ROOT, *rel.split("/")))).hexdigest()',
      'seen[rel] = hashlib.sha256(open(os.path.join(ROOT, *rel.split("/")), "rb").read()).hexdigest()'),
-    # L1293, other. none found: not_source_text's own lstat (L1287-1291) names what is not a regular file first;
+    # L1353, other. none found: not_source_text's own lstat (L1287-1291) names what is not a regular file first;
     # only a swap between that look and the open needs it.
     ("not_source_text: a script is read only as a regular file", "gates/run",
      '        data = read_bytes(full)          # OC6b', '        data = open(full, "rb").read()          # OC6b'),
-    # L1295, return. none found: what read_bytes refuses after not_source_text's lstat said regular is a swap or a
+    # L1355, return. none found: what read_bytes refuses after not_source_text's lstat said regular is a swap or a
     # file that cannot be read, and R1's os.access (run_one's clearing just before) names an unreadable file first.
     ("not_source_text: a script that cannot be read as a regular file is refused", "gates/run",
      'return "it " + exc.why', 'return None'),
@@ -1226,53 +1226,53 @@ MANUAL = [
     # the walk lists the tree from ROOT whatever repository it is in.
 
     # --- OC6 L: the gate's hash frames each path and each file's bytes by their lengths
-    # L336, other (the fifth round's NUL framing put back). Caught by:
+    # L363, other (the fifth round's NUL framing put back). Caught by:
     # P.test_the_hash_of_two_different_sets_of_files_is_never_the_same_input.
     ("gate_hash: each path and each file's bytes go in with their lengths", "gates/run",
      'h.update(len(name).to_bytes(8, "big") + name + len(data).to_bytes(8, "big") + data)',
      'h.update(name + b"\\0" + data + b"\\0")'),
 
     # --- OC6 J: a gate is a directory written plainly; one reading of the registry; R2 on the file that is run
-    # L644, other. Without it the entry is passed over and check_registry falls on p["gate"] (KeyError: "registry
+    # L680, other. Without it the entry is passed over and check_registry falls on p["gate"] (KeyError: "registry
     # could not be checked"). Caught by: T.test_a_registry_with_an_entry_missing_is_named.
     ("registry_faults: a registered parcel with no gate written as a path is a fault", "gates/run",
      'said.append("registry: a registered parcel (%s) has no gate written as a path" % (p.get("id") if isinstance(p, dict) else p))',
      'pass'),
-    # L655-656, other. Caught by: P.test_a_gate_not_written_plainly_is_a_failure_before_anything_runs,
+    # L691-656, other. Caught by: P.test_a_gate_not_written_plainly_is_a_failure_before_anything_runs,
     # S.test_a_gate_not_written_plainly_is_refused_before_anything_runs ('model/gate/.': its command ../evil.py is then
     # held to nothing and run, and leaves its mark).
     ("registry_faults: a gate not written plainly from the tree's root is a fault", "gates/run",
      '            said.append("registry: parcel %s: its gate %s is not a directory written plainly from the tree\'s root: %s"\n'
      '                        % (p.get("id"), g, why))\n',
      '            pass\n'),
-    # L649, condition. Caught by: P.test_a_gate_not_written_plainly_is_a_failure_before_anything_runs (' model/gate/',
+    # L685, condition. Caught by: P.test_a_gate_not_written_plainly_is_a_failure_before_anything_runs (' model/gate/',
     # 'model/gate /': "it does not exist", passed over, no fault).
     ("registry_faults: a gate written with white space is a fault", "gates/run",
      'why = "it holds white space" if re.search(r"\\s", g) else path_in_tree(plain, directory_too=True)',
      'why = path_in_tree(plain, directory_too=True)'),
-    # L652-653, condition. Caught by: P.test_a_gate_not_written_plainly_is_a_failure_before_anything_runs
+    # L688-653, condition. Caught by: P.test_a_gate_not_written_plainly_is_a_failure_before_anything_runs
     # ('model/gate/check.py/': the fault is then the command's, in other words).
     ("registry_faults: a gate that is not a directory is a fault", "gates/run",
      '        if why is None and not os.path.isdir(os.path.join(ROOT, *plain.split("/"))):\n',
      '        if False:\n'),
-    # L648, other. Caught by: P.test_a_gate_not_written_plainly_is_a_failure_before_anything_runs ('model/gate//').
+    # L684, other. Caught by: P.test_a_gate_not_written_plainly_is_a_failure_before_anything_runs ('model/gate//').
     ("registry_faults: no more than one '/' ends a gate's path", "gates/run",
      'plain = g[:-1] if g.endswith("/") else g', 'plain = g.rstrip("/")'),
-    # L1787, call. Without it registry() reads the file again at each call. Caught by:
+    # L1868, call. Without it registry() reads the file again at each call. Caught by:
     # S.test_the_registry_is_read_once_and_a_change_to_it_during_the_run_is_a_failure ("has changed" said for M, and
     # the end compares the file with itself).
     ("main: the registry is read once and that reading is used from then on", "gates/run",
      '        REGISTRY.append(reg0)           # OC6, J', '        pass           # OC6, J'),
-    # L1333, condition. With it gone an absolute script is joined under the tree's root (its twin there is run).
+    # L1393, condition. With it gone an absolute script is joined under the tree's root (its twin there is run).
     # Caught by: S.test_r2_judges_the_very_file_python_is_started_on ("it is absolute" not said).
     ("run_one: a script written as an absolute path is refused (R2)", "gates/run",
      'script = None if os.path.isabs(command[0]) or re.match(', 'script = None if re.match('),
-    # L1333, condition. none found: R3 refuses a drive-letter script before anything runs, and the S test above
+    # L1393, condition. none found: R3 refuses a drive-letter script before anything runs, and the S test above
     # takes R3 away only for a POSIX absolute path.
     ("run_one: a script written with a drive letter is refused (R2)", "gates/run",
      ' or re.match(r"\\A[A-Za-z]:", command[0]) else os.path.join(ROOT, *command[0].split("/"))',
      ' else os.path.join(ROOT, *command[0].split("/"))'),
-    # L1390-1391, return. none found: run_one, run_gate_tests and hashes_at_the_end clear the tree (R1) just before
+    # L1450-1391, return. none found: run_one, run_gate_tests and hashes_at_the_end clear the tree (R1) just before
     # the look, and R1 names what read_bytes or the walk would refuse (an unreadable file, a FIFO, a link, an
     # unlistable directory); only a change between the two reaches it.
     ("still_registered: a gate whose files cannot all be read is not passed as registered", "gates/run",
@@ -1280,166 +1280,166 @@ MANUAL = [
      'its files could not all be read %s (%s), so %s" % (p["id"], step, exc, then))\n        now = p.get("gate_sha256")\n'),
 
     # --- OC6 M / E.1: a gate's process group, its output, and what holds it
-    # L1056, other. Caught by: S.test_a_process_a_gate_leaves_running_is_ended_when_the_gate_returns,
+    # L1092, other. Caught by: S.test_a_process_a_gate_leaves_running_is_ended_when_the_gate_returns,
     # S.test_a_process_in_the_gates_group_that_holds_its_output_and_waits_for_it_to_be_gone_does_not_hold_the_run
     # (Linux, Python 3.11+).
     ("python_child: a gate's process starts a process group of its own", "gates/run",
      'group = {"process_group": 0} if GROUPS else {}', 'group = {}'),
-    # L1075-1076, call. Caught by: as the group's.
+    # L1111-1076, call. Caught by: as the group's.
     ("python_child: a gate's process group is ended when it returns", "gates/run",
      '            if GROUPS:\n                end_group(proc.pid)\n', '            if GROUPS:\n                pass\n'),
-    # L1071-1073, other (the output read to its end before the process is reaped). Caught by:
+    # L1107-1073, other (the output read to its end before the process is reaped). Caught by:
     # S.test_a_process_in_the_gates_group_that_holds_its_output_and_waits_for_it_to_be_gone_does_not_hold_the_run
     # (the waiter waits for a reaped process for ever), S.test_a_process_outside_the_gates_group_that_holds_its_output_does_not_hold_the_run
     # (40 s against the test's 35; Linux, Python 3.11+).
     ("python_child: a gate's process is reaped before its output is read to its end", "gates/run",
      '        reader.start()\n        try:\n            proc.wait()',
      '        reader.start()\n        reader.join()\n        try:\n            proc.wait()'),
-    # L1079, other. Caught by: S.test_a_process_outside_the_gates_group_that_holds_its_output_does_not_hold_the_run
+    # L1115, other. Caught by: S.test_a_process_outside_the_gates_group_that_holds_its_output_does_not_hold_the_run
     # (the run waits 40 s; the test gives it 35; Linux, Python 3.11+).
     ("python_child: a gate's output is waited for no more than HELD_OPEN_SECONDS once its group is ended", "gates/run",
      'reader.join(HELD_OPEN_SECONDS if GROUPS else None)', 'reader.join(HELD_OPEN_SECONDS if False else None)'),
-    # L1081, other. Caught by: S.test_a_process_outside_the_gates_group_that_holds_its_output_does_not_hold_the_run
+    # L1117, other. Caught by: S.test_a_process_outside_the_gates_group_that_holds_its_output_does_not_hold_the_run
     # (no "still held" FAIL; "not passed, as it must" said; Linux, Python 3.11+).
     ("python_child: output still held open after the wait is said", "gates/run",
      'done.held_open = reader.is_alive()', 'done.held_open = False'),
-    # L1354, return. The fail is automatic (A R1352); this is the verdict withheld after it. Caught by:
+    # L1414, return. The fail is automatic (A R1352); this is the verdict withheld after it. Caught by:
     # S.test_a_process_outside_the_gates_group_that_holds_its_output_does_not_hold_the_run ("not passed, as it must"
     # said; Linux, Python 3.11+).
     ("run_one: a gate whose output was still held open reaches no verdict", "gates/run",
      '        return "refused", proc.stdout.decode("utf-8", "surrogateescape")\n', '        pass\n'),
 
     # --- OC6 K: the verdict a reader sees; bytes kept
-    # L1358, other. Caught by: S.test_a_byte_that_is_not_utf8_is_never_equal_to_another.
+    # L1418, other. Caught by: S.test_a_byte_that_is_not_utf8_is_never_equal_to_another.
     ("run_one: a byte of a gate's output that is not UTF-8 stays itself", "gates/run",
      '    text = proc.stdout.decode("utf-8", "surrogateescape")\n', '    text = proc.stdout.decode("utf-8", "replace")\n'),
-    # L1374, other. Caught by: P.test_the_verdict_and_a_kept_runs_last_line_are_cut_at_a_line_feed_only,
+    # L1434, other. Caught by: P.test_the_verdict_and_a_kept_runs_last_line_are_cut_at_a_line_feed_only,
     # S.test_a_verdict_is_read_from_the_lines_a_reader_sees.
     ("last_line_shown: lines are cut at a line feed only", "gates/run",
      'lines = [l.strip(LINE_END_DROPPED) for l in text.split("\\n")]',
      'lines = [l.strip(LINE_END_DROPPED) for l in text.splitlines()]'),
-    # L1374, other. none found: every test's separator is inside the line, never at its end, and str.strip() drops
+    # L1434, other. none found: every test's separator is inside the line, never at its end, and str.strip() drops
     # the same " \t\r" the P test puts at the end.
     ("last_line_shown: only a space, a tab and a carriage return are dropped from a line's ends", "gates/run",
      'lines = [l.strip(LINE_END_DROPPED) for l in text.split("\\n")]',
      'lines = [l.strip() for l in text.split("\\n")]'),
 
     # --- OC6 I: the tree's bytes compared after every step, and what was checked at the start checked at the end
-    # L1810, call. Caught by: S.test_a_file_of_the_lead_changed_added_or_removed_by_a_gate_is_named_after_that_gate,
+    # L1899, call. Caught by: S.test_a_file_of_the_lead_changed_added_or_removed_by_a_gate_is_named_after_that_gate,
     # S.test_a_fifo_a_socket_or_a_link_a_control_makes_ends_the_run_by_name_within_seconds (Linux).
     ("main: the tree's bytes are taken before anything runs", "gates/run",
      '    guard("the tree\'s files", note_the_tree)', '    pass'),
-    # L1350, call. Caught by: S.test_a_file_of_the_lead_changed_added_or_removed_by_a_gate_is_named_after_that_gate
+    # L1410, call. Caught by: S.test_a_file_of_the_lead_changed_added_or_removed_by_a_gate_is_named_after_that_gate
     # (named "at the end of the run" in place of "after gate M, control 'fail 0'"),
     # S.test_a_fifo_a_socket_or_a_link_a_control_makes_ends_the_run_by_name_within_seconds (Linux).
     ("run_one: the tree is compared after a gate's process", "gates/run",
      '    tree_unchanged("after " + label)\n', '    pass\n'),
-    # L935, call. none found: no test's lead's tests change a file of the tree.
+    # L971, call. none found: no test's lead's tests change a file of the tree.
     ("run_tests: the tree is compared after the lead's tests", "gates/run",
      '    tree_unchanged("after the lead\'s tests (tests/)")\n', '    pass\n'),
-    # L965, call. none found: no test's gate's own tests change a file of the tree.
+    # L1001, call. none found: no test's gate's own tests change a file of the tree.
     ("run_gate_tests: the tree is compared after a gate's own tests", "gates/run",
      '        tree_unchanged("after gate %s\'s own tests (%s)" % (p["id"], rel))\n', '        pass\n'),
-    # L1589, other. Caught by: S.test_a_file_of_the_lead_changed_added_or_removed_by_a_gate_is_named_after_that_gate (removed).
+    # L1671, other. Caught by: S.test_a_file_of_the_lead_changed_added_or_removed_by_a_gate_is_named_after_that_gate (removed).
     ("tree_unchanged: a file removed is named", "gates/run",
      'what = ("removed" if rel not in now else', 'what = (None if rel not in now else'),
-    # L1589, other. Caught by: the same test (added).
+    # L1671, other. Caught by: the same test (added).
     ("tree_unchanged: a file added is named", "gates/run",
      'else "added" if rel not in old\n', 'else None if rel not in old\n'),
-    # L1590, other. Caught by: the same test (changed).
+    # L1672, other. Caught by: the same test (changed).
     ("tree_unchanged: a file changed is named", "gates/run",
      'else "changed" if old[rel] != now[rel] else None)', 'else None)'),
-    # L1824, call. Caught by: S.test_a_file_written_outside_a_gate_during_the_run_is_a_failure_of_that_run,
+    # L1916, call. Caught by: S.test_a_file_written_outside_a_gate_during_the_run_is_a_failure_of_that_run,
     # S.test_the_registry_is_read_once_and_a_change_to_it_during_the_run_is_a_failure.
     ("main: what was checked at the start is checked again at the end of the run", "gates/run",
      '        guard("at the end of the run", checked_again, rates)\n', '        pass\n'),
-    # L1605, call. none found: every change a gate's or a test's process makes is named by the comparison after
+    # L1687, call. none found: every change a gate's or a test's process makes is named by the comparison after
     # that step; only a change made by the start's own children (check_rates, check_targets) and seen nowhere after
     # is left to this one, and no test makes one where no later step looks (the S test that changes the registry
     # there runs a control after it).
     ("checked_again: the tree is compared at the end of the run", "gates/run",
      '    tree_unchanged("at the end of the run")\n', '    pass\n'),
-    # L1615, other. Caught by: S.test_a_file_written_outside_a_gate_during_the_run_is_a_failure_of_that_run (CRLF).
+    # L1697, other. Caught by: S.test_a_file_written_outside_a_gate_during_the_run_is_a_failure_of_that_run (CRLF).
     ("checked_again: line endings are checked again at the end of the run", "gates/run",
      '    for fn, args in ((check_line_endings, (files, fetched)),\n                     (check_as_fetched,',
      '    for fn, args in ((check_as_fetched,'),
-    # L1616, other. none found: no test changes a fetched file during a run.
+    # L1698, other. none found: no test changes a fetched file during a run.
     ("checked_again: the fetched files are checked again at the end of the run", "gates/run",
      '                     (check_as_fetched, (fetched, first.get("as_fetched_manifest_sha256", {}))),\n', ''),
-    # L1616-1617, other. Caught by: S.test_a_file_written_outside_a_gate_during_the_run_is_a_failure_of_that_run (owner).
+    # L1698-1617, other. Caught by: S.test_a_file_written_outside_a_gate_during_the_run_is_a_failure_of_that_run (owner).
     ("checked_again: the registry's checks are made again at the end of the run", "gates/run",
      ',\n                     (check_registry, (files, rates))):', '):'),
-    # L1621, other. none found: no test makes a check stop (raise) at the end of the run only.
+    # L1703, other. none found: no test makes a check stop (raise) at the end of the run only.
     ("checked_again: a check that stops at the end of the run is a failure", "gates/run",
      'found.append(str(h.error) if isinstance(h.error, Named) else "%s: %s" % (type(h.error).__name__, h.error))',
      'pass'),
 
     # --- OC6 M: --hash refuses what a run refuses
-    # L1767, call. Caught by: S.test_hash_refuses_a_link_and_a_fifo_under_a_gate_as_a_run_does (R1's words missing),
+    # L1848, call. Caught by: S.test_hash_refuses_a_link_and_a_fifo_under_a_gate_as_a_run_does (R1's words missing),
     # S.test_a_directory_that_cannot_be_listed_stops_the_run_and_hash_before_anything (Linux, not root).
     ("main: --hash walks the tree for R1 and clears it before it prints a hash", "gates/run",
      '            cleared()\n            for p in reg["registered"]:', '            pass\n            for p in reg["registered"]:'),
 
     # --- OC6 H: R1 names what a walk could pass over in silence
-    # L1190, other. Caught by: P.test_every_walk_fails_by_name_on_a_directory_it_cannot_list (R1's part),
+    # L1226, other. Caught by: P.test_every_walk_fails_by_name_on_a_directory_it_cannot_list (R1's part),
     # S.test_a_directory_that_cannot_be_listed_stops_the_run_and_hash_before_anything (Linux, not root).
     ("clear_bytecode: a directory that cannot be listed is named (R1)", "gates/run",
      'shapes.append((exc.filename, "a directory that cannot be listed (%s)" % (exc.strerror or exc)))', 'pass'),
-    # L1203, condition. Caught by: P.test_r1_names_a_file_it_cannot_read_and_a_name_that_is_not_utf8 (Linux, not root).
+    # L1247, condition. Caught by: P.test_r1_names_a_file_it_cannot_read_and_a_name_that_is_not_utf8 (Linux, not root).
     ("clear_bytecode: a name that is not UTF-8 is named (R1)", "gates/run",
      'if why is None and not names_in_utf8(name):', 'if False:'),
-    # L1205, condition. Caught by: P.test_r1_names_a_file_it_cannot_read_and_a_name_that_is_not_utf8 (Linux, not root).
+    # L1249, condition. Caught by: P.test_r1_names_a_file_it_cannot_read_and_a_name_that_is_not_utf8 (Linux, not root).
     ("clear_bytecode: a file that cannot be read is named (R1)", "gates/run",
      'if why is None and name in names and not os.access(full, os.R_OK):', 'if False:'),
 
     # --- env/run (OC6 decision A, OC6b A)
-    # L142, flag. none found: no env test gives read_plain a link.
+    # L295, flag. none found: no env test gives read_plain a link.
     ("read_plain: a name is opened without following a link (O_NOFOLLOW)", "env/run",
      'flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | ', 'flags = os.O_RDONLY | '),
-    # L142, flag. none found: no env test gives read_plain a FIFO.
+    # L295, flag. none found: no env test gives read_plain a FIFO.
     ("read_plain: a name is opened without waiting (O_NONBLOCK)", "env/run",
      '| getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)', '| getattr(os, "O_BINARY", 0)'),
-    # L166, other. none found: no test makes env/kits.json a link or a FIFO.
+    # L319, other. none found: no test makes env/kits.json a link or a FIFO.
     ("docker: env/kits.json is read only as a regular file", "env/run",
      'image = json.loads(read_plain(os.path.join(ROOT, "env", "kits.json")))["image"]',
      'image = json.loads(io.open(os.path.join(ROOT, "env", "kits.json"), encoding="utf-8").read())["image"]'),
-    # L253, other. none found: tests/test_refusals_env.py's remote_side test writes a regular argument file.
+    # L421, other. none found: tests/test_refusals_env.py's remote_side test writes a regular argument file.
     ("remote_side: the argument file is read only as a regular file", "env/run",
      'argv = json.loads(read_plain(os.path.join(ROOT, ARGV_FILE)))',
      'argv = json.loads(io.open(os.path.join(ROOT, ARGV_FILE), encoding="utf-8").read())'),
-    # L72, TIED. Caught by: E.test_a_process_below_the_command_cannot_put_a_byte_into_the_runs_output (the walker
+    # L116, TIED. Caught by: E.test_a_process_below_the_command_cannot_put_a_byte_into_the_runs_output (the walker
     # lists /proc/<entry>/fd and opens its memory; Linux, /bin/bash).
     ("TIED: the container's first process is made not dumpable before the command starts", "env/run",
      'libc.prctl(4, 0, 0, 0, 0)', 'libc.prctl(4, 1, 0, 0, 0)'),
-    # L76, TIED. none found: no test can make prctl fail.
+    # L119, TIED. none found: no test can make prctl fail.
     ("TIED: a first process that cannot close itself runs nothing and ends with 125", "env/run",
-     '    sys.exit(125)\n', '    pass\n'),
-    # L83, TIED. Caught by: E.test_a_command_that_is_not_there_gives_127_and_says_so (Linux, /bin/bash).
+     '(%s); nothing was run\\n" % exc)\n    sys.exit(125)\n', '(%s); nothing was run\\n" % exc)\n    pass\n'),
+    # L180, TIED. Caught by: E.test_a_command_that_is_not_there_gives_127_and_says_so (Linux, /bin/bash).
     ("TIED: a command that cannot be started gives 127 or 126, never 0", "env/run",
      'sys.exit(127 if isinstance(exc, FileNotFoundError) else 126)', 'sys.exit(0)'),
-    # L83, TIED. none found: no test starts a command that is there and cannot be run (a file not executable).
+    # L180, TIED. none found: no test starts a command that is there and cannot be run (a file not executable).
     ("TIED: a command there that cannot be started gives 126", "env/run",
      'FileNotFoundError) else 126)', 'FileNotFoundError) else 0)'),
-    # L98, TIED. Caught by: E.test_the_watcher_stops_the_command_when_its_input_ends (143),
+    # L195, TIED. Caught by: E.test_the_watcher_stops_the_command_when_its_input_ends (143),
     # E.test_a_process_below_the_command_cannot_hold_the_containers_input_open (143),
     # E.test_a_signal_from_below_the_command_never_makes_the_exit_code_0 (SIGKILL to the command; Linux, /bin/bash).
     ("TIED: a command ended by a signal gives 128 and the signal's number, never 0", "env/run",
      'sys.exit(128 - code if code < 0 else code)', 'sys.exit(code if code >= 0 else 0)'),
-    # L96, TIED. Caught by: E.test_the_watcher_stops_the_command_when_its_input_ends,
+    # L193, TIED. Caught by: E.test_the_watcher_stops_the_command_when_its_input_ends,
     # E.test_a_process_below_the_command_cannot_hold_the_containers_input_open (Linux, /bin/bash).
     ("TIED: the command is stopped when the container's input ends", "env/run",
      'threading.Thread(target=watch, daemon=True).start()', 'pass'),
-    # L80, TIED. Caught by: E.test_the_watcher_gives_the_command_an_empty_input_and_its_own_exit_code (cat reads the
+    # L177, TIED. Caught by: E.test_the_watcher_gives_the_command_an_empty_input_and_its_own_exit_code (cat reads the
     # input the test holds open and does not end in 20 s; Linux, /bin/bash).
     ("TIED: the command gets an empty input of its own", "env/run",
      'child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, close_fds=True)',
      'child = subprocess.Popen(argv, close_fds=True)'),
     # TR7: two found by setting every added line that prints or refuses against the list (scratch tr7-printed.py),
     # after the survey.
-    # L73, TIED. none found (no test makes prctl fail; the 125 after it is "none found" too, README 26).
+    # L117, TIED. none found (no test makes prctl fail; the 125 after it is "none found" too, README 26).
     ("TIED: a prctl that fails is a failure, not passed over", "env/run",
      '        raise OSError(ctypes.get_errno(), os.strerror(ctypes.get_errno()))\n', '        pass\n'),
-    # L1625, an ok withheld. none found by reading (no test was read for an end-of-run failure beside its ok line).
+    # L1707, an ok withheld. none found by reading (no test was read for an end-of-run failure beside its ok line).
     ("checked_again: no ok at the end of the run beside a failure said there", "gates/run",
      '    if len(FAILS) == before:\n        ok("at the end of the run:', '    if True:\n        ok("at the end of the run:'),
     # TR8: the one command's seventh round (OC7: git never run, the top .gitignore's three rule shapes,
@@ -1452,29 +1452,29 @@ MANUAL = [
     # or 'none found' with why.
     # ================= gates/run (OC7) =================
     # --- A, C: the listing is the walk, with the top .gitignore's three rule shapes only
-    # L175, other. Caught by: P.test_every_listing_is_the_walk_and_hides_only_what_the_top_gitignore_says ('a/b/',
+    # L195, other. Caught by: P.test_every_listing_is_the_walk_and_hides_only_what_the_top_gitignore_says ('a/b/',
     # 'zz*/', '**/zz/', 'zz\x/' read as directories, not refused).
     ("ignore_rules: a directory rule names one directory, with no '/', '*', '?', '[', ']', '!' or backslash in it", "gates/run",
      r'IGNORE_DIRECTORY = re.compile(r"\A/?([^/*?\[\]!\\]+)/\Z")', r'IGNORE_DIRECTORY = re.compile(r"\A/?(.+)/\Z")'),
-    # L176, other. Caught by: P.test_every_listing_is_the_walk_... ('*.py[co]' read as an ending).
+    # L196, other. Caught by: P.test_every_listing_is_the_walk_... ('*.py[co]' read as an ending).
     ("ignore_rules: an ending rule is '*.' and an ending with no '/', '*', '?', '[', ']', '!' or backslash", "gates/run",
      r'IGNORE_ENDING = re.compile(r"\A\*(\.[^/*?\[\]!\\]+)\Z")', r'IGNORE_ENDING = re.compile(r"\A\*(\..+)\Z")'),
-    # L194, condition. Caught by: P.test_every_listing_is_the_walk_... ('./' and '../' passed over, not refused).
+    # L231, condition. Caught by: P.test_every_listing_is_the_walk_... ('./' and '../' passed over, not refused).
     ("ignore_rules: a directory rule of '.' or '..' is a failure by name", "gates/run",
      'if directory and directory.group(1) not in (".", ".."):', 'if directory:'),
-    # L195, other. A 'name/' rule then leaves out every directory of that name, not only the top's. Caught by:
+    # L232, other. A 'name/' rule then leaves out every directory of that name, not only the top's. Caught by:
     # P.test_every_listing_is_the_walk_... (sim/zz_dir/a.txt and sim/zz_top/a.txt not listed).
     ("ignore_rules: a directory rule leaves a directory out at the tree's top only", "gates/run",
      "dirs_top.add(directory.group(1))", "dirs_any.add(directory.group(1))"),
-    # L291, condition. Caught by: P.test_every_listing_is_the_walk_... (sim/.git/zz.py not listed),
+    # L332, condition. Caught by: P.test_every_listing_is_the_walk_... (sim/.git/zz.py not listed),
     # P.test_every_walk_fails_by_name_on_a_directory_it_cannot_list (sim/.git/zz_hid not walked by the tree's list;
     # not root).
     ("walked_files: only the top's own .git directory is passed over", "gates/run",
      'not (at_top and (d in dirs_top or d == ".git"))', 'not (d == ".git" or (at_top and d in dirs_top))'),
-    # L293, condition. Caught by: P.test_every_listing_is_the_walk_... (a worktree's .git file at sim/.git not listed).
+    # L334, condition. Caught by: P.test_every_listing_is_the_walk_... (a worktree's .git file at sim/.git not listed).
     ("walked_files: only the top's own .git file is passed over", "gates/run",
      'if at_top and name == ".git":', 'if name == ".git":'),
-    # L1200, other. Caught by: S.test_a_git_below_the_top_is_a_failure_by_name_and_the_top_one_is_passed_over,
+    # L1246, other. Caught by: S.test_a_git_below_the_top_is_a_failure_by_name_and_the_top_one_is_passed_over,
     # P.test_every_listing_is_the_walk_... (clear_bytecode raises nothing), P.test_every_walk_fails_by_name_on_a_directory_it_cannot_list
     # (its other side for sim/.git/zz_hid expects the .git named; not root).
     ("clear_bytecode: a .git below the tree's top is named (R1)", "gates/run",
@@ -1482,16 +1482,16 @@ MANUAL = [
      "pass"),
 
     # --- B: whatever string the registry gives, a fault by name and never a crash
-    # L584, return. Then lstat raises ValueError and the words are "it cannot be looked at (embedded null byte)".
+    # L625, return. Then lstat raises ValueError and the words are "it cannot be looked at (embedded null byte)".
     # Caught by: P.test_a_registry_string_no_file_can_have_is_a_fault_by_name_never_a_crash.
     ("path_in_tree: a path with a NUL is refused as such", "gates/run",
      "        return \"it holds a NUL, which no file's name can\"\n", "        pass\n"),
-    # L589, return. Then lstat raises UnicodeEncodeError and the words are "it cannot be looked at (...)". Caught by:
+    # L630, return. Then lstat raises UnicodeEncodeError and the words are "it cannot be looked at (...)". Caught by:
     # P.test_a_registry_string_no_file_can_have_is_a_fault_by_name_never_a_crash (Linux: on Windows fsencode passes
     # a lone surrogate).
     ("path_in_tree: a path with a lone surrogate is refused as such", "gates/run",
      "        return \"it holds a character that no file's name here can (a lone surrogate)\"\n", "        pass\n"),
-    # L594, other. A name too long then leaves registry_faults as OSError. Caught by:
+    # L635, other. A name too long then leaves registry_faults as OSError. Caught by:
     # P.test_a_registry_string_no_file_can_have_is_a_fault_by_name_never_a_crash ('a' * 5000).
     ("path_in_tree: a path that cannot be looked at is a fault by name, not a crash", "gates/run",
      '    except (OSError, ValueError) as exc:\n        return "it cannot be looked at',
@@ -1505,401 +1505,415 @@ MANUAL = [
     # two), which no test makes.
     ("main: the tree's list is taken under a guard, so a listing that fails is a FAIL line", "gates/run",
      "files = guard(\"the tree's list\", tree_files)", "files = tree_files()"),
-    # L1820, call. The file is then named "after the lead's tests". Caught by:
+    # L1908, call. The file is then named "after the lead's tests". Caught by:
     # T.test_a_file_the_start_checks_children_write_is_named_after_them.
     ("main: the tree is compared after the start's checks", "gates/run",
      "    tree_unchanged(\"after the start's checks (the frame's and the budget's children)\")\n", "    pass\n"),
 
     # ================= env/run (SP1c, SP1d) =================
-    # L107, TIED. Popen([]) then raises IndexError: a traceback and exit 1. Caught by:
+    # L175, TIED. Popen([]) then raises IndexError: a traceback and exit 1. Caught by:
     # E.test_no_command_at_all_gives_127_and_says_so (Linux).
     ("TIED: an empty command is refused with 127 before anything is started", "env/run",
      "    sys.exit(127)\n", "    pass\n"),
-    # L135, condition. Caught by: PP.test_what_is_not_a_list_of_absolute_plain_directories_is_refused ('/' and
+    # L205, condition. Caught by: PP.test_what_is_not_a_list_of_absolute_plain_directories_is_refused ('/' and
     # ('/usr/bin',) taken character by character and as a tuple).
     ("pinned_list: what is not a list is not a pinned list", "env/run",
      "if not isinstance(value, list) or not value:", "if not value:"),
-    # L135, condition. Caught by: PP.test_what_is_not_a_list_... ([]),
+    # L205, condition. Caught by: PP.test_what_is_not_a_list_... ([]),
     # PP.test_docker_refuses_when_env_kits_json_pins_no_pythonpath_and_starts_nothing ([]),
     # PP.test_docker_refuses_when_env_kits_json_pins_no_path_and_starts_nothing ([]).
     ("pinned_list: an empty list is not a pinned list", "env/run",
      "if not isinstance(value, list) or not value:", "if not isinstance(value, list):"),
-    # L138, condition. [None] then raises AttributeError. Caught by: PP.test_what_is_not_a_list_... ([None]).
+    # L208, condition. [None] then raises AttributeError. Caught by: PP.test_what_is_not_a_list_... ([None]).
     ("pinned_list: an entry that is not a string is refused", "env/run",
      '(not isinstance(d, str) or not d.startswith("/")', '(not d.startswith("/")'),
-    # L138, condition. Caught by: PP.test_what_is_not_a_list_... (['usr/bin'], [''], ['/usr/bin', 'bin']),
+    # L208, condition. Caught by: PP.test_what_is_not_a_list_... (['usr/bin'], [''], ['/usr/bin', 'bin']),
     # PP.test_docker_refuses_when_env_kits_json_pins_no_pythonpath_and_starts_nothing (['lib']),
     # PP.test_docker_refuses_when_env_kits_json_pins_no_path_and_starts_nothing (['bin']).
     ("pinned_list: an entry that is not absolute is refused", "env/run",
      'or not d.startswith("/") or any(', "or any("),
-    # L138, condition. Caught by: PP.test_what_is_not_a_list_... ('/a:/b', '/a b', '/a;b', "/a'b", '/a"b', '/a$b').
+    # L208, condition. Caught by: PP.test_what_is_not_a_list_... ('/a:/b', '/a b', '/a;b', "/a'b", '/a"b', '/a$b').
     ("pinned_list: an entry with a character outside PATH_SAFE is refused", "env/run",
      " or any(ch not in PATH_SAFE for ch in d)", ""),
-    # L138-139, condition. Caught by: PP.test_what_is_not_a_list_... ('/a/../b', '/..').
+    # L209-139, condition. Caught by: PP.test_what_is_not_a_list_... ('/a/../b', '/..').
     ("pinned_list: an entry with a '..' part is refused", "env/run",
-     '\n                or ".." in d.split("/"))', ")"),
-    # L156, condition. docker() refuses a bad path itself first (L229-231), so only the function's own test sees it.
+     'part in ("", ".", "..")', 'part in ("", ".")'),
+    # L228, condition. docker() refuses a bad path itself first (L229-231), so only the function's own test sees it.
     # Caught by: PP.test_what_is_not_a_list_... (in_image_script(bad, GOOD) is not None).
     ("in_image_script: no script without a pinned PATH", "env/run",
      "if p is None or pp is None:", "if pp is None:"),
-    # L156, condition. Caught by: PP.test_what_is_not_a_list_...,
+    # L228, condition. Caught by: PP.test_what_is_not_a_list_...,
     # PP.test_docker_refuses_when_env_kits_json_pins_no_pythonpath_and_starts_nothing
     # (the stand-in for Docker is started).
     ("in_image_script: no script without a pinned PYTHONPATH", "env/run",
      "if p is None or pp is None:", "if p is None:"),
-    # L158, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry,
+    # L230, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry,
     # OC.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends (the -lc text),
     # E.test_the_entrys_python3_the_command_and_what_it_starts_are_found_on_the_pinned_list_only (Linux).
     ("in_image_script: PATH is set to the pinned list", "env/run",
      '("PATH=%s; export PATH; ', '(": %s; '),
-    # L158, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry, OC.test_through_the_stand_ins_...,
+    # L230, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry, OC.test_through_the_stand_ins_...,
     # E.test_a_python_the_command_starts_finds_no_module_site_file_or_compiled_file_put_in_the_images_places (Linux).
     ("in_image_script: PYTHONPATH is set to the pinned list", "env/run",
      "PYTHONPATH=%s; export PYTHONPATH; ", ": %s; "),
-    # L158, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry, OC.test_through_the_stand_ins_...,
+    # L230, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry, OC.test_through_the_stand_ins_...,
     # E.test_a_python_the_command_starts_finds_no_module_site_file_or_compiled_file_put_in_the_images_places (the
     # .pth runs and leaves pth-ran; Linux).
     ("in_image_script: PYTHONNOUSERSITE=1 is set", "env/run",
      "PYTHONNOUSERSITE=1; export PYTHONNOUSERSITE; ", ""),
-    # L159, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry, OC.test_through_the_stand_ins_...,
+    # L231, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry, OC.test_through_the_stand_ins_...,
     # E.test_a_python_the_command_starts_finds_no_module_site_file_or_compiled_file_put_in_the_images_places
     # (dont_write_bytecode 0; Linux).
     ("in_image_script: PYTHONDONTWRITEBYTECODE=1 is set", "env/run",
      "PYTHONDONTWRITEBYTECODE=1; export PYTHONDONTWRITEBYTECODE; ", ""),
-    # L159, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry, OC.test_through_the_stand_ins_...,
+    # L232, other. Caught by: PP.test_the_pinned_list_is_set_before_the_entry, OC.test_through_the_stand_ins_...,
     # E.test_a_python_the_command_starts_finds_no_module_site_file_or_compiled_file_put_in_the_images_places
     # (the prefix seen; Linux).
     ("in_image_script: PYTHONPYCACHEPREFIX is taken away", "env/run",
      "unset PYTHONPYCACHEPREFIX; ", ""),
-    # L243, other. The container then starts with the login shell's PATH and Python. Caught by:
+    # L344, other. The container then starts with the login shell's PATH and Python. Caught by:
     # OC.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends.
     ("docker: the container's shell is given the pinned script, not the bare entry", "env/run",
      '"-lc", script,', '"-lc", ENTRY,'),
 
     # ================= sim/spice.py (SP1, SP1b-d) =================
     # --- can_write and writer_of
-    # L95, other. Caught by: CW.test_a_directory_of_the_users_own_at_mode_555_can_be_written_by_its_owner.
+    # L108, other. Caught by: CW.test_a_directory_of_the_users_own_at_mode_555_can_be_written_by_its_owner.
     ("can_write: what the user owns can be written (sim/spice.py)", "sim/spice.py",
-     "    return os.access(path, os.W_OK) or os.stat(path).st_uid == os.geteuid()",
-     "    return os.access(path, os.W_OK)"),
-    # L95, other. Caught by: CW.test_a_directory_of_another_users_that_the_access_check_allows_can_be_written (/tmp).
+     "    return os.stat(path).st_uid == os.geteuid()\n", "    return False\n"),
+    # L104, other. Caught by: CW.test_a_directory_of_another_users_that_the_access_check_allows_can_be_written (/tmp).
     ("can_write: what the access check allows can be written (sim/spice.py)", "sim/spice.py",
-     "    return os.access(path, os.W_OK) or os.stat(path).st_uid == os.geteuid()",
-     "    return os.stat(path).st_uid == os.geteuid()"),
-    # L102, other. Caught by: SM.test_an_earlier_entry_that_is_a_link_to_a_writable_directory_is_refused.
+     "    if os.access(path, os.W_OK):\n        return True\n", "    if False:\n        return True\n"),
+    # L115, other. Caught by: SM.test_an_earlier_entry_that_is_a_link_to_a_writable_directory_is_refused.
     ("writer_of: a path is looked at as resolved too (sim/spice.py)", "sim/spice.py",
      "for p in (os.path.abspath(path), os.path.realpath(path)):", "for p in (os.path.abspath(path),):"),
-    # L102, other. Caught by: SM.test_the_simulator_found_by_way_of_a_link_in_a_writable_directory_is_refused.
+    # L115, other. Caught by: SM.test_the_simulator_found_by_way_of_a_link_in_a_writable_directory_is_refused.
     ("writer_of: a path is looked at as written too (sim/spice.py)", "sim/spice.py",
      "for p in (os.path.abspath(path), os.path.realpath(path)):", "for p in (os.path.realpath(path),):"),
-    # L109, other. Caught by: SM.test_an_earlier_entry_not_writable_under_a_directory_that_is_is_refused,
+    # L122, other. Caught by: SM.test_an_earlier_entry_not_writable_under_a_directory_that_is_is_refused,
     # SM.test_an_ld_library_path_entry_writable_or_relative_is_refused_and_one_that_is_not_is_allowed (rwe/sub,
     # rwe/new), CW.test_a_path_not_there_under_a_writable_directory_can_be_made.
     ("writer_of: the directories above a path are looked at (sim/spice.py)", "sim/spice.py",
      "            p = up\n", "            break\n"),
     # --- find: the simulator found once, at load
-    # L122, condition. Caught by: SM.test_a_relative_entry_is_not_searched_though_the_simulator_is_there.
+    # L135, condition. Caught by: SM.test_a_relative_entry_is_not_searched_though_the_simulator_is_there.
     ("find: a relative PATH entry is not searched", "sim/spice.py",
      "if d and os.path.isabs(d) and os.path.isfile(f)", "if d and os.path.isfile(f)"),
-    # L122, condition. Caught by: SM.test_a_directory_named_so_is_passed_over.
+    # L135, condition. Caught by: SM.test_a_directory_named_so_is_passed_over.
     ("find: only a file is taken for the simulator", "sim/spice.py",
      "os.path.isfile(f) and os.access(f, os.X_OK)", "os.access(f, os.X_OK)"),
-    # L122, condition. Caught by: SM.test_a_file_named_so_that_cannot_be_run_is_passed_over.
+    # L135, condition. Caught by: SM.test_a_file_named_so_that_cannot_be_run_is_passed_over.
     ("find: only a file the user may run is taken for the simulator", "sim/spice.py",
      " and os.access(f, os.X_OK):\n            return os.path.realpath(f)", ":\n            return os.path.realpath(f)"),
-    # L123, other. The simulator is then held and started by the name it was found by, a link a parcel's process
+    # L136, other. The simulator is then held and started by the name it was found by, a link a parcel's process
     # could replace. Caught by: SM.test_the_simulator_found_by_way_of_a_link_in_a_writable_directory_is_refused
     # (the words name rwe/linkro/ngspice, not ro/ngspice).
     ("find: the simulator is taken by its real path", "sim/spice.py",
      "return os.path.realpath(f), entries, i", "return f, entries, i"),
     # --- entry_fault: what an entry ahead of the simulator's (and the child's PATH) may not be
-    # L130, return. Caught by: SM.test_an_earlier_entry_that_is_empty_or_relative_is_refused.
+    # L143, return. Caught by: SM.test_an_earlier_entry_that_is_empty_or_relative_is_refused.
     ("entry_fault: an entry that is empty or relative is a fault", "sim/spice.py",
      '        return "%r is not absolute" % d\n', "        pass\n"),
-    # L132, return. Caught by: SM.test_found_in_a_later_entry_while_an_earlier_one_does_not_exist_is_refused,
+    # L145, return. Caught by: SM.test_found_in_a_later_entry_while_an_earlier_one_does_not_exist_is_refused,
     # SM.test_an_earlier_entry_that_is_not_a_directory_is_refused, SM.test_the_childs_path_keeps_only_entries_that_exist_and_cannot_be_written.
     ("entry_fault: an entry that is not a directory, or not there, is a fault", "sim/spice.py",
      '        return "%s %s" % (d, "is not a directory" if os.path.exists(d) else "does not exist")\n', "        pass\n"),
-    # L135, return. Caught by: SM.test_an_earlier_entry_that_is_writable_is_refused,
+    # L148, return. Caught by: SM.test_an_earlier_entry_that_is_writable_is_refused,
     # SM.test_an_earlier_entry_not_writable_under_a_directory_that_is_is_refused,
     # SM.test_an_earlier_entry_that_is_a_link_to_a_writable_directory_is_refused,
     # SM.test_the_childs_path_keeps_only_entries_that_exist_and_cannot_be_written.
     ("entry_fault: an entry the user can write or make is a fault", "sim/spice.py",
      '        return "%s can be written by this user (%s)" % (d, "the entry itself" if w == d else w)\n', "        pass\n"),
     # --- simulator()
-    # L161, other. Caught by: SM.test_the_simulator_found_by_way_of_a_link_in_a_writable_directory_is_refused.
+    # L199, other. Caught by: SM.test_the_simulator_found_by_way_of_a_link_in_a_writable_directory_is_refused.
     ("simulator: the name it was found by is held too, not only the file it resolves to", "sim/spice.py",
      " or writer_of(os.path.join(entries[at], NAME))", ""),
-    # L172, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name.
+    # L189, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name.
     ("simulator: LD_AUDIT set is refused", "sim/spice.py",
-     'k in ("LD_AUDIT", "GCONV_PATH")', 'k in ("GCONV_PATH",)'),
-    # L172, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name.
+     'NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'NAMED = ("GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")'),
+    # L189, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name.
     ("simulator: GCONV_PATH set is refused", "sim/spice.py",
-     'k in ("LD_AUDIT", "GCONV_PATH")', 'k in ("LD_AUDIT",)'),
-    # L172, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name
+     'NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'NAMED = ("LD_AUDIT", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")'),
+    # L210, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name
     # (SPICE_LIB_DIR, SPICE_SCRIPTS).
     ("simulator: a SPICE_ variable set is refused", "sim/spice.py",
      'k.startswith(("SPICE_", "NGSPICE_"))', 'k.startswith(("NGSPICE_",))'),
-    # L172, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name
+    # L210, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name
     # (NGSPICE_INPUT_DIR).
     ("simulator: an NGSPICE_ variable set is refused", "sim/spice.py",
      'k.startswith(("SPICE_", "NGSPICE_"))', 'k.startswith(("SPICE_",))'),
-    # L181, other. Caught by: SM.test_the_childs_path_keeps_only_entries_that_exist_and_cannot_be_written.
+    # L219, other. Caught by: SM.test_the_childs_path_keeps_only_entries_that_exist_and_cannot_be_written.
     ("simulator: the child's PATH keeps only the entries with no fault", "sim/spice.py",
      "PATH=os.pathsep.join(kept))", "PATH=os.pathsep.join(entries))"),
+    # (TR9) SP1e gave it a test: test_a_file_put_at_the_name_after_its_removal_is_not_written_through (in tr9-names-for.json; the comment below is TR8's).
     # --- write_new, copy_new: a file written as a new file
-    # L188, flag. none found: write_new removes what is at the name just before (L186-187); only a link put there
+    # L226, flag. none found: write_new removes what is at the name just before (L186-187); only a link put there
     # between the removal and the open needs O_EXCL and O_NOFOLLOW (Apart's test of write_new puts its link there
     # before the call).
     ("write_new: the file is made new, never opened through what is there (O_EXCL, O_NOFOLLOW)", "sim/spice.py",
      'os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | ',
      "os.open(path, os.O_WRONLY | os.O_CREAT | "),
-    # L195, flag. none found: run() copies a file only after isfile and not islink (L347); only a link put in its
+    # (TR9) SP1e gave it a test: test_copy_new_does_not_copy_through_a_link (in tr9-names-for.json; the comment below is TR8's).
+    # L233, flag. none found: run() copies a file only after isfile and not islink (L347); only a link put in its
     # place between that look and the open needs it.
     ("copy_new: what is copied is not followed if it is a link (O_NOFOLLOW)", "sim/spice.py",
      'fd = os.open(src, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | ', "fd = os.open(src, os.O_RDONLY | "),
-    # L200, flag. none found: as write_new's (the removal at L198-199 comes just before).
+    # (TR9) SP1e gave it a test: test_a_file_put_at_the_name_after_its_removal_is_not_written_through (in tr9-names-for.json; the comment below is TR8's).
+    # L238, flag. none found: as write_new's (the removal at L198-199 comes just before).
     ("copy_new: the copy is made new, never written through what is there (O_EXCL, O_NOFOLLOW)", "sim/spice.py",
      'os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | ',
      "os.open(dst, os.O_WRONLY | os.O_CREAT | "),
     # --- written_by: the files a deck may leave
-    # L218, other. Caught by: AP.test_the_lines_of_a_deck_that_write_a_file_name_it_member_by_member ('* wrdata c'),
+    # L256, other. Caught by: AP.test_the_lines_of_a_deck_that_write_a_file_name_it_member_by_member ('* wrdata c'),
     # AP.test_a_file_the_deck_does_not_account_for_after_the_run_is_refused_and_one_it_names_is_kept ('* wrdata out.txt').
     ("written_by: only a line that begins with wrdata, write or wrs2p writes a file", "sim/spice.py",
      r'WRITES = re.compile(r"^\s*(wrdata', r'WRITES = re.compile(r"(wrdata'),
-    # L218, other. Caught by: AP.test_the_lines_of_a_deck_that_write_... ('writer x'),
+    # L256, other. Caught by: AP.test_the_lines_of_a_deck_that_write_... ('writer x'),
     # AP.test_a_file_the_deck_does_not_account_for_... ('writer x' then allows rawspice.raw).
     ("written_by: a word that only begins so writes no file", "sim/spice.py",
      r"(wrdata|write|wrs2p)\b(?:", r"(wrdata|write|wrs2p)(?:"),
-    # L218, other. Caught by: AP.test_the_lines_of_a_deck_that_write_... ('write\nfoo bar' then names foo).
+    # L256, other. Caught by: AP.test_the_lines_of_a_deck_that_write_... ('write\nfoo bar' then names foo).
     ("written_by: the name is on the same line as the word", "sim/spice.py",
      r"(?:[ \t]+(\S+))?", r"(?:\s+(\S+))?"),
-    # L228, condition. Caught by: AP.test_the_lines_of_a_deck_that_write_... ('wrdata ../up', 'wrdata /abs/x').
+    # L266, condition. Caught by: AP.test_the_lines_of_a_deck_that_write_... ('wrdata ../up', 'wrdata /abs/x').
     ("written_by: only a plain name is a file the deck writes", "sim/spice.py",
      'if f and f == os.path.basename(f) and f not in (".", ".."):', 'if f and f not in (".", ".."):'),
-    # L228, condition. Caught by: AP.test_the_lines_of_a_deck_that_write_... ('wrdata .').
+    # L266, condition. Caught by: AP.test_the_lines_of_a_deck_that_write_... ('wrdata .').
     ("written_by: '.' and '..' are no file the deck writes", "sim/spice.py",
      'if f and f == os.path.basename(f) and f not in (".", ".."):', "if f and f == os.path.basename(f):"),
     # --- strays: the new directory listed whole
-    # L242, other. Caught by: AP.test_anything_found_in_the_new_directory_before_the_start_is_refused_and_nothing_is_started
+    # L280, other. Caught by: AP.test_anything_found_in_the_new_directory_before_the_start_is_refused_and_nothing_is_started
     # ('a link': a link to a regular file is then "a file this call did not write").
     ("strays: a link is looked at as a link, not followed", "sim/spice.py",
      "        st = os.lstat(path)\n", "        st = os.stat(path)\n"),
-    # L246, other. Caught by: AP.test_anything_found_... ('a directory'), AP.test_a_file_the_deck_does_not_account_for_... ('8/d').
+    # L284, other. Caught by: AP.test_anything_found_... ('a directory'), AP.test_a_file_the_deck_does_not_account_for_... ('8/d').
     ("strays: a directory this call did not make is named", "sim/spice.py",
      '                found.append((rel, "a directory this call did not make"))\n', "                pass\n"),
-    # L248, other. Caught by: AP.test_anything_found_... ('a directory opened up').
+    # L286, other. Caught by: AP.test_anything_found_... ('a directory opened up').
     ("strays: a directory not of mode 700 is named", "sim/spice.py",
      '                found.append((rel or ".", "a directory of mode %o, not 700" % stat.S_IMODE(mode)))\n',
      "                pass\n"),
-    # L250, other. Caught by: AP.test_anything_found_... ('owned by another user': ". (a directory owned by uid").
+    # L288, other. Caught by: AP.test_anything_found_... ('owned by another user': ". (a directory owned by uid").
     ("strays: a directory owned by another user is named", "sim/spice.py",
      '                found.append((rel or ".", "a directory owned by uid %d" % st.st_uid))\n', "                pass\n"),
-    # L252, other. Nothing below the new directory's top is then looked at. Caught by: AP.test_anything_found_...
+    # L290, other. Nothing below the new directory's top is then looked at. Caught by: AP.test_anything_found_...
     # (each case below the top), AP.test_a_file_the_deck_does_not_account_for_... (8/extra.lib, 8/d, 8/out.txt).
     ("strays: every level of the new directory is looked at", "sim/spice.py",
      "                look(os.path.join(path, n), os.path.join(rel, n) if rel else n)\n", "                pass\n"),
-    # L255, other. Caught by: AP.test_anything_found_... ('a file', 'a file at the top'),
+    # L293, other. Caught by: AP.test_anything_found_... ('a file', 'a file at the top'),
     # AP.test_a_file_the_deck_does_not_account_for_... (extra.lib, out.txt named only in a comment, rawspice.raw).
     ("strays: a file this call did not write is named", "sim/spice.py",
      '                found.append((rel, "a file this call did not write"))\n', "                pass\n"),
-    # L257, other. Caught by: AP.test_anything_found_... ('a second link to the deck').
+    # L295, other. Caught by: AP.test_anything_found_... ('a second link to the deck').
     ("strays: a file with more than one link is named", "sim/spice.py",
      '                found.append((rel, "a file with %d links" % st.st_nlink))\n', "                pass\n"),
-    # L259, other. Caught by: AP.test_anything_found_... ('owned by another user': "8/deck.spice (a file owned by uid").
+    # L297, other. Caught by: AP.test_anything_found_... ('owned by another user': "8/deck.spice (a file owned by uid").
     ("strays: a file owned by another user is named", "sim/spice.py",
      '                found.append((rel, "a file owned by uid %d" % st.st_uid))\n', "                pass\n"),
-    # L264, other. Caught by: AP.test_anything_found_... ('a link', 'a FIFO', 'a socket', 'a device').
+    # L302, other. Caught by: AP.test_anything_found_... ('a link', 'a FIFO', 'a socket', 'a device').
     ("strays: what is neither a file nor a directory is named", "sim/spice.py",
      "            found.append((rel, kind))\n", "            pass\n"),
-    # L261, words. Caught by: AP.test_anything_found_... ('a link': "not a file or a directory").
+    # L299, words. Caught by: AP.test_anything_found_... ('a link': "not a file or a directory").
     ("strays: a link is named as one", "sim/spice.py",
      '("a link" if stat.S_ISLNK(mode) else ', "("),
-    # L261, words. Caught by: AP.test_anything_found_... ('a FIFO').
+    # L299, words. Caught by: AP.test_anything_found_... ('a FIFO').
     ("strays: a FIFO is named as one", "sim/spice.py",
      ' "a FIFO" if stat.S_ISFIFO(mode) else', ""),
-    # L262, words. Caught by: AP.test_anything_found_... ('a socket').
+    # L300, words. Caught by: AP.test_anything_found_... ('a socket').
     ("strays: a socket is named as one", "sim/spice.py",
      '"a socket" if stat.S_ISSOCK(mode) else ', ""),
-    # L262, words. Caught by: AP.test_anything_found_... ('a device': a FIFO seen as a character device).
+    # L300, words. Caught by: AP.test_anything_found_... ('a device': a FIFO seen as a character device).
     ("strays: a device is named as one", "sim/spice.py",
      ' "a device" if (stat.S_ISCHR(mode) or stat.S_ISBLK(mode)) else', ""),
-    # L268, other. none found: no test takes the deck or the start-up file (or a level) away, before the start or
+    # (TR9) SP1e gave it a test: test_a_file_the_deck_does_not_account_for_after_the_run_is_refused_and_one_it_names_is_kept (in tr9-names-for.json; the comment below is TR8's).
+    # L306, other. none found: no test takes the deck or the start-up file (or a level) away, before the start or
     # during the run.
     ("strays: a directory or a file this call made that is missing is named", "sim/spice.py",
      '            found.append((rel, "missing"))\n', "            pass\n"),
     # --- kept_in: build/sim/<name> made new, nothing followed
-    # L278, condition. Caught by: AP.test_a_link_at_build_is_removed_never_followed,
+    # L316, condition. Caught by: AP.test_a_link_at_build_is_removed_never_followed,
     # AP.test_what_comes_back_under_build_sim_replaces_a_planted_link_and_a_planted_file (build/sim a link).
     ("kept_in: a link at build/ or build/sim/ is removed, never followed", "sim/spice.py",
      "if os.path.islink(d) or (os.path.lexists(d) and not os.path.isdir(d)):",
      "if os.path.lexists(d) and not os.path.isdir(d):"),
-    # L282, condition. shutil.rmtree then raises on the link. Caught by:
+    # L320, condition. shutil.rmtree then raises on the link. Caught by:
     # AP.test_what_comes_back_under_build_sim_replaces_a_planted_link_and_a_planted_file.
     ("kept_in: a link where the run's directory goes is removed, never followed", "sim/spice.py",
      "if os.path.islink(keep) or (os.path.lexists(keep) and not os.path.isdir(keep)):",
      "if os.path.lexists(keep) and not os.path.isdir(keep):"),
     # --- run()
-    # L312, other. Caught by: SM.test_what_the_simulator_is_started_with_and_where (the file as it is now is read);
+    # L353, other. Caught by: SM.test_what_the_simulator_is_started_with_and_where (the file as it is now is read);
     # and, the file being absent in AP's place, every AP test that reaches the run: AP.test_a_file_planted_at_the_old_places_is_not_read,
     # AP.test_the_working_directory_..., AP.test_two_calls_..., AP.test_anything_found_..., AP.test_a_new_directory_inside_the_tree_...,
     # AP.test_a_file_the_deck_does_not_account_for_..., AP.test_a_link_at_build_..., AP.test_what_comes_back_...
     ("run: the start-up file is the copy taken when the module was loaded", "sim/spice.py",
      "init = INITS[init_path]", 'init = io.open(init_path, encoding="utf-8").read()'),
-    # L320, other. The simulator then runs in the new directory itself, and a name going up leaves it. Caught by:
+    # L361, other. The simulator then runs in the new directory itself, and a name going up leaves it. Caught by:
     # AP.test_the_working_directory_the_decks_and_the_start_up_files_are_one_new_directory_of_mode_700,
     # AP.test_a_file_planted_at_the_old_places_is_not_read (looked for outside the new directory),
     # AP.test_anything_found_in_the_new_directory_before_the_start_is_refused_and_nothing_is_started (the words).
     ("run: the simulator runs DEPTH levels below its new directory", "sim/spice.py",
      "for i in range(1, DEPTH + 1):", "for i in range(1, 1):"),
-    # L334, other. Caught by: SM.test_what_the_simulator_is_started_with_and_where (argv[0]).
+    # L375, other. Caught by: SM.test_what_the_simulator_is_started_with_and_where (argv[0]).
     ("run: the simulator is started by the absolute path found at load", "sim/spice.py",
      '[program, "-b", "deck.spice"]', '[NAME, "-b", "deck.spice"]'),
-    # L343, other. Caught by: AP.test_a_file_the_deck_does_not_account_for_after_the_run_is_refused_and_one_it_names_is_kept
+    # L384, other. Caught by: AP.test_a_file_the_deck_does_not_account_for_after_the_run_is_refused_and_one_it_names_is_kept
     # (deck.spice and .spiceinit changed).
     ("run: a deck or start-up file changed during the run is named", "sim/spice.py",
      '                        bad.append((rel, "changed since this call wrote it"))\n', "                        pass\n"),
-    # L358, other. none found: kept_in made the directory new just before; only a link put there between the two
+    # (TR9) SP1e gave it a test: test_the_log_is_written_as_a_new_file_never_through_a_link_put_there (in tr9-names-for.json; the comment below is TR8's).
+    # L399, other. none found: kept_in made the directory new just before; only a link put there between the two
     # needs it.
     ("run: the log is written as a new file", "sim/spice.py",
      'write_new(os.path.join(work, "log.txt"), log)', 'io.open(os.path.join(work, "log.txt"), "w", encoding="utf-8").write(log)'),
 
     # ================= env/inside.py (SP1, SP1d): the refusals these rounds added =================
-    # L49, other. Caught by: IW.test_a_directory_of_the_users_own_at_mode_555_can_be_written_by_its_owner.
+    # L57, other. Caught by: IW.test_a_directory_of_the_users_own_at_mode_555_can_be_written_by_its_owner.
     ("can_write: what the user owns can be written (env/inside.py)", "env/inside.py",
-     "    return os.access(path, os.W_OK) or os.stat(path).st_uid == os.geteuid()",
-     "    return os.access(path, os.W_OK)"),
-    # L49, other. Caught by: IW.test_a_directory_of_another_users_that_the_access_check_allows_can_be_written.
+     "    return os.stat(path).st_uid == os.geteuid()\n", "    return False\n"),
+    # L53, other. Caught by: IW.test_a_directory_of_another_users_that_the_access_check_allows_can_be_written.
     ("can_write: what the access check allows can be written (env/inside.py)", "env/inside.py",
-     "    return os.access(path, os.W_OK) or os.stat(path).st_uid == os.geteuid()",
-     "    return os.stat(path).st_uid == os.geteuid()"),
-    # L56, other. Caught by: IC.test_each_kind_of_entry_that_could_hold_a_program_of_a_parcels_is_named ('linke').
+     "    if os.access(path, os.W_OK):\n        return True\n", "    if False:\n        return True\n"),
+    # L64, other. Caught by: IC.test_each_kind_of_entry_that_could_hold_a_program_of_a_parcels_is_named ('linke').
     ("writer_of: a path is looked at as resolved too (env/inside.py)", "env/inside.py",
      "for p in (os.path.abspath(path), os.path.realpath(path)):", "for p in (os.path.abspath(path),):"),
-    # L56, other. none found: no test of env/inside.py has a link in a writable directory to one that is not (the
+    # (TR9) SP1e gave it a test: test_a_link_in_a_writable_directory_to_a_system_one_is_writable_as_written (in tr9-names-for.json; the comment below is TR8's).
+    # L64, other. none found: no test of env/inside.py has a link in a writable directory to one that is not (the
     # case SM has for sim/spice.py); every path IC, IP and IW give is its own real path.
     ("writer_of: a path is looked at as written too (env/inside.py)", "env/inside.py",
      "for p in (os.path.abspath(path), os.path.realpath(path)):", "for p in (os.path.realpath(path),):"),
-    # L63, other. Caught by: IC.test_each_kind_of_entry_... ('rwe/sub'), IP.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named
+    # L71, other. Caught by: IC.test_each_kind_of_entry_... ('rwe/sub'), IP.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named
     # (rw/new), IP.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library (rw/new),
     # IW.test_a_path_not_there_under_a_writable_directory_can_be_made.
     ("writer_of: the directories above a path are looked at (env/inside.py)", "env/inside.py",
      "            p = up\n", "            break\n"),
-    # L74, return. "" is then the entry '' and named in other words. Caught by: IC.test_each_kind_of_entry_...
+    # L82, return. "" is then the entry '' and named in other words. Caught by: IC.test_each_kind_of_entry_...
     ("path_faults: an empty PATH is a fault", "env/inside.py",
      '        return ["the PATH is empty"]\n', "        pass\n"),
-    # L77, other. The if/elif chain then stops there: an empty or relative entry is no fault at all. Caught by:
+    # L85, other. The if/elif chain then stops there: an empty or relative entry is no fault at all. Caught by:
     # IC.test_each_kind_of_entry_... ('' and 'bin').
     ("path_faults: an entry that is empty or relative is a fault", "env/inside.py",
      '            faults.append("PATH entry %r is not an absolute directory (an empty or relative entry is the working directory)" % d)\n',
      "            pass\n"),
-    # L79, other. The chain stops there too: an entry not there is no fault. Caught by:
+    # L87, other. The chain stops there too: an entry not there is no fault. Caught by:
     # IC.test_each_kind_of_entry_... ('absent'),
     # IC.test_a_tool_found_in_a_later_entry_while_an_earlier_one_could_be_made_fails_the_check_before_any_tool,
     # IP.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named (rw/new).
     ("path_faults: an entry that is not there is a fault", "env/inside.py",
      '            faults.append("PATH entry %s does not exist" % d)\n', "            pass\n"),
-    # L81, other. Caught by: IC.test_each_kind_of_entry_... ('file').
+    # L89, other. Caught by: IC.test_each_kind_of_entry_... ('file').
     ("path_faults: an entry that is not a directory is a fault", "env/inside.py",
      '            faults.append("PATH entry %s is not a directory" % d)\n', "            pass\n"),
-    # L85, other. Caught by: IC.test_each_kind_of_entry_... ('rw', 'rwe/sub', 'linke'),
+    # L93, other. Caught by: IC.test_each_kind_of_entry_... ('rw', 'rwe/sub', 'linke'),
     # IP.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named (rw).
     ("path_faults: an entry the user can write or make is a fault", "env/inside.py",
      '                faults.append("PATH entry %s can be written by this user (%s)" % (d, "the entry itself" if w == d else w))\n',
      "                pass\n"),
-    # L105, other. Caught by: IP.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named.
+    # L154, other. Caught by: IP.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named.
     ("python_faults: PYTHONPATH not set is a fault", "env/inside.py",
      '        faults.append("PYTHONPATH is not set (env/run sets the list env/kits.json pins)")\n', "        pass\n"),
-    # L107, other. Caught by: IP.test_each_setting_... (rw, rw/new).
+    # L156, other. Caught by: IP.test_each_setting_... (rw, rw/new).
     ("python_faults: each PYTHONPATH entry is held as a PATH entry is", "env/inside.py",
      '        faults += ["PYTHONPATH" + f[len("PATH"):] if f.startswith("PATH") else "PYTHONPATH: " + f for f in path_faults(value)]\n',
      "        pass\n"),
-    # L109, other. Caught by: IP.test_each_setting_...
+    # L158, other. Caught by: IP.test_each_setting_...
     ("python_faults: PYTHONNOUSERSITE not 1 is a fault", "env/inside.py",
      "        faults.append(\"PYTHONNOUSERSITE is not 1, so the user's site directory is on the path\")\n", "        pass\n"),
-    # L111, other. Caught by: IP.test_each_setting_...
+    # L160, other. Caught by: IP.test_each_setting_...
     ("python_faults: PYTHONDONTWRITEBYTECODE not 1 is a fault", "env/inside.py",
      '        faults.append("PYTHONDONTWRITEBYTECODE is not 1")\n', "        pass\n"),
-    # L113, other. Caught by: IP.test_each_setting_...
+    # L164, other. Caught by: IP.test_each_setting_...
     ("python_faults: PYTHONPYCACHEPREFIX set is a fault", "env/inside.py",
      '        faults.append("PYTHONPYCACHEPREFIX is set (%s): compiled files would be read from there" % environ["PYTHONPYCACHEPREFIX"])\n',
      "        pass\n"),
-    # L120, return. Caught by: IP.test_a_python_that_cannot_say_its_path_is_a_fault.
+    # L112, return. Caught by: IP.test_a_python_that_cannot_say_its_path_is_a_fault.
     ("python_faults: a Python that cannot say its search path is a fault", "env/inside.py",
-     'return faults + ["%s could not say its search path (%s)" % (python, exc)]', "return faults"),
-    # L122, other. Caught by: IP.test_each_setting_... (PYTHONNOUSERSITE unset).
+     '        return ["%s could not say its search path (%s)" % (name, exc)]\n    out = ',
+     "        return []\n    out = "),
+    # L127, other. Caught by: IP.test_each_setting_... (PYTHONNOUSERSITE unset).
     ("python_faults: a Python with the user's site on is a fault", "env/inside.py",
-     "        faults.append(\"%s has the user's site directory on (site.ENABLE_USER_SITE)\" % python)\n", "        pass\n"),
-    # L124, other. Caught by: IP.test_each_setting_... (PYTHONPYCACHEPREFIX set).
+     "        faults.append(\"%s has the user's site directory on (site.ENABLE_USER_SITE)\" % name)\n", "        pass\n"),
+    # L129, other. Caught by: IP.test_each_setting_... (PYTHONPYCACHEPREFIX set).
     ("python_faults: a Python with a compiled-file prefix is a fault", "env/inside.py",
-     '        faults.append("%s reads compiled files from %s (sys.pycache_prefix)" % (python, prefix))\n', "        pass\n"),
-    # L126, other. Caught by: IP.test_each_setting_... (PYTHONDONTWRITEBYTECODE unset).
+     '        faults.append("%s reads compiled files from %s (sys.pycache_prefix)" % (name, prefix))\n', "        pass\n"),
+    # L131, other. Caught by: IP.test_each_setting_... (PYTHONDONTWRITEBYTECODE unset).
     ("python_faults: a Python that writes compiled files is a fault", "env/inside.py",
-     '        faults.append("%s writes compiled files (sys.flags.dont_write_bytecode is off)" % python)\n', "        pass\n"),
-    # L130, other. Caught by: IP.test_a_relative_search_path_entry_is_a_fault_only_when_it_names_something_in_the_working_directory
+     '        faults.append("%s writes compiled files (sys.flags.dont_write_bytecode is off)" % name)\n', "        pass\n"),
+    # L136, other. Caught by: IP.test_a_relative_search_path_entry_is_a_fault_only_when_it_names_something_in_the_working_directory
     # (the image: skipped where this Python's search path has no relative entry).
     ("python_faults: a relative search path entry that names something in the working directory is a fault", "env/inside.py",
-     '                faults.append("%s search path entry %r is not absolute and names %s, which would be searched" % (python, entry, os.path.join(cwd, entry)))\n',
-     "                pass\n"),
-    # L134, other. Caught by: IP.test_each_setting_... (rw, rw/new).
-    ("python_faults: a search path entry the user can write or make is a fault", "env/inside.py",
-     '            faults.append("%s search path entry %s can be written or created by this user (%s)" % (python, entry, w))\n',
+     '            faults.append("%s search path entry %r is not absolute: it is taken in whatever directory a Python starts in" % (name, entry))\n',
      "            pass\n"),
-    # L141, member. Caught by: IP.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library.
+    # L140, other. Caught by: IP.test_each_setting_... (rw, rw/new).
+    ("python_faults: a search path entry the user can write or make is a fault", "env/inside.py",
+     '            faults.append("%s search path entry %s can be written or created by this user (%s)" % (name, entry, w))\n',
+     "            pass\n"),
+    # L175, member. Caught by: IP.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library.
     ("loader_faults: LD_PRELOAD set is a fault", "env/inside.py",
-     'for k in ("LD_PRELOAD", "LD_AUDIT")', 'for k in ("LD_AUDIT",)'),
-    # L141, member. Caught by: IP.test_what_the_loader_is_told_...
+     'LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'LOADER_NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")'),
+    # L175, member. Caught by: IP.test_what_the_loader_is_told_...
     ("loader_faults: LD_AUDIT set is a fault", "env/inside.py",
-     'for k in ("LD_PRELOAD", "LD_AUDIT")', 'for k in ("LD_PRELOAD",)'),
-    # L145, other. Caught by: IP.test_what_the_loader_is_told_... ('' and 'lib').
+     'LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'LOADER_NAMED = ("LD_PRELOAD", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")'),
+    # L186, other. Caught by: IP.test_what_the_loader_is_told_... ('' and 'lib').
     ("loader_faults: an LD_LIBRARY_PATH entry that is empty or relative is a fault", "env/inside.py",
      '            faults.append("LD_LIBRARY_PATH entry %r is not absolute (an empty or relative entry is the working directory)" % d)\n',
      "            pass\n"),
-    # L149, other. Caught by: IP.test_what_the_loader_is_told_... (rw, rw/new).
+    # L190, other. Caught by: IP.test_what_the_loader_is_told_... (rw, rw/new).
     ("loader_faults: an LD_LIBRARY_PATH entry the user can write or make is a fault", "env/inside.py",
      '                faults.append("LD_LIBRARY_PATH entry %s can be written or created by this user (%s)" % (d, w))\n',
      "                pass\n"),
-    # L157, condition. none found: no test puts a directory of a tool's name on the PATH it gives find_tool (SM has
+    # (TR9) SP1e gave it a test: test_a_directory_of_a_tools_name_is_passed_over (in tr9-names-for.json; the comment below is TR8's).
+    # L198, condition. none found: no test puts a directory of a tool's name on the PATH it gives find_tool (SM has
     # the case for sim/spice.py's find).
     ("find_tool: only a file is taken for a tool", "env/inside.py",
      "if os.path.isfile(f) and os.access(f, os.X_OK):", "if os.access(f, os.X_OK):"),
-    # L157, condition. Caught by: IC.test_a_tool_is_found_in_the_first_entry_that_has_it_runnable_and_is_refused_if_writable,
+    # L198, condition. Caught by: IC.test_a_tool_is_found_in_the_first_entry_that_has_it_runnable_and_is_refused_if_writable,
     # IC.test_a_tool_is_started_by_the_absolute_path_found (ro2/tool, not runnable, taken first).
     ("find_tool: only a file the user may run is taken for a tool", "env/inside.py",
      "if os.path.isfile(f) and os.access(f, os.X_OK):", "if os.path.isfile(f):"),
-    # L160, return. Caught by: IC.test_a_tool_is_found_in_the_first_entry_that_has_it_runnable_and_is_refused_if_writable.
+    # L201, return. Caught by: IC.test_a_tool_is_found_in_the_first_entry_that_has_it_runnable_and_is_refused_if_writable.
     ("find_tool: a tool the user can write is refused", "env/inside.py",
      '                return None, "is refused: %s can be written by this user (%s)" % (f, "the file itself" if w in (f, os.path.realpath(f)) else w)\n',
      "                pass\n"),
-    # L171, other. Caught by: IC.test_a_tool_is_started_by_the_absolute_path_found.
+    # L212, other. Caught by: IC.test_a_tool_is_started_by_the_absolute_path_found.
     ("tool_lines: a tool is started by the absolute path found", "env/inside.py",
      "[path] + VERSION_COMMANDS[tool][1:]", "VERSION_COMMANDS[tool]"),
-    # L224, other. none found: IC's test of main replaces find_tool with one that always finds python3.
+    # (TR9) SP1e gave it a test: test_each_fault_of_main_is_a_line_of_its_own_and_fails_the_check (in tr9-names-for.json; the comment below is TR8's).
+    # L265, other. none found: IC's test of main replaces find_tool with one that always finds python3.
     ("main: no python3 on the PATH is a fault of the Python", "env/inside.py",
      'if python else ["python3 %s" % why]', "if python else []"),
-    # L236, other. Caught by: IC.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check
+    # L277, other. Caught by: IC.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check
     # ("NOT AS PINNED (1)" in place of (3)).
     ("main: the Python's faults are counted", "env/inside.py",
      "bad += len(faults) + len(lfaults)", "bad += len(lfaults)"),
-    # L236, other. Caught by: IC.test_a_fault_of_python_or_of_the_loader_... ("(2)" in place of (3)).
+    # L277, other. Caught by: IC.test_a_fault_of_python_or_of_the_loader_... ("(2)" in place of (3)).
     ("main: the loader's faults are counted", "env/inside.py",
      "bad += len(faults) + len(lfaults)", "bad += len(faults)"),
 
+    # (TR9) SP1e gave it a test: test_each_fault_of_main_is_a_line_of_its_own_and_fails_the_check (in tr9-names-for.json; the comment below is TR8's).
     # ================= env/inside.py: refusals from before these rounds, in no entry until the file joins =====
-    # L214, other. none found: IC's test of main gives the image's tag as env/kits.json's; no test gives another.
+    # L255, other. none found: IC's test of main gives the image's tag as env/kits.json's; no test gives another.
     ("main: an image whose version is not the one pinned fails the check", "env/inside.py",
      'image["tag"]))\n        bad += 1\n', 'image["tag"]))\n        pass\n'),
-    # L240, other. none found: IC's test of main gives no tools; the PATH test returns before any tool.
+    # (TR9) SP1e gave it a test: test_each_fault_of_main_is_a_line_of_its_own_and_fails_the_check (in tr9-names-for.json; the comment below is TR8's).
+    # L281, other. none found: IC's test of main gives no tools; the PATH test returns before any tool.
     ("main: a tool not found or refused fails the check", "env/inside.py",
      'print("FAIL   tool %s %s" % (tool, text))\n            bad += 1\n',
      'print("FAIL   tool %s %s" % (tool, text))\n            pass\n'),
-    # L247, other. none found: IC's test of main gives no kits.
+    # (TR9) SP1e gave it a test: test_each_fault_of_main_is_a_line_of_its_own_and_fails_the_check (in tr9-names-for.json; the comment below is TR8's).
+    # L288, other. none found: IC's test of main gives no kits.
     ("main: a kit not in the image fails the check", "env/inside.py",
      '(kit["id"], base))\n            bad += 1\n', '(kit["id"], base))\n            pass\n'),
-    # L261, other. none found: as the kit's.
+    # (TR9) SP1e gave it a test: test_each_fault_of_main_is_a_line_of_its_own_and_fails_the_check (in tr9-names-for.json; the comment below is TR8's).
+    # L302, other. none found: as the kit's.
     ("main: a kit with no manifest fails the check", "env/inside.py",
      '(kit["id"], kit["manifest"]))\n            bad += 1\n', '(kit["id"], kit["manifest"]))\n            pass\n'),
-    # L274, other. none found: as the kit's.
+    # (TR9) SP1e gave it a test: test_each_fault_of_main_is_a_line_of_its_own_and_fails_the_check (in tr9-names-for.json; the comment below is TR8's).
+    # L315, other. none found: as the kit's.
     ("main: a kit whose files differ from their manifest fails the check", "env/inside.py",
      "            bad += 1\n    if bad:", "            pass\n    if bad:"),
     # TR9: the one command's eighth round (OC8, seam 4c643c0), from `git diff 56194cb 4c643c0 -- gates/run` read whole
@@ -1959,6 +1973,316 @@ MANUAL = [
     ("remove_quietly: a name made a file since the look is removed as one", "gates/run",
      "            except NotADirectoryError:             # a file since the look: removed as one\n                continue\n",
      "            except NotADirectoryError:             # a file since the look: removed as one\n                raise\n"),
+    # TR9, second part: the simulator path's mend round SP1e (seam 99b3106), surveyed by hand: the
+    # pin of the .pth files and the masked one, TIED's site_faults and writable, pinned_list's new
+    # refusals, probe_faults, the loader's and the simulator's named variables, can_write off POSIX, the
+    # start-up file's pin at each load. Each comment names the line, the form and the tests expected to
+    # catch it (classes of tests.test_env and tests.test_sim by their prefixes), or 'none found' with why.
+    # ================= env/run =================
+    # --- the first process's flags (ENTRY)
+    # L111, flag. TIED's site_faults then says "not started with -I and -S" and every entry run ends 125. Caught by:
+    # OC.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends (ENTRY compared),
+    # the 13 entry tests (Linux; not root): E.test_the_watcher_gives_the_command_an_empty_input_and_its_own_exit_code,
+    # E.test_the_watcher_stops_the_command_when_its_input_ends, E.test_the_entry_passes_the_commands_bytes_in_their_order_and_its_exit_code,
+    # E.test_the_entrys_python3_the_command_and_what_it_starts_are_found_on_the_pinned_list_only,
+    # E.test_a_python_the_command_starts_finds_no_module_site_file_or_compiled_file_put_in_the_images_places,
+    # E.test_a_command_that_is_not_there_gives_127_and_says_so, E.test_no_command_at_all_gives_127_and_says_so,
+    # E.test_a_command_that_is_there_and_cannot_be_run_gives_126_and_says_so,
+    # E.test_the_entrys_python_is_started_with_I_and_S_and_reads_no_site_directory,
+    # E.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned,
+    # E.test_a_process_below_the_command_cannot_put_a_byte_into_the_runs_output,
+    # E.test_a_command_ended_by_a_signal_gives_128_and_the_signals_number,
+    # E.test_a_process_below_the_command_cannot_hold_the_containers_input_open.
+    ("ENTRY: the container's first Python is started with -S (no site directory, no .pth file, no sitecustomize)", "env/run",
+     "exec python3 -I -S -B -c", "exec python3 -I -B -c"),
+    # L111, flag. Caught by: as the entry above: OC.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends,
+    # E.test_the_watcher_gives_the_command_an_empty_input_and_its_own_exit_code,
+    # E.test_the_watcher_stops_the_command_when_its_input_ends, E.test_the_entry_passes_the_commands_bytes_in_their_order_and_its_exit_code,
+    # E.test_the_entrys_python3_the_command_and_what_it_starts_are_found_on_the_pinned_list_only,
+    # E.test_a_python_the_command_starts_finds_no_module_site_file_or_compiled_file_put_in_the_images_places,
+    # E.test_a_command_that_is_not_there_gives_127_and_says_so, E.test_no_command_at_all_gives_127_and_says_so,
+    # E.test_a_command_that_is_there_and_cannot_be_run_gives_126_and_says_so,
+    # E.test_the_entrys_python_is_started_with_I_and_S_and_reads_no_site_directory,
+    # E.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned,
+    # E.test_a_process_below_the_command_cannot_put_a_byte_into_the_runs_output,
+    # E.test_a_command_ended_by_a_signal_gives_128_and_the_signals_number,
+    # E.test_a_process_below_the_command_cannot_hold_the_containers_input_open (Linux; not root).
+    ("ENTRY: the container's first Python is started with -I", "env/run",
+     "exec python3 -I -S -B -c", "exec python3 -S -B -c"),
+
+    # --- TIED: site_faults and its exit
+    # L140, TIED. none found: every test starts TIED through ENTRY (-I -S); none starts it without them.
+    ("site_faults: a first process not started with -I and -S is a fault", "env/run",
+     '        faults.append("this process was not started with -I and -S")\n', "        pass\n"),
+    # L141, member. Caught by: E.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned
+    # (the three PATH cases; Linux; not root).
+    ("site_faults: each PATH entry is looked at", "env/run",
+     'for var in ("PATH", "PYTHONPATH"):', 'for var in ("PYTHONPATH",):'),
+    # L141, member. Caught by: E.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned
+    # (the three PYTHONPATH cases; Linux; not root).
+    ("site_faults: each PYTHONPATH entry is looked at", "env/run",
+     'for var in ("PATH", "PYTHONPATH"):', 'for var in ("PATH",):'),
+    # L144, TIED. none found: in_image_script (pinned_list) refuses a relative entry before TIED is given one, and
+    # no test gives TIED an environment of its own; an unset PYTHONPATH ('') is not tried either.
+    ("site_faults: an entry of PATH or PYTHONPATH that is not absolute is a fault", "env/run",
+     '                faults.append("%s entry %r is not absolute" % (var, d))\n', "                pass\n"),
+    # L146, TIED. Caught by: E.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned
+    # (six cases; Linux; not root).
+    ("site_faults: an entry of PATH or PYTHONPATH the user can write or make is a fault", "env/run",
+     '                faults.append("%s entry %s can be written or made by this user (%s)" % (var, d, writable(d)))\n',
+     "                pass\n"),
+    # L150, TIED. none found: the site directories are those of the machine's python3 (root's); no test makes one
+    # writable or points getsitepackages elsewhere.
+    ("site_faults: a site directory the user can write or make is a fault", "env/run",
+     '            faults.append("site directory %s can be written or made by this user (%s)" % (d, writable(d)))\n',
+     "            pass\n"),
+    # L155, flag. none found: no test puts a link named *.pth in a site directory (they are root's).
+    ("site_faults: a .pth file is read without following a link", "env/run",
+     "os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK", "os.O_RDONLY | os.O_NONBLOCK"),
+    # L155, flag. none found: no test puts a FIFO named *.pth in a site directory.
+    ("site_faults: a .pth file is read without waiting", "env/run",
+     "os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK", "os.O_RDONLY | os.O_NOFOLLOW"),
+    # L160, member. A .pth file there and not pinned is no longer compared. Caught by:
+    # E.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned ('pinned nowhere'; Linux; not root).
+    ("site_faults: a .pth file there and not pinned is a fault", "env/run",
+     "sorted(set(seen) | set(pinned))", "sorted(set(pinned))"),
+    # L160, member. Caught by: E.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned
+    # ('not there, pinned 111...'; Linux; not root).
+    ("site_faults: a .pth file pinned and not there is a fault", "env/run",
+     "sorted(set(seen) | set(pinned))", "sorted(set(seen))"),
+    # L161, TIED. Only presence is compared. Caught by:
+    # E.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned ('pinned 000...'; Linux; not root).
+    ("site_faults: a .pth file whose bytes are not the pinned ones is a fault", "env/run",
+     "if seen.get(f) != pinned.get(f):", "if (f in seen) != (f in pinned):"),
+    # L166, TIED. A pin that is not JSON then ends in a traceback (exit 1), not 125 by name. Caught by:
+    # E.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned ('not json'; Linux; not root).
+    ("TIED: a pin or a site that cannot be read is a fault by name, not a traceback", "env/run",
+     'except (OSError, ValueError, IndexError, AttributeError, TypeError) as exc:\n    faults = ["it could not be looked at',
+     'except () as exc:\n    faults = ["it could not be looked at'),
+    # L169, TIED. The command runs though what was found is named. Caught by:
+    # E.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned (every case; Linux; not root).
+    ("TIED: what the Pythons take not as pinned runs nothing and ends with 125", "env/run",
+     '"; ".join(faults))\n    sys.exit(125)\n', '"; ".join(faults))\n    pass\n'),
+    # L126, TIED. none found: the writable directory of every case is the user's own and the access check allows it.
+    ("writable: what the user owns is writable (TIED)", "env/run",
+     "(os.access(p, os.W_OK) or os.stat(p).st_uid == os.geteuid())", "(os.access(p, os.W_OK))"),
+    # L124, TIED. none found: no case gives an entry that is a link.
+    ("writable: an entry is looked at as resolved too (TIED)", "env/run",
+     "for p in (os.path.abspath(path), os.path.realpath(path)):", "for p in (os.path.abspath(path),):"),
+    # L131, TIED. Caught by: E.test_the_entry_starts_nothing_when_what_the_containers_pythons_take_is_not_as_pinned
+    # (rw/new, not there, under rw; Linux; not root).
+    ("writable: the directories above an entry are looked at (TIED)", "env/run",
+     "            p = up\n", "            break\n"),
+
+    # --- pinned_list: the parts and an entry twice
+    # L209, member. Caught by: PP.test_what_is_not_a_list_of_absolute_plain_directories_is_refused
+    # ('/usr/bin/', '/', '//', '//usr/bin', '/usr//bin').
+    ("pinned_list: an entry with an empty part is refused", "env/run",
+     'part in ("", ".", "..")', 'part in (".", "..")'),
+    # L209, member. Caught by: PP.test_what_is_not_a_list_of_absolute_plain_directories_is_refused ('/usr/./bin', '/.').
+    ("pinned_list: an entry with a '.' part is refused", "env/run",
+     'part in ("", ".", "..")', 'part in ("", "..")'),
+    # L211, condition. Caught by: PP.test_what_is_not_a_list_of_absolute_plain_directories_is_refused (an entry twice,
+    # next to itself and apart).
+    ("pinned_list: an entry given twice is refused", "env/run",
+     "    if len(set(value)) != len(value):\n        return None\n", "    if False:\n        return None\n"),
+
+    # --- in_image_script: PYTHONSAFEPATH
+    # L231, words. Caught by: PP.test_the_pinned_list_is_set_before_the_entry,
+    # OC.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends.
+    ("in_image_script: PYTHONSAFEPATH=1 is set", "env/run",
+     "PYTHONSAFEPATH=1; export PYTHONSAFEPATH; ", ""),
+
+    # --- pinned_site: env/kits.json's "site"
+    # L243, condition. None then raises AttributeError in docker. Caught by:
+    # PP.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing (None, [], 'x').
+    ("pinned_site: a site that is not an object is refused", "env/run",
+     'if not isinstance(value, dict) or not isinstance(value.get("pth"), dict)', 'if not isinstance(value.get("pth"), dict)'),
+    # L243, condition. Caught by: PP.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing
+    # ({"masked": []}, "pth" a list).
+    ("pinned_site: a pth that is not an object is refused", "env/run",
+     ' or not isinstance(value.get("pth"), dict) or not isinstance(value.get("masked"), list):',
+     ' or not isinstance(value.get("masked"), list):'),
+    # L243, condition. Caught by: PP.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing
+    # ({"pth": {}}, "masked" an object).
+    ("pinned_site: a masked that is not a list is refused", "env/run",
+     ' or not isinstance(value.get("masked"), list):', ":"),
+    # L247, condition. Caught by: PP.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing
+    # ('s/a.pth', '/s/a b.pth', '/s//a.pth').
+    ("pinned_site: a .pth name pinned_list would not take is refused", "env/run",
+     "if pinned_list([name]) is None or not isinstance(digest, str)", "if not isinstance(digest, str)"),
+    # L247, condition. len(None) then raises TypeError in docker. Caught by:
+    # PP.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing (a hash None).
+    ("pinned_site: a hash that is not a string is refused", "env/run",
+     " or not isinstance(digest, str) or len(digest) != 64", " or len(digest) != 64"),
+    # L247, condition. Caught by: PP.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing (63 characters).
+    ("pinned_site: a hash not 64 characters long is refused", "env/run",
+     " or len(digest) != 64 or not set(digest) <= HEX:", " or not set(digest) <= HEX:"),
+    # L247, condition. Caught by: PP.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing
+    # (upper case, 'g' * 64).
+    ("pinned_site: a hash not of lower-case hexadecimal digits is refused", "env/run",
+     " or not set(digest) <= HEX:", ":"),
+    # L250, condition. none found: the test's [None] is refused all the same by the pin's comparison (pth.get(None)
+    # is not the empty hash); a name that cannot be hashed (a list) would then raise TypeError, and no case gives one.
+    ("pinned_site: a masked name that is not a string is refused", "env/run",
+     "if not isinstance(name, str) or pth.get(name) != hashlib", "if pth.get(name) != hashlib"),
+    # L250, condition. Caught by: PP.test_docker_refuses_when_env_kits_json_pins_no_site_and_starts_nothing (masked not
+    # pinned; masked pinned as another hash).
+    ("pinned_site: a masked file not pinned as empty is refused", "env/run",
+     ' or pth.get(name) != hashlib.sha256(b"").hexdigest():', ":"),
+
+    # --- docker: the masks
+    # L343, other. Caught by: OC.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends (mounts).
+    ("docker: each masked .pth file has /dev/null put over it", "env/run",
+     '        cmd += ["-v", "/dev/null:%s:ro" % name]\n', "        pass\n"),
+    # L343, words. Caught by: OC.test_through_the_stand_ins_a_run_comes_back_whole_and_its_input_stays_open_until_it_ends.
+    ("docker: the mask is read-only", "env/run",
+     '"/dev/null:%s:ro" % name', '"/dev/null:%s" % name'),
+
+    # ================= env/inside.py =================
+    # L55, condition. Off POSIX can_write then raises AttributeError. Caught by:
+    # IW.test_without_an_owners_id_only_the_access_check_counts.
+    ("can_write: off POSIX only the access check counts (env/inside.py)", "env/inside.py",
+     '    if not hasattr(os, "geteuid"):      # off POSIX there is no owner\'s id to compare: only the access check counts\n        return False\n',
+     ""),
+    # L162, other. Caught by: IP.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named (PYTHONSAFEPATH unset).
+    ("python_faults: PYTHONSAFEPATH not 1 is a fault", "env/inside.py",
+     '        faults.append("PYTHONSAFEPATH is not 1, so a Python started without -I puts the working directory on its path")\n',
+     "        pass\n"),
+    # L165, member. Caught by: IP.test_a_python_that_cannot_say_its_path_is_a_fault (two faults, the first without -I),
+    # IP.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named (the probe's lines without -I).
+    ("python_faults: the Python is asked without -I", "env/inside.py",
+     "for argv in ([python], [python, \"-I\"]):", "for argv in ([python, \"-I\"],):"),
+    # L165, member. Caught by: IP.test_a_python_that_cannot_say_its_path_is_a_fault (two faults, the second with -I).
+    ("python_faults: the Python is asked with -I too", "env/inside.py",
+     "for argv in ([python], [python, \"-I\"]):", "for argv in ([python],):"),
+    # L114, condition. Caught by: IP.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0 (exit 1, exit 2).
+    ("probe_faults: an exit code other than 0 is a fault", "env/inside.py",
+     '    if p.returncode != 0:\n        return ["%s ended', '    if False:\n        return ["%s ended'),
+    # L116, member. Caught by: IP.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0 (two lines,
+    # 'x' then the line, nothing: "could not say" in place of "said more").
+    ("probe_faults: more or fewer than one line is a fault", "env/inside.py",
+     "if len(out.splitlines()) != 1 or p.stderr:", "if p.stderr:"),
+    # L116, member. Caught by: IP.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0 ('w' on stderr).
+    ("probe_faults: anything on the error output is a fault", "env/inside.py",
+     "if len(out.splitlines()) != 1 or p.stderr:", "if len(out.splitlines()) != 1:"),
+    # L121, member. none found: the test's (5, ...) is refused all the same (all() over 5 raises TypeError, caught);
+    # a string or a dict of names would pass ("/" as the path: one entry, '/', root's: no fault), and no case gives one.
+    ("probe_faults: a search path that is not a list is a fault", "env/inside.py",
+     "if not isinstance(path, list) or not all(", "if not all("),
+    # L121, member. os.path.isabs(5) then raises TypeError outside the try. Caught by:
+    # IP.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0 ('([5], ...)').
+    ("probe_faults: a search path entry that is not a string is a fault", "env/inside.py",
+     "if not isinstance(path, list) or not all(isinstance(e, str) for e in path):", "if not isinstance(path, list):"),
+    # L123, member. Caught by: IP.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0
+    # ('(1, 2)' and '(5, ...)' raise ValueError out of probe_faults).
+    ("probe_faults: a line that does not unpack into five, or names no list, is a fault by name (ValueError)", "env/inside.py",
+     "except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError) as exc:",
+     "except (SyntaxError, TypeError, MemoryError, RecursionError) as exc:"),
+    # L123, member. Caught by: IP.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0 ('not python').
+    ("probe_faults: a line that is not a literal is a fault by name (SyntaxError)", "env/inside.py",
+     "except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError) as exc:",
+     "except (ValueError, TypeError, MemoryError, RecursionError) as exc:"),
+    # L123, member. Caught by: IP.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0 ('None', '5').
+    ("probe_faults: a literal that cannot be unpacked is a fault by name (TypeError)", "env/inside.py",
+     "except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError) as exc:",
+     "except (ValueError, SyntaxError, MemoryError, RecursionError) as exc:"),
+    # L123, member. MemoryError and RecursionError together (no case names either: one entry). none found: no case
+    # gives a line nested deep enough or large enough.
+    ("probe_faults: a line too large or too deep to read is a fault by name (MemoryError, RecursionError)", "env/inside.py",
+     "except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError) as exc:",
+     "except (ValueError, SyntaxError, TypeError) as exc:"),
+    # L124, return. The parse's return (the start's is REQUOTED above). Caught by:
+    # IP.test_what_a_probe_says_is_taken_only_from_one_line_and_an_exit_code_of_0 (each of the six lines that are no 5-tuple).
+    ("probe_faults: a line that is not the five-tuple is a fault", "env/inside.py",
+     '        return ["%s could not say its search path (%s)" % (name, exc)]\n    faults = []',
+     "        return []\n    faults = []"),
+    # L133, other. Caught by: IP.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named (PYTHONSAFEPATH unset),
+    # IP.test_a_relative_search_path_entry_is_a_fault_whatever_stands_in_the_working_directory (safe False).
+    ("probe_faults: safe_path off is a fault", "env/inside.py",
+     "        faults.append(\"%s puts the script's directory or the working directory on its search path (sys.flags.safe_path is off)\" % name)\n",
+     "        pass\n"),
+    # L134, other. The first entry is passed over again, as before SP1e. Caught by:
+    # IP.test_a_relative_search_path_entry_is_a_fault_whatever_stands_in_the_working_directory (the name first),
+    # IP.test_each_setting_that_would_let_a_parcels_module_be_loaded_is_named (PYTHONSAFEPATH unset: '' is first).
+    ("probe_faults: the first search path entry is held too", "env/inside.py",
+     "    for entry in path:\n", "    for entry in path[1:]:\n"),
+    # L175, member (6 entries). Caught by: IP.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library,
+    # IC.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check.
+    ("loader_faults: GCONV_PATH set is a fault", "env/inside.py",
+     'LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")'),
+    # L175, member. Caught by: IP.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library,
+    # IC.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check.
+    ("loader_faults: LOCPATH set is a fault", "env/inside.py",
+     'LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")'),
+    # L175, member. Caught by: IP.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library,
+    # IC.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check.
+    ("loader_faults: NLSPATH set is a fault", "env/inside.py",
+     'LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")'),
+    # L175, member. Caught by: IP.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library,
+    # IC.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check.
+    ("loader_faults: TZDIR set is a fault", "env/inside.py",
+     'LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "HOSTALIASES", "OMP_TOOL_LIBRARIES")'),
+    # L175, member. Caught by: IP.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library,
+    # IC.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check.
+    ("loader_faults: HOSTALIASES set is a fault", "env/inside.py",
+     'LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "OMP_TOOL_LIBRARIES")'),
+    # L175, member. Caught by: IP.test_what_the_loader_is_told_is_named_when_it_could_load_a_parcels_library,
+    # IC.test_a_fault_of_python_or_of_the_loader_is_a_line_of_its_own_and_fails_the_check.
+    ("loader_faults: OMP_TOOL_LIBRARIES set is a fault", "env/inside.py",
+     'LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'LOADER_NAMED = ("LD_PRELOAD", "LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES")'),
+
+    # ================= sim/spice.py =================
+    # L106, condition. Caught by: IW.test_without_an_owners_id_only_the_access_check_counts (it loops over both modules).
+    ("can_write: off POSIX only the access check counts (sim/spice.py)", "sim/spice.py",
+     '    if not hasattr(os, "geteuid"):      # off POSIX there is no owner\'s id to compare: only the access check counts\n        return False\n',
+     ""),
+    # L189, member (5 entries). Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name.
+    ("simulator: LOCPATH set is refused", "sim/spice.py",
+     'NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'NAMED = ("LD_AUDIT", "GCONV_PATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")'),
+    # L189, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name.
+    ("simulator: NLSPATH set is refused", "sim/spice.py",
+     'NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")'),
+    # L189, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name.
+    ("simulator: TZDIR set is refused", "sim/spice.py",
+     'NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "HOSTALIASES", "OMP_TOOL_LIBRARIES")'),
+    # L189, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name.
+    ("simulator: HOSTALIASES set is refused", "sim/spice.py",
+     'NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "OMP_TOOL_LIBRARIES")'),
+    # L189, member. Caught by: SM.test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name.
+    ("simulator: OMP_TOOL_LIBRARIES set is refused", "sim/spice.py",
+     'NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")',
+     'NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES")'),
+    # L178, condition. No file is ever a fault; INIT_FAULTS is always empty. Caught by:
+    # AP.test_a_start_up_file_that_is_not_the_pinned_one_is_left_out_at_the_load_and_named,
+    # AI.test_a_marker_a_parcels_process_appended_to_the_home_start_up_file_is_refused_at_the_next_load (the image).
+    ("read_inits: a start-up file whose sha256 is not the pinned one is a fault", "sim/spice.py",
+     "        if h != pins.get(kit):\n", "        if False:\n"),
+    # L180, other. The faulted file is taken into INITS as well (run() still refuses it first, by INIT_FAULTS).
+    # Caught by: AP.test_a_start_up_file_that_is_not_the_pinned_one_is_left_out_at_the_load_and_named (got compared).
+    ("read_inits: a start-up file that is not the pinned one is left out of the texts", "sim/spice.py",
+     "        else:\n            got[path] = text\n", "        got[path] = text\n"),
+    # L383, other. Section D: the code is as it was at 4c643c0 (no line of it changed); SP1e's tests now hold it.
+    # Caught by: AP.test_a_file_the_deck_does_not_account_for_after_the_run_is_refused_and_one_it_names_is_kept
+    # (a byte changed at 0 and at -2 of deck.spice and of .spiceinit).
+    ("run: a deck or start-up file changed during the run is named though its length is the same", "sim/spice.py",
+     "if f.read() != text:", "if len(f.read()) != len(text):"),
+    # L417, other. The key is made before float(), as before SP1e: a line that holds no number then leaves an empty
+    # list, and the result is an IndexError, not "no measurement named". Caught by:
+    # ME.test_a_line_of_a_measurements_form_that_holds_no_number_is_no_measurement.
+    ("measures_of: a line of a measurement's form that holds no number is passed over whole", "sim/spice.py",
+     "                value = float(m.group(2))\n",
+     "                found.setdefault(m.group(1).lower(), [])\n                value = float(m.group(2))\n"),
 ]
 
 # Places a reader may take for a refusal that are not in the list, and why (TR3, 2026-12-10). The verifier's seven
