@@ -15,6 +15,7 @@ import copy
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -29,6 +30,12 @@ GOOD = os.path.join(ROOT, "tests", "fixtures", "profile_good.json")
 def good():
     with io.open(GOOD, encoding="utf-8") as f:
         return json.load(f)
+
+
+def scratch(test):
+    d = tempfile.mkdtemp(prefix="openphy-profile-refusals-")
+    test.addCleanup(shutil.rmtree, d, True)
+    return d
 
 
 def quantity(**kw):
@@ -245,7 +252,7 @@ class Asking(unittest.TestCase):
 class Validation(unittest.TestCase):
     def test_the_schema_file_is_itself_checked_every_time_a_profile_is(self):
         keep = profile.SCHEMA_PATH
-        path = os.path.join(tempfile.mkdtemp(), "schema.json")
+        path = os.path.join(scratch(self), "schema.json")
         with io.open(path, "w", encoding="utf-8") as f:
             f.write('{"type": "object", "oneOf": []}')
         profile.SCHEMA_PATH = path
@@ -337,7 +344,7 @@ class Validation(unittest.TestCase):
 
 class Loading(unittest.TestCase):
     def write(self, text):
-        path = os.path.join(tempfile.mkdtemp(), "p.json")
+        path = os.path.join(scratch(self), "p.json")
         with io.open(path, "w", encoding="utf-8", newline="") as f:
             f.write(text)
         return path
@@ -371,14 +378,14 @@ class Loading(unittest.TestCase):
 
     def test_a_directory_is_not_a_profile(self):
         with self.assertRaisesRegex(profile.ProfileError, r"^no profile at "):
-            profile.load(tempfile.mkdtemp())
+            profile.load(scratch(self))
 
 
 class Extractors(unittest.TestCase):
     REC = {"extractor": "magic", "kit": "ihp-sg13g2", "version": "x", "evidence": "calib/x", "result": "passed"}
 
     def write(self, records):
-        path = os.path.join(tempfile.mkdtemp(), "passed.json")
+        path = os.path.join(scratch(self), "passed.json")
         with io.open(path, "w", encoding="utf-8") as f:
             json.dump({"results": records}, f)
         return path
@@ -416,21 +423,21 @@ class Extractors(unittest.TestCase):
         self.assertEqual(extractors.require("openrcx", "ihp-sg13g2", "ring", path=self.write(recs))["extractor"], "openrcx")
 
     def test_a_file_that_does_not_exist_names_the_extractor_the_kit_and_the_path(self):
-        path = os.path.join(tempfile.mkdtemp(), "passed.json")
+        path = os.path.join(scratch(self), "passed.json")
         with self.assertRaises(extractors.ExtractorRefused) as cm:
             extractors.require("magic", "ihp-sg13g2", "ring", path=path)
         self.assertEqual(str(cm.exception), "extractor 'magic' on kit 'ihp-sg13g2': refused, because %s does not exist; "
                                             "no extractor has passed parcel X's check" % path)
 
     def test_a_file_that_is_not_json_names_the_path(self):
-        path = os.path.join(tempfile.mkdtemp(), "passed.json")
+        path = os.path.join(scratch(self), "passed.json")
         with io.open(path, "w", encoding="utf-8") as f:
             f.write("{not json")
         with self.assertRaisesRegex(extractors.ExtractorRefused, "^" + path.replace("\\", "\\\\") + " cannot be read as JSON .*; nothing in it counts$"):
             extractors.require("magic", "ihp-sg13g2", "ring", path=path)
 
     def test_a_file_with_no_results_list_names_the_path(self):
-        path = os.path.join(tempfile.mkdtemp(), "passed.json")
+        path = os.path.join(scratch(self), "passed.json")
         with io.open(path, "w", encoding="utf-8") as f:
             f.write('{"results": {"a": 1}}')
         with self.assertRaises(extractors.ExtractorRefused) as cm:
@@ -458,7 +465,7 @@ class Extractors(unittest.TestCase):
 
     def test_a_claim_is_refused_before_the_file_is_read(self):
         with self.assertRaisesRegex(extractors.ExtractorRefused, "not a kind of claim"):
-            extractors.require("magic", "ihp-sg13g2", "speed", path=os.path.join(tempfile.mkdtemp(), "absent.json"))
+            extractors.require("magic", "ihp-sg13g2", "speed", path=os.path.join(scratch(self), "absent.json"))
 
     def test_coupling_unchecked_refuses_each_claim_that_needs_coupling_by_name(self):
         path = self.write([dict(self.REC, result="passed, coupling unchecked")])

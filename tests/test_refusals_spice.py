@@ -4,6 +4,7 @@ the log that has no measurement or two. No simulator and no kit is needed: the o
 two lookups into the kit's files are replaced by made-up ones, and the deck goes to a scratch directory.
 """
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -18,6 +19,7 @@ GOOD_LOG = b"Doing analysis at TEMP = 27\ntpd                 =  9.668000e-11 ta
 class Runner(unittest.TestCase):
     def setUp(self):
         self.work = tempfile.mkdtemp(prefix="openphy-spice-")
+        self.addCleanup(shutil.rmtree, self.work, True)
         self.init = os.path.join(self.work, "spiceinit")
         with open(self.init, "w") as f:
             f.write("* init\n")

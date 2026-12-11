@@ -22,6 +22,7 @@ runner, the copy of the tree and the temporary directory with stand-ins. No remo
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import shutil
 import sys
@@ -108,7 +109,7 @@ class Runner(unittest.TestCase):
 
 def fake(i, text, central=(), rel="spec/pad.py", name=None):
     return {"id": "Z%d" % i, "name": name or "made-up removal %d" % i, "file": rel, "text": text, "auto": False,
-            "central": tuple(central)}
+            "central": tuple(central), "old": "the text before " + text, "new": text}
 
 
 class FakeClock(object):
@@ -434,23 +435,94 @@ class Run(unittest.TestCase):
         self.assertEqual(text.rstrip().splitlines()[-1], "1 of 1 caught")
         self.assertEqual(len([t for t, m in self.calls if t != "clean"]), 1)
 
+    def names_for(self, raw, muts=None):
+        """A --names-for file of the text raw (a str), or of the object raw with each removal's own signature where
+        its value says "SIG"."""
+        path = os.path.join(self.base, "names.json")
+        if not isinstance(raw, str):
+            by_name = dict((m["name"], m) for m in (muts or []))     # a value without "SIG" is written as it is
+            raw = json.dumps(dict((k, dict(v, sha256=self.m.signature(by_name[k])) if isinstance(v, dict) and v.get("sha256") == "SIG"
+                                   else v) for k, v in raw.items()))
+        with io.open(path, "w", encoding="utf-8") as f:
+            f.write(raw)
+        return path
+
     def test_names_for_runs_each_removal_on_its_own_tests_and_the_unbroken_tree_on_all_of_them(self):
         self.stand_in({"X1": (1, [("FAIL", A)]), "X2": (1, [("FAIL", B)])})
-        path = os.path.join(self.base, "names.json")
-        with io.open(path, "w", encoding="utf-8") as f:
-            f.write('{"Z1": ["%s"], "Z2": ["%s"]}' % (A, B))
-        code, text, printed = self.run_it([fake(1, "X1"), fake(2, "X2")], "--workers", "1", "--names-for", path)
+        self.m.defined_tests = lambda: {A, B, C}
+        muts = [fake(1, "X1"), fake(2, "X2")]
+        path = self.names_for({"made-up removal 1": {"sha256": "SIG", "tests": [A]},
+                               "made-up removal 2": {"sha256": "SIG", "tests": [B]}}, muts)
+        code, text, printed = self.run_it(muts, "--workers", "1", "--names-for", path)
         self.assertEqual(code, 0, text)
         self.assertEqual([m for t, m in self.calls if t != "clean"], [(A,), (B,)])
         self.assertIn(("clean", (A, B)), self.calls)
-        self.assertIn("each removal on the tests named for it in %s (a part run)" % path, text.splitlines()[1])
-        with io.open(path, "w", encoding="utf-8") as f:
-            f.write('{"Z1": ["%s"]}' % A)
+        self.assertIn("each removal on the tests named for it in %s (its sha256 " % path, text.splitlines()[1])
+        path = self.names_for({"made-up removal 1": {"sha256": "SIG", "tests": [A]}}, muts)
         self.calls = []
-        code, text, printed = self.run_it([fake(1, "X1"), fake(2, "X2")], "--workers", "1", "--names-for", path)
+        try:
+            code, text, printed = self.run_it(muts, "--workers", "1", "--names-for", path)
+        except Exception as exc:        # (TR7: WTR6's Ka was caught only by this KeyError) a failure, not an error
+            self.fail("a removal with no entry in the map was run: %r" % exc)
         self.assertEqual(code, 2, printed)
         self.assertIn("--names-for: no tests are named for Z2", printed)
         self.assertEqual(self.calls, [])
+
+    def test_names_for_keys_a_removal_by_its_name_so_an_entry_added_at_the_head_moves_nothing(self):
+        # (TR7: WTR6's finding 4, probe P4: one entry put at the head of MANUAL moved every id after it, and an old
+        # map ran another removal under an old id with no word)
+        self.stand_in({"X0": (1, [("FAIL", C)]), "X1": (1, [("FAIL", A)]), "X2": (1, [("FAIL", B)])})
+        self.m.defined_tests = lambda: {A, B, C}
+        before = [fake(1, "X1", name="alpha"), fake(2, "X2", name="beta")]
+        path = self.names_for({"beta": {"sha256": "SIG", "tests": [B]}}, before)
+        after = [fake(1, "X0", name="new at the head"), fake(2, "X1", name="alpha"), fake(3, "X2", name="beta")]
+        code, text, printed = self.run_it(after, "--workers", "1", "--only", "beta", "--names-for", path)
+        self.assertEqual(code, 0, printed + text)
+        self.assertEqual([m for t, m in self.calls if t != "clean"], [(B,)])
+        self.assertIn("CAUGHT    Z3  beta", text)
+
+    def test_a_names_for_map_with_a_fault_is_refused_by_name_and_starts_nothing(self):
+        # (TR7: WTR6's finding 4 and Kb) one case for each check of names_for_map, in its order, and --names with it
+        self.m.defined_tests = lambda: {A, B, C}
+        muts = [fake(1, "X1"), fake(2, "X2")]
+        one = "made-up removal 1"
+        other = dict(muts[0], new="another text")
+        cases = [
+            ("not JSON", "{not json", "cannot be read as a JSON object of its own"),
+            ("a duplicate key", '{"%s": {"sha256": "x", "tests": ["%s"]}, "%s": {"sha256": "x", "tests": ["%s"]}}' % (one, A, one, A),
+             "the key %r appears twice" % one),
+            ("a list", "[]", "is not a JSON object (it is list)"),
+            ("no removal's name", {"made-up removal 9": {"sha256": "x", "tests": [A]}}, "names 'made-up removal 9', which is no removal's name"),
+            ("a value that is a list", {one: [A]}, "the entry for %r is not an object of exactly" % one),
+            ("a key too many", {one: {"sha256": "SIG", "tests": [A], "x": 1}}, "the entry for %r is not an object of exactly" % one),
+            ("another text's signature", {one: {"sha256": self.m.signature(other), "tests": [A]}}, "the entry for %r was made for another text of it" % one),
+            ("no tests", {one: {"sha256": "SIG", "tests": []}}, "the tests for %r are not a list of one or more test names" % one),
+            ("tests as a string", {one: {"sha256": "SIG", "tests": A}}, "the tests for %r are not a list of one or more test names" % one),
+            ("a test that is not text", {one: {"sha256": "SIG", "tests": [A, 3]}}, "the tests for %r are not a list of one or more test names" % one),
+            ("a test that is no test", {one: {"sha256": "SIG", "tests": ["tests.test_x.T.test_gone"]}},
+             "the tests for %r name tests.test_x.T.test_gone, which is no test of tests/" % one),
+        ]
+        for what, raw, words in cases:
+            with self.subTest(what):
+                self.calls = []
+                self.stand_in({"X1": (1, [("FAIL", A)]), "X2": (1, [("FAIL", B)])})
+                path = self.names_for(raw, muts)
+                code, text, printed = self.run_it(muts, "--workers", "1", "--names-for", path)
+                self.assertEqual(code, 2, printed)
+                self.assertIn("mutate.py run: --names-for: ", printed)
+                self.assertIn(words, printed)
+                self.assertIn("nothing was started", printed)
+                self.assertEqual(self.calls, [])
+        with self.subTest("--names with --names-for"):
+            path = self.names_for({one: {"sha256": "SIG", "tests": [A]}}, muts)
+            code, text, printed = self.run_it(muts, "--workers", "1", "--names", A, "--names-for", path)
+            self.assertEqual(code, 2, printed)
+            self.assertIn("--names and --names-for: give one", printed)
+            self.assertEqual(self.calls, [])
+        with self.subTest("a file that is not there"):
+            code, text, printed = self.run_it(muts, "--workers", "1", "--names-for", os.path.join(self.base, "absent.json"))
+            self.assertEqual(code, 2, printed)
+            self.assertIn("cannot be read as a JSON object of its own", printed)
 
     def test_a_central_test_of_a_module_the_run_does_not_run_is_named_and_not_asked_for(self):
         self.stand_in({"X1": (1, [("FAIL", A)])})
@@ -515,7 +587,15 @@ class TheList(unittest.TestCase):
         self.made_up_only()
         self.m.LIMITED = {"twice": [A]}
         self.assertEqual(self.m.list_refusals([fake(1, "X", name="twice"), fake(2, "Y", name="twice")]),
-                         ["LIMITED  'twice' is the name of more than one removal"])
+                         ["SAME NAME  'twice' is the name of 2 removals; a name is one removal's",
+                          "LIMITED  'twice' is the name of more than one removal"])
+
+    def test_two_removals_of_one_name_are_refused(self):
+        # (TR7) --names-for keys a removal by its name, so a name is one removal's; two names alike and one apart
+        self.made_up_only()
+        self.assertEqual(self.m.list_refusals([fake(1, "X", name="one"), fake(2, "Y", name="one"), fake(3, "Z", name="two")]),
+                         ["SAME NAME  'one' is the name of 2 removals; a name is one removal's"])
+        self.assertEqual(self.m.list_refusals([fake(1, "X", name="one"), fake(2, "Y", name="one ")]), [])
 
     def test_a_not_a_refusal_entry_that_names_no_removal_or_two_is_refused(self):
         self.made_up_only()
@@ -580,6 +660,32 @@ class TheList(unittest.TestCase):
                        | set(t for tests in self.m.LIMITED.values() for t in tests))
         self.assertGreater(len(named), 40)
         self.assertEqual([t for t in named if t not in defined], [])
+        self.assertEqual(self.m.defined_tests(), defined)       # (TR7) the same reading as --names-for's
+
+    def test_every_return_of_an_exit_code_in_the_functions_whose_result_is_the_exit_code_is_listed(self):
+        # (TR7: WTR6's Kf, docker dropped from EXIT_CODE_FUNCTIONS, and its finding 5, spec/budget.py's main left
+        # out) the functions typed out here, and for each, every `return N` with N > 0 found by a walk of its own
+        # is among the list's exit codes, line by line
+        import ast
+        self.assertEqual(self.m.EXIT_CODE_FUNCTIONS, {"gates/run": ("main",), "env/run": ("main", "on_host", "docker"),
+                                                      "spec/budget.py": ("main",)})
+        expected = {"gates/run": ["main"], "env/run": ["main", "on_host", "docker"], "spec/budget.py": ["main"]}
+        for rel, funcs in sorted(expected.items()):
+            with io.open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            listed = set(a for kind, a, b, first in self.m.auto_sites(rel)[1] if kind == "exit code")
+            for func in funcs:
+                node = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == func]
+                self.assertEqual(len(node), 1, (rel, func))
+                inner = set()
+                for sub in ast.walk(node[0]):
+                    if isinstance(sub, (ast.FunctionDef, ast.Lambda)) and sub is not node[0]:
+                        inner.update(id(x) for x in ast.walk(sub))
+                returns = sorted(r.lineno for r in ast.walk(node[0]) if isinstance(r, ast.Return) and id(r) not in inner
+                                 and isinstance(r.value, ast.Constant) and type(r.value.value) is int and r.value.value > 0)
+                with self.subTest(rel=rel, func=func):
+                    self.assertTrue(returns, "no return of an exit code found in %s's %s" % (rel, func))
+                    self.assertEqual([a for a in returns if a not in listed], [])
 
 
 class Guards(unittest.TestCase):

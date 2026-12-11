@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -31,7 +32,7 @@ if mode == "nomark":
     out.write(b"the machine said something\\n")
     sys.exit(255)
 if mode == "good":
-    out.write(b"before\\n")
+    out.write(b"OPENPHY-SENT-MARK\\n")
 body = {"no code": b"", "not a number": b"abc\\n" + packed + b"\\n", "damaged": b"0\\n***not base64***\\n",
         "stray": b"0\\n" + packed[:8] + b"*" + packed[8:] + b"\\n",
         "good": b"3\\n" + packed + b"\\nafter\\n"}[mode if mode != "one line" else "no code"]
@@ -46,6 +47,7 @@ class Env(unittest.TestCase):
     def setUp(self):
         self.mod = load_run()
         self.base = tempfile.mkdtemp(prefix="openphy-env-refusals-")
+        self.addCleanup(shutil.rmtree, self.base, True)
         self.tree = os.path.join(self.base, "tree")
         os.makedirs(self.tree)
         with open(os.path.join(self.tree, "a.txt"), "wb") as f:
@@ -138,7 +140,7 @@ class Env(unittest.TestCase):
     def test_a_good_result_gives_the_remote_exit_code_and_what_it_said(self):
         code, out = self.on_host("good")
         self.assertEqual(code, 3)
-        self.assertTrue(out.startswith("before\n"), out)
+        self.assertTrue(out.startswith("OPENPHY-SENT-MARK\n"), out)
         self.assertTrue(out.endswith("after\n"), out)
         self.assertNotIn("env-run-", out)
 
@@ -165,7 +167,7 @@ class Env(unittest.TestCase):
         code, out = self.on_host("good", argv=("--nonsense",))
         self.assertEqual(code, 2)
         self.assertIn("Run a command inside the pinned tool image", out)
-        self.assertNotIn("before", out)
+        self.assertNotIn("OPENPHY-SENT-MARK", out)
 
     # --- the other side of the same call
 
