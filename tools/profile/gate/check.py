@@ -11,25 +11,46 @@ the corners and the points where a lookup is refused are in authority.json next 
 
 Exit code 0 only if every check ran and none failed.
 """
-import argparse
-import ctypes
-import importlib.util
-import io
-import json
-import math
 import os
-import re
-import subprocess
 import sys
-import tempfile
-import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
+
+
+def path_of_the_gate(path):
+    """sys.path as the gate imports by it: Python's own directories first, as they were; every entry in the tree (the
+    current directory as '' or '.', the tree's top, the gate's directory, any other) after them; the gate's directory and
+    then the tree's top last. A module of Python's own library is then always found in Python's own directories, never
+    in a file a parcel's process wrote into the tree (the tree's top is writable by the run's user); a module of the
+    gate's (libref, gridpoint) or of the tree it uses (sim, spec) is found under HERE or ROOT, whose files the gate reads
+    before anything of the parcel's runs (README, What a parcel's process can reach)."""
+    def in_tree(p):
+        a = os.path.abspath(p or ".")
+        return a == ROOT or a.startswith(ROOT + os.sep)
+    own = [p for p in path if p not in ("", ".") and not in_tree(p)]
+    tree = [p for p in path if p not in ("", ".") and in_tree(p) and os.path.abspath(p) not in (HERE, ROOT)]
+    return own + tree + [HERE, ROOT]
+
+
+# before any module but os and sys (loaded by the interpreter itself) is imported
+sys.path[:] = path_of_the_gate(sys.path)
+
+import argparse    # noqa: E402
+import ctypes    # noqa: E402
+import hashlib    # noqa: E402  (here, not in sha256_of: every import of the gate's is done before the parcel's first process)
+import importlib    # noqa: E402
+import importlib.util    # noqa: E402
+import io    # noqa: E402
+import json    # noqa: E402
+import math    # noqa: E402
+import re    # noqa: E402
+import subprocess    # noqa: E402
+import tempfile    # noqa: E402
+import time    # noqa: E402
+
+# the two codecs printable() may need are looked up now, not on the first escape after the parcel's processes started
+"".encode("unicode_escape").decode("ascii")
 # the gate writes no compiled file anywhere, whoever runs it and with whatever flags (gates/run runs it with -B; a run
 # without it once left __pycache__/ in the gate's own directory, which the independence watch then named)
 sys.dont_write_bytecode = True
@@ -90,8 +111,14 @@ def pct(got, want):
 
 
 def finite(v):
-    """A number that is not NaN, inf or -inf (a bool is not a number here)."""
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    """A number that is not NaN, inf or -inf (a bool is not a number here; nor is an integer too large for a float, such as
+    10**400, which JSON can hold and math.isfinite cannot take)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return False
+    try:
+        return math.isfinite(v)
+    except OverflowError:
+        return False
 
 
 def within(d, bound):
@@ -122,7 +149,7 @@ def pass_line_faults(lines, kit_ids, authority_report_only):
     bad = []
 
     def number(v):
-        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0
+        return finite(v) and v > 0
     for key in sorted(set(lines) - set(PASS_KEYS)):
         if key in WITHDRAWN_KEYS:
             bad.append("%s is a line this gate no longer takes: %s" % (key, WITHDRAWN_KEYS[key]))
@@ -181,6 +208,7 @@ class Tool(object):
         self.scratch = os.path.abspath(scratch)
         os.makedirs(self.scratch, exist_ok=True)
         self.stood_on = []      # what the tool's processes touched of the gate's own Python files (toolworker.py watches)
+        self.started = []       # (what started it, its command): every process the tool's code started, as the worker saw it
         r = self.ask("probe", [])
         if not r["ok"]:
             stop("%s/liberty.py: %s" % (tool_dir, parcel_text(r["message"])))
@@ -204,6 +232,7 @@ class Tool(object):
             with open(res, encoding="utf-8") as f:
                 got = json.load(f)
             self.note_stands(got.get("stands_on"))
+            self.note_started(got.get("started"), "lookup" if op != "probe" else "probe")
             if got["ok"]:
                 got["value"] = float(got["value"])
             else:
@@ -221,6 +250,15 @@ class Tool(object):
                 t = parcel_text(x, 120)
                 if t not in self.stood_on and len(self.stood_on) < 8:
                     self.stood_on.append(t)
+
+    def note_started(self, items, kind):
+        """The processes a worker saw the tool start: kept, each cut and escaped, at most 8 in all, printed as report lines
+        of the run (check_independence); which of them fail is the worker's to say, in stands_on."""
+        if isinstance(items, list):
+            for x in items:
+                t = (kind, parcel_text(x, 120))
+                if t not in self.started and len(self.started) < 8:
+                    self.started.append(t)
 
     def value(self, op, args):
         r = self.ask(op, args)
@@ -432,7 +470,9 @@ def re_add(r):
 # ------------------------------------------------------------------ checks
 
 def check_env():
-    p = subprocess.run([sys.executable, "-I", "-B", os.path.join(ROOT, "env", "inside.py"), "check"], cwd=ROOT,
+    # run in an empty directory of its own, not the tree's top: env/inside.py starts `python3 -c "import numpy ..."` without
+    # -I, whose path begins with its working directory, and the tree's top is writable by a parcel's process
+    p = subprocess.run([sys.executable, "-I", "-B", os.path.join(ROOT, "env", "inside.py"), "check"], cwd=tempfile.mkdtemp(prefix="gateA_env_"),
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     out = p.stdout.decode("utf-8", "replace").strip().splitlines()
     last = out[-1].strip() if out else ""
@@ -469,6 +509,10 @@ def check_1a(kits, auth, cache):
             if not re.search(r"time_unit\s*:\s*\"?1ns", heads) or not re.search(r"capacitive_load_unit\s*\(\s*1(\.0*)?\s*,\s*\"?pf", heads):
                 bad.append("%s: the file's units are not ns and pF" % cname)
             quoted += len(c["header_quote"])
+        if not os.path.isfile(k.path("slow")):
+            # the worksheet's lookups and pin capacitances are quoted from the slow file: nothing more can be read
+            say("FAIL", "1a", "%s: %s" % (k.id, "; ".join(bad)))
+            continue
         slow = file_lines(cache, k.path("slow"))
         for r in k.a["hand_lookups"]:
             bad += confirm_quote(slow, r["quote"])
@@ -625,6 +669,9 @@ def case_faults(k):
         if not within(c["limit_ps_or_ff"] - limit, 1e-9 * abs(limit)):
             bad.append("%s says the axis ends at %g, the quoted index says %g" % (c["id"], c["limit_ps_or_ff"], limit))
         slew, load = c["input_transition_ps"], c["load_ff"]
+        if not (finite(slew) and finite(load)):
+            bad.append("%s: its point (%r ps, %r fF) is not a pair of finite numbers" % (c["id"], slew, load))
+            continue
         value, other = (slew, load) if c["axis"] == AXES[0] else (load, slew)
         olo, ohi = ends[AXES[1] if c["axis"] == AXES[0] else AXES[0]]
         if not (olo <= other <= ohi):
@@ -775,7 +822,9 @@ def write_profiles(kits, tool, work):
             continue
         try:
             with open(stands, encoding="utf-8") as f:
-                tool.note_stands(json.load(f))
+                seen = json.load(f)
+            tool.note_stands(seen.get("stands_on") if isinstance(seen, dict) else None)
+            tool.note_started(seen.get("started") if isinstance(seen, dict) else None, "profile command")
         except Exception:
             pass
         text = p.stdout.decode("utf-8", "replace")
@@ -1054,7 +1103,9 @@ def check_6_grid(kits, against, line, tag, measure=None, corners=CORNERS, rules=
                     if e["reached"]:
                         parts.append("%s, SPICE %.5g ps (%+.1f%%; input %.4g ps, %+.2f%%, driver load %.3g fF)" % (head, e["spice_ps"], e["off_pct"], e["slew_in_ps"], e["tune_pct"], e["c_drv_ff"]))
                     else:
-                        why = ("SPICE gave no finite figure" if e.get("no_figure") else "not settled in the rounds allowed" if e.get("unsettled")
+                        why = ("SPICE gave no finite figure" if e.get("no_figure") else
+                               "the deck with no load added gave no finite figure, and every deck with load is slower than the entry" if e.get("no_load_missing")
+                               else "not settled in the rounds allowed" if e.get("unsettled")
                                else "faster than the driver makes with no load added")
                         parts.append("%s, NOT COUNTED: %s (closest input %.4g ps, %+.1f%%)" % (head, why, e["slew_in_ps"], e["tune_pct"]))
                 say("report", "6", "%s %s grid %s (%s around slew %.4g ps, load %.4g fF): %s" % (k.id, cname, es[0]["table"], es[0]["table"], es[0]["fixed_slew_ps"], es[0]["fixed_load_ff"], "; ".join(parts)))
@@ -1173,6 +1224,10 @@ def check_independence(tool):
         say("FAIL", "run", "the tool stands on the gate's own files, so the gate's reader and the tool's are not two readers: %s" % "; ".join(tool.stood_on))
     else:
         say("PASS", "run", "the tool's calls and profile commands touched no Python file of the gate's (no module of it, no source or compiled file of it opened, its directory not on the path)")
+    # every process the tool's code started, as the worker saw it (a tripwire, not a wall: README, "What the independence
+    # check is"); a Python child, a child naming the gate's directory, or any process of a lookup is on the FAIL line above
+    for kind, cmd in tool.started:
+        say("report", "run", "the tool's %s started a process: %s" % (kind, cmd))
 
 
 # ------------------------------------------------------------------ main
@@ -1191,7 +1246,11 @@ def main(argv):
             stop("no check named '%s' (there are: %s)" % (c, ", ".join(ORDER)))
 
     targets = read_json(os.path.join(ROOT, "spec", "targets.json"))
-    lines = targets["pass_lines"]["A"]
+    lines = targets.get("pass_lines", {}).get("A") if isinstance(targets, dict) and isinstance(targets.get("pass_lines"), dict) else None
+    if lines is None:
+        say("FAIL", "run", "spec/targets.json has no pass_lines.A: the gate has no line to hold anything to")
+        emit("GATE A: NOT PASSED")
+        return 1
     auth = read_json(os.path.join(HERE, "authority.json"))
     kit_ids = [k["id"] for k in read_json(os.path.join(ROOT, "env", "kits.json"))["kits"]]
     # the pass lines of A, whole, before anything else runs; a fault in them is a FAIL line and the gate does not go on
@@ -1225,8 +1284,18 @@ def main(argv):
     pdk = os.environ.get("PDK_ROOT", "/foss/pdks")
     os.makedirs(args.work, exist_ok=True)
     kits = [Kit(i, auth, pdk, args.work) for i in kit_ids]
+    absent = ["%s %s: %s" % (k.id, c, k.path(c)) for k in kits for c in CORNERS if not os.path.isfile(k.path(c))]
+    if absent:
+        for a in absent:
+            say("FAIL", "run", "a timing file the gate reads is not in the image: %s" % a)
+        emit("GATE A: NOT PASSED")
+        return 1
     # read first: everything the gate rests on is read, imported or hashed before the first process of the parcel's exists
+    # every module the gate will use, imported now: no import of the gate's happens after the parcel's first process
+    # (scenario nothing_the_parcel_writes_is_imported)
     importlib.import_module("sim.chain")
+    importlib.import_module("sim.kits")
+    importlib.import_module("sim.spice")
     import gridpoint   # noqa: F401
     from spec import profile as profile_mod
     for k in kits:
