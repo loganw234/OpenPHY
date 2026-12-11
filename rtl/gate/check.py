@@ -11,7 +11,27 @@ provide and what each check does and rests on. The table is third_party/8b10b/8b
 and the standard's sub-block tables are in authority.json. The last line is `GATE D: PASSED` (exit 0) or
 `GATE D: NOT PASSED` (exit 1).
 """
+# brief-GD10 G: run as a program, the gate first looks at its import path, before it imports anything that is not loaded
+# already: a place inside the tree, the directory it was started in (an empty entry), or a directory named relative to it
+# could hold a file of the parcel's that Python would run as a module of the gate's (python3 without -I puts rtl/gate/
+# there; the image's path holds a relative entry, a package's import hook named
+# __editable__.kqcircuits-4.9.14.finder.__path_hook__, which Python reads as a directory if one of that name is there).
+# The gate then prints one FAIL line and stops with no verdict (exit 2). A relative entry that names no directory is left:
+# Python finds no module through it. sys and os are loaded by Python before any script runs.
+if __name__ == "__main__":
+    import os as _os
+    import sys as _sys
+    _top = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.realpath(__file__))))
+    _wrong = [p for p in _sys.path if p in ("", ".") or (not _os.path.isabs(p) and _os.path.isdir(p))
+              or (_os.path.isabs(p) and (_os.path.realpath(p) + _os.sep).startswith(_top + _os.sep))]
+    if _wrong:
+        _sys.stdout.write("FAIL   G3        the import path holds %s, inside the tree or relative to where the gate was started: "
+                          "a file there could run as the gate's own code; start it as python3 -I -B rtl/gate/check.py, so the "
+                          "gate stops (no verdict)\n" % ascii(_wrong[0])[:300])
+        _sys.stdout.flush()
+        _sys.exit(2)
 import argparse
+import ctypes
 import hashlib
 import io
 import json
@@ -23,13 +43,31 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, HERE)
 
-import gatelib as G  # noqa: E402
-import table8b10b as T  # noqa: E402
+
+def own_module(name):
+    """brief-GD10 G: a module of the gate's own (rtl/gate/<name>.py), loaded from its file by path, compiled from its
+    source (no cached bytecode is read) and put in sys.modules under its name, so that the gate's own `import` of it finds
+    it there. Nothing is added to sys.path: no place in the tree is ever searched for a module."""
+    path = os.path.join(HERE, name + ".py")
+    held = sys.modules.get(name)
+    if held is not None and os.path.realpath(getattr(held, "__file__", "") or "") == os.path.realpath(path):
+        return held
+    mod = types.ModuleType(name)
+    mod.__file__ = path
+    with io.open(path, "rb") as f:
+        code = compile(f.read(), path, "exec")
+    sys.modules[name] = mod
+    exec(code, mod.__dict__)
+    return mod
+
+
+T = own_module("table8b10b")      # before gatelib, whose `import table8b10b` then finds it loaded
+G = own_module("gatelib")
 
 # esc() writes a character that is not printable with the unicode_escape codec, which Python loads at its first use: it
 # is loaded here, so that no module is imported after the gate's first process (brief-GD9 E.1)
@@ -44,15 +82,42 @@ class BadChoice(Exception):
     """A setting of the gate's in authority.json gate_choices that is absent or not of its kind; the text names it."""
 
 
-def _block(choices, name):
+# brief-GD10 D: the keys each block of settings may hold. A key the gate does not read is refused by name, so that a
+# setting misspelt is not taken for one left out.
+LIMIT_KEYS = ("simulation_s", "compile_s", "yosys_s")
+TIME_KEYS = LIMIT_KEYS + ("most_s", "most_why", "standing", "decided", "why")
+RULE_10_KEYS = ("max_bits", "most_bits", "most_why", "standing", "decided", "why")
+RANGE_KEYS = ("min", "max", "why")
+# The ends of a range's bounds: those of a 64-bit whole number, which every JSON reader holds as written.
+WHOLE_LEAST, WHOLE_MOST = -2 ** 63, 2 ** 63 - 1
+# The greatest wait Python's subprocess can be given: it waits by poll(), which takes milliseconds as a C int, so a
+# limit above 2^31 - 1 ms raises OverflowError at the first timed tool (brief-GD10 D.2; measured in the image, README
+# "Settings"). most_s, the limits' own upper end, may not pass it.
+WAIT_MOST_S = (2 ** 31 - 1) // 1000
+
+
+def _block(choices, name, keys):
     held = choices.get(name) if isinstance(choices, dict) else None
     if not isinstance(held, dict):
         raise BadChoice("authority.json gate_choices has no object %s" % name)
+    _known(held, name, keys)
     return held
 
 
-def _whole(held, where, key, least):
-    """held[key], a whole number (not a bool, not a float: so no NaN and no infinity) of at least `least`."""
+def _known(held, where, keys):
+    for k in sorted(held):
+        if k not in keys:
+            raise BadChoice("authority.json gate_choices.%s has a key the gate does not know: %s" % (where, cut(k, 60)))
+
+
+def _why(held, where):
+    if not isinstance(held.get("why"), str) or not held["why"].strip():
+        raise BadChoice("authority.json gate_choices.%s gives no why" % where)
+
+
+def _whole(held, where, key, least, most):
+    """held[key], a whole number (not a bool, not a float: so no NaN and no infinity) from `least` to `most`, both
+    taken."""
     if key not in held:
         raise BadChoice("authority.json gate_choices.%s has no %s" % (where, key))
     v = held[key]
@@ -60,6 +125,8 @@ def _whole(held, where, key, least):
         raise BadChoice("authority.json gate_choices.%s.%s is %s, not a whole number" % (where, key, cut(json.dumps(v), 40)))
     if v < least:
         raise BadChoice("authority.json gate_choices.%s.%s is %d: it must be %d or more" % (where, key, v, least))
+    if v > most:
+        raise BadChoice("authority.json gate_choices.%s.%s is %d: it must be %d or less" % (where, key, v, most))
     return v
 
 
@@ -72,33 +139,42 @@ def load_limits(path=None, choices=None):
     if choices is None:
         with io.open(path or os.path.join(HERE, "authority.json"), encoding="utf-8") as f:
             choices = json.load(f).get("gate_choices")
-    held = _block(choices, "time_limits_s")
-    return {k: _whole(held, "time_limits_s", k, 1) for k in ("simulation_s", "compile_s", "yosys_s")}
+    held = _block(choices, "time_limits_s", TIME_KEYS)
+    _why(held, "time_limits_s")
+    most = _whole(held, "time_limits_s", "most_s", 1, WAIT_MOST_S)
+    return {k: _whole(held, "time_limits_s", k, 1, most) for k in LIMIT_KEYS}
 
 
 def load_settings(auth):
-    """brief-GD9 B.1: every setting of gate_choices the verdict rests on, read whole before anything runs: the time limits,
-    rule 10's edge and the pass lines' ranges. Returns the limits; raises BadChoice naming the first setting that is wrong."""
+    """brief-GD9 B.1, brief-GD10 D: every setting of gate_choices the verdict rests on, read whole before anything runs,
+    from the one reading of authority.json given (never from the disk again): the time limits and their upper end, rule
+    10's edge and its upper end, and the pass lines' ranges. Returns the limits; raises BadChoice naming the first setting
+    that is wrong."""
     choices = auth.get("gate_choices") if isinstance(auth, dict) else None
+    if not isinstance(choices, dict):
+        raise BadChoice("authority.json has no object gate_choices")
     limits = load_limits(choices=choices)
-    _whole(_block(choices, "rule_10"), "rule_10", "max_bits", 1)
-    ranges = _block(choices, "pass_line_ranges")
+    r10 = _block(choices, "rule_10", RULE_10_KEYS)
+    _why(r10, "rule_10")
+    _whole(r10, "rule_10", "max_bits", 1, _whole(r10, "rule_10", "most_bits", 1, WHOLE_MOST))
+    ranges = _block(choices, "pass_line_ranges", PASS_LINES + ("standing", "decided", "about"))
     for n in PASS_LINES:
         r = ranges.get(n)
         if not isinstance(r, dict):
             raise BadChoice("authority.json gate_choices.pass_line_ranges has no object %s" % n)
-        lo = _whole(r, "pass_line_ranges." + n, "min", -2 ** 63)
-        hi = _whole(r, "pass_line_ranges." + n, "max", -2 ** 63)
+        _known(r, "pass_line_ranges." + n, RANGE_KEYS)
+        lo = _whole(r, "pass_line_ranges." + n, "min", WHOLE_LEAST, WHOLE_MOST)
+        hi = _whole(r, "pass_line_ranges." + n, "max", WHOLE_LEAST, WHOLE_MOST)
         if lo > hi:
             raise BadChoice("authority.json gate_choices.pass_line_ranges.%s has min %d above max %d" % (n, lo, hi))
-        if not isinstance(r.get("why"), str) or not r["why"].strip():
-            raise BadChoice("authority.json gate_choices.pass_line_ranges.%s gives no why" % n)
+        _why(r, "pass_line_ranges." + n)
     return limits
 
 
 LIMITS = {}       # filled by main from load_settings (the tests fill it with load_limits())
 STARTED = []      # the process group (its leader's id) of every tool the gate started, in order: a test reads it
 _LIVE = set()     # the groups not yet ended
+_TAKEN = []       # the signal run() has taken (0 once the gate's work is done): a later one does nothing more
 TIMEOUT_WHY = ("did not finish in %d s: an endless loop in the parcel's logic, or a netlist too slow to simulate "
                "(README, L3)")
 L3_NOT_RUN_N1 = ("not judged: N1 refuses the sources, so the gate does not simulate their netlists (the verdict is already "
@@ -156,7 +232,6 @@ def close_process():
     debugger attach to the other processes of the same user, the parcel's simulations among them. Returns (ok, text)."""
     if not sys.platform.startswith("linux"):
         return True, "nothing is closed: this is not Linux, so /proc/<gate>/fd is not shut to the parcel's processes"
-    import ctypes
     libc = ctypes.CDLL(None, use_errno=True)
     r = libc.prctl(4, 0, 0, 0, 0)
     if r != 0:
@@ -204,15 +279,65 @@ def end_all_groups():
         end_group(g)
 
 
+def caught_signals():
+    """brief-GD10 A.2: every signal a process can catch whose default ends the process, but four: SIGSEGV, SIGBUS, SIGILL
+    and SIGFPE, which a fault of the gate's own process raises (a handler that returns would meet the fault again, without
+    end), and SIGPIPE and SIGXFSZ, which Python ignores from its start (they do not end the gate). Not here: SIGKILL and
+    SIGSTOP (no process can catch them), and the signals whose default does not end a process (SIGCHLD, SIGCONT, SIGURG,
+    SIGWINCH, which are ignored; SIGTSTP, SIGTTIN, SIGTTOU, which stop it). The real-time signals are caught."""
+    left = ("SIGKILL", "SIGSTOP", "SIGCHLD", "SIGCONT", "SIGURG", "SIGWINCH", "SIGTSTP", "SIGTTIN", "SIGTTOU",
+            "SIGSEGV", "SIGBUS", "SIGILL", "SIGFPE", "SIGPIPE", "SIGXFSZ")
+    out = set(signal.valid_signals()) if hasattr(signal, "valid_signals") else set()
+    for name in left:
+        if hasattr(signal, name):
+            out.discard(getattr(signal, name))
+    return sorted(int(s) for s in out)
+
+
+CAUGHT = caught_signals()
+
+
+def signal_name(signum):
+    try:
+        return signal.Signals(signum).name
+    except ValueError:
+        rt = getattr(signal, "SIGRTMIN", None)
+        return "SIGRTMIN+%d" % (signum - rt) if rt is not None and signum > rt else "signal %d" % signum
+
+
+class Signalled(BaseException):
+    """A signal run() caught: every live group has been ended; run prints the gate's own FAIL and verdict and ends."""
+
+    def __init__(self, signum):
+        BaseException.__init__(self, signum)
+        self.signum = signum
+
+
+def _tool_signals():
+    """In a tool's process before its program starts (brief-GD10 A.1): the caught signals back to their default and no
+    longer held off, so the tool starts as it would have without the gate's hold."""
+    for s in CAUGHT:
+        signal.signal(s, signal.SIG_DFL)
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, CAUGHT)
+
+
 def tool_run(cmd, cwd=None, timeout=None):
     """Every process the gate starts is started here (brief-GD9 A.1): in a session, and so a process group, of its own
     (iverilog's ivlpp and ivl, Yosys's ABC run inside it); at the limit the whole group is killed and waited for, and
     when the tool ends, whatever it left running in its group is killed too. Returns a CompletedProcess (output and error
     together); raises subprocess.TimeoutExpired at the limit."""
     posix = os.name == "posix"
-    p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=posix)
-    STARTED.append(p.pid)
-    _LIVE.add(p.pid)
+    # brief-GD10 A.1: the caught signals are held off from before the fork until the new group is recorded, so a signal
+    # that lands between the two is taken once the group can be found; the tool itself starts with them as they were
+    held = signal.pthread_sigmask(signal.SIG_BLOCK, CAUGHT) if posix else None
+    try:
+        p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=posix,
+                             preexec_fn=_tool_signals if posix else None)
+        STARTED.append(p.pid)
+        _LIVE.add(p.pid)
+    finally:
+        if posix:
+            signal.pthread_sigmask(signal.SIG_SETMASK, held)
     try:
         out, _ = p.communicate(timeout=timeout)
     except BaseException:
@@ -227,8 +352,13 @@ def tool_run(cmd, cwd=None, timeout=None):
 
 
 def _on_signal(signum, frame):
+    """brief-GD10 A: a caught signal ends every live group and then the gate (run prints its FAIL and verdict). One
+    signal is taken: a second, while the first is handled, or one after the gate's work is done, does nothing."""
+    if _TAKEN:
+        return
+    _TAKEN.append(signum)
     end_all_groups()
-    raise SystemExit(128 + signum)
+    raise Signalled(signum)
 
 
 def verdict(cid, bad, good, limit=3, note=""):
@@ -262,6 +392,13 @@ def check_pass_lines(targets, ranges=None):
     rests_on gives a reason for each line and for no other key. True if all holds; otherwise one FAIL line for each fault."""
     if ranges is None:
         ranges = read_json(os.path.join(HERE, "authority.json"))["gate_choices"]["pass_line_ranges"]
+    # brief-GD10 D.5: the file and its pass_lines must be objects, or the gate names which is not (P0), not a crash (G0)
+    for wrong, text in ((not isinstance(targets, dict), "spec/targets.json is not an object"),
+                        (isinstance(targets, dict) and not isinstance(targets.get("pass_lines", {}), dict),
+                         "spec/targets.json pass_lines is not an object")):
+        if wrong:
+            say("FAIL", "P0", text + ", so the gate cannot judge: it stops")
+            return False
     held = targets.get("pass_lines", {}).get("D", {})
     bad = []
     if not isinstance(held, dict):
@@ -618,6 +755,16 @@ def wide_unsized_literals(text, limit=None):
     return out
 
 
+# brief-GD10 C.1: a real made by a declaration: the keywords real and realtime (IEEE 1364-2001, 3.9 and 3.10, in a
+# variable, a parameter or a localparam) and SystemVerilog's shortreal, as a word, not inside a name
+REAL_WORD = re.compile(r"(?<![\w$\\])(real|realtime|shortreal)(?![\w$])")
+
+
+def real_declarations(text):
+    """N1's rule 12 on declarations: every real, realtime or shortreal keyword in the text (give it without comments)."""
+    return [m.group(1) for m in REAL_WORD.finditer(text)]
+
+
 def real_literals(text):
     """N1's rule 12 (brief-GD9 C.2): every real literal, as LITERAL reads one: digits, a point and digits, with or without
     an exponent, or digits and an exponent (e or E, a sign or none, digits), underscores allowed after the first digit."""
@@ -684,7 +831,10 @@ def cell_models(yosys_config):
     parcel's directories and the stubs are) is refused. Returns (path, None) or (None, why)."""
     if not yosys_config:
         return None, "yosys-config was not found"
-    r = tool_run([yosys_config, "--datdir"])
+    try:
+        r = tool_run([yosys_config, "--datdir"], timeout=LIMITS["compile_s"])
+    except subprocess.TimeoutExpired:
+        return None, "yosys-config --datdir did not finish in %d s (authority.json gate_choices.time_limits_s.compile_s)" % LIMITS["compile_s"]
     datdir = r.stdout.decode("utf-8", "replace").strip()
     path = os.path.realpath(os.path.join(datdir, "simcells.v"))
     if r.returncode or not os.path.isfile(path):
@@ -803,6 +953,8 @@ def source_scan(files, table, auth, stub):
         # with an internal error on every one in a comparison or a sum, and drops a delay Icarus waits out
         for lit in real_literals(text):
             tasks.append("%s: the real literal %s: no real is allowed (N1's rule 12: Yosys stops on a real in a comparison or a sum, and drops a delay Icarus keeps); write a whole number" % (name, cut(lit, 40)))
+        for word in real_declarations(strip_comments(text)):
+            tasks.append("%s: a declaration by %s: no real is allowed (N1's rule 12: Yosys stops on a real parameter in a comparison or a sum and does not read a real variable); declare a whole number" % (name, word))
         counted = {}
         for _, _, w in lits:
             counted[w] = counted.get(w, 0) + 1
@@ -1214,7 +1366,11 @@ def main(argv):
     FROZEN[0] = True
     emit("gate D  rtl: %s%s" % (", ".join(cut(os.path.relpath(d, ROOT).replace(os.sep, "/"), 120) for d in dirs), "  (stub mode)" if args.stub else ""))
     say("report", "C1", closed_text)
-    tools = {n: shutil.which(n) for n in ("iverilog", "vvp", "yosys")}
+    # brief-GD10: the four programs the gate starts by name are found once, here, before any tool is given a file of the
+    # parcel's, each as a real absolute path; PATH is not read for them again
+    found = {n: shutil.which(n) for n in ("iverilog", "vvp", "yosys", "yosys-config")}
+    found = {n: (os.path.realpath(p) if p else None) for n, p in found.items()}
+    tools = {n: found[n] for n in ("iverilog", "vvp", "yosys")}
     miss = [n for n, p in tools.items() if p is None]
     if miss:
         say("FAIL", "V1", "%s not found: this gate runs in the tool image (python -I env/run -- python3 -I rtl/gate/check.py)" % ", ".join(miss))
@@ -1222,12 +1378,15 @@ def main(argv):
         return 1
     ver = {}
     for n, flag in (("iverilog", "-V"), ("yosys", "-V")):
-        out = tool_run([tools[n], flag]).stdout.decode("utf-8", "replace")
+        try:
+            out = tool_run([tools[n], flag], timeout=LIMITS["compile_s"]).stdout.decode("utf-8", "replace")
+        except subprocess.TimeoutExpired:
+            out = "%s %s did not finish in %d s" % (n, flag, LIMITS["compile_s"])
         ver[n] = out.splitlines()[0].strip() if out.strip() else ""
     bad = [n for n in ("iverilog", "yosys") if auth["gate_choices"]["tools"][n] not in ver[n]]
     verdict("V1", ["%s is '%s', expected '%s'" % (n, ver[n], auth["gate_choices"]["tools"][n]) for n in bad],
             "%s; %s" % (ver["iverilog"][:48], ver["yosys"][:24]))
-    cells, cells_why = cell_models(shutil.which("yosys-config"))
+    cells, cells_why = cell_models(found["yosys-config"])
     if cells:
         guard([cells])
     rel_table = os.path.relpath(args.table, ROOT).replace(os.sep, "/")
@@ -1303,22 +1462,42 @@ def gate_verdict(lines, only):
 
 def run(argv):
     """main, with a crash turned into a failure the gate prints itself (the text of an exception can hold the parcel's).
-    On every way out (a verdict, a refusal, a crash, or SIGTERM, SIGINT or SIGHUP, which end the gate with 128 + the
-    signal's number) every process group the gate started and has not yet ended is killed and waited for (brief-GD9 A.1)."""
-    for s in ("SIGTERM", "SIGINT", "SIGHUP"):
-        if hasattr(signal, s):
-            signal.signal(getattr(signal, s), _on_signal)
+    On every way out (a verdict, a refusal, a crash, or a caught signal: CAUGHT) every process group the gate started and
+    has not yet ended is killed and waited for (brief-GD9 A.1). After a caught signal the gate prints `FAIL   G2` naming
+    it and `GATE D: NOT PASSED`, and returns 128 + the signal's number (brief-GD10 A.3, A.4)."""
+    del _TAKEN[:]
+    for s in CAUGHT:
+        signal.signal(s, _on_signal)
     try:
         return main(argv)
     except SystemExit:
         raise
+    except Signalled as e:
+        _TAKEN.append(0)
+        emit("FAIL   G2        the gate was sent %s: it ended every tool it had started and stops" % signal_name(e.signum))
+        emit("GATE D: NOT PASSED")
+        return 128 + e.signum
     except BaseException as e:
+        _TAKEN.append(0)
         emit("FAIL   G0        the gate stopped on %s: %s" % (type(e).__name__, cut(e, 300)))
         emit("GATE D: NOT PASSED")
         return 1
     finally:
+        _TAKEN.append(0)
         end_all_groups()
 
 
+def cli(argv):
+    """The way `check.py` runs: run, then the caught signals held off to the end, so that one sent after the verdict
+    (Python gives each its default handling as it shuts down) cannot end the gate by another code."""
+    try:
+        code = run(argv)
+    except SystemExit as e:
+        code = e.code
+    if os.name == "posix":
+        signal.pthread_sigmask(signal.SIG_BLOCK, CAUGHT)
+    return code
+
+
 if __name__ == "__main__":
-    sys.exit(run(sys.argv[1:]))
+    sys.exit(cli(sys.argv[1:]))

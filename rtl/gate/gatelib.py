@@ -883,6 +883,10 @@ def judge_synced_stays(text, nlong):
     last = -1
     for line in text.replace("\r\n", "\n").split("\n"):
         m = _Q_LINE.match(line)
+        # brief-GD10 D.6 (WD9's j2): a monitor line of any other form (a field more or less) is refused by its own line,
+        # not read in part and left to the count
+        if not m and line.startswith("Q "):
+            return ["the monitor printed a line that is not 'Q <cycle> <word> <count> <synced>': %s" % cut_text(line, 40)]
         if m and int(m.group(1)) <= nlong:
             n = int(m.group(1))
             # brief-GD9 D (WD8's H10): a cycle given twice, or before one already given, is refused, so that a later

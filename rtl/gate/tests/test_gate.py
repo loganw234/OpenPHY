@@ -19,6 +19,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -32,7 +33,14 @@ import table8b10b as T  # noqa: E402
 import check as C  # noqa: E402
 
 # the gate reads its limits in main (brief-GD9 B.1); the tests that call its parts read them as main would
-C.LIMITS.update(C.load_limits())
+try:
+    C.LIMITS.update(C.load_limits())
+except C.BadChoice as _e:
+    # a setting the gate refuses (a break of authority.json): the tests still run, on the three limits as written, and
+    # the tests that hold the settings fail by their own assertions (brief-GD10 E.2: not an import error that hides them)
+    with io.open(os.path.join(GATE, "authority.json"), encoding="utf-8") as _f:
+        _held = json.load(_f)["gate_choices"]["time_limits_s"]
+    C.LIMITS.update({k: _held[k] for k in ("simulation_s", "compile_s", "yosys_s")})
 
 
 # brief-GD8 H11: every temporary directory the tests make is under this one, which tearDownModule removes, so a run of the
@@ -1711,7 +1719,11 @@ class TheRule(unittest.TestCase):
         with self.subTest(what="no print"):
             self.assertEqual(re.findall(r"^\s*print\(", src, flags=re.M), [])
         with self.subTest(what="one write to each stream"):
-            self.assertEqual(re.findall(r"sys\.stdout\.write|sys\.stderr\.write", src), ["sys.stdout.write", "sys.stderr.write"])
+            self.assertEqual(re.findall(r"(?<!\w)sys\.stdout\.write|(?<!\w)sys\.stderr\.write", src), ["sys.stdout.write", "sys.stderr.write"])
+        with self.subTest(what="and the G3 line, before the gate imports anything (round 10), its path escaped by ascii()"):
+            self.assertEqual(re.findall(r"\w*sys\.std\w+\.write\([^\n]*", src)[0][:52], '_sys.stdout.write("FAIL   G3        the import path ')
+            self.assertEqual(len(re.findall(r"_sys\.std\w+\.write", src)), 1)
+            self.assertIn("ascii(_wrong[0])[:300]", src)
 
     # ---- (c) ----
     @unittest.skipUnless(sys.platform.startswith("linux"), "the closing is Linux's")
@@ -2670,42 +2682,67 @@ class Round9(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "needs process groups and /proc")
     def test_a_signal_ends_every_live_group(self):
+        # round 10 (brief-GD10 E.2): every wait here is bounded and ends in an assertion, so a break fails it, never by
+        # a timeout
         p = subprocess.Popen(["sh", "-c", "sleep 60 & sleep 60"], start_new_session=True)
         C._LIVE.add(p.pid)
+        del C._TAKEN[:]
         try:
-            with self.assertRaises(SystemExit) as cm:
+            with self.assertRaises(C.Signalled) as cm:
                 C._on_signal(signal.SIGTERM, None)
-            self.assertEqual(cm.exception.code, 128 + signal.SIGTERM)
-            p.wait(5)
-            self.assertEqual([q for q, (st, g) in proc_groups().items() if g == p.pid and st != "Z"], [])
+            self.assertEqual(cm.exception.signum, signal.SIGTERM)
+            left = None
+            for _ in range(100):
+                left = [q for q, (st, g) in proc_groups().items() if g == p.pid and st != "Z"]
+                if not left:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(left, [])
             self.assertNotIn(p.pid, C._LIVE)
         finally:
+            del C._TAKEN[:]
             C._LIVE.discard(p.pid)
             try:
                 os.killpg(p.pid, signal.SIGKILL)
             except OSError:
                 pass
-            p.wait(5)
+            try:
+                p.wait(10)
+            except subprocess.TimeoutExpired:
+                pass
 
     def test_run_ends_the_groups_on_every_way_out(self):
-        for name, fn in (("a verdict", lambda argv: 0), ("a refusal", lambda argv: C.stop("refused")),
-                         ("a crash", lambda argv: 1 // 0)):
+        def signalled(argv):
+            os.kill(os.getpid(), signal.SIGUSR1)       # Python runs the handler before kill returns
+            return 0
+        for name, fn, rc, last in (("a verdict", lambda argv: 0, 0, []), ("a refusal", lambda argv: C.stop("refused"), None, []),
+                                   ("a crash", lambda argv: 1 // 0, 1, ["GATE D: NOT PASSED"]),
+                                   ("a signal", signalled, 128 + signal.SIGUSR1,
+                                    ["FAIL   G2        the gate was sent SIGUSR1: it ended every tool it had started and stops", "GATE D: NOT PASSED"])):
             with self.subTest(way=name):
                 ended = []
-                saved = {s: signal.getsignal(getattr(signal, s)) for s in ("SIGTERM", "SIGINT", "SIGHUP") if hasattr(signal, s)}
+                saved = {s: signal.getsignal(s) for s in C.CAUGHT}
+                out = io.StringIO()
+                got = None
+                # a stand-in for SIGUSR1 in case run() does not catch it (a break), so the signal cannot end this test
+                signal.signal(signal.SIGUSR1, lambda s, f: None)
                 try:
                     with mock.patch.object(C, "main", fn), mock.patch.object(C, "end_all_groups", lambda: ended.append(1)), \
-                            contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                            contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
                         try:
-                            C.run([])
+                            got = C.run([])
                         except SystemExit:
                             pass
                     for s in saved:
-                        self.assertIs(signal.getsignal(getattr(signal, s)), C._on_signal)
+                        self.assertIs(signal.getsignal(s), C._on_signal, C.signal_name(s))
                 finally:
                     for s, h in saved.items():
-                        signal.signal(getattr(signal, s), h)
-                self.assertEqual(ended, [1])
+                        signal.signal(s, h)
+                    del C._TAKEN[:]
+                self.assertEqual(got, rc)
+                self.assertEqual(ended, [1, 1] if name == "a signal" else [1])
+                if last:
+                    self.assertEqual(out.getvalue().splitlines()[-len(last):], last)
 
     # ---- B: the gate's settings are read whole; a bad one is a refusal by name, at C2 ----
     def test_a_bad_setting_is_refused_by_name(self):
@@ -2740,21 +2777,27 @@ class Round9(unittest.TestCase):
                     C.load_settings(self.bad_auth(change))
                 self.assertIn(want, str(cm.exception))
 
-    def gate_with(self, auth):
-        """run() on the tree with authority.json read as `auth`; nothing of the parcel's runs (C2 comes first)."""
+    def gate_with(self, auth, argv=("--only", "N"), tool_run=None, which=None):
+        """run() on the tree with authority.json read as `auth`; by default nothing of the parcel's runs (C2 comes first)
+        and no process may start; tool_run and which, if given, stand in for the gate's."""
         real = C.read_json
-        saved = {s: signal.getsignal(getattr(signal, s)) for s in ("SIGTERM", "SIGINT", "SIGHUP") if hasattr(signal, s)}
+        saved = {s: signal.getsignal(s) for s in C.CAUGHT}
         out, err = io.StringIO(), io.StringIO()
         kept_limits, kept_cache, kept_lines = dict(C.LIMITS), dict(C.CACHE), list(C.LINES)
+        kept_guard = dict(C.GUARD)
         try:
             with mock.patch.object(C, "read_json", lambda p: auth if os.path.basename(p) == "authority.json" else real(p)), \
                     mock.patch.object(C, "close_process", lambda: (True, "not closed in this test")), \
-                    mock.patch.object(C, "tool_run", lambda *a, **k: self.fail("a process was started")), \
+                    mock.patch.object(C, "tool_run", tool_run or (lambda *a, **k: self.fail("a process was started"))), \
+                    mock.patch.object(C.shutil, "which", which or shutil.which), \
                     contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                rc = C.run(["--only", "N"])
+                rc = C.run(list(argv))
         finally:
             for s, h in saved.items():
-                signal.signal(getattr(signal, s), h)
+                signal.signal(s, h)
+            del C._TAKEN[:]
+            C.GUARD.clear()
+            C.GUARD.update(kept_guard)
             C.LIMITS.clear()
             C.LIMITS.update(kept_limits)
             C.CACHE.clear()
@@ -2792,7 +2835,10 @@ class Round9(unittest.TestCase):
                 ("time_limits_s.simulation_s", t["simulation_s"], 900, (t["why"], "did not finish in 900 s", "300 s and 900 s")),
                 ("time_limits_s.compile_s", t["compile_s"], 300, (t["why"], "300 s and 900 s")),
                 ("time_limits_s.yosys_s", t["yosys_s"], 900, (t["why"], "300 s and 900 s", "79.7 s (dec8b10b)", "11 times room")),
-                ("rule_10.max_bits", g["rule_10"]["max_bits"], 31, (g["rule_10"]["why"], "more than 31 bits", "2^31"))]
+                ("rule_10.max_bits", g["rule_10"]["max_bits"], 31, (g["rule_10"]["why"], "more than 31 bits", "2^31")),
+                # round 10 (brief-GD10 D.2): the upper ends
+                ("time_limits_s.most_s", t["most_s"], 96 * 900, (t["most_why"], "one day", "96 times the greatest limit now (900 s)", "79.7 s", "2,147,483 s")),
+                ("rule_10.most_bits", g["rule_10"]["most_bits"], 31, (g["rule_10"]["most_why"], "2^31 or more", "above 31 bits"))]
         for n in C.PASS_LINES:
             held.append(("pass_line_ranges.%s.min" % n, r[n]["min"], 1, (r["about"], "a whole number in its range")))
         for where, value, figure, (why, *words) in held:
@@ -2803,6 +2849,8 @@ class Round9(unittest.TestCase):
         self.assertEqual(g["alignment"]["words_per_run_bits"] // 40, 150)       # the comma range's reason: 150 words at W=40
         self.assertIn("150 words at W=40", r["comma_lock_words"]["why"])
         self.assertEqual(int(round(900 / 79.7)), 11)                              # "11 times room" for Yosys
+        self.assertEqual((24 * 3600, 24 * 3600 // 900, 24 * 3600 // 79.7 > 1000), (t["most_s"], 96, True))   # most_s's reason
+        self.assertEqual(C.WAIT_MOST_S, 2147483)                                  # "2,147,483 s"
         for block in ("time_limits_s", "pass_line_ranges", "rule_10"):
             with self.subTest(decided=block):
                 self.assertIn("the owner's to overrule", g[block]["decided"])
@@ -2834,7 +2882,7 @@ class Round9(unittest.TestCase):
 
     # ---- C.2: rule 12, no real literal ----
     def test_rule_12_refuses_a_real(self):
-        fail = ["1.5", "0.5", "1.0", "3.7E-1", "1e3", "1E3", "1.0e2", "1_0.5", "1.5e+1", "2e-3", "2147483647.0", "2147483648.0", "4294967295.0", "1e10"]
+        fail = ["1.5", "0.5", "1.0", "3.7E-1", "1e3", "1E3", "1.0e2", "1_0.5", "1.0_5", "1.5e+1", "2e-3", "2147483647.0", "2147483648.0", "4294967295.0", "1e10"]
         for lit in fail:
             with self.subTest(lit=lit, where="a parameter"):
                 self.assertEqual(self.scan_one("module m; localparam P = %s; endmodule\n" % lit)[0], "FAIL")
@@ -2993,6 +3041,495 @@ class Round9(unittest.TestCase):
         rises = [m.group(3) for m in got]
         self.assertIn("first rose at cycle %s and %s (W=10, 20 and 40, each at PRBS7 then PRBS31), then was 0 at cycle 100" % (", ".join(rises[:5]), rises[5]), text)
         self.assertNotIn('first rose at cycle 1, then was 0 at cycle 100")', text)
+
+
+# Round 10's tests (brief-GD10): each holds a decision, and each has a break of tests/mutate.py it catches by its own
+# assertion (a test that errors or times out is not a catch: brief-GD10 E.2).
+SIGNAL_CHILD = r'''
+import os, sys
+gate, pidfile = sys.argv[1], sys.argv[2]
+sys.path.insert(0, gate)
+import check as C
+sys.path.remove(gate)
+def main(argv):
+    C.tool_run(["sh", "-c", "echo $$ > %s.tmp && mv %s.tmp %s && exec sleep 300" % (pidfile, pidfile, pidfile)], timeout=200)
+    return 0
+C.main = main
+sys.exit(C.cli([]))
+'''
+
+PLANT_NAMES = ("json", "queue", "tempfile", "ctypes", "types", "numpy", "selectors", "random")
+
+
+def caught_names():
+    return {C.signal_name(s) for s in C.CAUGHT}
+
+
+def running(pid):
+    """True if the process runs (in /proc and not a zombie)."""
+    st = proc_groups().get(pid)
+    return st is not None and st[0] != "Z"
+
+
+class Round10(unittest.TestCase):
+    """brief-GD10 A to G."""
+
+    def tearDown(self):
+        del C._TAKEN[:]
+
+    # ---- A: a signal leaves nothing running ----
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs process groups and /proc")
+    def test_a10_a_signal_to_the_gate_ends_the_tool_it_started(self):
+        d = tempfile.mkdtemp(dir=_TMP)
+        child = os.path.join(d, "child.py")
+        with io.open(child, "w", encoding="utf-8") as f:
+            f.write(SIGNAL_CHILD)
+        cases = [(n, [n]) for n in ("SIGTERM", "SIGINT", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGALRM", "SIGRTMIN")]
+        cases += [("SIGINT and SIGQUIT ignored at the start", ["SIGQUIT"]), ("SIGTERM then SIGINT 2 ms later", ["SIGTERM", "SIGINT"])]
+        for i, (name, sigs) in enumerate(cases):
+            with self.subTest(case=name):
+                pidfile = os.path.join(d, "tool%d.pid" % i)
+                ign = (lambda: [signal.signal(s, signal.SIG_IGN) for s in (signal.SIGINT, signal.SIGQUIT)]) if "ignored" in name else None
+                p = subprocess.Popen([sys.executable, "-I", "-B", child, GATE, pidfile], stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, preexec_fn=ign)
+                tool = None
+                try:
+                    for _ in range(400):
+                        if os.path.isfile(pidfile):
+                            break
+                        time.sleep(0.05)
+                    self.assertTrue(os.path.isfile(pidfile), "the tool did not start")
+                    with io.open(pidfile) as f:
+                        tool = int(f.read().strip())
+                    self.assertTrue(running(tool))
+                    for k, s in enumerate(sigs):
+                        if k:
+                            time.sleep(0.002)
+                        os.kill(p.pid, getattr(signal, s))
+                    try:
+                        out = p.communicate(timeout=30)[0].decode("utf-8", "replace")
+                    except subprocess.TimeoutExpired:
+                        p.kill()
+                        p.communicate()
+                        self.fail("the gate did not end in 30 s after %s" % " and ".join(sigs))
+                    lines = out.splitlines()
+                    codes = [128 + getattr(signal, s) for s in sigs]
+                    self.assertIn(p.returncode, codes, out)
+                    took = [s for s in sigs if 128 + getattr(signal, s) == p.returncode][0]
+                    self.assertEqual(lines[-1:], ["GATE D: NOT PASSED"], out)
+                    self.assertEqual([l for l in lines if l.startswith("FAIL")],
+                                     ["FAIL   G2        the gate was sent %s: it ended every tool it had started and stops" % took], out)
+                    self.assertNotIn("Traceback", out)
+                    self.assertFalse(running(tool), "the tool the gate started runs on after the gate ended")
+                finally:
+                    if p.poll() is None:
+                        p.kill()
+                        p.communicate()
+                    if tool is not None and running(tool):
+                        os.kill(tool, signal.SIGKILL)       # the process this test recorded
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs process groups and /proc")
+    def test_a10_a_signal_between_the_start_and_the_record_waits_for_the_record(self):
+        # the signal lands after the fork and before the group is recorded (WD9's race, made certain): it must be taken
+        # only once the group is in _LIVE, so the handler ends it
+        started = []
+        real = subprocess.Popen
+
+        def popen_then_signal(*a, **k):
+            p = real(*a, **k)
+            started.append(p.pid)
+            os.kill(os.getpid(), signal.SIGUSR1)       # Python runs a handler for a signal to itself before kill returns
+            return p
+        old = signal.signal(signal.SIGUSR1, C._on_signal)
+        try:
+            with mock.patch.object(C.subprocess, "Popen", popen_then_signal):
+                with self.assertRaises(C.Signalled) as cm:
+                    C.tool_run(["sleep", "300"], timeout=60)
+            self.assertEqual(cm.exception.signum, signal.SIGUSR1)
+            self.assertEqual(len(started), 1)
+            for _ in range(40):
+                if not running(started[0]):
+                    break
+                time.sleep(0.05)
+            self.assertFalse(running(started[0]), "the tool started just before the signal was not ended")
+        finally:
+            signal.signal(signal.SIGUSR1, old)
+            for pid in started:
+                C._LIVE.discard(pid)
+                try:
+                    os.killpg(pid, signal.SIGKILL)
+                except OSError:
+                    pass
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs /proc")
+    def test_a10_a_tool_starts_with_no_caught_signal_held_off(self):
+        r = C.tool_run(["cat", "/proc/self/status"], timeout=20)
+        line = [l for l in r.stdout.decode().splitlines() if l.startswith("SigBlk:")][0]
+        mask = int(line.split(":")[1].strip(), 16)
+        self.assertEqual([s for s in C.CAUGHT if mask >> (s - 1) & 1], [])
+
+    def test_a10_the_signals_the_gate_catches(self):
+        names = caught_names()
+        for n in ("SIGTERM", "SIGINT", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGALRM", "SIGABRT", "SIGTRAP", "SIGSYS",
+                  "SIGVTALRM", "SIGPROF", "SIGIO", "SIGPWR", "SIGXCPU", "SIGSTKFLT", "SIGRTMIN", "SIGRTMAX"):
+            if hasattr(signal, n):
+                with self.subTest(caught=n):
+                    self.assertIn(n, names)
+        for n in ("SIGSEGV", "SIGBUS", "SIGILL", "SIGFPE", "SIGPIPE", "SIGXFSZ", "SIGKILL", "SIGSTOP", "SIGCHLD", "SIGCONT",
+                  "SIGURG", "SIGWINCH", "SIGTSTP", "SIGTTIN", "SIGTTOU"):
+            if hasattr(signal, n):
+                with self.subTest(left=n):
+                    self.assertNotIn(n, names)
+        if hasattr(signal, "SIGRTMIN"):
+            rt = list(range(int(signal.SIGRTMIN), int(signal.SIGRTMAX) + 1))
+            self.assertEqual([s for s in rt if s not in C.CAUGHT], [])
+
+    def test_a10_a_second_signal_is_not_taken(self):
+        ended = []
+        with mock.patch.object(C, "end_all_groups", lambda: ended.append(1)):
+            C._TAKEN[:] = [signal.SIGTERM]
+            try:
+                r = C._on_signal(signal.SIGINT, None)
+            except C.Signalled:
+                self.fail("a second signal was taken while the first was handled")
+            self.assertIsNone(r)
+            C._TAKEN[:] = [0]                       # the gate's work is done
+            try:
+                C._on_signal(signal.SIGTERM, None)
+            except C.Signalled:
+                self.fail("a signal after the verdict was taken")
+        self.assertEqual(ended, [])
+
+    @unittest.skipUnless(os.name == "posix", "the wait is POSIX's")
+    def test_a10_end_group_waits_until_the_group_is_gone_and_no_longer_than_10_s(self):
+        clock = [0.0]
+        calls = []
+
+        def advance(s):
+            clock[0] += s
+        for name, left, want_calls, want_clock in (("the group ends after three looks", 3, 4, (0.14, 0.16)),
+                                                   ("the group never ends", None, None, (10.0, 10.06))):
+            with self.subTest(case=name):
+                clock[0] = 0.0
+                del calls[:]
+
+                def look(pgid):
+                    calls.append(clock[0])
+                    return [4242] if left is None or len(calls) <= left else []
+                with mock.patch.object(C.os, "killpg", lambda *a: None), mock.patch.object(C, "_group_running", look), \
+                        mock.patch.object(C.time, "monotonic", lambda: clock[0]), mock.patch.object(C.time, "sleep", advance):
+                    C.end_group(4242)
+                if want_calls is not None:
+                    self.assertEqual(len(calls), want_calls)
+                self.assertGreaterEqual(clock[0], want_clock[0])
+                self.assertLessEqual(clock[0], want_clock[1])
+                self.assertNotIn(4242, C._LIVE)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "needs process groups and /proc")
+    def test_a10_group_running_reads_the_group_not_the_parent(self):
+        # sh leads the group; its subshell is sh's child; sleep is the subshell's child: all three are of the group, and
+        # only one of them has the leader as its parent
+        p = subprocess.Popen(["sh", "-c", "(sleep 301; true); true"], start_new_session=True)
+        try:
+            got = []
+            for _ in range(100):
+                got = C._group_running(p.pid)
+                if len(got) >= 3:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(len(got), 3, got)
+            self.assertIn(p.pid, got)
+            self.assertEqual({proc_groups()[q][1] for q in got}, {p.pid})
+        finally:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            p.wait(10)
+
+    # ---- B: every tool has its limit, and the four programs are found once ----
+    def test_b10_every_tool_has_a_limit_and_the_programs_are_found_once(self):
+        calls, looked = [], []
+
+        def fake(cmd, cwd=None, timeout=None):
+            calls.append((os.path.basename(cmd[0]), cmd[1], timeout, len(looked)))
+            o = {"-V": {"iverilog": b"Icarus Verilog version 14.0 (devel) (test)", "yosys": b"Yosys 0.71 (test)"}}
+            return subprocess.CompletedProcess(cmd, 0, o.get(cmd[1], {}).get(os.path.basename(cmd[0]), b""), None)
+
+        def which(n):
+            looked.append(n)
+            return "/fake/" + n
+        rc, out, err = Round9.gate_with(self, AUTH, ["--stub", "--rtl", os.path.join(GATE, "stubs", "pass"), "--only", "T"],
+                                        tool_run=fake, which=which)
+        self.assertEqual(sorted(looked), ["iverilog", "vvp", "yosys", "yosys-config"], out)
+        self.assertEqual([c[:2] for c in calls], [("iverilog", "-V"), ("yosys", "-V"), ("yosys-config", "--datdir")], out)
+        for name, flag, timeout, seen in calls:
+            with self.subTest(tool=name):
+                self.assertEqual(timeout, AUTH["gate_choices"]["time_limits_s"]["compile_s"])
+                self.assertEqual(seen, 4)               # every program was found before the first was started
+
+    # ---- C: reals made by a declaration; rule 12's table row by row; rule 10's letters and its exact edge ----
+    def test_c10_rule_12_refuses_a_real_made_by_a_declaration(self):
+        for src, word in (("module m; localparam real P = 3; endmodule\n", "real"),
+                          ("module m; parameter real P = 3; endmodule\n", "real"),
+                          ("module m(input c); real v; always @(posedge c) v = 3; endmodule\n", "real"),
+                          ("module m; realtime t; endmodule\n", "realtime"),
+                          ("module m; shortreal s; endmodule\n", "shortreal")):
+            with self.subTest(src=src):
+                self.assertEqual(Round9.scan_one(self, src)[0], "FAIL")
+                self.assertIn("a.v: a declaration by %s: no real is allowed" % word, SourceScan.text)
+        for src in ("module m; reg real_x; wire x_real; endmodule\n", "module m; // a real number is refused\nendmodule\n",
+                    "module m; /* realtime */ endmodule\n", "module m; wire realtimer; endmodule\n"):
+            with self.subTest(src=src):
+                self.assertEqual(Round9.scan_one(self, src)[0], "PASS", SourceScan.text[:300])
+
+    def test_c10_rule_12_every_row_of_the_readme_table(self):
+        # the README's table under rule 12, row by row: (row, text, the reals the scan must read in it)
+        taken = [("digits, a point and digits", "1.5", ["1.5"]), ("", "0.5", ["0.5"]), ("", "1.0", ["1.0"]),
+                 ("", "2147483648.0", ["2147483648.0"]),
+                 ("with an exponent", "3.7E-1", ["3.7E-1"]), ("", "1.5e+1", ["1.5e+1"]), ("", "1.0e2", ["1.0e2"]),
+                 ("digits and an exponent", "1e3", ["1e3"]), ("", "1E3", ["1E3"]), ("", "2e-3", ["2e-3"]), ("", "1e10", ["1e10"]),
+                 ("underscores", "1_0.5", ["1_0.5"]), ("", "1.0_5", ["1.0_5"]), ("", "1_0e3", ["1_0e3"]),
+                 ("in an expression", "a + 1.5", ["1.5"]), ("in a delay", "#1.5", ["1.5"]),
+                 ("a range", "[1.5:0]", ["1.5"]), ("a time literal", "#1.5ns", ["1.5"])]
+        not_taken = [("a based literal with e", "'h1e3"), ("", "12'h1E3"), ("digits in a name", "a1e3"),
+                     ("a timescale", "`timescale 1ns/1ps"), ("1.", "1."), (".5", ".5")]
+        for row, text, want in taken:
+            with self.subTest(taken=text):
+                self.assertEqual(C.real_literals(text), want)
+        for row, text in not_taken:
+            with self.subTest(not_taken=text):
+                self.assertEqual(C.real_literals(text), [])
+        with self.subTest(not_taken="a number in a comment"):
+            self.assertEqual(C.real_literals(C.strip_comments("// version 1.5\n")), [])
+        for where, src in (("an expression", "module m(input [7:0] a, output [7:0] y); assign y = a + 1.5; endmodule\n"),
+                           ("a range", "module m; wire [1.5:0] w; endmodule\n"),
+                           ("a time literal", "module m(input c, input d, output reg q); always @(posedge c) q <= #1.5ns d; endmodule\n"),
+                           ("underscores after the point", "module m; localparam P = 1.0_5; endmodule\n")):
+            with self.subTest(scan=where):
+                self.assertEqual(Round9.scan_one(self, src)[0], "FAIL")
+                self.assertIn("the real literal", SourceScan.text)
+
+    def test_c10_rule_10_upper_case_letters_and_the_exact_edge(self):
+        cases = [("'B" + "X" * 32, "FAIL"), ("'B" + "Z" * 31, "PASS"), ("'O" + "X" * 11, "FAIL"), ("'O" + "Z" * 10, "PASS"),
+                 ("'H" + "X" * 8, "FAIL"), ("'H" + "Z" * 7, "PASS"), ("'SH" + "X" * 8, "FAIL"), ("'D" + "X", "PASS"),
+                 ("'hXXXX_XXXX", "FAIL"), ("'hzzz_zzzz", "PASS"),
+                 # known digits, exactly at the edge: 2^31 - 1 needs 31 bits (taken), 2^31 needs 32 (refused)
+                 ("'o17777777777", "PASS"), ("'o20000000000", "FAIL"), ("'O17777777777", "PASS"), ("'O20000000000", "FAIL"),
+                 ("'h7FFF_FFFF", "PASS"), ("'h8000_0000", "FAIL"), ("'H7fff_ffff", "PASS"), ("'H8000_0000", "FAIL"),
+                 ("'b" + "1" * 31, "PASS"), ("'b1" + "0" * 31, "FAIL"), ("2147483647", "PASS"), ("2147483648", "FAIL")]
+        for lit, want in cases:
+            with self.subTest(lit=lit):
+                self.assertEqual(Round9.scan_one(self, "module m; localparam [63:0] P = %s; endmodule\n" % lit)[0], want, SourceScan.text[:300])
+
+    def test_c10_no_stub_declares_a_real(self):
+        found = []
+        for d, _, files in os.walk(os.path.join(GATE, "stubs")):
+            for f in files:
+                if f.endswith(".v"):
+                    with io.open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
+                        if C.real_declarations(C.strip_comments(fh.read())):
+                            found.append(f)
+        self.assertEqual(found, [])
+
+    # ---- D: the settings at both ends ----
+    def settings_case(self, change):
+        a = json.loads(json.dumps(AUTH))
+        change(a["gate_choices"])
+        return a
+
+    def test_d10_each_setting_at_its_ends(self):
+        g0 = AUTH["gate_choices"]
+        most_s, most_bits = g0["time_limits_s"]["most_s"], g0["rule_10"]["most_bits"]
+
+        def lim(k, v):
+            return lambda g: g["time_limits_s"].__setitem__(k, v)
+
+        def all_lims(v, most=None):
+            def f(g):
+                for k in ("simulation_s", "compile_s", "yosys_s"):
+                    g["time_limits_s"][k] = v
+                if most is not None:
+                    g["time_limits_s"]["most_s"] = most
+            return f
+
+        def r10(k, v, other=None):
+            def f(g):
+                g["rule_10"][k] = v
+                if other:
+                    g["rule_10"].update(other)
+            return f
+
+        def rng(n, k, v):
+            return lambda g: g["pass_line_ranges"][n].__setitem__(k, v)
+        taken, refused = [], []
+        for k in ("simulation_s", "compile_s", "yosys_s"):
+            taken += [(k + " at 1", lim(k, 1)), (k + " at most_s", lim(k, most_s))]
+            refused += [(k + " at 0", lim(k, 0), "time_limits_s.%s is 0: it must be 1 or more" % k),
+                        (k + " above most_s", lim(k, most_s + 1), "time_limits_s.%s is %d: it must be %d or less" % (k, most_s + 1, most_s))]
+        taken += [("most_s at 1", all_lims(1, 1)), ("most_s at Python's greatest wait", all_lims(900, C.WAIT_MOST_S))]
+        refused += [("most_s at 0", all_lims(1, 0), "time_limits_s.most_s is 0: it must be 1 or more"),
+                    ("most_s above Python's greatest wait", all_lims(900, C.WAIT_MOST_S + 1),
+                     "time_limits_s.most_s is %d: it must be %d or less" % (C.WAIT_MOST_S + 1, C.WAIT_MOST_S)),
+                    ("most_s 10^20", all_lims(900, 10 ** 20), "time_limits_s.most_s is %d: it must be" % 10 ** 20)]
+        taken += [("max_bits at 1", r10("max_bits", 1)), ("max_bits at most_bits", r10("max_bits", most_bits)),
+                  ("most_bits at 1", r10("most_bits", 1, {"max_bits": 1})), ("most_bits at its greatest", r10("most_bits", C.WHOLE_MOST))]
+        refused += [("max_bits at 0", r10("max_bits", 0), "rule_10.max_bits is 0: it must be 1 or more"),
+                    ("max_bits above most_bits", r10("max_bits", most_bits + 1), "rule_10.max_bits is %d: it must be %d or less" % (most_bits + 1, most_bits)),
+                    ("max_bits 10^6", r10("max_bits", 10 ** 6), "rule_10.max_bits is 1000000: it must be %d or less" % most_bits),
+                    ("most_bits at 0", r10("most_bits", 0), "rule_10.most_bits is 0: it must be 1 or more"),
+                    ("most_bits above its greatest", r10("most_bits", C.WHOLE_MOST + 1), "rule_10.most_bits is %d: it must be %d or less" % (C.WHOLE_MOST + 1, C.WHOLE_MOST))]
+        for n in C.PASS_LINES:
+            taken += [(n + " min at its least", rng(n, "min", C.WHOLE_LEAST)), (n + " max at its greatest", rng(n, "max", C.WHOLE_MOST)),
+                      (n + " min equal to max", rng(n, "min", g0["pass_line_ranges"][n]["max"]))]
+            refused += [(n + " min below its least", rng(n, "min", C.WHOLE_LEAST - 1), "pass_line_ranges.%s.min is %d: it must be %d or more" % (n, C.WHOLE_LEAST - 1, C.WHOLE_LEAST)),
+                        (n + " max below its least", rng(n, "max", C.WHOLE_LEAST - 1), "pass_line_ranges.%s.max is %d: it must be %d or more" % (n, C.WHOLE_LEAST - 1, C.WHOLE_LEAST)),
+                        (n + " max above its greatest", rng(n, "max", C.WHOLE_MOST + 1), "pass_line_ranges.%s.max is %d: it must be %d or less" % (n, C.WHOLE_MOST + 1, C.WHOLE_MOST)),
+                        (n + " min above its greatest", rng(n, "min", C.WHOLE_MOST + 1), "pass_line_ranges.%s.min is %d: it must be %d or less" % (n, C.WHOLE_MOST + 1, C.WHOLE_MOST)),
+                        (n + " min one above max", rng(n, "min", g0["pass_line_ranges"][n]["max"] + 1), "pass_line_ranges.%s has min %d above max" % (n, g0["pass_line_ranges"][n]["max"] + 1))]
+        for name, change in taken:
+            with self.subTest(taken=name):
+                try:
+                    C.load_settings(self.settings_case(change))
+                except C.BadChoice as e:
+                    self.fail("refused: %s" % e)
+        for name, change, want in refused:
+            with self.subTest(refused=name):
+                with self.assertRaises(C.BadChoice) as cm:
+                    C.load_settings(self.settings_case(change))
+                self.assertIn(want, str(cm.exception))
+
+    def test_d10_keys_blocks_and_reasons_refused_by_name(self):
+        refused = []
+        for block in ("time_limits_s", "rule_10", "pass_line_ranges"):
+            refused += [(block + " an unknown key", lambda g, b=block: g[b].__setitem__("simulation", 900),
+                         "gate_choices.%s has a key the gate does not know: simulation" % block),
+                        (block + " a list", lambda g, b=block: g.__setitem__(b, [1, 2]), "gate_choices has no object %s" % block),
+                        (block + " a string", lambda g, b=block: g.__setitem__(b, "x"), "gate_choices has no object %s" % block)]
+        for block in ("time_limits_s", "rule_10"):
+            refused += [(block + " why absent", lambda g, b=block: g[b].pop("why"), "gate_choices.%s gives no why" % block),
+                        (block + " why blank", lambda g, b=block: g[b].__setitem__("why", "  "), "gate_choices.%s gives no why" % block),
+                        (block + " why a number", lambda g, b=block: g[b].__setitem__("why", 5), "gate_choices.%s gives no why" % block)]
+        refused += [("time_limits_s most_s absent", lambda g: g["time_limits_s"].pop("most_s"), "time_limits_s has no most_s"),
+                    ("rule_10 most_bits absent", lambda g: g["rule_10"].pop("most_bits"), "rule_10 has no most_bits")]
+        for n in C.PASS_LINES:
+            refused += [(n + " a list", lambda g, n=n: g["pass_line_ranges"].__setitem__(n, [1, 20]), "pass_line_ranges has no object %s" % n),
+                        (n + " a string", lambda g, n=n: g["pass_line_ranges"].__setitem__(n, "1 to 20"), "pass_line_ranges has no object %s" % n),
+                        (n + " an unknown key", lambda g, n=n: g["pass_line_ranges"][n].__setitem__("mx", 3), "pass_line_ranges.%s has a key the gate does not know: mx" % n)]
+        for name, change, want in refused:
+            with self.subTest(refused=name):
+                with self.assertRaises(C.BadChoice) as cm:
+                    C.load_settings(self.settings_case(change))
+                self.assertIn(want, str(cm.exception))
+
+    def test_d10_authority_json_is_read_once(self):
+        # with gate_choices absent or not an object, or authority.json not an object, the setting named is gate_choices,
+        # and the file is not read a second time
+        def no_open(*a, **k):
+            raise AssertionError("authority.json was read a second time")
+        for name, auth in (("gate_choices absent", {}), ("gate_choices a list", {"gate_choices": [1]}), ("not an object", [1, 2])):
+            with self.subTest(case=name):
+                with mock.patch.object(C.io, "open", no_open):
+                    with self.assertRaises(C.BadChoice) as cm:
+                        C.load_settings(auth)
+                self.assertEqual(str(cm.exception), "authority.json has no object gate_choices")
+
+    @unittest.skipUnless(os.name == "posix", "the wait's ceiling is measured on POSIX")
+    def test_d10_the_greatest_limit_python_can_wait(self):
+        # WAIT_MOST_S is Python's own ceiling: a wait of it is taken, one second more raises OverflowError
+        r = C.tool_run(["true"], timeout=C.WAIT_MOST_S)
+        self.assertEqual(r.returncode, 0)
+        with self.assertRaises(OverflowError):
+            C.tool_run(["sleep", "0.5"], timeout=C.WAIT_MOST_S + 1)
+
+    def test_d10_targets_or_pass_lines_not_an_object(self):
+        for name, t, want in (("the file a list", [1, 2], "spec/targets.json is not an object"),
+                              ("the file a string", "x", "spec/targets.json is not an object"),
+                              ("pass_lines a list", {"pass_lines": [1]}, "spec/targets.json pass_lines is not an object"),
+                              ("pass_lines a number", {"pass_lines": 5}, "spec/targets.json pass_lines is not an object"),
+                              ("pass_lines null", {"pass_lines": None}, "spec/targets.json pass_lines is not an object")):
+            with self.subTest(case=name):
+                kept = list(C.LINES)
+                out = io.StringIO()
+                try:
+                    with contextlib.redirect_stdout(out):
+                        try:
+                            ok = C.check_pass_lines(t, AUTH["gate_choices"]["pass_line_ranges"])
+                        except Exception as e:      # a crash is the fault this test holds: it fails, not errors
+                            self.fail("check_pass_lines crashed: %r" % e)
+                finally:
+                    C.LINES[:] = kept
+                self.assertFalse(ok)
+                self.assertEqual(out.getvalue(), "FAIL   P0        %s, so the gate cannot judge: it stops\n" % want)
+
+    def test_d10_a_monitor_line_of_another_form_is_refused(self):
+        good = "Q 0 7f 00000000 0\nQ 1 7f 00000000 1\nQ 2 7f 00000000 1\nQ 3 7f 00000000 1\n"
+        self.assertEqual(G.judge_synced_stays(good, 3), [])
+        for name, bad in (("a field more", "Q 2 7f 00000000 1 9"), ("a field less", "Q 2 7f 1"), ("a field more, later", "Q 7 7f 00000000 1 1")):
+            with self.subTest(case=name):
+                text = good + bad + "\n"
+                self.assertEqual(G.judge_synced_stays(text, 3), ["the monitor printed a line that is not 'Q <cycle> <word> <count> <synced>': %s" % G.cut_text(bad, 40)])
+
+    # ---- G: what the gate can be made to run as code ----
+    def test_g10_the_gate_loads_its_own_modules_by_path(self):
+        for f in ("check.py", "make_vectors.py"):
+            with self.subTest(file=f):
+                with io.open(os.path.join(GATE, f), encoding="utf-8") as fh:
+                    src = fh.read()
+                self.assertEqual(re.findall(r"sys\.path\.(?:insert|append|extend)|sys\.path\s*[+]?=", src), [])
+                self.assertEqual(re.findall(r"^\s*(?:import|from)\s+(?:gatelib|table8b10b)\b", src, re.M), [])
+        self.assertEqual(os.path.realpath(C.G.__file__), os.path.realpath(os.path.join(GATE, "gatelib.py")))
+        self.assertEqual(os.path.realpath(C.T.__file__), os.path.realpath(os.path.join(GATE, "table8b10b.py")))
+
+    @unittest.skipUnless(IVERILOG and shutil.which("yosys") and sys.platform.startswith("linux"), "needs the image's tools")
+    def test_g10_a_module_planted_by_a_parcel_is_not_loaded(self):
+        tree = tempfile.mkdtemp(dir=_TMP)
+        cwd = tempfile.mkdtemp(dir=_TMP)
+        marks = tempfile.mkdtemp(dir=_TMP)
+        for d in ("rtl/gate", "spec", "third_party"):
+            shutil.copytree(os.path.join(ROOT, d), os.path.join(tree, d), ignore=shutil.ignore_patterns("__pycache__", "tests"))
+        places = (("rtl/gate", os.path.join(tree, "rtl", "gate")), ("the tree's top", tree), ("the working directory", cwd))
+        for place, d in places:
+            for n in PLANT_NAMES + ("sitecustomize", "usercustomize"):
+                with io.open(os.path.join(d, n + ".py"), "w", encoding="utf-8") as f:
+                    f.write("open(%r, 'w').close()\n" % os.path.join(marks, place.replace(" ", "_").replace("/", "_") + "." + n))
+        script = os.path.join(tree, "rtl", "gate", "check.py")
+        args = ["--stub", "--rtl", os.path.join(tree, "rtl", "gate", "stubs", "pass"), "--only", "T"]
+        for how, flags in (("python3 -I -B", ["-I", "-B"]), ("as gates/run starts it", ["-I", "-B", "-X", "pycache_prefix=" + os.path.join(_TMP, "pyc")]),
+                           ("python3 -B, without -I", ["-B"])):
+            with self.subTest(started=how):
+                r = subprocess.run([sys.executable] + flags + [script] + args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+                out = r.stdout.decode("utf-8", "replace")
+                loaded = sorted(os.listdir(marks))
+                if "-I" in flags:
+                    self.assertEqual(loaded, [], out[-800:])
+                    self.assertEqual(out.splitlines()[-1], "GATE D: part run (T), no pass given", out[-800:])
+                else:
+                    # without -I Python itself puts rtl/gate/ first: the gate looks before it imports and stops; what
+                    # Python loads at its own start (sitecustomize, before any line of the gate) is the README's limit
+                    self.assertEqual([m for m in loaded if not m.endswith(("sitecustomize", "usercustomize"))], [], out[-800:])
+                    self.assertEqual(r.returncode, 2, out[-800:])
+                    self.assertTrue(out.startswith("FAIL   G3        the import path holds "), out[-800:])
+                    self.assertNotIn("GATE D:", out)
+                for m in loaded:
+                    os.remove(os.path.join(marks, m))
+        # the image's path holds a relative entry (a package's import hook): a directory of that name where the gate is
+        # started would be read as a place of modules, so the gate stops (Python itself reads sitecustomize from there
+        # at its start, before the gate's first line: the README's limit, not planted here)
+        probe = subprocess.run([sys.executable, "-I", "-c", "import sys, json; print(json.dumps(sys.path))"], stdout=subprocess.PIPE)
+        for h in [p for p in json.loads(probe.stdout.decode()) if p and not os.path.isabs(p)]:
+            with self.subTest(started="python3 -I -B, a directory named %s where it starts" % h):
+                hd = os.path.join(cwd, h)
+                os.makedirs(hd)
+                for n in PLANT_NAMES:
+                    with io.open(os.path.join(hd, n + ".py"), "w", encoding="utf-8") as f:
+                        f.write("open(%r, 'w').close()\n" % os.path.join(marks, "hook." + n))
+                r = subprocess.run([sys.executable, "-I", "-B", script] + args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+                out = r.stdout.decode("utf-8", "replace")
+                self.assertEqual(sorted(os.listdir(marks)), [], out[-800:])
+                self.assertEqual(r.returncode, 2, out[-800:])
+                self.assertTrue(out.startswith("FAIL   G3        the import path holds %s" % ascii(h)), out[-800:])
+                shutil.rmtree(hd)
 
 
 if __name__ == "__main__":
