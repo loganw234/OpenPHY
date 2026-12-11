@@ -45,9 +45,25 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, HERE)
-sys.path.insert(1, ROOT)
-import strict  # noqa: E402
+
+
+def _gate():
+    """check.py, loaded from its file by its path (GX8, A: the tie touches no sys.path; check.py loads its own
+    modules, strict among them, from the files it names)."""
+    import types
+    path = os.path.join(HERE, "check.py")
+    m = types.ModuleType("check")
+    m.__file__ = path
+    sys.modules["check"] = m
+    with io.open(path, "rb") as f:
+        exec(compile(f.read(), path, "exec"), m.__dict__)
+    if m.LOAD_FAILS:
+        raise SystemExit("tie: " + "; ".join(m.LOAD_FAILS))
+    return m
+
+
+check = _gate()
+strict = check.strict
 
 SUPPLIES = ("VPWR", "VGND")
 START = "vgaringosc.tapped_ring.c00_inv_array\\[0\\]_pdkinv_notouch_.I"
@@ -259,7 +275,9 @@ def main(argv):
     print("tie: reduced in %.0f s: %s" % (time.time() - t0, json.dumps(stats)))
     if a.what == "reduce":
         return 0
-    from sim import spice
+    check.load_file("sim", "sim/__init__.py")
+    check.load_file("sim.kits", "sim/kits.py")
+    spice = check.load_file("sim.spice", "sim/spice.py")
     c = auth["corner"]["ring"]
     node = re.sub(r"\.[tn][0-9]+$", "", START)
     body = deck(cone, stats["ports"], auth["ring"]["tie"]["clksel"], a.ns, START)
@@ -275,7 +293,6 @@ def main(argv):
     print("tie: %g ns simulated in %.0f s of wall (%.2f simulated ns per wall minute); period %.4f ns over rises 2 to 5"
           % (a.ns, wall, a.ns / (wall / 60.0), per * 1e9))
     if a.ring:
-        import check
         taps = check.measured_fit(auth)[0]
         pred, pred_sha = check.read_prediction(os.path.abspath(a.ring), taps)
         N = auth["ring"]["tie"]["stages"]

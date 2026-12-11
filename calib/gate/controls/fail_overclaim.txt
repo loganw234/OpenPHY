@@ -1,9 +1,10 @@
 gate X  flow: calib/gate/stubs/pass_flow.py  passed: calib/gate/stubs/fail_overclaim_passed.json  ring: calib/gate/stubs/pass_ring.py
         python 3.12.3
+        the gate's own process is closed to the parcel's processes (/proc/<gate>; what is above the gate is the caller's to close)
+        the gate's own process is the reaper of what its flows leave: a process that leaves the session is still found below it
         magic: 8.3.706
         FasterCap: FasterCap version 6.4.0
         ngspice: ngspice-47 : Circuit level simulation program
-        the gate's output is closed to the parcel's processes
 PASS    inputs   every kit file the authority cites (7) has its manifest hash in the image; the ring's netlist and table are as fetched
 PASS    inputs   the 19 figures authority.json says it read are what the files say
 report  inputs   SG13G2 plate, 8.8542 x 4.10 / (0.960 - 0.420) = 67.2262 aF/um^2 (authority.json: 67.2262)
@@ -87,5 +88,5 @@ report  ring     161 stages: predicted  42.814 ns, measured  42.160 ns, predicte
 report  ring     predicted fit: T = 0.2399 ns x N + 4.190 ns; 120.0 ps per inverter against the measured 120.0 (ratio 1.000)
 report  ring     tie not run: the prediction is the parcel's word (no kept tie in calib/gate/controls/tie.json for netlist 375a0075825b... and prediction 58475fc3ac0e...)
 PASS    guard    the files the gate rests on (every file under calib/gate, spec, sim, env, gates; the ring's netlist and table, and third_party/MANIFEST.json; the run's layouts) are as they were before the parcel's processes ran
-        29 passed, 1 failed, 53 reported; in 93 s
+        29 passed, 1 failed, 53 reported; in 86 s
 GATE X: NOT PASSED
