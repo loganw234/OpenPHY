@@ -1354,7 +1354,10 @@ as is"; and what name the copyright notice carries:
   lead's word; no report of theirs is in this repository. The other files of `research/` (the surveyors' and
   verifiers' reports in `research/survey-1/` and `research/survey-2/`, and the reviewers' reports in
   `research/plan-review/`) are not in the public tree; the owner keeps them.
-- The public repository starts from one commit that holds the tree, made by the lead. The source location is
+- The public repository starts from one commit that holds the tree, made by the lead. *[The lead's note,
+  2026-12-10: withdrawn; the owner has since said that the history is kept, rewritten where a commit holds what
+  stays out, and the public repository carries the main branch's history commit for commit. (Section 12:
+  A11.)]* The source location is
   https://github.com/loganw234/OpenPHY; the lead creates that repository, and if its name must change the lead
   changes the notice.
 
@@ -1391,6 +1394,53 @@ reports are, the marks [S n], [T n], [V n] and [R], and section 11's pointer to 
 to files the owner keeps; each such sentence carries a lead's note that says so, and the citations by name stay,
 since they are true. The reports that this section names (for example the WL2-report and the RP-report) and the
 lead's ledger are not in this repository either.
+
+**A11. The public repository's history.** *Adds nothing to a row. Withdraws A10's decision that the public
+repository starts from one commit; the rest of A10 stands.* This amendment was written on 2026-12-10 by a writer
+(PP3) to the lead's brief, and no verifier has read it.
+
+*The owner's words.* On 2026-12-10 the owner wrote two messages on the public repository's history. Each is
+quoted whole, as he wrote it, and each is recorded in the lead's ledger at the entry named. That the words below
+are his messages word for word rests on the lead's brief to this amendment's writer; nobody has compared them
+with the session's transcript by a script, and no verifier has.
+
+The first (the lead's ledger, entry of 18:29:40). It followed a status report of the lead's whose last step
+named main moving, then "the cleaned single commit and the push"; the lead had asked no question:
+
+> We can keep the full commit history instead of a single cleaned commit, if thats what you meant by that
+
+The second (the lead's ledger, entry of 18:31:47), in answer to the lead's question, in the lead's words:
+"Which do you want: the history rewritten to leave those out, the history as is, or the one commit?" "Those"
+were what the lead had just listed: the files under `research/` that the public tree leaves out, paths into
+the owner's user folder, and his computer's name.
+
+> Rewrite sensitive areas if needed, keep history
+
+*The lead's decisions on them, each the lead's and the owner's to overrule.*
+- The public repository carries the main branch's history, commit for commit, with each commit's author,
+  dates and message. A10's sentence that it starts from one commit is withdrawn; a lead's note there says so.
+- A commit is rewritten only where it holds what stays out. What stays out of every commit: the files under
+  `research/` other than `research/FINDINGS.md`, `research/plan_numbers.py` and `research/plan_numbers.txt`;
+  the name of the owner's computer, replaced by "<machine>"; paths into his user folder, replaced by "<home>".
+  Files fetched from others (under `third_party/`) are left byte for byte as fetched.
+- Every commit's hash differs from the one it had in the private history. Each rewritten commit's message ends
+  with a line "Original-commit: <the 40 hexadecimal digits it had>", so a hash this plan, the README or a
+  commit message cites is found with "git log --grep=<hash>".
+- The rewrite is made by a tool and checked by a second tool that shares no code with it; both, and the rules
+  they read, are kept by the lead outside this repository for now and go past a verifier before they are used.
+  Whether they join the repository is not decided.
+- The rest of A10 stands: the main branch only; the licence, the notice, the three files of `research/`; the
+  source location.
+
+*What this amendment does not show.* No rewritten history exists in this tree, and nothing in it checks one: that
+every commit leaves out what the decisions above name, that each rewritten commit carries its
+"Original-commit:" line, and that a commit of the rewritten history passes its own tests are not shown here,
+and the tools that would show them are not in this repository. A search of this tree (every file outside
+`third_party/`, read by a script as bytes, on 2026-12-10) found no other sentence of this plan that says the
+public repository has one commit or a squashed or cleaned history, and no commit hash cited in this plan or the
+README. A10's first decision keeps "the build machine's name"; the name these decisions take out is that of the
+owner's computer. The test of this section holds the two messages above as it holds A10's three (its checks 11
+and 12) and holds the lead's note at A10's sentence (its check 13); it holds nothing else of this amendment.
 
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the

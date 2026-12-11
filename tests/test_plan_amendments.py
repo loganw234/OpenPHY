@@ -49,6 +49,16 @@ What this holds, and nothing else:
 10. Neither docs/licence/NOTICE, nor README.md, nor A10 names a licence with "or later", "or any later", "-or-later"
    or a "+" after "v2" or "2.0", except inside the lead's words in A10 that it is "v2", not "v2 or later", which A10
    must say exactly once.
+11. The owner's two messages of 2026-12-10 that A11 quotes (MESSAGES_A11, taken character for character from the
+   lead's brief to A11's writer) are held as check 8 holds A10's three: A11 quotes each, and every occurrence in
+   the plan of a message's opening words goes on exactly as his words do and ends where they end.
+12. Every quotation block (lines that begin ">") in A11 is one of those two messages, whole and alone, and each
+   message is such a block; and no text in A11 within quotation marks (straight or curly) shares four words
+   running with one of them (case aside) unless it is that message whole.
+13. A10 still holds, word for word once every run of white space is made one space, its sentence "The public
+   repository starts from one commit that holds the tree, made by the lead.", and that sentence is followed at
+   once by a lead's note of the form "*[The lead's note, YYYY-MM-DD: ... (Section 12: An.)]*" with a real date,
+   whose pointer names A11; A11 is a heading in section 12.
 
 What it cannot see: it holds names, exact quotations and the approved lines, not whether any sentence is
 true. A key named in the wrong place, a figure copied wrongly, a figure changed in spec/targets.json while its
@@ -76,6 +86,16 @@ the notice's four paragraphs, not the section's last paragraph (where the licenc
 changes file are), which is in other words; it does not hold the notice against the licence or the guide, nor
 any other part of the notice. Check 10 reads only those three texts, and only the forms named; "any later
 version" without "or", or a later version named by its number, is not seen.
+Checks 11 to 13 (PP3, 2026-12-10) hold only what they name. Check 11 holds A11's messages to the words in
+MESSAGES_A11; that those are his words rests on the lead's brief, and nothing here compares them with the
+session's transcript, nor the times of the lead's ledger entries that A11 gives. Check 12 sees the owner's words
+only in a quotation block or within quotation marks, and only where four of his words run together: three of
+his words quoted, his words in a paraphrase, or a quotation set off in another way (italics, an indented block
+without ">") is not seen. It does not hold the lead's words in A11 (the status report's step, the lead's
+question, the decisions) to anything. Check 13 holds that A10's sentence is followed by a note pointing to A11,
+not what the note says, and holds the sentence only as written: a sentence reworded or taken out fails its first
+assertion. None of checks 11 to 13 holds that a rewritten history exists, that any commit of it leaves out what A11
+names, that a commit carries its "Original-commit:" line, or that what the README says of the history is true.
 """
 import datetime
 import hashlib
@@ -109,6 +129,18 @@ MESSAGE_OPENINGS = (
     ((0, "Address public is"), (0, "Keep the research folder"), (0, "CERN-OHL-W-2.0, if needed")),
     ((0, "Leave as is,"),),
 )
+# The owner's two messages of 2026-12-10 that A11 quotes, character for character from the lead's brief to A11's
+# writer (.ledger/round-1/brief-PP3.md, "The owner's words"), in the same form as MESSAGES.
+MESSAGES_A11 = (
+    ("We can keep the full commit history instead of a single cleaned commit, if thats what you meant by that",),
+    ("Rewrite sensitive areas if needed, keep history",),
+)
+MESSAGE_OPENINGS_A11 = (
+    ((0, "We can keep the"),),
+    ((0, "Rewrite sensitive areas"),),
+)
+# A10's decision that A11 withdraws, and the lead's note that must follow it.
+ONE_COMMIT = "The public repository starts from one commit that holds the tree, made by the lead."
 # Between two lines of one message: his line break, alone, or with the lead's empty quotation line (">") and the
 # quotation mark of the next line.
 LINE_BREAK = r"\n[ ]*(?:>[ ]*\n[ ]*)?(?:> )?"
@@ -372,12 +404,16 @@ def section_12(plan):
     return rest if end < 0 else rest[:end]
 
 
-def amendment_10(sec12):
-    """A10: from the line that begins "**A10. " to the next line that begins "**An. " or "**The budget's other
+def amendment(sec12, n):
+    """An: from the line that begins "**An. " to the next line that begins "**Am. " or "**The budget's other
     limits.", or to the end of section 12."""
-    start = sec12.index("\n**A10. ")
+    start = sec12.index("\n**A%d. " % n)
     m = re.compile(r"\n\*\*(?:A\d+\. |The budget's other limits\.)").search(sec12, start + 1)
     return sec12[start:m.start() if m else len(sec12)]
+
+
+def amendment_10(sec12):
+    return amendment(sec12, 10)
 
 
 def paragraphs(text):
@@ -579,11 +615,12 @@ class PlanAmendments(unittest.TestCase):
                       if (head, length, full) not in found)
         self.assertEqual(missing, 0, "approved lines no longer in the plan word for word (notes taken out)")
 
-    def test_8_the_owner_s_messages_in_a10_are_quoted_exactly_and_whole(self):
-        a10 = amendment_10(self.sec12)
-        self.assertEqual(len(MESSAGES), len(MESSAGE_OPENINGS), "a message without its openings, or openings without a message")
+    def held_whole(self, messages, message_openings, n):
+        """What check 1's rule finds wrong with the messages that amendment n quotes (a list, empty if nothing)."""
+        a10 = amendment(self.sec12, n)
+        self.assertEqual(len(messages), len(message_openings), "a message without its openings, or openings without a message")
         bad = []
-        for lines, openings in zip(MESSAGES, MESSAGE_OPENINGS):
+        for lines, openings in zip(messages, message_openings):
             self.assertEqual(len(lines), len(openings), "a line of %r without its opening" % (lines[0],))
             for i, (offset, opening) in enumerate(openings):
                 self.assertTrue(lines[i][offset:].startswith(opening), "the opening %r is not in its line" % opening)
@@ -591,7 +628,7 @@ class PlanAmendments(unittest.TestCase):
                 whole = re.compile(rest + r"(?=$|\n|[\"”)\]])")
                 places = [m.start() - offset for m in re.finditer(words_pattern(opening), self.plan)]
                 if i == 0 and not re.search(words_pattern(opening), a10):
-                    bad.append("A10 does not quote the owner's message that begins %r" % lines[0][:40])
+                    bad.append("A%d does not quote the owner's message that begins %r" % (n, lines[0][:40]))
                 for at in places:
                     line = self.plan.count("\n", 0, at) + 1
                     m = whole.match(self.plan, at) if at >= 0 else None
@@ -604,7 +641,48 @@ class PlanAmendments(unittest.TestCase):
                         if re.match(r"\s*>", after):
                             bad.append("PLAN.md:%d: the quotation of %r goes on in the next line: %r"
                                        % (self.plan.count("\n", 0, m.end()) + 2, lines[-1][:40], after))
+        return bad
+
+    def test_8_the_owner_s_messages_in_a10_are_quoted_exactly_and_whole(self):
+        self.assertEqual(self.held_whole(MESSAGES, MESSAGE_OPENINGS, 10), [])
+
+    def test_11_the_owner_s_messages_in_a11_are_quoted_exactly_and_whole(self):
+        self.assertEqual(self.held_whole(MESSAGES_A11, MESSAGE_OPENINGS_A11, 11), [])
+
+    def test_12_a11_quotes_the_owner_in_no_other_words(self):
+        a11 = amendment(self.sec12, 11)
+        wanted = ["\n".join(lines) for lines in MESSAGES_A11]
+        blocks = []
+        for block in re.findall(r"(?:^[ ]*>.*(?:\n|$))+", a11, re.M):
+            text = [re.sub(r"^[ ]*>[ ]?", "", l) for l in block.rstrip("\n").split("\n")]
+            blocks.append("\n".join(l for l in text if l.strip()))
+        self.assertTrue(blocks, "A11 has no quotation block; the test reads nothing")
+        bad = ["A11 has a quotation block that is not one of the owner's two messages whole: %r" % b
+               for b in blocks if b not in wanted]
+        bad += ["A11 does not quote, as a block of its own, the owner's message %r" % w[:40]
+                for w in wanted if w not in blocks]
+        # A quotation in quotation marks that shares four words running with one of his messages must be the message.
+        runs = set()
+        for w in wanted:
+            words = w.split()
+            runs.update(" ".join(words[k:k + 4]).lower() for k in range(len(words) - 3))
+        flat = re.sub(r"\s+", " ", a11)
+        for q in re.findall(r"[\"“]([^\"“”]+)[\"”]", flat):
+            words = q.split()
+            if q not in wanted and any(" ".join(words[k:k + 4]).lower() in runs for k in range(len(words) - 3)):
+                bad.append("A11 quotes part of the owner's words in quotation marks: %r" % q)
         self.assertEqual(bad, [])
+
+    def test_13_a10_s_one_commit_is_withdrawn_by_a_lead_s_note_that_points_to_a11(self):
+        a10 = re.sub(r"\s+", " ", amendment(self.sec12, 10))
+        self.assertIn(ONE_COMMIT, a10, "A10's sentence on one commit is not in A10 as written")
+        self.assertIn("\n**A11. ", self.sec12, "A11 is not a heading in section 12")
+        after = a10[a10.index(ONE_COMMIT) + len(ONE_COMMIT):]
+        note = re.match(r" \*\[The lead's note, (\d{4}-\d{2}-\d{2}): ((?:(?!\]\*).)+?)\(Section 12: (A\d+(?:, A\d+)*)\.\)\]\*",
+                        after)
+        self.assertTrue(note, "A10's sentence on one commit is not followed by a lead's note: %r" % after[:80])
+        datetime.date.fromisoformat(note.group(1))
+        self.assertIn("A11", re.findall(r"A\d+", note.group(3)), "the lead's note at A10's sentence does not point to A11")
 
     def test_9_the_notice_s_lines_in_the_readme_are_the_notice_s_own(self):
         notice = read("docs", "licence", "NOTICE")

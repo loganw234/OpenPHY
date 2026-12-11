@@ -215,6 +215,13 @@ inside the pinned tool image, through `env/run`.
 - **The process kits and the tool image.** They are named and pinned in `env/`; whoever runs the gates that
   simulate must have the image.
 
+This repository carries the project's working history, commit for commit, with its original authors, dates and
+messages. The private research reports and a few machine-local strings (the name of the owner's computer and
+paths into his user folder) have been taken out of every commit. Each commit's last message line,
+`Original-commit: <hash>`, gives the hash it had in the private history, so a hash cited in the text is found
+with `git log --grep=<hash>`. A commit of this history may not pass its own tests where a test read one of the
+changed files.
+
 ## Licence
 
 Copyright Logan W. 2026.
