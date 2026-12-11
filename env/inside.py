@@ -23,7 +23,7 @@ VERSION_COMMANDS = {
     "verilator": ["verilator", "--version"],
     "yosys": ["yosys", "-V"],
     "FasterCap": ["FasterCap", "-v"],
-    "python3": ["python3", "-c", "import sys, numpy; print('Python', sys.version.split()[0], 'numpy', numpy.__version__)"],
+    "python3": ["python3", "-I", "-B", "-X", "pycache_prefix=/tmp/openphy-pycache-" + os.urandom(8).hex(), "-c", "import sys, numpy; print('Python', sys.version.split()[0], 'numpy', numpy.__version__)"],
 }
 KEEP = ("ngspice-", "creation date", "netgen 1", "klayout", "icarus verilog version", "verilator", "yosys", "fastercap version", "python")
 
