@@ -275,8 +275,15 @@
     "about": "The gate's own choices of stimulus, and of how many words alignment and the checker's sync may take (the plan gives no figure; 4 and 8 are the lead's decision, the owner's to overrule). They are the lead's. The ones that read as pass lines are now in spec/targets.json pass_lines.D, which is their one source.",
     "standing": "assumed",
     "seed": 20261209,
+    "rule_10": {
+      "max_bits": 31,
+      "standing": "assumed",
+      "decided": "the gate-writer, round 8 (brief-GD8 H1), moved here in round 9 (brief-GD9 B.2); the lead's and the owner's to overrule",
+      "why": "N1's rule 10 refuses an unsized literal (based with no size, or a plain decimal) whose value needs more than 31 bits, that is one of 2^31 or more. Measured in the image on 36 literals in thirteen contexts (tests/literal_forms.py, controls/literal_forms.txt): every unsized form of 2^31-1 reads the same in Icarus and in the netlist Yosys writes; from 2^31 up most forms differ in some context, and which do changes with the base, the sign and Icarus's flags, so there is no cleaner edge than the value."
+    },
     "pass_line_ranges": {
       "standing": "assumed",
+      "decided": "the gate-writer, round 8 (brief-GD8 H6), each range for the reason beside it; the lead's and the owner's to overrule",
       "about": "brief-GD8 H6: spec/targets.json pass_lines.D is read whole before anything runs; each line must be a whole number in its range, for the reason given, or the gate stops at P0.",
       "codes": {"min": 1, "max": 1024, "why": "a code word is ten bits, so there are at most 1024"},
       "disparities": {"min": 1, "max": 2, "why": "8b/10b has two running disparities, RD- and RD+"},
