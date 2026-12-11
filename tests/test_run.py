@@ -20,9 +20,9 @@ SKIP = shutil.ignore_patterns(".git", ".ledger", "build", "__pycache__", "*.pyc"
 
 # OC6b, B: no child a test starts may hold the file for ever. Every child these tests start and wait for goes
 # through bounded(): one that has not ended after CHILD_LIMIT seconds is ended (its process group, then the child)
-# and the test FAILS by name with the end of what the child had printed. The longest single child here, a run of
-# the one command with every gate's controls under --jobs, took under a minute on aibox at a load of 12
-# (2026-12-10); 300 s is five times that and more.
+# and the test FAILS by name with the end of what the child had printed. The whole of this file, 172 tests, took
+# 1483 s on aibox, the load 7.70 at its start and 11.55 at its end (2026-12-11, OC6b's run D1), under 9 s a test
+# on average; no child of a passing test is known to come near 300 s.
 CHILD_LIMIT = 300
 
 
