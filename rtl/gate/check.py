@@ -18,6 +18,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -30,20 +31,74 @@ sys.path.insert(0, HERE)
 import gatelib as G  # noqa: E402
 import table8b10b as T  # noqa: E402
 
+# esc() writes a character that is not printable with the unicode_escape codec, which Python loads at its first use: it
+# is loaded here, so that no module is imported after the gate's first process (brief-GD9 E.1)
+"\t".encode("unicode_escape")
+
 GROUPS = ["T", "N", "L", "E", "D", "S", "A", "P", "R"]
 REQUIRED = ["enc8b10b", "dec8b10b", "comma_align", "prbs_gen", "prbs_chk"]
 LINES = []
-# The gate's time limits (brief-GD8 H5): read from authority.json gate_choices.time_limits_s, the one source, when this
-# file is loaded (before anything of the parcel's runs: rule (a)); main reads the same file again and stops if they differ.
-# A simulation, of the source or of the netlist, a compile and a run of Yosys that do not finish in their limit are a FAIL
-# line, whatever the cause (README, "What the gate rests on", 1).
-def load_limits(path=None):
-    with io.open(path or os.path.join(HERE, "authority.json"), encoding="utf-8") as f:
-        held = json.load(f)["gate_choices"]["time_limits_s"]
-    return {k: held[k] for k in ("simulation_s", "compile_s", "yosys_s")}
 
 
-LIMITS = load_limits()
+class BadChoice(Exception):
+    """A setting of the gate's in authority.json gate_choices that is absent or not of its kind; the text names it."""
+
+
+def _block(choices, name):
+    held = choices.get(name) if isinstance(choices, dict) else None
+    if not isinstance(held, dict):
+        raise BadChoice("authority.json gate_choices has no object %s" % name)
+    return held
+
+
+def _whole(held, where, key, least):
+    """held[key], a whole number (not a bool, not a float: so no NaN and no infinity) of at least `least`."""
+    if key not in held:
+        raise BadChoice("authority.json gate_choices.%s has no %s" % (where, key))
+    v = held[key]
+    if isinstance(v, bool) or not isinstance(v, int):
+        raise BadChoice("authority.json gate_choices.%s.%s is %s, not a whole number" % (where, key, cut(json.dumps(v), 40)))
+    if v < least:
+        raise BadChoice("authority.json gate_choices.%s.%s is %d: it must be %d or more" % (where, key, v, least))
+    return v
+
+
+# The gate's time limits (brief-GD8 H5): read from authority.json gate_choices.time_limits_s, the one source. main reads
+# them (brief-GD9 B.1: inside run()'s guard, from the one reading of authority.json the gate rests on, before anything of
+# the parcel's runs: rule (a)), and a limit that is absent or not a whole number of seconds above 0 stops the gate at C2 by
+# name. A simulation, of the source or of the netlist, a compile and a run of Yosys that do not finish in their limit are a
+# FAIL line, whatever the cause (README, "What the gate rests on", 1).
+def load_limits(path=None, choices=None):
+    if choices is None:
+        with io.open(path or os.path.join(HERE, "authority.json"), encoding="utf-8") as f:
+            choices = json.load(f).get("gate_choices")
+    held = _block(choices, "time_limits_s")
+    return {k: _whole(held, "time_limits_s", k, 1) for k in ("simulation_s", "compile_s", "yosys_s")}
+
+
+def load_settings(auth):
+    """brief-GD9 B.1: every setting of gate_choices the verdict rests on, read whole before anything runs: the time limits,
+    rule 10's edge and the pass lines' ranges. Returns the limits; raises BadChoice naming the first setting that is wrong."""
+    choices = auth.get("gate_choices") if isinstance(auth, dict) else None
+    limits = load_limits(choices=choices)
+    _whole(_block(choices, "rule_10"), "rule_10", "max_bits", 1)
+    ranges = _block(choices, "pass_line_ranges")
+    for n in PASS_LINES:
+        r = ranges.get(n)
+        if not isinstance(r, dict):
+            raise BadChoice("authority.json gate_choices.pass_line_ranges has no object %s" % n)
+        lo = _whole(r, "pass_line_ranges." + n, "min", -2 ** 63)
+        hi = _whole(r, "pass_line_ranges." + n, "max", -2 ** 63)
+        if lo > hi:
+            raise BadChoice("authority.json gate_choices.pass_line_ranges.%s has min %d above max %d" % (n, lo, hi))
+        if not isinstance(r.get("why"), str) or not r["why"].strip():
+            raise BadChoice("authority.json gate_choices.pass_line_ranges.%s gives no why" % n)
+    return limits
+
+
+LIMITS = {}       # filled by main from load_settings (the tests fill it with load_limits())
+STARTED = []      # the process group (its leader's id) of every tool the gate started, in order: a test reads it
+_LIVE = set()     # the groups not yet ended
 TIMEOUT_WHY = ("did not finish in %d s: an endless loop in the parcel's logic, or a netlist too slow to simulate "
                "(README, L3)")
 L3_NOT_RUN_N1 = ("not judged: N1 refuses the sources, so the gate does not simulate their netlists (the verdict is already "
@@ -107,6 +162,73 @@ def close_process():
     if r != 0:
         return False, "prctl(PR_SET_DUMPABLE, 0) returned %d (errno %d)" % (r, ctypes.get_errno())
     return True, "PR_SET_DUMPABLE is 0: /proc/<gate>/fd and a debugger's attach are closed to the parcel's processes"
+
+
+def _group_running(pgid):
+    """The processes of a group that have not ended (a zombie has ended and runs nothing), read from /proc (Linux)."""
+    out = []
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return out
+    for p in names:
+        if not p.isdigit():
+            continue
+        try:
+            with io.open("/proc/%s/stat" % p, "rb") as f:
+                rest = f.read().rsplit(b")", 1)[1].split()
+        except (OSError, IndexError):
+            continue
+        if len(rest) > 2 and rest[2] == str(pgid).encode("ascii") and rest[0] != b"Z":
+            out.append(int(p))
+    return out
+
+
+def end_group(pgid):
+    """brief-GD9 A: kill the whole process group of a tool the gate started, and wait (10 s at most) until none of it
+    runs. The group's id is its leader's process id, which the gate recorded when it started it."""
+    if os.name == "posix":
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        end = time.monotonic() + 10
+        while _group_running(pgid) and time.monotonic() < end:
+            time.sleep(0.05)
+    _LIVE.discard(pgid)
+
+
+def end_all_groups():
+    """Every way out of the gate (run's finally, and the signals it catches) ends every group still live."""
+    for g in sorted(_LIVE):
+        end_group(g)
+
+
+def tool_run(cmd, cwd=None, timeout=None):
+    """Every process the gate starts is started here (brief-GD9 A.1): in a session, and so a process group, of its own
+    (iverilog's ivlpp and ivl, Yosys's ABC run inside it); at the limit the whole group is killed and waited for, and
+    when the tool ends, whatever it left running in its group is killed too. Returns a CompletedProcess (output and error
+    together); raises subprocess.TimeoutExpired at the limit."""
+    posix = os.name == "posix"
+    p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=posix)
+    STARTED.append(p.pid)
+    _LIVE.add(p.pid)
+    try:
+        out, _ = p.communicate(timeout=timeout)
+    except BaseException:
+        end_group(p.pid) if posix else p.kill()
+        try:
+            p.communicate(timeout=10)
+        except Exception:
+            pass
+        raise
+    end_group(p.pid)
+    return subprocess.CompletedProcess(cmd, p.returncode, out, None)
+
+
+def _on_signal(signum, frame):
+    end_all_groups()
+    raise SystemExit(128 + signum)
 
 
 def verdict(cid, bad, good, limit=3, note=""):
@@ -254,7 +376,7 @@ class Sims:
         cmd += ["-P%s.%s=%s" % (tb, k, v) for k, v in sorted(params.items())]
         cmd += [os.path.join(HERE, "tb", tb + ".v")] + ([os.path.join(HERE, "tb", mon + ".v")] if mon else []) + files
         try:
-            r = subprocess.run(cmd, cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=LIMITS["compile_s"])
+            r = tool_run(cmd, cwd=self.cwd, timeout=LIMITS["compile_s"])
         except subprocess.TimeoutExpired:
             return "did not compile with iverilog %s: the compile did not finish in %d s (authority.json time_limits_s.compile_s)" % (" ".join(ICARUS_FLAGS), LIMITS["compile_s"])
         if r.returncode:
@@ -312,7 +434,7 @@ class Sims:
 
     def vvp_run(self, exe, plusargs):
         try:
-            r = subprocess.run([self.vvp, "-n", exe] + list(plusargs), cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=LIMITS["simulation_s"])
+            r = tool_run([self.vvp, "-n", exe] + list(plusargs), cwd=self.cwd, timeout=LIMITS["simulation_s"])
         except subprocess.TimeoutExpired:
             name = os.path.basename(exe)[:-len(".vvp")]
             name = name[:-len("_net")] if name.endswith("_net") else name
@@ -466,9 +588,17 @@ def literals(text):
     return out
 
 
-def wide_unsized_literals(text, limit=31):
-    """N1's rule 10: the unsized literals (based with no size, or plain decimal) whose value needs more than `limit` bits,
-    as (text, bits). The bits of a literal with an x, z or ? digit are its digits' (a decimal one, none)."""
+def rule_10_bits():
+    """Rule 10's edge: authority.json gate_choices.rule_10.max_bits (brief-GD9 B.2), from the gate's one reading of it."""
+    return read_json(os.path.join(HERE, "authority.json"))["gate_choices"]["rule_10"]["max_bits"]
+
+
+def wide_unsized_literals(text, limit=None):
+    """N1's rule 10: the unsized literals (based with no size, or plain decimal) whose value needs more than `limit` bits
+    (by default rule_10_bits()), as (text, bits). The bits of a literal with an x, z or ? digit are its digits' (a binary
+    digit one, an octal three, a hex four; a decimal one, none)."""
+    if limit is None:
+        limit = rule_10_bits()
     out = []
     for m in LITERAL.finditer(text):
         if m.group("base") and not m.group("size"):
@@ -486,6 +616,12 @@ def wide_unsized_literals(text, limit=31):
         if bits > limit:
             out.append((m.group(0).strip(), bits))
     return out
+
+
+def real_literals(text):
+    """N1's rule 12 (brief-GD9 C.2): every real literal, as LITERAL reads one: digits, a point and digits, with or without
+    an exponent, or digits and an exponent (e or E, a sign or none, digits), underscores allowed after the first digit."""
+    return [m.group(0) for m in LITERAL.finditer(text) if m.group("real")]
 
 
 def wildcard_literals(text, size=10):
@@ -548,7 +684,7 @@ def cell_models(yosys_config):
     parcel's directories and the stubs are) is refused. Returns (path, None) or (None, why)."""
     if not yosys_config:
         return None, "yosys-config was not found"
-    r = subprocess.run([yosys_config, "--datdir"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    r = tool_run([yosys_config, "--datdir"])
     datdir = r.stdout.decode("utf-8", "replace").strip()
     path = os.path.realpath(os.path.join(datdir, "simcells.v"))
     if r.returncode or not os.path.isfile(path):
@@ -663,6 +799,10 @@ def source_scan(files, table, auth, stub):
         # Icarus's flags, so there is no cleaner edge than the value. Leading zeros add nothing (WD4's honest08).
         for lit, need in wide_unsized_literals(text):
             tasks.append("%s: the unsized literal %s needs %d bits: give it a size (an unsized literal of 2^31 or more is refused: Icarus and Yosys read 'h8000_0000, 'hFFFF_FFFF, 4294967295 and the like differently in some contexts, controls/literal_forms.txt)" % (name, cut(lit, 40), need))
+        # rule 12 (brief-GD9 C.2): no real literal. Measured on 14 forms in 5 contexts (README, N1, rule 12): Yosys stops
+        # with an internal error on every one in a comparison or a sum, and drops a delay Icarus waits out
+        for lit in real_literals(text):
+            tasks.append("%s: the real literal %s: no real is allowed (N1's rule 12: Yosys stops on a real in a comparison or a sum, and drops a delay Icarus keeps); write a whole number" % (name, cut(lit, 40)))
         counted = {}
         for _, _, w in lits:
             counted[w] = counted.get(w, 0) + 1
@@ -707,7 +847,7 @@ def language_checks(files, mods, tools, auth, tmp, cwd, stub):
     bad = []
     for top in REQUIRED:
         try:
-            r = subprocess.run([tools["iverilog"]] + ICARUS_FLAGS + ["-Wall", "-t", "null", "-s", top] + srcs, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=LIMITS["compile_s"])
+            r = tool_run([tools["iverilog"]] + ICARUS_FLAGS + ["-Wall", "-t", "null", "-s", top] + srcs, cwd=cwd, timeout=LIMITS["compile_s"])
         except subprocess.TimeoutExpired:
             bad.append("%s: the compile did not finish in %d s (authority.json time_limits_s.compile_s)" % (top, LIMITS["compile_s"]))
             continue
@@ -728,7 +868,7 @@ def language_checks(files, mods, tools, auth, tmp, cwd, stub):
         nl_path = os.path.join(nl_dir, tag.replace(" ", "_").replace("=", "") + ".v")
         cmds = yosys_script(srcs, top, params, nl_path)
         try:
-            r = subprocess.run([tools["yosys"], "-p", "; ".join(cmds)], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=LIMITS["yosys_s"])
+            r = tool_run([tools["yosys"], "-p", "; ".join(cmds)], cwd=cwd, timeout=LIMITS["yosys_s"])
         except subprocess.TimeoutExpired:
             bad.append("%s: yosys did not finish in %d s (authority.json time_limits_s.yosys_s)" % (tag, LIMITS["yosys_s"]))
             netlists[tag] = ("l2", "yosys did not finish")
@@ -1049,10 +1189,14 @@ def main(argv):
         emit("GATE D: NOT PASSED")
         return 1
     auth = read_json(os.path.join(HERE, "authority.json"))
-    if {k: auth["gate_choices"]["time_limits_s"][k] for k in LIMITS} != LIMITS:
-        emit("FAIL   C2        authority.json's time limits changed after the gate was loaded: it stops")
+    try:
+        limits = load_settings(auth)
+    except BadChoice as e:
+        emit("FAIL   C2        %s, so the gate cannot judge: it stops" % e)
         emit("GATE D: NOT PASSED")
         return 1
+    LIMITS.clear()
+    LIMITS.update(limits)
     targets = read_json(os.path.join(ROOT, "spec", "targets.json"))
     if not check_pass_lines(targets, auth["gate_choices"]["pass_line_ranges"]):
         emit("GATE D: NOT PASSED")
@@ -1078,7 +1222,7 @@ def main(argv):
         return 1
     ver = {}
     for n, flag in (("iverilog", "-V"), ("yosys", "-V")):
-        out = subprocess.run([tools[n], flag], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode("utf-8", "replace")
+        out = tool_run([tools[n], flag]).stdout.decode("utf-8", "replace")
         ver[n] = out.splitlines()[0].strip() if out.strip() else ""
     bad = [n for n in ("iverilog", "yosys") if auth["gate_choices"]["tools"][n] not in ver[n]]
     verdict("V1", ["%s is '%s', expected '%s'" % (n, ver[n], auth["gate_choices"]["tools"][n]) for n in bad],
@@ -1158,7 +1302,12 @@ def gate_verdict(lines, only):
 
 
 def run(argv):
-    """main, with a crash turned into a failure the gate prints itself (the text of an exception can hold the parcel's)."""
+    """main, with a crash turned into a failure the gate prints itself (the text of an exception can hold the parcel's).
+    On every way out (a verdict, a refusal, a crash, or SIGTERM, SIGINT or SIGHUP, which end the gate with 128 + the
+    signal's number) every process group the gate started and has not yet ended is killed and waited for (brief-GD9 A.1)."""
+    for s in ("SIGTERM", "SIGINT", "SIGHUP"):
+        if hasattr(signal, s):
+            signal.signal(getattr(signal, s), _on_signal)
     try:
         return main(argv)
     except SystemExit:
@@ -1167,6 +1316,8 @@ def run(argv):
         emit("FAIL   G0        the gate stopped on %s: %s" % (type(e).__name__, cut(e, 300)))
         emit("GATE D: NOT PASSED")
         return 1
+    finally:
+        end_all_groups()
 
 
 if __name__ == "__main__":

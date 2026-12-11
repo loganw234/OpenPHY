@@ -880,10 +880,19 @@ def judge_synced_stays(text, nlong):
     first rose. Read from mon_prbs's lines `Q <n> <word> <err_count> <synced>`, one per cycle out of reset; scenario 0 is
     the first nlong + 1 of them (its nlong cycles and the cycle tb_prbs reads its count at). Returns failures."""
     sy = {}
+    last = -1
     for line in text.replace("\r\n", "\n").split("\n"):
         m = _Q_LINE.match(line)
         if m and int(m.group(1)) <= nlong:
-            sy[int(m.group(1))] = m.group(4)
+            n = int(m.group(1))
+            # brief-GD9 D (WD8's H10): a cycle given twice, or before one already given, is refused, so that a later
+            # line cannot stand in for the one that showed a fall (mon_prbs counts up by one a line and cannot print one)
+            if n in sy:
+                return ["the monitor printed cycle %d of the error-free run twice" % n]
+            if n < last:
+                return ["the monitor printed cycle %d of the error-free run after cycle %d" % (n, last)]
+            last = n
+            sy[n] = m.group(4)
     if len(sy) != nlong + 1:
         return ["the monitor printed %d of the %d lines of the error-free run" % (len(sy), nlong + 1)]
     rose = next((n for n in range(nlong + 1) if sy[n] == "1"), None)
