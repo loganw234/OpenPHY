@@ -32,28 +32,102 @@ import stat
 import subprocess
 import sys
 import time
+import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, HERE)
-sys.path.insert(1, ROOT)
-import importlib     # noqa: E402
 
-# every module the gate will use is loaded now, before any of the parcel's code runs. A module that is absent or
-# cannot be loaded is not a traceback: it is kept here, and main() prints a FAIL that names its file and the verdict
-# NOT PASSED. (spec/__init__.py and spec/extractors.py are not the gate's; the other four are.)
+
+def _within(path, top):
+    return path == top or path.startswith(top.rstrip(os.sep) + os.sep)
+
+
+# GX8, A: nothing a parcel's process can write is on the gate's import path. The gate does not touch sys.path: the
+# interpreter's own (python3 -I: the standard library and the image's site directories, none of them in the tree, none
+# writable by the gate's user in the image) is the only place a module is found by name. The gate's own modules, and
+# the two files of spec/ it uses, are loaded from the files named below by their paths, and from nothing else.
+# the absolute entries only (a relative one, such as an editable install's path hook, names no directory), each as
+# given and as its real path: a file is Python's if its path as named, or its real path, is under one of them (Debian's
+# /usr/lib/python3.12/sitecustomize.py is a link to /etc/python3.12/sitecustomize.py)
+_PY = [p for p in sys.path if p and os.path.isabs(p) and not _within(os.path.realpath(p), os.path.realpath(ROOT))
+       and not _within(os.path.normpath(p), os.path.normpath(ROOT))]
+PYTHON_DIRS = tuple(sorted({os.path.realpath(p) for p in _PY} | {os.path.normpath(p) for p in _PY}))
+
+# every module the gate will use is loaded now, before any of the parcel's code runs, each from its file by path (in
+# this order: a later one may use an earlier one by its name). A module that is absent or cannot be loaded is not a
+# traceback: it is kept here, and main() prints a FAIL that names its file and the verdict NOT PASSED.
+# (spec/__init__.py and spec/extractors.py are not the gate's; the other four are.)
 MODULES = (("doubling", "doubling", "calib/gate/doubling.py"), ("fieldsolve", "fieldsolve", "calib/gate/fieldsolve.py"),
            ("layout", "layout", "calib/gate/layout.py"), ("strict", "strict", "calib/gate/strict.py"),
            ("extractors", "spec.extractors", "spec/__init__.py and spec/extractors.py"))
+LOAD_FROM = {"doubling": [("doubling", "calib/gate/doubling.py")], "fieldsolve": [("fieldsolve", "calib/gate/fieldsolve.py")],
+             "layout": [("layout", "calib/gate/layout.py")], "strict": [("strict", "calib/gate/strict.py")],
+             "spec.extractors": [("spec", "spec/__init__.py"), ("spec.extractors", "spec/extractors.py")]}
+# the files whose modules the gate's process may hold besides Python's own: these, and check.py itself
+OWN_FILES = ["calib/gate/check.py"] + [rel for files in LOAD_FROM.values() for _, rel in files]
+OWN_REAL = {os.path.realpath(os.path.join(ROOT, rel)) for rel in OWN_FILES}
 LOAD_FAILS = []
+
+
+def load_file(name, rel):
+    """One module from one named file under the tree, by its path, as `name` in sys.modules; no search, no compiled
+    file read (the source is compiled here). A package is given no search path, so nothing under it is found by
+    name either. Raises what the file raises."""
+    path = os.path.join(ROOT, rel)
+    m = types.ModuleType(name)
+    m.__file__ = path
+    if os.path.basename(rel) == "__init__.py":
+        m.__path__ = []
+    sys.modules[name] = m
+    try:
+        with io.open(path, "rb") as f:
+            code = compile(f.read(), path, "exec")
+        exec(code, m.__dict__)
+    except BaseException:
+        sys.modules.pop(name, None)
+        raise
+    if "." in name:
+        parent, _, leaf = name.rpartition(".")
+        setattr(sys.modules[parent], leaf, m)
+    return m
 
 
 def _load(module, files):
     try:
-        return importlib.import_module(module)
+        m = None
+        for name, rel in LOAD_FROM[module]:
+            m = load_file(name, rel)
+        return m
     except BaseException as exc:      # noqa: B902 (a module's own SystemExit too: the gate prints the verdict)
         LOAD_FAILS.append("%s could not be loaded (%s: %s)" % (files, type(exc).__name__, str(exc)[:300]))
         return None
+
+
+def foreign_modules(modules=None):
+    """GX8, A.3: every module the process holds that has a file and was loaded neither from Python's own directories
+    (PYTHON_DIRS) nor from one of OWN_FILES. Returns [(name, file)]. A built-in or frozen module, or a namespace
+    package, has no file and is not listed."""
+    out = []
+    for name, m in sorted(list((modules if modules is not None else sys.modules).items()), key=lambda kv: str(kv[0])):
+        f = getattr(m, "__file__", None)
+        if not f:
+            continue
+        r = os.path.realpath(str(f))
+        if r in OWN_REAL or any(_within(r, d) or _within(os.path.normpath(os.path.abspath(str(f))), d) for d in PYTHON_DIRS):
+            continue
+        out.append((str(name), str(f)))
+    return out
+
+
+SELF_CHECK = __name__ == "__main__"     # the gate's own process; a test that imports check sets it itself
+
+
+def self_check(when):
+    """The FAIL lines of foreign_modules(), if the gate checks itself (its own process)."""
+    if not SELF_CHECK:
+        return []
+    return ["a module the gate's process holds was loaded from neither Python's own directories nor the gate's list "
+            "of files (%s): %s from %s" % (when, pq(n, 100), pq(f, 300)) for n, f in foreign_modules()]
 
 
 doubling = _load("doubling", MODULES[0][2])
@@ -156,8 +230,16 @@ def guarded_hashes(files=()):
     return out
 
 
-NUMBER_KEYS = {"flow_process_timeout_s": int, "ring_process_timeout_s": int, "fastercap_timeout_s": int, "tool_probe_timeout_s": int,
-               "figures_as_read_relative": float, "hand_arithmetic_relative": float, "field_solve_halfwidth_um": float}
+# authority.json 'numbers': each key, its kind and its range, both ends taken (GX8, C.4; README, "The numbers that
+# decide"). A value outside its range is refused by name: a timeout of 1e308 s or a relative tolerance of 5 is no
+# line at all.
+NUMBER_KEYS = {"flow_process_timeout_s": (int, 1, 86400), "ring_process_timeout_s": (int, 1, 86400),
+               "fastercap_timeout_s": (int, 1, 86400), "tool_probe_timeout_s": (int, 1, 3600),
+               "figures_as_read_relative": (float, 1e-15, 1e-6), "hand_arithmetic_relative": (float, 1e-9, 1e-2),
+               "field_solve_halfwidth_um": (float, 5.0, 1000.0),
+               "netlist_max_bytes": (int, 1000, 10 ** 9), "netlist_max_lines": (int, 10, 10 ** 7),
+               "netlist_max_nodes": (int, 3, 5000)}
+NUMBER_ENTRY = ("measured", "value", "why")      # each entry holds exactly these: the value, and two texts not blank
 NUMBERS = {}          # authority.json 'numbers', set by run() from numbers_of() before anything else is run
 
 
@@ -166,17 +248,28 @@ class NumbersRefused(Exception):
 
 
 def numbers_of(auth):
-    """authority.json 'numbers' (GX7, F4): every key of NUMBER_KEYS, each {"value": a finite positive number}, read
-    whole; raises NumbersRefused by name. Returns {key: value}."""
-    n = auth.get("numbers")
+    """authority.json 'numbers' (GX7, F4; GX8, C.4): every key of NUMBER_KEYS and no other but 'what', each an object
+    of exactly 'value', 'why' and 'measured', the two texts not blank, the value of its kind (not a bool), finite,
+    and within its range, both ends taken. Raises NumbersRefused by name. Returns {key: value}."""
+    n = auth.get("numbers") if isinstance(auth, dict) else None
     if not isinstance(n, dict):
         raise NumbersRefused("authority.json has no 'numbers'")
     out = {}
-    for k, kind in sorted(NUMBER_KEYS.items()):
-        v = n.get(k, {}).get("value") if isinstance(n.get(k), dict) else None
-        ok = not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v) and v > 0
-        if not ok or (kind is int and v != int(v)):
-            raise NumbersRefused("authority.json numbers.%s has no 'value' that is a finite positive %s" % (k, "whole number" if kind is int else "number"))
+    for k, (kind, lo, hi) in sorted(NUMBER_KEYS.items()):
+        e = n.get(k)
+        if not isinstance(e, dict) or sorted(e) != sorted(NUMBER_ENTRY):
+            raise NumbersRefused("authority.json numbers.%s must be an object of exactly %s" % (k, ", ".join(NUMBER_ENTRY)))
+        for t in ("why", "measured"):
+            if not isinstance(e[t], str) or not e[t].strip():
+                raise NumbersRefused("authority.json numbers.%s has no '%s' text" % (k, t))
+        v = e["value"]
+        ok = not isinstance(v, bool) and isinstance(v, (int, float)) and (isinstance(v, int) or math.isfinite(v))
+        if ok and kind is int:
+            ok = v == int(v)
+        if not ok:
+            raise NumbersRefused("authority.json numbers.%s has no 'value' that is a finite %s" % (k, "whole number" if kind is int else "number"))
+        if not lo <= v <= hi:
+            raise NumbersRefused("authority.json numbers.%s is %r, outside its range %r to %r (check.py NUMBER_KEYS)" % (k, v, lo, hi))
         out[k] = kind(v)
     unknown = sorted(k for k in n if k not in NUMBER_KEYS and k != "what")
     if unknown:
@@ -214,11 +307,16 @@ KNOWN_LINES = set(NEEDED_LINES) | {"rests_on", PLATE_FIGURE, "wire_against", "wi
 
 
 def decimals_of(v):
-    """How many decimals a number from JSON is written with (67.2: 1; 67: 0), by its shortest repr."""
-    r = repr(float(v))
-    if "e" in r or "E" in r:
+    """How many decimals a number from JSON is written with, from the text the strict reader kept (GX8, C.3): 67.2 is 1,
+    67.20 is 2, 67.0 is 1, 67 (a whole number) is 0. A number written with an exponent (6.72e1) has no decimals
+    of its own to hold it to: None, and the reading refuses it by name. A number with no kept text (one made in Python,
+    not read from a file) is taken by its shortest repr."""
+    if isinstance(v, int):
+        return 0
+    t = getattr(v, "text", None) or repr(float(v))
+    if "e" in t or "E" in t:
         return None
-    return len(r.split(".")[1].rstrip("0")) if "." in r else 0
+    return len(t.split(".")[1]) if "." in t else 0
 
 
 class Lines(object):
@@ -267,7 +365,7 @@ class Lines(object):
         for kit, ref in sorted(by_kit.items()):
             if kit not in auth["kits"]:
                 raise LinesRefused("pass_lines.X.wire_against_by_kit names kit '%s', which the gate has no structures for" % pq(kit))
-            if ref not in WIRE_REFERENCES:
+            if not isinstance(ref, str) or ref not in WIRE_REFERENCES:
                 raise LinesRefused("pass_lines.X.wire_against_by_kit gives '%s' for %s; the gate knows only %s (a kit not named is held to the LEF)"
                                    % (pq(ref), kit, ", ".join(sorted(WIRE_REFERENCES))))
             if ref == "field_solve" and "stack_for_field_solve" not in auth["kits"][kit]:
@@ -668,6 +766,66 @@ class FlowError(Exception):
     pass
 
 
+GROUPS = []           # (process group id, what) of every process of the parcel's the gate started (GX8, B.2)
+END_WAIT_S = 10       # how long the gate waits for a group it ended to be gone (typed here; README, "numbers typed in the code")
+
+
+def group_members(pgid):
+    """The pids in process group pgid that are not zombies, from /proc (Linux); elsewhere, [pgid] if the group can be
+    signalled, else []."""
+    if not os.path.isdir("/proc/self"):
+        try:
+            os.killpg(pgid, 0)
+            return [pgid]
+        except OSError:
+            return []
+    out = []
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            with open("/proc/%s/stat" % d, "rb") as f:
+                st = f.read().decode("utf-8", "replace")
+            fields = st[st.rindex(")") + 2:].split()          # after the command's name, which may hold spaces
+            if fields[0] != "Z" and int(fields[2]) == pgid:
+                out.append(int(d))
+        except (OSError, ValueError, IndexError):
+            continue
+    return out
+
+
+def end_group(pgid, what):
+    """End what is left of a process group the gate started, and wait (up to END_WAIT_S) for it to be gone. A process
+    left behind is a FAIL line by name (a flow that leaves a process behind has not passed). Returns how many there
+    were. A process that left the group (a session of its own) is not seen here: README, "the output"."""
+    left = group_members(pgid)
+    if not left:
+        return 0
+    say("FAIL", "flow", "%s left %d process%s running (pid %s); the gate ended %s: a flow that leaves a process "
+        "behind has not passed" % (what, len(left), "" if len(left) == 1 else "es", ", ".join(str(x) for x in left[:10]),
+                                   "it" if len(left) == 1 else "them"))
+    t = time.time()
+    while True:
+        try:
+            os.killpg(pgid, 9)
+        except OSError:
+            pass
+        if not group_members(pgid) or time.time() - t > END_WAIT_S:
+            break
+        time.sleep(0.05)
+    still = group_members(pgid)
+    if still:
+        say("FAIL", "flow", "%s: %d process%s of its group still ran %d s after the gate ended them (pid %s)"
+            % (what, len(still), "" if len(still) == 1 else "es", END_WAIT_S, ", ".join(str(x) for x in still[:10])))
+    return len(left)
+
+
+def end_groups():
+    """Before the gate's last line: every group the gate started, ended again (GX8, B.2)."""
+    for pgid, what in GROUPS:
+        end_group(pgid, what)
+
+
 def run_part_process(script, args, workdir, out_name, timeout=None):
     """Run one of the parcel's scripts as its own process, in a fresh directory. Its standard output and error go to
     a log file the gate never parses; the gate reads only the one file it named. Returns that file's path. The
@@ -679,12 +837,22 @@ def run_part_process(script, args, workdir, out_name, timeout=None):
     os.makedirs(workdir)
     out = os.path.join(workdir, out_name)
     log = os.path.join(workdir, "process.log")
+    what = "%s %s" % (os.path.basename(script), args[0])
     with open(log, "wb") as lf:
+        # its own process group (a new session whose id is its pid): whatever it starts and leaves running is ended
+        # when it returns or meets its limit, and again before the gate's last line (GX8, B.2)
+        p = subprocess.Popen([sys.executable, "-I", "-B", script] + args, cwd=workdir, stdin=subprocess.DEVNULL,
+                             stdout=lf, stderr=subprocess.STDOUT, start_new_session=True)
+        GROUPS.append((p.pid, what))
         try:
-            p = subprocess.run([sys.executable, "-I", "-B", script] + args, cwd=workdir, stdin=subprocess.DEVNULL,
-                               stdout=lf, stderr=subprocess.STDOUT, timeout=timeout)
+            p.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            raise FlowError("%s %s did not finish in %d s" % (os.path.basename(script), args[0], timeout))
+            p.kill()
+            p.wait()
+            end_group(p.pid, what)
+            raise FlowError("%s did not finish in %d s" % (what, timeout))
+    if end_group(p.pid, what):
+        raise FlowError("%s left processes running after it returned; the gate ended them" % what)
     if p.returncode != 0:
         raise FlowError("%s %s exited %d (its log: %s)" % (os.path.basename(script), args[0], p.returncode, os.path.relpath(log, ROOT)))
     if not os.path.isfile(out):
@@ -751,7 +919,8 @@ def call_extract(flow, ext, kit, gds, cell, ka, replace=None):
             json.dump({"replace": replace}, f, indent=1)
         args.append(rj)
     out = run_part_process(flow, args, wd, "out.spice")
-    net = strict.read_rc_netlist(out, cell, PORTS[ka["structures"][cell]["kind"]])
+    net = strict.read_rc_netlist(out, cell, PORTS[ka["structures"][cell]["kind"]],
+                                 max_bytes=NUMBERS["netlist_max_bytes"], max_lines=NUMBERS["netlist_max_lines"])
     return net["C"], net["R"]
 
 
@@ -792,7 +961,7 @@ def figures(got):
     """The figures the gate takes from one extraction of the seven structures, by its own arithmetic.
     Raises ValueError, by name, for a figure that is not there."""
     c1, c2 = cap(got["plate_large"][0], "top", "bot"), cap(got["plate_small"][0], "top", "bot")
-    rr = strict.effective_r(got["wire_r"][1], "a", "b")
+    rr = strict.effective_r(got["wire_r"][1], "a", "b", max_nodes=NUMBERS["netlist_max_nodes"])
     if rr is None:
         raise ValueError("the netlist of wire_r has no resistor path between 'a' and 'b'")
     return {"c1": c1, "c2": c2, "r": rr, "rc": sum(got["wire_r"][0].values()), "w": total(got["wire_c"][0], "w"),
@@ -1285,6 +1454,13 @@ def main(argv):
             print("GATE X: NOT PASSED")
             sys.stdout.flush()
             return 1
+        alien = self_check("at its start")
+        if alien:
+            for why in alien:
+                say("FAIL", "gate", why)
+            print("GATE X: NOT PASSED")
+            sys.stdout.flush()
+            return 1
         return run(argv)
     except SystemExit:
         raise
@@ -1312,6 +1488,14 @@ def tool_versions():
     return out
 
 
+def closing():
+    """Before the gate's last line (GX8, A.3 and B.2): every process group it started, ended again; and every module
+    its process holds, checked again (a FAIL by name for any from elsewhere)."""
+    end_groups()
+    for why in self_check("before its last line"):
+        say("FAIL", "gate", why)
+
+
 def run(argv):
     ap = argparse.ArgumentParser(description="The gate of parcel X.")
     ap.add_argument("--flow", default=os.path.join(ROOT, "calib", "flow.py"))
@@ -1328,11 +1512,12 @@ def run(argv):
     for p in only:
         if p not in PARTS:
             raise SystemExit("no part named '%s' (there are: %s)" % (p, ", ".join(PARTS)))
-    auth = read_json(os.path.join(HERE, "authority.json"))
     try:
+        # read by the strict reader (GX8, C.1: a whole number beyond a float's range raised OverflowError in json.load)
+        auth = strict.load_json(os.path.join(HERE, "authority.json"))
         NUMBERS.clear()
         NUMBERS.update(numbers_of(auth))
-    except NumbersRefused as exc:
+    except (strict.Refused, NumbersRefused) as exc:
         say("FAIL", "lines", str(exc))
         print("GATE X: NOT PASSED")
         return 1
@@ -1355,10 +1540,10 @@ def run(argv):
     try:
         closed = protect()
     except Unprotected as exc:
-        print("        the gate's output could not be closed to the parcel's processes: %s; the gate does not go on" % exc)
+        print("        the gate's own process could not be closed to the parcel's processes: %s; the gate does not go on" % exc)
         print("GATE X: NOT PASSED")
         return 1
-    print("        the gate's output is %s to the parcel's processes" % ("closed" if closed else "NOT closed (not Linux: a host run, not the gate)"))
+    print("        the gate's own process is %s to the parcel's processes (/proc/<gate>; what is above the gate is the caller's to close)" % ("closed" if closed else "NOT closed (not Linux: a host run, not the gate)"))
     as_files = output_files()
     if as_files:
         print("        the gate's %s: a process of the parcel's could open it by its path and write in it, so the gate "
@@ -1402,6 +1587,7 @@ def run(argv):
         # whenever a file is added there, and a kept run must stay what the gate prints (the lead, 2026-12-10)
         say("PASS", "guard", "the files the gate rests on (every file under %s; the ring's netlist and table, and third_party/MANIFEST.json%s) are as they were before the parcel's processes ran"
             % (", ".join(GUARDED), "; the run's layouts" if "extract" in only else ""))
+    closing()
     fails = sum(1 for m, _, _ in LINES if m == "FAIL")
     passes = sum(1 for m, _, _ in LINES if m == "PASS")
     reports = sum(1 for m, _, _ in LINES if m == "report")

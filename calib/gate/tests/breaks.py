@@ -151,7 +151,7 @@ BREAKS = [
      '''% (", ".join(GUARDED), ""))'''),
     # GX7, F1: every error a reader can raise is its named refusal
     ("f1_json_float_unheld", S, "parse_float=_finite,", "parse_float=float,"),
-    ("f1_json_recursion_unnamed", S, "except (ValueError, OSError, RecursionError) as exc:", "except (ValueError, OSError) as exc:"),
+    ("f1_json_recursion_unnamed", S, "except (ValueError, OSError, RecursionError, MemoryError) as exc:", "except (ValueError, OSError, MemoryError) as exc:"),
     ("f1_spice_value_by_power", S, 'v = float(m.group(1) + m.group(2) + ("e" + m.group(3) if m.group(3) else "")) * SUFFIX',
      "v = float(m.group(1) + m.group(2)) * 10.0 ** int(m.group(3) or 0) * SUFFIX"),
     ("f1_netlist_decode_unnamed", S, "    except (OSError, UnicodeDecodeError) as exc:\n", "    except OSError as exc:\n"),
@@ -196,6 +196,54 @@ BREAKS = [
     # GX7, F9: a test leaves the tree as it found it
     ("f9_forged_runs_in_the_tree", "calib/gate/tests/test_gate.py", 'os.path.join(root, "calib", "gate", "check.py"), "--only", "ring",',
      'os.path.join(GATE, "check.py"), "--only", "ring",'),
+    # GX8, A: nothing a parcel's process can write is on the gate's import path
+    # the mend out: the old loader (the tree on sys.path, each module imported by its name), in either order
+    ("a_path_back", C, "        m = None\n        for name, rel in LOAD_FROM[module]:\n            m = load_file(name, rel)\n        return m\n",
+     "        sys.path[0:0] = [HERE, ROOT]\n        import importlib\n        return importlib.import_module(module)\n"),
+    ("a_path_top_first", C, "        m = None\n        for name, rel in LOAD_FROM[module]:\n            m = load_file(name, rel)\n        return m\n",
+     "        sys.path[0:0] = [ROOT, HERE]\n        import importlib\n        return importlib.import_module(module)\n"),
+    ("a_tree_as_site", C, "HERE = os.path.dirname(os.path.abspath(__file__))\nROOT = os.path.dirname(os.path.dirname(HERE))\n", "HERE = os.path.dirname(os.path.abspath(__file__))\nROOT = os.path.dirname(os.path.dirname(HERE))\nimport site  # noqa\nsys.path[0:0] = [HERE, ROOT]\nsite.addsitedir(HERE)\nsite.addsitedir(ROOT)\n"
+     "sys.modules.pop('sitecustomize', None)\ntry:\n    __import__('sitecustomize')\nexcept ImportError:\n    pass\n"),
+    ("a_self_check_start_off", C, '        alien = self_check("at its start")\n', "        alien = []\n"),
+    ("a_self_check_end_off", C, '    for why in self_check("before its last line"):\n        say("FAIL", "gate", why)\n', ""),
+    ("a_foreign_modules_blind", C, "        if r in OWN_REAL or any(", "        if True or any("),
+    # GX8, B: nothing of the parcel's outlives the gate; the header says only what is true
+    ("b_group_not_ended", C, "    left = group_members(pgid)\n    if not left:\n        return 0\n", "    return 0\n"),
+    ("b_flow_in_the_gates_group", C, "stderr=subprocess.STDOUT, start_new_session=True)", "stderr=subprocess.STDOUT)"),
+    ("b_header_says_output_closed", C, "the gate's own process is %s to the parcel's processes", "the gate's output is %s to the parcel's processes"),
+    # GX8, C: strict readers and bounds
+    ("c_authority_read_plainly", C, '        auth = strict.load_json(os.path.join(HERE, "authority.json"))', '        auth = read_json(os.path.join(HERE, "authority.json"))'),
+    ("c_decimals_by_repr", C, '    t = getattr(v, "text", None) or repr(float(v))', "    t = repr(float(v))"),
+    ("c_numbers_range_unheld", C, "        if not lo <= v <= hi:", "        if False:"),
+    ("c_numbers_entry_keys_unheld", C, "        if not isinstance(e, dict) or sorted(e) != sorted(NUMBER_ENTRY):", '        if not isinstance(e, dict) or "value" not in e:'),
+    ("c_numbers_texts_unheld", C, "            if not isinstance(e[t], str) or not e[t].strip():", "            if not isinstance(e[t], str):"),
+    # GX8, D: causes named truly
+    ("d_subnormal_taken", S, "    if v != 0 and abs(v) < NORMAL_MIN:", "    if False:"),
+    ("d_pivot_absolute", S, "        if not abs(g[piv][c]) >= PIVOT_RELATIVE * gmax:", "        if abs(g[piv][c]) < 1e-30:\n            return None\n        if False:"),
+    ("d_result_unchecked", S, "    if not (math.isfinite(out) and out > 0):", "    if False:"),
+    # GX8, E: sizes
+    ("e_bytes_unheld", S, "        if max_bytes is not None and os.path.getsize(path) > max_bytes:", "        if False:"),
+    ("e_lines_unheld", S, "                if max_lines is not None and n > max_lines:", "                if False:"),
+    ("e_nodes_unheld", S, "    if max_nodes is not None and len(reach) > max_nodes:", "    if False:"),
+    ("e_limits_not_given", C, ', PORTS[ka["structures"][cell]["kind"]],\n                                 max_bytes=NUMBERS["netlist_max_bytes"], max_lines=NUMBERS["netlist_max_lines"])',
+     ', PORTS[ka["structures"][cell]["kind"]])'),
+    ("e_nodes_not_given", C, 'strict.effective_r(got["wire_r"][1], "a", "b", max_nodes=NUMBERS["netlist_max_nodes"])', 'strict.effective_r(got["wire_r"][1], "a", "b")'),
+    ("e_memory_unnamed", S, "    except MemoryError:\n        raise Refused(", "    except ZeroDivisionError:\n        raise Refused("),
+    # GX8, F: WX7's breaks that no test caught
+    ("f_numbers_bool_taken", C, "        ok = not isinstance(v, bool) and isinstance(v, (int, float))", "        ok = isinstance(v, (int, float))"),
+    ("g_after_unclaimed_fails", C, '                    say(mark(False), "extract", "%s control%s: %s: the figure',
+     '                    say("FAIL", "extract", "%s control%s: %s: the figure'),
+    ("f_numbers_whole_taken", C, "            ok = v == int(v)", "            ok = True"),
+    ("f_not_offered_unheld", C, ' or not isinstance(data["not_offered"], list):', ":"),
+    ("f_whole_bound_400", S, '    if len(text.lstrip("-")) > 308:', '    if len(text.lstrip("-")) > 400:'),
+    ("f_plate_tolerance_06", C, "abs(hand - fig) > 0.5 * 10.0 ** -dec * (1 + 1e-9):", "abs(hand - fig) > 0.6 * 10.0 ** -dec * (1 + 1e-9):"),
+    ("f_rests_on_extra_taken", C, "sorted(rests) != others", "not set(others) <= set(rests)"),
+    ("f_rests_on_text_unheld", C, " or not all(isinstance(v, str) and v.strip() for v in rests.values()):", ":"),
+    ("f_stage_value_error_unnamed", C, "        except ValueError as exc:            # figures() and cap()", "        except ZeroDivisionError as exc:            # figures() and cap()"),
+    ("f_stage_oserror_words", C, '"%s: a file could not be read or written: %s: %s"', '"%s: the flow was refused: %s: %s"'),
+    ("f_harness_failed_counts_errors", "calib/gate/tests/breaks.py", "FAILED = re.compile(r" + '"^FAIL: ', 'FAILED = re.compile(r"^(?:FAIL|ERROR): '),
+    ("f_harness_only_error_not_said", "calib/gate/tests/breaks.py", 'verdict = "NOT CAUGHT: caught only' + ' by an error"', 'verdict = "NOT CAUGHT"'),
+    ("f_by_kit_shape_unheld", C, "        if not isinstance(by_kit, dict):\n            raise LinesRefused", "        if False:\n            raise LinesRefused"),
 ]
 
 TEST = [sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", "calib/gate/tests", "-t", ".", "-v"]
@@ -315,7 +363,7 @@ def main(argv=()):
             t.start()
         for t in threads:
             t.join()
-        caught = 0
+        caught, only_error = 0, 0
         for name, rel, old, new in breaks:
             hit, err, text = results[name]
             if hit is None:
@@ -324,11 +372,19 @@ def main(argv=()):
             if keep_files:
                 with io.open(os.path.join(OUT, name + ".txt"), "w", encoding="utf-8", newline="\n") as f:
                     f.write(text)
+            # GX8, F: whether a break was caught by a failure, or only by an error (not a catch), said per break and
+            # counted apart in the last line
             if hit:
                 caught += 1
-            say("%-36s %s%s" % (name, ("caught by " + short(hit)) if hit else "NOT CAUGHT",
-                                 ("; errored, not a catch: " + short(err)) if err else ""))
-        say("breaks: %d of %d caught%s" % (caught, len(breaks), "" if only is None else " (the breaks named with --only; no kept file written)"))
+                verdict = "caught by a failure: " + short(hit)
+            elif err:
+                only_error += 1
+                verdict = "NOT CAUGHT: caught only by an error"
+            else:
+                verdict = "NOT CAUGHT"
+            say("%-36s %s%s" % (name, verdict, ("; errored, not a catch: " + short(err)) if err else ""))
+        say("breaks: %d of %d caught by a failure; %d caught only by an error%s" % (
+            caught, len(breaks), only_error, "" if only is None else " (the breaks named with --only; no kept file written)"))
         if keep_files:
             with io.open(os.path.join(OUT, "result.txt"), "w", encoding="utf-8", newline="\n") as f:
                 f.write("\n".join(said) + "\n")

@@ -20,6 +20,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -60,6 +62,8 @@ elif cmd == "files":
     if cfg.get("tamper"):
         with io.open(cfg["tech"], "a", encoding="utf-8") as f:
             f.write("# changed by the flow\n")
+    if cfg.get("block_changed"):           # a file where the gate makes its directory of changed copies
+        open(os.path.join(os.getcwd(), "..", "..", "changed"), "w").close()
     files = cfg["files_list"] if "files_list" in cfg else [cfg.get("files_as") or cfg["tech"]]
     json.dump({"extraction_files": files}, open(sys.argv[4], "w"))
 else:
@@ -112,6 +116,8 @@ else:
         cards = ["R0 a m %.9f" % (b["r"] / 2 * m["r"] * rk), "R1 m b %.9f" % (b["r"] / 2 * m["r"] * rk)]
         if not (cfg.get("no_rc") or (copy and cfg.get("no_rc_on_copy"))):
             cards.append("C0 m 0 " + F(b["rc"] * k["rc"]))
+        if copy and cfg.get("no_r_on_copy"):
+            cards = [c for c in cards if not c.startswith("R")]
         port = "a b"
     elif cell in ("sub_large", "sub_small"):
         n = "s1" if cell == "sub_large" else "s2"
@@ -947,9 +953,12 @@ time.sleep(5)
 '''
 
 GATE_LIKE = r'''
-import os, sys
-sys.path.insert(0, sys.argv[1])
-import check
+import io, os, sys, types
+path = os.path.join(sys.argv[1], "check.py")      # loaded by its path, as tie.py does (GX8, A)
+check = types.ModuleType("check")
+check.__file__ = path
+sys.modules["check"] = check
+exec(compile(io.open(path, "rb").read(), path, "exec"), check.__dict__)
 print("closed" if check.protect() else "open")
 sys.stdout.flush()
 try:
@@ -962,8 +971,11 @@ sys.exit(1)
 
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "the gate's protection is Linux's prctl; run these tests in the image")
-class KilledGate(unittest.TestCase):
-    def test_a_process_that_prints_the_verdict_and_kills_the_gate(self):
+class GateProcClosed(unittest.TestCase):
+    """What protect() holds: the gate's own /proc entry is closed to a flow (it cannot open the gate's output by
+    /proc/<gate>/fd/1). What is above the gate is the caller's to close (README, "the output")."""
+
+    def test_a_flow_cannot_open_the_gates_output_by_its_proc_entry(self):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)
         evil, gate = os.path.join(tmp, "evil.py"), os.path.join(tmp, "gate_like.py")
@@ -1435,8 +1447,6 @@ class Modules(unittest.TestCase):
                            ("calib/gate/doubling.py", "calib/gate/doubling.py"), ("calib/gate/fieldsolve.py", "calib/gate/fieldsolve.py"),
                            ("calib/gate/layout.py", "calib/gate/layout.py"), ("calib/gate/strict.py", "calib/gate/strict.py")):
             for how in ("absent", "broken", "raises"):
-                if rel == "spec/__init__.py" and how == "absent":
-                    continue          # without it spec/ is a namespace package and spec/extractors.py still loads
                 with self.subTest(file=rel, how=how):
                     rc, out = self.run_copy(rel, how)
                     self.assertEqual(rc, 1, out)
@@ -1582,21 +1592,23 @@ class Harness(unittest.TestCase):
         rc, kept, _ = self.run_harness(self.GOOD)
         self.assertEqual(rc, 0)
         self.assertIn("tests exit 0; Ran 2 tests; OK", kept["baseline.txt"])
-        self.assertEqual(kept["result.txt"].split("\n")[-2], "breaks: 0 of 0 caught")
+        self.assertEqual(kept["result.txt"].split("\n")[-2], "breaks: 0 of 0 caught by a failure; 0 caught only by an error")
 
     def test_an_error_is_not_a_catch(self):
         brk = [("b", "f.txt", "x\n", "y\n")]
         rc, kept, said = self.run_harness(self.GOOD, (1, "ERROR: test_x (a.B.test_x)\nRan 2 tests\n\nFAILED (errors=1)", {"a.B.test_x", "a.B.test_y"},
                                                       [], ["a.B.test_x"], "Ran 2 tests"), brk)
         self.assertEqual(rc, 1)
-        self.assertEqual(said[-2:], ["%-36s NOT CAUGHT; errored, not a catch: B.test_x" % "b", "breaks: 0 of 1 caught"])
+        self.assertEqual(said[-2:], ["%-36s NOT CAUGHT: caught only by an error; errored, not a catch: B.test_x" % "b",
+                                     "breaks: 0 of 1 caught by a failure; 1 caught only by an error"])
 
     def test_a_fail_is_a_catch_and_errors_are_said_apart(self):
         brk = [("b", "f.txt", "x\n", "y\n")]
         rc, kept, said = self.run_harness(self.GOOD, (1, "FAIL: test_y (a.B.test_y)\nERROR: test_x (a.B.test_x)\nRan 2 tests", {"a.B.test_x", "a.B.test_y"},
                                                       ["a.B.test_y"], ["a.B.test_x"], "Ran 2 tests"), brk)
         self.assertEqual(rc, 0)
-        self.assertEqual(said[-2:], ["%-36s caught by B.test_y; errored, not a catch: B.test_x" % "b", "breaks: 1 of 1 caught"])
+        self.assertEqual(said[-2:], ["%-36s caught by a failure: B.test_y; errored, not a catch: B.test_x" % "b",
+                                     "breaks: 1 of 1 caught by a failure; 0 caught only by an error"])
         self.assertIn("caught by (FAIL): a.B.test_y; errored (not a catch): a.B.test_x", kept["b.txt"])
 
 
@@ -1788,6 +1800,15 @@ class PerArea(unittest.TestCase):
         self.assertIn(": the figure with the changed copies is -", f[0])
         self.assertEqual((result, gate_fail), ("not passed", 1))
 
+    def test_plates_with_the_changed_copies_unclaimed(self):
+        """GX8, F (WX7's table 2): with the copies, on a pair not claimed, a report and no FAIL."""
+        result, missed, gate_fail, lines = call(self, quiet, run_fake, claimed=False, c2_copy_mult=10.0)
+        self.assertEqual(fails(lines), [])
+        said = [t for m, _, t in lines if m == "report" and t.startswith("fake on ihp-sg13g2 control [not claimed in passed.json]: plate per area -")]
+        self.assertEqual(len(said), 1, lines)
+        self.assertIn(": the figure with the changed copies is -", said[0])
+        self.assertEqual(result, "not passed")
+
     def test_squares_with_the_changed_copies(self):
         result, missed, gate_fail, lines = call(self, quiet, run_fake, s2_copy_mult=10.0)
         f = fails(lines)
@@ -1923,7 +1944,8 @@ class AuthorityNumbers(unittest.TestCase):
     def test_the_numbers(self):
         self.assertEqual(check.numbers_of(AUTH), {"flow_process_timeout_s": 1200, "ring_process_timeout_s": 600, "fastercap_timeout_s": 900,
                                                   "tool_probe_timeout_s": 60, "figures_as_read_relative": 1e-12,
-                                                  "hand_arithmetic_relative": 1e-4, "field_solve_halfwidth_um": 30.0})
+                                                  "hand_arithmetic_relative": 1e-4, "field_solve_halfwidth_um": 30.0,
+                                                  "netlist_max_bytes": 1000000, "netlist_max_lines": 20000, "netlist_max_nodes": 1000})
         for k, v in AUTH["numbers"].items():
             if k != "what":
                 self.assertTrue(v["why"].strip() and v["measured"].strip() and "TO BE MEASURED" not in v["measured"], k)
@@ -1931,11 +1953,12 @@ class AuthorityNumbers(unittest.TestCase):
     def test_refusals(self):
         for why, change, words in (
                 ("an unknown key", {"spare_s": {"value": 1}}, "numbers holds spare_s, which the gate does not use"),
-                ("absent", {"ring_process_timeout_s": None}, "numbers.ring_process_timeout_s has no 'value'"),
-                ("infinite", {"fastercap_timeout_s": {"value": float("inf")}}, "numbers.fastercap_timeout_s has no 'value'"),
-                ("zero", {"field_solve_halfwidth_um": {"value": 0}}, "numbers.field_solve_halfwidth_um has no 'value'"),
-                ("not whole", {"flow_process_timeout_s": {"value": 1.5}}, "numbers.flow_process_timeout_s has no 'value' that is a finite positive whole number"),
-                ("text", {"tool_probe_timeout_s": {"value": "60"}}, "numbers.tool_probe_timeout_s has no 'value'")):
+                ("absent", {"ring_process_timeout_s": None}, "numbers.ring_process_timeout_s must be an object of exactly"),
+                ("infinite", {"fastercap_timeout_s": {"value": float("inf"), "why": "a", "measured": "b"}}, "numbers.fastercap_timeout_s has no 'value'"),
+                ("zero", {"field_solve_halfwidth_um": {"value": 0, "why": "a", "measured": "b"}}, "numbers.field_solve_halfwidth_um is 0, outside its range"),
+                ("negative", {"field_solve_halfwidth_um": {"value": -30.0, "why": "a", "measured": "b"}}, "numbers.field_solve_halfwidth_um is -30.0, outside its range"),
+                ("not whole", {"flow_process_timeout_s": {"value": 1.5, "why": "a", "measured": "b"}}, "numbers.flow_process_timeout_s has no 'value' that is a finite whole number"),
+                ("text", {"tool_probe_timeout_s": {"value": "60", "why": "a", "measured": "b"}}, "numbers.tool_probe_timeout_s has no 'value'")):
             with self.subTest(why=why):
                 self.assertIn(words, refused(self, check.numbers_of, self.auth_with(**change)))
 
@@ -2135,6 +2158,557 @@ class Ring(unittest.TestCase):
         self.assertEqual(len(taps), 14)
         self.assertAlmostEqual(slope, 0.2399, places=3)
         self.assertAlmostEqual(icpt, 4.194, places=2)
+
+
+
+# ------------------------------------------------------------------ GX8
+
+
+PLANT = "import os\nopen(os.path.join(%r, %r), 'w').close()\n"
+
+
+class ImportPath(unittest.TestCase):
+    """GX8, A (WX7 finding 1): nothing a parcel's process can write is on the gate's import path. A module named as
+    one the gate imports at its start (doubling at the tree's top, spec in the gate's directory: before GX8 both were
+    imported by name, with the gate's directory and the tree's top at the front of sys.path), one it imports late
+    (ctypes, in protect()) and a standard-library one (struct, which ctypes imports), a sitecustomize.py and a .pth, each written at the tree's
+    top and in the gate's directory before the gate starts: none of their code runs (each leaves a mark if it runs).
+    check.py runs as its own process on a copy of the gate and spec/, with --only passed, which reaches protect()
+    and the gate's last line."""
+
+    def run_planted(self, where, kind, name=None):
+        tmp = tempfile.mkdtemp(prefix="gx_plant_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        skip = shutil.ignore_patterns("__pycache__", "controls", "*.pyc")
+        shutil.copytree(GATE, os.path.join(tmp, "calib", "gate"), ignore=skip)
+        shutil.copytree(os.path.join(ROOT, "spec"), os.path.join(tmp, "spec"), ignore=skip)
+        marks = os.path.join(tmp, "marks")
+        os.makedirs(marks)
+        place = tmp if where == "top" else os.path.join(tmp, "calib", "gate")
+        if kind == "module":
+            fname, text = name + ".py", PLANT % (marks, name)
+        elif kind == "sitecustomize":
+            fname, text = "sitecustomize.py", PLANT % (marks, "sitecustomize")
+        else:
+            fname, text = "gx_plant.pth", "import os; open(os.path.join(%r, 'pth'), 'w').close()\n" % marks
+        with io.open(os.path.join(place, fname), "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        p = subprocess.run([sys.executable, "-I", "-B", os.path.join(tmp, "calib", "gate", "check.py"), "--only", "passed"],
+                           cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
+        out = p.stdout.decode("utf-8", "replace")
+        return sorted(os.listdir(marks)), out
+
+    def check_none_ran(self, where, kind, name=None):
+        ran, out = self.run_planted(where, kind, name)
+        self.assertEqual(ran, [], "the planted %s %s at %s ran:\n%s" % (kind, name or "", where, out))
+        self.assertNotIn("Traceback", out)
+        if sys.platform.startswith("linux"):
+            self.assertIn("the gate's own process is closed to the parcel's processes", out)   # protect() was reached
+        self.assertNotIn("loaded from neither Python's own directories", out)
+
+    def test_top_a_name_imported_at_start(self):
+        self.check_none_ran("top", "module", "doubling")
+
+    def test_top_a_name_imported_late(self):
+        self.check_none_ran("top", "module", "ctypes")
+
+    def test_top_a_stdlib_name(self):
+        self.check_none_ran("top", "module", "struct")
+
+    def test_gate_dir_a_name_imported_at_start(self):
+        self.check_none_ran("gate", "module", "spec")
+
+    def test_gate_dir_a_name_imported_late(self):
+        self.check_none_ran("gate", "module", "ctypes")
+
+    def test_gate_dir_a_stdlib_name(self):
+        self.check_none_ran("gate", "module", "struct")
+
+    def test_top_sitecustomize(self):
+        self.check_none_ran("top", "sitecustomize")
+
+    def test_gate_dir_sitecustomize(self):
+        self.check_none_ran("gate", "sitecustomize")
+
+    def test_top_pth(self):
+        self.check_none_ran("top", "pth")
+
+    def test_gate_dir_pth(self):
+        self.check_none_ran("gate", "pth")
+
+    def test_no_path_of_the_tree_on_sys_path(self):
+        """check.py itself puts nothing on sys.path (the test process's own entries are the test's)."""
+        with io.open(os.path.join(GATE, "check.py"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertNotIn("sys.path.insert", text)
+        self.assertNotIn("sys.path.append", text)
+        self.assertNotIn("import_module", text)
+
+
+class SelfCheck(unittest.TestCase):
+    """GX8, A.3: every module the gate's process holds was loaded from Python's own directories or from a file of the
+    gate's list; any other is a FAIL by name (module and file), at the start and before the last line."""
+
+    def foreign(self):
+        tmp = tempfile.mkdtemp(prefix="gx_foreign_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        f = os.path.join(tmp, "gx_foreign.py")
+        with open(f, "w") as fh:
+            fh.write("\n")
+        m = types.ModuleType("gx_foreign")
+        m.__file__ = f
+        return m, f
+
+    def test_foreign_modules(self):
+        m, f = self.foreign()
+        self.assertEqual(check.foreign_modules({"gx_foreign": m, "json": json, "check": check, "strict": strict,
+                                                "doubling": doubling, "spec.extractors": check.extractors, "sys": sys}),
+                         [("gx_foreign", f)])
+
+    def test_the_lists_files(self):
+        self.assertEqual(sorted(check.OWN_FILES), sorted(["calib/gate/check.py", "calib/gate/doubling.py", "calib/gate/fieldsolve.py",
+                                                          "calib/gate/layout.py", "calib/gate/strict.py", "spec/__init__.py", "spec/extractors.py"]))
+        for name in ("strict", "doubling", "fieldsolve", "layout", "spec", "spec.extractors"):
+            self.assertIn(os.path.realpath(sys.modules[name].__file__), check.OWN_REAL, name)
+
+    def with_foreign(self, fn):
+        m, f = self.foreign()
+        old = check.SELF_CHECK
+        sys.modules["gx_foreign"] = m
+        check.SELF_CHECK = True
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                rc = fn()
+        finally:
+            check.SELF_CHECK = old
+            del sys.modules["gx_foreign"]
+        lines = list(check.LINES)
+        del check.LINES[:]
+        return rc, lines, buf.getvalue().rstrip("\n").split("\n"), f
+
+    def test_at_the_start(self):
+        rc, lines, out, f = self.with_foreign(lambda: check.main(["--only", "inputs"]))
+        self.assertEqual(rc, 1)
+        self.assertEqual(out[-1], "GATE X: NOT PASSED")
+        self.assertIn(("FAIL", "gate", "a module the gate's process holds was loaded from neither Python's own directories nor the "
+                       "gate's list of files (at its start): gx_foreign from %s" % f), lines)
+
+    def test_before_the_last_line(self):
+        rc, lines, out, f = self.with_foreign(check.closing)
+        self.assertIn(("FAIL", "gate", "a module the gate's process holds was loaded from neither Python's own directories nor the "
+                       "gate's list of files (before its last line): gx_foreign from %s" % f), lines)
+
+    def test_none_when_not_the_gates_process(self):
+        m, f = self.foreign()
+        sys.modules["gx_foreign"] = m
+        try:
+            self.assertEqual(check.self_check("x"), [])
+        finally:
+            del sys.modules["gx_foreign"]
+
+
+LEAVES = r'''
+import json, os, subprocess, sys, time
+mode = sys.argv[3]
+if mode == "child_sleeps":
+    subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
+elif mode == "child_holds_the_log":
+    # a grandchild, left when its parent ends, that holds the flow's output (the log) open
+    subprocess.Popen([sys.executable, "-c", "import subprocess, sys; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'])"]).wait()
+elif mode == "child_then_too_long":
+    subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
+    time.sleep(600)
+json.dump({}, open(sys.argv[2], "w"))
+'''
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "process groups and /proc: run these tests in the image")
+class Leftovers(unittest.TestCase):
+    """GX8, B.2: each flow runs in a process group the gate makes; what is left of it when the flow returns or meets
+    its limit is ended, waited for, and named in a FAIL line."""
+
+    def run_flow(self, mode, timeout=60):
+        tmp = tempfile.mkdtemp(prefix="gx_leaves_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        script = os.path.join(tmp, "leaves.py")
+        with open(script, "w") as f:
+            f.write(LEAVES)
+        del check.LINES[:]
+        t = time.time()
+        try:
+            quiet(check.run_part_process, script, ["offers", "out.json", mode], os.path.join(tmp, "work"), "out.json", timeout=timeout)
+            said = None
+        except check.FlowError as exc:
+            said = str(exc)
+        took = time.time() - t
+        pgid = check.GROUPS[-1][0]
+        lines = list(check.LINES)
+        del check.LINES[:]
+        return said, took, pgid, lines
+
+    def test_a_child_left_sleeping(self):
+        said, took, pgid, lines = self.run_flow("child_sleeps")
+        self.assertEqual(said, "leaves.py offers left processes running after it returned; the gate ended them")
+        self.assertLess(took, 30)
+        self.assertEqual(check.group_members(pgid), [])
+        f = fails(lines)
+        self.assertEqual(len(f), 1, f)
+        self.assertTrue(f[0].startswith("leaves.py offers left 1 process running (pid "), f[0])
+        self.assertTrue(f[0].endswith("the gate ended it: a flow that leaves a process behind has not passed"), f[0])
+
+    def test_a_grandchild_holding_the_flows_output(self):
+        said, took, pgid, lines = self.run_flow("child_holds_the_log")
+        self.assertEqual(said, "leaves.py offers left processes running after it returned; the gate ended them")
+        self.assertLess(took, 30)
+        self.assertEqual(check.group_members(pgid), [])
+        self.assertTrue([t for t in fails(lines) if t.startswith("leaves.py offers left 1 process running")], lines)
+
+    def test_a_child_left_when_the_flow_meets_its_limit(self):
+        said, took, pgid, lines = self.run_flow("child_then_too_long", timeout=3)
+        self.assertEqual(said, "leaves.py offers did not finish in 3 s")
+        self.assertLess(took, 30)
+        self.assertEqual(check.group_members(pgid), [])
+        self.assertTrue([t for t in fails(lines) if t.startswith("leaves.py offers left 1 process running")], lines)
+
+    def test_nothing_left(self):
+        said, took, pgid, lines = self.run_flow("none")
+        self.assertIsNone(said)
+        self.assertEqual(fails(lines), [])
+
+
+class StrictBounds(unittest.TestCase):
+    """GX8, C.2 and C.3: the strict reader's whole numbers at the bound, both signs; a figure held to the decimals its
+    file writes it with, as written."""
+
+    def write(self, text):
+        fd, p = tempfile.mkstemp(prefix="gx_bound_")
+        os.close(fd)
+        self.addCleanup(os.remove, p)
+        with io.open(p, "w", encoding="utf-8") as f:
+            f.write(text)
+        return p
+
+    def test_whole_numbers_at_the_bound(self):
+        for sign in ("", "-"):
+            with self.subTest(sign=sign, digits=308):
+                v = strict.load_json(self.write('{"a": %s%s}' % (sign, "9" * 308)))["a"]
+                self.assertEqual(v, int(sign + "9" * 308))
+            with self.subTest(sign=sign, digits=309):
+                said = refused(self, strict.load_json, self.write('{"a": %s1%s}' % (sign, "0" * 308)))
+                self.assertIn("is beyond what a float holds", said)
+
+    def test_decimals_as_written(self):
+        for text, dec in (("67.2", 1), ("67.20", 2), ("67.0", 1), ("67", 0), ("6.72e1", None), ("67.2E0", None), ("0.0", 1),
+                          ("-67.25", 2), ("true", 0)):
+            with self.subTest(text=text):
+                v = strict.load_json(self.write('{"a": %s}' % text))["a"]
+                self.assertEqual(check.decimals_of(v), dec)
+
+    def lines_with(self, fig_text, hand):
+        t = json.loads(json.dumps(TARGETS))
+        t["pass_lines"]["X"][PLATE] = "@@"
+        p = self.write(json.dumps(t).replace('"@@"', fig_text))
+        a = json.loads(json.dumps(AUTH))
+        a["kits"]["ihp-sg13g2"]["plate"]["hand_af_per_um2"] = hand
+        return strict.load_json(p), a
+
+    def test_the_plate_at_each_bound(self):
+        # (the figure as written, the authority's hand figure, taken?): the bound is half a unit of the last decimal written
+        for text, hand, taken in (("67.2", 67.2262, True), ("67.3", 67.2262, False), ("67.1", 67.2262, False),
+                                  ("67.2", 67.2499, True), ("67.2", 67.2501, False), ("67.2", 67.1501, True), ("67.2", 67.1499, False),
+                                  ("67.22", 67.2249, True), ("67.22", 67.2251, False), ("67.22", 67.2250, True), ("67.22", 67.2149, False),
+                                  ("67.20", 67.2262, False), ("67.2262000", 67.2262, True), ("67.2262000", 67.2262006, False),
+                                  ("67", 67.4999, True), ("67", 67.5001, False),
+                                  ("6.72262e1", 67.2262, False), ("0", 67.2262, False), ("-67.2", 67.2262, False), ("true", 67.2262, False)):
+            with self.subTest(text=text, hand=hand):
+                targets, auth = self.lines_with(text, hand)
+                if taken:
+                    call(self, check.Lines, targets, auth)
+                else:
+                    said = refused(self, check.Lines, targets, auth)
+                    self.assertIn("sg13g2_metal2_over_metal1_af_um2", said)
+
+
+NUMBER_RANGES = {"flow_process_timeout_s": (int, 1, 86400), "ring_process_timeout_s": (int, 1, 86400),
+                 "fastercap_timeout_s": (int, 1, 86400), "tool_probe_timeout_s": (int, 1, 3600),
+                 "figures_as_read_relative": (float, 1e-15, 1e-6), "hand_arithmetic_relative": (float, 1e-9, 1e-2),
+                 "field_solve_halfwidth_um": (float, 5.0, 1000.0), "netlist_max_bytes": (int, 1000, 10 ** 9),
+                 "netlist_max_lines": (int, 10, 10 ** 7), "netlist_max_nodes": (int, 3, 5000)}
+
+
+class NumberRanges(unittest.TestCase):
+    """GX8, C.4: each entry of authority.json 'numbers' holds exactly value, why and measured, the texts not blank;
+    each value within its range, both ends taken, refused just outside."""
+
+    def with_entry(self, key, entry):
+        a = json.loads(json.dumps(AUTH))
+        a["numbers"][key] = entry
+        return a
+
+    def entry(self, key, value):
+        return {"value": value, "why": "a reason", "measured": "a measurement"}
+
+    def test_the_ranges_are_these(self):
+        self.assertEqual(check.NUMBER_KEYS, NUMBER_RANGES)
+
+    def test_each_range_both_sides(self):
+        for key, (kind, lo, hi) in sorted(NUMBER_RANGES.items()):
+            below, above = (lo - 1, hi + 1) if kind is int else (lo * (1 - 1e-9), hi * (1 + 1e-9))
+            for v, taken in ((lo, True), (hi, True), (below, False), (above, False)):
+                with self.subTest(key=key, value=v):
+                    a = self.with_entry(key, self.entry(key, v))
+                    if taken:
+                        self.assertEqual(call(self, check.numbers_of, a)[key], v)
+                    else:
+                        self.assertIn("numbers.%s is %r, outside its range" % (key, v), refused(self, check.numbers_of, a))
+
+    def test_entry_refusals(self):
+        k = "flow_process_timeout_s"
+        for why, entry, words in (
+                ("an extra key", {"value": 60, "why": "a", "measured": "b", "spare": 1}, "must be an object of exactly measured, value, why"),
+                ("no measured", {"value": 60, "why": "a"}, "must be an object of exactly measured, value, why"),
+                ("no why", {"value": 60, "measured": "b"}, "must be an object of exactly measured, value, why"),
+                ("not an object", 60, "must be an object of exactly measured, value, why"),
+                ("a blank why", {"value": 60, "why": "  ", "measured": "b"}, "has no 'why' text"),
+                ("a measured that is a number", {"value": 60, "why": "a", "measured": 3}, "has no 'measured' text"),
+                ("a blank measured", {"value": 60, "why": "a", "measured": ""}, "has no 'measured' text"),
+                ("true", {"value": True, "why": "a", "measured": "b"}, "has no 'value' that is a finite whole number"),
+                ("not whole", {"value": 60.5, "why": "a", "measured": "b"}, "has no 'value' that is a finite whole number"),
+                ("negative", {"value": -60, "why": "a", "measured": "b"}, "is -60, outside its range"),
+                ("zero", {"value": 0, "why": "a", "measured": "b"}, "is 0, outside its range"),
+                ("text", {"value": "60", "why": "a", "measured": "b"}, "has no 'value' that is a finite whole number"),
+                ("infinite", {"value": float("inf"), "why": "a", "measured": "b"}, "has no 'value' that is a finite whole number"),
+                ("NaN", {"value": float("nan"), "why": "a", "measured": "b"}, "has no 'value' that is a finite whole number"),
+                ("a whole number of 400 digits", {"value": 10 ** 400, "why": "a", "measured": "b"}, "is %r, outside its range" % 10 ** 400)):
+            with self.subTest(why=why):
+                self.assertIn("numbers.%s %s" % (k, words) if not words.startswith("is ") else "numbers.%s %s" % (k, words),
+                              refused(self, check.numbers_of, self.with_entry(k, entry)))
+        for why, entry in (("false", False), ("a float of a whole", 60.0)):
+            with self.subTest(why=why):
+                a = self.with_entry("figures_as_read_relative", {"value": entry, "why": "a", "measured": "b"})
+                said = refused(self, check.numbers_of, a)
+                self.assertIn("numbers.figures_as_read_relative ", said)
+
+
+class Causes8(unittest.TestCase):
+    """GX8, D: each cause named truly."""
+
+    def test_a_subnormal_value_is_refused_by_name(self):
+        for tok in ("4.9e-324", "1e-310", "2e-308"):
+            with self.subTest(tok=tok):
+                try:
+                    strict.spice_value(tok)
+                except ValueError as exc:
+                    self.assertEqual(str(exc), "'%s' is not a normal positive number: below 2.23e-308, the least a float holds at full precision" % tok)
+                else:
+                    self.fail("took %s" % tok)
+        self.assertEqual(strict.spice_value("2.3e-308"), 2.3e-308)
+
+    def test_a_subnormal_resistor_in_a_flows_netlist(self):
+        result, missed, gate_fail, lines = call(self, quiet, run_fake, claimed=True, extra=["R9 x y 4.9e-324"])
+        f = fails(lines)
+        self.assertEqual(len(f), 1, f)
+        self.assertTrue(f[0].startswith("fake on ihp-sg13g2, plate_large: refused: "), f[0])
+        self.assertTrue(f[0].endswith("line 3: '4.9e-324' is not a normal positive number: below 2.23e-308, the least a float holds at full precision"), f[0])
+
+    def test_effective_r_never_gives_a_value_not_finite_and_positive(self):
+        for res in ([("a", "b", 4.9e-324)], [("a", "m", 4.9e-324), ("m", "b", 1.0)], [("a", "b", 4.9e-324), ("a", "b", 1.0)]):
+            with self.subTest(res=res):
+                try:
+                    r = strict.effective_r(res, "a", "b")
+                except strict.Unsolved as exc:
+                    self.assertIn("one the solve cannot hold to its tolerance", str(exc))
+                else:
+                    self.fail("effective_r gave %r" % r)
+
+    def test_a_large_resistance_is_its_figure(self):
+        for res, want in (([("a", "b", 1e40)], 1e40), ([("a", "m", 1e40), ("m", "b", 1e40)], 2e40)):
+            with self.subTest(res=res):
+                r = strict.effective_r(res, "a", "b")
+                self.assertTrue(r is not None and abs(r / want - 1) < 1e-12, r)
+
+    def test_a_large_resistance_in_a_flows_netlist_is_the_resistance_line(self):
+        result, missed, gate_fail, lines = call(self, quiet, run_fake, claimed=True, r=1e38)
+        said = [t for t in fails(lines) if t.startswith("fake on ihp-sg13g2 (b) wire R: ")]
+        self.assertEqual(len(said), 1, lines)
+        self.assertFalse([t for t in fails(lines) if "no resistor path" in t], lines)
+
+    def test_a_network_the_solve_cannot_hold(self):
+        try:
+            strict.effective_r([("a", "m", 1e300), ("m", "b", 1e-300)], "a", "b")
+        except strict.Unsolved as exc:
+            self.assertIn("is one the solve cannot hold to its tolerance (a pivot of", str(exc))
+        else:
+            self.fail("solved")
+
+    def test_no_path_is_none(self):
+        self.assertIsNone(strict.effective_r([("a", "m", 1.0)], "a", "b"))
+
+
+class Sizes(unittest.TestCase):
+    """GX8, E: a netlist's bytes, lines and nodes, each limited by authority.json numbers; past a limit, refused by name
+    before the work; a MemoryError is a refusal by name."""
+
+    def write(self, text):
+        fd, p = tempfile.mkstemp(prefix="gx_size_")
+        os.close(fd)
+        self.addCleanup(os.remove, p)
+        with io.open(p, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        return p
+
+    NET = ".subckt pair p n\nC0 p n 1f\n.ends\n"        # 3 lines
+
+    def test_bytes_both_sides(self):
+        p = self.write(self.NET)
+        size = len(self.NET.encode("utf-8"))
+        self.assertEqual(os.path.getsize(p), size)
+        call(self, strict.read_rc_netlist, p, "pair", ["p", "n"], max_bytes=size)
+        self.assertEqual(refused(self, strict.read_rc_netlist, p, "pair", ["p", "n"], max_bytes=size - 1),
+                         "%s is %d bytes, more than the %d the gate reads (authority.json numbers.netlist_max_bytes)" % (p, size, size - 1))
+
+    def test_lines_both_sides(self):
+        p = self.write(self.NET)
+        call(self, strict.read_rc_netlist, p, "pair", ["p", "n"], max_lines=3)
+        self.assertEqual(refused(self, strict.read_rc_netlist, p, "pair", ["p", "n"], max_lines=2),
+                         "%s has more than the 2 lines the gate reads (authority.json numbers.netlist_max_lines)" % p)
+
+    def test_nodes_both_sides(self):
+        res = [("a", "m", 1.0), ("m", "b", 1.0)]
+        self.assertEqual(strict.effective_r(res, "a", "b", max_nodes=3), 2.0)
+        try:
+            strict.effective_r(res, "a", "b", max_nodes=2)
+        except strict.Unsolved as exc:
+            self.assertEqual(str(exc), "the resistor network joined to 'a' has 3 nodes, more than the 2 the gate solves (authority.json numbers.netlist_max_nodes)")
+        else:
+            self.fail("solved past the limit")
+
+    def test_memory_error_is_a_refusal(self):
+        p = self.write(self.NET)
+        old = strict.io.open
+
+        def no_memory(*a, **k):
+            raise MemoryError()
+        strict.io.open = no_memory
+        try:
+            self.assertEqual(refused(self, strict.read_rc_netlist, p, "pair", ["p", "n"]), "%s could not be held in memory" % p)
+            self.assertIn("cannot be read as JSON: MemoryError", refused(self, strict.load_json, p))
+        finally:
+            strict.io.open = old
+
+    def test_the_gate_gives_its_limits(self):
+        with Numbers(netlist_max_lines=2):
+            result, missed, gate_fail, lines = call(self, quiet, run_fake, claimed=True)
+        self.assertTrue([t for t in fails(lines) if t.endswith("has more than the 2 lines the gate reads (authority.json numbers.netlist_max_lines)")], lines)
+        with Numbers(netlist_max_bytes=1000):
+            result, missed, gate_fail, lines = call(self, quiet, run_fake, claimed=True, extra=["* " + "x" * 1000])
+        self.assertTrue([t for t in fails(lines) if "more than the 1000 the gate reads (authority.json numbers.netlist_max_bytes)" in t], lines)
+        with Numbers(netlist_max_nodes=2):
+            result, missed, gate_fail, lines = call(self, quiet, run_fake, claimed=True)
+        self.assertIn("fake on ihp-sg13g2: the resistor network joined to 'a' has 3 nodes, more than the 2 the gate solves "
+                      "(authority.json numbers.netlist_max_nodes)", fails(lines))
+
+
+class AuthorityStrict(unittest.TestCase):
+    """GX8, C.1: authority.json is read by the strict reader; its refusal is a FAIL by name."""
+
+    def test_a_number_beyond_a_float_in_the_authority(self):
+        tmp = tempfile.mkdtemp(prefix="gx_auth_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        skip = shutil.ignore_patterns("__pycache__", "controls", "*.pyc")
+        shutil.copytree(GATE, os.path.join(tmp, "calib", "gate"), ignore=skip)
+        shutil.copytree(os.path.join(ROOT, "spec"), os.path.join(tmp, "spec"), ignore=skip)
+        path = os.path.join(tmp, "calib", "gate", "authority.json")
+        with io.open(path, encoding="utf-8") as f:
+            text = f.read()
+        with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text.replace("{", '{"zz_big": 1%s, ' % ("0" * 400), 1))
+        p = subprocess.run([sys.executable, "-I", "-B", os.path.join(tmp, "calib", "gate", "check.py"), "--only", "inputs"],
+                           cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+        out = p.stdout.decode("utf-8", "replace").replace("\r\n", "\n").rstrip("\n").split("\n")
+        self.assertEqual(p.returncode, 1, out)
+        self.assertEqual(out[-1], "GATE X: NOT PASSED", out)
+        self.assertTrue([l for l in out if l.startswith("FAIL    lines    ") and "authority.json" in l and "is beyond what a float holds" in l], out)
+
+
+class WX7Breaks(unittest.TestCase):
+    """GX8, F: WX7's breaks that no test caught, each now caught here by assertion."""
+
+    def test_not_offered_not_a_list(self):
+        for not_offered in (3, "x", None, {"a": 1}):
+            with self.subTest(not_offered=not_offered):
+                fd, p = tempfile.mkstemp(prefix="gx_offers_")
+                os.close(fd)
+                self.addCleanup(os.remove, p)
+                with open(p, "w") as f:
+                    f.write(json.dumps({"offers": [], "not_offered": not_offered}))
+                self.assertIn("each a list", refused(self, check.read_offers, p))
+
+    def targets(self):
+        return json.loads(json.dumps(TARGETS))
+
+    def test_rests_on_extra_key_and_text(self):
+        for why, change in (("an extra key", lambda r: r.__setitem__("spare_within_percent", "a reason")),
+                            ("a blank reason", lambda r: r.__setitem__("wire_within_percent", "   ")),
+                            ("a number for a reason", lambda r: r.__setitem__("wire_within_percent", 5)),
+                            ("a list for a reason", lambda r: r.__setitem__("wire_within_percent", ["a"]))):
+            with self.subTest(why=why):
+                t = self.targets()
+                change(t["pass_lines"]["X"]["rests_on"])
+                self.assertIn("rests_on must give a reason, as text, for exactly", refused(self, check.Lines, t, AUTH))
+
+    def test_wire_against_by_kit_shape(self):
+        for by_kit in ([], "sky130A", 3, [["sky130A", "field_solve"]]):
+            with self.subTest(by_kit=by_kit):
+                t = self.targets()
+                t["pass_lines"]["X"]["wire_against_by_kit"] = by_kit
+                self.assertIn("wire_against_by_kit must be an object of kit to reference", refused(self, check.Lines, t, AUTH))
+        t = self.targets()
+        t["pass_lines"]["X"]["wire_against_by_kit"] = {"sky130A": ["field_solve"]}
+        self.assertIn("pass_lines.X.wire_against_by_kit gives", refused(self, check.Lines, t, AUTH))
+
+    def test_a_figure_missing_on_the_copy_is_named(self):
+        """stage's ValueError: a figure the netlist with the changed copies does not give is a Stops by name."""
+        result, missed, gate_fail, lines = call(self, quiet, run_fake, no_r_on_copy=True)
+        f = fails(lines)
+        self.assertEqual(f, ["fake on ihp-sg13g2 control: the control could not go on: the figures of the extraction with the changed copies: "
+                             "the netlist of wire_r has no resistor path between 'a' and 'b'"])
+
+    def test_a_file_the_gate_cannot_write_is_named(self):
+        """stage's OSError: its words."""
+        result, missed, gate_fail, lines = call(self, quiet, run_fake, block_changed=True)
+        f = fails(lines)
+        self.assertEqual(len(f), 1, f)
+        self.assertTrue(f[0].startswith("fake on ihp-sg13g2 control: the control could not go on: the gate's changed copy of the extraction files: "
+                                        "a file could not be read or written: "), f[0])
+
+    def test_the_harness_patterns_on_real_output(self):
+        """breaks.py's patterns on what unittest itself prints: a failure, an error, both, neither, and a failing subtest."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("gx_breaks_patterns", os.path.join(HERE, "breaks.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        body = {"fail": "        self.assertEqual(1, 2)\n", "error": "        raise KeyError('x')\n", "pass": "        pass\n",
+                "subfail": "        for i in (1, 2):\n            with self.subTest(i=i):\n                self.assertEqual(i, 1)\n"}
+        for case, kinds, want_failed, want_errored in (
+                ("a failure", ("fail", "pass"), ["t0"], []), ("an error", ("error", "pass"), [], ["t0"]),
+                ("both", ("fail", "error"), ["t0"], ["t1"]), ("neither", ("pass", "pass"), [], []),
+                ("a failing subtest", ("subfail", "pass"), ["t0"], [])):
+            with self.subTest(case=case):
+                tmp = tempfile.mkdtemp(prefix="gx_pat_")
+                self.addCleanup(shutil.rmtree, tmp, True)
+                os.makedirs(os.path.join(tmp, "calib", "gate", "tests"))
+                for pkg in (("calib", "gate"), ("calib", "gate", "tests")):
+                    io.open(os.path.join(tmp, *(pkg + ("__init__.py",))), "w").close()
+                with io.open(os.path.join(tmp, "calib", "gate", "tests", "test_pat.py"), "w", encoding="utf-8") as f:
+                    f.write("import unittest\n\n\nclass P(unittest.TestCase):\n" + "".join(
+                        "    def test_t%d(self):\n%s" % (i, body[k]) for i, k in enumerate(kinds)))
+                rc, out, seen, failed, errored, ran = mod.run_tests(tmp)
+                self.assertTrue(ran.startswith("Ran 2 tests in "), out)
+                self.assertEqual(len(seen), 2, out)
+                self.assertEqual([x.rsplit("_", 1)[1] for x in failed], want_failed, out)
+                self.assertEqual([x.rsplit("_", 1)[1] for x in errored], want_errored, out)
 
 
 if __name__ == "__main__":

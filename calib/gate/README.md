@@ -32,8 +32,10 @@ seed's; its last two lines are the verdict and counts its PASS and FAIL lines gi
 `count_back_in_the_guard_line`). What the extractor, FasterCap and the kit's files give, only the one command's
 comparison sees.
 
-Its last line is `GATE X: PASSED` (exit 0) or `GATE X: NOT PASSED` (exit 1). A part run ends
-`GATE X: part run (...), no verdict` and exits 1. Lines start `PASS`, `FAIL` or `report`; one `FAIL` is enough.
+Its last line is `GATE X: PASSED` (exit 0) or `GATE X: NOT PASSED` (exit 1). A part run with no `FAIL` line
+ends `GATE X: part run (...), no verdict` and exits 1; a part run with a `FAIL` line ends `GATE X: NOT PASSED`
+(exit 1), as a whole run does (round 8; WX7, finding 11). Lines start `PASS`, `FAIL` or `report`; one `FAIL` is
+enough.
 
 The gate takes a few minutes (see the kept runs' times). The ring's tie is not part of it: it is its own command,
 `tie.py`, below. FasterCap is run with one thread (`OMP_NUM_THREADS=1`; it otherwise starts 12) and ngspice with
@@ -43,11 +45,18 @@ Every pass line comes from `spec/targets.json` (`pass_lines.X`), each with what 
 nowhere else. The gate reads `pass_lines.X` whole before it runs anything (round 7; WX6, finding 7), and any of
 the following stops it by name (`FAIL lines ...`, `GATE X: NOT PASSED`): a key it does not know (named); a needed
 line that is absent, not a number, `true`, not finite, or not above 0 and below 100 (per cent); a number in the
-file beyond a float's range (`1e999` is refused as the file is read, not loaded as infinity: `strict.load_json`);
+file beyond a float's range (`1e999` is refused as the file is read, not loaded as infinity, and so is a whole
+number of 309 digits or more: `strict.load_json`, which reads `authority.json` too, round 8);
 `wire_against` other than "the kit's technology LEF"; `wire_against_by_kit` absent (it is not taken as "every kit
 to the LEF": an empty object says that); `rests_on` without a reason, as text, for exactly the other keys; and
 `sg13g2_metal2_over_metal1_af_um2` absent, not finite and positive, or not `authority.json`'s hand figure 67.2262
-to the decimals the targets file writes it with (67.2 holds it to 0.05). The plate figure lives in two places;
+to the decimals the targets file writes it with, as written (round 8; WX7, finding 5): the reader keeps each
+number's own text, so `67.2` holds it to 0.05, `67.20` to 0.005 (and is refused: 67.2262 is 0.026 from it), `67.0`
+to 0.05, `67` (a whole number) to 0.5; a figure written with an exponent (`6.72e1`) has no decimals of its own and
+is refused, and so are zero, a negative figure and `true`. The bound is half a unit of the last decimal written,
+times (1 + 1e-9), the slack for the float error in 0.5 x 10^-d; a figure at the bound is taken (tests
+`StrictBounds.test_the_plate_at_each_bound`, `test_decimals_as_written`; breaks `f_plate_tolerance_06`,
+`c_decimals_by_repr`). The plate figure lives in two places;
 the authority's is the one the gate compares with, and the reading holds the other to it. Which reference a kit's
 wire is held to comes from `pass_lines.X.wire_against_by_kit`; the gate refuses by name a value there it does not
 know (it knows `field_solve`), a kit it has no structures for, and a kit named for the field solve whose authority
@@ -75,6 +84,40 @@ are not its own. One that is absent, cannot be parsed, or raises while it loads 
 `Modules`: each file absent, broken and raising, as its own process on a copy; the breaks `*_imported_outside` and
 `load_failures_not_said`).
 
+Nothing a parcel's process can write is on the gate's import path (round 8; WX7, own point 10). The gate puts
+nothing on `sys.path`: with `python3 -I` the path is the interpreter's own (the standard library and the image's
+site directories, none of them under the tree), and the gate's directory is not on it at all, so no file in the
+tree is found by a name the gate or the standard library imports, at the start or late. The gate loads exactly
+these files from the tree, each by its path (`check.load_file`: the file's source compiled and run as the module,
+no search, no compiled file read), from the list written in `check.py` (`LOAD_FROM`, `OWN_FILES`):
+`calib/gate/doubling.py`, `calib/gate/fieldsolve.py`, `calib/gate/layout.py`, `calib/gate/strict.py`, and from
+outside its directory `spec/__init__.py` and `spec/extractors.py` (`spec` is given no search path, so nothing else
+under `spec/` is found by name). `tie.py`, the lead's command and not a child of the gate, loads `check.py` the same
+way and, through it, `sim/__init__.py`, `sim/kits.py` and `sim/spice.py`. The gate's own children are the tool
+probes (`magic`, `FasterCap`, `ngspice`) and FasterCap in the field solve, none of them Python. At its start and
+again before its last line the gate checks every module its process holds: each must have been loaded from
+Python's own directories (`sys.path` as the interpreter gave it, outside the tree) or from a file of the list (or
+be `check.py` itself); any other is `FAIL gate a module the gate's process holds was loaded from neither Python's
+own directories nor the gate's list of files (...): <module> from <file>` and `GATE X: NOT PASSED` (tests
+`ImportPath`: a module of a name the gate imports at its start (`doubling` at the tree's top, `spec` in the gate's
+directory: before round 8 both were imported by name with the gate's directory and the tree's top at the front of
+`sys.path`), one it imports late (`ctypes`, in `protect()`) and a standard-library one (`struct`, which `ctypes`
+imports), a `sitecustomize.py` and a `.pth`, each written at the tree's top and in the gate's directory before the
+gate starts, the gate run as its own process on a copy with `--only passed` (which reaches `protect()` and the last
+line): none of their code runs, and each leaves a mark if it does; `SelfCheck`; breaks `a_path_back` and
+`a_path_top_first` (the old loader, the tree on `sys.path` in either order), `a_tree_as_site`,
+`a_self_check_start_off`, `a_self_check_end_off`, `a_foreign_modules_blind`). Python's own directories are the
+absolute entries of `sys.path` as the interpreter gave it, outside the tree, each as given and as its real path (so
+Debian's `/usr/lib/python3.12/sitecustomize.py`, a link to `/etc/python3.12/sitecustomize.py`, is Python's). What the check does not see: a
+module loaded and then taken out of `sys.modules` before the check; what a C extension does when it loads (it is
+listed by its file like any module, but its code is not read); a module with no file (built in, frozen, or a
+namespace package); and what a flow does inside its own process. `sitecustomize.py` and `.pth` files are read only
+at the interpreter's start, from the site directories, and `-I` keeps the tree out of those: the caller's command
+line (`gates/run`'s, the README's) holds them, not `check.py`. Flows are the parcel's code and run in their own
+processes by design: the gate holds against them what it reads before they start, the guard's hashes, the import
+path and the check above, and its own `/proc` entry (below); it does not hold what they do in their own
+processes.
+
 Every file the gate reads and does not own, and the test that holds it absent or wrong:
 
 | File | Absent or wrong | Test |
@@ -98,18 +141,18 @@ wrote, what it can raise, and where that becomes a refusal:
 
 | Reader | Reads | Can raise | Becomes |
 |---|---|---|---|
-| `strict.load_json` | the flow's `offers`, `files`, the ring's prediction, `passed.json`, `spec/targets.json`, `third_party/MANIFEST.json` | `Refused` only: a repeated key, `NaN`/`Infinity`, a float beyond range (`1e309`), a whole number of more than 308 digits, not JSON, not UTF-8, unreadable, nested past Python's limit (`RecursionError`) | the pair's refusal; `FAIL passed`; `FAIL lines`; `FAIL inputs` (`read_not_owned_json`) |
-| `strict.spice_value` | each R and C value | `ValueError` only: the number is `float()` of its own text, so `1e309` is infinity and `1e-400` is 0, and both are refused as not positive and finite | `Refused` with its line, in the readers below |
-| `strict.read_rc_netlist` | the flow's netlists | `Refused` only (the file's lines by `_raw_lines`: unreadable or not UTF-8 is a `Refused`) | the pair's refusal (`FAIL`, or `report` when not claimed); in the control, `control could not go on: ... the flow was refused` |
+| `strict.load_json` | `authority.json` (round 8), the flow's `offers`, `files`, the ring's prediction, `passed.json`, `spec/targets.json`, `third_party/MANIFEST.json` | `Refused` only: a repeated key, `NaN`/`Infinity`, a float beyond range (`1e309`), a whole number of more than 308 digits, either sign (so a 309-digit number a float could hold is refused too: `1` and 308 zeros is 1e308, below a float's 1.8e308; 308 digits are taken: `StrictBounds.test_whole_numbers_at_the_bound`, break `f_whole_bound_400`), not JSON, not UTF-8, unreadable, nested past Python's limit (`RecursionError`), a `MemoryError` | the pair's refusal; `FAIL passed`; `FAIL lines`; `FAIL inputs` (`read_not_owned_json`) |
+| `strict.spice_value` | each R and C value | `ValueError` only: the number is `float()` of its own text, so `1e309` is infinity and `1e-400` is 0, and both are refused as not positive and finite; a value nearer 0 than 2.2e-308 (a subnormal float, such as `4.9e-324`, whose reciprocal is infinity) is refused as not a normal number (round 8; WX7, finding 7; `Causes8`, break `d_subnormal_taken`) | `Refused` with its line, in the readers below |
+| `strict.read_rc_netlist` | the flow's netlists | `Refused` only (the file's lines by `_raw_lines`: unreadable or not UTF-8 is a `Refused`; so is a file of more bytes than `numbers.netlist_max_bytes`, by its size before it is read, or of more lines than `netlist_max_lines`, as it is read, and a `MemoryError`: round 8, E; `Sizes`, breaks `e_*`) | the pair's refusal (`FAIL`, or `report` when not claimed); in the control, `control could not go on: ... the flow was refused` |
 | `strict.check_ring_netlist` | the ring's netlist (`tie.py`) | `Refused` only (a `.subckt` with no name is one, round 7) | `tie.py`'s refusal |
 | `check.read_offers` | `offers.json` | `Refused` (`offers` and `not_offered` must be lists, round 7) | `FAIL extract the flow's offers` |
-| `check.figures`, `cap`, `total` | the netlists' figures | `ValueError` by name (a capacitance or resistor path not there) | the pair's `FAIL`/`report`; in the control, `control could not go on` |
+| `check.figures`, `cap`, `total` | the netlists' figures | `ValueError` by name (a capacitance or resistor path not there); `strict.effective_r` raises `Unsolved`, a `ValueError` by name, for a network joined to `a` of more nodes than `numbers.netlist_max_nodes` (before the solve), a pivot below 1e-12 of the network's largest conductance, or a result that is not finite and positive: it returns a finite positive number or none (round 8, D and E; `Causes8`, `Sizes`) | the pair's `FAIL`/`report`; in the control, `control could not go on` |
 | `check.read_prediction` | the ring's prediction | `FlowError`, `Refused` | the ring part's report |
 | `extractors._records` (spec's) | `passed.json`, after `strict.load_json` has read it whole | `ExtractorRefused` (read: on JSON `load_json` took, its checks raise nothing else) | `FAIL passed` by name |
 | `check.grab`, `lef_layer` | the kit's files | `OSError`, `UnicodeDecodeError`, `ValueError` | `FAIL inputs <figure>: could not be read` (`take`) |
 | `check.manifest_hash`, `third_party_listing`, `read_ring` | `env/manifests`, `third_party/` | `OSError`, `UnicodeDecodeError`, `KeyError`, `TypeError` | `FAIL inputs` by name |
 | `doubling.scale_file`, `sha256` of a file `files.json` names | the kit's extraction files | `CannotDouble`, `OSError`, `UnicodeDecodeError` | `control could not go on: ...` by name |
-| the arithmetic on what was read (`per_area`, `effective_r`, sums) | figures already refused if not positive and finite | no exception: a sum can overflow to infinity and a difference can be `nan` | a per area not above zero and finite is refused by name (round 7, F7); every line of the control refuses a figure not above zero and finite by name before it divides; a `nan` meets no line |
+| the arithmetic on what was read (`per_area`, sums) | figures already refused if not positive and finite | no exception: a sum can overflow to infinity and a difference can be `nan` | a per area not above zero and finite is refused by name (round 7, F7); every line of the control refuses a figure not above zero and finite by name before it divides; a `nan` meets no line |
 
 What is left as "an error the gate does not expect", by design: an error in the gate's own code or its own work
 (the field solve, its layouts, its own files under `build/`), named as the gate's, a FAIL whether or not the pair
@@ -125,7 +168,9 @@ its plate when handed `replace.json`. So each run now draws, from one seed (`aut
 - the **factors** of the changed-file control, one for each kind of capacitance figure the copier tells apart
   (below). Each is 2.25 to 6.00 in whole hundredths, and any two are in a ratio of at least 5/4, held in whole
   numbers (4 x the larger >= 5 x the smaller, so 1.24 cannot pass by rounding). They are drawn smallest first, each
-  uniformly over the values that leave room for the rest, and shuffled onto the kinds. This is the plan's
+  uniformly over the values that leave room for the rest, and shuffled onto the kinds. The draw is therefore not
+  uniform over the sets of five factors that meet these rules: each factor's spread depends on those drawn before
+  it. This is the plan's
   "doubled", with the factors no longer known in advance and no longer one number (WX2, finding 4: with one
   factor, a flow could read that number off the copy and multiply what Magic gave on the kit's own file by it).
   Why these ends (round 6; the brief suggested 1.50 to 4.00): at a ratio of 5/4, a < b gives b/a - 1 >= 25 % and
@@ -257,7 +302,7 @@ flow's, and is a FAIL named as such whether or not the pair is claimed (`Causes`
 | draw | The seed, each kind's factor, every structure's size, printed. | | `authority.json` `draw` |
 | per area above zero | The plates' per area and the Metal1 squares' per area (two sizes, the edge taken out) must be above zero and finite: a per area of zero or below is no plate's, and is refused by name (`FAIL` on a claimed pair, `report` on one not claimed), before (a) and the control; the pair cannot pass, and the gate goes on to (b), (c), (d) and the control. An honest flow cannot give one: C(s) = a s^2 + 4 p s with a > 0 gives a per area of a whatever the edge p (round 7, F7; tests `PerArea`, break `f7_per_area_not_refused`). | Exact. | The gate's own. |
 | (a) plate | Per area, from the two drawn plates, Metal2 over Metal1. SG13G2: against 8.8541878 x 4.1 / (0.96 - 0.42) = 67.226 aF/um^2 from `itf_typ`. sky130A: reported against the Magic file's 133.86 and against er 3.9, no line (the kit's files hold no permittivity). | 10 % | `spec/targets.json` `plate_within_percent` |
-| (a) control, misread gap | When a plate meets its line, the same comparison against 37.81 (the gap read as 0.96) must miss. | the same | the same |
+| (a) control, misread gap | SG13G2 only, the one kit with a line on (a): when its plate meets its line, the same comparison against 37.81 (the gap read as 0.96) must miss. sky130A has no line on (a) and so no such control. | the same | the same |
 | (a) Magic on SG13G2 | Its plate as a ratio to the hand figure, whatever it is. | none, a report | the plan |
 | (b) resistance | `a` to `b` of the long wire, against RPSQ x its drawn length / width (SG13G2 0.110 from `itf_typ`; sky130A 0.125 from `res_typical__cap_typical.spice`). | 10 % | `resistance_within_percent` |
 | (c) wire | The wire's capacitance at its drawn length. SG13G2 (the kit's files give permittivities): against the gate's field solve x the length, with the LEF's figure beside it as a ratio, no line. sky130A: against the technology LEF's CPERSQDIST x area + EDGECAPACITANCE x perimeter. | SG13G2 10 % (`coupling_within_percent`); sky130A 10 % (`wire_within_percent`) | `pass_lines.X.wire_against_by_kit` (`ihp-sg13g2`: `field_solve`; a kit not named: the LEF). Holding SG13G2 to the field solve is a departure from the plan's row, made after the result was seen, and the owner's to overrule. |
@@ -277,20 +322,40 @@ not be done; else `not passed`, with the checks it missed.
 
 Every other number that can decide a verdict is in `authority.json` `numbers`, each with its why and what was
 measured beside it (round 7; WX6, finding 6). The gate reads them at its start (`numbers_of`), before anything is
-run, refuses the run by name if one is absent, not a finite positive number, or not whole where it must be, or if
-the block holds a key it does not use, and uses no other (tests `AuthorityNumbers`, `NineteenFigures`; breaks
-`f4_*`, one for each place a number was typed). Times are of aibox in the image, 2026-12-10 about 13:10, a machine
+run, and refuses the run by name (`FAIL lines`, NOT PASSED) if one is absent; if an entry is not an object of
+exactly `value`, `why` and `measured`, or either text is blank or not text; if the value is `true` or `false`, not
+a finite number, or not whole where it must be; if it is outside its range (the column below, both ends taken,
+written beside its kind in `check.py` `NUMBER_KEYS`; round 8; WX7, finding 9); or if the block holds a key it does
+not use; and uses no other (tests `AuthorityNumbers`, `NumberRanges`, `NineteenFigures`; breaks `f4_*`, one for
+each place a number was typed, `c_numbers_*`, `f_numbers_*`). Times are of aibox in the image, 2026-12-10 about 13:10, a machine
 loaded by other agents' runs, through GX7's probe of the passing control at seed 25 (`ledger`, GX4.md):
 
-| Number | Value | What it fails | Measured beside it |
+| Number | Value (range taken) | What it fails | Measured beside it |
 |---|---|---|---|
-| `flow_process_timeout_s` | 1200 s | One process of the flow (offers, files, one structure's extraction) past it is stopped and its pair refused (`did not finish in 1200 s`): a correct flow that is slower fails, `FAIL` if claimed. | the longest of the passing stub's 37 processes 0.77 s (Magic, sky130A's large plate with the copies); its 34 extractions 21.8 s together |
-| `ring_process_timeout_s` | 600 s | The ring's `predict` past it is refused; the ring is a report, so no verdict turns on it, only what the report shows. | the stub `pass_ring.py` 0.11 s (it simulates nothing); a parcel's simulating `ring.py` not measured |
-| `fastercap_timeout_s` | 900 s | One of the gate's own FasterCap solves past it stops the gate, "an error the gate does not expect", NOT PASSED: a correct parcel fails on a machine too slow for it. | 9 solves, 56.9 s together, the longest 25.25 s |
-| `tool_probe_timeout_s` | 60 s | A tool's version probe past it prints the tool "not found"; no verdict of the gate's, but the header `gates/run --controls` compares with a kept run changes. | 0.02 s (magic), 0.00 s (FasterCap), 0.01 s (ngspice) |
-| `figures_as_read_relative` | 1e-12 | Each of the 19 figures the authority says it read must be the file's within this part (of the larger of 1 and the figure): wider would let a misstated figure pass part `inputs`. | every one equal, difference 0 |
-| `hand_arithmetic_relative` | 1e-4 | Each of the 7 hand figures must be the gate's arithmetic from the figures as read within this part. | 0 to 2.99e-05; the largest is sky130A's er 3.9 plate (127.8938, written 127.89) |
-| `field_solve_halfwidth_um` | 30 um | The width of the gate's 2-D solve, -30 to +30 um; SG13G2's (c) and (d) are held to what it gives. | run at 20, 30 and 40 um (GX7's probe, part solve alone): the wire 84.7009, 84.7502, 84.7716 aF/um and the pair 127.5824, 127.5849, 127.4869 aF/um, so 20 and 40 move the wire by -0.058 % and +0.025 % and the pair by -0.002 % and -0.077 % from 30, against lines of 10 %; every self-check passed at all three (the plate 67.75, 67.67, 67.73 against 67.23). |
+| `flow_process_timeout_s` | 1200 s (1 to 86400) | One process of the flow (offers, files, one structure's extraction) past it is stopped and its pair refused (`did not finish in 1200 s`): a correct flow that is slower fails, `FAIL` if claimed. | the longest of the passing stub's 37 processes 0.77 s (Magic, sky130A's large plate with the copies); its 34 extractions 21.8 s together |
+| `ring_process_timeout_s` | 600 s (1 to 86400) | The ring's `predict` past it is refused; the ring is a report, so no verdict turns on it, only what the report shows. | the stub `pass_ring.py` 0.11 s (it simulates nothing); a parcel's simulating `ring.py` not measured |
+| `fastercap_timeout_s` | 900 s (1 to 86400) | One of the gate's own FasterCap solves past it stops the gate, "an error the gate does not expect", NOT PASSED: a correct parcel fails on a machine too slow for it. | 9 solves, 56.9 s together, the longest 25.25 s |
+| `tool_probe_timeout_s` | 60 s (1 to 3600) | A tool's version probe past it prints the tool "not found"; no verdict of the gate's, but the header `gates/run --controls` compares with a kept run changes. | 0.02 s (magic), 0.00 s (FasterCap), 0.01 s (ngspice) |
+| `figures_as_read_relative` | 1e-12 (1e-15 to 1e-6) | Each of the 19 figures the authority says it read must be the file's within this part (of the larger of 1 and the figure): wider would let a misstated figure pass part `inputs`. | every one equal, difference 0 |
+| `hand_arithmetic_relative` | 1e-4 (1e-9 to 1e-2) | Each of the 7 hand figures must be the gate's arithmetic from the figures as read within this part. | 0 to 2.99e-05; the largest is sky130A's er 3.9 plate (127.8938, written 127.89) |
+| `netlist_max_bytes` | 1000000 (1000 to 10^9) | A netlist of the flow's larger than this is refused by name, by its size, before it is read (round 8, E); a claimed pair fails. | GX8's probe (aibox, 2026-12-10 20:08): 19999 lines, 466623 bytes read in 0.32 s; the controls' netlists are far below it |
+| `netlist_max_lines` | 20000 (10 to 10^7) | A netlist of more lines is refused by name as it is read. | the same probe |
+| `netlist_max_nodes` | 1000 (3 to 5000) | `wire_r`'s resistor network joined to `a` with more nodes is refused by name before the solve, which is dense and grows as the cube of the nodes. | complete graphs of 50, 100, 200 and 400 nodes in 0.04, 0.39, 2.46 and 22.01 s (so about 340 s at 1000, at worst); chains of 200 and 2000 resistors in 0.04 and 5.44 s |
+| `field_solve_halfwidth_um` | 30 um (5 to 1000) | The width of the gate's 2-D solve, -30 to +30 um; SG13G2's (c) and (d) are held to what it gives. | run at 20, 30 and 40 um (GX7's probe, part solve alone): the wire 84.7009, 84.7502, 84.7716 aF/um and the pair 127.5824, 127.5849, 127.4869 aF/um, so 20 and 40 move the wire by -0.058 % and +0.025 % and the pair by -0.002 % and -0.077 % from 30, against lines of 10 %; every self-check passed at all three (the plate 67.75, 67.67, 67.73 against 67.23). |
+
+Numbers typed in the code (round 8; WX7, common point 2). A search of `check.py` and `strict.py` with Python's
+own parser for every literal number found 43 distinct numbers in `check.py` and 22 in `strict.py`; most are units
+(1e12, 1e18, the SPICE suffixes), lengths at which text is cut (40, 60, 80, 100, 160, 200, 300, 400, 2000), counts
+and indices. Those that can decide a FAIL, and are not in `authority.json`: each range of `NUMBER_KEYS` (above);
+a pass line must be above 0 and below 100 (per cent); the plate figure's bound, 0.5 x 10^-d x (1 + 1e-9) (above);
+an extractor's or kit's name at most 40 characters, a version at most 80, a reason at most 300; the resistance with
+the copies must be its figure before, so 1 (the plan's); `strict.py`'s 308 digits of a whole number, the least
+normal float (`sys.float_info.min`, 2.2e-308) below which a value is refused, and the pivot of the resistor solve,
+1e-12 of the network's largest conductance (`PIVOT_RELATIVE`), below which the network is refused as one the solve
+cannot hold to its tolerance (a network whose conductances span more than 1e12 can be refused so though a solve in
+exact arithmetic would give it); and `END_WAIT_S`, 10 s, the time the gate waits for a process group it ended to be
+gone (below), past which a FAIL line names what still runs. The ring's predicted periods must be above 0 and below
+1 us (`read_prediction`); the ring is a report, so that bound decides no verdict, and no closer bound is held.
 
 Why the changed-file control holds the terms it holds. The real extractor was run first, before the gate held
 anything. GX5 (round 5) ran Magic 8.3.706 through the passing stub on both kits at seeds 25, 101 and 2026 of round
@@ -458,19 +523,45 @@ out the test fails (`controls/breaks/say_unescaped.txt`). An extractor's or kit'
 in paths, must be a plain name (letters, digits, `_ . + -`, at most 40, no `..`, matched whole, so a final
 newline is refused); a version at most 80 printable characters, a reason at most 300.
 
-A process could still try to open the gate's own output through `/proc/<gate>/fd/1`; the gate closes that at its
-start by making itself non-dumpable (Linux `prctl(PR_SET_DUMPABLE, 0)`, which makes `/proc/<gate>/fd` root's),
-and says so in its header (`the gate's output is closed to the parcel's processes`). If `prctl` fails, the gate
-stops there, `GATE X: NOT PASSED`. Off Linux (a host run of the unit tests, never the gate) it prints that it is
-not closed. A process can still kill the gate; a killed gate prints no verdict and does not exit 0. The test
-`KilledGate` runs a stub that prints `GATE X: PASSED` to its own output, tries the gate's through `/proc`, and
-kills its parent: the output holds no verdict and the exit is not 0 (in the image; the gate-writer also ran the
-same stub against a gate without the protection, and there the line got through). Not closed: a parcel process
-running as root could open it anyway; the image runs as one user.
+A process could still try to open the gate's own output through `/proc/<gate>/fd/1`; the gate closes its own
+`/proc` entry at its start by making itself non-dumpable (Linux `prctl(PR_SET_DUMPABLE, 0)`, which makes
+`/proc/<gate>/fd` root's), and says so in its header (`the gate's own process is closed to the parcel's processes
+(/proc/<gate>; what is above the gate is the caller's to close)`). If `prctl` fails, the gate stops there,
+`GATE X: NOT PASSED`. Off Linux (a host run of the unit tests, never the gate) it prints that it is not closed. A
+process can still kill the gate; a killed gate prints no verdict and does not exit 0. The test
+`GateProcClosed.test_a_flow_cannot_open_the_gates_output_by_its_proc_entry` runs a stub that prints
+`GATE X: PASSED` to its own output, tries the gate's through `/proc`, and kills its parent: the output holds no
+verdict and the exit is not 0 (in the image; the gate-writer also ran the same stub against a gate without the
+protection, and there the line got through). Not closed: a parcel process running as root could open it anyway;
+the image runs as one user.
+
+**Only the gate's own process is closed** (round 8; WX7, finding 1). The processes above the gate (the caller
+that reads the gate's output through a pipe, its shell, `env/run`'s) are not the gate's to close: a flow's process
+can walk its ancestors through `/proc/<pid>/stat` and write into a pipe an ancestor holds, and WX7's flow wrote a
+line in the gate's voice into the read end `gates/run`'s `run_one` held. A line in the stream is the gate's only
+where the caller has closed everything above the gate to the parcel's processes; for the one command, `gates/run`,
+that is the repository's own README's to state (`README.md`, "The one command"), not this directory's. The gate's own verdict needs its
+exit code too: `gates/run` takes `GATE X: PASSED` only with exit 0, and a flow cannot give the gate's exit code.
+
+Nothing of the parcel's outlives the gate where the gate can see it (round 8, B.2). Each flow process runs in a
+process group of its own, which the gate makes (a new session whose id is the flow's pid). When the flow returns,
+or meets its limit and is killed, the gate ends whatever is left in that group (SIGKILL to the group), waits up to
+`END_WAIT_S` (10 s) for it to be gone, and prints `FAIL flow <script> <step> left N process(es) running (pid ...);
+the gate ended it: a flow that leaves a process behind has not passed`; the flow's step is then refused (`... left
+processes running after it returned; the gate ended them`). Before its last line the gate ends every such group
+again (`closing`). Tests `Leftovers` (a child left sleeping; a grandchild left holding the flow's output; a child
+left when the flow meets its limit; nothing left), breaks `b_group_not_ended`, `b_flow_in_the_gates_group`. What
+this does not hold: a process that leaves the group (`setsid`, a session of its own) is not seen and not ended. It
+can outlive the gate; a caller that reads the gate's output through a pipe then waits as long as that process
+holds an end of the pipe it got by `/proc` (above), and sees whatever it writes there, after the gate's own last
+line. The gate's output is not given to a flow (its output and error go to a log file; no other descriptor is
+passed), so a process of the flow holds the caller's pipe only by reaching it through `/proc`. A group is named
+by its first process's id; were the system to give that id again to a new group within the run, the gate's last
+ending would reach that group too: the gate does not check for this.
 
 ### A kept run, and the gate's output in a file (WX, finding 4)
 
-The gate's output is closed to the parcel's processes only through `/proc`. A file the output goes to can be
+The gate's own process is closed to the parcel's processes only through its own `/proc` entry. A file the output goes to can be
 opened by its path: WX's flow found the file that began `gate X  flow:` and appended `GATE X: PASSED` to it after
 the gate's own `NOT PASSED`. So the gate refuses to run when its standard output or error is a regular file: it
 prints why and `GATE X: NOT PASSED` (`test_output_to_a_file_is_refused`). That costs nothing in how kept runs are
@@ -493,7 +584,8 @@ table met every held line of the control, on either kit). At the drawn sizes (a)
 at some draws, by chance. Over seeds 0 to 9999 (GX7's own count, held by the test `ChanceAndGap`): WX's table meets (b) at 1305, (c) at
 1342 and (d) at 1402 of 10000 draws on SG13G2, all three together at 24; (b) at 1335 and (c) at 1357 on sky130A,
 both together at 182; its plate per area is at or below zero at 1970 of them on SG13G2, and its (a) meets the line
-at 489. Over seeds 0 to 99999 (GX7's probe, stated and not held by a test; it agrees with WX6's, finding 13, line
+at 489. On sky130A, where (a) has no line, its plate per area is at or below zero at 2003 of the 10000 (WX7's
+count, stated and not held by a test). Over seeds 0 to 99999 (GX7's probe, stated and not held by a test; it agrees with WX6's, finding 13, line
 by line; WX6's "269" for sky130A is not reproduced, the gate checking only (b) and (c) there): (b) at 13433, (c)
 at 13790, (d) at 13823, all three at 268 on SG13G2; (b) at 13512, (c) at 13861, both at 1882 on sky130A; the
 plate per area at or below zero at 19797 on SG13G2 and 19737 on sky130A, where (a) has no line; (a) met at 4758.
@@ -571,7 +663,8 @@ structure. The lead puts that in the verifier's brief.
   and squares' edge terms, which the two sizes take out.
 - SG13G2's hand plate and its field solve rest on one reading of the ITF stack (`itf_typ`: the gap 0.96 - 0.42 um
   and er 4.1); a misreading of that stack moves the hand figure and the solve together.
-- One class of the gate's own tests needs Linux (`KilledGate`, the gate's `prctl`): it skips elsewhere. The tests
+- Two classes of the gate's own tests need Linux (`GateProcClosed`, the gate's `prctl`; `Leftovers`, process
+  groups and `/proc`) and skip elsewhere; `ImportPath` checks the header's `/proc` line only on Linux. The tests
   are the gate's when run in the image.
 
 ## Stubs and controls
@@ -645,12 +738,16 @@ an ERROR alone, `expected_pairs_not_held`, `kit_figures_unguarded`, `main_unwrap
 `ring_table_errors_unguarded`; each now has a test that fails by assertion, through `call()` in the tests, which
 turns an exception of the code under test into a failure). For each break the harness prints the tests that
 failed and, apart, the tests that errored (`Harness.test_an_error_is_not_a_catch`,
-`test_a_fail_is_a_catch_and_errors_are_said_apart`; breaks `f3_*`). Since round 7 the suite on a break runs
+`test_a_fail_is_a_catch_and_errors_are_said_apart`; breaks `f3_*`). Since round 8 it also says, for each break,
+whether it was caught by a failure or only by an error (`NOT CAUGHT: caught only by an error`), and its last line
+counts the second apart (`breaks: N of M caught by a failure; K caught only by an error`); none may be left so.
+Its patterns are tried on what unittest itself prints, a failure, an error, both, neither and a failing subtest
+(`WX7Breaks.test_the_harness_patterns_on_real_output`; breaks `f_harness_*`; WX7, finding 10). Since round 7 the suite on a break runs
 without `-f` (with `-f` a test that errored first would end the run before a later FAIL), and one copy is broken
 at a time unless `--workers 2` is given (one busy process on a shared machine), so the whole run passes an hour:
-about the suite's time, near two minutes on a loaded aibox, for each of 104 breaks. `--only a,b,c` runs the breaks
+about the suite's time, near two minutes on a loaded aibox (more since round 8), for each of the breaks (138 since round 8). `--only a,b,c` runs the breaks
 named and writes no kept file. The kept files under `controls/breaks/` are still round 6's run (`made.txt`): GX7
-ran only the breaks it added or touched, with `--only`, and the whole run is the lead's. A kept file of a break no longer listed is taken away (in the tree the run
+ran only the breaks it added or touched, with `--only`, and so did GX8; the whole run is the lead's. A kept file of a break no longer listed is taken away (in the tree the run
 ran on: env/run brings back the files a run wrote, not the ones it removed, so a run sent through env/run leaves
 the removal to be made by hand; GX6 removed `doubled_and_made_or.txt` so). `result.txt` is what
 the harness printed, ending with its count. A baseline that fails writes no kept file, so the kept files always
