@@ -265,6 +265,30 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
         t = g.Tool(d)
         out = g.write_profiles(kits, t, tempfile.mkdtemp(prefix="gateA_w_"))
         ok = ok and t.stood_on == [] and out[kits[0].id][0] is not None
+        # round 9: the gate's reader run in a child of the tool's (WA8's stub, kept as stubs/fail_reads_the_gate_by_a_child):
+        # the lookup starts a Python process; the worker names it, the run line FAILs and each start is a report line
+        child = g.Tool(os.path.join(h.STUBS, "fail_reads_the_gate_by_a_child"))
+        ok = ok and child.stood_on == [] and child.started == []      # the probe starts nothing
+        try:
+            child.lookup(os.path.join(tempfile.mkdtemp(prefix="gateA_none_"), "none.lib"), "c", "Y", "A", "cell_rise", 10.0, 1.0)
+        except RuntimeError:
+            pass
+        said = " | ".join(child.stood_on)
+        ok = ok and "started a process, which a Liberty reader does not need: " in said and " -I -B -c " in said
+        ok = ok and len(child.started) == 1 and child.started[0][0] == "lookup" and child.started[0][1].startswith(sys.executable + " -I -B -c ")
+        lines = h.run(g, g.check_independence, child)
+        ok = ok and [m for m, n, t in lines] == ["FAIL", "report"] and has(lines, "run", "report", "the tool's lookup started a process: ")
+        # a profile command that starts a Python child is named; one that starts a process that is not Python is reported only
+        d = leaking_profile_tool(g, "import subprocess\nsubprocess.run([sys.executable, '-c', 'pass'])\nopen(out, 'w').close()\n")
+        t = g.Tool(d)
+        g.write_profiles(kits, t, tempfile.mkdtemp(prefix="gateA_w_"))
+        ok = ok and any(x.startswith("started a Python process: ") for x in t.stood_on) and [k_ for k_, c_ in t.started] == ["profile command"]
+        d = leaking_profile_tool(g, "import subprocess\nsubprocess.run(['true'])\nopen(out, 'w').close()\n")
+        t = g.Tool(d)
+        g.write_profiles(kits, t, tempfile.mkdtemp(prefix="gateA_w_"))
+        ok = ok and t.stood_on == [] and t.started == [("profile command", "true")]
+        lines = h.run(g, g.check_independence, t)
+        ok = ok and [m for m, n, tx in lines] == ["PASS", "report"] and has(lines, "run", "report", "the tool's profile command started a process: true")
         text = main_text(g, os.path.join(h.STUBS, "fail_reads_the_gate"))
         ok = ok and any(l.startswith("FAIL    run the tool stands on the gate's own files") for l in text.splitlines())
         text = main_text(g, os.path.join(h.STUBS, "pass_tool"))
@@ -273,13 +297,18 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
     brk("what the worker says the tool touched is not kept", "tool_does_not_stand_on_the_gate",
         '            self.note_stands(got.get("stands_on"))\n', '            pass\n')
     brk("what a profile command touched is not kept", "tool_does_not_stand_on_the_gate",
-        '                tool.note_stands(json.load(f))', '                json.load(f)')
+        '            tool.note_stands(seen.get("stands_on") if isinstance(seen, dict) else None)', '            pass')
     brk("the profile command is run without the watch", "tool_does_not_stand_on_the_gate",
         '[sys.executable, "-I", "-B", os.path.join(HERE, "toolworker.py"), "--profile", tool.dir, k.id, dest, stands]',
         '[sys.executable, "-I", os.path.join(tool.dir, "write_profile.py"), k.id, dest]')
     brk("the independence of the tool is not judged", "tool_does_not_stand_on_the_gate", '    check_independence(tool)\n    changed = verify_frozen()', '    changed = verify_frozen()')
     brk("a tool that stands on the gate's files is passed", "tool_does_not_stand_on_the_gate", '    if tool.stood_on:\n        say("FAIL", "run"', '    if False:\n        say("FAIL", "run"')
     brk("more than eight things the tool touched are kept", "tool_does_not_stand_on_the_gate", 'and len(self.stood_on) < 8:', 'and len(self.stood_on) < 8000:')
+    brk("what a lookup started is not kept", "tool_does_not_stand_on_the_gate",
+        '            self.note_started(got.get("started"), "lookup" if op != "probe" else "probe")\n', '')
+    brk("what a profile command started is not kept", "tool_does_not_stand_on_the_gate",
+        '            tool.note_started(seen.get("started") if isinstance(seen, dict) else None, "profile command")', '            pass')
+    brk("the processes the tool started are not printed", "tool_does_not_stand_on_the_gate", '    for kind, cmd in tool.started:\n', '    for kind, cmd in []:\n')
 
     @scenario("watch_sees_what_it_must")
     def s_watch(g):
@@ -360,13 +389,78 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
                 found = None
                 if os.path.exists(stands):
                     with io.open(stands, encoding="utf-8") as f:
-                        found = json.load(f)
+                        seen = json.load(f)
+                    found = seen.get("stands_on")
+                    started_by[0] = seen.get("started")
                 return code, os.path.exists(out), found
+            started_by = [None]
             ok = ok and profile("open(out, 'w').close()\n") == (0, True, [])
             ok = ok and profile("open(out, 'w').close()\nsys.exit(3)\n") == (3, True, [])
             ok = ok and profile("sys.exit('no profile today')\n") == (1, False, [])
             ok = ok and profile("open(%r).close()\nopen(out, 'w').close()\n" % os.path.join(gate, "libref.py")) == (0, True, ["opened libref.py"])
             ok = ok and profile("open(%r).close()\nraise RuntimeError('x')\n" % os.path.join(gate, "libref.py")) == ("raised", False, ["opened libref.py"])
+            ok = ok and started_by[0] == []
+            # round 9: the processes the tool starts. A real start through the interpreter: a profile command may start a
+            # process that is not Python (the chain's ngspice), and it is written down; a Python child is named
+            ok = ok and profile("import subprocess\nsubprocess.run(['true'])\nopen(out, 'w').close()\n") == (0, True, [])
+            ok = ok and started_by[0] == ["true"]
+            got = profile("import subprocess, sys\nsubprocess.run([sys.executable, '-c', 'pass'])\nopen(out, 'w').close()\n")
+            ok = ok and got[:2] == (0, True) and got[2] == ["started a Python process: %s -c pass" % sys.executable]
+            # a lookup (here the probe, at the tool's import) needs no process: any is named
+            r = run_worker("import subprocess\nsubprocess.run(['true'])\n" + names)
+            ok = ok and r.get("stands_on") == ["started a process, which a Liberty reader does not need: true"] and r.get("started") == ["true"]
+            r = run_worker(names)
+            ok = ok and r.get("started") == []
+            # the failing stub of round 9 (WA8's): a lookup that runs the gate's reader in a Python child of its own
+            io_dir = tempfile.mkdtemp(prefix="gateA_watch_io_")
+            rq, rs = os.path.join(io_dir, "q.json"), os.path.join(io_dir, "r.json")
+            write(rq, json.dumps({"op": "lookup", "args": [os.path.join(io_dir, "none.lib"), "c", "Y", "A", "cell_rise", 10.0, 1.0]}))
+            try:
+                tw.main(["toolworker.py", os.path.join(h.STUBS, "fail_reads_the_gate_by_a_child"), rq, rs])
+                with io.open(rs, encoding="utf-8") as f:
+                    r = json.load(f)
+            finally:
+                sys.path[:] = saved_path
+                for n in set(sys.modules) - saved_mods:
+                    sys.modules.pop(n, None)
+            ok = ok and len(r.get("started", [])) == 1 and r["started"][0].startswith(sys.executable + " -I -B -c ")
+            ok = ok and len(r.get("stands_on", [])) == 1 and r["stands_on"][0].startswith("started a process, which a Liberty reader does not need: " + sys.executable + " -I -B -c ")
+            # each kind of start, handed to the watch as the interpreter hands it (no process is made), one watch each:
+            # what is a Python process, what names the gate's directory, what is neither
+            lib_path = os.path.join(tw.GATE_DIR, "libref.py")
+            for ev, args, want in (
+                    ("subprocess.Popen", ("/usr/bin/python3.11", ["/usr/bin/python3.11", "-c", "pass"], None, None), "py"),
+                    ("subprocess.Popen", ("/bin/sh", ["/bin/sh", "-c", "python3 -c pass"], None, None), "py"),
+                    ("subprocess.Popen", (None, "env python -c pass", None, None), "py"),
+                    ("os.system", ("python3 x.py",), "py"),
+                    ("os.exec", ("/usr/bin/python3", ["python3", "y.py"], {}), "py"),
+                    ("os.posix_spawn", ("/usr/local/bin/python3.12", ["python3.12"], {}), "py"),
+                    ("os.spawn", (0, "/usr/bin/python3", ["python3", "z"], {}), "py"),
+                    ("os.fork", (), "py"),
+                    ("os.forkpty", (), "py"),
+                    ("subprocess.Popen", ("ls", ["ls", tw.GATE_DIR], None, None), "gate"),
+                    ("os.system", ("cat %s" % lib_path,), "gate"),
+                    ("subprocess.Popen", ("ngspice", ["ngspice", "-b", "deck.spice"], None, None), ""),
+                    ("subprocess.Popen", ("/opt/pythonista/tool", ["/opt/pythonista/tool", "-x"], None, None), ""),
+                    ("os.system", ("sort --reverse file",), "")):
+                w = tw.Watch(os.path.join(h.STUBS, "pass_tool"), any_start_is_a_fault=False)
+                try:
+                    w._hook(ev, args)
+                finally:
+                    found = w.stop()
+                kind = ("py" if found and found[0].startswith("started a Python process: ") else
+                        "gate" if found and found[0].startswith("started a process that names the gate's directory: ") else
+                        "" if not found else "other")
+                ok = ok and kind == want and len(found) <= 1 and len(w.started) == 1
+            ok = ok and w.started == ["sort --reverse file"]
+            # eight starts are kept, no more
+            w = tw.Watch(os.path.join(h.STUBS, "pass_tool"), any_start_is_a_fault=False)
+            try:
+                for i in range(12):
+                    w._hook("os.system", ("python3 n%d" % i,))
+            finally:
+                found = w.stop()
+            ok = ok and len(w.started) == 8 and len(found) == 8
             return ok
         finally:
             sys.path[:] = saved_path
@@ -377,7 +471,19 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
             ('        sys.addaudithook(self._hook)', '        pass', "the watch does not listen to what is opened"),
             ('if path.endswith(CODE_SUFFIXES) and self.forbidden(path):', 'if self.forbidden(path):', "the watch names a data file of the gate's"),
             ('if path.endswith(CODE_SUFFIXES) and self.forbidden(path):', 'if path.endswith(CODE_SUFFIXES):', "the watch names every Python file opened"),
-            ('        if not self.active or event != "open":', '        if event != "open":', "the watch goes on listening after it is stopped"),
+            ('        if not self.active:\n            return\n        if event in STARTS:', '        if event in STARTS:', "the watch goes on listening after it is stopped"),
+            ('        if event in STARTS:', '        if False:', "the watch does not see a process the tool starts"),
+            ('        if self.any_start:\n', '        if False:\n', "a lookup may start any process"),
+            ('        elif self.is_python(event, cmd):', '        elif False:', "a Python child of the profile command is let pass"),
+            ('        elif self.names_the_gate(cmd):', '        elif False:', "a child whose command names the gate's directory is let pass"),
+            ('        if event in ("os.fork", "os.forkpty"):\n            return True', '        if event in ("os.fork", "os.forkpty"):\n            return False', "a fork is not taken for a Python process"),
+            ('STARTS = {"subprocess.Popen", "os.system", "os.exec", "os.spawn", "os.posix_spawn", "os.fork", "os.forkpty", "os.startfile"}',
+             'STARTS = {"subprocess.Popen", "os.system"}', "the watch hears only subprocess and os.system"),
+            ('PYTHON_WORD = re.compile(', 'PYTHON_WORD = re.compile(r"^python$") or re.compile(', "a Python child is known only by a bare name"),
+            ('    watch = Watch(tool_dir, any_start_is_a_fault=False)', '    watch = Watch(tool_dir)', "the profile command may start no process at all"),
+            ('            json.dump({"stands_on": found, "started": watch.starts()}, f)', '            json.dump({"stands_on": found, "started": []}, f)', "what the profile command started is not written"),
+            ('    res["started"] = watch.starts()\n', '', "the result does not carry what the tool started"),
+            ('        if cmd not in self.started and len(self.started) < MOST:', '        if cmd not in self.started:', "more than eight starts are kept"),
             ('for name in sorted(set(sys.modules) - self.modules_before):', 'for name in sorted(set(sys.modules)):', "the watch names modules that were there before the tool"),
             ('            if isinstance(f, str) and self.forbidden(f):', '            if False:', "the watch does not look at the modules"),
             ('            if entry in self.path_before or not isinstance(entry, str):', '            if not isinstance(entry, str):', "the watch names a path that was there before the tool"),
@@ -471,9 +577,9 @@ def build(h, S, B, scenario, brk, patched, runr, has, mini_liberty):
             ('    for key in ("lookup_within_percent", "spice_within_percent", "chain_within_percent"):\n        if not number(lines.get(key)):', '    for key in ("lookup_within_percent", "chain_within_percent"):\n        if not number(lines.get(key)):', "the SPICE line is not read"),
             ('    for key in ("lookup_within_percent", "spice_within_percent", "chain_within_percent"):\n        if not number(lines.get(key)):', '    for key in ("lookup_within_percent", "spice_within_percent"):\n        if not number(lines.get(key)):', "the chain_delay line is not read"),
             ('        if key in WITHDRAWN_KEYS:\n', '        if False:\n', "the withdrawn by-kit line is not refused by its name"),
-            ('isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0', 'isinstance(v, (int, float)) and math.isfinite(v) and v > 0', "a bool is a number"),
-            ('isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0', 'isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0', "inf is a number"),
-            ('isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0', 'isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)', "0 is a line"),
+            ('        return finite(v) and v > 0', '        return (finite(v) or isinstance(v, bool)) and v > 0', "a bool is a number"),
+            ('        return finite(v) and v > 0', '        return isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0', "inf is a number"),
+            ('        return finite(v) and v > 0', '        return finite(v)', "0 is a line"),
             ('        if kit not in kit_ids:\n            bad.append("spice_against_by_kit names', '        if False:\n            bad.append("spice_against_by_kit names', "a kit that is no kit has a comparison"),
             ('        if by[kit] not in AGAINST:', '        if False:', "a comparison the gate does not know is let through"),
             ('AGAINST = ("chain", "grid_points")', 'AGAINST = ("chain", "grid_points", "twenty")', "the gate knows a comparison it does not make"),
