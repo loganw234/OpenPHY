@@ -112,7 +112,7 @@
         "profiles/"
       ],
       "gate": "tools/profile/gate",
-      "gate_sha256": "d2edeeef2b189ee3617084e8cf3f08b530f78134b2fb94de04c0fe3910fa9e6b",
+      "gate_sha256": "c2cfd0468763a487fb9867d8910d0494ee000bf4af4af621979191752a58a231",
       "pass_lines_sha256": "399cdafe12aef4089ffedfdedfe40dddf60e976f8574cf44b9ce69b8d3db9fe6",
       "work": "tools/profile/liberty.py",
       "in_image": true,
@@ -203,6 +203,20 @@
           ],
           "must": "fail",
           "kept": "tools/profile/gate/controls/fail_reads_the_gate.txt"
+        },
+        {
+          "name": "failing stub: a tool that runs the gate's own reader in a Python child",
+          "command": [
+            "tools/profile/gate/check.py",
+            "--tool",
+            "tools/profile/gate/stubs/fail_reads_the_gate_by_a_child",
+            "--profiles",
+            "tools/profile/gate/stubs/profiles",
+            "--only",
+            "env,1a,1b,1c,1d,2,3a,3b,4a,4b,4c,5,7"
+          ],
+          "must": "fail",
+          "kept": "tools/profile/gate/controls/fail_reads_the_gate_by_a_child.txt"
         },
         {
           "name": "failing stub: a profile that gives the typical corner's chain delay at slow",
