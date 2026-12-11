@@ -52,6 +52,19 @@ class Measures(unittest.TestCase):
         noisy = LOG + "t2                  =  5.0e-10\n"
         self.assertEqual(spice.measures_of(noisy, ["tpd"], "a run", "build/sim/x")["tpd"], 9.668e-11)
 
+    def test_a_line_of_a_measurements_form_that_holds_no_number_is_no_measurement(self):
+        """SP1e (WSP2's F10): 'tpd = 1.2.3' is not a measurement: alone it leaves tpd missing (refused by name,
+        not an IndexError); beside a real one it is not counted as a second."""
+        for log in ("tpd = 1.2.3\n", "tpd = .\n", "tpd = 1..2\n"):
+            try:
+                spice.measures_of(log, ["tpd"], "a run", "build/sim/x")
+            except Exception as exc:           # anything but SpiceError is a failure of this test, not an error
+                self.assertIsInstance(exc, spice.SpiceError, repr(exc))
+                self.assertIn("no measurement named tpd", str(exc))
+            else:
+                self.fail("not refused: %r" % log)
+        self.assertEqual(spice.measures_of("tpd = 1.2.3\n" + LOG, ["tpd"], "a run", "build/sim/x")["tpd"], 9.668e-11)
+
 
 POSIX = os.name == "posix"
 
@@ -153,12 +166,16 @@ class Simulator(unittest.TestCase):
         self.assertIsNone(self.found("dn"))
 
     def test_what_names_a_file_the_loader_or_the_simulator_reads_is_refused_by_name(self):
-        """SP1d (WSP1's finding 6): LD_AUDIT, GCONV_PATH, SPICE_... and NGSPICE_... (each set, not empty) are
-        refused; SPICE_USERINIT_DIR, which run() sets itself, and an empty value are not."""
-        for k in ("LD_AUDIT", "GCONV_PATH", "SPICE_LIB_DIR", "SPICE_SCRIPTS", "NGSPICE_INPUT_DIR"):
+        """SP1d (WSP1's finding 6), SP1e (WSP2's F8): each member of NAMED, SPICE_... and NGSPICE_... (each set, not
+        empty) are refused; SPICE_USERINIT_DIR, which run() sets itself, and an empty value are not; nor what passes
+        as it is (TMPDIR, TZ, LANG, LC_ALL, HOME), nor a name that only begins like one (SPICEX, NGSPICEX)."""
+        self.assertEqual(spice.NAMED, ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES"))
+        for k in ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES",
+                  "SPICE_LIB_DIR", "SPICE_SCRIPTS", "SPICE_", "NGSPICE_INPUT_DIR", "NGSPICE_"):
             self.refusal("%s is set (/x/y): it names what the simulator or its loader would read, so it is refused" % k, "ro", **{k: "/x/y"})
             self.allowed("ro", **{k: ""})
-        self.allowed("ro", SPICE_USERINIT_DIR="/x/y", HOME="/x", SPICEX="/x/y")
+        self.allowed("ro", SPICE_USERINIT_DIR="/x/y", HOME="/x", SPICEX="/x/y", NGSPICEX="/x/y", TMPDIR="/x", TZ="Europe/Vienna",
+                     LANG="en_US.UTF-8", LC_ALL="en_US.UTF-8")
 
     def test_a_relative_entry_is_not_searched_though_the_simulator_is_there(self):
         relative = os.path.relpath(self.place.p("ro"))
@@ -453,6 +470,19 @@ class Apart(unittest.TestCase):
             with open(os.path.join(cwd, ".spiceinit"), "a") as f:
                 f.write("* more\n")
         self.refused(Stand(then=more_init), ["8/.spiceinit (changed since this call wrote it)"])
+        for name in ("deck.spice", ".spiceinit"):              # SP1e: a change that keeps the length, and the first byte or the last
+            for at in (0, -2):
+                def same_length(cwd, name=name, at=at):
+                    p = os.path.join(cwd, name)
+                    with open(p, "rb") as f:
+                        data = bytearray(f.read())
+                    data[at] = ord("X") if data[at] != ord("X") else ord("Y")
+                    with open(p, "r+b") as f:
+                        f.write(bytes(data))
+                text = self.refused(Stand(then=same_length), ["8/%s (changed since this call wrote it)" % name])
+                self.assertNotIn("8/%s (changed" % ("deck.spice" if name == ".spiceinit" else ".spiceinit"), text)
+        for name in ("deck.spice", ".spiceinit"):              # SP1e: one taken away during the run
+            self.refused(Stand(then=lambda cwd, name=name: os.unlink(os.path.join(cwd, name))), ["8/%s (missing)" % name])
         r = self.ran(Stand(then=put("out.txt")), body="* b\n.control\nwrdata out.txt v(a)\n.endc")
         self.assertIn("out.txt", os.listdir(r.workdir))
         self.refused(Stand(then=put("out.txt")), ["8/out.txt (a file this call did not write)"], body="* b\n* wrdata out.txt v(a)")
@@ -467,7 +497,13 @@ class Apart(unittest.TestCase):
         cases = [("wrdata out.txt v(a)", {"out.txt"}), ("  WRDATA Out.TXT v(a)", {"Out.TXT"}), ("wrdata", set()),
                  ("write", {"rawspice.raw"}), ("write r.raw v(a)", {"r.raw"}), ("wrs2p s.s2p", {"s.s2p"}), ("wrs2p", set()),
                  ("writer x", set()), ("wrdatax y", set()), ("wrs2px y", set()), ("* wrdata c", set()),
-                 ("wrdata ../up", set()), ("wrdata /abs/x", set()), ("wrdata .", set()), ("write\nfoo bar", {"rawspice.raw"})]
+                 ("wrdata ../up", set()), ("wrdata /abs/x", set()), ("wrdata .", set()), ("write\nfoo bar", {"rawspice.raw"}),
+                 # SP1e (the planter's finding): a tab before the name and after it; a carriage return after the name and
+                 # after the word; quotes. A quoted name is taken with its quote, so the file the simulator writes
+                 # (without it) is refused after the run as one this call did not write: the safe side.
+                 ("wrdata\tt.txt v(a)", {"t.txt"}), ("wrdata t.txt\tv(a)", {"t.txt"}), ("wrdata x\r", {"x"}), ("wrdata x\r\nv", {"x"}),
+                 ("write\r", {"rawspice.raw"}), ("wrdata 'q x'", {"'q"}), ('wrdata "q.txt" v(a)', {'"q.txt"'}), ("wrdata\t", set()),
+                 ("wrdata..", set()), ("wrdata ..", set())]
         for deck, want in cases:
             self.assertEqual(spice.written_by(deck), want, deck)
 

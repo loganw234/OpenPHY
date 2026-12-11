@@ -27,9 +27,10 @@ gate loads this module before the first process of a parcel's, and a parcel's pr
   absolute, exist, and that the user can neither write nor make (ngspice in the image is a program, not a script,
   but it can start others by name). LD_PRELOAD set, or an entry of LD_LIBRARY_PATH that is not absolute or that
   the user can write or make, is refused by name, since either would load a library of the parcel's choosing; so is
-  LD_AUDIT or GCONV_PATH set, or any variable named SPICE_... or NGSPICE_... but SPICE_USERINIT_DIR (which run sets)
-  set, since each names a file or a directory the loader or the simulator would read (the image sets none of them).
-  The rest of the environment is passed on as it is: the home (HOME) among it (below);
+  any variable of NAMED set (LD_AUDIT, GCONV_PATH, LOCPATH, NLSPATH, TZDIR, HOSTALIASES, OMP_TOOL_LIBRARIES), or any
+  variable named SPICE_... or NGSPICE_... but SPICE_USERINIT_DIR (which run sets) set, since each names a file or a
+  directory the loader, the C library or the simulator would read (the image sets none of them). The rest of the
+  environment is passed on as it is (TMPDIR, TZ, LANG, LC_ALL, the home HOME among it: below);
 - the kit's start-up file (.spiceinit) is read once, when this module is loaded: one kit's (sky130A) is
   /headless/.spiceinit, in the home a parcel's process can write. The copy taken at load is the one each run
   writes beside its deck. A kit whose start-up file could not be read at load is refused by name at each run, and
@@ -54,6 +55,9 @@ gate loads this module before the first process of a parcel's, and a parcel's pr
   tree (traced for the kits' own decks); a deck that names a file of the tree by its path has it, and what it names
   in turn, read as they are then (two of the tree's callers'
   decks include files their gate wrote under build/ just before: calib/gate/tie.py, tools/profile/gate/pex.py).
+  A file a deck includes is code to the simulator as the deck is: a .control block in it can run a command
+  (shell), load a library (pre_osdi, codemodel) or read further files (source), and it can print a line of a
+  measurement's form (echo). What holds it is whatever holds its writer (above); this module does not.
 "Can write" is the access check or ownership (writer_of). Under env/run the PATH is the pinned one and none of this
 refuses; under the image's own PATH, whose first entry /headless/.local/bin does not exist and can be made, every
 run refuses. What this does NOT cover: a process of the parcel's still alive during the run (running as the same
@@ -149,6 +153,11 @@ def read_inits():
     return got
 
 
+# The variables by which the C library or a library the simulator links (glibc's loader, iconv, the locale and
+# message-catalogue code, the time-zone and host-alias code; libgomp's tool interface) is told to load code or read a
+# file or directory of the caller's naming (env/inside.py's LOADER_NAMED, less LD_PRELOAD, refused above with its
+# own words). Each is refused when set; the image sets none.
+NAMED = ("LD_AUDIT", "GCONV_PATH", "LOCPATH", "NLSPATH", "TZDIR", "HOSTALIASES", "OMP_TOOL_LIBRARIES")
 SIMULATOR = find(NAME, os.environ.get("PATH", ""))
 INITS = read_inits()
 
@@ -169,7 +178,7 @@ def simulator(environ):
     if environ.get("LD_PRELOAD"):
         raise SpiceError("LD_PRELOAD is set (%s): the simulator would load it" % environ["LD_PRELOAD"])
     for k in sorted(environ):
-        if environ[k] and (k in ("LD_AUDIT", "GCONV_PATH") or (k.startswith(("SPICE_", "NGSPICE_")) and k != "SPICE_USERINIT_DIR")):
+        if environ[k] and (k in NAMED or (k.startswith(("SPICE_", "NGSPICE_")) and k != "SPICE_USERINIT_DIR")):
             raise SpiceError("%s is set (%s): it names what the simulator or its loader would read, so it is refused" % (k, environ[k]))
     for d in environ.get("LD_LIBRARY_PATH", "").split(os.pathsep) if environ.get("LD_LIBRARY_PATH") else []:
         if not d or not os.path.isabs(d):
@@ -373,9 +382,10 @@ def measures_of(log, need, name, work):
         m = MEAS.match(line)
         if m:
             try:
-                found.setdefault(m.group(1).lower(), []).append(float(m.group(2)))
-            except ValueError:
-                pass
+                value = float(m.group(2))
+            except ValueError:            # '1.2.3' has a number's characters and is none: not a measurement
+                continue
+            found.setdefault(m.group(1).lower(), []).append(value)
     tail = "\n".join(log.splitlines()[-15:])
     missing = [n for n in need if n.lower() not in found]
     if missing:
