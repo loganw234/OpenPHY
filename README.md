@@ -159,8 +159,8 @@ not seen; nor is a process that one of those starts and leaves running, which ca
 run's last clearing. R2 judges the script handed to Python and nothing that script then loads (that is the
 prefix's and the clearing's), and it holds a script to being text, not to being what it should be: UTF-8 text that
 loads code by other means (`exec`, `marshal`) is run. An empty directory is in no hash. `--hash` does not walk the
-tree for R1: on a tree with a link under a gate it prints a hash that leaves out what is behind the link (a run
-refuses that tree). A caller who sets `OPENPHY_IN_IMAGE=1` makes the machine it runs on count as the image: the
+tree for R1: on a tree with a link under a gate it prints a hash that leaves out what is behind the link, and
+on one with a FIFO under a gate it waits for ever on reading it (a run refuses either tree). A caller who sets `OPENPHY_IN_IMAGE=1` makes the machine it runs on count as the image: the
 environment check and the gates that need the image are then run there directly. Inside the image `env/run`
 starts the command under a login shell (`bash -lc`), so the image's own login files run before it; they are the
 pinned image's. Outside a git checkout the tree is listed by a walk that applies only some of `.gitignore`'s
