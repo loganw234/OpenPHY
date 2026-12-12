@@ -1987,7 +1987,9 @@ read it when it was written, and no whole run of the one command had been made o
 verifier read it the same day on a copy with planted errors; its findings are mended in this text or, where the
 lead's ledger says so of one, passed over, and no verifier had read the mended text when the mends were made. A
 second verifier then read the mended text; its findings are mended or passed over in the same way, and no
-verifier had read those mends when they were made. The owner has not read it.
+verifier had read those mends when they were made. A third then read those mends, with A18's and with the
+amendment after it, on a copy with planted errors, and named no fault in this amendment's text; a verifier's
+reading shows nothing of a place it did not name. The owner has not read it.
 
 *The owner's words.* Two messages of 2026-12-12, each quoted whole, as he wrote it; both are recorded in the
 lead's ledger at the entry of 03:40:43. That entry is later than the last entry of the ledger's public copy, so
@@ -2049,10 +2051,13 @@ No verifier had read it when it was written, and no whole run of the one command
 holds it. A verifier read it the same day on a copy with planted errors; its findings are mended in this text
 or, where the lead's ledger says so of one, passed over, and no verifier had read the mended text when the mends
 were made. A second verifier then read the mended text; its findings are mended or passed over in the same way,
-and no verifier had read those mends when they were made. The owner has not read it. The lead's message that his
-second message below answers gave him its outline: the two tiers, that a reference circuit is made by the
-generator itself, lines written before results, members chosen by what the lane leans on, what a pass would not
-show, and a survey first. The rest is the lead's, and he has not seen it.
+and no verifier had read those mends when they were made. A third then read those mends, with A18's and with the
+amendment after it, on a copy with planted errors, and named no fault in this amendment's text, though it found
+A18 to claim this amendment's rule on unstated conditions for members that do not meet its words (mended there);
+a verifier's reading shows nothing of a place it did not name. The owner has not read it. The lead's message
+that his second message below answers gave him its outline: the two tiers, that a reference circuit is made by
+the generator itself, lines written before results, members chosen by what the lane leans on, what a pass would
+not show, and a survey first. The rest is the lead's, and he has not seen it.
 
 *The owner's words.* Two messages of 2026-12-12, each quoted whole, as he wrote it. The lead's ledger records
 the first at the entry of 07:35:51 and the second at the entry of 07:42:58. Both entries are later than the last
@@ -2073,11 +2078,11 @@ I write this into the plan as an amendment and start the survey: yes, or not now
 - Section 2's first item: no open serial link of 1 Gb/s or more with published silicon was found on the three
   open kits. So a circuit known to exist already is, on these kits, a cell or a device and not a lane.
 - Item 38 of `research/FINDINGS.md` is all that the earlier surveys found of silicon set against simulation on
-  the open kits: three rings, one a kit. On sky130 the measured frequency is 0.53 of the simulated one, and the
-  source does not say whether a schematic or an extracted layout was simulated. On SG13G2 it is 0.69 of the
-  extracted layout's and 0.58 of the schematic's, and the report itself calls that result "not yet justified".
-  On gf180mcu the measured fit, about 120 ps a stage, stands against the library table's 116.5 ps: a check
-  against a table, not against a simulation. Each has the standing that item gives it.
+  the open kits: three rings, one for each kit. On sky130 the measured frequency is 0.53 of the simulated one,
+  and the source does not say whether a schematic or an extracted layout was simulated. On SG13G2 it is 0.69 of
+  the extracted layout's and 0.58 of the schematic's, and the report itself calls that result "not yet
+  justified". On gf180mcu the measured fit, about 120 ps a stage, stands against the library table's 116.5 ps: a
+  check against a table, not against a simulation. Each has the standing that item gives it.
 
 *The lead's reading, the lead's and the owner's to overrule.*
 - His "measurement circuits" are read as a reference set for each kit: a short, named list of simple circuits
@@ -2153,30 +2158,32 @@ not in section 6's table. Bears on D15.* This amendment was written on 2026-12-1
 read it when it was written, and no whole run of the one command had been made on a tree that holds it. The
 owner has not read it, and he has been asked about no member and no line in it. A verifier read it the same day,
 with A16 and A17 as mended, on a copy with planted errors; its findings are mended in this text or, where the
-lead's ledger says so of one, passed over, and no verifier had read the mended text when the mends were made.
+lead's ledger says so of one, passed over, and no verifier had read the mended text when the mends were made. A
+second verifier then read the mended text, with the amendment after this one, on a copy with planted errors; its
+findings on this amendment are mended in the same way, and no verifier had read those mends when they were made.
 
-*What it rests on.* A17's rules, and the survey A17 tells of. After A17 was written, three second readers, one a
-kit, read the surveyors' claims again at their sources: 102 numbered rows and the paragraphs between them, with
-twelve changes made by the lead among them (figures, conditions, things a row said its source does not state,
-and one simulated figure made to read as measured; one of the twelve stood in a paragraph and not in a numbered
-row) and a key written and hashed first. The readers named eleven of the twelve. Counted by the lead's script
-over the rows of the readers' tables, 76 rows were the same at the source, 10 differed, 15 were the same in part
-and 1 was not reached; nine of the ten that differed are the lead's planted changes. One reader's own totals are
-not those of its own lists and another counts paragraphs as rows, so the script's count of table rows is used.
-Five of the surveyors' rows went to no second reader: two that the lead had set aside for the stamp their copy
-carries (S3 and S11 of sky130's), two that the surveyor's own later rows replaced (S1 and S2 of SG13G2's) and
-one that retells a check which says an AI tool wrote it (S4 of SG13G2's). The second reader of SG13G2 did not
-read two of the paragraphs it was given. No member rests on any of these. The surveyors' and the readers'
-reports are in the lead's ledger, later than the last entry of the ledger's public copy. A member below uses
-only figures that its second reader found the same at the source. Where that reader's verdict on a row a member
-rests on is not that the row is the same, the file says why beside the row: the difference was the lead's
-planted change and the reader's own reading gives the surveyor's figure back; or, for the ring, a condition that
-the surveyor's row carried over to a second chip is not that chip's, which the member's row tells. The lead's
-ledger had ruled that such a row goes back to its source by the lead before it is named anywhere. That was not
-done: the lead opened no source, and the explanation beside the row stands in the ruling's place. The same holds
-for one row that stands beside members as what was known of a simulation (K17 of SG13G2's, where the reader's
-difference is in other cells of the row). Two readings are two readings: nobody has read a source a third time,
-and no member has been simulated.
+*What it rests on.* A17's rules, and the survey A17 tells of. After A17 was written, three second readers, one
+for each kit, read the surveyors' claims again at their sources: 102 numbered rows and the paragraphs between
+them, with twelve changes made by the lead among them (figures, conditions, things a row said its source does
+not state, and one simulated figure made to read as measured; one of the twelve stood in a paragraph and not in
+a numbered row) and a key written and hashed first. The readers named eleven of the twelve. Counted by the
+lead's script over the rows of the readers' tables, 76 rows were the same at the source, 10 differed, 15 were
+the same in part and 1 was not reached; nine of the ten that differed are the lead's planted changes. One
+reader's own totals are not those of its own lists and another counts paragraphs as rows, so the script's count
+of table rows is used. Five of the surveyors' rows went to no second reader: two that the lead had set aside for
+the stamp their copy carries (S3 and S11 of sky130's), two that the surveyor's own later rows replaced (S1 and
+S2 of SG13G2's) and one that retells a check which says an AI tool wrote it (S4 of SG13G2's). The second reader
+of SG13G2 did not read two of the paragraphs it was given. No member rests on any of these. The surveyors' and
+the readers' reports are in the lead's ledger, later than the last entry of the ledger's public copy. A member
+below uses only figures that its second reader found the same at the source. Where that reader's verdict on a
+row a member rests on is not that the row is the same, the file says why beside the row: the difference was the
+lead's planted change and the reader's own reading gives the surveyor's figure back; or, for the ring, a
+condition that the surveyor's row carried over to a second chip is not that chip's, which the member's row
+tells. The lead's ledger had ruled that such a row goes back to its source by the lead before it is named
+anywhere. That was not done: the lead opened no source, and the explanation beside the row stands in the
+ruling's place. The same holds for one row that stands beside members as what was known of a simulation (K17 of
+SG13G2's, where the reader's difference is in other cells of the row). Two readings are two readings: nobody has
+read a source a third time, and no member has been simulated.
 
 *Where the sets are held.* In `spec/reference.json`, a file beside the budget's. For each member it gives its
 kit, its tier, what is made, the published figure, the conditions its source states and does not state and what
@@ -2194,18 +2201,25 @@ file, and nothing else of the plan. No gate reads the file yet. They do not hold
   is wide, from 10 to 32 percent either side in this set. For the matching member the band is the lead's, 20
   percent either side. The ratio to the typical figure is reported beside it. Where a member's source leaves a
   condition unstated, its row says which and what the lead assumes in its place; by A17's rule such a member has
-  a wide band or is no member, and each of these keeps its maker's own band, least to greatest, which is the
-  wide band meant. None is given a narrower one.
+  a wide band or is no member. Each of the kit's own numbers keeps its maker's own band, least to greatest,
+  which is the wide band meant, and none is given a narrower one. The matching member, whose source does not
+  state the count of samples behind a point, has the lead's band of 20 percent, an assumption and no maker's.
+  The measured devices of the next line have no band at all, though sky130's two state no temperature, probe,
+  instrument or count of samples and SG13G2's two no instrument. For those the lead lets the span between the
+  kit's slow and fast corners stand in the place of a band; A17's words do not say that it may, and the owner
+  has not been asked.
 - Between the corners, for a measured device: the measured figure lies between the results at the kit's slow and
   fast corners, at the conditions the measurement states. The ratio of measured to the typical result is
   reported. Each source gives one device: sky130's rows name one die by its label, and SG13G2's files name a
   module and state no die.
 - No line: the result and its ratio are reported, and the row says why there is no line.
-- A miss will fail parcel R's gate once that gate is built, and the lead decides in the ledger what it shows;
-  what a miss means in each tier is A17's, with the exception A17 names. No line here is set or changed after a
-  result of the project's own. Several are written knowing a published simulated figure, the maker's own or a
-  third party's. The file names those that the lead found in the rows a member rests on and in the rows that
-  stand beside it; the lead looked for no other, and nobody has set that list against the reports.
+- A miss will fail the gate of the parcel that builds the member, once that gate is built (parcel R's for
+  sixteen of these nineteen; gate X's for gf180mcu's wire and plate, if they are built; the nineteenth, that
+  kit's ring, has no line to miss), and the lead decides in the ledger what it shows; what a miss means in each
+  tier is A17's, with the exception A17 names. No line here is set or changed after a result of the project's
+  own. Several are written knowing a published simulated figure, the maker's own or a third party's. The file
+  names those that the lead found in the rows a member rests on and in the rows that stand beside it; the lead
+  looked for no other, and nobody has set that list against the reports.
 
 *sky130A.* Three of the kit's own numbers (the ids with a k) and two of measured silicon (with an s). The
 measured devices come from the open repository of raw device data for this kit.
@@ -2332,26 +2346,39 @@ set.
 **A19. The measured ring on SG13G2: its report read on the owner's word, and the ring of 13 stages named in that
 kit's set with no line.** *Adds nothing to a row of section 6. Adds one member to the set A18 names for SG13G2.
 Changes no pass line and no gate.* This amendment was written on 2026-12-12 by the lead. No verifier had read it
-when it was written, and no whole run of the one command had been made on a tree that holds it. The owner has
-not read it. His answer below allows a reading. He was not asked whether the ring should be a member of a set:
-that it is one, and with no line, is the lead's decision and his to overrule.
+when it was written, and no whole run of the one command had been made on a tree that holds it. A verifier then
+read it the same day, with the mends of A16 to A18 and of the findings file, on a copy with planted errors, and
+would not have let it be merged as it stood. Of the seven errors planted it named six; the one it missed was a
+clause taken out of this amendment's account of what the surveyor did not read. Its findings are mended in this
+text or, where the lead's ledger says so of one, passed over, and no verifier had read those mends when they
+were made. Three things that reading does not show. A place the verifier did not name is not shown sound by it.
+Where a mend changed a sentence, nobody has checked that every other place that tells the same thing was changed
+with it, beyond the places this amendment and item 38 of the findings file name. And nobody has checked that no
+mend took a true clause out, beyond that one reading. This amendment and the findings file's corrections were
+written on two branches, and the merge that joined them checks nothing: that verifier was the first to read the
+two against each other, and found them to disagree on where the ring's figures are still called read once and on
+whether the project had read the report before; both are mended here. The owner has not read it. His answer
+below allows a reading. He was not asked whether the ring should be a member of a set: that it is one, and with
+no line, is the lead's decision and his to overrule.
 
 *The owner's words.* One message of 2026-12-12, quoted whole, as he wrote it. The lead's ledger records it at
 the entry of 09:03:09, which is later than the last entry of the ledger's public copy. The lead had asked him
-whether a reader may open the report in the repository of this ring, which is under GPL-3.0 and which the
-project had not read, to read its figures, copying no file; the two answers offered were "Yes, read only" and
-"Keep it barred". His answer:
+whether a reader may open the report in the repository of this ring, which is under GPL-3.0 and which the lead
+had barred to the third survey, to read its figures, copying no file; the two answers offered were "Yes, read
+only" and "Keep it barred". The report was not new to the project: item 38 of research/FINDINGS.md has held
+figures of this ring since the plan phase, read then from this same report. His answer:
 
 > Yes it may
 
 *The lead's reading of it* (the lead's; his to overrule). What is allowed is what was asked and no more: a
 reader may open the report and read its figures. No file of that repository is saved anywhere: what is fetched
-goes through a pipe to the screen. A figure, its unit, where it stands and a short phrase may enter this tree;
-no table whole, no paragraph, no image. The report's own tables of numbers and logs of its measurement lie in a
-folder below the report's; they were read for their figures on the lead's ruling, which he was told of. Not
-allowed: the design's own files (netlists, layouts, code, scripts, and the folder of the report's simulation
-files), a mirror or a fork of the repository, and any use of its code or layout by the generator. The answer
-does not make the ring a member.
+goes through a pipe to the screen, and what a reader read stays in the record of its work on the owner's
+machine. A figure, its unit, where it stands and a short phrase may enter this tree; no table whole, no
+paragraph, no image. The report's own tables of numbers and logs of its measurement lie in a folder below the
+report's; they were read for their figures on the lead's ruling, which he was told of. Not allowed: the design's
+own files (netlists, layouts, code, scripts, and the folder of the report's simulation files), a mirror or a
+fork of the repository, and any use of its code or layout by the generator. The answer does not make the ring a
+member.
 
 *What was read, and by whom.* A fourth survey, of this one report. One surveyor read its contents page, eight of
 its chapters whole and six text files of its data folder, and set down 56 rows and a list of what the report
@@ -2363,16 +2390,16 @@ chip. It named all four changes. By the lead's count of its table it found 57 of
 and 5 partly so; its own count says 55 the same, which its table does not bear out. Four rows were not the same
 without a change of the lead's (S3, S26, S27, S50): no sentence of this amendment rests on them, and the lead
 did not go back to the report for them. Where that reader says a thing is not stated, it read five chapters by
-line and four by search only, and says so. Its brief asked it to write its own list of what the report does not
-state before it opened the claims; by its transcript it read the report first, and it wrote that list down
-nowhere before its report. By their transcripts and by the lead's listing of their folders neither reader saved
-a file of the repository; the lead has not read their two short filter scripts line by line. Both reports are in
-the lead's ledger, later than the last entry of the ledger's public copy. Nobody has read the design's files,
-and on the owner's terms nobody may.
+line or by search and four by search only, and says so. Its brief asked it to write its own list of what the
+report does not state before it opened the claims; by its transcript it read the report first, and it wrote that
+list down nowhere before its report. By their transcripts and by the lead's listing of their folders neither
+reader saved a file of the repository; the lead has not read their two short filter scripts line by line. Both
+reports are in the lead's ledger, later than the last entry of the ledger's public copy. Nobody has read the
+design's files, and on the owner's terms nobody may.
 
 *The member.* One row more for ihp-sg13g2, in the form of A18's tables and held to the file by the same checks.
 With it that kit's set has five of the kit's own numbers and three of measured silicon, and the three sets have
-twenty members.
+twenty members, seventeen of them parcel R's to build.
 
 | member | what is made | the published figure | conditions: stated, not stated, assumed | line |
 |---|---|---|---|---|
@@ -2394,30 +2421,50 @@ also goes to a pad through about 587 ohm, one has a header), a divider by 32 and
 the authors' own layout. None of that is made here, and none of it may be taken from the design's files. So the
 ratio that is reported mixes three things that this member cannot tell apart: how far the kit's models are from
 this chip, what the wiring and the special stages cost, and how the measurement's unstated conditions stood. The
-report's own two simulated figures are reported beside it for that reason: its schematic figure with the pad is
-the nearer thing to what is made here.
+report's own two simulated figures are reported beside it for that reason. By the lead's judgement the schematic
+figure is the nearer of the two to what is made here, which has no wiring; but that figure is with the pad,
+which is not made, and the 242.6 MHz that the report's data table gives in the row whose column named pad holds
+0 may be nearer still, if that column means what its name suggests; the report's text does not explain it.
 
 *Read twice and not named.* Held to the file word for word, as A18's lists are.
 - ihp-sg13g2, rows of RS4 that RR4 read again: the same chip's ring of 101 stages, measured at 135.4 MHz where
   its extracted netlist gives 27.7 MHz, which the report calls an open anomaly (S16, S18, S31, S33, S45, S46);
-  and the other 40 rows, on the chip, its cells, the 13-stage ring's other measurements and the report's
-  simulations and doubts, four of which the second reader found partly not the source's (S3, S26, S27, S50). Row
-  S39 stands beside the member above as what was known of a simulation.
+  and 35 rows on the chip, its cells, the 13-stage ring's other measurements and the report's simulations and
+  doubts (S1 to S7, S12 to S14, S20, S22 to S29, S34 to S38, S40 to S42, S44, S47 to S53), four of which the
+  second reader found partly not the source's (S3, S26, S27, S50). Row S39 stands beside the member above as
+  what was known of a simulation.
+
+*Found since, where A18 says nothing was found.* Held to the file word for word. A18's own sentence on a ring's
+stage stands in A18 as it was written and is no longer true of SG13G2; the file holds this one in its place.
+- A ring's stage with its conditions stated: on sky130 the one measured ring states no trim setting, supply or
+  temperature for its measured figure, and the kit's own table of ring delays states no library, supply or
+  temperature, so neither is a member. On SG13G2 the one measured circuit found is the ring of 13 stages that
+  A19 names as a member with no line: its report, read on the owner's word, gives no reading of the supply at
+  the chip and no temperature as a number.
 
 *What a pass of SG13G2's set will not show.* Anything of this ring: it has no line, and a set passes without it.
 That the ring made here is the measured one. What the supply at the chip, the temperature or the count of chips
 was. Whose the gap is. And all that A17 and A18 list.
 
-*Changed with it.* `spec/reference.json` holds the member and the sentence above, and its account names this
-amendment. The three checks of the plan's test that hold that file now read A18 and A19 together: one row for
-each member in one of the two, each listed sentence once in the two. They are still not counted among the
-fourteen. A18's own sentences are not changed: its count of nineteen members and its words that, until this
-amendment, SG13G2 has no measured circuit in its set stand as written.
+*Changed with it.* `spec/reference.json` holds the member and the two sentences above, and its account names
+this amendment. The three checks of the plan's test that hold that file now read A18 and A19 together: one row
+for each member in one of the two, each listed sentence once in the two. They are still not counted among the
+fourteen; no other test names the file and no gate's code does. After a verifier's finding the first of the
+three also holds that a member with a line has words that do not begin "no line" and that hold the word of the
+line's kind; it still does not hold that the words say what the line's numbers mean. A18's own sentences are not
+changed. Three of them are out of date with this amendment and stand as written: its counts of members (nineteen
+in all, two of measured silicon on SG13G2, sixteen for parcel R); its sentence that the one measured circuit
+found on SG13G2 is in a repository the project does not read and that no set names its figures; and its words
+that no source is given with a licence, which this member's source is. Its words that, until this amendment,
+SG13G2 has no measured circuit in its set are true as written.
 
-*Not done by this amendment.* Nothing is built or simulated. D13 and the budget's note on this ring still say
-that its figures were read once; their wording is under gate M's hash and is a later seam's.
-`research/FINDINGS.md` is corrected in a commit of its own, as A18 says. Rows S54 to S56 of the survey, on the
-chip's converter, its serial port and its pads, went to no second reader and are used nowhere.
+*Not done by this amendment.* Nothing is built or simulated. A row of amendment A7 that cites D13,
+`spec/budget.py` in two places and `spec/targets.json` in the two written from them still say that this ring's
+figures were read once; section 2 still says that three rings have been measured, and `research/plan_numbers.py`
+labels them so. None of these is changed here: they are a later seam's. Item 38 of the findings file lists the
+same places, and neither list is offered as complete. `research/FINDINGS.md` is corrected in a commit of its
+own, as A18 says. Rows S54 to S56 of the survey, on the chip's converter, its serial port and its pads, went to
+no second reader and are used nowhere.
 
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the
