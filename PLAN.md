@@ -2708,8 +2708,9 @@ K9 and its places c2, c3 and c6. No member rests on those, and where a sentence 
 went to no second reader. A figure used here is the surveyor's, in the surveyor's report, and its second reader
 found it the same at the source; where that reader's verdict on a row is not that the row is the same, the file
 says why beside the row. The six reports are in the lead's ledger, later than the last entry of the ledger's
-public copy. Nobody has read a source a third time. The lead's key records that the lead looked at the source at
-each of the twelve places it changed, and no more.
+public copy. Nobody has read a source a third time. The lead's key records that the lead looked, in the
+surveyor's fetched copy of the source, at eleven of the twelve places it changed, and no more; of the twelfth, a
+current that the surveyor's script took from a data file, it says that the lead had not redone the figure.
 
 *SG13G2's two thresholds.* A18 gives sg-k-vtn and sg-k-vtp no line, because the maker's own model report gives a
 simulated threshold at the edge of the page's band or outside it. The rows that reason rests on, K17 and K18 of
