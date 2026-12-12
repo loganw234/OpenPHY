@@ -613,10 +613,11 @@ of SATA Revision 3.0 appears to be served from sata-io.org; nobody here opened i
   words that read as TopMetal1's, the budget file was named once for its two places, and the third ring's missing
   instrument was not told. The planted error it missed was a clause on what a surveyor had not read; so the lead set
   the fourth surveyor's own table of what it left unread against item 38, which no reader had been asked to do, and
-  added what was missing there: the report's plots and the fuller report elsewhere. The same was not done for the
-  first three surveyors' reports. Nobody has read these last mends, and no whole run of the repository's one command
-  has been made on a tree that holds this text; that command and the tools that carry a tree to the public
-  repository do not read prose.
+  added what was missing there: the report's plots and the fuller report elsewhere. The same was not done then for
+  the first three surveys' reports; one reader has done it since, against the plan's amendment A18 and the reference
+  file, and what it found is told in A18. No item of this file was changed from it. Nobody has read these last
+  mends, and no whole run of the repository's one command has been made on a tree that holds this text; that command
+  and the tools that carry a tree to the public repository do not read prose.
 - **Survey 5 (2026-12-12)** read the fuller report of the SG13G2 rings' measurement in its authors' other
   repository, which the owner allowed to be read for its figures in a second answer, copying no file: one surveyor,
   then two second readers who were given its 133 rows and lines with eight changes of the lead's among them and

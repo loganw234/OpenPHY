@@ -2161,6 +2161,10 @@ with A16 and A17 as mended, on a copy with planted errors; its findings are mend
 lead's ledger says so of one, passed over, and no verifier had read the mended text when the mends were made. A
 second verifier then read the mended text, with the amendment after this one, on a copy with planted errors; its
 findings on this amendment are mended in the same way, and no verifier had read those mends when they were made.
+A reader of the lead's then set what the seven reports of this survey say their readers left unread against this
+amendment (WU18: one reader, no error planted to measure it, no source opened). The paragraph on what was not
+found is mended from its table and a list of what was seen and not read is added after it, each item of both
+read by the lead at the report it cites; no verifier had read that mend when it was made.
 
 *What it rests on.* A17's rules, and the survey A17 tells of. After A17 was written, three second readers, one
 for each kit, read the surveyors' claims again at their sources: 102 numbered rows and the paragraphs between
@@ -2261,22 +2265,77 @@ own measurement files.
 | sg-s-idp | one low-voltage p-device, W 10 um and L 0.13 um; its drain current at the slow, typical and fast corners | 1.932 mA in magnitude measured with gate and drain 1.2 V below the source, which is 193.2 uA/um; 1.587 mA with the drain 0.6 V below; 0.219 mA with it 0.05 V below; one device, module S548 | as for the n-device | 1.932 mA lies between the magnitudes of the results at the slow and the fast corner; reported: the ratio of measured to the typical result, the other two figures, and the threshold by the page's method against 0.439 V in magnitude, worked the same way |
 
 *Not found, by the surveyors' one reading.* The second readers were given rows to read again, not absences to
-search for.
-- Noise and jitter (D15): no measured phase noise, jitter or device noise was found on any of the three kits. On
+search for. Each sentence below tells what was not found in what the surveyors read, and no more. The places
+that they saw and did not read, where a thing named below could stand, are listed after these sentences.
+- Noise and jitter (D15): no measured phase noise, jitter or device noise was read on any of the three kits. On
   gf180mcu one row gives the spread of a ring's frequency read at a pad, which its surveyor says is not a jitter
-  figure. SG13G2's own model reports say that no flicker-noise measurement had been made on its devices when
-  they were written.
+  figure, and the maker's plots of its models beside hardware, flicker noise among them by their surveyor's
+  word, were not read. Of SG13G2's own model reports the two that were read say that no flicker-noise
+  measurement had been made on its devices when they were written.
 - A comparator's offset: no measured comparator or sense amplifier was found on any kit. Matching has one
   member, on gf180mcu, from its maker's plot. On sky130 and SG13G2 only the models' own mismatch parameters were
-  found, and those are not a published figure of a circuit.
-- A ring's stage with its conditions stated: on sky130 the one measured ring states no trim setting, supply or
-  temperature for its measured figure, and the kit's own table of ring delays states no library, supply or
-  temperature, so neither is a member. On SG13G2 the one measured circuit found is a ring in a repository the
-  project does not read. Item 38 of research/FINDINGS.md holds figures of that ring from the earlier surveys,
-  with its report's own words that the result is not yet justified; no set names them.
-- A measured line driver or output stage, a measured pad capacitance, and anything measured at 1 GHz or above:
-  none was found on any kit. By the surveyors' word the libraries' own pad figures for sky130 and SG13G2 stand
-  in items 32 to 35 of research/FINDINGS.md from the earlier surveys; they were not read again.
+  found, and those are not a published figure of a circuit. One paper on gf180mcu gives measured figures of an
+  amplifier, its offset among them by the surveyor's row alone; the second reader did not reach a copy it could
+  read (S20).
+- A ring's stage with its conditions stated: on sky130 the one measured ring in the rows read twice states no
+  trim setting, supply or temperature for its measured figure, and the kit's own table of ring delays states
+  no library, supply or temperature, so neither is a member. On SG13G2 the one measured circuit found is a
+  ring in a repository the project does not read. Item 38 of research/FINDINGS.md holds figures of that ring
+  from the earlier surveys, with its report's own words that the result is not yet justified; no set names
+  them.
+- A measured line driver or output stage and a measured pad capacitance: none was found on any kit. Anything
+  measured at 1 GHz or above: no figure was read on any kit. SG13G2's two RF model reports list S-parameter
+  measurements of its RF devices; the surveyor read those reports' front matter and tables and not their
+  plots, and gives no figure from them. By the surveyors' word the libraries' own pad figures for sky130 and
+  SG13G2 stand in items 32 to 35 of research/FINDINGS.md from the earlier surveys; they were not read again.
+
+*Seen and not read.* From that reader's table, each item read by the lead at the report it cites. It is one
+reader's table of seven reports, with no error planted to measure it; the reader opened no source, so it tells
+where something was left unread and not what stands there. None of these places has been read since.
+- sky130A: a public dataset of NIST's, of measurements of this kit's test tiles at low temperature, whose README
+  says that it holds ring oscillators of standard cells and some measurements at room temperature. Its page and
+  README were read and its archives were not fetched (RS1).
+- sky130A: in the repository of measured device data that this kit's two measured members come from, one
+  n-device's file and one p-device's were read. The other devices' files, its notebooks and the documents of its
+  test tile's pads were not (RS1).
+- sky130A: a paper of NIST's on the noise of a ring oscillator, of which the page was read and the paper was
+  not, in a process that the page does not name; a paper on measured analog cells, read no further than its
+  abstract because the copy carries a licensed-download mark; and a shuttle chip's project of which a search
+  summary gives a ring's measured frequency beside a simulated one, which the surveyor of another kit saw and
+  nobody read (RS1, RS3).
+- gf180mcuD: the plots of the maker's document that set its models beside hardware for each 3.3 V and 6 V
+  device, and its mismatch plots for the 6 V devices and the bipolar devices (RS2).
+- gf180mcuD: of the measured ring's own project, a one-page report, a figure, the extracted netlist and a file
+  of statistics. A comment in its testbench that guesses one tap's frequency was read by the surveyor alone
+  (RS2, RR2).
+- gf180mcuD: 84 pages of shuttle projects were fetched by a script that scanned their feedback sections, and
+  were not read through (RS2).
+- ihp-sg13g2: of the maker's model reports the two on RF devices were read, by the surveyor and by the second
+  reader, and no other. The two on the low-voltage devices, which the issue behind row S3 names, were larger
+  than the readers' tool takes (RS3, RR3).
+- ihp-sg13g2: the specification was read as pages and not in its PDF form (RS3). The second reader's rows for
+  two members, the p-device's current and its threshold, give the later of the page's two builds as the place
+  read, and the file names the earlier; that reader also read cells of the earlier build's tables by a script,
+  and its rows do not say that these two were among them (RR3).
+- ihp-sg13g2: the second reader, which did not search for what the surveyor said it had not found, remarks that
+  the specification's page of measurement conditions lists a matching coefficient of the MOS devices (RR3).
+- ihp-sg13g2: the folders of measured data other than the MOS devices', and the documents of the test
+  structures, were listed and not opened (RS3).
+- ihp-sg13g2: two ring projects on a shuttle chip, whose pages state no measurement and whose results are said
+  to be in a sheet that the reader could not read; a repository of the maker's that gathers designs sent for
+  manufacture, none of which was opened; and papers on bipolar rings and on other circuits, seen in search
+  summaries only (RS3).
+- One surveyor wrote that it recalls, with no source, papers of the maker's with ring delays and measured noise
+  and mismatch of SG13G2's CMOS, and that it did not find them (RS3).
+
+That reader's table has 66 rows. It marks 27 as bearing on what this amendment says and not told by it. The
+twelve items above, with the amplifier and the RF devices' measurements in the sentences before them, tell of 23
+of those; the four others the reader gives as of little weight (its rows U03, U05, U06 and U34), and the lead
+has not read those at the reports. It marks twelve more as covered only by the first words of the paragraph on
+what was not found, ten as told already, and seventeen as bearing on nothing here. The lead means to have the
+places most likely to hold a figure for a set (the dataset, the low-voltage model reports, the plots of models
+beside hardware, the shuttle chips' rings) read by a further survey before parcel R's gate is written; a member
+may come of that only by a later amendment.
 
 *Read twice and not named in this first set.* Every numbered row that was read twice is a member's row, or
 stands beside a member as what was known of a simulation, or is in this list by its id. The script that wrote
@@ -2394,9 +2453,10 @@ of two others, and searched four. By the surveyor's list alone the report points
 rings' measurement in another repository (github.com/ckdur/RISCVConsole); nobody has opened it and the owner was
 not asked about it, so what this amendment calls not stated is not stated in the report that was read. The lead
 found these three things missing here only after a verifier's reading, by setting the surveyor's own table of
-what it left unread against this paragraph. The same has not been done for the first three surveyors' reports,
-on which A18's members rest: each lists things it did not read, and nobody has set those lists against A18 or
-the file. A second reader was then given 53 of the rows and the 12 lines of that list, with four changes made by
+what it left unread against this paragraph. The same was not done then for the first three surveys' reports, on
+which A18's members rest. One reader of the lead's has done it since for all seven of them, with no error
+planted to measure it, and A18's paragraphs on what was not found and on what was seen and not read tell what it
+found. A second reader was then given 53 of the rows and the 12 lines of that list, with four changes made by
 the lead among them and a key written and hashed first, and read each at the report (RR4); the three rows it was
 not given are of other things on the chip. It named all four changes. By the lead's count of its table it found
 57 of the 65 the same, 3 different and 5 partly so; its own count says 55 the same, which its table does not
@@ -2448,11 +2508,11 @@ which is not made, and the 242.6 MHz that the report's data table gives in the r
 
 *Found since, where A18 says nothing was found.* Held to the file word for word. A18's own sentence on a ring's
 stage stands in A18 as it was written and is no longer true of SG13G2; the file holds this one in its place.
-- A ring's stage with its conditions stated: on sky130 the one measured ring states no trim setting, supply or
-  temperature for its measured figure, and the kit's own table of ring delays states no library, supply or
-  temperature, so neither is a member. On SG13G2 the measured rings found are two on one chip, of 13 and of
-  101 stages, in one report read on the owner's word; it gives no reading of the supply at the chip and no
-  temperature as a number, and A19 names the ring of 13 stages as a member with no line.
+- A ring's stage with its conditions stated: on sky130 the one measured ring in the rows read twice states no
+  trim setting, supply or temperature for its measured figure, and the kit's own table of ring delays states
+  no library, supply or temperature, so neither is a member. On SG13G2 the measured rings found are two on one
+  chip, of 13 and of 101 stages, in one report read on the owner's word; it gives no reading of the supply at
+  the chip and no temperature as a number, and A19 names the ring of 13 stages as a member with no line.
 
 *What a pass of SG13G2's set will not show.* Anything of this ring: it has no line, and a set passes without it.
 That the ring made here is the measured one. What the supply at the chip, the temperature or the count of chips
