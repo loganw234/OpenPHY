@@ -8,6 +8,9 @@ of 2026-12-10 in section 5, which stand there with the lead's question and the l
 them (the questions and the readings are the lead's, not his); the lead's notes of that day (in italics
 inside square brackets, each beginning "The lead's note"); and section 12, which the lead added and the owner
 has not read. The rest is as he approved it.
+*[The lead's note, 2026-12-11: after the repository was first published the owner wrote that he had reviewed
+section 12 as it then stood and found nothing to do there. His words, and what they do and do not cover, are
+in that section. What it has gained since then he has not read. (Section 12: A13.)]*
 
 **DRAFT 7, 2026-12-09. Not approved.** Three reviewers, told to refute it, read this plan three times. The
 design reviewer would not approve draft 1, would approve draft 2 with changes, and approved draft 3 with five
@@ -953,8 +956,10 @@ A10.)]*
 
 ## 12. Amendments after approval
 
-The owner approved this plan on 2026-12-09. The lead wrote this section afterwards, and the owner has not
-read it. It says what has changed since his approval, which decisions are the lead's and his to overrule,
+The owner approved this plan on 2026-12-09. The lead wrote this section afterwards. The owner had not read
+it when the repository was first published; that evening he wrote that he had reviewed it, and his words
+are in A13, which he has not read, as he has read nothing this section gained after it. It says what has
+changed since his approval, which decisions are the lead's and his to overrule,
 which were made after figures were seen, what is open, and what nobody has checked.
 
 The figures are not this section's. `spec/budget.py` writes `spec/targets.json`, and that file holds every
@@ -1603,6 +1608,66 @@ test of this section holds this amendment's words. The owner's message stands he
 from the conversation: a verifier compared it with the lead's own copy of it, and nobody has compared it
 with the conversation. The other paragraphs of this section say what stood when each was written, the
 latest on 2026-12-10; the rounds of the gates and of their verifiers since then are in the lead's ledger.
+
+**A13. The owner's review of this section, and figures in the README.** *Adds nothing to a row.* This
+amendment was written on 2026-12-11 by the lead, and no verifier had read it when it was written.
+
+*The owner's review.* The repository was first published on 2026-12-11, with this section as it then stood,
+A1 to A12 and what stands around them. The README then said of this section that the owner had not read it,
+and so did this plan in two places. The same evening the owner wrote one message, quoted whole, as he wrote
+it; the lead had asked no question about this section:
+
+> Lets go ahead with the ledger copy and figures, Ive also reviewed section 12, nothing to do there.
+
+The lead's reading of it, the lead's and the owner's to overrule:
+- He read this section as it was published and overrules none of the decisions it calls the lead's and his to
+  overrule, and asks for no change to it.
+- It is the owner's word, not a verifier's reading. Nothing that "What has and has not been checked" lists
+  as unchecked is checked by it.
+- This amendment, and whatever this section gains after it, he has not read.
+- The three sentences change in the commit that adds this amendment: the README's, this section's first
+  paragraph, and the paragraph at the head of this plan, which keeps its words and gains a note.
+- The first half of his message is his leave to go on with two pieces of work: the figures below, and a
+  public copy of the lead's ledger, which is not in the repository when this is written and gets an
+  amendment of its own when it is.
+
+*The figures.* The owner asked for them on 2026-12-11, while a run was out, in one message, quoted whole:
+
+> While we wait for the deciding run, can we dispatch a small parcel tasked with creating some visuals for the project? Mostly just to give the readme some visual content, since it doesnt directly touch any code it shouldnt impact the outcome of the deciding run
+
+Shown renderings of the four, he wrote, whole:
+
+> They look great, nice work
+
+The lead's reading, and what was done:
+- A small parcel outside the plan's rows, with no gate: one writer, an agent, in one directory of the
+  lead's, `docs/figures/`. It holds four drawings (the aim; the rates; the parcels and their gates; how the
+  work is done), the one program that writes them, `docs/figures/make.py`, a text of its own with each
+  figure's limits, `docs/figures/README.md`, and a table the program writes of what each text in a figure
+  rests on, `docs/figures/SOURCES.md`. The lead placed the four in the README and wrote
+  `tests/test_figures.py`.
+- A figure is a claim like any sentence here. The program reads every number and name that a data file of
+  the tree holds from that file, and holds each of its other words to words quoted from a file of the
+  tree: it stops when the quoted words no longer stand there. That holds that the words are still in the
+  file. It does not hold that a figure says no more than they do: that is a reader's judgement, and a
+  verifier's.
+- The figures say what exists and what does not in words as well as by outline, and they are drawn from
+  the tree as it is on the day of this amendment: no circuit exists and no parcel's work is in the tree.
+  The test runs the program's own comparison with the lead's tests, so a figure that the tree's data has
+  moved away from fails the one command until it is drawn again.
+- His second message is a word on how they look. It is not a reading of what they say.
+- The figures did not hold the first publication and were not in it: a tree with them is a tree the run
+  that decided that publication did not run on.
+
+*What nobody had checked when this was written.* No verifier had read the figures, the program, their
+placing in the README, the test or this amendment, and the one command had not been run whole on a tree
+that holds them; what followed is in the lead's ledger. No one had seen the figures as a browser draws
+them: the renderings the writer, the lead and the owner looked at were made by another program, whose
+fonts are not a browser's. The alternative texts and captions in the README are the lead's and are held
+to nothing.
+
+*Open, the owner's.* The figures are under the repository's licence, as the notice covers every file of
+the tree but the material of others; another licence for them is his to choose (A10).
 
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the

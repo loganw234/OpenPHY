@@ -9,6 +9,12 @@ in their PDK information to generate a compatible design".
 
 The plan of record is [PLAN.md](PLAN.md). Read it first; nothing here outranks it.
 
+![The aim: a row of adapters, one per protocol, above the lane's written interface, above one shared lane; a process kit goes into a process profile and a generator, which gives back a lane. Solid outlines exist today; dashed outlines are the aim and are not built.](docs/figures/fig-aim.svg)
+
+*The aim, drawn. Solid outlines exist today; dashed outlines are not built. This file's four figures are
+drawn by a program from the tree's data; what each rests on and what it does not show is in
+[docs/figures/README.md](docs/figures/README.md).*
+
 ## State, 2026-12-11
 
 **No circuit of the PHY exists yet.** No parcel's work is in the tree: the one command reports each registered
@@ -18,7 +24,9 @@ in `gates/parcels.json`.
 What exists:
 
 - **The plan**, `PLAN.md`, approved by the owner on 2026-12-09. Its section 12 records what has changed since
-  his approval, and he has not read it.
+  his approval. On 2026-12-11 he wrote that he had reviewed that section, as it stood when this repository
+  was first published, and found nothing to do there (his words are in its A13); what it has gained since
+  then he has not read.
 - **The surveys' findings**, `research/FINDINGS.md`: what two surveys of the field, the protocols, the open
   kits and the routes to silicon established, each item with its standing.
 - **The budget and the targets.** `spec/budget.py` writes `spec/targets.json`, which holds every pass line of
@@ -46,6 +54,8 @@ What exists:
   gate, the plan or the budget, and what was found, is recorded in PLAN.md section 12 ("What has and has not
   been checked") and in each gate's README; this file does not summarise it.
 
+![The parcels and their gates: M, A, X and D each have a gate that is written and registered and work that is not there yet; the four cell parcels and the two parcels of the second wave are only reserved.](docs/figures/fig-parcels.svg)
+
 What is decided. The owner's two answers of 2026-12-10, quoted under O2 in PLAN.md section 5, with the lead's
 question and the lead's reading of each beside them. On the first rate:
 
@@ -58,6 +68,8 @@ On the sampler's clock:
 The first kit for silicon is not decided (O2's other half is open). The licence is decided (below, and PLAN.md
 section 12, A10).
 
+![The rates of spec/rates.json: ten line rates, each from one of five oscillator frequencies and a divider of 4, 2 or 1, with the protocols each rate serves. No oscillator is built yet.](docs/figures/fig-rates.svg)
+
 What comes next is the plan's order (PLAN.md section 6, "Order"): parcels M, A, D and X build what must pass
 their gates; the four cell parcels (the ring oscillator, the sampler, the output stage, the phase rotator and
 dividers) start when A's SG13G2 profile has passed its seam test; then a second wave, the layout route and the
@@ -66,6 +78,8 @@ planner. Section 7 gives the later rounds, as intent only.
 ## How the work is done
 
 Read this before anything else here is judged.
+
+![How the work is done, in five steps: the lead writes the gate first; a writer builds the parcel; a verifier is told to refute it; the work is merged; the one command checks the tree.](docs/figures/fig-method.svg)
 
 - **The text and code here are written by AI agents** (Anthropic's Claude models), working to the owner's
   direction and decisions, with nothing accepted on an agent's say-so: "No claim rests on an agent's say-so. A
@@ -94,7 +108,7 @@ Read this before anything else here is judged.
 | `README.md` | This file. |
 | `PLAN.md` | The plan of record, approved by the owner on 2026-12-09; section 12 holds the amendments since. |
 | `LICENSE` | The text of the CERN-OHL-W v2. |
-| `docs/` | `interface.md`, the lane's interface in words; `licence/`: the notice (`NOTICE`), the record of changes (`CHANGES.txt`) and CERN's guide to the licence. |
+| `docs/` | `interface.md`, the lane's interface in words; `figures/`: this file's four figures, the program that draws them from the tree's data (`make.py`), and what each figure rests on and does not show; `licence/`: the notice (`NOTICE`), the record of changes (`CHANGES.txt`) and CERN's guide to the licence. |
 | `research/` | `FINDINGS.md`, the surveys' findings; `plan_numbers.py`, which computes the plan's figures, and its output `plan_numbers.txt`. |
 | `spec/` | The owning files. Each shared fact lives in one of them: the rates, the interface, the shape of a process profile and its one loader, the budget and the targets it writes, and the answer to whether a layout extractor may be used. |
 | `env/` | The tool image, pinned by digest, the three kits with a hash of each kit file this project reads (`env/manifests/`), and `env/run`, which runs a command inside that image with the network off and never pulls. It holds each program there to one OpenMP thread (ngspice otherwise takes about seven cores a run, for the same figures). `python -I env/run --check` says whether the environment is as pinned. With `OPENPHY_ENV_HOST=NAME` in front, the same command runs on another machine that has the image (the tree is copied there over ssh, what the command wrote comes back, nothing is left there). |

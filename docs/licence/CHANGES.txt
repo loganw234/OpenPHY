@@ -8,3 +8,8 @@ that file. Each entry gives a date, who made the change, and what it was.
 
 2026-12-11  Logan W.
     First publication of OpenPHY, at https://github.com/loganw234/OpenPHY.
+
+2026-12-11  Logan W.
+    Four figures for the README and the program that draws them from the tree's data
+    (docs/figures/), shown in README.md; a test of them (tests/test_figures.py); PLAN.md section 12
+    gained A13, and three sentences on the owner's reading of that section were changed with it.
