@@ -6,9 +6,10 @@ controls of a line or two, gates X and D have small tests of their own and need 
 (STANDIN) that answers the environment check as pinned and runs a command in the copy itself. So a serial whole run
 of the copy and its parts take seconds, and a part's lines can be set beside the serial run's byte for byte.
 
-What these tests do not show: anything of the real env/run, ssh, aibox or the image (the stand-in runs every part on
-the machine the tests run on, one after another in the join's tests, at the same time in the start's); anything of
-the real gates, tests or their times.
+What these tests do not show: anything of the real env/run but its rule of which files it sends (WhatEnvRunSends sets
+it beside gates/run's; nothing is sent), ssh, aibox or the image (the stand-in runs every part on the machine the tests
+run on, one after another in the join's tests, at the same time in the start's); anything of the real gates, tests or
+their times.
 """
 import io
 import json
@@ -358,6 +359,60 @@ class PartsAndTheirJoin(unittest.TestCase):
         finally:
             with open(path, "wb") as f:
                 f.write(was)
+        self.assertEqual(self.join(*self.good)[0], 0)
+
+    def test_a_stray_file_put_in_a_gate_s_directory_after_the_parts_ran_fails_the_join_by_name(self):
+        """OC9m, H1 (WOC9's finding 10): after the parts ran, a *.log file is put in a gate's directory. It is no listed
+        file, and a serial run of the tree so changed fails at the start's checks; the join's digest is of what env/run
+        would send (sent_tree), which holds it, so the join fails by name."""
+        rel = "calib/gate/stray.log"
+        self.c.write_bytes(rel, b"a simulator's leaving\n")
+        try:
+            code, serial = self.c.run()
+            self.assertEqual(code, 1, serial)
+            self.assertIn("FAIL  registry: parcel X's gate has changed (now ", serial)
+            self.fails(self.good, "stood on a tree whose digest is")
+        finally:
+            os.remove(self.c.path(rel))
+        self.assertEqual(self.join(*self.good)[0], 0)
+
+    def test_build_made_a_file_after_the_parts_ran_fails_the_join_by_name(self):
+        """OC9m, H1 (WOC9's finding 10): after the parts ran, the top build/ is made a file. No listing of the tree's
+        bytes holds it, and a serial run of the tree so changed fails at the start's checks (build is owned by no one);
+        env/run sends a file named build, so the join's digest holds it, and the join fails by name."""
+        away = os.path.join(self.tmp, "build-away")
+        had = os.path.isdir(self.c.path("build"))
+        if had:
+            shutil.move(self.c.path("build"), away)
+        try:
+            self.c.write_bytes("build", b"a file\n")
+            code, serial = self.c.run()
+            self.assertEqual(code, 1, serial)
+            self.assertIn("FAIL  registry: build is under no parcel's directories and not the lead's", serial)
+            self.fails(self.good, "stood on a tree whose digest is")
+        finally:
+            os.remove(self.c.path("build"))
+            if had:
+                shutil.move(away, self.c.path("build"))
+        self.assertEqual(self.join(*self.good)[0], 0)
+
+    @unittest.skipUnless(hasattr(os, "link"), "no hard links on this system")
+    def test_a_hard_link_made_after_the_parts_ran_fails_the_join_by_name(self):
+        """OC9m (WOC9's finding 2): after the parts ran, two empty files of two gates are made one file (a hard link):
+        no file's bytes change, so no digest and no gate's hash does. A serial run refuses it at its first walk (R1);
+        the join names it."""
+        a, b = "calib/gate/tests/__init__.py", "rtl/gate/tests/__init__.py"
+        os.remove(self.c.path(b))
+        os.link(self.c.path(a), self.c.path(b))
+        try:
+            code, serial = self.c.run()
+            self.assertEqual(code, 1, serial)
+            self.assertIn("(a regular file with 2 links (a hard link))", serial)
+            self.fails(self.good, "the join: its own tree could not be read: one file under two names or more (a hard "
+                                  "link)", "(R1): %s and %s" % (a, b))
+        finally:
+            os.remove(self.c.path(b))
+            self.c.write(b, "")
         self.assertEqual(self.join(*self.good)[0], 0)
 
     def test_output_that_is_not_utf8_is_a_failure_by_name(self):
@@ -816,6 +871,114 @@ class TheStart(unittest.TestCase):
         self.refused("is there and is not an empty directory", [units], out=os.path.join(self.tmp, "full"))
         code, out, where = self.start([units], out=os.path.join(self.tmp, "empty-ok"), raw=json.dumps({"about": "x", "parts": [units]}))
         self.assertEqual(code, 0, out)
+
+    # --- OC9m, H1: where a serial run fails at the start's checks, the joined run fails
+
+    def test_a_stray_file_in_a_gate_s_directory_fails_the_joined_run_as_it_fails_the_serial_run(self):
+        """OC9m, H1 (WOC9's finding 1): a *.log or *.raw file, which the listing leaves out, in a gate's directory. A
+        serial run fails at the start's checks (the gate's hash is not the registered one). The parts' copies hold what
+        env/run alone would send, the file among it, so each part fails as the serial run does, and the joined run fails
+        and names every failure the serial run names."""
+        for k, (rel, gate) in enumerate((("calib/gate/stray.log", "X"), ("rtl/gate/controls/stray.raw", "D"))):
+            with self.subTest(rel=rel):
+                self.c.write_bytes(rel, b"a simulator's leaving\n")
+                try:
+                    code, serial = self.c.run("--controls", with_tests=True)
+                    got, out, where = self.start(GIVEN, out=os.path.join(self.tmp, "out-%d" % k))
+                finally:
+                    os.remove(self.c.path(rel))
+                self.assertEqual(code, 1, serial)
+                self.assertIn("FAIL  registry: parcel %s's gate has changed (now " % gate, serial)
+                self.assertIn("FAIL  gate %s: its files are not the registered ones before its own tests" % gate, serial)
+                self.assertEqual(got, 1, out)
+                self.assertNotIn("all checks passed", out)
+                lines = out.split("\n")
+                self.assertEqual([l for l in serial.split("\n") if l.startswith("FAIL  ") and l not in lines], [], out)
+                for n in (1, 2, 3):
+                    self.assertTrue(os.path.isfile(os.path.join(where, "part-%02d" % n, "tree", *rel.split("/"))), n)
+
+    def test_a_stray_file_in_no_gate_s_directory_passes_the_joined_run_as_it_passes_the_serial_run(self):
+        """OC9m, H1: a *.log file outside every gate's directory is in a serial run's container, and no check there
+        fails on it. It is in each part's copy and in the parts' digests and the join's, and the joined run is the serial
+        run, byte for byte."""
+        rel = "docs/stray.log"
+        self.c.write_bytes(rel, b"a simulator's leaving\n")
+        try:
+            code, serial = self.c.run("--controls", with_tests=True)
+            got, out, where = self.start(GIVEN)
+        finally:
+            os.remove(self.c.path(rel))
+        self.assertEqual((code, last_line(serial)), (0, "all checks passed (5 notes)"), serial)
+        self.assertEqual((got, out), (0, serial))
+        self.assertTrue(os.path.isfile(os.path.join(where, "part-02", "tree", "docs", "stray.log")))
+
+    @unittest.skipUnless(hasattr(os, "link"), "no hard links on this system")
+    def test_a_hard_link_in_the_tree_is_refused_by_the_start_as_the_serial_run_refuses_it(self):
+        """OC9m (WOC9's finding 2): two empty files of two gates made one file (a hard link), so no hash changes. A
+        serial run refuses it at its first walk (R1); the start refuses it by name, and makes no copy."""
+        a, b = "calib/gate/tests/__init__.py", "rtl/gate/tests/__init__.py"
+        os.remove(self.c.path(b))
+        os.link(self.c.path(a), self.c.path(b))
+        try:
+            code, serial = self.c.run("--controls", with_tests=True)
+            got, out, where = self.start(GIVEN)
+        finally:
+            os.remove(self.c.path(b))
+            self.c.write(b, "")
+        self.assertEqual(code, 1, serial)
+        self.assertIn("FAIL  before anything was run: under the tree there are regular files and directories", serial)
+        self.assertIn("(a regular file with 2 links (a hard link))", serial)
+        self.assertEqual(got, 2, out)
+        self.assertTrue(out.startswith("gates/parts refused: the tree cannot be copied: one file under two names or more "
+                                       "(a hard link)"), out)
+        self.assertIn("(R1): %s and %s; nothing was run" % (a, b), out)
+        self.assertFalse(os.path.exists(os.path.join(where, "part-01")), out)
+
+
+class WhatEnvRunSends(unittest.TestCase):
+    """OC9m, H1: gates/run's sent_files (what a part's copy holds, and what the parts' and the join's digests cover) set
+    beside env/run's own tree_members(root, scratch=False), on a copy holding a file of each kind that either rule leaves
+    out or keeps."""
+
+    def test_sent_files_is_env_run_s_rule_member_by_member(self):
+        c = Copy()
+        self.addCleanup(c.close)
+        import importlib.machinery
+        import importlib.util
+
+        def load(name, rel):
+            loader = importlib.machinery.SourceFileLoader(name, c.path(rel))
+            m = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+            sys.dont_write_bytecode, before = True, sys.dont_write_bytecode
+            try:
+                loader.exec_module(m)
+            finally:
+                sys.dont_write_bytecode = before
+            return m
+        run, env = load("one_command_sent", "gates/run"), load("env_run_sent", "env/run")
+        # one case for each member of the rule (a directory named .git, .ledger or __pycache__ anywhere; build/ at the
+        # top only; a file of those three names; .env-run-argv.json; a name ending .pyc), and one beside each
+        left = [".git/zz.txt", "sim/.git/zz.txt", ".ledger/zz.txt", "sim/.ledger/zz.txt", "__pycache__/zz.txt",
+                "sim/__pycache__/zz.txt", "build/zz.txt", "sim/zzd/.git", "sim/zzd/.ledger", "sim/zzd/__pycache__",
+                ".env-run-argv.json", "sim/.env-run-argv.json", "zz.pyc", "sim/zz.pyc"]
+        kept = ["sim/build/zz.txt", "zz_build/zz.txt", "sim/git/zz.txt", "sim/.ledgers/zz.txt", "sim/zzd/.gitx",
+                "sim/zz.env-run-argv.json.x", "zz.pyo", "sim/zz.pyc.txt", "sim/zz.PYC", "calib/gate/zz.log", "rtl/zz.raw"]
+        for rel in left + kept:
+            c.write(rel, "x\n")
+        for phase in ("build a directory", "build a file"):
+            if phase == "build a file":
+                shutil.rmtree(c.path("build"))
+                c.write("build", "x\n")
+                left, kept = [l for l in left if not l.startswith("build/")], kept + ["build"]
+            with self.subTest(phase=phase):
+                theirs = sorted(name for _, name in env.tree_members(c.root, scratch=False))
+                ours = run.sent_files()
+                self.assertEqual(ours, theirs)
+                for rel in left:
+                    self.assertNotIn(rel, ours, rel)
+                for rel in kept:
+                    self.assertIn(rel, ours, rel)
+                self.assertEqual(sorted(run.sent_tree()), ours)
 
 
 if __name__ == "__main__":

@@ -1833,9 +1833,61 @@ def note_the_tree():
         TOP_GIT.append(top_git_kind())
         TREE_BYTES.append(bytes_of_the_tree())
         TREE_DIGEST[:] = [tree_digest(TREE_BYTES[0])]
+        if PART is not None:
+            # OC9m, H1: a part's digest is of what env/run sends (sent_tree), taken here, as the join's is
+            del TREE_DIGEST[:]
+            TREE_DIGEST.append(tree_digest(sent_tree()))
 
 
-TREE_DIGEST = []    # OC9, B.2: the digest of the tree as the run's first taking of its bytes took it
+TREE_DIGEST = []    # OC9, B.2: the digest of the tree when the run first takes its bytes (in a part, of sent_tree)
+
+
+# OC9m, H1: what env/run sends of the tree to the machine a run goes to (env/run's tree_members(ROOT, scratch=False),
+# its rule written out here, since this process imports nothing from the tree), and so what a serial run's container
+# holds: every file but one under a directory named .git, .ledger or __pycache__ anywhere or under the top build/, one
+# with one of those three names, one named .env-run-argv.json, and one whose name ends .pyc. It is not the listing
+# (walked_files): a *.log or *.raw file is sent, and so is a top 'build' that is a file. The start copies these files,
+# so a part's container holds what a serial run's holds; a part's digest and the join's are of them, so the join sees
+# a change to any of them. tests/test_parts.py holds this rule to env/run's own.
+SENT_LEFT_OUT = (".git", ".ledger", "__pycache__")
+SENT_SCRATCH = "build"
+SENT_ARGV = ".env-run-argv.json"
+
+
+def sent_files():
+    """The files env/run sends of the tree, as paths from the root written with '/', sorted. A directory that cannot be
+    listed is a failure by name (walk), where env/run passes over it."""
+    found = []
+    for base, dirs, names in walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in SENT_LEFT_OUT and not (base == ROOT and d == SENT_SCRATCH)]
+        for name in names:
+            if name in SENT_LEFT_OUT or name == SENT_ARGV or name.endswith(".pyc"):
+                continue
+            found.append(os.path.relpath(os.path.join(base, name), ROOT).replace(os.sep, "/"))
+    return sorted(found)
+
+
+def sent_tree(keep=False):
+    """{path: the SHA-256 of its bytes (with keep, its bytes)} for every file sent_files lists. A file that is not a
+    regular file or cannot be read (read_bytes), and two of those paths that are one file (a hard link, which env/run's
+    tar sends as a link to the first name, as tarfile does whenever both names are sent, and which R1 refuses in the
+    container), are a failure by name (Named)."""
+    seen, names_of = {}, {}
+    for rel in sent_files():
+        full = os.path.join(ROOT, *rel.split("/"))
+        try:
+            info = os.lstat(full)
+        except OSError as exc:
+            raise not_read(full, "cannot be read (%s)" % (exc.strerror or exc))
+        data = read_bytes(full)
+        if info.st_nlink > 1:
+            names_of.setdefault((info.st_ino, info.st_dev), []).append(rel)
+        seen[rel] = data if keep else hashlib.sha256(data).hexdigest()
+    linked = sorted(names for names in names_of.values() if len(names) > 1)
+    if linked:
+        raise Named("one file under two names or more (a hard link), which env/run sends as a link and a serial run "
+                    "refuses at its first walk (R1): %s" % "; ".join(" and ".join(names) for names in linked))
+    return seen
 
 
 def tree_digest(seen):
@@ -2362,7 +2414,7 @@ def join(dirs):
     try:
         reg = read_json("gates/parcels.json")
         units = units_of(reg, test_modules())
-        digest = tree_digest(bytes_of_the_tree())
+        digest = tree_digest(sent_tree())       # OC9m, H1: what env/run would send of this tree, as each part's
         registered = dict((p["id"], p["gate_sha256"]) for p in reg["registered"])
     except Named as exc:
         return join_ends(out, ["the join: its own tree could not be read: %s" % exc], 0, 0)

@@ -521,8 +521,8 @@ prints for it, with one difference: each module of the lead's tests is run in a 
 line. Before its last line a part prints two lines of its own. `PART UNITS: ` and an object: the units it was told,
 the units it ran, each with the count of lines, notes and failures it printed, the same counts for the start's checks
 and for the end's, and where the environment check's lines stand. `PART TREE: ` and an object: the digest of the tree
-as the run's first taking of its bytes saw it (the SHA-256 of every listed file outside `build/`, by its path and the
-SHA-256 of its bytes) and each registered gate's hash, taken after the end's checks. Its last line is `N FAILED`
+when the run first takes its bytes (the SHA-256 of every file `env/run` alone would send of it, below, by its path and
+the SHA-256 of its bytes) and each registered gate's hash, taken after the end's checks. Its last line is `N FAILED`
 (exit code 1) or `part run (a part of a whole run, to be joined: N units): no pass given (N notes)` (exit code 3): a
 part gives no pass. A part that stops at the start (R1 or the clearing, R3, a tree that cannot be listed) ends as a
 whole run does there, without its own two lines, and the join names it as not whole.
@@ -562,9 +562,9 @@ it in that part only. A failure that comes only from one unit meeting what an ea
 **The start**, `gates/parts`, runs on the machine that holds the tree, outside the image. It reads the parts file
 (`gates/parts.json`, the lead's: `{"parts": [[unit, ...], ...]}`) and refuses it by name unless its parts cover the
 tree's units each exactly once. With no `OPENPHY_ENV_HOST`, or with it `local`, it refuses: parts on one machine
-with no containers are what the limit on `--jobs` above is about. It lists the tree as `gates/run` does, reads each
-listed file once, writes them into a copy for each part under OUTDIR (outside the tree, empty or not yet there),
-starts one `env/run` for each part at the same time, each in its own copy (`env/run -- python3 -I -B gates/run
+with no containers are what the limit on `--jobs` above is about. It takes the files `env/run` alone would send of the
+tree (below), reads each once, writes them into a copy for each part under OUTDIR (outside the tree, empty or not yet
+there), starts one `env/run` for each part at the same time, each in its own copy (`env/run -- python3 -I -B gates/run
 --part=...`, standard error joined to standard output), waits for all, keeps each part's output, exit code and what
 came back under its copy's `build/`, runs the join from the tree, prints what it prints and exits with its code. A
 part whose `env/run` did not run (its codes 3, 4 and 5) is a failure by name, never a part left out. It starts no
@@ -604,18 +604,33 @@ What a joined pass rests on that a serial pass does not, and what it does not sh
   limits) can end otherwise than in a serial run.
 - The join's digest is of the tree as it stands when the join runs: a file changed after the copies were made and
   put back before the join is not seen (the copies are what ran). The join makes no R1 walk and no clearing of the
-  tree it stands in; it lists it as `gates/run` does and reads its files.
-- The copies hold the listed files only: what the listing leaves out (a top `.git`, `.ledger/`, `build/`,
-  `__pycache__`, and `*.pyc`, `*.raw` and `*.log` files) is in no part, where `env/run` alone sends every file but
-  `.git`, `.ledger`, `__pycache__`, `build/` and `*.pyc` (so a `*.raw` or `*.log` file is in a serial run's container
-  and in no part's). A file's mode and an empty directory are not copied. Through `env/run` each copy is at the
-  image's mount point, where a serial run's tree is: gate X prints the tree's absolute path in its lines, and its kept
-  runs hold `/foss/designs/...`, so a part run from a copy anywhere else fails that control (measured on 2026-12-12).
+  tree it stands in; it takes the files `env/run` would send of it and reads them, and fails by name on one that is
+  not a regular file or cannot be read, and on two that are one file (a hard link).
+- The copies hold what `env/run` alone would send of the tree, which is not the listing: every file but one under a
+  directory named `.git`, `.ledger` or `__pycache__` anywhere or under the top `build/`, one of one of those three
+  names, one named `.env-run-argv.json` and one whose name ends `.pyc` (`sent_files` in `gates/run`, set beside
+  `env/run`'s own rule by a test). So a part's container holds the files a serial run's container holds, a `*.raw` or
+  `*.log` file among them, and the parts' digests and the join's cover them, a top `build` that is a file too: where a
+  serial run through `env/run` would fail at the start's checks, each part fails as it would, and the joined run fails
+  and names the serial run's failures; a tree changed after the parts ran in any of those files fails the join. Where
+  a serial run's container would hold a link, or would not be made, the start refuses by name, exit code 2, and runs
+  nothing: a file among them that is a symbolic link, is not a regular file or cannot be read, two that are one file
+  (a hard link, which `env/run`'s tar sends as a link when it sends both names, and R1 refuses); and it refuses a
+  directory that cannot be listed, which `env/run` passes over in silence, so that there it refuses a tree a serial
+  run may pass. This holds against a serial run through `env/run`, the run that counts: a serial run started on the
+  machine that holds the tree, outside `env/run`, also meets what `env/run` leaves out (a `*.pyc` file outside a
+  `__pycache__`, a `.git` below the top), refuses it, and no part sees it. A file's mode and an empty directory are not
+  copied (`env/run` sends no empty directory either; its tar carries a mode, which the copy loses: that no mode can
+  make a serial run's start's checks fail where a part's pass is read from the code, not measured). Through `env/run`
+  each copy is at the image's mount point, where a serial run's tree is: gate X prints the tree's absolute path in its
+  lines, and its kept runs hold `/foss/designs/...`, so a part run from a copy anywhere else fails that control
+  (measured on 2026-12-12).
 - `gates/parts.json` is the lead's and under no hash; the start and the join check only that its parts cover the
   units. No part has a time limit: a part that never ends holds the start. What comes back under each part's
   `build/` (its times file among it) is kept, and nothing reads it.
 - `tests/test_parts.py` holds the join and the start on a made-up tree whose `env/run` is a stand-in that runs each
-  part on the same machine: nothing of the real `env/run`, `ssh`, the other machine, the image or the real gates.
+  part on the same machine: nothing of the real `env/run` but its rule of which files it sends, `ssh`, the other
+  machine, the image or the real gates.
   The refusal harness (`tests/fixtures/refusals/mutate.py`) runs only `tests/test_run.py` against a removal from
   `gates/run`, so a removal of a refusal of `--part` is run against tests that do not hold it, and the join's
   failures, which are no `fail` or `raise`, are not removed by it at all.

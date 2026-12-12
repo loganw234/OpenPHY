@@ -6,9 +6,11 @@
 It is run from the tree's root, on the machine that holds the tree (not in the image). It reads PARTS.json (the
 lead's gates/parts.json: {"parts": [[unit, ...], ...]}, an "about" beside it allowed), and refuses it by name unless
 its parts cover the units of this tree (gates/run's units_of, from the one reading of gates/parcels.json and the
-listing of tests/) each exactly once. It lists the tree as gates/run lists it, reads each listed file once, and
-writes them into OUTDIR/part-NN/tree for every part (OUTDIR must be outside the tree, and empty or not there). It
-then starts, at the same time, one env/run for each part, in that part's copy:
+listing of tests/) each exactly once. It takes the files env/run alone would send of the tree (gates/run's
+sent_tree: not the listing, so a *.log or *.raw file among them), reads each once, and writes them into
+OUTDIR/part-NN/tree for every part (OUTDIR must be outside the tree, and empty or not there); a file among them that is
+not a regular file, cannot be read, or is one file under two names (a hard link) is refused by name. It then starts, at
+the same time, one env/run for each part, in that part's copy:
 
     python -I -B <copy>/env/run -- python3 -I -B gates/run --part=UNIT,UNIT,...
 
@@ -120,9 +122,8 @@ def start(parts_file, outdir):
     if os.path.lexists(out) and (not os.path.isdir(out) or os.path.islink(out) or os.listdir(out)):
         raise Refused("%s is there and is not an empty directory; a run's results are never written over" % outdir)
     try:
-        files = run.walked_files()
-        data = dict((rel, run.read_bytes(os.path.join(ROOT, *rel.split("/")))) for rel in files)
-    except run.Named as exc:
+        data = run.sent_tree(keep=True)        # OC9m, H1: what env/run alone would send, so a part's container holds
+    except run.Named as exc:                   # what a serial run's container holds
         raise Refused("the tree cannot be copied: %s" % exc)
     digest = run.tree_digest(dict((rel, hashlib.sha256(b).hexdigest()) for rel, b in data.items()))
     os.makedirs(out, exist_ok=True)
