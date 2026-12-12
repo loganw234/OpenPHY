@@ -2164,7 +2164,9 @@ findings on this amendment are mended in the same way, and no verifier had read 
 A reader of the lead's then set what the seven reports of this survey say their readers left unread against this
 amendment (WU18: one reader, no error planted to measure it, no source opened). The paragraph on what was not
 found is mended from its table and a list of what was seen and not read is added after it, each item of both
-read by the lead at the report it cites; no verifier had read that mend when it was made.
+read by the lead at the report it cites; no verifier had read that mend when it was made. A verifier read it
+afterwards on a copy with errors planted (WN18); seven places of this amendment and of A19 were mended after its
+reading and a sentence on a sixth survey was added, and no verifier has read those.
 
 *What it rests on.* A17's rules, and the survey A17 tells of. After A17 was written, three second readers, one
 for each kit, read the surveyors' claims again at their sources: 102 numbered rows and the paragraphs between
@@ -2196,8 +2198,10 @@ published simulation when the line was written, and whether the line was set aft
 (none was). Three checks in the plan's test file hold that file's form, hold each row of the tables below to the
 file's own words, and hold the sentences under what was not found and what was not named to the file's. They
 stand in a class of their own and are not counted among the fourteen checks of that file's first class, which
-the lead's note near the head of this section counts; they hold this amendment's tables and its two lists to the
-file, and nothing else of the plan. No gate reads the file yet. They do not hold that a figure is its source's.
+the lead's note near the head of this section counts; they hold this amendment's tables and its lists of what
+was not found and of what was not named to the file, and nothing else of the plan: not its list of what was seen
+and not read, and not its own wording of the sentence on a ring's stage, where the file holds A19's. No gate
+reads the file yet. They do not hold that a figure is its source's.
 
 *The lines.*
 - Inside, for the kit's own numbers and for the matching member: the result at the kit's typical corner lies
@@ -2291,7 +2295,9 @@ that they saw and did not read, where a thing named below could stand, are liste
 
 *Seen and not read.* From that reader's table, each item read by the lead at the report it cites. It is one
 reader's table of seven reports, with no error planted to measure it; the reader opened no source, so it tells
-where something was left unread and not what stands there. None of these places has been read since.
+where something was left unread and not what stands there. None of these places had been read again when this
+list was made. A sixth survey has read in most of them since, one surveyor a kit and no second reader; its
+reports are in the lead's ledger, and nothing of them is in this tree.
 - sky130A: a public dataset of NIST's, of measurements of this kit's test tiles at low temperature, whose README
   says that it holds ring oscillators of standard cells and some measurements at room temperature. Its page and
   README were read and its archives were not fetched (RS1).
@@ -2314,9 +2320,10 @@ where something was left unread and not what stands there. None of these places 
   reader, and no other. The two on the low-voltage devices, which the issue behind row S3 names, were larger
   than the readers' tool takes (RS3, RR3).
 - ihp-sg13g2: the specification was read as pages and not in its PDF form (RS3). The second reader's rows for
-  two members, the p-device's current and its threshold, give the later of the page's two builds as the place
-  read, and the file names the earlier; that reader also read cells of the earlier build's tables by a script,
-  and its rows do not say that these two were among them (RR3).
+  two members, the p-device's current and its threshold, give as the place read the build of the page that its
+  address calls latest, and the file names the build that its address calls main, by that build's revision;
+  that reader also read cells of the main build's tables by a script, and its rows do not say that these two
+  were among them (RR3).
 - ihp-sg13g2: the second reader, which did not search for what the surveyor said it had not found, remarks that
   the specification's page of measurement conditions lists a matching coefficient of the MOS devices (RR3).
 - ihp-sg13g2: the folders of measured data other than the MOS devices', and the documents of the test
@@ -2325,17 +2332,19 @@ where something was left unread and not what stands there. None of these places 
   to be in a sheet that the reader could not read; a repository of the maker's that gathers designs sent for
   manufacture, none of which was opened; and papers on bipolar rings and on other circuits, seen in search
   summaries only (RS3).
-- One surveyor wrote that it recalls, with no source, papers of the maker's with ring delays and measured noise
-  and mismatch of SG13G2's CMOS, and that it did not find them (RS3).
+- One surveyor wrote that it recalls, with no source, papers of the maker's with gate delays of CMOS ring
+  oscillators and with measured device noise and mismatch, and that it did not find them (RS3).
 
-That reader's table has 66 rows. It marks 27 as bearing on what this amendment says and not told by it. The
+That reader's table has 66 rows; it stands in the reader's report in the lead's ledger, later than the last
+entry of the ledger's public copy. It marks 27 as bearing on what this amendment says and not told by it. The
 twelve items above, with the amplifier and the RF devices' measurements in the sentences before them, tell of 23
 of those; the four others the reader gives as of little weight (its rows U03, U05, U06 and U34), and the lead
-has not read those at the reports. It marks twelve more as covered only by the first words of the paragraph on
-what was not found, ten as told already, and seventeen as bearing on nothing here. The lead means to have the
-places most likely to hold a figure for a set (the dataset, the low-voltage model reports, the plots of models
-beside hardware, the shuttle chips' rings) read by a further survey before parcel R's gate is written; a member
-may come of that only by a later amendment.
+has not read those at the reports. It marks twelve more as told only by a sentence about a class of things,
+seven of them by the first words of the paragraph on what was not found and five by other sentences of this
+amendment or of the findings file; ten as told already; and seventeen as bearing on nothing here. The lead means
+to have the places most likely to hold a figure for a set (the dataset, the low-voltage model reports, the plots
+of models beside hardware, the shuttle chips' rings) read by a further survey before parcel R's gate is written;
+a member may come of that only by a later amendment.
 
 *Read twice and not named in this first set.* Every numbered row that was read twice is a member's row, or
 stands beside a member as what was known of a simulation, or is in this list by its id. The script that wrote
@@ -2453,21 +2462,22 @@ of two others, and searched four. By the surveyor's list alone the report points
 rings' measurement in another repository (github.com/ckdur/RISCVConsole); nobody has opened it and the owner was
 not asked about it, so what this amendment calls not stated is not stated in the report that was read. The lead
 found these three things missing here only after a verifier's reading, by setting the surveyor's own table of
-what it left unread against this paragraph. The same was not done then for the first three surveys' reports, on
-which A18's members rest. One reader of the lead's has done it since for all seven of them, with no error
-planted to measure it, and A18's paragraphs on what was not found and on what was seen and not read tell what it
-found. A second reader was then given 53 of the rows and the 12 lines of that list, with four changes made by
-the lead among them and a key written and hashed first, and read each at the report (RR4); the three rows it was
-not given are of other things on the chip. It named all four changes. By the lead's count of its table it found
-57 of the 65 the same, 3 different and 5 partly so; its own count says 55 the same, which its table does not
-bear out. Four rows were not the same without a change of the lead's (S3, S26, S27, S50): no sentence of this
-amendment rests on them, and the lead did not go back to the report for them. Where that reader says a thing is
-not stated, it read five chapters by line or by search and four by search only, and says so. Its brief asked it
-to write its own list of what the report does not state before it opened the claims; by its transcript it read
-the report first, and it wrote that list down nowhere before its report. By their transcripts and by the lead's
-listing of their folders neither reader saved a file of the repository; the lead has not read their two short
-filter scripts line by line. Both reports are in the lead's ledger, later than the last entry of the ledger's
-public copy. Nobody has read the design's files, and on the owner's terms nobody may.
+what it left unread against this paragraph. The same was not done then for the reports of the first three
+surveyors and of their second readers, on which A18's members rest. One reader of the lead's has done it since
+for all seven of them, with no error planted to measure it, and A18's paragraphs on what was not found and on
+what was seen and not read tell what it found. A second reader was then given 53 of the rows and the 12 lines of
+that list, with four changes made by the lead among them and a key written and hashed first, and read each at
+the report (RR4); the three rows it was not given are of other things on the chip. It named all four changes. By
+the lead's count of its table it found 57 of the 65 the same, 3 different and 5 partly so; its own count says 55
+the same, which its table does not bear out. Four rows were not the same without a change of the lead's (S3,
+S26, S27, S50): no sentence of this amendment rests on them, and the lead did not go back to the report for
+them. Where that reader says a thing is not stated, it read five chapters by line or by search and four by
+search only, and says so. Its brief asked it to write its own list of what the report does not state before it
+opened the claims; by its transcript it read the report first, and it wrote that list down nowhere before its
+report. By their transcripts and by the lead's listing of their folders neither reader saved a file of the
+repository; the lead has not read their two short filter scripts line by line. Both reports are in the lead's
+ledger, later than the last entry of the ledger's public copy. Nobody has read the design's files, and on the
+owner's terms nobody may.
 
 *The member.* One row more for ihp-sg13g2, in the form of A18's tables and held to the file by the same checks.
 With it that kit's set has five of the kit's own numbers and three of measured silicon, and the three sets have
@@ -2507,7 +2517,8 @@ which is not made, and the 242.6 MHz that the report's data table gives in the r
   what was known of a simulation.
 
 *Found since, where A18 says nothing was found.* Held to the file word for word. A18's own sentence on a ring's
-stage stands in A18 as it was written and is no longer true of SG13G2; the file holds this one in its place.
+stage stands in A18, changed since it was written only in its words on sky130's ring, and is no longer true of
+SG13G2; the file holds this one in its place.
 - A ring's stage with its conditions stated: on sky130 the one measured ring in the rows read twice states no
   trim setting, supply or temperature for its measured figure, and the kit's own table of ring delays states
   no library, supply or temperature, so neither is a member. On SG13G2 the measured rings found are two on one
