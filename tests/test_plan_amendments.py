@@ -64,17 +64,17 @@ What this holds, and nothing else:
    number of checks this test class holds (its methods whose names begin "test_"). There must be one such note.
 
 The class ReferenceSet, below the fourteen checks and not counted among them, holds spec/reference.json and
-amendment A18 in three ways:
+the amendments that name its members (SET_AMENDMENTS: A18 and A19, read as one text) in three ways:
 R1. Every member of the file has the same fields and no others. Its kit is one of env/kits.json; its tier and
    its builder are named in the file; the letter in its id says its tier. It was read by one surveyor's row and
    one second reader's row. Its line is of a kind the file names, with that kind's fields, or it has no line
    and the words for its line begin "no line". The numbers of a line stand in the line's words. Whether the line
    was set after a result is a plain true or false. No id stands twice.
-R2. A18 has one table row for each member and for nothing else, and the row's four cells after the id are the
-   file's own words for what is made, the figure, the conditions and the line. Each sentence the file lists
-   under what was not found and what was not named stands in A18, word for word once every run of white space
-   is made one space.
-R3. A member whose line was set after a result is named in A18 in a sentence that holds the word "after".
+R2. Those amendments together have one table row for each member and for nothing else, and the row's four
+   cells after the id are the file's own words for what is made, the figure, the conditions and the line. Each
+   sentence the file lists under what was not found and what was not named stands once in them, word for word
+   once every run of white space is made one space. In WHICH of them a row or a sentence stands is not held.
+R3. A member whose line was set after a result is named in them in a sentence that holds the word "after".
 What these cannot see: whether a figure is its source's; whether a line is wise; whether a member was simulated
 before its line was written; a member that should be in a set and is not; whether the first part of an id names
 its member's kit; whether the rows a member gives as read are that member's rows; whether a line's unit is its
@@ -760,13 +760,15 @@ REFERENCE_FIELDS = ("id", "kit", "tier", "quantity", "made", "figure_words", "co
                     "source", "read", "built_by", "known_before", "after_a_result")
 LINE_FIELDS = {"inside": ("min", "max", "unit"), "between_corners": ("measured", "unit")}
 MEMBER_ID = r"(?:sky|gf|sg)-([ks])-[a-z]+"
+SET_AMENDMENTS = (18, 19)
 
 
 class ReferenceSet(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.a18 = amendment(section_12(read("PLAN.md")), 18)
+        sec12 = section_12(read("PLAN.md"))
+        cls.sets = "\n".join(amendment(sec12, n) for n in SET_AMENDMENTS)
         cls.ref = json.loads(read("spec", "reference.json"))
         cls.members = cls.ref["members"]
         cls.kits = [k["id"] for k in json.loads(read("env", "kits.json"))["kits"]]
@@ -818,38 +820,38 @@ class ReferenceSet(unittest.TestCase):
                     bad.append("%s: %g of its line is not in its line's words" % (who, n))
         self.assertEqual(bad, [])
 
-    def test_r2_a18_gives_each_member_one_row_with_the_file_s_words(self):
+    def test_r2_the_amendments_give_each_member_one_row_with_the_file_s_words(self):
         rows = {}
-        for text in self.a18.split("\n"):
+        for text in self.sets.split("\n"):
             cells = [c.strip() for c in text.strip().strip("|").split("|")] if text.startswith("| ") else []
             if cells and re.fullmatch(MEMBER_ID, cells[0]):
                 rows.setdefault(cells[0], []).append(cells)
         self.assertEqual(sorted(rows), sorted(m["id"] for m in self.members),
-                         "A18's table rows and the file's members are not the same ids")
+                         "the amendments' table rows and the file's members are not the same ids")
         bad = []
         for m in self.members:
             got = rows[m["id"]]
             if len(got) != 1 or len(got[0]) != 5:
-                bad.append("%s: %d rows in A18, or a row that has not five cells" % (m["id"], len(got)))
+                bad.append("%s: %d rows in the amendments, or a row that has not five cells" % (m["id"], len(got)))
                 continue
             for at, key in ((1, "made"), (2, "figure_words"), (3, "conditions_words"), (4, "line_words")):
                 if got[0][at] != m[key]:
-                    bad.append("%s: A18's cell %d is not the file's %s" % (m["id"], at + 1, key))
-        flat = re.sub(r"\s+", " ", self.a18)
+                    bad.append("%s: the row's cell %d is not the file's %s" % (m["id"], at + 1, key))
+        flat = re.sub(r"\s+", " ", self.sets)
         for key in ("nothing_found", "not_named"):
             held = self.ref[key]
             self.assertTrue(held and all(isinstance(x, str) and x.strip() for x in held), "%s holds nothing" % key)
             for x in held:
                 if flat.count(re.sub(r"\s+", " ", x).strip()) != 1:
-                    bad.append("%s: a sentence of the file does not stand once in A18: %r" % (key, x[:60]))
+                    bad.append("%s: a sentence of the file does not stand once in the amendments: %r" % (key, x[:60]))
         self.assertEqual(bad, [])
 
     def test_r3_a_line_set_after_a_result_is_named_beside_after(self):
-        flat = re.sub(r"\s+", " ", self.a18)
+        flat = re.sub(r"\s+", " ", self.sets)
         sentences = re.split(r"(?<=[.:;]) ", flat)
         missing = [m["id"] for m in self.members if m["after_a_result"] is not False
                    and not any(m["id"] in s and re.search(r"\bafter\b", s) for s in sentences)]
-        self.assertEqual(missing, [], "lines set after a result and not named in A18 beside 'after'")
+        self.assertEqual(missing, [], "lines set after a result and not named in the amendments beside 'after'")
 
 
 if __name__ == "__main__":
