@@ -448,7 +448,8 @@ are left as they were approved. (Section 12: A1.)]*
 estimate, and it is not trusted until it reproduces a published silicon figure within a factor of two.
 *[The lead's note, 2026-12-12: the owner has since asked whether circuits known to exist should be run through
 the generator on each kit, and said yes to an amendment on it. Amendment A17 founds a reference set for each
-kit, where such a figure would stand; no member is named yet. (Section 12: A17.)]*
+kit, where such a figure would stand; amendment A18 names the first sets, and they hold no figure of jitter,
+since none was found. (Section 12: A17, A18.)]*
 
 *Wrong if* (D8, D9): parcel M cannot find a rotator step, update rate and latency that follow the USB log's
 spread inside the tracking error the budget allots; then USB and SATA need a different structure from PCI
@@ -2122,22 +2123,175 @@ surveyor fetched the page of a repository that the brief barred by its licence a
 contents page, six of its chapters, its licence and its README, before it could see the licence. It read the
 contents page and three chapters, then stopped, deleted its copies and reported it. The brief had not given the
 repository's address, which was the lead's fault. What that surveyor read is still in its transcript on the
-lead's machine. No figure of that repository is used, and none stands in a report or in the tree. A second
-surveyor saved four of a kit's model files to read them. A third read nearly twice the pages its brief allowed.
-Two made more calls to a code host's interface than the one the brief allowed. And two rows of one report were
-read from a copy that carries a licensed-download stamp; the lead set them aside. The reports were not verified
-when this was written: no second reader had read a figure of theirs at its source, and nothing of them is in the
-tree. The reports contradict items 36, 38 and 40 of `research/FINDINGS.md`; nothing is changed there by this
-amendment. Not written yet: the members of any kit's set, their figures, bands and lines; where they are held;
-which parcel builds what (the lead expects the kit's own numbers to extend parcel A and measured silicon to
-extend parcel X, and has not decided it); and where this stands in the order after A16's parcel. A further
-amendment names them, before any reference circuit is simulated. This amendment changes no pass line and no
-gate. The plan's test holds that the note at D15 is in form and points to an amendment that exists (its check
-5). Its check 6 reads a section's names in backticks and passes over a name that holds a slash; every such name
-in this amendment holds one, so that check holds nothing here. The test holds no sentence of this amendment.
+lead's machine. No figure that the surveyor read there is used, and none stands in its report. Item 38 of
+`research/FINDINGS.md` holds figures of that ring from the earlier surveys; they stand as they did, and no set
+names them. A second surveyor saved four of a kit's model files to read them. A third read nearly twice the
+pages its brief allowed. Two made more calls to a code host's interface than the one the brief allowed. And two
+rows of one report were read from a copy that carries a licensed-download stamp; the lead set them aside. The
+reports were not verified when this was written: no second reader had read a figure of theirs at its source, and
+nothing of them is in the tree. The reports contradict items 36, 38 and 40 of `research/FINDINGS.md`; nothing is
+changed there by this amendment. Not written yet: the members of any kit's set, their figures, bands and lines;
+where they are held; which parcel builds what (the lead expects the kit's own numbers to extend parcel A and
+measured silicon to extend parcel X, and has not decided it); and where this stands in the order after A16's
+parcel. A further amendment names them, before any reference circuit is simulated. This amendment changes no
+pass line and no gate. The plan's test holds that the note at D15 is in form and points to an amendment that
+exists (its check 5). Its check 6 reads a section's names in backticks and passes over a name that holds a
+slash; every such name in this amendment holds one, so that check holds nothing here. The test holds no sentence
+of this amendment.
 
 *Open, the owner's.* How much of a set a kit needs before a cell made on it is trusted, and whether a kit for
 which no measured silicon is found may be used on its maker's numbers alone.
+
+**A18. The first reference set of each kit.** *Adds nothing to a row of section 6. Names a parcel, R, here and
+not in section 6's table. Bears on D15.* This amendment was written on 2026-12-12 by the lead. No verifier had
+read it when it was written, and no whole run of the one command had been made on a tree that holds it. The
+owner has not read it, and he has been asked about no member and no line in it.
+
+*What it rests on.* A17's rules, and the survey A17 tells of. After A17 was written, three second readers, one a
+kit, read the surveyors' claims again at their sources: 102 numbered rows and the paragraphs between them, with
+twelve changes made by the lead among them (figures, conditions, and things a row said its source does not
+state) and a key written and hashed first. The readers named eleven of the twelve. Counted by the lead's script
+over the rows of the readers' tables, 76 rows were the same at the source, 10 differed, 15 were the same in part
+and 1 was not reached; nine of the ten that differed are the lead's planted changes. One reader's own totals are
+not those of its own lists and another counts paragraphs as rows, so the script's count of table rows is used.
+The surveyors' and the readers' reports are in the lead's ledger, later than the last entry of the ledger's
+public copy. A member below uses only figures that its second reader found the same at the source. Where that
+reader's verdict on a row a member rests on is not that the row is the same, the file says why beside the row:
+the difference was the lead's planted change and the reader's own reading gives the surveyor's figure back; or,
+for the ring, a condition that the surveyor's row carried over to a second chip is not that chip's, which the
+member's row tells. Two readings are two readings: nobody has read a source a third time, and no member has been
+simulated.
+
+*Where the sets are held.* In `spec/reference.json`, a file beside the budget's. For each member it gives its
+kit, its tier, what is made, the published figure, the conditions its source states and does not state and what
+the lead assumes in their place, its line, its source, the two rows that read it, what was known of any
+published simulation when the line was written, and whether the line was set after a result of the project's own
+(none was). Three checks in the plan's test file hold that file's form, hold each row of the tables below to the
+file's own words, and hold the sentences under what was not found and what was not named to the file's. They
+stand in a class of their own and are not among the fourteen ways that file holds the plan. They do not hold
+that a figure is its source's.
+
+*The lines.*
+- Inside, for the kit's own numbers and for the matching member: the result at the kit's typical corner lies
+  inside a band. For the kit's own numbers the band is the minimum and the maximum of its maker's table, and it
+  is wide, from 10 to 32 percent either side in this set. For the matching member the band is the lead's, 20
+  percent either side. The ratio to the typical figure is reported beside it.
+- Between the corners, for a measured device: the measured figure lies between the results at the kit's slow and
+  fast corners, at the conditions the measurement states. The ratio of measured to the typical result is
+  reported. Each source gives one device on one die.
+- No line: the result and its ratio are reported, and the row says why there is no line.
+- A miss fails the gate, and the lead decides in the ledger what it shows; what a miss means in each tier is
+  A17's. No line here is set or changed after a result of the project's own. Several are written knowing a
+  published simulated figure, the maker's own or a third party's. The file names each that the two reports' rows
+  give for its member; the lead looked for no other.
+
+*sky130A.* Three of the kit's own numbers (the ids with a k) and two of measured silicon (with an s). The
+measured devices come from the open repository of raw device data for this kit.
+
+| member | what is made | the published figure | conditions: stated, not stated, assumed | line |
+|---|---|---|---|---|
+| sky-k-idn | one nfet_01v8, W 7 um and L 0.15 um; its drain current at the typical corner | 3.512 mA in the table's MODEL column at TT, row IDSNS15; under the heading EDR 3.510 mA, 3.039 to 3.981 | the table states no bias and no temperature; assumed by the lead: gate and drain at 1.8 V, source and body at 0 V, 27 C | inside 3.039 to 3.981 mA, 13 percent either side of 3.510; the ratio to 3.512 is reported |
+| sky-k-idp | one pfet_01v8, W 7 um and L 0.15 um; its drain current at the typical corner | 1.347 mA in the MODEL column at TT, row IDSPS15S; under EDR 1.347 mA, 0.917 to 1.777 | as for the n-device, with gate and drain 1.8 V below the source | inside 0.917 to 1.777 mA in magnitude, 32 percent either side of 1.347; the ratio to 1.347 is reported |
+| sky-k-rpoly | one resistor of the kit's generic poly kind; its resistance for each square | 48.2 ohm a square, 42.2 to 55.8, row RSGPVDP, which the table words as poly with NGNIT | no width, current or temperature is stated; the same table gives the electrical width of poly drawn 0.15 um as 0.094 um, so the result turns on the width: the gate's writer fixes the width and the count of squares and writes them down before the run; 27 C assumed | inside 42.2 to 55.8 ohm a square, 12 percent under to 16 percent over; the ratio to 48.2 is reported |
+| sky-s-idn | one nfet_01v8, W 1.68 um and L 0.15 um; its drain current at the slow, typical and fast corners | 818.07 uA measured with gate and drain at 1.8 V, source and body at 0 V; 212.12 uA with the drain at 0.1 V; one device, die label 8392_3_4 | temperature, probe, instrument and the count of samples are not stated; 27 C assumed | 818.07 uA lies between the results at the slow and the fast corner; the ratio of measured to the typical result is reported, and so is the figure at 0.1 V |
+| sky-s-idp | one pfet_01v8, W 1.68 um and L 0.15 um; its drain current at the slow, typical and fast corners | 291.96 uA in magnitude measured with gate and drain 1.8 V below the source, body at the source; 30.155 uA with the drain 0.1 V below; one device, die label 8397_4_3 | as for the n-device | 291.96 uA lies between the magnitudes of the results at the slow and the fast corner; the ratio of measured to the typical result is reported, and so is the figure at 0.1 V |
+
+*gf180mcuD.* Five of the kit's own numbers and two of measured silicon. The matching member is the maker's own
+measurement set beside its own model; the surveyor filed it with the kit's numbers, and it is named here as
+measured silicon because its measured points are silicon.
+
+| member | what is made | the published figure | conditions: stated, not stated, assumed | line |
+|---|---|---|---|---|
+| gf-k-idn | one 3.3 V n-device, W 10 um and L 0.28 um; its drain current for each micron of width at the typical corner | 510 uA/um, 430 to 590, the table's saturation current | stated: drain and gate at 3.3 V in magnitude; no temperature is stated for this row; 25 C assumed by the lead, the temperature another row of the table states | inside 430 to 590 uA/um, 16 percent either side of 510; the ratio to 510 is reported |
+| gf-k-idp | one 3.3 V p-device, W 10 um and L 0.28 um; its drain current for each micron of width at the typical corner | 250 uA/um in magnitude, 210 to 290 | as for the n-device, with the signs turned | inside 210 to 290 uA/um in magnitude, 16 percent either side of 250; the ratio to 250 is reported |
+| gf-k-rpoly | one resistor of the kit's unsalicided P+ poly, 5 um wide; its resistance for each square | 350 ohm a square, 280 to 420, the table's wide P+ poly, unsalicided | stated: 5 um wide, measured at 100 uA; no temperature is stated; 25 C assumed | inside 280 to 420 ohm a square, 20 percent either side of 350; the ratio to 350 is reported |
+| gf-k-wire | a long thin wire of one of Metal 1 to Metal 5, laid out and extracted as gate X's wire check does; its resistance for each square | 90 mohm a square, 76 to 104, for each of Metal 1 to Metal 5 | no width, current or temperature is stated; the gate's writer fixes the layer and the width and writes them down before the run | inside 76 to 104 mohm a square, 16 percent either side of 90; the ratio to 90 is reported |
+| gf-k-plate | a plate of Metal 2 over Metal 1, laid out and extracted as gate X's plate check does; its capacitance for each square micron | 0.0394 fF/um2, 0.0337 to 0.0472, the row the file labels M2-M1 | stated: the table is for the 0.18 um back end; no size, frequency or temperature is stated | inside 0.0337 to 0.0472 fF/um2, 14 percent under to 20 percent over; the ratio to 0.0394 is reported |
+| gf-s-ring | the ring of section 6's row for parcel X, predicted from its public extracted netlist | a measured fit of the period against the count of stages: 0.240 ns times the count, plus 4.19 ns, over 14 taps of 3 to 161 stages on chip 1, residuals -0.66 to +0.76 ns; a second chip about 2 percent slower | stated: 3.300 V at the core supply, room temperature and not controlled, a scope on a divide-by-8 pad, 8 times the median of 30 single-period readings, 3 runs each; the second chip's readings were taken another way, by its second reader's note | no line here: section 6's row for X and amendment A7 hold this ring, and this amendment adds nothing to them |
+| gf-s-match | a pair of 3.3 V n-devices and a pair of p-devices, each device W 0.44 um and L 0.28 um, so that 1 over the root of W times L is 2.85 for each micron; the spread, one sigma, of the difference of the pair's linear thresholds over a Monte Carlo run | about 25 mV for the n pair and for the p pair, read by eye off the maker's plot of measured and simulated points by two readers; the second gives its reading as good to about 1 mV | stated: the threshold is the gate voltage at a drain current of 0.1 uA times W over L, with the drain at 0.1 V; not stated: the count of samples behind a point, and the W and L of a point; the size above is the lead's choice | inside 20 to 30 mV, 20 percent either side of 25: the lead's assumption, wide because the figure is read off a plot and its sample count is not stated |
+
+*ihp-sg13g2.* Five of the kit's own numbers and two of measured silicon. The measured devices are the maker's
+own measurement files.
+
+| member | what is made | the published figure | conditions: stated, not stated, assumed | line |
+|---|---|---|---|---|
+| sg-k-idn | one low-voltage n-device, W 10 um and L 0.13 um; its drain current for each micron of width at the typical corner | 480 uA/um, 380 to 600, row IDSN013 | stated: drain and gate at 1.2 V, body at 0 V; the page says its measurements are typically made at 27 C, and that its transistor figures must not be used for circuit simulation | inside 380 to 600 uA/um, 21 percent under to 25 percent over; the ratio to 480 is reported |
+| sg-k-idp | one low-voltage p-device, W 10 um and L 0.13 um; its drain current for each micron of width at the typical corner | 215 uA/um in magnitude, 170 to 270, row IDSP013 | as for the n-device, with the signs turned | inside 170 to 270 uA/um in magnitude, 21 percent under to 26 percent over; the ratio to 215 is reported |
+| sg-k-vtn | the n-device of the row above; its threshold by the page's own method | 0.50 V, 0.43 to 0.55, row VTN10x013 | stated: drain at 0.05 V; the threshold is the gate voltage extrapolated from the point of greatest slope, less half the drain voltage; 27 C | no line: the maker's own model report gives a simulated threshold of 430 mV against a target of 500, at the edge of this row's band, so a miss here could be the model's and not the project's; the result and its ratio to 0.50 V are reported |
+| sg-k-vtp | the p-device of the row above; its threshold by the page's own method | 0.47 V in magnitude, 0.41 to 0.53, row VTP10x013 | as for the n-device, with the signs turned | no line: the maker's own model report gives a simulated threshold of 358 mV in magnitude against a target of 460, outside this row's band, so a miss here could be the model's and not the project's; the result and its ratio to 0.47 V are reported |
+| sg-k-rppd | one resistor of the kit's unsalicided p-poly, 2 um wide or wider; its resistance for each square | 260 ohm a square, 235 to 285, row RSRPPD | the page's code A.i, whose words neither report gives; the documents advise 2 um or wider for precision; 27 C as the page's general condition | inside 235 to 285 ohm a square, 10 percent either side of 260; the ratio to 260 is reported |
+| sg-s-idn | one low-voltage n-device, W 10 um and L 0.13 um; its drain current at the slow, typical and fast corners | 4.427 mA measured with gate and drain at 1.2 V and body at 0 V, which is 442.7 uA/um; 3.946 mA with the drain at 0.6 V; 0.730 mA at 0.05 V; one device, module S540 | stated in the file: 27 C; it names its source-measure channels and no instrument | 4.427 mA lies between the results at the slow and the fast corner; reported: the ratio of measured to the typical result, the other two figures, and the threshold by the page's method against 0.489 V, which two readers worked from the file's 50 mV steps and which is coarse to about 25 mV |
+| sg-s-idp | one low-voltage p-device, W 10 um and L 0.13 um; its drain current at the slow, typical and fast corners | 1.932 mA in magnitude measured with gate and drain 1.2 V below the source, which is 193.2 uA/um; 1.587 mA with the drain 0.6 V below; 0.219 mA with it 0.05 V below; one device, module S548 | as for the n-device | 1.932 mA lies between the magnitudes of the results at the slow and the fast corner; reported: the ratio of measured to the typical result, the other two figures, and the threshold by the page's method against 0.439 V in magnitude, worked the same way |
+
+*Not found, by the surveyors' one reading.* The second readers were given rows to read again, not absences to
+search for.
+- Noise and jitter (D15): no measured phase noise, jitter or device noise was found on any of the three kits. On
+  gf180mcu one row gives the spread of a ring's frequency read at a pad, which its surveyor says is not a jitter
+  figure. SG13G2's own model reports say that no flicker-noise measurement had been made on its devices when
+  they were written.
+- A comparator's offset: no measured comparator or sense amplifier was found on any kit. Matching has one
+  member, on gf180mcu, from its maker's plot. On sky130 and SG13G2 only the models' own mismatch parameters were
+  found, and those are not a published figure of a circuit.
+- A ring's stage with its conditions stated: on sky130 the one measured ring states no trim setting, supply or
+  temperature for its measured figure, and the kit's own table of ring delays states no library, supply or
+  temperature, so neither is a member. On SG13G2 the one measured circuit found is a ring in a repository the
+  project does not read. Item 38 of research/FINDINGS.md holds figures of that ring from the earlier surveys,
+  with its report's own words that the result is not yet justified; no set names them.
+- A measured line driver or output stage, a measured pad capacitance, and anything measured at 1 GHz or above:
+  none was found on any kit. By the surveyors' word the libraries' own pad figures for sky130 and SG13G2 stand
+  in items 32 to 35 of research/FINDINGS.md from the earlier surveys; they were not read again.
+
+*Read twice and not named in this first set.* Every numbered row that was read twice is a member's row, or
+stands beside a member as what was known of a simulation, or is in this list by its id. The script that wrote
+this amendment holds the lists to the rows' ids; no test does.
+- sky130A, rows of RS1 that RR1 read again: the measured ring and the table's ring delays told of above (S1, S2,
+  K5, K6, K7, K8, K9); the thresholds of its tables, where no method of extraction is stated and, for the short
+  n-device, the table's own model figure lies below its band (K3, K4); its other resistors and the resistors'
+  temperature coefficients (K11, K12, K19); its capacitors and its interlayer, oxide, overlap and junction
+  capacitances (K13, K14, K15, K18); its models' mismatch and noise parameters (K16, K17); what its pads' guide
+  says of their limits (K20); measurements of a memory test chip (S8, S9, S10); a paper's measured devices at 77
+  K and 300 K, given as a fitted model's error and not as figures (S12).
+- gf180mcuD, rows of RS2 that RR2 read again: the other taps and tests of the ring's own project (S2, S4, S6);
+  other rings and oscillators on shuttle chips (S7, S8, S9, S10, S11); a voltage reference, a buffer, a
+  capacitor, two converters, a timer, a gate and digital designs on shuttle chips, each of which needs its
+  designer's own circuit (S12, S13, S14, S15, S16, S17, S18, S19); one paper's converter and amplifiers, which
+  the second reader did not reach (S20); its thresholds, off current and 5 V devices (K1, K2, K5, K6, K7); its
+  gate oxide capacitance, its capacitor, its high-resistance poly, and its resistors' temperature coefficients
+  and matching (K8, K11, K13, K14, K21); an inverter's figures in its library's timing file and databook, and
+  the library's corners (K15, K16, K17); its pads' protection target and delay (K18, K19).
+- ihp-sg13g2, rows of RS3 that RR3 read again: a third party's reading of the p-device's file (S3); a measured
+  oxide capacitor and a measured junction (S5, S6); its long-channel threshold (K3); its Miller and junction
+  capacitances, and its oxide thickness, where the second reader found the surveyor's row not the source's (K6,
+  K7, K8); its other two resistors (K9, K11); its metals' sheet resistances, its capacitor and its
+  metal-to-metal capacitances (K12, K13, K14, K15); two more tables of the maker's model reports (K19, K20); its
+  pads' simulated drive currents and their timing file (K21, K22, K23); its models' statistics (K24). Rows K16,
+  K17 and K18 stand beside members above as what was known of a simulation.
+
+*Who builds them, and when.* Sixteen of the nineteen, the devices, the resistors and the matching pairs, are
+built by a parcel of its own, called R here. It owns a directory of its own, its gate is written first from the
+file, and it uses the lead's simulation harness under `sim/`, which gate A uses. The other three, gf180mcu's
+wire, plate and ring, are gate X's kind of check. The ring is X's already. The wire and the plate are built only
+if an extractor is run on gf180mcu: section 6 asks that of SG13G2 and sky130 alone, and this amendment does not
+widen that row. R stands after A16's parcel, beside A, D and X; the lead knows of nothing in them that it needs.
+The registry reserves no letter for it; that change goes with its gate. For an inverter's delay nothing is
+added: by its recorded output, gate A's chain already reports each kit's stage against its timing file at three
+corners, with no line.
+
+*What a pass of these sets will not show.* What A17 lists. And: that the lead's assumed conditions are the
+source's, where the source states none (among them sky130's bias and temperature, gf180mcu's temperature, and
+each size the lead chose); what the heading EDR and the word NGNIT stand for in sky130's tables, which nothing
+read says; anything of a kit's spread, from one measured device of each kind; anything of jitter, noise, a
+comparator's offset, a driver, a pad or a circuit at 1 GHz or above, for which no set has a member.
+
+*Mended with it.* A17 said of the repository that one surveyor fetched that no figure of it stands in the tree.
+Item 38 of `research/FINDINGS.md` has held figures of that ring since the earlier surveys. A17's sentence now
+says what is so: no figure that the surveyor read there is used or stands in its report, and item 38 stands as
+it did.
+
+*Not done by this amendment.* No member is built or simulated. Items 36, 38 and 40 of `research/FINDINGS.md`,
+which the survey contradicts, are not mended here; that is a commit of its own. The owner's two questions under
+A17 stand. The lead has asked him whether the ring's report in the repository the project does not read may be
+read for its figures; until he answers, SG13G2 has no measured circuit in its set.
 
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the

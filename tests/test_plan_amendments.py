@@ -63,6 +63,22 @@ What this holds, and nothing else:
    up to twenty, or digits), the newest (the latest date, then the latest place in the file) gives N equal to the
    number of checks this test class holds (its methods whose names begin "test_"). There must be one such note.
 
+The class ReferenceSet, below the fourteen checks and not counted among them, holds spec/reference.json and
+amendment A18 in three ways:
+R1. Every member of the file has the same fields and no others. Its kit is one of env/kits.json; its tier and
+   its builder are named in the file; the letter in its id says its tier. It was read by one surveyor's row and
+   one second reader's row. Its line is of a kind the file names, with that kind's fields, or it has no line
+   and the words for its line begin "no line". The numbers of a line stand in the line's words. Whether the line
+   was set after a result is a plain true or false. No id stands twice.
+R2. A18 has one table row for each member and for nothing else, and the row's four cells after the id are the
+   file's own words for what is made, the figure, the conditions and the line. Each sentence the file lists
+   under what was not found and what was not named stands in A18, word for word once every run of white space
+   is made one space.
+R3. A member whose line was set after a result is named in A18 in a sentence that holds the word "after".
+What these cannot see: whether a figure is its source's; whether a line is wise; whether a member was simulated
+before its line was written; a member that should be in a set and is not. While no line is marked as set after a
+result, R3 reads nothing.
+
 What it cannot see: it holds names, exact quotations and the approved lines, not whether any sentence is
 true. A key named in the wrong place, a figure copied wrongly, a figure changed in spec/targets.json while its
 rests_on words stay the row's words (check 4 sees words, not figures), a reading not marked as the lead's, a note in the wrong place, a pointer
@@ -737,6 +753,102 @@ class PlanAmendments(unittest.TestCase):
                 if not any(s <= m.start() < e for s, e in spans):
                     bad.append("%s: %r" % (name, text[max(0, m.start() - 40):m.end() + 10]))
         self.assertEqual(bad, [])
+
+
+REFERENCE_FIELDS = ("id", "kit", "tier", "quantity", "made", "figure_words", "conditions_words", "line", "line_words",
+                    "source", "read", "built_by", "known_before", "after_a_result")
+LINE_FIELDS = {"inside": ("min", "max", "unit"), "between_corners": ("measured", "unit")}
+MEMBER_ID = r"(?:sky|gf|sg)-([ks])-[a-z]+"
+
+
+class ReferenceSet(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.a18 = amendment(section_12(read("PLAN.md")), 18)
+        cls.ref = json.loads(read("spec", "reference.json"))
+        cls.members = cls.ref["members"]
+        cls.kits = [k["id"] for k in json.loads(read("env", "kits.json"))["kits"]]
+
+    def test_r1_every_member_is_in_form(self):
+        self.assertTrue(self.members, "no member is held; the test reads nothing")
+        ids = [m.get("id") for m in self.members]
+        self.assertEqual(len(ids), len(set(ids)), "an id stands twice: %s" % sorted(ids))
+        self.assertEqual(sorted(self.ref["line_kinds"]), sorted(LINE_FIELDS))
+        bad = []
+        for m in self.members:
+            who = m.get("id")
+            if sorted(m) != sorted(REFERENCE_FIELDS):
+                bad.append("%s: its fields are %s" % (who, sorted(m)))
+                continue
+            named = re.fullmatch(MEMBER_ID, who)
+            if not named or {"k": "kit", "s": "silicon"}[named.group(1)] != m["tier"]:
+                bad.append("%s: its id does not say its tier %r" % (who, m["tier"]))
+            if m["kit"] not in self.kits or m["tier"] not in self.ref["tiers"] or m["built_by"] not in self.ref["built_by"]:
+                bad.append("%s: its kit, tier or builder is not one the files name" % who)
+            for key in ("quantity", "made", "figure_words", "conditions_words", "line_words", "source"):
+                if not isinstance(m[key], str) or not m[key].strip():
+                    bad.append("%s: no words under %s" % (who, key))
+            if not isinstance(m["known_before"], str):
+                bad.append("%s: known_before is not words" % who)
+            by = m["read"]
+            if not (isinstance(by, list) and len(by) == 2 and all(isinstance(x, str) for x in by)
+                    and re.match(r"RS\d ", by[0]) and re.match(r"RR\d ", by[1])):
+                bad.append("%s: not read by one surveyor's row and one second reader's row: %r" % (who, by))
+            if m["after_a_result"] is not True and m["after_a_result"] is not False:
+                bad.append("%s: after_a_result is not true or false" % who)
+            line = m["line"]
+            if line is None:
+                if not str(m["line_words"]).startswith("no line"):
+                    bad.append("%s: it has no line and its words do not begin 'no line'" % who)
+                continue
+            fields = LINE_FIELDS.get(line.get("kind")) if isinstance(line, dict) else None
+            if fields is None or sorted(line) != sorted(("kind",) + fields):
+                bad.append("%s: its line is not of a kind the file names: %r" % (who, line))
+                continue
+            numbers = [line[key] for key in fields[:-1]]
+            if not all(isinstance(n, (int, float)) and not isinstance(n, bool) and n > 0 for n in numbers):
+                bad.append("%s: a number of its line is not a number above 0: %r" % (who, line))
+                continue
+            if line["kind"] == "inside" and not line["min"] < line["max"]:
+                bad.append("%s: its line's min is not below its max" % who)
+            for n in numbers:
+                if not re.search(r"(?<![\d.])%s(?![\d]|\.\d)" % re.escape("%g" % n), str(m["line_words"])):
+                    bad.append("%s: %g of its line is not in its line's words" % (who, n))
+        self.assertEqual(bad, [])
+
+    def test_r2_a18_gives_each_member_one_row_with_the_file_s_words(self):
+        rows = {}
+        for text in self.a18.split("\n"):
+            cells = [c.strip() for c in text.strip().strip("|").split("|")] if text.startswith("| ") else []
+            if cells and re.fullmatch(MEMBER_ID, cells[0]):
+                rows.setdefault(cells[0], []).append(cells)
+        self.assertEqual(sorted(rows), sorted(m["id"] for m in self.members),
+                         "A18's table rows and the file's members are not the same ids")
+        bad = []
+        for m in self.members:
+            got = rows[m["id"]]
+            if len(got) != 1 or len(got[0]) != 5:
+                bad.append("%s: %d rows in A18, or a row that has not five cells" % (m["id"], len(got)))
+                continue
+            for at, key in ((1, "made"), (2, "figure_words"), (3, "conditions_words"), (4, "line_words")):
+                if got[0][at] != m[key]:
+                    bad.append("%s: A18's cell %d is not the file's %s" % (m["id"], at + 1, key))
+        flat = re.sub(r"\s+", " ", self.a18)
+        for key in ("nothing_found", "not_named"):
+            held = self.ref[key]
+            self.assertTrue(held and all(isinstance(x, str) and x.strip() for x in held), "%s holds nothing" % key)
+            for x in held:
+                if flat.count(re.sub(r"\s+", " ", x).strip()) != 1:
+                    bad.append("%s: a sentence of the file does not stand once in A18: %r" % (key, x[:60]))
+        self.assertEqual(bad, [])
+
+    def test_r3_a_line_set_after_a_result_is_named_beside_after(self):
+        flat = re.sub(r"\s+", " ", self.a18)
+        sentences = re.split(r"(?<=[.:;]) ", flat)
+        missing = [m["id"] for m in self.members if m["after_a_result"] is not False
+                   and not any(m["id"] in s and re.search(r"\bafter\b", s) for s in sentences)]
+        self.assertEqual(missing, [], "lines set after a result and not named in A18 beside 'after'")
 
 
 if __name__ == "__main__":

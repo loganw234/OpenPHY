@@ -75,10 +75,13 @@ section 12, A10; the ledger's copy has a licence of its own, A15).
 What comes next is the plan's order (PLAN.md section 6, "Order"): parcels M, A, D and X build what must pass
 their gates; the four cell parcels (the ring oscillator, the sampler, the output stage, the phase rotator and
 dividers) start when A's SG13G2 profile has passed its seam test; then a second wave, the layout route and the
-planner. Section 7 gives the later rounds, as intent only. Two amendments of 2026-12-12 stand beside that order
-(PLAN.md section 12): by A16 the one command is to be made faster before A, D and X go on, and by A17 each kit
-is to get a set of reference circuits, simple circuits and devices with published figures, to be run through the
-generator before a cell made on that kit is trusted. No member of such a set is named yet.
+planner. Section 7 gives the later rounds, as intent only. Three amendments of 2026-12-12 stand beside that
+order (PLAN.md section 12): by A16 the one command is to be made faster before A, D and X go on, and by A17 each
+kit is to get a set of reference circuits, simple circuits and devices with published figures, to be run through
+the generator before a cell made on that kit is trusted. By A18 the first sets are named: nineteen members over
+the three kits, each with its published figure, and with its line or the words that it has none, written before
+any is simulated. None is built yet, and none was found for jitter, noise, a comparator's offset or any circuit
+at 1 GHz or above.
 
 ## How the work is done
 

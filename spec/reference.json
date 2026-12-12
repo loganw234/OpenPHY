@@ -1,0 +1,466 @@
+{
+ "about": "The reference sets of PLAN.md's amendments A17 and A18: for each kit a short list of simple circuits and devices with a published figure, to be made by the generator's own steps and set against that figure. Every line here was written before any member was simulated. The words under made, figure_words, conditions_words and line_words are the words of A18's tables; tests/test_plan_amendments.py (its class ReferenceSet) holds the two to each other and holds this file's form. Nothing here says a figure is its source's: each was read at its source by a surveyor and again by a second reader (the two rows under read), and by nobody else.",
+ "decided": "2026-12-12",
+ "tiers": {
+  "kit": "the kit's own numbers: what its maker publishes about it; a miss is a fault of the project's own",
+  "silicon": "measured silicon: a published measurement of something fabricated on the kit; a miss does not say whose it is"
+ },
+ "line_kinds": {
+  "inside": "the result lies inside min to max, in unit",
+  "between_corners": "the measured figure lies between the results at the kit's slow and fast corners"
+ },
+ "built_by": {
+  "R": "a parcel of its own, named in A18, with a gate written first from this file",
+  "X": "gate X's kind of check (an extracted layout); the wire and the plate only if an extractor is run on that kit"
+ },
+ "members": [
+  {
+   "id": "sky-k-idn",
+   "kit": "sky130A",
+   "tier": "kit",
+   "quantity": "a device's current",
+   "made": "one nfet_01v8, W 7 um and L 0.15 um; its drain current at the typical corner",
+   "figure_words": "3.512 mA in the table's MODEL column at TT, row IDSNS15; under the heading EDR 3.510 mA, 3.039 to 3.981",
+   "conditions_words": "the table states no bias and no temperature; assumed by the lead: gate and drain at 1.8 V, source and body at 0 V, 27 C",
+   "line": {
+    "kind": "inside",
+    "min": 3.039,
+    "max": 3.981,
+    "unit": "mA"
+   },
+   "line_words": "inside 3.039 to 3.981 mA, 13 percent either side of 3.510; the ratio to 3.512 is reported",
+   "source": "google/skywater-pdk, docs/rules/device-details/nfet_01v8/nfet_01v8-table0.rst",
+   "read": [
+    "RS1 K1",
+    "RR1 K1: SAME"
+   ],
+   "built_by": "R",
+   "known_before": "the table itself gives its model's figure at five corners beside the figures under EDR",
+   "after_a_result": false
+  },
+  {
+   "id": "sky-k-idp",
+   "kit": "sky130A",
+   "tier": "kit",
+   "quantity": "a device's current",
+   "made": "one pfet_01v8, W 7 um and L 0.15 um; its drain current at the typical corner",
+   "figure_words": "1.347 mA in the MODEL column at TT, row IDSPS15S; under EDR 1.347 mA, 0.917 to 1.777",
+   "conditions_words": "as for the n-device, with gate and drain 1.8 V below the source",
+   "line": {
+    "kind": "inside",
+    "min": 0.917,
+    "max": 1.777,
+    "unit": "mA"
+   },
+   "line_words": "inside 0.917 to 1.777 mA in magnitude, 32 percent either side of 1.347; the ratio to 1.347 is reported",
+   "source": "google/skywater-pdk, docs/rules/device-details/pfet_01v8/pfet_01v8-table0.rst",
+   "read": [
+    "RS1 K2",
+    "RR1 K2: the source's figures are the surveyor's; the one difference found was the lead's planted figure"
+   ],
+   "built_by": "R",
+   "known_before": "the table itself gives its model's figure at five corners beside the figures under EDR",
+   "after_a_result": false
+  },
+  {
+   "id": "sky-k-rpoly",
+   "kit": "sky130A",
+   "tier": "kit",
+   "quantity": "a resistor (the termination)",
+   "made": "one resistor of the kit's generic poly kind; its resistance for each square",
+   "figure_words": "48.2 ohm a square, 42.2 to 55.8, row RSGPVDP, which the table words as poly with NGNIT",
+   "conditions_words": "no width, current or temperature is stated; the same table gives the electrical width of poly drawn 0.15 um as 0.094 um, so the result turns on the width: the gate's writer fixes the width and the count of squares and writes them down before the run; 27 C assumed",
+   "line": {
+    "kind": "inside",
+    "min": 42.2,
+    "max": 55.8,
+    "unit": "ohm a square"
+   },
+   "line_words": "inside 42.2 to 55.8 ohm a square, 12 percent under to 16 percent over; the ratio to 48.2 is reported",
+   "source": "google/skywater-pdk, docs/rules/device-details/res_generic/res_generic-table0.rst",
+   "read": [
+    "RS1 K10",
+    "RR1 K10: SAME"
+   ],
+   "built_by": "R",
+   "known_before": "",
+   "after_a_result": false
+  },
+  {
+   "id": "sky-s-idn",
+   "kit": "sky130A",
+   "tier": "silicon",
+   "quantity": "a device's current",
+   "made": "one nfet_01v8, W 1.68 um and L 0.15 um; its drain current at the slow, typical and fast corners",
+   "figure_words": "818.07 uA measured with gate and drain at 1.8 V, source and body at 0 V; 212.12 uA with the drain at 0.1 V; one device, die label 8392_3_4",
+   "conditions_words": "temperature, probe, instrument and the count of samples are not stated; 27 C assumed",
+   "line": {
+    "kind": "between_corners",
+    "measured": 818.07,
+    "unit": "uA"
+   },
+   "line_words": "818.07 uA lies between the results at the slow and the fast corner; the ratio of measured to the typical result is reported, and so is the figure at 0.1 V",
+   "source": "google/skywater-pdk-sky130-raw-data, sky130_fd_pr/cells/nfet_01v8/sky130_fd_pr__nfet_01v8_w1p68u_l0p15u_m1(8392_3_4_IDVG).mdm",
+   "read": [
+    "RS1 S4 and S5",
+    "RR1 S4 and S5: SAME"
+   ],
+   "built_by": "R",
+   "known_before": "by the surveyor's arithmetic, redone by its second reader, the measured current for each micron is 0.970 of the table's model figure for the 7 um device; scaled by width by the lead, that table's slow and fast corners give about 739 and 947 uA, and the measured figure lies between them",
+   "after_a_result": false
+  },
+  {
+   "id": "sky-s-idp",
+   "kit": "sky130A",
+   "tier": "silicon",
+   "quantity": "a device's current",
+   "made": "one pfet_01v8, W 1.68 um and L 0.15 um; its drain current at the slow, typical and fast corners",
+   "figure_words": "291.96 uA in magnitude measured with gate and drain 1.8 V below the source, body at the source; 30.155 uA with the drain 0.1 V below; one device, die label 8397_4_3",
+   "conditions_words": "as for the n-device",
+   "line": {
+    "kind": "between_corners",
+    "measured": 291.96,
+    "unit": "uA"
+   },
+   "line_words": "291.96 uA lies between the magnitudes of the results at the slow and the fast corner; the ratio of measured to the typical result is reported, and so is the figure at 0.1 V",
+   "source": "google/skywater-pdk-sky130-raw-data, sky130_fd_pr/cells/pfet_01v8/sky130_fd_pr__pfet_01v8_w1p68u_l0p15u_m1(8397_4_3_IDVG).mdm",
+   "read": [
+    "RS1 S6 and S7",
+    "RR1 S6 and S7: SAME"
+   ],
+   "built_by": "R",
+   "known_before": "by the surveyor's arithmetic, redone by its second reader, the measured current for each micron is 0.903 of the table's model figure for the 7 um device; scaled by width by the lead, that table's slow and fast corners give about 228 and 418 uA, and the measured figure lies between them",
+   "after_a_result": false
+  },
+  {
+   "id": "gf-k-idn",
+   "kit": "gf180mcuD",
+   "tier": "kit",
+   "quantity": "a device's current",
+   "made": "one 3.3 V n-device, W 10 um and L 0.28 um; its drain current for each micron of width at the typical corner",
+   "figure_words": "510 uA/um, 430 to 590, the table's saturation current",
+   "conditions_words": "stated: drain and gate at 3.3 V in magnitude; no temperature is stated for this row; 25 C assumed by the lead, the temperature another row of the table states",
+   "line": {
+    "kind": "inside",
+    "min": 430,
+    "max": 590,
+    "unit": "uA/um"
+   },
+   "line_words": "inside 430 to 590 uA/um, 16 percent either side of 510; the ratio to 510 is reported",
+   "source": "google/gf180mcu-pdk, docs/analog/spice/elec_specs/tables_clear/1_Low_Voltage_Devices.csv, section 2",
+   "read": [
+    "RS2 K3",
+    "RR2 K3: SAME"
+   ],
+   "built_by": "R",
+   "known_before": "",
+   "after_a_result": false
+  },
+  {
+   "id": "gf-k-idp",
+   "kit": "gf180mcuD",
+   "tier": "kit",
+   "quantity": "a device's current",
+   "made": "one 3.3 V p-device, W 10 um and L 0.28 um; its drain current for each micron of width at the typical corner",
+   "figure_words": "250 uA/um in magnitude, 210 to 290",
+   "conditions_words": "as for the n-device, with the signs turned",
+   "line": {
+    "kind": "inside",
+    "min": 210,
+    "max": 290,
+    "unit": "uA/um"
+   },
+   "line_words": "inside 210 to 290 uA/um in magnitude, 16 percent either side of 250; the ratio to 250 is reported",
+   "source": "google/gf180mcu-pdk, docs/analog/spice/elec_specs/tables_clear/1_Low_Voltage_Devices.csv, section 2",
+   "read": [
+    "RS2 K4",
+    "RR2 K4: SAME"
+   ],
+   "built_by": "R",
+   "known_before": "",
+   "after_a_result": false
+  },
+  {
+   "id": "gf-k-rpoly",
+   "kit": "gf180mcuD",
+   "tier": "kit",
+   "quantity": "a resistor (the termination)",
+   "made": "one resistor of the kit's unsalicided P+ poly, 5 um wide; its resistance for each square",
+   "figure_words": "350 ohm a square, 280 to 420, the table's wide P+ poly, unsalicided",
+   "conditions_words": "stated: 5 um wide, measured at 100 uA; no temperature is stated; 25 C assumed",
+   "line": {
+    "kind": "inside",
+    "min": 280,
+    "max": 420,
+    "unit": "ohm a square"
+   },
+   "line_words": "inside 280 to 420 ohm a square, 20 percent either side of 350; the ratio to 350 is reported",
+   "source": "google/gf180mcu-pdk, docs/analog/spice/elec_specs/tables_clear/5_General_Specification1.csv",
+   "read": [
+    "RS2 K9",
+    "RR2 K9: SAME"
+   ],
+   "built_by": "R",
+   "known_before": "",
+   "after_a_result": false
+  },
+  {
+   "id": "gf-k-wire",
+   "kit": "gf180mcuD",
+   "tier": "kit",
+   "quantity": "a wire's resistance",
+   "made": "a long thin wire of one of Metal 1 to Metal 5, laid out and extracted as gate X's wire check does; its resistance for each square",
+   "figure_words": "90 mohm a square, 76 to 104, for each of Metal 1 to Metal 5",
+   "conditions_words": "no width, current or temperature is stated; the gate's writer fixes the layer and the width and writes them down before the run",
+   "line": {
+    "kind": "inside",
+    "min": 76,
+    "max": 104,
+    "unit": "mohm a square"
+   },
+   "line_words": "inside 76 to 104 mohm a square, 16 percent either side of 90; the ratio to 90 is reported",
+   "source": "google/gf180mcu-pdk, docs/analog/spice/elec_specs/tables_clear/5_General_Specification1.csv",
+   "read": [
+    "RS2 K10",
+    "RR2 K10: SAME"
+   ],
+   "built_by": "X",
+   "known_before": "",
+   "after_a_result": false
+  },
+  {
+   "id": "gf-k-plate",
+   "kit": "gf180mcuD",
+   "tier": "kit",
+   "quantity": "capacitance",
+   "made": "a plate of Metal 2 over Metal 1, laid out and extracted as gate X's plate check does; its capacitance for each square micron",
+   "figure_words": "0.0394 fF/um2, 0.0337 to 0.0472, the row the file labels M2-M1",
+   "conditions_words": "stated: the table is for the 0.18 um back end; no size, frequency or temperature is stated",
+   "line": {
+    "kind": "inside",
+    "min": 0.0337,
+    "max": 0.0472,
+    "unit": "fF/um2"
+   },
+   "line_words": "inside 0.0337 to 0.0472 fF/um2, 14 percent under to 20 percent over; the ratio to 0.0394 is reported",
+   "source": "google/gf180mcu-pdk, docs/analog/spice/elec_specs/tables_clear/5_General_Specification6.csv",
+   "read": [
+    "RS2 K12",
+    "RR2 K12: SAME"
+   ],
+   "built_by": "X",
+   "known_before": "",
+   "after_a_result": false
+  },
+  {
+   "id": "gf-s-ring",
+   "kit": "gf180mcuD",
+   "tier": "silicon",
+   "quantity": "the delay of a ring's stage",
+   "made": "the ring of section 6's row for parcel X, predicted from its public extracted netlist",
+   "figure_words": "a measured fit of the period against the count of stages: 0.240 ns times the count, plus 4.19 ns, over 14 taps of 3 to 161 stages on chip 1, residuals -0.66 to +0.76 ns; a second chip about 2 percent slower",
+   "conditions_words": "stated: 3.300 V at the core supply, room temperature and not controlled, a scope on a divide-by-8 pad, 8 times the median of 30 single-period readings, 3 runs each; the second chip's readings were taken another way, by its second reader's note",
+   "line": null,
+   "line_words": "no line here: section 6's row for X and amendment A7 hold this ring, and this amendment adds nothing to them",
+   "source": "github.com/mattvenn/ttgf0p2-vgaringosc-measurements, its README and chip1/div8_uio7/sweep_div8.csv",
+   "read": [
+    "RS2 S1, S3 and S5",
+    "RR2 S1, S3 and S5: the figures are the surveyor's; two differences found, the lead's planted count of readings and the way the second chip's readings were taken"
+   ],
+   "built_by": "X",
+   "known_before": "item 38 of research/FINDINGS.md sets the fit's 120 ps a stage beside the 7-track library's 116.5 ps for that gate at fan-out one, a check against the library's table and not against a simulation",
+   "after_a_result": false
+  },
+  {
+   "id": "gf-s-match",
+   "kit": "gf180mcuD",
+   "tier": "silicon",
+   "quantity": "matching (the sampler's offset)",
+   "made": "a pair of 3.3 V n-devices and a pair of p-devices, each device W 0.44 um and L 0.28 um, so that 1 over the root of W times L is 2.85 for each micron; the spread, one sigma, of the difference of the pair's linear thresholds over a Monte Carlo run",
+   "figure_words": "about 25 mV for the n pair and for the p pair, read by eye off the maker's plot of measured and simulated points by two readers; the second gives its reading as good to about 1 mV",
+   "conditions_words": "stated: the threshold is the gate voltage at a drain current of 0.1 uA times W over L, with the drain at 0.1 V; not stated: the count of samples behind a point, and the W and L of a point; the size above is the lead's choice",
+   "line": {
+    "kind": "inside",
+    "min": 20,
+    "max": 30,
+    "unit": "mV"
+   },
+   "line_words": "inside 20 to 30 mV, 20 percent either side of 25: the lead's assumption, wide because the figure is read off a plot and its sample count is not stated",
+   "source": "google/gf180mcu-pdk documentation, analog/model_parameters/LV/LV_9_4, image 5_Mismatch1.png",
+   "read": [
+    "RS2 K20",
+    "RR2 K20: SAME"
+   ],
+   "built_by": "R",
+   "known_before": "the plot's own simulated points and fit lie close to its measured ones",
+   "after_a_result": false
+  },
+  {
+   "id": "sg-k-idn",
+   "kit": "ihp-sg13g2",
+   "tier": "kit",
+   "quantity": "a device's current",
+   "made": "one low-voltage n-device, W 10 um and L 0.13 um; its drain current for each micron of width at the typical corner",
+   "figure_words": "480 uA/um, 380 to 600, row IDSN013",
+   "conditions_words": "stated: drain and gate at 1.2 V, body at 0 V; the page says its measurements are typically made at 27 C, and that its transistor figures must not be used for circuit simulation",
+   "line": {
+    "kind": "inside",
+    "min": 380,
+    "max": 600,
+    "unit": "uA/um"
+   },
+   "line_words": "inside 380 to 600 uA/um, 21 percent under to 25 percent over; the ratio to 480 is reported",
+   "source": "IHP-Open-PDK documentation, Process Specifications, page 02_process_control_params.html, Revision 48638e0d",
+   "read": [
+    "RS3 K1",
+    "RR3 K1: SAME"
+   ],
+   "built_by": "R",
+   "known_before": "issue 1259 on the kit's repository quotes a simulator run of the kit's version 0.3.0 at 27 C that gives 479 uA/um at the typical corner (RS3 K16; RR3 K16: SAME)",
+   "after_a_result": false
+  },
+  {
+   "id": "sg-k-idp",
+   "kit": "ihp-sg13g2",
+   "tier": "kit",
+   "quantity": "a device's current",
+   "made": "one low-voltage p-device, W 10 um and L 0.13 um; its drain current for each micron of width at the typical corner",
+   "figure_words": "215 uA/um in magnitude, 170 to 270, row IDSP013",
+   "conditions_words": "as for the n-device, with the signs turned",
+   "line": {
+    "kind": "inside",
+    "min": 170,
+    "max": 270,
+    "unit": "uA/um"
+   },
+   "line_words": "inside 170 to 270 uA/um in magnitude, 21 percent under to 26 percent over; the ratio to 215 is reported",
+   "source": "IHP-Open-PDK documentation, Process Specifications, page 02_process_control_params.html, Revision 48638e0d",
+   "read": [
+    "RS3 K4",
+    "RR3 K4: SAME"
+   ],
+   "built_by": "R",
+   "known_before": "the same issue's run gives 203.1 uA/um at the typical corner (RS3 K16; RR3 K16: SAME)",
+   "after_a_result": false
+  },
+  {
+   "id": "sg-k-vtn",
+   "kit": "ihp-sg13g2",
+   "tier": "kit",
+   "quantity": "a device's threshold",
+   "made": "the n-device of the row above; its threshold by the page's own method",
+   "figure_words": "0.50 V, 0.43 to 0.55, row VTN10x013",
+   "conditions_words": "stated: drain at 0.05 V; the threshold is the gate voltage extrapolated from the point of greatest slope, less half the drain voltage; 27 C",
+   "line": null,
+   "line_words": "no line: the maker's own model report gives a simulated threshold of 430 mV against a target of 500, at the edge of this row's band, so a miss here could be the model's and not the project's; the result and its ratio to 0.50 V are reported",
+   "source": "IHP-Open-PDK documentation, Process Specifications, page 02_process_control_params.html, Revision 48638e0d",
+   "read": [
+    "RS3 K2",
+    "RR3 K2: SAME"
+   ],
+   "built_by": "R",
+   "known_before": "RS3 K17, whose threshold figures RR3 read again and found the same; that report's current figure, 488 uA/um, is not the 479 of the issue's run, so its model may not be the kit's present one",
+   "after_a_result": false
+  },
+  {
+   "id": "sg-k-vtp",
+   "kit": "ihp-sg13g2",
+   "tier": "kit",
+   "quantity": "a device's threshold",
+   "made": "the p-device of the row above; its threshold by the page's own method",
+   "figure_words": "0.47 V in magnitude, 0.41 to 0.53, row VTP10x013",
+   "conditions_words": "as for the n-device, with the signs turned",
+   "line": null,
+   "line_words": "no line: the maker's own model report gives a simulated threshold of 358 mV in magnitude against a target of 460, outside this row's band, so a miss here could be the model's and not the project's; the result and its ratio to 0.47 V are reported",
+   "source": "IHP-Open-PDK documentation, Process Specifications, page 02_process_control_params.html, Revision 48638e0d",
+   "read": [
+    "RS3 K5",
+    "RR3 K5: SAME"
+   ],
+   "built_by": "R",
+   "known_before": "RS3 K18; RR3 K18: SAME; that report's model is dated 2019 in its own header and its current figure, 232 uA/um, is not the 203.1 of the issue's run, so its model may not be the kit's present one",
+   "after_a_result": false
+  },
+  {
+   "id": "sg-k-rppd",
+   "kit": "ihp-sg13g2",
+   "tier": "kit",
+   "quantity": "a resistor (the termination)",
+   "made": "one resistor of the kit's unsalicided p-poly, 2 um wide or wider; its resistance for each square",
+   "figure_words": "260 ohm a square, 235 to 285, row RSRPPD",
+   "conditions_words": "the page's code A.i, whose words neither report gives; the documents advise 2 um or wider for precision; 27 C as the page's general condition",
+   "line": {
+    "kind": "inside",
+    "min": 235,
+    "max": 285,
+    "unit": "ohm a square"
+   },
+   "line_words": "inside 235 to 285 ohm a square, 10 percent either side of 260; the ratio to 260 is reported",
+   "source": "IHP-Open-PDK documentation, Process Specifications, page 02_process_control_params.html, Revision 48638e0d",
+   "read": [
+    "RS3 K10",
+    "RR3 K10: the source's figures are the surveyor's; the one difference found was the lead's planted figure"
+   ],
+   "built_by": "R",
+   "known_before": "",
+   "after_a_result": false
+  },
+  {
+   "id": "sg-s-idn",
+   "kit": "ihp-sg13g2",
+   "tier": "silicon",
+   "quantity": "a device's current",
+   "made": "one low-voltage n-device, W 10 um and L 0.13 um; its drain current at the slow, typical and fast corners",
+   "figure_words": "4.427 mA measured with gate and drain at 1.2 V and body at 0 V, which is 442.7 uA/um; 3.946 mA with the drain at 0.6 V; 0.730 mA at 0.05 V; one device, module S540",
+   "conditions_words": "stated in the file: 27 C; it names its source-measure channels and no instrument",
+   "line": {
+    "kind": "between_corners",
+    "measured": 4.427,
+    "unit": "mA"
+   },
+   "line_words": "4.427 mA lies between the results at the slow and the fast corner; reported: the ratio of measured to the typical result, the other two figures, and the threshold by the page's method against 0.489 V, which two readers worked from the file's 50 mV steps and which is coarse to about 25 mV",
+   "source": "IHP-GmbH/IHP-Open-PDK, ihp-sg13g2/libs.doc/meas/MOS/SG13_nmosXm1Y3/SG13_nmos~W10u0_L0u13_S540_2~dc_idvg~300K.mdm",
+   "read": [
+    "RS3 S7 and S9",
+    "RR3 S7 and S9: the source's figures are the surveyor's; the one difference found was the lead's planted figure"
+   ],
+   "built_by": "R",
+   "known_before": "measured over the issue's 479 uA/um is 0.924, by the lead's arithmetic; the same run gives 382 and 581 uA/um at the slow and fast corners, and the measured 442.7 lies between them",
+   "after_a_result": false
+  },
+  {
+   "id": "sg-s-idp",
+   "kit": "ihp-sg13g2",
+   "tier": "silicon",
+   "quantity": "a device's current",
+   "made": "one low-voltage p-device, W 10 um and L 0.13 um; its drain current at the slow, typical and fast corners",
+   "figure_words": "1.932 mA in magnitude measured with gate and drain 1.2 V below the source, which is 193.2 uA/um; 1.587 mA with the drain 0.6 V below; 0.219 mA with it 0.05 V below; one device, module S548",
+   "conditions_words": "as for the n-device",
+   "line": {
+    "kind": "between_corners",
+    "measured": 1.932,
+    "unit": "mA"
+   },
+   "line_words": "1.932 mA lies between the magnitudes of the results at the slow and the fast corner; reported: the ratio of measured to the typical result, the other two figures, and the threshold by the page's method against 0.439 V in magnitude, worked the same way",
+   "source": "IHP-GmbH/IHP-Open-PDK, ihp-sg13g2/libs.doc/meas/MOS/SG13_pmosXm1Y3/SG13_pmos~W10u0_L0u13_S548_2~dc_idvg~300K.mdm",
+   "read": [
+    "RS3 S8 and S10",
+    "RR3 S8 and S10: SAME"
+   ],
+   "built_by": "R",
+   "known_before": "measured over the issue's 203.1 uA/um is 0.951, by the lead's arithmetic; the same run gives 161.4 and 261.2 uA/um at the slow and fast corners, and the measured 193.2 lies between them",
+   "after_a_result": false
+  }
+ ],
+ "nothing_found": [
+  "Noise and jitter (D15): no measured phase noise, jitter or device noise was found on any of the three kits. On gf180mcu one row gives the spread of a ring's frequency read at a pad, which its surveyor says is not a jitter figure. SG13G2's own model reports say that no flicker-noise measurement had been made on its devices when they were written.",
+  "A comparator's offset: no measured comparator or sense amplifier was found on any kit. Matching has one member, on gf180mcu, from its maker's plot. On sky130 and SG13G2 only the models' own mismatch parameters were found, and those are not a published figure of a circuit.",
+  "A ring's stage with its conditions stated: on sky130 the one measured ring states no trim setting, supply or temperature for its measured figure, and the kit's own table of ring delays states no library, supply or temperature, so neither is a member. On SG13G2 the one measured circuit found is a ring in a repository the project does not read. Item 38 of research/FINDINGS.md holds figures of that ring from the earlier surveys, with its report's own words that the result is not yet justified; no set names them.",
+  "A measured line driver or output stage, a measured pad capacitance, and anything measured at 1 GHz or above: none was found on any kit. By the surveyors' word the libraries' own pad figures for sky130 and SG13G2 stand in items 32 to 35 of research/FINDINGS.md from the earlier surveys; they were not read again."
+ ],
+ "not_named": [
+  "sky130A, rows of RS1 that RR1 read again: the measured ring and the table's ring delays told of above (S1, S2, K5, K6, K7, K8, K9); the thresholds of its tables, where no method of extraction is stated and, for the short n-device, the table's own model figure lies below its band (K3, K4); its other resistors and the resistors' temperature coefficients (K11, K12, K19); its capacitors and its interlayer, oxide, overlap and junction capacitances (K13, K14, K15, K18); its models' mismatch and noise parameters (K16, K17); what its pads' guide says of their limits (K20); measurements of a memory test chip (S8, S9, S10); a paper's measured devices at 77 K and 300 K, given as a fitted model's error and not as figures (S12).",
+  "gf180mcuD, rows of RS2 that RR2 read again: the other taps and tests of the ring's own project (S2, S4, S6); other rings and oscillators on shuttle chips (S7, S8, S9, S10, S11); a voltage reference, a buffer, a capacitor, two converters, a timer, a gate and digital designs on shuttle chips, each of which needs its designer's own circuit (S12, S13, S14, S15, S16, S17, S18, S19); one paper's converter and amplifiers, which the second reader did not reach (S20); its thresholds, off current and 5 V devices (K1, K2, K5, K6, K7); its gate oxide capacitance, its capacitor, its high-resistance poly, and its resistors' temperature coefficients and matching (K8, K11, K13, K14, K21); an inverter's figures in its library's timing file and databook, and the library's corners (K15, K16, K17); its pads' protection target and delay (K18, K19).",
+  "ihp-sg13g2, rows of RS3 that RR3 read again: a third party's reading of the p-device's file (S3); a measured oxide capacitor and a measured junction (S5, S6); its long-channel threshold (K3); its Miller and junction capacitances, and its oxide thickness, where the second reader found the surveyor's row not the source's (K6, K7, K8); its other two resistors (K9, K11); its metals' sheet resistances, its capacitor and its metal-to-metal capacitances (K12, K13, K14, K15); two more tables of the maker's model reports (K19, K20); its pads' simulated drive currents and their timing file (K21, K22, K23); its models' statistics (K24). Rows K16, K17 and K18 stand beside members above as what was known of a simulation."
+ ]
+}
