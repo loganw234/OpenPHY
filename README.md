@@ -741,5 +741,7 @@ The ledger's public copy, every file under `ledger/`, is licensed under the MIT 
 2026-12-12 (PLAN.md section 12, A15): Copyright (c) 2026 Logan W. The licence's text is
 [docs/licence/MIT.txt](docs/licence/MIT.txt), and a copy of `ledger/` alone needs that file beside it. No file
 under `ledger/` says so, since the copy is kept byte for byte and was frozen before he chose: part 5 of the
-notice says it, and says what that licence does not cover there, which is what the ledger quotes from others. Before that change this tree stated the CERN-OHL-W v2 for the copy as for every other file,
-and the copy was first published so, earlier the same day.
+notice says it. It also says what that licence does not cover there, which is what the ledger quotes from
+others, and that lines of this tree's other files quoted in the ledger are under it as they stand in the copy,
+while those files themselves stay under the CERN-OHL-W v2. Before that change this tree stated the CERN-OHL-W v2
+for the copy as for every other file, and the copy was first published so, earlier the same day.

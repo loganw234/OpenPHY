@@ -52,5 +52,5 @@ that file. Each entry gives a date, who made the change, and what it was.
     every other file, and the copy was first published so, earlier the same day. New:
     docs/licence/MIT.txt, the licence's text with the copyright line. docs/licence/NOTICE gained
     part 5 and item 4.8, and its part 3 was changed; README.md's section "Licence", two rows of
-    its table and one sentence above them say the same; PLAN.md section 12 gained A15, and A14 a
-    note that points to it. No file under ledger/ was changed.
+    its table and one sentence above them say the same; PLAN.md section 12 gained A15, and A10
+    and A14 each a note that points to it. No file under ledger/ was changed.

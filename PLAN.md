@@ -1365,7 +1365,9 @@ as is"; and what name the copyright notice carries:
   none other is used.
 - One notice for the tree, not a header in every file: CERN's guide to the licence says the notice is to be
   included "for instance as a header", and a header in each file would change every gate's hash. The notice
-  covers every file of the tree except the material of others it lists.
+  covers every file of the tree except the material of others it lists. *[The lead's note, 2026-12-12: since A15
+  the files under `ledger/` are under the MIT License and not under the CERN-OHL-W v2, and the notice excepts
+  them too. (Section 12: A15.)]*
 - `research/` in the public tree holds three files: `research/FINDINGS.md`, `research/plan_numbers.py` and
   `research/plan_numbers.txt`, the three that the code and this plan need. That two reviewers read them is the
   lead's word; no report of theirs is in this repository. The other files of `research/` (the surveyors' and
@@ -1902,13 +1904,18 @@ MIT License if it fits well enough. The lead judged that it fits, and from the c
 copy is under that licence. (Section 12: A15.)]*
 
 **A15. The licence of the ledger's public copy.** *Adds nothing to a row. Replaces, in A14's last paragraph, the
-sentence that the copy is under the repository's licence.* This amendment was written on 2026-12-12 by the
-lead, and no verifier had read it when it was written.
+sentence that the copy is under the repository's licence.* This amendment was written on 2026-12-12 by the lead,
+and no verifier had read it when it was written. One verifier has read it since, in its first form and on a copy
+with planted errors. After that reading the lead changed this paragraph, the sentence below on the lead's two
+messages, the clause on his message in A10 and the sentence on what the owner was told, and added a note at A10
+and a clause to the README's paragraph on the copy's licence; no verifier has read those changes. The owner has
+read none of the wording this amendment tells of. The whole one command had not been run on a tree that holds
+this amendment when either form of it was written.
 
-*The owner's words.* One message of 2026-12-12, quoted whole, as he wrote it, and recorded in the lead's
-ledger at the entry of 06:39:44. It came after the copy was published that morning, and after two messages of
-the lead's which said that the licence of the ledger's copy and of the figures was open and his; the lead had
-put no question:
+*The owner's words.* One message of 2026-12-12, quoted whole, as he wrote it, and recorded in the lead's ledger
+at the entry of 06:39:44. It came after the copy was published that morning, and after two messages of the
+lead's: the first said that the licence of the ledger's copy and of the figures was open and his, the second
+that it stayed open. The lead had put no question:
 
 > I've reviewed the ledger copy and figures, the license for the ledger can be MIT if it fits well enough
 
@@ -1916,13 +1923,13 @@ put no question:
 - "the ledger" is the public copy: every file under `ledger/`, this copy and any later copy placed there. The
   ledger itself is not published and no licence is stated for it.
 - "if it fits well enough" leaves the judgment to the lead, and he asks for no question back. The lead judged
-  that it fits. For it: the copy is text files, briefs, reports and records with code, commands and their
-  output quoted, and the MIT License's own words are of "software and associated documentation files"; its
-  terms are that its notice stays with copies and that there is no warranty, and both suit a record; his
-  message in A10 allowed more than one licence. Against it: it was written for software, a Creative Commons
-  licence is the more usual choice for prose, and it says nothing of attribution beyond keeping its notice.
-  The lead took neither as a reason to come back to him. This is a judgment of use, not legal advice, and
-  nobody with legal training has read it.
+  that it fits. For it: the copy is text files, briefs, reports and records with code, commands and their output
+  quoted, and the MIT License's own words are of "software and associated documentation files"; its terms are
+  that its notice stays with copies and that there is no warranty, and both suit a record; his message in A10
+  allowed more than one licence, though its words there are of code. Against it: it was written for software, a
+  Creative Commons licence is the more usual choice for prose, and it says nothing of attribution beyond keeping
+  its notice. The lead took neither as a reason to come back to him. This is a judgment of use, not legal
+  advice, and nobody with legal training has read it.
 - He names no licence for the figures. They stay under the repository's licence, as they have been since
   they were placed.
 - "I've reviewed the ledger copy and figures": he has read both. A14's last sentence, that he had not seen the
@@ -1943,11 +1950,12 @@ goes with copies, and the notice is not in `ledger/`: who copies that directory 
   specifications, papers and datasheets, lines of other projects' files, the output of programs. Those stay
   their authors' (the notice's part 5 says so). Nobody has listed them one by one; what A14 tells of the cuts
   is what was done about the longer ones.
-- Lines of this tree's own files that the ledger quotes (the one command, the tests, sentences of the README
-  and of this plan) are, as they stand in the copy, under the MIT License, while the files themselves stay
-  under the CERN-OHL-W v2. The lead made no exception for them: with one, a reader could not tell which lines
-  of a file of the copy are under which licence. No circuit exists yet, so no design source is quoted. The
-  owner was told; an exception is his to ask for.
+- Lines of this tree's own files that the ledger quotes (the one command, the tests, sentences of the README and
+  of this plan) are, as they stand in the copy, under the MIT License, while the files themselves stay under the
+  CERN-OHL-W v2. The lead made no exception for them: with one, a reader could not tell which lines of a file of
+  the copy are under which licence. No circuit exists yet, so no design source is quoted. When this amendment
+  was first committed it said that the owner had been told, and he had not been; the lead told him afterwards,
+  in a message of the same morning. An exception is his to ask for.
 - The copy was first published on 2026-12-12 under the notice as it then stood, the CERN-OHL-W v2 for every
   file. What that earlier statement still gives anyone who took the copy then is a legal question the lead
   does not answer.
