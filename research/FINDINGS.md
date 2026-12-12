@@ -5,6 +5,12 @@ S9, T1 to T6, V1 to V7, which stood in `research/survey-1/` and `research/survey
 `.ledger/` are not in this repository; the owner keeps them. A citation such as (S3 3.2) names a report and a
 section of it there. Nothing else in this file has changed.
 
+*Note of 2026-12-12:* items 36, 38 and 40 were corrected from two later surveys, and one line was added to section
+11 and one to section 12. Survey 3 read the web again for reference figures (surveyors RS1 to RS3, one a kit, and
+second readers RR1 to RR3); survey 4 read the SG13G2 ring's own report (surveyor RS4, second reader RR4). Their
+reports are in the round's ledger, which is not in this repository; the owner keeps it. A citation such as (RS2 S7;
+RR2) names a row of a surveyor's table and its second reader. Nothing else in this file has changed.
+
 Written by the lead on 2026-12-09 from the fifteen surveyors' reports and the seven verifiers' reports in
 `research/survey-1/` and `research/survey-2/`. The ledgers under `.ledger/` are the record. This file is a
 reading of them and loses to them wherever they differ. It states facts and their standing. What the lead makes
@@ -296,9 +302,13 @@ which is 65 ps at 0.13 um. [1, by V6]
 
 ### 4.3 Metal and passives
 
-36. IHP has two thick top metals, 2.0 um at 0.021 ohm per square and 3.0 um at 0.0145. sky130's thickest
-    routing metal is 1.2 um at 0.0285. gf180mcu's top metal is 0.69, 0.99, 1.19 or 3.035 um by option. [V]
-    sky130 also has a redistribution layer above its metals. [1] (S3, T6, V1 claim 17, V6 claim 12)
+36. IHP has two thick top metals, 2.0 um at 0.021 ohm per square and 3.0 um at 0.0145. [V] Those two resistances are
+    the greatest values of IHP's process specification and not its targets: 0.021 is the greatest of TopMetal1's
+    0.015, 0.018 and 0.021 (least, target, greatest), and 0.0145 the greatest of TopMetal2's 0.0075, 0.011 and
+    0.0145. [V; RS3 K13; RR3] sky130's thickest routing metal is 1.2 um at 0.0285. [V] The 0.0285 is the nominal of
+    its table, between limits of 0.0212 and 0.0358, so the two kits' resistances here are not on one basis. [V; RS1
+    K10; RR1] gf180mcu's top metal is 0.69, 0.99, 1.19 or 3.035 um by option. [V] sky130 also has a redistribution
+    layer above its metals. [1] (S3, T6, V1 claim 17, V6 claim 12; survey 3)
 37. sky130's library inductor model is two 4.96 nH halves at 2.059 ohm each, and states neither a quality
     factor nor a self-resonance. [V] T6's crude estimate from the netlist is a quality factor near 45 at 3 GHz
     and self-resonance no higher than 3.4 GHz. [C, T6 only] A sky130 project's own octagonal inductor is
@@ -306,32 +316,72 @@ which is 65 ps at 0.13 um. [1, by V6]
 
 ### 4.4 How far the models can be trusted
 
-38. **Silicon against simulation, all that was found on the open kits. Three ring oscillators:**
+38. **Silicon against simulation on the open kits: pairs the surveys have read.** Survey 3 found more than the three
+    rings of the first surveys. It did not look everywhere, and this item does not retell all it found: the last
+    bullet names the rest by row. The three ring oscillators first:
     - sky130: 113.35 MHz measured against 214 MHz simulated at nominal conditions, a ratio of 0.53. [V, three
-      readers] The 214 MHz is a comment in a Verilog file: whether it is from a schematic or an extracted
-      layout is not stated, no testbench is public, and the silicon's corner is unknown. [1, by PV3]
-      (S3 2.6, V1 claim 11, V7 claim 11, PV3 3.1)
-    - IHP SG13G2: a 13-stage ring measured 130.8 MHz against 188.8 MHz from the extracted layout and 223.9 MHz
-      from the schematic: 0.69 and 0.58. The report itself calls the 13-stage result "not yet justified": the
-      extraction was capacitance only, the supply at the chip was not measured, and the chip ran below the
-      slow-corner extraction too (0.77 of its 169.3 MHz). A 101-stage ring on the same chip read almost the same
-      frequency as the 13-stage one, 4.9 times faster than predicted; the report suspects several edges
-      circulating and has not shown it. From a report dated October 2026 on IHP's September 2025 open run.
-      [1, by V6; the quoted words and the 0.77 read again by PV2 and by the lead]
-    - gf180mcu: rings on a Tiny Tapeout chip, measured 2026-11-09, fit about 120 ps per stage at 3.3 V. The
-      7-track library gives 116.5 ps for that gate at fan-out one. The measurement page does not state the
-      library; the design's source names the 7-track, 5 V-rated library's `inv_2`, run at 3.3 V. The project
-      published no simulated frequency of its own, so this is a check against the library table, not a
-      silicon-against-simulation pair. [1, by V6; the library by PV3]
-    And one extracted-against-schematic pair without silicon: an SG13G2 ring whose routed, extracted netlist
-    runs at 0.48 to 0.53 of its schematic. [V] (S9, V7 claim 12)
+      readers] The 214 MHz is a comment in a Verilog file: whether it is from a schematic or an extracted layout is
+      not stated, no testbench was read, and the silicon's corner is unknown. [1, by PV3] Survey 3 saw a testbench
+      for this ring named in a search result and could not open it. [1; RS1] The same file gives the ring's least
+      frequency, 50.25 MHz measured, beside 90 MHz from SPICE at its trim 24: 0.56, the lead's arithmetic. [V; RS1
+      S2; RR1] By the surveyor's reading alone, the file does not say at which trim either measured figure was
+      taken. [1; RS1] (S3 2.6, V1 claim 11, V7 claim 11, PV3 3.1; survey 3)
+    - IHP SG13G2: a 13-stage ring measured 130.8 MHz against 188.8 MHz from the extracted layout and 223.9 MHz from
+      the schematic, in a row the report labels as the schematic with a pad: 0.69 by the report, and 0.58 by our
+      arithmetic. The report itself calls the 13-stage result "not yet justified". The extraction was capacitance
+      only. The report gives no reading of the supply at the chip and lists that measurement among those still to
+      make. The chip ran below the slow-corner extraction too: 0.77 of its 169.3 MHz, our arithmetic; the report's
+      own sentence puts that corner 10 % above the chip, which its figures do not bear (169.3 is 29 % above 130.8).
+      The report names three candidate causes and says none is measured. A 101-stage ring on the same chip read
+      135.4 MHz, almost the same as the 13-stage one and 4.9 times its extracted prediction of 27.7 MHz. The report
+      calls that a functional anomaly and offers three readings of it, several edges circulating among them; it
+      shows none. Not stated for the measured figures: the temperature as a number, how many chips were measured,
+      and how the table's two figures were formed from five runs. The rings are built from the authors' own cells,
+      whose timing library the report says was adapted from sky130's. From a report dated October 2026 on IHP's
+      September 2025 open run. [V: read at the report by a surveyor and again by a second reader, RS4 and RR4;
+      before them 1, by V6, the quoted words and the 0.77 read again by PV2 and by the lead]
+    - gf180mcu: rings on a Tiny Tapeout chip, measured 2026-11-09, fit about 120 ps per stage at 3.3 V. The 7-track
+      library gives 116.5 ps for that gate at fan-out one. The measurement page does not state the library; the
+      design's source names the 7-track, 5 V-rated library's `inv_2`, run at 3.3 V. The project published no
+      simulated frequency as a result. Its design source carries undated comments with a number beside some taps
+      (820 at 3 stages, 98 at 25, 38 at 65) and no corner; what the numbers are is not stated. So the one check
+      whose kind is known is against the library table. [1, by V6; the library by PV3; the comments V: RS2 S1 and
+      S3; RR2]
+    Single devices and further rings, from survey 3. Each figure was read by a surveyor and again by a second reader
+    on the source's own text; each ratio is arithmetic, redone by the second reader or by the lead:
+    - sky130, one n-channel and one p-channel device from the maker's raw measurement data, W 1.68 um and L 0.15 um,
+      at 1.8 V on gate and drain: 486.9 uA per um against 501.7 for the model's typical corner (0.97), and 173.8
+      against 192.4 (0.90). The model figures are the kit's table for W 7 um, not a run for those dies; the files
+      state no temperature. [V; RS1 S4, S6, K1, K2; RR1]
+    - IHP SG13G2, one n-channel and one p-channel device from the maker's open measurement files, W 10 um and L 0.13
+      um, at 1.2 V on gate and drain and 27 C: 442.7 uA per um against 479 for the kit's typical model (0.92), and
+      193.2 against 203.1 (0.95). The model figures are from a run quoted in an open issue of the kit's repository,
+      number 1259, not from a run of ours. [V; RS3's second part S7, S8; RS3 K16; RR3]
+    - gf180mcu, three more rings on Tiny Tapeout chips, each from its project's page: a 9-stage ring at about 141
+      MHz against about 415 MHz that the page calls measured in simulation (0.34); a 13-stage ring at about 163 MHz
+      against about 101 MHz in SPICE at 3.3 V (1.62); a 21-stage ring at 127 MHz against about 120 MHz on its page,
+      which shows a simulation of the layout extracted with Magic. No page states how many chips were measured, and
+      for the first two no supply or temperature of the measurement is stated. [V; RS2 S7 to S9; RR2]
+    - Not retold here, by row. On gf180mcu: a bandgap, a capacitor, two oscillators with a control voltage and a
+      buffer on Tiny Tapeout chips, and the maker's own plots of mismatch against its model (RS2 S10 to S14, K20,
+      K21); and a converter from a paper, read once, which the second reader could not reach (RS2 S20). On SG13G2:
+      the two devices' thresholds against the maker's own fitting reports (RS3's second part S9, S10, K17, K18), and
+      a set of measurement files over temperature, read once (RS3 S4). One agent listed the pairs in the surveys'
+      rows and counted 26 (its report FC1); nobody has checked that list against the rows, so this item is not
+      offered as complete.
+    And one extracted-against-schematic pair without silicon: an SG13G2 ring whose routed, extracted netlist runs at
+    0.48 to 0.53 of its schematic. [V] (S9, V7 claim 12)
+    The plan's D13 and `spec/budget.py` call the SG13G2 ring's four figures read once. They were written before
+    survey 4 read the report again, and they are not changed with this file.
 39. sky130's and gf180mcu's transistor models are binned BSIM4; IHP's are PSP 103.6, a different model family
     that the simulator must support. [V] sky130 has an open report of non-physical behaviour since 2022. [V]
     gf180mcu's corners are described as "primarily for predicting static logic delay". [1] One open report says
     IHP's low-voltage PMOS output conductance is about half of IHP's own measurement at long channel lengths.
     [V] (S3 2.8, 2.9; T6; V1 claim 12; V6 claim 14)
-40. **Two of these kits call themselves early.** IHP: "early access" [V]. sky130: "experimental preview" [1].
-    No such wording was read for gf180mcu. (S3, V1 claim 17)
+40. **All three of these kits call themselves early.** IHP: "early access" [V]. sky130: "experimental preview" [1].
+    gf180mcu: the README of its repository says "Experimental Preview"; survey 3 read it there, and its second
+    reader saw the words on the same page while reading something else. [V: RS2, and unasked by RR2] (S3, V1 claim
+    17; survey 3)
 41. A fourth open kit exists at 55 nm (icsprout55, Apache-2.0). Its own README says it has not passed silicon
     testing and forbids commercial mass production; its stated first run was "tentatively" December 2025 and the
     README has not been updated with an outcome. [V] (T1, V4 claim 16)
@@ -471,6 +521,9 @@ Nothing here is legal advice. It is what the texts say.
 - The 101-stage ring on the SG13G2 chip that ran 4.9 times faster than predicted.
 - Leads nobody followed: the 1.3 to 3.6 GHz PLL on sky130's first shuttle; the SG13G2 chip report's other
   measurements; a 2024 journal paper said to model QFN bond wires to 100 GHz.
+  *[2026-12-12: survey 4 read the SG13G2 chip report's other measurements, once: an analog-to-digital converter's
+  figures. Neither reader of survey 4 found a measurement of jitter, phase noise or supply current there. (RS4;
+  RR4)]*
 - Four jitter figures were taken from a SATA-IO change notice that calls itself an internal working document.
   They are not used unless the public test document carries the same figure.
 
@@ -503,3 +556,10 @@ of SATA Revision 3.0 appears to be served from sata-io.org; nobody here opened i
   not from any report: "an LC PLL" in item 49 and "Ethernet switch" in item 67.
 - **Cost:** 22 agents, 5,420,197 tokens by the harness's notices (survey 1: 2,955,603; survey 2: 2,464,594;
   the seven verifiers 1,547,622 of that). The lead's own use is not measured.
+- **Surveys 3 and 4 (2026-12-12)** read the web again for reference figures: three surveyors, one a kit, and then
+  one surveyor on the SG13G2 ring's own report, which the owner allowed to be read for its figures, copying no file.
+  The rows went to second readers, who were given the rows and not the reports; a few rows that the lead set aside
+  did not go. The lead had altered the rows in sixteen places as a control, and the second readers caught fifteen.
+  The one missed was a condition added to a measured figure in the sky130 ring's row, a trim setting that the source
+  does not give for it; what item 38 says of that ring's trim therefore rests on the surveyor alone. Items 36, 38
+  and 40 were corrected from rows read twice; where a sentence rests on one reading, it says so.
