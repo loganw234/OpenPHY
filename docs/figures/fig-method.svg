@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 684" width="760" height="684" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
 <title id="t">How the work is done</title>
-<desc id="d">Five steps as the README tells them: the lead writes a gate before the work; a writer builds what must pass it and may not change it; a verifier told to refute checks copies with planted errors; the work is merged through a staging branch; the one command, python -I gates/run, checks the tree against its registry and every registered gate.</desc>
+<desc id="d">Five steps: the lead writes a gate before the work; the parcel builds what must pass it and may not change it; a verifier told to refute checks copies with planted errors; the work is merged through a staging branch; the one command, python -I gates/run, checks the tree against its registry and every registered gate.</desc>
 <rect x="0" y="0" width="760" height="684" fill="#ffffff"/>
 <text x="30" y="44" font-size="22" fill="#1b2733" font-weight="bold">How the work is done</text>
 <text x="30" y="70" font-size="14" fill="#4a5866">"No claim rests on an agent's say-so." (PLAN.md section 8)</text>
@@ -15,9 +15,9 @@
 <rect x="30" y="208" width="700" height="82" rx="8" fill="#f3f5f8" stroke="#7b8794" stroke-width="1.5"/>
 <rect x="46" y="228" width="38" height="38" rx="19" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
 <text x="65" y="254" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">2</text>
-<text x="104" y="236" font-size="16" fill="#1b2733" font-weight="bold">A writer builds the parcel</text>
-<text x="104" y="258" font-size="14" fill="#1b2733">A writer works to a brief that lists the files. It builds what must pass</text>
-<text x="104" y="278" font-size="14" fill="#1b2733">the gate; it may add tests and may not change the gate.</text>
+<text x="104" y="236" font-size="16" fill="#1b2733" font-weight="bold">The parcel builds what must pass the gate</text>
+<text x="104" y="258" font-size="14" fill="#1b2733">A brief lists the parcel's files.</text>
+<text x="104" y="278" font-size="14" fill="#1b2733">It may add tests and may not change the gate.</text>
 <line x1="380" y1="290" x2="380" y2="304" stroke="#4a5866" stroke-width="1.5"/>
 <polygon points="380,314 375,304 385,304" fill="#4a5866"/>
 <rect x="30" y="316" width="700" height="82" rx="8" fill="#f3f5f8" stroke="#7b8794" stroke-width="1.5"/>
@@ -33,7 +33,7 @@
 <text x="65" y="470" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">4</text>
 <text x="104" y="452" font-size="16" fill="#1b2733" font-weight="bold">The work is merged</text>
 <text x="104" y="474" font-size="14" fill="#1b2733">Through a staging branch, with the full suite run before main moves.</text>
-<text x="104" y="494" font-size="14" fill="#1b2733">A later change to spec/ or to a gate is a seam commit and is verified too.</text>
+<text x="104" y="494" font-size="14" fill="#1b2733">A later change to spec/ or a gate is a seam commit and goes past a verifier.</text>
 <line x1="380" y1="506" x2="380" y2="520" stroke="#4a5866" stroke-width="1.5"/>
 <polygon points="380,530 375,520 385,520" fill="#4a5866"/>
 <rect x="30" y="532" width="700" height="102" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
