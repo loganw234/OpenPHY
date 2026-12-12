@@ -2351,15 +2351,17 @@ read it the same day, with the mends of A16 to A18 and of the findings file, on 
 would not have let it be merged as it stood. Of the seven errors planted it named six; the one it missed was a
 clause taken out of this amendment's account of what the surveyor did not read. Its findings are mended in this
 text or, where the lead's ledger says so of one, passed over, and no verifier had read those mends when they
-were made. Three things that reading does not show. A place the verifier did not name is not shown sound by it.
-Where a mend changed a sentence, nobody has checked that every other place that tells the same thing was changed
-with it, beyond the places this amendment and item 38 of the findings file name. And nobody has checked that no
-mend took a true clause out, beyond that one reading. This amendment and the findings file's corrections were
-written on two branches, and the merge that joined them checks nothing: that verifier was the first to read the
-two against each other, and found them to disagree on where the ring's figures are still called read once and on
-whether the project had read the report before; both are mended here. The owner has not read it. His answer
-below allows a reading. He was not asked whether the ring should be a member of a set: that it is one, and with
-no line, is the lead's decision and his to overrule.
+were made. Four things that reading does not show. The verifier opened no source: it held the texts to the
+surveyors' and the second readers' reports, in the parts of them it cites, and to the lead's copy of the owner's
+messages. A place the verifier did not name is not shown sound by it. Where a mend changed a sentence, nobody
+has checked that every other place that tells the same thing was changed with it, beyond the places this
+amendment and item 38 of the findings file name. And nobody has checked that no mend took a true clause out,
+beyond that one reading. This amendment and the findings file's corrections were written on two branches, and
+the merge that joined them checks nothing: that verifier was the first to read the two against each other, and
+found them to disagree on where the ring's figures are still called read once and on whether the project had
+read the report before; both are mended here. The owner has not read it. His answer below allows a reading. He
+was not asked whether the ring should be a member of a set: that it is one, and with no line, is the lead's
+decision and his to overrule.
 
 *The owner's words.* One message of 2026-12-12, quoted whole, as he wrote it. The lead's ledger records it at
 the entry of 09:03:09, which is later than the last entry of the ledger's public copy. The lead had asked him
@@ -2383,19 +2385,26 @@ member.
 *What was read, and by whom.* A fourth survey, of this one report. One surveyor read its contents page, eight of
 its chapters whole and six text files of its data folder, and set down 56 rows and a list of what the report
 does not state for its measured figures (RS4). One chapter, on another fault of the chip, was only searched for
-words about the rings; the report's PDF and its source file were not read. A second reader was then given 53 of
-the rows and the 12 lines of that list, with four changes made by the lead among them and a key written and
-hashed first, and read each at the report (RR4); the three rows it was not given are of other things on the
-chip. It named all four changes. By the lead's count of its table it found 57 of the 65 the same, 3 different
-and 5 partly so; its own count says 55 the same, which its table does not bear out. Four rows were not the same
-without a change of the lead's (S3, S26, S27, S50): no sentence of this amendment rests on them, and the lead
-did not go back to the report for them. Where that reader says a thing is not stated, it read five chapters by
-line or by search and four by search only, and says so. Its brief asked it to write its own list of what the
-report does not state before it opened the claims; by its transcript it read the report first, and it wrote that
-list down nowhere before its report. By their transcripts and by the lead's listing of their folders neither
-reader saved a file of the repository; the lead has not read their two short filter scripts line by line. Both
-reports are in the lead's ledger, later than the last entry of the ledger's public copy. Nobody has read the
-design's files, and on the owner's terms nobody may.
+words about the rings; the report's PDF and its source file were not read. Nor were its figures: neither reader
+fetched an image. One of them, by its caption as the surveyor gives it, plots the extracted ring of 13 stages
+against its supply with the measured frequency, and the surveyor found its points nowhere in the text. Of the
+logs of the five runs the surveyor read one whole; the second reader read parts of three and searched four. By
+the surveyor's list alone the report points to a fuller report of the rings' measurement in another repository
+(github.com/ckdur/RISCVConsole); nobody has opened it and the owner was not asked about it, so what this
+amendment calls not stated is not stated in the report that was read. The lead found these three things missing
+here only after a verifier's reading, by setting the surveyor's own table of what it left unread against this
+paragraph. A second reader was then given 53 of the rows and the 12 lines of that list, with four changes made
+by the lead among them and a key written and hashed first, and read each at the report (RR4); the three rows it
+was not given are of other things on the chip. It named all four changes. By the lead's count of its table it
+found 57 of the 65 the same, 3 different and 5 partly so; its own count says 55 the same, which its table does
+not bear out. Four rows were not the same without a change of the lead's (S3, S26, S27, S50): no sentence of
+this amendment rests on them, and the lead did not go back to the report for them. Where that reader says a
+thing is not stated, it read five chapters by line or by search and four by search only, and says so. Its brief
+asked it to write its own list of what the report does not state before it opened the claims; by its transcript
+it read the report first, and it wrote that list down nowhere before its report. By their transcripts and by the
+lead's listing of their folders neither reader saved a file of the repository; the lead has not read their two
+short filter scripts line by line. Both reports are in the lead's ledger, later than the last entry of the
+ledger's public copy. Nobody has read the design's files, and on the owner's terms nobody may.
 
 *The member.* One row more for ihp-sg13g2, in the form of A18's tables and held to the file by the same checks.
 With it that kit's set has five of the kit's own numbers and three of measured silicon, and the three sets have

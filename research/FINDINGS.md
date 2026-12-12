@@ -340,16 +340,18 @@ which is 65 ps at 0.13 um. [1, by V6]
       the chip, which its figures do not bear (169.3 is 29 % above 130.8). The report names three candidate causes
       and says none is measured. A 101-stage ring on the same chip read 135.4 MHz, almost the same as the 13-stage
       one and 4.9 times its extracted prediction of 27.7 MHz. The report calls that a functional anomaly and offers
-      three readings of it, several edges circulating among them; it shows none. Not stated for the measured
-      figures: the temperature as a number, how many chips were measured, and how the table's two figures were
-      formed from the five runs the report speaks of. By the second reader's arithmetic alone, on the logs, the two
-      equal the mean of the three runs that hold a reading of a ring running alone; no sentence of the report says
-      so. The chip's cells are two custom libraries, and the report says their timing library was adapted from
-      sky130's and not characterised on SG13G2. For the rings' stages the report gives device sizes; by the
-      surveyor's reading alone it names no library cell for them. From a report dated October 2026 on IHP's
-      September 2025 open run. [V: read at the report by a surveyor and again by a second reader, RS4 and RR4;
-      before them 1, by V6, the quoted words and the 0.77 read again by PV2 and by the lead; the two clauses that
-      say "alone" are one reading each]
+      three readings of it, several edges circulating among them; it shows none. Neither reader fetched an image, so
+      the report's plots were not read, one of the extracted 13-stage ring against its supply with the measured
+      frequency among them; and a fuller report of the rings' measurement, to which by the surveyor's list this one
+      points in another repository, was opened by nobody. Not stated for the measured figures: the temperature as a
+      number, how many chips were measured, and how the table's two figures were formed from the five runs the
+      report speaks of. By the second reader's arithmetic alone, on the logs, the two equal the mean of the three
+      runs that hold a reading of a ring running alone; no sentence of the report says so. The chip's cells are two
+      custom libraries, and the report says their timing library was adapted from sky130's and not characterised on
+      SG13G2. For the rings' stages the report gives device sizes; by the surveyor's reading alone it names no
+      library cell for them. From a report dated October 2026 on IHP's September 2025 open run. [V: read at the
+      report by a surveyor and again by a second reader, RS4 and RR4; before them 1, by V6, the quoted words and the
+      0.77 read again by PV2 and by the lead; the two clauses that say "alone" are one reading each]
     - gf180mcu: rings on a Tiny Tapeout chip, measured 2026-11-09, fit about 120 ps per stage at 3.3 V. The 7-track
       library gives 116.5 ps for that gate at fan-out one. The measurement page does not state the library; the
       design's source names the 7-track, 5 V-rated library's `inv_2`, run at 3.3 V. The project published no
@@ -601,10 +603,14 @@ of SATA Revision 3.0 appears to be served from sata-io.org; nobody here opened i
   verifier then read the corrected text on a copy in which the lead had planted five errors; it found the five and,
   besides them, faults and loose wordings of the lead's own, which were mended, but for five remarks on wording that
   were passed over. A second verifier then read the mended text beside the plan's amendment A19, on a copy with
-  seven planted errors, one of them in this file. It named six of the seven, the one in this file among them; the
-  one it missed was in the plan. It found this file and that amendment to disagree in two places, where the fault
-  was the amendment's, and in this file three things mended since: the second row of TopMetal2 was told as "the same
-  three figures" in words that read as TopMetal1's, the budget file was named once for its two places, and the third
-  ring's missing instrument was not told. Nobody has read these last mends, and no whole run of the repository's one
-  command has been made on a tree that holds this text; that command and the tools that carry a tree to the public
+  seven planted errors, one of them in this file; it opened no source and held the text to the readers' reports, in
+  the parts of them it cites. It named six of the seven, the one in this file among them; the one it missed was in
+  the plan. It found this file and that amendment to disagree in two places, where the fault was the amendment's,
+  and in this file three things mended since: the second row of TopMetal2 was told as "the same three figures" in
+  words that read as TopMetal1's, the budget file was named once for its two places, and the third ring's missing
+  instrument was not told. The planted error it missed was a clause on what a surveyor had not read; so the lead set
+  the fourth surveyor's own table of what it left unread against item 38, which no reader had been asked to do, and
+  added what was missing there: the report's plots and the fuller report elsewhere. The same was not done for the
+  first three surveyors' reports. Nobody has read these last mends, and no whole run of the repository's one command
+  has been made on a tree that holds this text; that command and the tools that carry a tree to the public
   repository do not read prose.
