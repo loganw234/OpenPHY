@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 580" width="760" height="580" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
+<title id="t">Ten line rates from five oscillator frequencies</title>
+<desc id="d">Grid of the ten line rates of the plan's first range. Each row is one oscillator frequency and each column one divider; a cell shows the line rate and the protocols that use it. Five oscillators between 1.25 and 1.62 gigahertz give all ten rates, with N = 4. It is the plan; no oscillator or divider is built yet.</desc>
+<rect x="0" y="0" width="760" height="580" fill="#ffffff"/>
+<text x="30" y="44" font-size="22" fill="#1b2733" font-weight="bold">Ten line rates from five oscillator frequencies</text>
+<text x="30" y="70" font-size="14" fill="#4a5866">Line rate = N x f_osc / divider, with N = 4. The plan: no oscillator is built yet.</text>
+<text x="30" y="122" font-size="14" fill="#4a5866">oscillator</text>
+<text x="280" y="122" font-size="14" fill="#1b2733" text-anchor="middle" font-weight="bold">divider 4</text>
+<text x="450" y="122" font-size="14" fill="#1b2733" text-anchor="middle" font-weight="bold">divider 2</text>
+<text x="620" y="122" font-size="14" fill="#1b2733" text-anchor="middle" font-weight="bold">divider 1</text>
+<rect x="24" y="132" width="712" height="70" rx="8" fill="#f3f5f8" stroke="#f3f5f8" stroke-width="1.5"/>
+<text x="36" y="162" font-size="20" fill="#1b2733" font-weight="bold">1.25 GHz</text>
+<text x="36" y="184" font-size="14" fill="#4a5866">serves 3 rates</text>
+<rect x="200" y="136" width="160" height="62" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="280" y="162" font-size="20" fill="#1b2733" text-anchor="middle" font-weight="bold">1.25 Gb/s</text>
+<text x="280" y="183" font-size="14" fill="#1b2733" text-anchor="middle">1000BASE-X</text>
+<rect x="370" y="136" width="160" height="62" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="450" y="162" font-size="20" fill="#1b2733" text-anchor="middle" font-weight="bold">2.5 Gb/s</text>
+<text x="450" y="183" font-size="14" fill="#1b2733" text-anchor="middle">PCI Express</text>
+<rect x="540" y="136" width="160" height="62" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="620" y="162" font-size="20" fill="#1b2733" text-anchor="middle" font-weight="bold">5 Gb/s</text>
+<text x="620" y="183" font-size="14" fill="#1b2733" text-anchor="middle">PCI Express, USB</text>
+<rect x="24" y="204" width="712" height="70" rx="8" fill="#f3f5f8" stroke="#f3f5f8" stroke-width="1.5"/>
+<text x="36" y="234" font-size="20" fill="#1b2733" font-weight="bold">1.35 GHz</text>
+<text x="36" y="256" font-size="14" fill="#4a5866">serves 2 rates</text>
+<rect x="370" y="208" width="160" height="62" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="450" y="234" font-size="20" fill="#1b2733" text-anchor="middle" font-weight="bold">2.7 Gb/s</text>
+<text x="450" y="255" font-size="14" fill="#1b2733" text-anchor="middle">DisplayPort</text>
+<rect x="540" y="208" width="160" height="62" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="620" y="234" font-size="20" fill="#1b2733" text-anchor="middle" font-weight="bold">5.4 Gb/s</text>
+<text x="620" y="255" font-size="14" fill="#1b2733" text-anchor="middle">DisplayPort</text>
+<rect x="24" y="276" width="712" height="70" rx="8" fill="#f3f5f8" stroke="#f3f5f8" stroke-width="1.5"/>
+<text x="36" y="306" font-size="20" fill="#1b2733" font-weight="bold">1.5 GHz</text>
+<text x="36" y="328" font-size="14" fill="#4a5866">serves 3 rates</text>
+<rect x="200" y="280" width="160" height="62" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="280" y="306" font-size="20" fill="#1b2733" text-anchor="middle" font-weight="bold">1.5 Gb/s</text>
+<text x="280" y="327" font-size="14" fill="#1b2733" text-anchor="middle">SATA</text>
+<rect x="370" y="280" width="160" height="62" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="450" y="306" font-size="20" fill="#1b2733" text-anchor="middle" font-weight="bold">3 Gb/s</text>
+<text x="450" y="327" font-size="14" fill="#1b2733" text-anchor="middle">SATA</text>
+<rect x="540" y="280" width="160" height="62" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="620" y="306" font-size="20" fill="#1b2733" text-anchor="middle" font-weight="bold">6 Gb/s</text>
+<text x="620" y="327" font-size="14" fill="#1b2733" text-anchor="middle">SATA</text>
+<rect x="24" y="348" width="712" height="70" rx="8" fill="#f3f5f8" stroke="#f3f5f8" stroke-width="1.5"/>
+<text x="36" y="378" font-size="20" fill="#1b2733" font-weight="bold">1.5625 GHz</text>
+<text x="36" y="400" font-size="14" fill="#4a5866">serves 1 rate</text>
+<rect x="370" y="352" width="160" height="62" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="450" y="378" font-size="20" fill="#1b2733" text-anchor="middle" font-weight="bold">3.125 Gb/s</text>
+<text x="450" y="399" font-size="14" fill="#1b2733" text-anchor="middle">XAUI</text>
+<rect x="24" y="420" width="712" height="70" rx="8" fill="#f3f5f8" stroke="#f3f5f8" stroke-width="1.5"/>
+<text x="36" y="450" font-size="20" fill="#1b2733" font-weight="bold">1.62 GHz</text>
+<text x="36" y="472" font-size="14" fill="#4a5866">serves 1 rate</text>
+<rect x="200" y="424" width="160" height="62" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="280" y="450" font-size="20" fill="#1b2733" text-anchor="middle" font-weight="bold">1.62 Gb/s</text>
+<text x="280" y="471" font-size="14" fill="#1b2733" text-anchor="middle">DisplayPort</text>
+<text x="30" y="514" font-size="14" fill="#1b2733">Oscillator band 1.25 to 1.62 GHz; dividers 1, 2, 4 (spec/targets.json).</text>
+<text x="30" y="536" font-size="14" fill="#1b2733">Reported, not adopted: 2.5 Gb/s from 0.625 GHz with divider 1, below the band.</text>
+<text x="30" y="558" font-size="14" fill="#4a5866">No circuit of the PHY exists yet.</text>
+</svg>
