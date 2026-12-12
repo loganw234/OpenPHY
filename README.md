@@ -569,9 +569,11 @@ starts one `env/run` for each part at the same time, each in its own copy (`env/
 came back under its copy's `build/`, runs the join from the tree, prints what it prints and exits with its code. A
 part whose `env/run` did not run (its codes 3, 4 and 5) is a failure by name, never a part left out. It starts no
 container itself, and writes what it did, and when, in `OUTDIR/start.txt`, and the id of each process it started in
-`OUTDIR/pids.txt`. `gates/parts.json` holds five parts for a machine of six cores, set from each unit's seconds in
-part runs on 2026-12-12: gate A's own tests alone, each of the two longest controls (`controls:D`, `controls:A`)
-alone, the two longest modules of the lead's tests together, and the rest; the longest part bounds the whole.
+`OUTDIR/pids.txt`. `gates/parts.json` holds five parts for a machine of six cores (gate A's own tests alone, gate D's
+and gate A's controls, `controls:D` and `controls:A`, each alone, the two longest modules of the lead's tests together,
+and the rest), set from the seconds of every unit but those two controls in part runs on 2026-12-12, and, for the two
+controls, which were not measured so, from the lead's approximate minutes for them in one serial whole run on the tree
+f8741f9, read from the times of the files it left (gate D's 71, gate A's 67); the longest part bounds the whole.
 
 What a joined pass rests on that a serial pass does not, and what it does not show:
 

@@ -389,9 +389,10 @@ class PartsAndTheirJoin(unittest.TestCase):
                    "ran controls:M, and its lines are not those a whole run prints for it when it passes")
 
     def test_a_gate_s_own_line_beginning_fail_is_its_unit_s_and_fails_nothing(self):
-        """The join does not look for lines that begin FAIL: a gate prints them (the real gate M prints 285 in a whole
-        run). It counts the command's own failures as the part counted them; here a gate's line is added to a unit's
-        lines, with the unit's count of lines and nothing else, and the join gives its pass, the line printed."""
+        """The join does not look for lines that begin FAIL: a gate prints them (the real gate M printed 9 in a whole
+        serial run of 2026-12-12, of 285 there). It counts the command's own failures as the part counted them; here a
+        gate's line is added to a unit's lines, with the unit's count of lines and nothing else, and the join gives its
+        pass, the line printed."""
         def add(lines):
             said, _ = said_of(lines)
             at, n = block_at(said, "controls:M")
