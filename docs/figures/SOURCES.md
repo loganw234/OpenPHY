@@ -1,189 +1,221 @@
 # Sources of the texts in the figures
 
 Written whole by `python3 -I -B docs/figures/make.py`; `--check` compares it with what the program would write.
-Every text of every figure stands in a row, found by script from the figure's SVG, with the file of the tree
-and the words there. Each pair is looked up in the tree whenever the program runs (white space made one space
-on both sides) and the program stops if the words are not there. The check holds that the words stand in the
-file, not that they still mean what the figure says. No line number is kept here, since a line moves when a
-file is edited: `python3 -I -B docs/figures/make.py --sources` prints the line where each stands now.
+Every title, description and text of every figure has a row, with the file of the tree and the words there.
+Each pair is looked up in the tree whenever the program runs (white space made one space on both sides) and
+the program stops if the words are not there. The check holds that the words stand in the file, not that
+they still mean what the figure says. A source shown as (tested) is a test of the tree itself; a source
+shown as (own to the figure) is a text that no words of the tree say. No line number is kept here, since a
+line moves when a file is edited: `python3 -I -B docs/figures/make.py --sources` prints the line where each
+pair stands now.
 
 ## fig-aim.svg
 
-Texts found in the SVG by script: 31. Rows of the table: 31.
+Rows written by the program: 34. Titles, descriptions and texts found by parsing the written SVG: 34.
 
-| # | Text in the figure | File | The words there |
+| # | What | Text in the figure | Source: file, and the words there |
 |---|---|---|---|
-| 1 | `The aim: one lane under many protocols` | README.md | "OpenPHY is meant to become an open-source serial PHY" |
-| 2 | `A designer gives it a process kit; it gives back a lane. Dashed: not built.` | README.md | "a designer gives it a process kit and it gives back a lane" |
-| 3 | `exists today` | docs/interface.md | "This is OpenPHY's own description of what a lane offers the logic above it." |
-| 4 | `the aim: not built` | README.md | "No circuit of the PHY exists yet." |
-| 5 | `Adapters, one per protocol (aim)` | docs/interface.md | "one per protocol" |
-| 6 | `An adapter owns: encoding, elastic buffer, loopback, scrambling, link training.` | spec/interface.json | "adapter_owns" |
-| 7 | `PCI Express` | spec/rates.json | ""PCI Express"" |
-| 8 | `first aim` | README.md | "It aims first at PCI Express Gen2 (5 Gb/s) on open process kits" |
-| 9 | `USB` | spec/rates.json | ""USB"" |
-| 10 | `SATA` | spec/rates.json | ""SATA"" |
-| 11 | `DisplayPort` | spec/rates.json | ""DisplayPort"" |
-| 12 | `1000BASE-X` | spec/rates.json | ""1000BASE-X"" |
-| 13 | `XAUI` | spec/rates.json | ""XAUI"" |
-| 14 | `The lane's interface, written down` | docs/interface.md | "A lane carries a raw parallel word with its clock" |
-| 15 | `a raw parallel word of 10, 20 or 40 bits, transmit and receive` | spec/interface.json | "word_widths_bits" |
-| 16 | `and five services: receiver_detect, signal_detect, transmit_idle,` | spec/interface.json | ""id": "receiver_detect"" |
-| 17 | `transmit_level, termination_calibration` | spec/interface.json | ""id": "termination_calibration"" |
-| 18 | `One shared lane, a unified SerDes (aim)` | README.md | "a unified SerDes aiming to allow different adapters" |
-| 19 | `The lane does not know what the bits mean.` | docs/interface.md | "The lane does not know what the bits mean." |
-| 20 | `Open process kits, in the pinned image` | README.md | "the three open kits in it" |
-| 21 | `ihp-sg13g2` | env/kits.json | ""id": "ihp-sg13g2"" |
-| 22 | `sky130A` | env/kits.json | ""id": "sky130A"" |
-| 23 | `gf180mcuD` | env/kits.json | ""id": "gf180mcuD"" |
-| 24 | `Process profile` | PLAN.md | "a profile of numbers" |
-| 25 | `a profile of numbers` | PLAN.md | "a profile of numbers" |
-| 26 | `Generator` | README.md | "a designer gives it a process kit and it gives back a lane" |
-| 27 | `(aim)` | README.md | "a designer gives it a process kit and it gives back a lane" |
-| 28 | `gives back a lane` | README.md | "a designer gives it a process kit and it gives back a lane" |
-| 29 | `First aim: PCI Express Gen2 (5 Gb/s) on open process kits.` | README.md | "It aims first at PCI Express Gen2 (5 Gb/s) on open process kits" |
-| 30 | `The first kit for silicon is not decided.` | README.md | "The first kit for silicon is not decided" |
-| 31 | `No circuit of the PHY exists yet. The protocols are those of spec/rates.json.` | README.md | "No circuit of the PHY exists yet." |
+| 1 | title | `The aim: one lane under many protocols` | README.md: "with adapters for other protocols placed above one shared lane" |
+| 2 | description | `Diagram of OpenPHY's aim. A row of six protocol adapters sits on a written-down interface, which sits on one shared lane. A process kit goes into a process profile and then a generator, which gives back the lane. Solid outlines mark what exists today (the interface and the three kits); dashed outlines mark the aim, which is not built.` | README.md: "with adapters for other protocols placed above one shared lane"<br>README.md: "OpenPHY is meant to become an open-source serial PHY, built as a generator: a designer gives it a process kit and it gives back a lane"<br>(own to the figure): "the figure's own description of its drawing"<br>(tested): "spec/interface.json and docs/interface.md exist, and the manifest of each kit of env/kits.json exists" |
+| 3 | text | `The aim: one lane under many protocols` | README.md: "with adapters for other protocols placed above one shared lane" |
+| 4 | text | `A designer gives it a process kit; it gives back a lane.` | README.md: "OpenPHY is meant to become an open-source serial PHY, built as a generator: a designer gives it a process kit and it gives back a lane" |
+| 5 | text | `exists today` | (tested): "spec/interface.json and docs/interface.md exist, and the manifest of each kit of env/kits.json exists" |
+| 6 | text | `the aim: not built` | README.md: "No circuit of the PHY exists yet."<br>(tested): "no registered parcel's work file, no reserved parcel's directory, no kit profile file and no merged mark is in the tree" |
+| 7 | text | `Adapters, one per protocol (aim)` | docs/interface.md: "one per protocol" |
+| 8 | text | `An adapter owns: encoding, elastic buffer, loopback, scrambling, link training.` | spec/interface.json: ""adapter_owns": ["encoding", "elastic buffer", "loopback", "scrambling", "link training"]" |
+| 9 | text | `PCI Express` | spec/rates.json: ""PCI Express"" |
+| 10 | text | `first aim` | README.md: "It aims first at PCI Express Gen2 (5 Gb/s) on open process kits" |
+| 11 | text | `USB` | spec/rates.json: ""USB"" |
+| 12 | text | `SATA` | spec/rates.json: ""SATA"" |
+| 13 | text | `DisplayPort` | spec/rates.json: ""DisplayPort"" |
+| 14 | text | `1000BASE-X` | spec/rates.json: ""1000BASE-X"" |
+| 15 | text | `XAUI` | spec/rates.json: ""XAUI"" |
+| 16 | text | `The lane's interface, written down` | docs/interface.md: "# The lane's interface"<br>(tested): "spec/interface.json and docs/interface.md exist, and the manifest of each kit of env/kits.json exists" |
+| 17 | text | `a raw parallel word of 10, 20 or 40 bits, transmit and receive` | docs/interface.md: "A lane carries a raw parallel word with its clock, in each direction: transmit and receive. The word is 10, 20 or 40 bits wide." |
+| 18 | text | `and five services: receiver_detect, signal_detect, transmit_idle,` | spec/interface.json: ""services": ["<br>spec/interface.json: ""id": "receiver_detect""<br>spec/interface.json: ""id": "signal_detect""<br>spec/interface.json: ""id": "transmit_idle"" |
+| 19 | text | `transmit_level, termination_calibration` | spec/interface.json: ""id": "transmit_level""<br>spec/interface.json: ""id": "termination_calibration"" |
+| 20 | text | `One shared lane, a unified SerDes (aim)` | README.md: "a unified SerDes aiming to allow different adapters" |
+| 21 | text | `The lane does not know what the bits mean.` | docs/interface.md: "The lane does not know what the bits mean." |
+| 22 | text | `The three open kits` | README.md: "the three open kits in it"<br>env/kits.json: ""kits": [" |
+| 23 | text | `ihp-sg13g2` | env/kits.json: ""id": "ihp-sg13g2"" |
+| 24 | text | `sky130A` | env/kits.json: ""id": "sky130A"" |
+| 25 | text | `gf180mcuD` | env/kits.json: ""id": "gf180mcuD"" |
+| 26 | text | `Process profile` | README.md: "layer and device files and writes its process profile"<br>(tested): "no registered parcel's work file, no reserved parcel's directory, no kit profile file and no merged mark is in the tree" |
+| 27 | text | `a profile of numbers` | PLAN.md: "a profile of numbers" |
+| 28 | text | `Generator` | README.md: "OpenPHY is meant to become an open-source serial PHY, built as a generator: a designer gives it a process kit and it gives back a lane" |
+| 29 | text | `(aim)` | README.md: "OpenPHY is meant to become an open-source serial PHY, built as a generator: a designer gives it a process kit and it gives back a lane" |
+| 30 | text | `gives back a lane` | README.md: "OpenPHY is meant to become an open-source serial PHY, built as a generator: a designer gives it a process kit and it gives back a lane" |
+| 31 | text | `First aim: PCI Express Gen2 (5 Gb/s) on open process kits.` | README.md: "It aims first at PCI Express Gen2 (5 Gb/s) on open process kits" |
+| 32 | text | `The first kit for silicon is not decided.` | README.md: "The first kit for silicon is not decided" |
+| 33 | text | `No circuit of the PHY exists yet.` | README.md: "No circuit of the PHY exists yet."<br>(tested): "no registered parcel's work file, no reserved parcel's directory, no kit profile file and no merged mark is in the tree" |
+| 34 | text | `The protocols are those of spec/rates.json.` | spec/rates.json: ""protocols"" |
 
 ## fig-rates.svg
 
-Texts found in the SVG by script: 39. Rows of the table: 39.
+Rows written by the program: 41. Titles, descriptions and texts found by parsing the written SVG: 41.
 
-| # | Text in the figure | File | The words there |
+| # | What | Text in the figure | Source: file, and the words there |
 |---|---|---|---|
-| 1 | `Ten line rates from five oscillator frequencies` | spec/rates.json | "The ten line rates of the first range" |
-| 2 | `Line rate = N x f_osc / divider, with N = 4. The plan: no oscillator is built yet.` | spec/rates.json | "Line rate = N x f_osc / divider" |
-| 3 | `oscillator` | spec/rates.json | ""f_osc_ghz"" |
-| 4 | `divider 4` | spec/targets.json | ""dividers"" |
-| 5 | `divider 2` | spec/targets.json | ""dividers"" |
-| 6 | `divider 1` | spec/targets.json | ""dividers"" |
-| 7 | `1.25 GHz` | spec/rates.json | ""f_osc_ghz": 1.25," |
-| 8 | `serves 3 rates` | spec/rates.json | ""f_osc_ghz": 1.25," |
-| 9 | `1.25 Gb/s` | spec/rates.json | "{"id": "1g25"" |
-| 10 | `1000BASE-X` | spec/rates.json | "{"id": "1g25"" |
-| 11 | `2.5 Gb/s` | spec/rates.json | "{"id": "2g5"" |
-| 12 | `PCI Express` | spec/rates.json | "{"id": "2g5"" |
-| 13 | `5 Gb/s` | spec/rates.json | "{"id": "5g0"" |
-| 14 | `PCI Express, USB` | spec/rates.json | "{"id": "5g0"" |
-| 15 | `1.35 GHz` | spec/rates.json | ""f_osc_ghz": 1.35," |
-| 16 | `serves 2 rates` | spec/rates.json | ""f_osc_ghz": 1.35," |
-| 17 | `2.7 Gb/s` | spec/rates.json | "{"id": "2g7"" |
-| 18 | `DisplayPort` | spec/rates.json | "{"id": "2g7"" |
-| 19 | `5.4 Gb/s` | spec/rates.json | "{"id": "5g4"" |
-| 20 | `DisplayPort` | spec/rates.json | "{"id": "5g4"" |
-| 21 | `1.5 GHz` | spec/rates.json | ""f_osc_ghz": 1.5," |
-| 22 | `serves 3 rates` | spec/rates.json | ""f_osc_ghz": 1.5," |
-| 23 | `1.5 Gb/s` | spec/rates.json | "{"id": "1g5"" |
-| 24 | `SATA` | spec/rates.json | "{"id": "1g5"" |
-| 25 | `3 Gb/s` | spec/rates.json | "{"id": "3g0"" |
-| 26 | `SATA` | spec/rates.json | "{"id": "3g0"" |
-| 27 | `6 Gb/s` | spec/rates.json | "{"id": "6g0"" |
-| 28 | `SATA` | spec/rates.json | "{"id": "6g0"" |
-| 29 | `1.5625 GHz` | spec/rates.json | ""f_osc_ghz": 1.5625," |
-| 30 | `serves 1 rate` | spec/rates.json | ""f_osc_ghz": 1.5625," |
-| 31 | `3.125 Gb/s` | spec/rates.json | "{"id": "3g125"" |
-| 32 | `XAUI` | spec/rates.json | "{"id": "3g125"" |
-| 33 | `1.62 GHz` | spec/rates.json | ""f_osc_ghz": 1.62," |
-| 34 | `serves 1 rate` | spec/rates.json | ""f_osc_ghz": 1.62," |
-| 35 | `1.62 Gb/s` | spec/rates.json | "{"id": "1g62"" |
-| 36 | `DisplayPort` | spec/rates.json | "{"id": "1g62"" |
-| 37 | `Oscillator band 1.25 to 1.62 GHz; dividers 1, 2, 4 (spec/targets.json).` | spec/targets.json | ""band_ghz"" |
-| 38 | `Reported, not adopted: 2.5 Gb/s from 0.625 GHz with divider 1, below the band.` | spec/rates.json | "It is outside the band below and is reported, not adopted." |
-| 39 | `No circuit of the PHY exists yet.` | README.md | "No circuit of the PHY exists yet." |
+| 1 | title | `Ten line rates from five oscillator frequencies` | spec/rates.json: "The ten line rates of the first range"<br>spec/rates.json: ""f_osc_ghz": 1.25,"<br>spec/rates.json: ""f_osc_ghz": 1.35,"<br>spec/rates.json: ""f_osc_ghz": 1.5,"<br>spec/rates.json: ""f_osc_ghz": 1.5625,"<br>spec/rates.json: ""f_osc_ghz": 1.62," |
+| 2 | description | `Grid of the ten line rates of the plan's first range. Each row is one oscillator frequency and each column one divider; a cell shows the line rate and the protocols that use it. Five oscillators between 1.25 and 1.62 gigahertz give all ten rates, with N = 4. It is the plan; no oscillator or divider is built yet.` | spec/rates.json: "The ten line rates of the first range"<br>spec/targets.json: ""band_ghz": [ 1.25, 1.62 ]"<br>spec/targets.json: ""n_interleave": 4"<br>README.md: "No circuit of the PHY exists yet."<br>(tested): "no reserved parcel's directory and no registered parcel's work file is in the tree" |
+| 3 | text | `Ten line rates from five oscillator frequencies` | spec/rates.json: "The ten line rates of the first range" |
+| 4 | text | `Line rate = N x f_osc / divider, with N = 4. The plan: no oscillator is built yet.` | spec/rates.json: "Line rate = N x f_osc / divider"<br>spec/targets.json: ""n_interleave": 4"<br>README.md: "No circuit of the PHY exists yet."<br>(tested): "no reserved parcel's directory and no registered parcel's work file is in the tree" |
+| 5 | text | `oscillator` | spec/rates.json: ""f_osc_ghz"" |
+| 6 | text | `divider 4` | spec/targets.json: ""dividers": [ 1, 2, 4 ]" |
+| 7 | text | `divider 2` | spec/targets.json: ""dividers": [ 1, 2, 4 ]" |
+| 8 | text | `divider 1` | spec/targets.json: ""dividers": [ 1, 2, 4 ]" |
+| 9 | text | `1.25 GHz` | spec/rates.json: ""f_osc_ghz": 1.25," |
+| 10 | text | `serves 3 rates` | spec/rates.json: "{"id": "1g25", "line_rate_gbps": 1.25, "protocols": ["1000BASE-X"], "f_osc_ghz": 1.25, "divider": 4}"<br>spec/rates.json: "{"id": "2g5", "line_rate_gbps": 2.5, "protocols": ["PCI Express"], "f_osc_ghz": 1.25, "divider": 2}"<br>spec/rates.json: "{"id": "5g0", "line_rate_gbps": 5.0, "protocols": ["PCI Express", "USB"], "f_osc_ghz": 1.25, "divider": 1}" |
+| 11 | text | `1.25 Gb/s` | spec/rates.json: "{"id": "1g25", "line_rate_gbps": 1.25, "protocols": ["1000BASE-X"], "f_osc_ghz": 1.25, "divider": 4}" |
+| 12 | text | `1000BASE-X` | spec/rates.json: "{"id": "1g25", "line_rate_gbps": 1.25, "protocols": ["1000BASE-X"], "f_osc_ghz": 1.25, "divider": 4}" |
+| 13 | text | `2.5 Gb/s` | spec/rates.json: "{"id": "2g5", "line_rate_gbps": 2.5, "protocols": ["PCI Express"], "f_osc_ghz": 1.25, "divider": 2}" |
+| 14 | text | `PCI Express` | spec/rates.json: "{"id": "2g5", "line_rate_gbps": 2.5, "protocols": ["PCI Express"], "f_osc_ghz": 1.25, "divider": 2}" |
+| 15 | text | `5 Gb/s` | spec/rates.json: "{"id": "5g0", "line_rate_gbps": 5.0, "protocols": ["PCI Express", "USB"], "f_osc_ghz": 1.25, "divider": 1}" |
+| 16 | text | `PCI Express, USB` | spec/rates.json: "{"id": "5g0", "line_rate_gbps": 5.0, "protocols": ["PCI Express", "USB"], "f_osc_ghz": 1.25, "divider": 1}" |
+| 17 | text | `1.35 GHz` | spec/rates.json: ""f_osc_ghz": 1.35," |
+| 18 | text | `serves 2 rates` | spec/rates.json: "{"id": "2g7", "line_rate_gbps": 2.7, "protocols": ["DisplayPort"], "f_osc_ghz": 1.35, "divider": 2}"<br>spec/rates.json: "{"id": "5g4", "line_rate_gbps": 5.4, "protocols": ["DisplayPort"], "f_osc_ghz": 1.35, "divider": 1}" |
+| 19 | text | `2.7 Gb/s` | spec/rates.json: "{"id": "2g7", "line_rate_gbps": 2.7, "protocols": ["DisplayPort"], "f_osc_ghz": 1.35, "divider": 2}" |
+| 20 | text | `DisplayPort` | spec/rates.json: "{"id": "2g7", "line_rate_gbps": 2.7, "protocols": ["DisplayPort"], "f_osc_ghz": 1.35, "divider": 2}" |
+| 21 | text | `5.4 Gb/s` | spec/rates.json: "{"id": "5g4", "line_rate_gbps": 5.4, "protocols": ["DisplayPort"], "f_osc_ghz": 1.35, "divider": 1}" |
+| 22 | text | `DisplayPort` | spec/rates.json: "{"id": "5g4", "line_rate_gbps": 5.4, "protocols": ["DisplayPort"], "f_osc_ghz": 1.35, "divider": 1}" |
+| 23 | text | `1.5 GHz` | spec/rates.json: ""f_osc_ghz": 1.5," |
+| 24 | text | `serves 3 rates` | spec/rates.json: "{"id": "1g5", "line_rate_gbps": 1.5, "protocols": ["SATA"], "f_osc_ghz": 1.5, "divider": 4}"<br>spec/rates.json: "{"id": "3g0", "line_rate_gbps": 3.0, "protocols": ["SATA"], "f_osc_ghz": 1.5, "divider": 2}"<br>spec/rates.json: "{"id": "6g0", "line_rate_gbps": 6.0, "protocols": ["SATA"], "f_osc_ghz": 1.5, "divider": 1}" |
+| 25 | text | `1.5 Gb/s` | spec/rates.json: "{"id": "1g5", "line_rate_gbps": 1.5, "protocols": ["SATA"], "f_osc_ghz": 1.5, "divider": 4}" |
+| 26 | text | `SATA` | spec/rates.json: "{"id": "1g5", "line_rate_gbps": 1.5, "protocols": ["SATA"], "f_osc_ghz": 1.5, "divider": 4}" |
+| 27 | text | `3 Gb/s` | spec/rates.json: "{"id": "3g0", "line_rate_gbps": 3.0, "protocols": ["SATA"], "f_osc_ghz": 1.5, "divider": 2}" |
+| 28 | text | `SATA` | spec/rates.json: "{"id": "3g0", "line_rate_gbps": 3.0, "protocols": ["SATA"], "f_osc_ghz": 1.5, "divider": 2}" |
+| 29 | text | `6 Gb/s` | spec/rates.json: "{"id": "6g0", "line_rate_gbps": 6.0, "protocols": ["SATA"], "f_osc_ghz": 1.5, "divider": 1}" |
+| 30 | text | `SATA` | spec/rates.json: "{"id": "6g0", "line_rate_gbps": 6.0, "protocols": ["SATA"], "f_osc_ghz": 1.5, "divider": 1}" |
+| 31 | text | `1.5625 GHz` | spec/rates.json: ""f_osc_ghz": 1.5625," |
+| 32 | text | `serves 1 rate` | spec/rates.json: "{"id": "3g125", "line_rate_gbps": 3.125, "protocols": ["XAUI"], "f_osc_ghz": 1.5625, "divider": 2}" |
+| 33 | text | `3.125 Gb/s` | spec/rates.json: "{"id": "3g125", "line_rate_gbps": 3.125, "protocols": ["XAUI"], "f_osc_ghz": 1.5625, "divider": 2}" |
+| 34 | text | `XAUI` | spec/rates.json: "{"id": "3g125", "line_rate_gbps": 3.125, "protocols": ["XAUI"], "f_osc_ghz": 1.5625, "divider": 2}" |
+| 35 | text | `1.62 GHz` | spec/rates.json: ""f_osc_ghz": 1.62," |
+| 36 | text | `serves 1 rate` | spec/rates.json: "{"id": "1g62", "line_rate_gbps": 1.62, "protocols": ["DisplayPort"], "f_osc_ghz": 1.62, "divider": 4}" |
+| 37 | text | `1.62 Gb/s` | spec/rates.json: "{"id": "1g62", "line_rate_gbps": 1.62, "protocols": ["DisplayPort"], "f_osc_ghz": 1.62, "divider": 4}" |
+| 38 | text | `DisplayPort` | spec/rates.json: "{"id": "1g62", "line_rate_gbps": 1.62, "protocols": ["DisplayPort"], "f_osc_ghz": 1.62, "divider": 4}" |
+| 39 | text | `Oscillator band 1.25 to 1.62 GHz; dividers 1, 2, 4 (spec/targets.json).` | spec/targets.json: ""band_ghz": [ 1.25, 1.62 ]"<br>spec/targets.json: ""dividers": [ 1, 2, 4 ]" |
+| 40 | text | `Reported, not adopted: 2.5 Gb/s from 0.625 GHz with divider 1, below the band.` | spec/rates.json: "It is outside the band below and is reported, not adopted."<br>spec/rates.json: ""line_rate_gbps": 2.5, "f_osc_ghz": 0.625, "divider": 1" |
+| 41 | text | `No circuit of the PHY exists yet.` | README.md: "No circuit of the PHY exists yet."<br>(tested): "no reserved parcel's directory and no registered parcel's work file is in the tree" |
 
 ## fig-parcels.svg
 
-Texts found in the SVG by script: 57. Rows of the table: 57.
+Rows written by the program: 59. Titles, descriptions and texts found by parsing the written SVG: 59.
 
-| # | Text in the figure | File | The words there |
+| # | What | Text in the figure | Source: file, and the words there |
 |---|---|---|---|
-| 1 | `Parcels and their gates` | README.md | "State, 2026-12-11" |
-| 2 | `Every registered gate is written; no parcel's work is in the tree yet.` | README.md | "No parcel's work is in the tree" |
-| 3 | `written, in the tree` | README.md | "each written before the work it judges" |
-| 4 | `not there yet` | README.md | "gate as not run because its parcel's work does not exist" |
-| 5 | `Registered: the gate is written and registered` | gates/parcels.json | ""registered"" |
-| 6 | `M` | gates/parcels.json | ""id": "M"" |
-| 7 | `Loop and link model` | gates/parcels.json | ""name": "Loop and link model"" |
-| 8 | `model/gate` | gates/parcels.json | ""gate": "model/gate"" |
-| 9 | `written, registered` | README.md | "each written before the work it judges" |
-| 10 | `model/loop.py` | gates/parcels.json | ""work": "model/loop.py"" |
-| 11 | `not there yet` | README.md | "gate as not run because its parcel's work does not exist" |
-| 12 | `A` | gates/parcels.json | ""id": "A"" |
-| 13 | `Process profile` | gates/parcels.json | ""name": "Process profile"" |
-| 14 | `tools/profile/gate` | gates/parcels.json | ""gate": "tools/profile/gate"" |
-| 15 | `written, registered` | README.md | "each written before the work it judges" |
-| 16 | `tools/profile/liberty.py` | gates/parcels.json | ""work": "tools/profile/liberty.py"" |
-| 17 | `not there yet` | README.md | "gate as not run because its parcel's work does not exist" |
-| 18 | `X` | gates/parcels.json | ""id": "X"" |
-| 19 | `Extraction and one` | gates/parcels.json | ""name": "Extraction and one ring"" |
-| 20 | `ring` | gates/parcels.json | ""name": "Extraction and one ring"" |
-| 21 | `calib/gate` | gates/parcels.json | ""gate": "calib/gate"" |
-| 22 | `written, registered` | README.md | "each written before the work it judges" |
-| 23 | `calib/flow.py` | gates/parcels.json | ""work": "calib/flow.py"" |
-| 24 | `not there yet` | README.md | "gate as not run because its parcel's work does not exist" |
-| 25 | `D` | gates/parcels.json | ""id": "D"" |
-| 26 | `Adapter skeleton` | gates/parcels.json | ""name": "Adapter skeleton"" |
-| 27 | `rtl/gate` | gates/parcels.json | ""gate": "rtl/gate"" |
-| 28 | `written, registered` | README.md | "each written before the work it judges" |
-| 29 | `rtl/enc8b10b.v` | gates/parcels.json | ""work": "rtl/enc8b10b.v"" |
-| 30 | `not there yet` | README.md | "gate as not run because its parcel's work does not exist" |
-| 31 | `Reserved, the cell parcels: a name and a directory only` | README.md | "the four cell parcels (`cells/`) are only reserved" |
-| 32 | `They start when A's SG13G2 profile has passed its seam test.` | README.md | "start when A's SG13G2 profile has passed its seam test" |
-| 33 | `F1` | gates/parcels.json | ""id": "F1"" |
-| 34 | `Ring` | gates/parcels.json | ""name": "Ring"" |
-| 35 | `cells/ring/` | gates/parcels.json | ""cells/ring/"" |
-| 36 | `F2` | gates/parcels.json | ""id": "F2"" |
-| 37 | `Sampler` | gates/parcels.json | ""name": "Sampler"" |
-| 38 | `cells/sampler/` | gates/parcels.json | ""cells/sampler/"" |
-| 39 | `F3` | gates/parcels.json | ""id": "F3"" |
-| 40 | `Output` | gates/parcels.json | ""name": "Output stage"" |
-| 41 | `stage` | gates/parcels.json | ""name": "Output stage"" |
-| 42 | `cells/txstage/` | gates/parcels.json | ""cells/txstage/"" |
-| 43 | `F4` | gates/parcels.json | ""id": "F4"" |
-| 44 | `Rotator` | gates/parcels.json | ""name": "Rotator and dividers"" |
-| 45 | `and` | gates/parcels.json | ""name": "Rotator and dividers"" |
-| 46 | `dividers` | gates/parcels.json | ""name": "Rotator and dividers"" |
-| 47 | `cells/rotator/` | gates/parcels.json | ""cells/rotator/"" |
-| 48 | `Reserved, the second wave` | README.md | "then a second wave, the layout route and the" |
-| 49 | `L` | gates/parcels.json | ""id": "L"" |
-| 50 | `Layout` | gates/parcels.json | ""name": "Layout route"" |
-| 51 | `route` | gates/parcels.json | ""name": "Layout route"" |
-| 52 | `layout/` | gates/parcels.json | ""layout/"" |
-| 53 | `C` | gates/parcels.json | ""id": "C"" |
-| 54 | `Planner` | gates/parcels.json | ""name": "Planner"" |
-| 55 | `tools/planner/` | gates/parcels.json | ""tools/planner/"" |
-| 56 | `A reserved parcel has no gate yet:` | gates/parcels.json | "before that its directories are only reserved" |
-| 57 | `its directories are only reserved.` | gates/parcels.json | "before that its directories are only reserved" |
+| 1 | title | `Parcels and their gates` | gates/parcels.json: ""registered"" |
+| 2 | description | `Cards for the parcels of gates/parcels.json. Four registered parcels, M, A, X and D, each have a gate written and registered; the work of each is not there yet. Four cell parcels and two second-wave parcels are only reserved: a name and a directory, nothing more.` | gates/parcels.json: ""registered""<br>gates/parcels.json: ""reserved""<br>README.md: "each written before the work it judges"<br>README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>README.md: "the four cell parcels (`cells/`) are only reserved"<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)"<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v)"<br>(tested): "no reserved parcel's directory exists (cells/ring/, cells/sampler/, cells/txstage/, cells/rotator/, layout/, tools/planner/)" |
+| 3 | text | `Parcels and their gates` | gates/parcels.json: ""registered"" |
+| 4 | text | `Every registered gate is written; no parcel's work is in the tree yet.` | README.md: "each written before the work it judges"<br>README.md: "No parcel's work is in the tree"<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)"<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v)" |
+| 5 | text | `written, in the tree` | README.md: "each written before the work it judges"<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)" |
+| 6 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v)" |
+| 7 | text | `Registered: the gate is written and registered` | gates/parcels.json: ""registered""<br>README.md: "each written before the work it judges"<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)" |
+| 8 | text | `M` | gates/parcels.json: ""id": "M"" |
+| 9 | text | `Loop and link model` | gates/parcels.json: ""name": "Loop and link model"" |
+| 10 | text | `model/gate` | gates/parcels.json: ""gate": "model/gate"" |
+| 11 | text | `written, registered` | README.md: "each written before the work it judges"<br>gates/parcels.json: ""gate": "model/gate""<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)" |
+| 12 | text | `model/loop.py` | gates/parcels.json: ""work": "model/loop.py"" |
+| 13 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>gates/parcels.json: ""work": "model/loop.py""<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v)" |
+| 14 | text | `A` | gates/parcels.json: ""id": "A"" |
+| 15 | text | `Process profile` | gates/parcels.json: ""name": "Process profile"" |
+| 16 | text | `tools/profile/gate` | gates/parcels.json: ""gate": "tools/profile/gate"" |
+| 17 | text | `written, registered` | README.md: "each written before the work it judges"<br>gates/parcels.json: ""gate": "tools/profile/gate""<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)" |
+| 18 | text | `tools/profile/liberty.py` | gates/parcels.json: ""work": "tools/profile/liberty.py"" |
+| 19 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>gates/parcels.json: ""work": "tools/profile/liberty.py""<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v)" |
+| 20 | text | `X` | gates/parcels.json: ""id": "X"" |
+| 21 | text | `Extraction and one` | gates/parcels.json: ""name": "Extraction and one ring"" |
+| 22 | text | `ring` | gates/parcels.json: ""name": "Extraction and one ring"" |
+| 23 | text | `calib/gate` | gates/parcels.json: ""gate": "calib/gate"" |
+| 24 | text | `written, registered` | README.md: "each written before the work it judges"<br>gates/parcels.json: ""gate": "calib/gate""<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)" |
+| 25 | text | `calib/flow.py` | gates/parcels.json: ""work": "calib/flow.py"" |
+| 26 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>gates/parcels.json: ""work": "calib/flow.py""<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v)" |
+| 27 | text | `D` | gates/parcels.json: ""id": "D"" |
+| 28 | text | `Adapter skeleton` | gates/parcels.json: ""name": "Adapter skeleton"" |
+| 29 | text | `rtl/gate` | gates/parcels.json: ""gate": "rtl/gate"" |
+| 30 | text | `written, registered` | README.md: "each written before the work it judges"<br>gates/parcels.json: ""gate": "rtl/gate""<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)" |
+| 31 | text | `rtl/enc8b10b.v` | gates/parcels.json: ""work": "rtl/enc8b10b.v"" |
+| 32 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>gates/parcels.json: ""work": "rtl/enc8b10b.v""<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v)" |
+| 33 | text | `Reserved, the cell parcels: a name and a directory only` | README.md: "the four cell parcels (`cells/`) are only reserved"<br>(tested): "no reserved parcel's directory exists (cells/ring/, cells/sampler/, cells/txstage/, cells/rotator/, layout/, tools/planner/)" |
+| 34 | text | `They start when A's SG13G2 profile has passed its seam test.` | README.md: "start when A's SG13G2 profile has passed its seam test" |
+| 35 | text | `F1` | gates/parcels.json: ""id": "F1"" |
+| 36 | text | `Ring` | gates/parcels.json: ""name": "Ring"" |
+| 37 | text | `cells/ring/` | gates/parcels.json: ""cells/ring/"" |
+| 38 | text | `F2` | gates/parcels.json: ""id": "F2"" |
+| 39 | text | `Sampler` | gates/parcels.json: ""name": "Sampler"" |
+| 40 | text | `cells/sampler/` | gates/parcels.json: ""cells/sampler/"" |
+| 41 | text | `F3` | gates/parcels.json: ""id": "F3"" |
+| 42 | text | `Output` | gates/parcels.json: ""name": "Output stage"" |
+| 43 | text | `stage` | gates/parcels.json: ""name": "Output stage"" |
+| 44 | text | `cells/txstage/` | gates/parcels.json: ""cells/txstage/"" |
+| 45 | text | `F4` | gates/parcels.json: ""id": "F4"" |
+| 46 | text | `Rotator` | gates/parcels.json: ""name": "Rotator and dividers"" |
+| 47 | text | `and` | gates/parcels.json: ""name": "Rotator and dividers"" |
+| 48 | text | `dividers` | gates/parcels.json: ""name": "Rotator and dividers"" |
+| 49 | text | `cells/rotator/` | gates/parcels.json: ""cells/rotator/"" |
+| 50 | text | `Reserved, the second wave` | README.md: "then a second wave, the layout route and the"<br>gates/parcels.json: ""enters": "second wave"" |
+| 51 | text | `L` | gates/parcels.json: ""id": "L"" |
+| 52 | text | `Layout` | gates/parcels.json: ""name": "Layout route"" |
+| 53 | text | `route` | gates/parcels.json: ""name": "Layout route"" |
+| 54 | text | `layout/` | gates/parcels.json: ""layout/"" |
+| 55 | text | `C` | gates/parcels.json: ""id": "C"" |
+| 56 | text | `Planner` | gates/parcels.json: ""name": "Planner"" |
+| 57 | text | `tools/planner/` | gates/parcels.json: ""tools/planner/"" |
+| 58 | text | `A reserved parcel has no gate yet:` | gates/parcels.json: "A parcel is 'registered' once its gate exists; before that its directories are only reserved"<br>(tested): "no reserved parcel's directory exists (cells/ring/, cells/sampler/, cells/txstage/, cells/rotator/, layout/, tools/planner/)" |
+| 59 | text | `its directories are only reserved.` | gates/parcels.json: "A parcel is 'registered' once its gate exists; before that its directories are only reserved"<br>(tested): "no reserved parcel's directory exists (cells/ring/, cells/sampler/, cells/txstage/, cells/rotator/, layout/, tools/planner/)" |
 
 ## fig-method.svg
 
-Texts found in the SVG by script: 25. Rows of the table: 25.
+Rows written by the program: 27. Titles, descriptions and texts found by parsing the written SVG: 27.
 
-| # | Text in the figure | File | The words there |
+| # | What | Text in the figure | Source: file, and the words there |
 |---|---|---|---|
-| 1 | `How the work is done` | README.md | "How the work is done" |
-| 2 | `"No claim rests on an agent's say-so." (PLAN.md section 8)` | PLAN.md | "No claim rests on an agent's say-so." |
-| 3 | `1` | README.md | "Each parcel's gate is the lead's" |
-| 4 | `The lead writes the gate first` | README.md | "Each parcel's gate is the lead's" |
-| 5 | `Each parcel's gate is the lead's, written before the work it judges,` | README.md | "Each parcel's gate is the lead's" |
-| 6 | `and run against a stub that must fail and one that must pass.` | README.md | "must fail and one that must pass before the parcel starts" |
-| 7 | `2` | PLAN.md | "The parcel builds what must" |
-| 8 | `A writer builds the parcel` | PLAN.md | "The parcel builds what must" |
-| 9 | `A writer works to a brief that lists the files. It builds what must pass` | PLAN.md | "The parcel builds what must" |
-| 10 | `the gate; it may add tests and may not change the gate.` | PLAN.md | "it may add tests and may not change the gate" |
-| 11 | `3` | README.md | "A verifier is given claims and files, not conclusions" |
-| 12 | `A verifier is told to refute` | README.md | "A verifier is given claims and files, not conclusions" |
-| 13 | `It is given claims and files, not conclusions, on copies with planted errors.` | README.md | "A verifier is given claims and files, not conclusions" |
-| 14 | `The lead writes the key first and discloses it after the verifier reports.` | README.md | "the lead alters lines in what it hands over, writes the key first" |
-| 15 | `4` | PLAN.md | "with the full suite run at the staging commit before main moves" |
-| 16 | `The work is merged` | PLAN.md | "with the full suite run at the staging commit before main moves" |
-| 17 | `Through a staging branch, with the full suite run before main moves.` | PLAN.md | "with the full suite run at the staging commit before main moves" |
-| 18 | `A later change to spec/ or to a gate is a seam commit and is verified too.` | PLAN.md | "Any later change to a file under `spec/` or to a gate" |
-| 19 | `5` | README.md | "python -I gates/run" |
-| 20 | `The one command:` | README.md | "python -I gates/run" |
-| 21 | `python -I gates/run` | README.md | "python -I gates/run" |
-| 22 | `It fails by name if the tree and the registry disagree,` | README.md | "It fails by name if the tree and the registry disagree" |
-| 23 | `if a gate's file has changed without the registry changing,` | README.md | "if any file of a gate (code or data) has changed" |
-| 24 | `or if a registered parcel's gate does not pass.` | README.md | "if a registered parcel's gate does not pass" |
-| 25 | `Today every registered gate is reported as not run: no parcel's work exists yet.` | README.md | "the one command reports each registered" |
+| 1 | title | `How the work is done` | README.md: "How the work is done" |
+| 2 | description | `Five steps: the lead writes a gate before the work; the parcel builds what must pass it and may not change it; a verifier told to refute checks copies with planted errors; the work is merged through a staging branch; the one command, python -I gates/run, checks the tree against its registry and every registered gate.` | README.md: "Each parcel's gate is the lead's"<br>PLAN.md: "The parcel builds what must pass the gate; it may add tests and may not change the gate"<br>PLAN.md: "A verifier is given claims and files, not conclusions, and is told to refute"<br>PLAN.md: "Each merge goes through a staging branch, with the full suite run at the staging commit before main moves"<br>README.md: "python -I gates/run"<br>README.md: "It fails by name if the tree and the registry disagree"<br>README.md: "if a registered parcel's gate does not pass"<br>(own to the figure): "the figure's own description of its drawing" |
+| 3 | text | `How the work is done` | README.md: "How the work is done" |
+| 4 | text | `"No claim rests on an agent's say-so." (PLAN.md section 8)` | PLAN.md: "No claim rests on an agent's say-so."<br>PLAN.md: "## 8. How a round is held" |
+| 5 | text | `1` | (own to the figure): "the figure's own numbering of its boxes; the tree gives only that a gate is written before the work it judges and that a merge goes past a verifier" |
+| 6 | text | `The lead writes the gate first` | README.md: "Each parcel's gate is the lead's"<br>README.md: "each written before the work it judges" |
+| 7 | text | `Each parcel's gate is the lead's, written before the work it judges,` | README.md: "Each parcel's gate is the lead's"<br>README.md: "each written before the work it judges" |
+| 8 | text | `and run against a stub that must fail and one that must pass.` | README.md: "is run against a stub that must fail and one that must pass before the parcel starts" |
+| 9 | text | `2` | (own to the figure): "the figure's own numbering of its boxes; the tree gives only that a gate is written before the work it judges and that a merge goes past a verifier" |
+| 10 | text | `The parcel builds what must pass the gate` | PLAN.md: "The parcel builds what must pass the gate; it may add tests and may not change the gate" |
+| 11 | text | `A brief lists the parcel's files.` | PLAN.md: "the briefs list the files" |
+| 12 | text | `It may add tests and may not change the gate.` | PLAN.md: "The parcel builds what must pass the gate; it may add tests and may not change the gate" |
+| 13 | text | `3` | (own to the figure): "the figure's own numbering of its boxes; the tree gives only that a gate is written before the work it judges and that a merge goes past a verifier" |
+| 14 | text | `A verifier is told to refute` | PLAN.md: "A verifier is given claims and files, not conclusions, and is told to refute" |
+| 15 | text | `It is given claims and files, not conclusions, on copies with planted errors.` | README.md: "A verifier is given claims and files, not conclusions"<br>README.md: "Verifiers told to refute, on copies with planted errors." |
+| 16 | text | `The lead writes the key first and discloses it after the verifier reports.` | README.md: "the lead alters lines in what it hands over, writes the key first, and discloses it after the verifier reports" |
+| 17 | text | `4` | (own to the figure): "the figure's own numbering of its boxes; the tree gives only that a gate is written before the work it judges and that a merge goes past a verifier" |
+| 18 | text | `The work is merged` | PLAN.md: "Each merge goes through a staging branch, with the full suite run at the staging commit before main moves" |
+| 19 | text | `Through a staging branch, with the full suite run before main moves.` | PLAN.md: "Each merge goes through a staging branch, with the full suite run at the staging commit before main moves" |
+| 20 | text | `A later change to spec/ or a gate is a seam commit and goes past a verifier.` | PLAN.md: "Any later change to a file under `spec/` or to a gate is a seam commit and goes past a verifier too." |
+| 21 | text | `5` | (own to the figure): "the figure's own numbering of its boxes; the tree gives only that a gate is written before the work it judges and that a merge goes past a verifier" |
+| 22 | text | `The one command:` | README.md: "python -I gates/run" |
+| 23 | text | `python -I gates/run` | README.md: "python -I gates/run" |
+| 24 | text | `It fails by name if the tree and the registry disagree,` | README.md: "It fails by name if the tree and the registry disagree" |
+| 25 | text | `if a gate's file has changed without the registry changing,` | README.md: "if any file of a gate (code or data) has changed without the registry changing" |
+| 26 | text | `or if a registered parcel's gate does not pass.` | README.md: "if a registered parcel's gate does not pass" |
+| 27 | text | `Today every registered gate is reported as not run: no parcel's work exists yet.` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>(tested): "the work file of every registered parcel is absent" |
+
+## Sentences that say what is not built
+
+Each stands once in the program (the FX table) and is drawn from there. What in the tree would make it false, and what the program does then:
+
+| Figure | Sentence | What would make it false | What the program does |
+|---|---|---|---|
+| fig-aim.svg | `the aim: not built` | a registered parcel's work file, a reserved parcel's directory, a kit's profile file, or a registered parcel marked merged, in the tree | stops, one FAIL line naming the sentences |
+| fig-aim.svg | `Adapters, one per protocol (aim)` | an adapter existing: only the work file of parcel D is tested | stops (D's work file); an adapter elsewhere is not tested |
+| fig-aim.svg | `One shared lane, a unified SerDes (aim)` | a lane existing: no file of the tree is the lane | not tested; the nearest tests are the work files and reserved directories |
+| fig-aim.svg | `(aim)` | a generator existing: no file of the tree is named for it | not tested |
+| fig-aim.svg | `No circuit of the PHY exists yet.` | any work file, reserved directory, profile file or merged mark (a proxy: a circuit has no named file) | stops, one FAIL line |
+| fig-rates.svg | `The plan: no oscillator is built yet.` | an oscillator or divider existing: tested through the directories of parcels F1 and F4 (cells/ring/, cells/rotator/) and every reserved directory | stops, one FAIL line |
+| fig-rates.svg | `No circuit of the PHY exists yet.` | as for aim_nocircuit | stops, one FAIL line |
+| fig-parcels.svg | `Every registered gate is written; no parcel's work is in the tree yet.` | a registered parcel's work file present; a registered gate's directory missing | stops, one FAIL line (work present: sentences false; gate directory missing: figure false) |
+| fig-parcels.svg | `not there yet` | as par_sub | stops, one FAIL line |
+| fig-parcels.svg | `not there yet` | the work file of that card present | stops, one FAIL line |
+| fig-parcels.svg | `Reserved, the cell parcels: a name and a directory only` | a reserved parcel's directory present | stops, one FAIL line |
+| fig-parcels.svg | `A reserved parcel has no gate yet:` | a reserved parcel gaining a gate: it would move to the registry, which changes the data the figure reads | the figure then differs from the committed one: --check says DIFF |
+| fig-parcels.svg | `its directories are only reserved.` | a reserved parcel's directory present | stops, one FAIL line |
+| fig-method.svg | `Today every registered gate is reported as not run: no parcel's work exists yet.` | any registered parcel's work file present | stops, one FAIL line |
 
