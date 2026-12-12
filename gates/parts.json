@@ -1,0 +1,14 @@
+{
+  "about": "The lead's parts of a whole run of the one command (gates/parts; README 'A whole run in parts'): each part a list of units of gates/run's units_of, every unit in one part, once. Set on 2026-12-12 for aibox (6 cores, 12 threads) from each unit's seconds in part runs there (OC9's report, D): gate A's own tests alone, the two longest controls each alone, the two longest test modules together, and the rest.",
+  "parts": [
+    ["own-tests:A"],
+    ["controls:D"],
+    ["controls:A"],
+    ["tests/test_refusals_run.py", "tests/test_run.py"],
+    ["tests/test_budget.py", "tests/test_chain.py", "tests/test_env.py", "tests/test_figures.py", "tests/test_gate_m.py",
+     "tests/test_p0a.py", "tests/test_parts.py", "tests/test_plan_amendments.py", "tests/test_refusals_budget.py",
+     "tests/test_refusals_env.py", "tests/test_refusals_harness.py", "tests/test_refusals_profile.py",
+     "tests/test_refusals_spice.py", "tests/test_sim.py", "own-tests:M", "own-tests:X", "own-tests:D",
+     "controls:M", "gate:M", "gate:A", "controls:X", "gate:X", "gate:D"]
+  ]
+}

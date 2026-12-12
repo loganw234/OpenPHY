@@ -138,7 +138,7 @@ Read this before anything else here is judged.
 | `rtl/` | Parcel D's gate (`rtl/gate/`), the same. |
 | `third_party/` | Files fetched from others and kept byte for byte, each listed in `third_party/MANIFEST.json` with its source, licence and hash; the manifest's own hash is in the registry. |
 | `ledger/` | A frozen copy of the working ledger: the plan's record, the two surveys and the rounds, every file as it stood at 2026-12-11 20:35:08 -0700, changed only as `ledger/README.md` says. It is a record, not a part of the design: no program of the tree takes anything from it, and the one command reads it only to hold it (each file's bytes against the manifest, each file under an owner, no file changed by a step of a run). Its files are kept byte for byte and listed with their hashes in `ledger/MANIFEST.json`, whose own hash is in the registry: the one command holds this directory as it holds `third_party/`, and where this file says "the fetched files" or "the fetched directories" of what the one command does, `ledger/` is among them. It alone is licensed under the MIT License (Licence, below). |
-| `gates/` | The registry of parcels and the one command. |
+| `gates/` | The registry of parcels and the one command; `parts`, which runs a whole run in parts on another machine and joins them, and `parts.json`, the lead's parts (below, "A whole run in parts"). |
 | `tests/` | The lead's tests of the files above, and of the one command itself (each test breaks one thing in a copy of the tree and looks for the failure by name). |
 | `.gitignore`, `.gitattributes` | What version control leaves out (among it `.ledger/` and `build/`, where runs write), and LF line endings for every text file but those under `third_party/` and `ledger/`, which are left byte for byte. |
 
@@ -156,6 +156,8 @@ python -I gates/run --no-tests      the same without the tests (gives no pass: e
 python -I gates/run --controls      also each gate's controls, against the kept runs
 python -I gates/run --hash          each gate's hash, for the registry
 python -I env/run --check           whether the tool image and the kits are as pinned
+OPENPHY_ENV_HOST=NAME python -I -B gates/parts gates/parts.json OUTDIR
+                                    a whole run with every control, in parts at the same time on NAME, joined
 ```
 
 A first run prints the Python version, then one line for each check: `ok` for a check that holds (line
@@ -492,6 +494,159 @@ pycache_prefix=...`), it refuses by name, exit code 2, before it imports anythin
 directory, `PYTHONPATH` and the user's site directory are on its path, and under a prefix a compiled module written
 there would be read. Started without `-B`, or with `-X dev`, `-X importtime` or `-X frozen_modules=off`, it goes on.
 Imported as a module, or by `runpy` under another name, it runs nothing.
+
+The times of a run. Every run that begins (not `--hash`, `--join`, a refusal or the usage text) writes
+`build/gates-run-times.txt`, written again whole after each step: one line for each step, its seconds by a clock
+that does not go back (`time.monotonic`), a tab, and the step as its own `ok` or `FAIL` line names it (the lead's
+tests, a gate's own tests, a control, a gate's run on its parcel's work); one line for each unit of a whole run
+(below; `unit controls:D`), one for the start's checks and one for the end's, and last one for the whole run. A file
+that cannot be written (`build/` not writable, a directory where the file or its `.new` goes) is passed over
+in silence: it changes no line the run prints and no exit code. Nothing checks its figures, and it lies
+under `build/`, which a gate's process can write.
+
+## A whole run in parts
+
+A whole run with every control (`python -I gates/run --controls`) runs every step one after another. It can be
+cut into parts, each a run of the one command on a copy of the tree of its own, in a container of its own, run at
+the same time, and joined into the lines and the one verdict of a whole run:
+
+```
+OPENPHY_ENV_HOST=NAME python -I -B gates/parts gates/parts.json OUTDIR
+```
+
+**Units.** What a whole run with every control owes beyond the start's checks is a list of units, made by
+`gates/run` (`units_of`) from its one reading of `gates/parcels.json` and a listing of `tests/`, in the order a serial
+run runs them: each module of the lead's tests (`tests/test_run.py`: a file of `tests/`, or of a package below it,
+whose name unittest's discover takes with the pattern `test*.py`; two modules of one name are a failure by name);
+each registered gate's own tests (`own-tests:M`); and, for each registered gate that gives its verdicts, its controls
+(`controls:M`) and its run on its parcel's work (`gate:M`, which is the note that the work is not there yet when it is
+not). A gate's units are there whatever is on the disk. On the tree of 2026-12-12 there are 28: 16 modules, then four
+of each of the three kinds of a gate's units.
+
+**A part** is `python -I gates/run --part=UNIT,UNIT,...`, given alone: with any other option it is refused, as a
+unit that is no unit of the tree, a unit named twice and an empty name are, exit code 2, before anything runs. It
+makes the start's checks as every run does, runs its units as a serial run runs them and in a serial run's order,
+whatever order they were given in (the same clearing, the same look at each gate's hashes before each step, the same
+comparison of the tree's bytes after each), makes the end's checks, and prints for each unit the lines a whole run
+prints for it, with one difference: each module of the lead's tests is run in a unittest process of its own
+(`discover` with the module's name as its pattern) and its line names the module (`ok    the lead's tests
+(tests/test_run.py) pass: 185 tests (0 skipped)`), where a whole run runs every module in one process and prints one
+line. Before its last line a part prints two lines of its own. `PART UNITS: ` and an object: the units it was told,
+the units it ran, each with the count of lines, notes and failures it printed, the same counts for the start's checks
+and for the end's, and where the environment check's lines stand. `PART TREE: ` and an object: the digest of the tree
+when the run first takes its bytes (the SHA-256 of every file `env/run` alone would send of it, below, by its path and
+the SHA-256 of its bytes) and each registered gate's hash, taken after the end's checks. Its last line is `N FAILED`
+(exit code 1) or `part run (a part of a whole run, to be joined: N units): no pass given (N notes)` (exit code 3): a
+part gives no pass. A part that stops at the start (R1 or the clearing, R3, a tree that cannot be listed) ends as a
+whole run does there, without its own two lines, and the join names it as not whole.
+
+**The join** is `python -I gates/run --join PARTDIR ...`, given alone; each directory holds a part's output as it
+came (`output.txt`) and its exit code (`exit.txt`). It runs nothing. It prints the start's lines once, each unit's
+lines in a serial run's order (the lead's tests as one line, their counts added, when every module passed), the
+environment check's lines once (in the unit where a serial run would print them: the first, in a serial run's order,
+of the units that asked), the end's lines once, then its own failures, a blank line and its verdict. The verdict is
+`all checks passed (N notes)`, exit code 0, only if every one of these holds; each that does not is a FAIL by name,
+the last line `N FAILED`, exit code 1:
+
+- every part's output is whole: it is UTF-8, it ends with a line feed and with a part's own last lines, and its own
+  counts of its lines add up to the lines it has; a line before its first line (`python ...`) or after its last line
+  is quoted as no line of a run; its exit code is 3. A part's 3 is told from `env/run`'s own 3 (the image or its pins
+  are not there) by the part's last lines, which `env/run`'s 3 comes without; `env/run`'s 4 and 5 are failures by
+  name too, with what each means;
+- no part named a failure by its own count. A gate's own lines often begin `FAIL`: the join does not look for such
+  lines, and counts the command's own failures as each part counted them;
+- every part stood on the tree the join stands in (one digest) and gives every registered gate's hash as the
+  registry has it; every part that printed the environment check's lines printed the same lines; every part's lines
+  of the start's checks are the same, and so are its lines of the end's checks;
+- the join's own list of units, made from the tree it stands in, is covered by the units the parts were told, each
+  exactly once (none missing, none twice, none unknown), and each part ran exactly the units it was told, in a serial
+  run's order;
+- for each unit a part ran, its lines hold what a whole run prints for it when it passes: a module's ok line, a
+  gate's own tests' ok line (or the line that it has none), each control's two ok lines in the registry's order with
+  the last control's last, the gate's note or, last, its `ok    gate M passes`;
+- a part's directory is read once (two arguments naming one directory are a failure), and one part at least is given.
+
+For a tree on which a serial whole run passes, the join prints that run's lines byte for byte, but for what any two
+runs print differently (a line that ends in its time); a test holds it on a copy of made-up gates, tests and
+controls. Where a unit fails in its part as it fails in a serial run, the joined run fails too; it may name more
+failures, since a part goes on where a serial run stops: a failure to clear before a control stops the units after
+it in that part only. A failure that comes only from one unit meeting what an earlier unit left may not show (below).
+
+**The start**, `gates/parts`, runs on the machine that holds the tree, outside the image. It reads the parts file
+(`gates/parts.json`, the lead's: `{"parts": [[unit, ...], ...]}`) and refuses it by name unless its parts cover the
+tree's units each exactly once. With no `OPENPHY_ENV_HOST`, or with it `local`, it refuses: parts on one machine
+with no containers are what the limit on `--jobs` above is about. It takes the files `env/run` alone would send of the
+tree (below), reads each once, writes them into a copy for each part under OUTDIR (outside the tree, empty or not yet
+there), starts one `env/run` for each part at the same time, each in its own copy (`env/run -- python3 -I -B gates/run
+--part=...`, standard error joined to standard output), waits for all, keeps each part's output, exit code and what
+came back under its copy's `build/`, runs the join from the tree, prints what it prints and exits with its code. A
+part whose `env/run` did not run (its codes 3, 4 and 5) is a failure by name, never a part left out. It starts no
+container itself, and writes what it did, and when, in `OUTDIR/start.txt`, and the id of each process it started in
+`OUTDIR/pids.txt`. `gates/parts.json` holds five parts for a machine of six cores (gate A's own tests alone, gate D's
+and gate A's controls, `controls:D` and `controls:A`, each alone, the two longest modules of the lead's tests together,
+and the rest), set from the seconds of every unit but those two controls in part runs on 2026-12-12, and, for the two
+controls, which were not measured so, from the lead's approximate minutes for them in one serial whole run on the tree
+f8741f9, read from the times of the files it left (gate D's 71, gate A's 67); the longest part bounds the whole.
+
+What a joined pass rests on that a serial pass does not, and what it does not show:
+
+- The join believes each part's own counts: which lines are which unit's, and how many notes and failures each
+  printed. A line among a unit's lines is that unit's whatever it says, and a failure a part did not count is not
+  seen. A unit's pass lines are checked by their words, which a gate's process can print (as in a serial run, any
+  line before the last may be a gate's).
+- The verdict is the join's, made on the machine that holds the tree from files the start wrote there, not the
+  command's own in the container. What must be trusted grows by the start (`gates/parts`), the join (`gates/run
+  --join`, run outside the image), the part directories under OUTDIR until the join has read them (any process of
+  that user can write them), and one stream through `env/run`, `ssh` and Docker for each part in place of one for the
+  run. The transcript that may be relied on for the exit code and the last line ("What its output can be trusted
+  for", above) is the start's.
+- What `env/run` or `ssh` writes on its standard error goes into the part's output; a line of it after the part's
+  last line is quoted as no line of a run, and fails the join.
+- A part none of whose units needs the image does not ask the environment check, so nothing of its own shows its
+  container was as pinned beyond `env/run` starting the image by its digest; the check's lines are compared among the
+  parts that asked only.
+- The lead's tests run in one process for each module: a test that depends on another module having run in the same
+  process (the state of a module, a file left in `/tmp`, an environment variable) can end otherwise, and a module
+  whose every test is skipped fails as its unit (R4) where a whole run passes.
+- What one unit leaves for the next (a file under `build/`, a compiled file, a process left outside its group, a
+  file changed) reaches only the units after it in the same part: a failure that shows only when two units run one
+  after the other in one container shows in a joined run only if they share a part in that order; and a unit no
+  longer meets what a unit of another part leaves.
+- Parts run at the same time on one machine and share its processors, memory and disk: a step with a time in it (a
+  test's 300 s limit on a child, the 10 s a gate's output is waited for after its process returned, a gate's own
+  limits) can end otherwise than in a serial run.
+- The join's digest is of the tree as it stands when the join runs: a file changed after the copies were made and
+  put back before the join is not seen (the copies are what ran). The join makes no R1 walk and no clearing of the
+  tree it stands in; it takes the files `env/run` would send of it and reads them, and fails by name on one that is
+  not a regular file or cannot be read, and on two that are one file (a hard link).
+- The copies hold what `env/run` alone would send of the tree, which is not the listing: every file but one under a
+  directory named `.git`, `.ledger` or `__pycache__` anywhere or under the top `build/`, one of one of those three
+  names, one named `.env-run-argv.json` and one whose name ends `.pyc` (`sent_files` in `gates/run`, set beside
+  `env/run`'s own rule by a test). So a part's container holds the files a serial run's container holds, a `*.raw` or
+  `*.log` file among them, and the parts' digests and the join's cover them, a top `build` that is a file too: where a
+  serial run through `env/run` would fail at the start's checks, each part fails as it would, and the joined run fails
+  and names the serial run's failures; a tree changed after the parts ran in any of those files fails the join. Where
+  a serial run's container would hold a link, or would not be made, the start refuses by name, exit code 2, and runs
+  nothing: a file among them that is a symbolic link, is not a regular file or cannot be read, two that are one file
+  (a hard link, which `env/run`'s tar sends as a link when it sends both names, and R1 refuses); and it refuses a
+  directory that cannot be listed, which `env/run` passes over in silence, so that there it refuses a tree a serial
+  run may pass. This holds against a serial run through `env/run`, the run that counts: a serial run started on the
+  machine that holds the tree, outside `env/run`, also meets what `env/run` leaves out (a `*.pyc` file outside a
+  `__pycache__`, a `.git` below the top), refuses it, and no part sees it. A file's mode and an empty directory are not
+  copied (`env/run` sends no empty directory either; its tar carries a mode, which the copy loses: that no mode can
+  make a serial run's start's checks fail where a part's pass is read from the code, not measured). Through `env/run`
+  each copy is at the image's mount point, where a serial run's tree is: gate X prints the tree's absolute path in its
+  lines, and its kept runs hold `/foss/designs/...`, so a part run from a copy anywhere else fails that control
+  (measured on 2026-12-12).
+- `gates/parts.json` is the lead's and under no hash; the start and the join check only that its parts cover the
+  units. No part has a time limit: a part that never ends holds the start. What comes back under each part's
+  `build/` (its times file among it) is kept, and nothing reads it.
+- `tests/test_parts.py` holds the join and the start on a made-up tree whose `env/run` is a stand-in that runs each
+  part on the same machine: nothing of the real `env/run` but its rule of which files it sends, `ssh`, the other
+  machine, the image or the real gates.
+  The refusal harness (`tests/fixtures/refusals/mutate.py`) runs only `tests/test_run.py` against a removal from
+  `gates/run`, so a removal of a refusal of `--part` is run against tests that do not hold it, and the join's
+  failures, which are no `fail` or `raise`, are not removed by it at all.
 
 ## The programs a command finds by name
 

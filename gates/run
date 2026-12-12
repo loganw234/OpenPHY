@@ -2,6 +2,8 @@
 """The one command.  python -I gates/run [--no-tests] [--gate-tests]
                     python -I gates/run --controls[=ID[,ID...]] [--jobs N] [--no-tests] [--gate-tests]
                     python -I gates/run --hash
+                    python -I gates/run --part=UNIT[,UNIT...]
+                    python -I gates/run --join PARTDIR [PARTDIR ...]
 
 It checks the tree against the registry and the owning files, runs the lead's
 own tests and each registered gate's own tests, and runs the gate of every
@@ -36,6 +38,28 @@ Every failure is printed by name; the exit code is 0 only if nothing failed.
                what controls that had started print is printed after the
                FAIL). The gate of
                each parcel whose work exists still runs alone, after them.
+  --part=UNIT[,UNIT...]
+               (given alone) run, of what a whole run with every control
+               owes beyond the start's checks, the units named (units_of:
+               tests/<module>, own-tests:ID, controls:ID, gate:ID), in a
+               serial run's order, with the start's and the end's checks.
+               It gives no pass (exit code 3 if nothing failed); before its
+               last line it says which units it ran, with each one's count
+               of lines, notes and failures, and the digest of the tree it
+               stood on. A unit that is no unit, or one named twice, is
+               refused before anything runs.
+  --join PARTDIR [PARTDIR ...]
+               (given alone) join what parts printed (PARTDIR/output.txt)
+               and their exit codes (PARTDIR/exit.txt) into the lines of a
+               whole run in a serial run's order, and one verdict: a pass
+               only if every part is whole, exited 3 and named no failure,
+               all stood on this tree and its gates' registered hashes, and
+               their units are this tree's units, each once. gates/parts
+               makes the parts and runs this.
+
+Every run that begins (not --hash, not --join, not one refused) writes
+build/gates-run-times.txt: a line for each step, its seconds, a tab, and the
+step as its own ok or FAIL line names it. It changes no line and no exit code.
 
 It needs Python 3 with numpy. It lists the tree by walking it with the top
 .gitignore's rules, in a git checkout or not; it never runs git.
@@ -51,7 +75,9 @@ if __name__ == "__main__" and (not sys.flags.isolated or sys.pycache_prefix is n
                      "started %s, a module it imports could come from a place a process can write; nothing was run\n"
                      % ("without -I" if not sys.flags.isolated else "with the prefix %r" % sys.pycache_prefix))
     sys.exit(2)
+import atexit
 import errno
+import fnmatch
 import hashlib
 import io
 import json
@@ -64,6 +90,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -190,6 +217,115 @@ def guard(what, fn, *args):
     except (KeyError, TypeError, AttributeError, IndexError, ValueError) as exc:
         fail("%s could not be checked: an entry is missing or has the wrong shape (%s: %s)" % (what, type(exc).__name__, exc))
     return None
+
+
+# OC9, A: the times of a run. A run that begins writes build/gates-run-times.txt, again whole after each step: a line
+# for each step it ran, the seconds it took by a clock that does not go back (time.monotonic), a tab, and the step as
+# its own ok or FAIL line names it (the lead's tests, a gate's own tests, a control, a gate's run); a line for each
+# unit of units_of ("unit " and its name), for the start's checks and for the end's; and, last, the whole run. The
+# file is written under a name of its own and then put in place, from a directory opened without following a link
+# where the system allows (Linux), with no link followed and no FIFO waited on. Anything that stops it being written
+# is passed over in silence: it changes no line the run prints, no failure, no note and no exit code.
+TIMES = []
+TIMES_LOCK = threading.Lock()
+TIMES_FILE = "gates-run-times.txt"
+NO_WAIT = getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+
+
+def time_step(name, began):
+    """One line of the times file: name, and the seconds since began (time.monotonic). Never raises."""
+    with TIMES_LOCK:
+        TIMES.append((time.monotonic() - began, name))
+        try:
+            write_times()
+        except Exception:
+            pass
+
+
+def write_times():
+    data = "".join("%.3f\t%s\n" % (s, shown(n)) for s, n in TIMES).encode("utf-8")
+    build = os.path.join(ROOT, "build")
+    try:
+        os.mkdir(build)
+    except FileExistsError:
+        pass
+    if os.open in os.supports_dir_fd and os.replace in os.supports_dir_fd:
+        d = os.open(build, os.O_RDONLY | NO_WAIT | getattr(os, "O_DIRECTORY", 0))
+        try:
+            put_file(data, d)
+        finally:
+            os.close(d)
+    else:
+        put_file(data, None, build)
+
+
+def put_file(data, d, build=None):
+    new, final = TIMES_FILE + ".new", TIMES_FILE
+    if d is None:
+        new, final = os.path.join(build, new), os.path.join(build, final)
+    fd = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | NO_WAIT, 0o644, **({"dir_fd": d} if d is not None else {}))
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return
+        os.write(fd, data)
+    finally:
+        os.close(fd)
+    os.replace(new, final, **({"src_dir_fd": d, "dst_dir_fd": d} if d is not None else {}))
+
+
+# OC9, B.2: a run's lines in sections, in the order it prints them: "start" (the first line to the start's last
+# check), one for each unit of units_of a run comes to (a serial run's lead's tests are the one section "tests/"),
+# and "end" (the end's checks, to the line before the last lines). Each entry: [name, lines printed before it, notes
+# before it, failures before it, its time.monotonic()]. In every run the seconds of each section go to the times
+# file; in a part (--part) its lines (COUNTED), notes and failures are counted and said before its last line.
+SECTIONS = []
+SECTION_TIMES = {"start": "the start's checks", "end": "the end's checks"}
+
+
+class Counted(object):
+    """The output of a part: every line feed written through it is counted."""
+
+    def __init__(self, out):
+        self.out, self.lines = out, 0
+
+    def write(self, text):
+        self.lines += text.count("\n")
+        return self.out.write(text)
+
+    def flush(self):
+        self.out.flush()
+
+    def __getattr__(self, name):
+        return getattr(self.out, name)
+
+
+def counted():
+    return getattr(sys.stdout, "lines", 0)
+
+
+def section(name):
+    """The lines printed from here on, until the next section, are name's (see SECTIONS)."""
+    if SECTIONS and SECTIONS[-1][0] == name:
+        return
+    close_section()
+    SECTIONS.append([name, counted(), len(NOTES), len(FAILS), time.monotonic()])
+
+
+def close_section():
+    if SECTIONS and len(SECTIONS[-1]) == 5:
+        last = SECTIONS[-1]
+        time_step(SECTION_TIMES.get(last[0], "unit " + last[0]), last[4])
+        last.append("timed")
+
+
+RUN_BEGAN = []
+
+
+def at_the_end():
+    """At exit, for a run that began: the last section's seconds and the whole run's go to the times file."""
+    if RUN_BEGAN:
+        close_section()
+        time_step("the whole run", RUN_BEGAN[0])
 
 
 IGNORE_DIRECTORY = re.compile(r"\A/?([^/*?\[\]!\\]+)/\Z")        # 'name/' or '/name/'
@@ -959,7 +1095,15 @@ def run_tests():
     tree, so once a parcel's work is in the tree that work runs under the tests' process, which has not closed
     itself to other processes as this one has (keep_out). With this command's output as its own, that process
     was a way for a parcel's code to write into this command's output. The tree is cleared of compiled files
-    first, as before a gate's own tests: a compiled file beside a test would be run in place of its source."""
+    first, as before a gate's own tests: a compiled file beside a test would be run in place of its source.
+    OC9: in a part (--part) only the modules it was told are run, each on its own (run_test_module), each a unit."""
+    if PART is not None:
+        for unit in [u for u in PART if u.startswith("tests/")]:
+            section(unit)
+            run_test_module(unit)
+        return
+    section("tests/")
+    began = time.monotonic()
     try:
         cleared()
     except Named as exc:
@@ -969,6 +1113,26 @@ def run_tests():
                         cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     judge_tests("the lead's tests (tests/)", proc)
     tree_unchanged("after the lead's tests (tests/)")
+    time_step("the lead's tests (tests/)", began)
+
+
+def run_test_module(unit):
+    """OC9, B.2: one module of the lead's tests (a unit 'tests/<path>'), as run_tests runs them all: the tree
+    cleared first, unittest's discover with the same start and top but the module's own name as the pattern (no two
+    modules share one: test_modules), its result judged as theirs, the tree's bytes compared after it."""
+    what = "the lead's tests (%s)" % unit
+    began = time.monotonic()
+    try:
+        cleared()
+    except Named as exc:
+        fail("%s were not run: %s" % (what, exc))
+        return
+    where, name = unit.rsplit("/", 1)
+    proc = python_child(["-m", "unittest", "discover", "-s", os.path.join(ROOT, *where.split("/")), "-t", ROOT, "-p", name,
+                         "-q"], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    judge_tests(what, proc)
+    tree_unchanged("after " + what)
+    time_step(what, began)
 
 
 def run_gate_tests(reg):
@@ -978,6 +1142,10 @@ def run_gate_tests(reg):
     of tests in which no test ran, or every test was skipped, is a failure, not a pass; a gate with no tests
     directory (its hash unchanged) gets a line that says so."""
     for p in reg["registered"]:
+        if PART is not None and "own-tests:%s" % p["id"] not in PART:
+            continue                # OC9: a part runs the gates' own tests it was told, and no others
+        section("own-tests:%s" % p["id"])
+        began = time.monotonic()
         rel = p["gate"].rstrip("/") + "/tests"
         try:
             cleared()
@@ -999,6 +1167,7 @@ def run_gate_tests(reg):
         proc = python_child(args, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         judge_tests("gate %s's own tests (%s)" % (p["id"], rel), proc)
         tree_unchanged("after gate %s's own tests (%s)" % (p["id"], rel))
+        time_step("gate %s's own tests (%s)" % (p["id"], rel), began)
 
 
 STEADY_END = " \t\r"                                       # the characters dropped from the end of a line, and no others
@@ -1046,6 +1215,11 @@ def ask_environment():
         text = proc.stdout.decode("utf-8", "replace")
         lines = [l for l in text.replace("\r\n", "\n").split("\n") if l.strip()]
         ENVIRONMENT["ok"] = proc.returncode == 0 and last_line_shown(text) == "ENVIRONMENT: as pinned"
+        before = counted()
+        if PART is not None and held() is None and SECTIONS:
+            # OC9, B.3: where in its section the check's lines stand, and how many, for the join, which prints them
+            # once, where a serial run does
+            ENV_SPOT[:] = [SECTIONS[-1][0], before - SECTIONS[-1][1]]
         if ENVIRONMENT["ok"]:
             for l in lines:
                 if l.startswith(("image", "tool")):
@@ -1054,7 +1228,12 @@ def ask_environment():
         else:
             pass_on(text)
             fail("environment: not as pinned, or it could not be reached (%s); no gate that needs the image was run" % how)
+        if ENV_SPOT:
+            ENV_SPOT.append(counted() - before)
     return ENVIRONMENT["ok"]
+
+
+ENV_SPOT = []       # in a part: [the section in which the environment check printed, its first line there, its lines]
 
 
 PENDING = []        # with --jobs: what asking the environment printed, held until the place a run with --jobs 1 prints it
@@ -1382,6 +1561,7 @@ def run_one(parcel, command, label, step, then):
     process is started, as one step (R5). Returns (verdict, output): 'passed', 'not passed', None if it reached no
     verdict, 'unregistered' or 'refused' if it was not run (a FAIL line has said why), or 'stopped' (the walk has
     stopped: nothing is said)."""
+    began = time.monotonic()
     try:
         cleared()
     except Named:
@@ -1408,6 +1588,7 @@ def run_one(parcel, command, label, step, then):
         return "stopped", ""
     pass_on(proc.stdout.decode("utf-8", "replace"))
     tree_unchanged("after " + label)
+    time_step(label, began)
     if getattr(proc, "held_open", False):
         fail("%s: a process it left, outside its process group, still held its output open %d s after it returned; "
              "what came after was not read, and the gate reached no verdict" % (label, HELD_OPEN_SECONDS))
@@ -1557,6 +1738,7 @@ def run_gates(reg, selected, jobs=1):
     ahead = at_once(chosen, jobs) if jobs > 1 and len(chosen) > 1 else {}
     for k, p in enumerate(gates):
         if p in chosen:
+            section("controls:%s" % p["id"])
             if p["id"] in ahead:
                 if p.get("in_image") and p.get("controls"):
                     print_pending()
@@ -1577,6 +1759,9 @@ def run_gates(reg, selected, jobs=1):
                 done = control_set(p)
             if done:
                 CONTROLS_RUN.append(p["id"])      # only once the whole set has run (an exception above stops the walk)
+        if PART is not None and "gate:%s" % p["id"] not in PART:
+            continue                # OC9: a part runs the gates it was told, and no others
+        section("gate:%s" % p["id"])
         if not os.path.isdir(os.path.join(ROOT, p["gate"])):
             # Every time, whatever was said before: a gate whose directory went after its controls is not dropped.
             fail("gate %s: its directory %s is not there at its turn, so it was not run" % (p["id"], p["gate"]))
@@ -1599,6 +1784,7 @@ def hashes_at_the_end(reg):
     """After the last step: the tree is cleared once more (R1 and the compiled files: a compiled file written
     during the run is removed here, and so is in no hash), then every registered gate's directory, hash and
     pass-line hash are taken once more."""
+    section("end")
     cleared()
     held_up = [p["id"] for p in reg["registered"] if not still_registered(p, "at the end of the run", "the run gives no pass")]
     if not held_up:
@@ -1646,6 +1832,72 @@ def note_the_tree():
         del TOP_GIT[:]
         TOP_GIT.append(top_git_kind())
         TREE_BYTES.append(bytes_of_the_tree())
+        TREE_DIGEST[:] = [tree_digest(TREE_BYTES[0])]
+        if PART is not None:
+            # OC9m, H1: a part's digest is of what env/run sends (sent_tree), taken here, as the join's is
+            del TREE_DIGEST[:]
+            TREE_DIGEST.append(tree_digest(sent_tree()))
+
+
+TREE_DIGEST = []    # OC9, B.2: the digest of the tree when the run first takes its bytes (in a part, of sent_tree)
+
+
+# OC9m, H1: what env/run sends of the tree to the machine a run goes to (env/run's tree_members(ROOT, scratch=False),
+# its rule written out here, since this process imports nothing from the tree), and so what a serial run's container
+# holds: every file but one under a directory named .git, .ledger or __pycache__ anywhere or under the top build/, one
+# with one of those three names, one named .env-run-argv.json, and one whose name ends .pyc. It is not the listing
+# (walked_files): a *.log or *.raw file is sent, and so is a top 'build' that is a file. The start copies these files,
+# so a part's container holds what a serial run's holds; a part's digest and the join's are of them, so the join sees
+# a change to any of them. tests/test_parts.py holds this rule to env/run's own.
+SENT_LEFT_OUT = (".git", ".ledger", "__pycache__")
+SENT_SCRATCH = "build"
+SENT_ARGV = ".env-run-argv.json"
+
+
+def sent_files():
+    """The files env/run sends of the tree, as paths from the root written with '/', sorted. A directory that cannot be
+    listed is a failure by name (walk), where env/run passes over it."""
+    found = []
+    for base, dirs, names in walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in SENT_LEFT_OUT and not (base == ROOT and d == SENT_SCRATCH)]
+        for name in names:
+            if name in SENT_LEFT_OUT or name == SENT_ARGV or name.endswith(".pyc"):
+                continue
+            found.append(os.path.relpath(os.path.join(base, name), ROOT).replace(os.sep, "/"))
+    return sorted(found)
+
+
+def sent_tree(keep=False):
+    """{path: the SHA-256 of its bytes (with keep, its bytes)} for every file sent_files lists. A file that is not a
+    regular file or cannot be read (read_bytes), and two of those paths that are one file (a hard link, which env/run's
+    tar sends as a link to the first name, as tarfile does whenever both names are sent, and which R1 refuses in the
+    container), are a failure by name (Named)."""
+    seen, names_of = {}, {}
+    for rel in sent_files():
+        full = os.path.join(ROOT, *rel.split("/"))
+        try:
+            info = os.lstat(full)
+        except OSError as exc:
+            raise not_read(full, "cannot be read (%s)" % (exc.strerror or exc))
+        data = read_bytes(full)
+        if info.st_nlink > 1:
+            names_of.setdefault((info.st_ino, info.st_dev), []).append(rel)
+        seen[rel] = data if keep else hashlib.sha256(data).hexdigest()
+    linked = sorted(names for names in names_of.values() if len(names) > 1)
+    if linked:
+        raise Named("one file under two names or more (a hard link), which env/run sends as a link and a serial run "
+                    "refuses at its first walk (R1): %s" % "; ".join(" and ".join(names) for names in linked))
+    return seen
+
+
+def tree_digest(seen):
+    """One digest over {path: sha256 of the file's bytes} (bytes_of_the_tree): each listed file, in path order, as the
+    length of its path, the path and the 32 bytes of its hash, so no two different listings give one input."""
+    h = hashlib.sha256()
+    for rel in sorted(seen):
+        name = rel.encode("utf-8")
+        h.update(len(name).to_bytes(8, "big") + name + bytes.fromhex(seen[rel]))
+    return h.hexdigest()
 
 
 def tree_unchanged(after):
@@ -1762,9 +2014,28 @@ def options(argv):
                 raise Refused("--jobs '%s': it takes a whole number of 1 or more, the number of gates whose controls run "
                               "at the same time" % value)
             jobs = int(value)
+        elif a == "--part" or a.startswith("--part="):
+            if PART_ASKED:
+                raise Refused("--part is given more than once; give it once, with every unit it is to run, separated by "
+                              "commas")
+            if a == "--part":
+                i += 1
+                PART_ASKED.append(argv[i] if i < len(argv) else "")
+            else:
+                PART_ASKED.append(a[len("--part="):])
+        elif a == "--join":
+            JOIN_ASKED.append(list(argv[i + 1:]))     # every word after it is a part's directory
+            if i or flags or selection is not None or jobs is not None or PART_ASKED:
+                raise Refused("--join reads the parts' output and runs nothing, so it is given alone (first, then the "
+                              "parts' directories)")
+            break
         else:
             raise Usage(a)
         i += 1
+    if PART_ASKED and (flags or selection is not None or jobs is not None):
+        raise Refused("--part runs the units it names, with the start's and the end's checks, and nothing else, so it "
+                      "is given alone; with %s it is refused" % " ".join(
+                          flags + (["--controls"] if selection is not None else []) + (["--jobs"] if jobs is not None else [])))
     if selection is not None and "--hash" in flags:
         raise Refused("--hash prints the hashes and runs no gate, so --controls has nothing to run with it; give "
                       "--hash alone")
@@ -1806,6 +2077,99 @@ def selected_ids(selection):
     return set(ids)
 
 
+PART_ASKED = []     # --part=...: the units as written
+JOIN_ASKED = []     # --join: [the parts' directories]
+PART = None         # in a part: the units it runs, in a serial run's order (part_selected)
+
+
+def part_selected(given):
+    """OC9, B.2: the units --part names, checked before anything runs against units_of, made from the one reading of
+    gates/parcels.json and the listing of tests/: a name that is empty, no unit, or given twice is refused by name.
+    Sets PART (the units in a serial run's order, whatever order they were given in) and the one reading of the
+    registry; returns the ids whose controls the part runs."""
+    global PART
+    names = given.split(",")
+    if not given or any(not n for n in names):
+        raise Refused("--part=%s: a unit is empty; the units are written as units_of names them, separated by commas" % given)
+    try:
+        reg = read_json("gates/parcels.json")
+        units = units_of(reg, test_modules())
+    except Named as exc:
+        raise Refused("--part=%s could not be checked: %s" % (given, exc))
+    except (KeyError, TypeError, AttributeError, IndexError, ValueError, OSError) as exc:
+        raise Refused("--part=%s could not be checked: gates/parcels.json or tests/ has an entry missing or of the wrong "
+                      "shape (%s: %s)" % (given, type(exc).__name__, exc))
+    unknown = [n for n in names if n not in units]
+    if unknown:
+        raise Refused("--part=%s: %s %s no unit of this tree (its units are %s)"
+                      % (given, ", ".join(unknown), "is" if len(unknown) == 1 else "are", ", ".join(units)))
+    twice = sorted(set(n for n in names if names.count(n) > 1))
+    if twice:
+        raise Refused("--part=%s: %s %s given more than once; a part runs a unit once" % (given, ", ".join(twice),
+                                                                                         "is" if len(twice) == 1 else "are"))
+    PART = [u for u in units if u in names]
+    REGISTERED[:] = [p["id"] for p in reg["registered"]]
+    REGISTRY.extend([reg])
+    return set(u.split(":", 1)[1] for u in PART if u.startswith("controls:"))
+
+
+VALID_MODULE = re.compile(r"\A[_a-z]\w*\.py\Z", re.IGNORECASE)      # unittest's VALID_MODULE_NAME, anchored at the end
+
+
+def test_modules():
+    """OC9, B.1: the lead's test modules as unittest's discover finds them with run_tests's arguments (-s tests -t
+    <root>, its pattern test*.py), from a listing of tests/: in tests/, and in each directory below it that is a
+    package (it holds __init__.py), every file whose name is a module's and matches the pattern (compared as
+    written, as in the image), as 'tests/<path>', in discover's order. Two modules of one name are a failure by name
+    (Named): a unit's module is run by its name (run_test_module), and one name would run both."""
+    found = []
+
+    def look(rel):
+        full = os.path.join(ROOT, *rel.split("/"))
+        try:
+            names = sorted(os.listdir(full))
+        except OSError as exc:
+            raise Named("%s cannot be listed (%s), so the lead's tests cannot be named" % (rel, exc.strerror or exc))
+        for name in names:
+            path = os.path.join(full, name)
+            if os.path.isfile(path):
+                if VALID_MODULE.match(name) and fnmatch.fnmatchcase(name, "test*.py"):
+                    found.append(rel + "/" + name)
+            elif os.path.isdir(path) and os.path.isfile(os.path.join(path, "__init__.py")):
+                look(rel + "/" + name)
+
+    look("tests")
+    base = [m.rsplit("/", 1)[1] for m in found]
+    twice = sorted(set(b for b in base if base.count(b) > 1))
+    if twice:
+        raise Named("two of the lead's test modules have the name %s; a unit's module is run by its name"
+                    % ", ".join(twice))
+    return found
+
+
+def units_of(reg, modules):
+    """OC9, B.1: what a whole run with every control owes beyond the start's checks, in the order a serial run runs
+    it, made from the one reading of the registry (reg) and the listing of tests/ (modules, test_modules): each
+    module of the lead's tests ('tests/<path>'); each registered gate's own tests ('own-tests:ID', as run_gate_tests
+    walks them, every registered gate); then, for each registered gate that says its verdicts (as run_gates walks
+    them), its controls ('controls:ID') and its run on the parcel's work ('gate:ID': the note that the work is not
+    there yet, when it is not). A unit is a gate's whatever is on the disk: a gate whose work is not there has its
+    unit all the same. An id given twice, or one that holds a comma or a character that is not printable, is a
+    failure by name (Named)."""
+    ids = [p["id"] for p in reg["registered"]]
+    for i in ids:
+        if not isinstance(i, str) or not i or "," in i or not all(c.isprintable() and not c.isspace() for c in i):
+            raise Named("gates/parcels.json has the parcel id %r, which no unit can be named by" % (i,))
+    if len(ids) != len(set(ids)):
+        raise Named("gates/parcels.json registers one id twice, so its units cannot be told apart")
+    out = list(modules)
+    out += ["own-tests:%s" % i for i in ids]
+    for p in reg["registered"]:
+        if p.get("verdicts"):
+            out += ["controls:%s" % p["id"], "gate:%s" % p["id"]]
+    return out
+
+
 REGISTERED = []     # with a selection: the registered parcels' ids, as read when the selection was checked
 REGISTRY = []       # with a selection: that one reading of gates/parcels.json, which the checks and the walk then use
 
@@ -1823,6 +2187,358 @@ def gates_named(ids):
     return ("gate " if len(ids) == 1 else "gates ") + ", ".join(ids)
 
 
+PART_UNITS = "PART UNITS: "
+PART_TREE = "PART TREE: "
+PART_LAST = re.compile(r"\Apart run \(a part of a whole run, to be joined: ([0-9]+) units?\): no pass given \(([0-9]+) notes\)\Z")
+FAILED_LAST = re.compile(r"\A([0-9]+) FAILED\Z")
+
+
+def end_of_part():
+    """OC9, B.2: a part's last lines, after the end's checks. One line that names the units it was told and the units
+    it ran, each with the lines, notes and failures it printed (COUNTED), the same for the start's checks and the
+    end's, and where the environment check's lines stand (ENV_SPOT); one line with the digest of the tree as its
+    first taking saw it (tree_digest) and each registered gate's hash taken now; then a blank line and the last line:
+    'N FAILED' (exit code 1) or a part's own line, which gives no pass (exit code 3)."""
+    stop = counted()
+    close_section()
+    bounds = [s[:4] for s in SECTIONS] + [[None, stop, len(NOTES), len(FAILS)]]
+    table = [[a[0], b[1] - a[1], b[2] - a[2], b[3] - a[3]] for a, b in zip(bounds, bounds[1:])]
+    said = {"told": PART, "ran": [t for t in table if t[0] not in ("start", "end")],
+            "start": [t[1:] for t in table if t[0] == "start"][0],
+            "end": ([t[1:] for t in table if t[0] == "end"] or [[0, 0, 0]])[-1],
+            "environment": ENV_SPOT if len(ENV_SPOT) == 3 else None}
+    hashes = {}
+    for p in registry()["registered"]:
+        try:
+            hashes[p["id"]] = gate_hash(p["gate"].rstrip("/"))
+        except (Named, KeyError, TypeError, AttributeError, OSError):
+            hashes[p["id"]] = None
+    print(PART_UNITS + json.dumps(said, sort_keys=True))
+    print(PART_TREE + json.dumps({"tree": TREE_DIGEST[0] if TREE_DIGEST else None, "gates": hashes}, sort_keys=True))
+    print("")
+    if FAILS:
+        print("%d FAILED" % len(FAILS))
+        return 1
+    print("part run (a part of a whole run, to be joined: %d unit%s): no pass given (%d notes)" % (len(PART), "" if len(PART) == 1 else "s",
+                                                                                          len(NOTES)))
+    return 3
+
+
+# ------------------------------------------------------------------ the join (OC9, B.3)
+
+EXIT_MEANS = {0: "a part never gives a pass, so 0 is no part's code",
+              1: "a part exits 1 when it named a failure",
+              2: "gates/run refused what it was told, or env/run did not know the command",
+              3: "3 without a part's last lines is env/run's own: the image or its pins are not there, nothing was run",
+              4: "env/run's own: the other machine could not be used, so the part has no result",
+              5: "env/run's own: OPENPHY_NO_DOCKER is set where the container was to start, so nothing was run"}
+PYTHON_FIRST = re.compile(r"\Apython \S+\Z")
+LEAD_TESTS_OK = re.compile(r"\Aok    the lead's tests \((tests/\S+)\) pass: ([0-9]+) tests \(([0-9]+) skipped\)\Z")
+ENVIRONMENT_OK = "ok    environment: as pinned ("
+
+
+def no_twice(pairs):
+    seen = {}
+    for key, value in pairs:
+        if key in seen:
+            raise ValueError("the key '%s' is given twice in one object" % key)
+        seen[key] = value
+    return seen
+
+
+class Part(object):
+    """What one part printed, as the join reads it."""
+
+    def __init__(self, k, where):
+        self.k, self.where, self.label = k, where, "part %d (%s)" % (k, where)
+        self.whole, self.code, self.lines, self.told, self.ran = False, None, [], [], []
+        self.start = self.end = self.env = self.tree = self.gates = None
+        self.blocks, self.last = {}, None
+
+
+def part_shape(said):
+    """Why the line PART UNITS's object is not of the shape end_of_part writes, or None."""
+    counts = lambda v: isinstance(v, list) and len(v) == 3 and all(isinstance(x, int) and not isinstance(x, bool) and x >= 0 for x in v)
+    if not isinstance(said, dict) or sorted(said) != ["end", "environment", "ran", "start", "told"]:
+        return "its keys are not told, ran, start, end and environment"
+    if not isinstance(said["told"], list) or not all(isinstance(u, str) for u in said["told"]):
+        return "told is not a list of units"
+    if not isinstance(said["ran"], list) or not all(isinstance(r, list) and len(r) == 4 and isinstance(r[0], str)
+                                                     and counts(r[1:]) for r in said["ran"]):
+        return "ran is not a list of [unit, lines, notes, failures]"
+    if not counts(said["start"]) or not counts(said["end"]):
+        return "start or end is not [lines, notes, failures]"
+    env = said["environment"]
+    if env is not None and not (isinstance(env, list) and len(env) == 3 and isinstance(env[0], str) and counts([0] + env[1:])):
+        return "environment is not null or [unit, first line, lines]"
+    return None
+
+
+def read_part(part, bad):
+    """Read one part's directory: its output (output.txt) and its exit code (exit.txt); sets part's fields. Every way
+    it is not a whole part's output is a failure by name (bad), and a line outside a run's lines is quoted."""
+    try:
+        data = read_bytes(os.path.join(part.where, "output.txt"))
+        code = read_text(os.path.join(part.where, "exit.txt")).strip()
+    except (Named, UnicodeDecodeError) as exc:
+        bad("%s: its output or its exit code cannot be read (%s), so it has no result" % (part.label, exc))
+        return
+    if not re.match(r"\A-?[0-9]+\Z", code):
+        bad("%s: its exit code is written as %r, which is no number, so it has no result" % (part.label, code))
+        return
+    part.code = int(code)
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        text = None
+        why = "it is not UTF-8 (%s)" % exc
+    lines = (text if text is not None else data.decode("utf-8", "replace")).split("\n")
+    part.lines = lines
+    if text is not None:
+        why = whole_part(part, lines, bad)
+    if why is not None:
+        bad("%s: its output is not a whole part's output: %s; its exit code is %d (%s); its last lines follow, behind "
+            "a mark" % (part.label, why, part.code, EXIT_MEANS.get(part.code, "no code of a part's")))
+        for line in [l for l in lines if l.strip()][-40:]:
+            bad(("mark", line))
+        return
+    part.whole = True
+    if part.code != 3:
+        bad("%s: its exit code is %d, not 3 (%s)" % (part.label, part.code, EXIT_MEANS.get(part.code, "no code of a part's")))
+
+
+def whole_part(part, lines, bad):
+    """Why lines are not a whole part's output, or None, with part's fields set. A whole part's output ends with a line
+    feed, and its last four lines are PART UNITS, PART TREE, a blank line and a part's last line; its first is
+    'python <version>'. A line before that first line, or after that last line, is no line of a run: each is quoted."""
+    if not lines or lines[-1] != "":
+        return "it does not end with a line feed (it was cut off)"
+    lines = lines[:-1]
+    ends = [j for j in range(3, len(lines)) if (PART_LAST.match(lines[j]) or FAILED_LAST.match(lines[j])) and lines[j - 1] == ""
+            and lines[j - 2].startswith(PART_TREE) and lines[j - 3].startswith(PART_UNITS)]
+    if not ends:
+        return "it has no part's last lines (PART UNITS, PART TREE, a blank line and a part's last line)"
+    j = ends[-1]
+    firsts = [i for i in range(j) if PYTHON_FIRST.match(lines[i])]
+    if not firsts:
+        return "it has no first line 'python <version>'"
+    i = firsts[0]
+    for line in lines[:i] + lines[j + 1:]:
+        bad("%s: a line that is no line of a run: %s" % (part.label, shown(line)))
+    try:
+        said = json.loads(lines[j - 3][len(PART_UNITS):], object_pairs_hook=no_twice)
+        tree = json.loads(lines[j - 2][len(PART_TREE):], object_pairs_hook=no_twice)
+    except ValueError as exc:
+        return "its part lines are not JSON (%s)" % exc
+    why = part_shape(said)
+    if why is None and not (isinstance(tree, dict) and sorted(tree) == ["gates", "tree"] and isinstance(tree["gates"], dict)):
+        why = "PART TREE's object is not {tree, gates}"
+    if why is not None:
+        return why
+    body = lines[i:j - 3]
+    owed = said["start"][0] + sum(r[1] for r in said["ran"]) + said["end"][0]
+    if owed != len(body):
+        return ("its lines from its first to its part line are %d, and its own counts say %d, so they cannot be told to "
+                "their units" % (len(body), owed))
+    last = lines[j]
+    notes = said["start"][1] + sum(r[2] for r in said["ran"]) + said["end"][1]
+    fails = said["start"][2] + sum(r[3] for r in said["ran"]) + said["end"][2]
+    m, f = PART_LAST.match(last), FAILED_LAST.match(last)
+    if m and (int(m.group(2)) != notes or fails or int(m.group(1)) != len(said["told"])):
+        return "its last line (%s) is not what its own counts give (%d notes, %d failures)" % (shown(last), notes, fails)
+    if f and int(f.group(1)) != fails:
+        return "its last line (%s) is not what its own counts give (%d failures)" % (shown(last), fails)
+    part.told, part.last, part.tree, part.gates = said["told"], last, tree["tree"], tree["gates"]
+    part.start = (body[:said["start"][0]], said["start"][1:])
+    at = said["start"][0]
+    for name, n, nn, nf in said["ran"]:
+        part.ran.append(name)
+        part.blocks[name] = [body[at:at + n], nn, nf]
+        at += n
+    part.end = (body[at:], said["end"][1:])
+    part.env = said["environment"]
+    return None
+
+
+def passes_as(unit, block, reg):
+    """Whether block (a unit's lines, the environment check's taken out) holds what a whole run prints for that unit
+    when it passes: a module of the lead's tests, one ok line with its count; a gate's own tests, its one ok line;
+    a gate's controls, for each control in the registry's order its two ok lines, after what the gate printed, the
+    last control's last; a gate's run, the note that its parcel's work is not there (when it is not, in the tree the
+    join stands in) or, last, the line that it passes."""
+    if unit.startswith("tests/"):
+        m = len(block) == 1 and LEAD_TESTS_OK.match(block[0])
+        return bool(m) and m.group(1) == unit
+    kind, i = unit.split(":", 1)
+    p = [q for q in reg["registered"] if q["id"] == i][0]
+    if kind == "own-tests":
+        rel = p["gate"].rstrip("/") + "/tests"
+        return len(block) == 1 and (block[0] == "ok    no tests of gate %s's own to run (%s is not there, and the gate's hash "
+                                    "is the registered one)" % (i, rel) or re.match(
+                                        r"\Aok    gate %s's own tests \(%s\) pass: [0-9]+ tests \([0-9]+ skipped\)\Z"
+                                        % (re.escape(i), re.escape(rel)), block[0]) is not None)
+    if kind == "controls":
+        at = 0
+        for c in p.get("controls", []):
+            want = ["ok    gate %s, control '%s': %s, as it must" % (i, c["name"], "passed" if c["must"] == "pass" else "not passed"),
+                    "ok    gate %s, control '%s': the kept run %s is what the gate prints now" % (i, c["name"], c["kept"])]
+            found = [k for k in range(at, len(block) - 1) if block[k:k + 2] == [shown(w) for w in want]]
+            if not found:
+                return False
+            at = found[0] + 2
+        return at == len(block)
+    if os.path.isfile(os.path.join(ROOT, *p["work"].split("/"))):
+        return bool(block) and block[-1] == "ok    gate %s passes" % i
+    return block == [shown("note  gate %s not run: the parcel's work (%s) does not exist yet" % (i, p["work"]))]
+
+
+def same_place(a, b):
+    try:
+        return os.path.samefile(a, b)
+    except (OSError, ValueError):
+        return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def passes(unit, block, reg):
+    try:
+        return passes_as(unit, block, reg)
+    except (KeyError, TypeError, AttributeError, IndexError, ValueError):
+        return False
+
+
+def join(dirs):
+    """OC9, B.3: the parts' output joined into the lines of a whole run, in a serial run's order, and one verdict. It
+    runs nothing and writes nothing but its output, which goes out whole at the end, as UTF-8 with line feeds."""
+    out, own = [], []
+    bad = own.append
+    try:
+        reg = read_json("gates/parcels.json")
+        units = units_of(reg, test_modules())
+        digest = tree_digest(sent_tree())       # OC9m, H1: what env/run would send of this tree, as each part's
+        registered = dict((p["id"], p["gate_sha256"]) for p in reg["registered"])
+    except Named as exc:
+        return join_ends(out, ["the join: its own tree could not be read: %s" % exc], 0, 0)
+    except (KeyError, TypeError, AttributeError, IndexError, ValueError, UnicodeEncodeError) as exc:
+        return join_ends(out, ["the join: its own tree could not be read: an entry is missing or has the wrong shape "
+                               "(%s: %s)" % (type(exc).__name__, exc)], 0, 0)
+    order = dict((u, k) for k, u in enumerate(units))
+    parts = []
+    for k, d in enumerate(dirs, 1):
+        part = Part(k, d)
+        same = [q for q in parts if same_place(d, q.where) or same_place(os.path.join(d, "output.txt"),
+                                                                           os.path.join(q.where, "output.txt"))]
+        if same:
+            bad("%s is the directory of %s too; a part's output is read once" % (part.label, same[0].label))
+            continue
+        parts.append(part)
+        read_part(part, bad)
+    if not dirs:
+        bad("the join: no part was given")
+    whole = [q for q in parts if q.whole]
+    first = whole[0] if whole else None
+    for q in whole:
+        fails = q.start[1][1] + sum(b[2] for b in q.blocks.values()) + q.end[1][1]
+        if fails:
+            bad("%s named %d failure%s by its own count" % (q.label, fails, "" if fails == 1 else "s"))
+        if q.tree != digest:
+            bad("%s stood on a tree whose digest is %s; the tree the join stands in has %s" % (q.label, q.tree, digest))
+        for i, h in sorted(registered.items()):
+            if q.gates.get(i) != h:
+                bad("%s gives gate %s's hash as %s; the registry has %s" % (q.label, i, q.gates.get(i), h))
+        for i in sorted(set(q.gates) - set(registered)):
+            bad("%s gives a hash for %s, which is no registered gate" % (q.label, shown(i)))
+        if q.start != first.start:
+            bad("%s's lines of the start's checks are not %s's" % (q.label, first.label))
+        if q.end != first.end:
+            bad("%s's lines of the end's checks are not %s's" % (q.label, first.label))
+        for u in q.told:
+            if u not in q.ran:
+                bad("%s was told to run %s and shows no result for it" % (q.label, shown(u)))
+        for u in q.ran:
+            if u not in q.told:
+                bad("%s ran %s, which it was not told" % (q.label, shown(u)))
+        known = [u for u in q.ran if u in order]
+        if known != sorted(known, key=order.get) or len(set(q.ran)) != len(q.ran):
+            bad("%s did not run its units once each in a serial run's order" % q.label)
+    # the environment check's lines: the same in every part that printed them, printed once, where a serial run does
+    env_lines, env_at = None, None
+    for q in whole:
+        if q.env is None:
+            continue
+        unit, at, n = q.env
+        block = q.blocks.get(unit)
+        lines = block[0][at:at + n] if block is not None and at + n <= len(block[0]) else None
+        if not lines or not lines[-1].startswith(ENVIRONMENT_OK):
+            bad("%s: the environment check's lines are not where its own line says, or do not end as pinned" % q.label)
+            continue
+        if env_lines is None:
+            env_lines = lines
+        elif lines != env_lines:
+            bad("%s's lines of the environment check are not those of the part before it that printed them" % q.label)
+        block[0] = block[0][:at] + block[0][at + n:]
+        if unit in order and (env_at is None or order[unit] < order[env_at[0]]):
+            env_at = (unit, at)
+    # each unit of this tree, once
+    shown_by = {}
+    for q in whole:
+        for u in q.told:
+            if u not in order:
+                bad("%s names %s, which is no unit of this tree" % (q.label, shown(u)))
+            elif u in shown_by:
+                bad("%s names %s, which %s names too; a unit is run once" % (q.label, shown(u), shown_by[u].label))
+            else:
+                shown_by[u] = q
+    for u in units:
+        if u not in shown_by:
+            bad("the join: no part ran %s, a unit of this tree" % u)
+    if not [u for u in units if u.startswith("tests/")]:
+        bad("the join: tests/ holds no module of the lead's tests, so a whole run's tests would show nothing")
+    for u in units:
+        q = shown_by.get(u)
+        if q is not None and u in q.blocks and not passes(u, q.blocks[u][0], reg):
+            bad("%s ran %s, and its lines are not those a whole run prints for it when it passes" % (q.label, u))
+    if first is None:
+        return join_ends(out, own, 0, 0)
+    out += first.start[0]
+    notes, fails = first.start[1][0] + first.end[1][0], first.start[1][1] + first.end[1][1]
+    shown_units = [u for u in units if u in shown_by and u in shown_by[u].blocks]
+    blocks = dict((u, shown_by[u].blocks[u]) for u in shown_units)
+    if env_at is not None:
+        lines = blocks[env_at[0]][0]
+        blocks[env_at[0]] = [lines[:env_at[1]] + env_lines + lines[env_at[1]:]] + blocks[env_at[0]][1:]
+    tests = [u for u in units if u.startswith("tests/")]
+    merged = bool(tests) and all(u in blocks and passes(u, blocks[u][0], reg) for u in tests)
+    if merged:
+        counts = [LEAD_TESTS_OK.match(blocks[u][0][0]).groups()[1:] for u in tests]
+        out.append("ok    the lead's tests (tests/) pass: %d tests (%d skipped)" % (sum(int(c[0]) for c in counts),
+                                                                               sum(int(c[1]) for c in counts)))
+    for u in shown_units:
+        notes, fails = notes + blocks[u][1], fails + blocks[u][2]
+        if not (merged and u in tests):
+            out += blocks[u][0]
+    out += first.end[0]
+    return join_ends(out, own, notes, fails)
+
+
+def join_ends(out, own, notes, fails):
+    """The join's last lines: its own failures, a blank line, and 'N FAILED' (exit code 1) or 'all checks passed (N
+    notes)' (exit code 0); everything written at once, as UTF-8 with line feeds, whatever the system's own."""
+    named = [m for m in own if not isinstance(m, tuple)]
+    out = [shown(l) for l in out] + [("    | " + shown(m[1])) if isinstance(m, tuple) else "FAIL  " + shown(m) for m in own] + [""]
+    code = 1 if named or fails else 0
+    out.append("%d FAILED" % (len(named) + fails) if code else "all checks passed (%d notes)" % notes)
+    stream = getattr(sys.stdout, "buffer", None)
+    data = ("\n".join(out) + "\n").encode("utf-8")
+    if stream is not None:
+        sys.stdout.flush()
+        stream.write(data)
+        stream.flush()
+    else:
+        sys.stdout.write(data.decode("utf-8"))
+        sys.stdout.flush()
+    return code
+
+
 def main(argv):
     try:
         flags, selection, jobs = options(argv)
@@ -1832,12 +2548,22 @@ def main(argv):
     except Refused as exc:
         print("gates/run refused: %s; nothing was run" % shown(str(exc)))
         return 2
+    if JOIN_ASKED:
+        keep_out()
+        return join(JOIN_ASKED[0])
     keep_out()
     try:
         selected = selected_ids(selection)
     except Refused as exc:
         print("gates/run refused: %s; nothing was run" % shown(str(exc)))
         return 2
+    if PART_ASKED:
+        try:
+            selected = part_selected(PART_ASKED[0])
+        except Refused as exc:
+            print("gates/run refused: %s; nothing was run" % shown(str(exc)))
+            return 2
+        sys.stdout = Counted(sys.stdout)
     argv = flags          # what follows reads the plain flags from here; the selection and the jobs are above
     if "--hash" in argv:
         try:
@@ -1861,6 +2587,9 @@ def main(argv):
             fail("--hash: gates/parcels.json or a file it names could not be read: %s: %s" % (type(exc).__name__, exc))
             return 1
         return 0
+    RUN_BEGAN.append(time.monotonic())
+    atexit.register(at_the_end)
+    section("start")
     print("python %s" % sys.version.split()[0])
     sys.stdout.flush()
     reg0 = guard("gates/parcels.json", registry) or {}
@@ -1914,9 +2643,12 @@ def main(argv):
         guard("gates", run_gates, reg, selected, jobs or 1)
         guard("the gates at the end of the run", hashes_at_the_end, reg)
         guard("at the end of the run", checked_again, rates)
+    section("end")
     env = guard("env/kits.json", read_json, "env/kits.json")
     if env is not None and not env.get("image", {}).get("digest"):
         note("the tool image is not pinned yet (P0b); no gate that needs a simulator has been run")
+    if PART is not None:
+        return end_of_part()
     # A selection of gates' controls is a part run whenever any registered gate's controls were not run, for
     # whatever reason (not named, or not reached): such a run gives no pass, whatever else it shows.
     not_run = []
