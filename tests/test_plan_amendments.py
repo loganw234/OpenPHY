@@ -68,8 +68,9 @@ the amendments that name its members (SET_AMENDMENTS: A18 and A19, read as one t
 R1. Every member of the file has the same fields and no others. Its kit is one of env/kits.json; its tier and
    its builder are named in the file; the letter in its id says its tier. It was read by one surveyor's row and
    one second reader's row. Its line is of a kind the file names, with that kind's fields, or it has no line
-   and the words for its line begin "no line". The numbers of a line stand in the line's words. Whether the line
-   was set after a result is a plain true or false. No id stands twice.
+   and the words for its line begin "no line". The numbers of a line stand in the line's words, which do not
+   begin "no line" and hold the word of the line's kind (inside, between). Whether the line was set after a
+   result is a plain true or false. No id stands twice.
 R2. Those amendments together have one table row for each member and for nothing else, and the row's four
    cells after the id are the file's own words for what is made, the figure, the conditions and the line. Each
    sentence the file lists under what was not found and what was not named stands once in them, word for word
@@ -78,7 +79,8 @@ R3. A member whose line was set after a result is named in them in a sentence th
 What these cannot see: whether a figure is its source's; whether a line is wise; whether a member was simulated
 before its line was written; a member that should be in a set and is not; whether the first part of an id names
 its member's kit; whether the rows a member gives as read are that member's rows; whether a line's unit is its
-figure's. While no line is marked as set after a result, R3 reads nothing.
+figure's; whether a line's words say what its numbers mean, beyond holding them and one word of its kind.
+While no line is marked as set after a result, R3 reads nothing.
 
 What it cannot see: it holds names, exact quotations and the approved lines, not whether any sentence is
 true. A key named in the wrong place, a figure copied wrongly, a figure changed in spec/targets.json while its
@@ -759,6 +761,7 @@ class PlanAmendments(unittest.TestCase):
 REFERENCE_FIELDS = ("id", "kit", "tier", "quantity", "made", "figure_words", "conditions_words", "line", "line_words",
                     "source", "read", "built_by", "known_before", "after_a_result")
 LINE_FIELDS = {"inside": ("min", "max", "unit"), "between_corners": ("measured", "unit")}
+LINE_WORD = {"inside": "inside", "between_corners": "between"}
 MEMBER_ID = r"(?:sky|gf|sg)-([ks])-[a-z]+"
 SET_AMENDMENTS = (18, 19)
 
@@ -778,6 +781,7 @@ class ReferenceSet(unittest.TestCase):
         ids = [m.get("id") for m in self.members]
         self.assertEqual(len(ids), len(set(ids)), "an id stands twice: %s" % sorted(ids))
         self.assertEqual(sorted(self.ref["line_kinds"]), sorted(LINE_FIELDS))
+        self.assertEqual(sorted(LINE_WORD), sorted(LINE_FIELDS))
         bad = []
         for m in self.members:
             who = m.get("id")
@@ -809,6 +813,9 @@ class ReferenceSet(unittest.TestCase):
             if fields is None or sorted(line) != sorted(("kind",) + fields):
                 bad.append("%s: its line is not of a kind the file names: %r" % (who, line))
                 continue
+            words = str(m["line_words"])
+            if words.startswith("no line") or not re.search(r"\b%s\b" % LINE_WORD[line["kind"]], words):
+                bad.append("%s: the words of its line begin 'no line' or lack the word of its kind" % who)
             numbers = [line[key] for key in fields[:-1]]
             if not all(isinstance(n, (int, float)) and not isinstance(n, bool) and n > 0 for n in numbers):
                 bad.append("%s: a number of its line is not a number above 0: %r" % (who, line))
