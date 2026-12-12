@@ -606,7 +606,9 @@ What a joined pass rests on that a serial pass does not, and what it does not sh
 - The copies hold the listed files only: what the listing leaves out (a top `.git`, `.ledger/`, `build/`,
   `__pycache__`, and `*.pyc`, `*.raw` and `*.log` files) is in no part, where `env/run` alone sends every file but
   `.git`, `.ledger`, `__pycache__`, `build/` and `*.pyc` (so a `*.raw` or `*.log` file is in a serial run's container
-  and in no part's). A file's mode and an empty directory are not copied.
+  and in no part's). A file's mode and an empty directory are not copied. Through `env/run` each copy is at the
+  image's mount point, where a serial run's tree is: gate X prints the tree's absolute path in its lines, and its kept
+  runs hold `/foss/designs/...`, so a part run from a copy anywhere else fails that control (measured on 2026-12-12).
 - `gates/parts.json` is the lead's and under no hash; the start and the join check only that its parts cover the
   units. No part has a time limit: a part that never ends holds the start. What comes back under each part's
   `build/` (its times file among it) is kept, and nothing reads it.
