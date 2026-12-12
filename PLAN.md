@@ -446,6 +446,9 @@ are left as they were approved. (Section 12: A1.)]*
 
 **D15.** The open simulators cannot yet give a loop's jitter directly. [F 5] OpenPHY needs its own jitter
 estimate, and it is not trusted until it reproduces a published silicon figure within a factor of two.
+*[The lead's note, 2026-12-12: the owner has since asked that circuits known to exist be run through the
+generator on each kit. Amendment A17 founds a reference set for each kit, where such a figure would stand; no
+member is named yet. (Section 12: A17.)]*
 
 *Wrong if* (D8, D9): parcel M cannot find a rotator step, update rate and latency that follow the USB log's
 spread inside the tracking error the budget allots; then USB and SATA need a different structure from PCI
@@ -772,7 +775,8 @@ and its failing output kept; the report ends with what the parcel did not do. A 
 
 1. P0a, verified. It needs O3's answer, since a clean checkout needs a repository.
 2. M starts when P0a exists. It needs only Python.
-3. When the owner has answered O4: P0b, verified; then A, D and X.
+3. When the owner has answered O4: P0b, verified; then A, D and X. *[The lead's note, 2026-12-12: by the owner's
+   word of that day the speed-up of the one command comes before A, D and X. (Section 12: A16.)]*
 4. F1 to F4 start when A's SG13G2 profile has passed its seam test. Their pass lines come from the budget and
    not from M. M's result is compared with F4's rotator afterwards, and any change to the targets then is a
    seam commit. When F1 and F4 have both reported, the lead runs each gate again with the other's real cell in
@@ -1975,6 +1979,141 @@ goes with copies, and the notice is not in `ledger/`: who copies that directory 
 
 *Open, the owner's.* The judgment of fit, the wording of the notice's part 5, and whether lines of the
 project's own files quoted in the ledger should be excepted.
+
+**A16. The order of work: the one command's speed-up comes before parcels A, D and X.** *Adds nothing to a row.
+Changes the order that section 6 gives.* This amendment was written on 2026-12-12 by the lead, and no verifier
+had read it when it was written. The owner has not read it.
+
+*The owner's words.* Two messages of 2026-12-12, each quoted whole, as he wrote it; both are recorded in the
+lead's ledger at the entry of 03:40:43. The first came while the whole run of the seam that brought in the
+ledger's copy was out:
+
+> What exactly causes the long wait for the command? Might be possible to speed it up a bit either with multiple workers or maybe a cache system for tests?
+
+The lead answered with the measurement below and a recommendation, and asked whether the speed-up should be the
+next parcel, before A, D and X, or after them. It offered two answers, "Yes, next parcel" and "After A, D, X".
+His answer:
+
+> Yes, next parcel
+
+*What was measured for the answer.* The lead's, from one run, and approximate: the one command prints no times,
+so the split was read from the times of the files that run left behind. The whole run of the seam before, the
+one that placed the README's figures, took 4 h 44 min 1 s: the lead's tests about 41 minutes; gate A's own tests
+about 27; gate X's and gate D's own tests with gate M's controls about 62; gate A's controls about 67; gate X's
+about 16; gate D's about 71. Everything runs one after another, and nothing is kept from one run to the next.
+The next whole run, with the ledger's copy in the tree, took 5 h 43 min 28 s.
+
+*The lead's reading, the lead's and the owner's to overrule.*
+- The next parcel is the speed-up of the one command. It comes before parcels A, D and X, which item 3 of
+  section 6's order puts next.
+- Its scope is what the lead recommended to him: the times of each part printed, without changing a line that is
+  compared or held; and the whole run made in parts, each part on its own copy of the tree, the parts joined
+  into one verdict. Parts on separate copies are meant to remove the hazard the README states for two gates'
+  steps running at once on one tree, not to accept it.
+- A cache of results is not in that parcel. It is a later parcel of its own, and a cached result never counts in
+  a run that decides a merge or a push: a cache hit is a claim that nothing changed, and a key that misses one
+  input gives a pass that was never run.
+- The parcel goes the way of every change to the one command: a writer, a verifier told to refute it on a copy
+  with planted errors, and a whole run.
+- Until it is verified and merged, the run that decides a seam is made as before,
+  `gates/run --controls --jobs 1`. Whether a run in parts may then be the run that decides is not decided here.
+  The lead decides it after the verifier's report, and after one serial run and one joined run of the same tree
+  have been compared, and tells the owner.
+
+*Where it stood when this was written.* The parcel's writer had committed twice on a branch of its own and had
+not reported. No verifier had read its work and nothing of it was merged. This amendment says nothing of what
+was built.
+
+*What it does not do, and what nobody has checked.* It changes no gate, no pass line and no parcel's content.
+The split of the run's time is one run's, read from file times. The estimate the lead gave the owner, 1.5 to 2
+hours for a whole run in parts against 4.7, is believed and not measured. The plan's test holds that the note at
+section 6's order is in form and points to an amendment that exists (its check 5), and it reads this amendment's
+names in backticks as it reads the whole section's (its check 6). It holds no sentence of this amendment.
+
+**A17. Reference circuits for each kit.** *Adds nothing to a row. Bears on D15 and on parcels A and X of section
+6.* This amendment was written on 2026-12-12 by the lead, and no verifier had read it when it was written. The
+owner has not read it. The lead's message that his second message below answers gave him its outline: the two
+tiers, that a reference circuit is made by the generator itself, lines written before results, members chosen by
+what the lane leans on, what a pass would not show, and a survey first. The rest is the lead's, and he has not
+seen it.
+
+*The owner's words.* Two messages of 2026-12-12, each quoted whole, as he wrote it. The lead's ledger records
+the first at the entry of 07:35:51 and the second at the entry of 07:42:58. The first:
+
+> Regarding the plan currently, would it be wise to establish some basic 'measurement circuits' to run through the generator for each process to try adding another layer of verification? Things which are widely published so their data is easily acquired and validated. That way if our generator creates a viable circuit known to exist already we can have a bit more certainty in its correctness
+
+The lead answered that it would be wise, with the outline of what this amendment writes down, and asked: "Shall
+I write this into the plan as an amendment and start the survey: yes, or not now?" The second:
+
+> Yes, amend the plan and start the survey
+
+*What the plan and the findings already held.*
+- Parcel X's row in section 6 has one ring, on gf180mcu, predicted from its public extracted netlist and set
+  against a measured fit.
+- D15 trusts no jitter estimate of the project's own until it gives a published silicon figure within a factor
+  of two.
+- Section 2's first item: no open serial link of 1 Gb/s or more with published silicon was found on the three
+  open kits. So a circuit known to exist already is, on these kits, a cell or a device and not a lane.
+- Item 38 of `research/FINDINGS.md` is all that the earlier surveys found of silicon set against simulation on
+  the open kits: three rings, one a kit. On sky130 the measured frequency is 0.53 of the simulated one, and the
+  source does not say whether a schematic or an extracted layout was simulated. On SG13G2 it is 0.69 of the
+  extracted layout's and 0.58 of the schematic's, and the report itself calls that result "not yet justified".
+  On gf180mcu the measured fit, about 120 ps a stage, stands against the library table's 116.5 ps: a check
+  against a table, not against a simulation. Each has the standing that item gives it.
+
+*The lead's reading, the lead's and the owner's to overrule.*
+- His "measurement circuits" are read as a reference set for each kit: a short, named list of simple circuits
+  and devices, each with a published figure, the conditions it was published for, and its source.
+- "Run through the generator" is read strictly. A reference circuit is made by the generator's own steps, the
+  ones a lane's cell goes through: the kit's profile, the sizing, the netlist, the simulation's setup, and the
+  extraction where there is a layout. A published netlist simulated as it stands checks the simulator, the
+  models and the setup, and not the generator. Where a source publishes its netlist both are done, and the two
+  results are told apart.
+- "For each process": the set belongs to bringing a kit in, beside its profile, and is run before any cell made
+  on that kit is trusted. For a closed kit (section 3.6) the figures would be private to whoever holds the kit;
+  the set's form is the same.
+- Two tiers, kept apart and never added into one score. The kit's own numbers are what its maker publishes about
+  it: the tables of device figures in its documents and the delay tables of its timing files. They and the
+  models have one maker, so a miss there is a fault in how the simulation was set up, and a pass says little of
+  silicon. Measured silicon is a published measurement of something fabricated on the kit. Only it can show how
+  far the models are from silicon, and item 38 shows that it can be far.
+- Lines before figures. Each member's published figure, its conditions, its source and its pass line, or the
+  words that it has none and a ratio is reported, are written down and held as the budget's figures are, before
+  that member is simulated. A line set or changed after a result was seen is named as such, as check 3 of the
+  plan's test holds for the budget's lines. Whether they stand in `spec/targets.json` or in a file beside it is
+  not decided here.
+- A member is chosen for a quantity the lane leans on: the delay of a ring's stage and of an inverter, a
+  device's current and threshold, capacitance and a wire's resistance, a resistor (the termination), matching
+  (the sampler's offset), noise and jitter (D15). Where nothing published is found for a quantity on a kit, the
+  set says so in a row of its own, and no weaker figure stands in for it.
+- A figure whose source does not state its conditions (supply, temperature, corner, load, schematic or extracted
+  layout) is a member with a wide band or no member, and its row says which and why.
+- "Widely published" is read as: readable at its source without an agreement, and read there by two readers
+  before it enters the tree. A figure from a document that needs an agreement, or that is marked confidential,
+  is not used.
+
+*What a pass will not show.* That a lane's cell is right: the reference circuits are simple, and most published
+figures are of slow circuits beside a lane at 5 Gb/s. That the models hold away from the measured point.
+Anything of silicon, where only the kit's own numbers were met. And a miss against measured silicon does not say
+whose it is: item 38's sources leave open what was simulated, what supply the chip had, or whether the result is
+understood, so the source, the model, the extraction and the generator are each a candidate. A pass by a wide
+band is weak, and the set gives each band's width beside its result.
+
+*What is done, and what is not.* A survey was started on 2026-12-12: three surveyors, one a kit, briefed to read
+the web and to download no source. All three have reported. The brief was not wholly kept. One surveyor fetched
+pages of a repository that the brief barred by its licence, before it could see the licence, and stopped there;
+the brief had not given the repository's address, which was the lead's fault. Another saved four of a kit's
+model files to read them. Nothing of the barred repository was kept or used. The reports are not verified: no
+second reader has read a figure of theirs at its source, and nothing of them is in the tree. Not written yet:the
+members of any kit's set, their figures, bands and lines; where they are held; which parcel builds what (the
+lead expects the kit's own numbers to extend parcel A and measured silicon to extend parcel X, and has not
+decided it); and where this stands in the order after A16's parcel. A further amendment names them, before any
+reference circuit is simulated. This amendment changes no pass line and no gate. The plan's test holds that the
+note at D15 is in form and points to an amendment that exists (its check 5), and it reads this amendment's names
+in backticks as it reads the whole section's (its check 6). It holds no sentence of this amendment.
+
+*Open, the owner's.* How much of a set a kit needs before a cell made on it is trusted, and whether a kit for
+which no measured silicon is found may be used on its maker's numbers alone.
 
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the
