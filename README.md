@@ -37,6 +37,8 @@ What exists:
 - **The simulator path**, `sim/`: the one SPICE runner, what each kit's models need to be read, the ideal
   eight-phase clock source, and a smoke test (Layout, below).
 - **The one command**, `gates/run`, and its registry, `gates/parcels.json` (below).
+- **A frozen copy of the working ledger**, `ledger/`: the record of how the work was done, every file of it as
+  it stood at 2026-12-11 20:35:08 -0700, changed only where it held what stays out ("How the work is done", below).
 - **The gates that will judge the first parcels**, each written before the work it judges:
   - *M*, `model/gate/`: drives the parcel's time-step model of the receiver's clock-recovery loop with a
     published loop's parameters, and holds it to that paper's calculated peaking and bandwidth and to two
@@ -98,8 +100,12 @@ Read this before anything else here is judged.
 - **Verifiers told to refute, on copies with planted errors.** A verifier is given claims and files, not
   conclusions; the lead alters lines in what it hands over, writes the key first, and discloses it after the
   verifier reports (section 8).
-- **A working record that is not in this repository.** The ledger is append-only, one file per author, stamped
-  from the clock (section 8). It lives in `.ledger/`, which `.gitignore` keeps out of version control.
+- **A working record, and a frozen copy of it here.** The ledger is append-only, one file per author, stamped
+  from the clock (section 8). It lives in `.ledger/`, which `.gitignore` keeps out of version control. By the
+  owner's word of 2026-12-11 a copy of it is in this repository, under `ledger/`: every file as it stood when the
+  copy was frozen, changed only where it held a private name, a string shaped like a key, or something that is
+  not ours to publish. [ledger/README.md](ledger/README.md) says what was changed and counts it; PLAN.md
+  section 12, A14, says how the copy was made and checked, and what nobody has checked of it.
 
 ## Layout
 
@@ -118,9 +124,10 @@ Read this before anything else here is judged.
 | `calib/` | Parcel X's gate (`calib/gate/`), the same. |
 | `rtl/` | Parcel D's gate (`rtl/gate/`), the same. |
 | `third_party/` | Files fetched from others and kept byte for byte, each listed in `third_party/MANIFEST.json` with its source, licence and hash; the manifest's own hash is in the registry. |
+| `ledger/` | A frozen copy of the working ledger: the plan's record, the two surveys and the rounds, every file as it stood at 2026-12-11 20:35:08 -0700, changed only as `ledger/README.md` says. It is a record, not a part of the design: no program of the tree takes anything from it, and the one command reads it only to hold it (each file's bytes against the manifest, each file under an owner, no file changed by a step of a run). Its files are kept byte for byte and listed with their hashes in `ledger/MANIFEST.json`, whose own hash is in the registry: the one command holds this directory as it holds `third_party/`, and where this file says "the fetched files" or "the fetched directories" of what the one command does, `ledger/` is among them. |
 | `gates/` | The registry of parcels and the one command. |
 | `tests/` | The lead's tests of the files above, and of the one command itself (each test breaks one thing in a copy of the tree and looks for the failure by name). |
-| `.gitignore`, `.gitattributes` | What version control leaves out (among it `.ledger/` and `build/`, where runs write), and LF line endings for every text file. |
+| `.gitignore`, `.gitattributes` | What version control leaves out (among it `.ledger/` and `build/`, where runs write), and LF line endings for every text file but those under `third_party/` and `ledger/`, which are left byte for byte. |
 
 ## How to run it
 
@@ -162,8 +169,8 @@ python -I gates/run
 
 It fails by name if the tree and the registry disagree, if any file of a gate (code or data) has changed
 without the registry changing, if a parcel's pass lines or the manifest of fetched files have changed without
-the registry changing, if a file under `third_party/` (whatever its name) is not the listed file, if a file sits
-under no owner, if a text file has a carriage return in it, if an owning file is not what its script writes or
+the registry changing, if a file under `third_party/` or `ledger/` (whatever its name) is not the listed file, if a file sits
+under no owner, if a text file outside the fetched directories has a carriage return in it, if an owning file is not what its script writes or
 uses a standing word outside `spec/standings.json`, or if a registered parcel's gate does not pass.
 `python -I gates/run --controls` also runs each gate against its stubs: those that must fail and one that must
 pass. A control counts only if the gate reached its verdict, and its output must be its kept run, a file under
@@ -685,11 +692,16 @@ it (an owner can change the mode). As root everything can be written, so as root
 
 ## What is not in this repository, and why
 
-- **The working ledger** (`.ledger/`): the record of how the work was done, kept out of version control by the
-  method (PLAN.md section 8, O3).
-- **The reports behind `research/FINDINGS.md`** (the surveyors' and verifiers' reports), **the reviews of the
-  plan**, and the other reports the plan cites by name (for example in section 12). The owner keeps them; the
-  plan and the findings cite them by name, and those citations are not links to files here.
+- **The working ledger itself** (`.ledger/`): the record of how the work was done is kept out of version control
+  by the method (PLAN.md section 8, O3). What is here is a frozen copy of it, `ledger/` (PLAN.md section 12,
+  A14): what the ledger has gained since 2026-12-11 20:35:08 -0700 is not in it, and neither is what the copy's own
+  [README](ledger/README.md) says was taken out.
+- **The reports behind `research/FINDINGS.md`** (the surveyors' and verifiers' reports) and **the reviews of the
+  plan**. The owner keeps them; the plan and the findings cite them by name, and those citations are not links
+  to files here. The other reports the plan cites by name (for example in section 12) are files of the ledger:
+  one written before the copy was frozen is under `ledger/round-1/` by its name, with its lines numbered as the
+  copy has them, which is not as the plan cites them wherever the copy has a cut above the line; a cited line
+  that lies inside a cut is not in the copy.
 - **The specifications** whose figures the targets file cites (the PCI Express Base Specification and the USB
   3.2 Specification). They are their owners'. Only figures from them are here, each with its unit and where it
   stands, and a few short labels of their own.
@@ -698,7 +710,8 @@ it (an owner can change the mode). As root everything can be written, so as root
 
 This repository carries the project's working history, commit for commit, with its original authors, dates and
 messages. The private research reports and a few machine-local strings (the name of the owner's computer and
-paths into his user folder) have been taken out of every commit. Each commit's last message line,
+paths into his user folder) have been taken out of every commit; under `ledger/` alone, folder paths stand as
+they were written, by the owner's word (PLAN.md section 12, A14). Each commit's last message line,
 `Original-commit: <hash>`, gives the hash it had in the private history, so a hash cited in the text is found
 with `git log --grep=<hash>`. A commit of this history may not pass its own tests where a test read one of the
 changed files.

@@ -601,6 +601,8 @@ repository made from this folder with `.ledger/` ignored, and agents' working tr
 holds tables taken from PIPE ("for internal use only") and should stay out of anything public until reviewed.
 *[The lead's note, 2026-12-10: what that review was, what followed it, and what of research/ is in the public
 repository are in section 12; the owner has since asked for a public repository. (Section 12: A10.)]*
+*[The lead's note, 2026-12-11: the ledger itself stays out of version control, as this says. By the owner's word of
+2026-12-11 a frozen copy of it is in the public repository, under `ledger/`. (Section 12: A14.)]*
 *Answered 2026-12-09:* "Create it private for now". [O] The lead's reading: a repository in this folder with
 no remote. Hosting it anywhere, even privately, sends its contents to an outside service and is asked
 separately.
@@ -1670,6 +1672,231 @@ test holds each alternative text to a least length, and nothing holds what they 
 
 *Open, the owner's.* The figures are under the repository's licence, as the notice covers every file of
 the tree but the material of others; another licence for them is his to choose (A10).
+
+**A14. The ledger's public copy.** *Adds nothing to a row. Bears on O3's sentence that the method wants the
+ledger ignored by version control, and on section 8's item on the ledger: both stand, of the ledger itself.*
+This amendment was written on 2026-12-11 by the lead, and no verifier had read it when it was written. A
+verifier then read it on a planted copy of the tree, with the copy of the ledger as it was then made. On
+2026-12-11 the lead changed the amendment for what that reading found and the copy was made again; a second
+verifier read that change, again on a planted copy. On 2026-12-12 the lead changed the amendment once more for
+what the second reading found, each thing told where it belongs below, and the copy was made a fourth time; no
+verifier had read this last change or the fourth making when it was written.
+
+*The owner's words.* Three messages of 2026-12-11, each quoted whole, as he wrote it, and recorded in the
+lead's ledger at the entry named. The first (entry of 09:22:56) followed a message of the lead's that said, of
+an amendment to this plan, that the ledger stays private and that he should say if he would rather the
+amendment were not there; the lead had asked nothing about publishing the ledger:
+
+> The ledger for this round (since we began) can be archived and put into the public repo as well. Retaining history is a key focus
+
+The second (entry of 10:53:56) followed the lead's list of what the copy then stood in for, paths into his
+user folder among it; the lead had asked no question:
+
+> Folder paths and general non sensitive information can remain in the ledger as it's a more complete record of events
+
+The third (entry of 11:10:31) answered the lead's one question, whether the names of his own other projects
+and machines should also stay in as written or stay masked:
+
+> Leave masked as you have them now
+
+His leave to go on with the copy is the first half of the message that A13 quotes.
+
+*The lead's reading, the lead's and the owner's to overrule.*
+- What goes in: the whole of the ledger since the work began (the plan's record, the two surveys, round 1 and
+  the one file of round 2), every file, as plain files under `ledger/`. It is a copy frozen at 2026-12-11
+  20:35:08 -0700: a file written later, or what a file gained later, is not in it and goes into a later copy.
+  The ledger itself stays where it is, outside version control, and goes on being written; the copying does
+  not change it.
+- What is changed in the copy, and nothing else:
+  - the name of the owner's computer, and thirty other strings that are his and not this project's (the names
+    of his own other projects and machines, the name and the id of a session of his desk, and the labels of
+    two sessions of another project of his): each is written as a stand-in. Nineteen were listed when he wrote
+    his third message. The other eleven are those names in another spelling, or a second label of the same
+    kind, and the lead takes his answer to cover them. One a search of the first making found standing at four
+    places. Four stood in the second making, in four files, where three readers' reports and the lead's brief
+    to the readers quote one by one what the list held only inside a longer phrase: the names of two machines
+    and a word of a machine's name, which the first verifier of this amendment found, and a session's label,
+    which the lead then found beside them (the word and the label are listed with the marks they are quoted
+    in, so that the ordinary word and the ordinary label stand elsewhere). The four stood at 16 places. Six
+    stood in the third making, at eight places of the lead's own ledger: that label and a second label of the
+    same project where a booking is signed with the project's name, a slash and the label (three places, which
+    the second verifier found), and the second label alone where the project's own words are passed on (five
+    places, which the lead found when it then read every place of both labels). Each is listed with the words
+    beside it, so that the same letters stand elsewhere as what they are there, the labels of items in reports
+    and the name of a guard. None of those three makings was published;
+  - anything shaped like a key or a token, invented or not: its prefix and a mark;
+  - what is not ours to publish, cut line by line, with one line left in its place that says why and how
+    many lines went: an extract of either specification the owner supplied (a figure with its unit and where
+    it stands may stay; a quotation longer than a short phrase and a table copied whole are cut; a report
+    that is such an extract from end to end has its body cut), every figure from a document marked
+    confidential, a mark naming who downloaded a document, a long passage of another publisher's text;
+  - a private matter;
+  - two changes that hide nothing private and are made so that the checks before a push can run over the
+    copy: the two words of a download's mark, joined by a hyphen where the ledger quotes them as an example,
+    and the SHA-256 of a file that is not published, with which a reader could test a guess at what was
+    taken out.
+- What stays in: folder paths as they were written, the owner's own user folder among them, by his second
+  message; twelve names the lead took as general (seven that name five public programs, two that name public
+  images, the ids of two containers and the model of a graphics card, all met on his machines); the name of
+  the maker of the document marked confidential, on 80 lines, and the names its files were saved under (what
+  is cut is every figure taken from it); his name and his commit address (A10); the names of his two method
+  repositories, of the tools the work was booked and overseen with, and of the second machine; the times of
+  runs; his own messages.
+- Folder paths stay in the copy and nowhere else. The rest of the history keeps A11's rule against them: the
+  history tools let them stand only in a regular file under `ledger/`. That change to the tools was made for
+  this copy. A verifier read the changed tools on a planted copy and found the four errors planted in it. Of
+  the true tools it found that under `ledger/` a path of the form of a network share is let through whole, the
+  name of its host with it. The lead counted such paths in the copy that is here: 33 places, and no host among
+  them is a name of the owner's (the two names Windows gives the share of a Linux distribution, a question
+  mark, the words of examples, pieces of patterns in quoted code, and one invented host in a table of the tool
+  writer's report). So the tools are used for this push as they are, and for no later copy until that gap is
+  closed or stated in their own README.
+- The lists of names and of cuts, the rules they were made by, the frozen bytes and the record of what each
+  file was before are kept outside the repository and are never published: a list of what was taken out
+  would give it back.
+- The copy is a record and no part of the design: no program of the tree takes anything from it. The one
+  command reads it only to hold it, as it holds the files fetched from others (every file's bytes against the
+  manifest) and as it holds every file of the tree (each under an owner, and none changed, added or removed by
+  a step of a run): `gates/parcels.json` lists `ledger/` among the lead's directories and among the
+  directories held by a manifest, with the hash of `ledger/MANIFEST.json`. Its check of line endings leaves
+  the copy alone, as it leaves the fetched files alone: three files of the copy hold carriage returns, as
+  their sources did.
+
+*How the copy was made and checked.*
+- A tool makes the copy and a second tool, which shares no code with the first, checks it. Neither is a file
+  of this repository. A verifier read both on a planted copy, with an earlier freeze of the ledger. It found
+  two of four planted errors. Of the true tools it found, among lesser things, that a pasted key's body would
+  stay where only the line that begins it is replaced, that the hash of the computer's name is neither hidden
+  nor looked for, and that a listed name in another spelling stays. The lead did not change the tools' code
+  for this copy and asked no second reading of them. Instead the verifier's own search of a copy, a script
+  that uses no code of either tool, was run by the lead on each making. The first making was not published:
+  the search found one listed name in a second spelling at four places. The second was placed in the tree and
+  read there by the first verifier of this amendment; it was not published either, for the four strings told
+  above, which the search could not see, since it looks for what the list holds. For the third making the list
+  had them, and the lead changed three passages of the README that the tool writes into a copy, five
+  sentences, which that verifier had found saying more than is so (which names are stood in, which hashes are
+  hidden, and that no size of a source is here). Before the third making was placed the lead also searched it
+  for every part of every listed name standing alone. Of the places found it read some and sampled the rest
+  (one part stands alone at more than forty thousand places): what it read were ordinary words (a company's
+  name, the word for a served machine, a unit, the project's own name, the name of an experiment at CERN that
+  the lead had let stand). Of the two strings listed with their marks, the word stands alone at 18 places and
+  the label at 124 in any letter case, counted where no letter or digit stands beside it (the label at 65 in
+  its exact case); the lead had not read every one, and wrote here that all were other uses. That was not so
+  of the label. The second verifier read every place of the label in its exact case: two were the session's
+  label after its project's name, a second label of that project stands on the line above one of them, and the
+  third making was not published. The lead then read every place where the word and either label stand alone
+  (the word's 18 are ordinary uses and, three times, a part of an invented name, of one planted for the
+  readers and of one in a verifier's test), and listed by script the places where a label of that form stands
+  beside a word of booking, timing or releasing (36 finds on the third making), each read: the five told
+  above, and no other label that is a session's. For the fourth making the list holds the six, and one word of
+  the README's text was changed (sessions, where it said session); a making run a few minutes earlier with the
+  first two of the six, before the lead had read the second label's places, was not placed. Nothing else of
+  the tool was changed after the reading of the tools told above. No verifier has read the tools since; that
+  the tool as it is differs from the tool that was read only in those three passages, that word among them,
+  rests on the lead's own comparison of the files by script. The fourth making is the copy that is here. On it
+  the first label stands alone in its exact case at 63 places and the second at 259, each read by the lead,
+  none a session's name, and in another letter case at 59 and 11, each read, names of runs, files, tests,
+  breaks and functions; every part of a listed name that stands alone at fifty places or fewer was read at
+  every place (twelve parts, 170 places): ordinary words; eleven other parts, which stand alone at 177 to
+  45,154 places and were common words wherever the lead sampled them, were not read through; a script that
+  lists every token that stands across a slash from a stand-in gives 50 distinct tokens after a stand-in and
+  54 before one, each read, none a session's label. On it the verifier's search found the computer's name and
+  each of the thirty strings, as it is listed, at 0 places, and in the other spellings that the search makes
+  of them the computer's name and twenty-eight of the strings at 0 places (the other two are the word and the
+  first label that are listed with their marks: their letters without the marks stand elsewhere, as said); 307
+  forms of hashes (of each changed source, of the private lists, of the computer's name, of each string and of
+  each cut; written as hex, as hex with other characters between, or in base64) at 0 places; no line shaped
+  like a key's body after any of the four lines that begin a pasted key; no cut line of 30 characters or more
+  standing elsewhere in the copy (33 shorter ones do, the longest of 28 characters); and, of the 115,636
+  source lines that hold nothing to change and are in no cut, none that differs. The checking tool passed its
+  five checks on the copy; the tool's dry run, a second making from the same inputs, gave the same bytes; the
+  tools' 134 tests passed and each of the 127 breaks of their harness was caught, in the same run. The copy
+  holds, as the ledger recorded them, the SHA-256 of three private lists of earlier makings, at four places:
+  the tool hides the hash of a list it is run with, not of an earlier one. The lead lets them stand, since a
+  hash tests a guess only at a whole list, and each of these lists holds the hash of every changed source or a
+  run of random digits. The tools make no copy of a later freeze until the three gaps are mended or the same
+  searches are run on that copy.
+- Which lines are cut is a judgement, made by readers and ruled on by the lead, not by a rule. There were
+  three passes of readers, each measured by passages planted beforehand with the key hashed first. The first
+  read every file and found 60 of 60 planted lines; by a second measure, its rows covered 76 of the 89 lines
+  of the ledger that a script found holding a listed name or the name of the confidential document's maker.
+  The second read every file again and found 72 of 72 planted clauses. The third read what the ledger had
+  gained by the freeze and found 14 of 14; it brought no new cut and no new name. Neither of the first two
+  passes alone found every line that is cut; together they did. What no reader marked is in the copy as it was
+  written.
+- The copy's figures, as `ledger/MANIFEST.json` gives them: 733 files of the ledger, 10,118,341 bytes and
+  116,776 lines (735 files with the manifest and the copy's own README); 213 replacements (the computer's name
+  at 0 places, the thirty strings at 176, key shapes at 15, the download mark's words at 18, a hash at 4); 32
+  cuts of 1,556 lines in 16 files (17 of figures from a document marked confidential, 12 of a specification, 2
+  of a private matter, 1 of a download's mark, none of another publisher's text). 42 files differ from their
+  source and 691 are byte for byte the same.
+- The amendment and the copy come into the main branch in one commit, so that no commit of its history holds a
+  making other than the one that is here. The seam's own branch had two commits before that one: the commit
+  that added this amendment with the second making, and the commit that changed it with the third. Both hold
+  what stays out; they are kept in the private repository on a branch that is merged nowhere, and are no part
+  of the history that A11 makes public. Before each of the two, and before the one commit, the lead ran four
+  things on the commit's tree, in the image: the figures' check (every file ok), the test of the figures and
+  the test of this plan (5 and 14 tests, all passing), and the one command without its tests and without its
+  controls. Each time that part run ended with no FAIL line, its line for the directories held by a manifest
+  counted 752 files in `third_party/` and `ledger/`, and it gave no pass, as a part run gives none. The one
+  command had not been run whole on any of the three trees when this was written: the push that publishes the
+  commit is made only after it has been, with its controls, on the tree that is pushed, and has given its
+  pass.
+
+*What this does not show, and what nobody has checked.*
+- A passage of a specification retold in other words that no reader marked; a private name of a shape that no
+  rule and no list has; whether a cut took more than it had to. No one has read the copy from end to end since
+  it was made: the readers read the ledger, and the searches look for what is listed. The first verifier of
+  this amendment searched every file of the second making by shape and read twenty of its 733 files whole; the
+  second read every place where one listed string, the first label, stands bare in its exact case in the
+  third. A listed name in a spelling that neither the list nor the search has would stand: eleven stood so and
+  were found, the last six in a making that the lead had searched and taken to be clean, and nothing shows
+  that they were the last. The tools that make the public history do not know the list of names. That no
+  commit of that history holds a listed name rests on the one commit told above and on a search by the lead of
+  every object the history reaches, for every string of the list as it is listed: of the public history as it
+  stood before this commit the search found none, and it is made again on the history that is pushed, before
+  the push. When the last change to this amendment was written no verifier had read it, the fourth making, the
+  word changed in the README's text or the line of the one command that was changed again; what a reading of
+  them finds is in the lead's ledger. No test of the lead's names `ledger/`: the check that holds it is the
+  one that holds `third_party/`, and the tests of that check break files of `third_party/` only (the two
+  verifiers' own breaks of the copy on scratch trees, 28 and 11 by their counts, are their reports' and no
+  test). The one command holds the copy while the registry lists it. A commit that changes a file of the copy
+  together with the manifest and the registry's hash is not stopped by it. A commit that takes `ledger/` off
+  the registry's list of directories held by a manifest is stopped only by the check of line endings, and only
+  because of the files that hold carriage returns; a file of the copy changed in the same commit is then not
+  seen. Either shows as a change to the registry, which is the lead's file. The one command does not hold a
+  file's mode (a file of the copy made executable passes). It holds each file by its hash in the manifest and
+  compares nothing else of the manifest: not the size and the counts the manifest gives for a file with the
+  file, and not its totals with its entries (the second verifier changed a file's size and count and the
+  totals on a scratch tree, with the registry's hash made to fit, and the part run gave no FAIL line). The
+  copy's own README says that nothing in its manifest is computed from a source's bytes; a cut's first and
+  last line are the source's line numbers, so the count of lines a file had before its cuts follows from the
+  manifest. Where the ledger itself recorded the size of a source, the number stands as written: at 62 places
+  it is of a file the copy changes, by a search that counts a line which names the file and holds the number
+  (61 a count of lines, one a size in bytes). The forms of the tool's stand-ins also stand where the ledger
+  quotes them, and in the copy's own README, with nothing replaced there (the stand-in for the computer's name
+  stands at 69 places, though the name itself was replaced at 0; the mark of a key at 29 places for 15
+  replacements): only the manifest's counts for a file tell the two apart. A report in the copy says what its
+  writer found when it was written: a fault it names may have been mended since. Times in the copy are the
+  desktop's local time unless a line says otherwise, and some runs' own clocks print UTC under another zone's
+  name.
+- The copy did not hold the first publication and was not in it.
+- Sentences of this section written before this amendment that say the lead's ledger, or a report this
+  section names, is not in this repository (in A10, A12 and A13) say what stood when each was written, and
+  are left as written. From the commit that adds this amendment, a report they name is under
+  `ledger/round-1/` by its name if it was written before the freeze. The reports behind
+  `research/FINDINGS.md` and the reviewers' reports in `research/plan-review/` are not in the copy; the
+  owner keeps them (A10). What the copy holds of the surveys and of the plan's review is each agent's own
+  ledger file.
+- A line number this plan gives for a report is the report's as it was written. Where the copy has a cut above
+  that line, the same words stand at an earlier line of the copy. Where the line itself lies inside a cut, its
+  words are not in the copy at all: so with many of the lines this section cites from the reports on the two
+  specifications, some of which are cut from near their head to their end. `ledger/MANIFEST.json` gives each
+  cut's first and last line.
+
+*Open, the owner's.* What is stood in for and what stays in are his to widen or narrow. The copy is under the
+repository's licence, as the notice covers every file of the tree but the material of others; another licence
+for it is his to choose (A10). He had not seen the copy when this was written.
 
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the

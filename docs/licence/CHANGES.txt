@@ -24,3 +24,24 @@ that file. Each entry gives a date, who made the change, and what it was.
     changed (docs/figures/). After a second reading: the fourth figure's alternative text in
     README.md, and sentences of docs/figures/README.md on what its checks do not hold and on whose
     its captions are.
+
+2026-12-11  Logan W.
+    A frozen public copy of the working ledger (ledger/), kept byte for byte and held by the one
+    command through its manifest (gates/parcels.json, .gitattributes); README.md says where it is
+    and what is not in it, and PLAN.md section 12 gained A14.
+
+2026-12-11  Logan W.
+    After a verifier's reading of that copy: the copy made again with four more names stood in
+    and three passages of its own README (ledger/README.md) made true; PLAN.md A14, three
+    sentences of README.md and the first comment of .gitattributes made exact; the words of
+    the last ok line the one command prints changed (gates/run, one message, no rule).
+
+2026-12-12  Logan W.
+    After a second verifier's reading: the copy made a fourth time with six more strings
+    stood in (the labels of two sessions of another project) and one word of its README
+    changed; PLAN.md A14 and one clause of README.md made exact; the words of the same
+    message of the one command changed again (it says what is checked again, and no longer
+    what the start found); the entry above corrected (three passages; the last ok line,
+    not the last line). The copy and A14 come into the main branch in this one commit:
+    the two commits of the seam's branch that the two entries above tell of held the
+    earlier makings and are not published.

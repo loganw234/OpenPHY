@@ -1705,8 +1705,8 @@ def checked_again(rates):
             if msg not in FAILS:
                 fail("at the end of the run: " + msg)
     if len(FAILS) == before:
-        ok("at the end of the run: %d files, each with its owner, every text file LF, the fetched files and the "
-           "registry's checks as at the start" % len(files))
+        ok("at the end of the run: %d files; the owners, the line endings, the fetched files and the registry "
+           "checked again, and no failure that the run had not already given" % len(files))
 
 
 def keep_out():

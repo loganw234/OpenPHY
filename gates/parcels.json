@@ -8,14 +8,17 @@
     "docs/",
     "tests/",
     "research/",
-    "third_party/"
+    "third_party/",
+    "ledger/"
   ],
   "as_fetched_directories": [
-    "third_party/"
+    "third_party/",
+    "ledger/"
   ],
-  "as_fetched_about": "Directories of files fetched from others and kept byte for byte: the line-ending check leaves them alone, and each file there, whatever its name, must be in the directory's MANIFEST.json with its source, licence and hash. They are the lead's. as_fetched_manifest_sha256 holds the hash of each manifest (python -I gates/run --hash prints it), so that a fetched file cannot be changed together with its entry unseen: what was fetched changes only by a seam commit that changes this file too. A tree that has third_party/ must list it here.",
+  "as_fetched_about": "Directories of files kept byte for byte: files fetched from others (third_party/), and the frozen public copy of the lead's ledger (ledger/), which its tool wrote once and from which no program of the tree takes anything. The line-ending check leaves them alone, and each file there, whatever its name, must be in the directory's MANIFEST.json with its hash (a fetched file also with its source and licence). They are the lead's. as_fetched_manifest_sha256 holds the hash of each manifest (python -I gates/run --hash prints it), so that a file there cannot be changed together with its entry unseen: what is there changes only by a seam commit that changes this file too. A tree that has third_party/ must list it here.",
   "as_fetched_manifest_sha256": {
-    "third_party/": "c20015a2831c5d6c8fd1ebb4c57b1bb58bb2736f9a08b8fa465a6df553ec3a3b"
+    "third_party/": "c20015a2831c5d6c8fd1ebb4c57b1bb58bb2736f9a08b8fa465a6df553ec3a3b",
+    "ledger/": "fd87f68428488a8e57ef461107f7bb4c6ea5f1cbf41cf1ec748e2e2109c37903"
   },
   "registered": [
     {
