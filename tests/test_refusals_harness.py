@@ -603,6 +603,8 @@ class TheList(unittest.TestCase):
         self.assertEqual(self.m.PREFIX["env/inside.py"], "I")
         self.assertEqual(self.m.TEST_FILES["env/inside.py"], ["tests.test_env"])
         self.assertEqual(self.m.NEW_FILES["env/inside.py"], ["tests.test_refusals_env"])
+        # (the seam of the one command in parts) a removal from gates/run is run against the parts' tests too
+        self.assertEqual(self.m.TEST_FILES["gates/run"], ["tests.test_run", "tests.test_parts"])
         self.assertIn("env/inside.py", self.m.EXIT_CODE_FILES)
         by_file = {}
         for x in self.m.all_mutants():

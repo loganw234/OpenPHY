@@ -2673,7 +2673,7 @@ def cmd_list():
 TEST_FILES = {
     "spec/profile.py": ["tests.test_p0a"],
     "spec/extractors.py": ["tests.test_p0a"],
-    "gates/run": ["tests.test_run"],
+    "gates/run": ["tests.test_run", "tests.test_parts"],
     "sim/spice.py": ["tests.test_sim"],
     "env/run": ["tests.test_env"],
     "env/inside.py": ["tests.test_env"],
