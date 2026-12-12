@@ -8,10 +8,19 @@ It reads only files of the tree, by relative path from the tree's root (found fr
 
 A number or name that a data file holds (spec/rates.json, gates/parcels.json, spec/targets.json,
 spec/interface.json, env/kits.json) is read from that file.  The words a data file cannot give stand in
-the WORDS table below, each with the file and the line of the tree it rests on, and the words found there.
-Every such pair of (file, line, words) is looked up in the tree each time the program runs, and a pair that
-the tree does not bear out stops the program.
+the WORDS table below, each with the file of the tree it rests on and the words as they stand there.
+
+What the check holds.  Each pair (file, words) is looked up in the tree whenever the program runs, with every
+run of white space made one space on both sides (so a quotation wrapped over a line end is found); a pair whose
+words are not in the file stops the program, naming the file and the words.  It holds that the words STAND in
+the file.  It does not hold that they still mean what the figure says, and it keeps no line number: a line moves
+when a file is edited.   prints the line where each pair stands now.
+
+    python3 -I -B docs/figures/make.py --sources   prints every text, its file, the line now, and the words
+    --check also compares docs/figures/SOURCES.md (the table of every text and its source, written whole by the
+    program from the SVG it writes) with what the program would write.
 """
+import html
 import json
 import os
 import re
@@ -36,64 +45,79 @@ MARGIN = 30
 CHAR = {"sans": 0.55, "bold": 0.64, "mono": 0.62}  # generous mean widths, used only to check that text fits
 
 # ---------------------------------------------------------------------------------------------------
-# The words the figures use that no data file gives: (file, line, words found at that line or just after).
+# The words the figures use that no data file gives: (file, the words as they stand in that file).
 WORDS = {
-    "aim_title": ("README.md", 3, "OpenPHY is meant to become an open-source serial PHY"),
-    "aim_lane": ("README.md", 6, "a unified SerDes aiming to allow different adapters"),
-    "aim_gen": ("README.md", 3, "a designer gives it a process kit and it gives back a lane"),
-    "aim_first": ("README.md", 4, "It aims first at PCI Express Gen2 (5 Gb/s) on open process kits"),
-    "aim_above": ("README.md", 4, "with adapters for other protocols placed above one shared lane"),
-    "aim_kit_open": ("README.md", 58, "The first kit for silicon is not decided"),
-    "aim_exists": ("docs/interface.md", 3, "This is OpenPHY's own description of what a lane offers the logic above it."),
-    "aim_nothing": ("README.md", 14, "No circuit of the PHY exists yet."),
-    "aim_kits_in": ("README.md", 27, "the three open kits in it"),
-    "aim_one_per": ("docs/interface.md", 19, "one per protocol"),
-    "aim_bits": ("docs/interface.md", 11, "The lane does not know what the bits mean."),
-    "aim_profile": ("PLAN.md", 496, "a profile of numbers"),
-    "aim_profile_tool": ("README.md", 36, "which reads a kit's timing, layer and device files"),
-    "aim_data": ("docs/interface.md", 10, "A lane carries a raw parallel word with its clock"),
-    "aim_services": ("docs/interface.md", 28, "| Service | What the lane does |"),
-    "rate_formula": ("spec/rates.json", 2, "Line rate = N x f_osc / divider"),
-    "rate_plan": ("spec/rates.json", 2, "The ten line rates of the first range"),
-    "rate_not_built": ("README.md", 14, "No circuit of the PHY exists yet."),
-    "rate_alt": ("spec/rates.json", 16, "It is outside the band below and is reported, not adopted."),
-    "par_title": ("README.md", 12, "State, 2026-12-11"),
-    "par_none": ("README.md", 14, "No parcel's work is in the tree"),
-    "par_reg": ("README.md", 32, "each written before the work it judges"),
-    "par_notrun": ("README.md", 15, "gate as not run because its parcel's work does not exist"),
-    "par_reserved": ("README.md", 15, "the four cell parcels (`cells/`) are only reserved"),
-    "par_start": ("README.md", 62, "start when A's SG13G2 profile has passed its seam test"),
-    "par_second": ("README.md", 63, "then a second wave, the layout route and the"),
-    "par_dirs": ("gates/parcels.json", 2, "before that its directories are only reserved"),
-    "me_title": ("README.md", 66, "How the work is done"),
-    "me_say": ("PLAN.md", 819, "No claim rests on an agent's say-so."),
-    "me_gate1": ("README.md", 81, "Each parcel's gate is the lead's"),
-    "me_gate2": ("README.md", 81, "is run against a stub that"),
-    "me_gate3": ("README.md", 82, "must fail and one that must pass before the parcel starts"),
-    "me_writer1": ("PLAN.md", 717, "The parcel builds what must"),
-    "me_writer2": ("PLAN.md", 718, "it may add tests and may not change the gate"),
-    "me_brief": ("PLAN.md", 733, "the briefs list"),
-    "me_ver1": ("README.md", 84, "A verifier is given claims and files, not conclusions"),
-    "me_ver2": ("README.md", 85, "the lead alters lines in what it hands over, writes the key first"),
-    "me_ver3": ("README.md", 86, "discloses it after the"),
-    "me_ver4": ("PLAN.md", 827, "\"Found nothing\" is an"),
-    "me_merge1": ("PLAN.md", 825, "Each merge goes through a staging branch"),
-    "me_merge2": ("PLAN.md", 825, "with the full suite run at the staging commit before main moves"),
-    "me_seam": ("PLAN.md", 659, "Any later change to a file under `spec/` or to a gate"),
-    "me_one": ("README.md", 146, "python -I gates/run"),
-    "me_one1": ("README.md", 149, "It fails by name if the tree and the registry disagree"),
-    "me_one2": ("README.md", 149, "if any file of a gate (code or data) has changed"),
-    "me_one3": ("README.md", 153, "if a registered parcel's gate does not pass"),
-    "me_today": ("README.md", 14, "the one command reports each registered"),
+    "aim_title": ("README.md", "OpenPHY is meant to become an open-source serial PHY"),
+    "aim_lane": ("README.md", "a unified SerDes aiming to allow different adapters"),
+    "aim_gen": ("README.md", "a designer gives it a process kit and it gives back a lane"),
+    "aim_first": ("README.md", "It aims first at PCI Express Gen2 (5 Gb/s) on open process kits"),
+    "aim_above": ("README.md", "with adapters for other protocols placed above one shared lane"),
+    "aim_kit_open": ("README.md", "The first kit for silicon is not decided"),
+    "aim_exists": ("docs/interface.md", "This is OpenPHY's own description of what a lane offers the logic above it."),
+    "aim_nothing": ("README.md", "No circuit of the PHY exists yet."),
+    "aim_kits_in": ("README.md", "the three open kits in it"),
+    "aim_one_per": ("docs/interface.md", "one per protocol"),
+    "aim_bits": ("docs/interface.md", "The lane does not know what the bits mean."),
+    "aim_profile": ("PLAN.md", "a profile of numbers"),
+    "aim_profile_tool": ("README.md", "which reads a kit's timing, layer and device files"),
+    "aim_data": ("docs/interface.md", "A lane carries a raw parallel word with its clock"),
+    "aim_services": ("docs/interface.md", "| Service | What the lane does |"),
+    "rate_formula": ("spec/rates.json", "Line rate = N x f_osc / divider"),
+    "rate_plan": ("spec/rates.json", "The ten line rates of the first range"),
+    "rate_not_built": ("README.md", "No circuit of the PHY exists yet."),
+    "rate_alt": ("spec/rates.json", "It is outside the band below and is reported, not adopted."),
+    "par_title": ("README.md", "State, 2026-12-11"),
+    "par_none": ("README.md", "No parcel's work is in the tree"),
+    "par_reg": ("README.md", "each written before the work it judges"),
+    "par_notrun": ("README.md", "gate as not run because its parcel's work does not exist"),
+    "par_reserved": ("README.md", "the four cell parcels (`cells/`) are only reserved"),
+    "par_start": ("README.md", "start when A's SG13G2 profile has passed its seam test"),
+    "par_second": ("README.md", "then a second wave, the layout route and the"),
+    "par_dirs": ("gates/parcels.json", "before that its directories are only reserved"),
+    "me_title": ("README.md", "How the work is done"),
+    "me_say": ("PLAN.md", "No claim rests on an agent's say-so."),
+    "me_gate1": ("README.md", "Each parcel's gate is the lead's"),
+    "me_gate2": ("README.md", "is run against a stub that"),
+    "me_gate3": ("README.md", "must fail and one that must pass before the parcel starts"),
+    "me_writer1": ("PLAN.md", "The parcel builds what must"),
+    "me_writer2": ("PLAN.md", "it may add tests and may not change the gate"),
+    "me_brief": ("PLAN.md", "the briefs list"),
+    "me_ver1": ("README.md", "A verifier is given claims and files, not conclusions"),
+    "me_ver2": ("README.md", "the lead alters lines in what it hands over, writes the key first"),
+    "me_ver3": ("README.md", "discloses it after the"),
+    "me_ver4": ("PLAN.md", "\"Found nothing\" is an"),
+    "me_merge1": ("PLAN.md", "Each merge goes through a staging branch"),
+    "me_merge2": ("PLAN.md", "with the full suite run at the staging commit before main moves"),
+    "me_seam": ("PLAN.md", "Any later change to a file under `spec/` or to a gate"),
+    "me_one": ("README.md", "python -I gates/run"),
+    "me_one1": ("README.md", "It fails by name if the tree and the registry disagree"),
+    "me_one2": ("README.md", "if any file of a gate (code or data) has changed"),
+    "me_one3": ("README.md", "if a registered parcel's gate does not pass"),
+    "me_today": ("README.md", "the one command reports each registered"),
 }
 
 _files = {}
 
 
-def lines_of(path):
+def normed(path):
+    """The file's text with every run of white space made one space, and the line each character came from."""
     if path not in _files:
         with open(os.path.join(ROOT, path), "r", encoding="utf-8", newline="") as f:
-            _files[path] = f.read().split("\n")
+            raw = f.read()
+        text, lines, line, prev_space = [], [], 1, True
+        for ch in raw:
+            if ch.isspace():
+                if not prev_space:
+                    text.append(" ")
+                    lines.append(line)
+                prev_space = True
+            else:
+                text.append(ch)
+                lines.append(line)
+                prev_space = False
+            if ch == "\n":
+                line += 1
+        _files[path] = ("".join(text), lines)
     return _files[path]
 
 
@@ -101,31 +125,27 @@ def norm(s):
     return re.sub(r"\s+", " ", s).strip()
 
 
-def S(path, line, words):
-    """A source: checked against the tree every time (the words must stand at the line or the two after)."""
-    window = norm(" ".join(lines_of(path)[line - 1:line + 2]))
-    if norm(words) not in window:
-        raise SystemExit("source not borne out by the tree: %s line %d: %r" % (path, line, words))
-    return (path, line, norm(words))
+def S(path, words):
+    """A source: the words (white space made one space on both sides) must stand in the file, or the program stops."""
+    words = norm(words)
+    if words not in normed(path)[0]:
+        raise SystemExit("FAIL  the tree does not bear out a word of a figure: %s does not hold %r" % (path, words))
+    return (path, words)
+
+
+def where(path, words):
+    """The line, now, where the words start in the file (used by --sources only; never stored)."""
+    text, lines = normed(path)
+    return lines[text.index(words)]
 
 
 def W_(key):
     return S(*WORDS[key])
 
 
-def jline(path, needle, nth=1):
-    n = 0
-    for i, l in enumerate(lines_of(path), 1):
-        if needle in l:
-            n += 1
-            if n == nth:
-                return i
-    raise SystemExit("not found in %s: %r" % (path, needle))
-
-
-def J(path, needle, nth=1):
-    """A source found by looking for the needle in a data file: its line, and the needle as the words."""
-    return S(path, jline(path, needle, nth), needle)
+def J(path, needle):
+    """A source in a data file: the needle must stand in the file."""
+    return S(path, needle)
 
 
 def load(path):
@@ -344,8 +364,10 @@ def fig_rates():
     divs = sorted(tg["dividers"], reverse=True)
     freqs = sorted({r["f_osc_ghz"] for r in rates})
     for r in rates:  # the data's own arithmetic, checked every time
-        assert abs(n * r["f_osc_ghz"] / r["divider"] - r["line_rate_gbps"]) < 1e-9, r["id"]
-        assert r["divider"] in divs and band[0] <= r["f_osc_ghz"] <= band[1]
+        if abs(n * r["f_osc_ghz"] / r["divider"] - r["line_rate_gbps"]) > 1e-9:
+            raise SystemExit("FAIL  spec/rates.json: rate %s is not N x f_osc / divider" % r["id"])
+        if not (r["divider"] in divs and band[0] <= r["f_osc_ghz"] <= band[1]):
+            raise SystemExit("FAIL  spec/rates.json: rate %s lies outside the band or the dividers of spec/targets.json" % r["id"])
     alt = d["committed_alternative"]
     f = Fig("rates", "%s line rates from %s oscillator frequencies" % (NUMWORDS[len(rates)].capitalize(), NUMWORDS[len(freqs)]),
             "Grid of the %s line rates of the plan's first range. Each row is one oscillator frequency and each column "
@@ -364,8 +386,7 @@ def fig_rates():
     for i, fr in enumerate(freqs):
         y = ry0 + i * (rh + rg)
         cnt = sum(1 for r in rates if r["f_osc_ghz"] == fr)
-        fl = jline("spec/rates.json", '"f_osc_ghz": %s,' % num(fr))
-        fsrc = S("spec/rates.json", fl, '"f_osc_ghz": %s,' % num(fr))
+        fsrc = J("spec/rates.json", '"f_osc_ghz": %s,' % num(fr))
         f.rect(MARGIN - 6, y - 4, W - 2 * MARGIN + 12, rh + 8, fill=PANEL, stroke=PANEL)
         f.text(MARGIN + 6, y + 26, "%s GHz" % num(fr), fsrc, size=SZ_BIG, weight="bold", maxw=150)
         f.text(MARGIN + 6, y + 48, "serves %d rate%s" % (cnt, "" if cnt == 1 else "s"), fsrc, fill=MUTED, maxw=150)
@@ -554,9 +575,54 @@ def checks(figs):
     return bad
 
 
+def texts_of(svg):
+    return [html.unescape(t) for t in re.findall(r"<text [^>]*>(.*?)</text>", svg)]
+
+
+def rows_of(figs):
+    """For every figure, its texts (read from its SVG) beside the source each was drawn with."""
+    out = []
+    for name, fg, s in figs:
+        texts = texts_of(s)
+        if texts != [t for t, _ in fg.texts]:
+            raise SystemExit("FAIL  the texts of %s are not the texts the program drew" % name)
+        out.append((name, [(t, src[0], src[1]) for t, src in fg.texts]))
+    return out
+
+
+def sources_md(figs):
+    o = ["# Sources of the texts in the figures", "",
+         "Written whole by `python3 -I -B docs/figures/make.py`; `--check` compares it with what the program would write.",
+         "Every text of every figure stands in a row, found by script from the figure's SVG, with the file of the tree",
+         "and the words there. Each pair is looked up in the tree whenever the program runs (white space made one space",
+         "on both sides) and the program stops if the words are not there. The check holds that the words stand in the",
+         "file, not that they still mean what the figure says. No line number is kept here, since a line moves when a",
+         "file is edited: `python3 -I -B docs/figures/make.py --sources` prints the line where each stands now.", ""]
+    for name, rows in rows_of(figs):
+        o += ["## %s" % name, "", "Texts found in the SVG by script: %d. Rows of the table: %d." % (len(rows), len(rows)), "",
+              "| # | Text in the figure | File | The words there |", "|---|---|---|---|"]
+        for i, (t, path, words) in enumerate(rows, 1):
+            o.append('| %d | `%s` | %s | "%s" |' % (i, t.replace("|", "&#124;"), path, words.replace("|", "&#124;")))
+        o.append("")
+    return "\n".join(o)
+
+
+def print_sources(figs):
+    n = 0
+    for name, rows in rows_of(figs):
+        for i, (t, path, words) in enumerate(rows, 1):
+            n += 1
+            print("%s #%d  %s:%d  %s  (text: %s)" % (name, i, path, where(path, words), words, t))
+    print("rows: %d" % n)
+
+
 def main(argv):
     figs = build()
+    if "--sources" in argv:
+        print_sources(figs)
+        return 0
     bad = checks(figs)
+    smd = sources_md(figs) + chr(10)
     if "--check" in argv:
         for name, fg, s in figs:
             path = os.path.join(ROOT, OUT, name)
@@ -567,12 +633,22 @@ def main(argv):
                 same = False
             print("%s  %s/%s" % ("ok  " if same else "DIFF", OUT, name))
             bad += 0 if same else 1
+        try:
+            with open(os.path.join(ROOT, OUT, "SOURCES.md"), "rb") as fh:
+                same = fh.read() == smd.encode("utf-8")
+        except OSError:
+            same = False
+        print("%s  %s/SOURCES.md" % ("ok  " if same else "DIFF", OUT))
+        bad += 0 if same else 1
         return 1 if bad else 0
     os.makedirs(os.path.join(ROOT, OUT), exist_ok=True)
     for name, fg, s in figs:
         with open(os.path.join(ROOT, OUT, name), "wb") as fh:
             fh.write(s.encode("utf-8"))
         print("wrote %s/%s (%d bytes)" % (OUT, name, len(s.encode("utf-8"))))
+    with open(os.path.join(ROOT, OUT, "SOURCES.md"), "wb") as fh:
+        fh.write(smd.encode("utf-8"))
+    print("wrote %s/SOURCES.md" % OUT)
     return 1 if bad else 0
 
 
