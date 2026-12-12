@@ -51,16 +51,27 @@ Limits of the checks, stated plainly:
 - Not tested, because no file of the tree is named for it: that an adapter, the lane or the generator does not exist
   (the aim figure's "(aim)" boxes). Of adapters only the work file of parcel D is tested. A sentence that says "not
   built" is tested through the proxies above, not through the thing itself.
+- The stop of "Sentences that say what is not built" looks at the one work file the registry names for each
+  registered parcel, at each reserved parcel's directories, at each kit's profile file and at a registered parcel's
+  "merged" mark, and at nothing else. Work that comes into the tree under another name or in another directory is
+  not seen, and those sentences then stand untrue with `--check` passing.
+- The lists of "What the SVG may hold" and the rule on attribute values are applied to what the program writes. A
+  committed figure is held to them only through the byte comparison with that: a figure changed by hand fails as
+  a difference, with no cause named. The rule on values names five forms and no others: a value such as `file:x`
+  or `mailto:a` would pass it.
 - A figure's meaning in a browser is not seen: they were rendered with cairosvg only, with room left around every
   text, and no browser's rendering has been looked at.
 - The colour pairs are the program's declared pairs; colour is never the only carrier of a meaning (a state is also a
   word or a dashed against a solid outline), but a dashed outline is explained by the legend of the figure that uses
   it (aim and parcels), not by a word inside each box; the Process profile box has no word inside it that says it is
-  not built, only its dashed outline, its "(aim)" row heading and the legend.
+  not built, and the heading of its row has none either: only its dashed outline and the legend say so.
 - Colours, fonts, sizes, line weights and the corner radius `RX` are defined once at the head of `make.py`; two
   other radii are typed where used (`rx=2` on the small squares of the parcel cards, `rx=19` on the numbered circles).
 
 Each figure has its own opaque white ground, so that it reads the same on GitHub's light and dark pages.
+
+The captions and alternative texts below are the figure writer's. The top `README.md` shows each figure with an
+alternative text of the lead's, and the first with a caption of the lead's; they differ from these in wording.
 
 ## fig-aim.svg: the aim
 

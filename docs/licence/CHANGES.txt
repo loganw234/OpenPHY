@@ -18,3 +18,9 @@ that file. Each entry gives a date, who made the change, and what it was.
     Wording made exact after a verifier's reading of the figures: the three sentences on the
     owner's reading of PLAN.md section 12 (README.md, the note at the plan's head, section 12's
     first paragraph), the first figure's alternative text in README.md, and one sentence of A13.
+
+2026-12-11  Logan W.
+    After that reading the figures' program, two of the four figures and the figures' own text were
+    changed (docs/figures/). After a second reading: the fourth figure's alternative text in
+    README.md, and sentences of docs/figures/README.md on what its checks do not hold and on whose
+    its captions are.

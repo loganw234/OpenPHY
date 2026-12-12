@@ -79,7 +79,7 @@ planner. Section 7 gives the later rounds, as intent only.
 
 Read this before anything else here is judged.
 
-![How the work is done, in five steps: the lead writes the gate first; a writer builds the parcel; a verifier is told to refute it; the work is merged; the one command checks the tree.](docs/figures/fig-method.svg)
+![How the work is done, in five steps: the lead writes the gate first; the parcel builds what must pass the gate; a verifier is told to refute it; the work is merged; the one command checks the tree.](docs/figures/fig-method.svg)
 
 - **The text and code here are written by AI agents** (Anthropic's Claude models), working to the owner's
   direction and decisions, with nothing accepted on an agent's say-so: "No claim rests on an agent's say-so. A
