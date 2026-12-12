@@ -394,8 +394,10 @@ which is 65 ps at 0.13 um. [1, by V6]
     - Not retold here, by row. On gf180mcu: a bandgap, a capacitor, two oscillators with a control voltage and a
       buffer on Tiny Tapeout chips, and the maker's own plots of mismatch against its model (RS2 S10 to S14, K20,
       K21); and a converter from a paper, read once, which the second reader could not reach (RS2 S20). On SG13G2:
-      the two devices' thresholds and currents against the maker's own fitting reports, whose simulated currents are
-      488 and 232 uA per um (RS3's second part S9, S10, K17, K18); and a third party's comparison of the kit's
+      the two devices' thresholds and currents against the maker's own fitting reports for its RF devices, whose
+      simulated currents are 488 and 232 uA per um (RS3's second part S9, S10, K17, K18), where the reports for the
+      low-voltage devices themselves, read since in a sixth survey, give 479 and 203 (PLAN.md, A21); and a third
+      party's comparison of the kit's
       models with one die's measurement files at four temperatures, in a pull request that says an AI tool wrote it,
       read once, which the lead treats as a claim to redo and not as a figure (RS3 S4). One agent listed the pairs
       in the surveys' rows and counted 26 (its report FC1); nobody has checked that list against the rows, so this
