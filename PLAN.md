@@ -2214,12 +2214,13 @@ file, and nothing else of the plan. No gate reads the file yet. They do not hold
   module and state no die.
 - No line: the result and its ratio are reported, and the row says why there is no line.
 - A miss will fail the gate of the parcel that builds the member, once that gate is built (parcel R's for
-  sixteen of these nineteen; gate X's for gf180mcu's wire and plate, if they are built; the nineteenth, that
-  kit's ring, has no line to miss), and the lead decides in the ledger what it shows; what a miss means in each
-  tier is A17's, with the exception A17 names. No line here is set or changed after a result of the project's
-  own. Several are written knowing a published simulated figure, the maker's own or a third party's. The file
-  names those that the lead found in the rows a member rests on and in the rows that stand beside it; the lead
-  looked for no other, and nobody has set that list against the reports.
+  sixteen of these nineteen, of which SG13G2's two members for a device's threshold have no line to miss; gate
+  X's for gf180mcu's wire and plate, if they are built; the nineteenth, that kit's ring, has no line to miss
+  either), and the lead decides in the ledger what it shows; what a miss means in each tier is A17's, with the
+  exception A17 names. No line here is set or changed after a result of the project's own. Several are written
+  knowing a published simulated figure, the maker's own or a third party's. The file names those that the lead
+  found in the rows a member rests on and in the rows that stand beside it; the lead looked for no other, and
+  nobody has set that list against the reports.
 
 *sky130A.* Three of the kit's own numbers (the ids with a k) and two of measured silicon (with an s). The
 measured devices come from the open repository of raw device data for this kit.
@@ -2385,28 +2386,28 @@ member.
 *What was read, and by whom.* A fourth survey, of this one report. One surveyor read its contents page, eight of
 its chapters whole and six text files of its data folder, and set down 56 rows and a list of what the report
 does not state for its measured figures (RS4). One chapter, on another fault of the chip, was only searched for
-words about the rings; the report's PDF and its source file were not read. Nor were its figures: neither reader
-fetched an image. One of them, by its caption as the surveyor gives it, plots the extracted ring of 13 stages
-against its supply with the measured frequency, and the surveyor found its points nowhere in the text. Of the
-logs of the five runs the surveyor read one whole; the second reader read parts of three and searched four. By
-the surveyor's list alone the report points to a fuller report of the rings' measurement in another repository
-(github.com/ckdur/RISCVConsole); nobody has opened it and the owner was not asked about it, so what this
-amendment calls not stated is not stated in the report that was read. The lead found these three things missing
-here only after a verifier's reading, by setting the surveyor's own table of what it left unread against this
-paragraph. The same has not been done for the first three surveyors' reports, on which A18's members rest: each
-lists things it did not read, and nobody has set those lists against A18 or the file. A second reader was then
-given 53 of the rows and the 12 lines of that list, with four changes made by the lead among them and a key
-written and hashed first, and read each at the report (RR4); the three rows it was not given are of other things
-on the chip. It named all four changes. By the lead's count of its table it found 57 of the 65 the same, 3
-different and 5 partly so; its own count says 55 the same, which its table does not bear out. Four rows were not
-the same without a change of the lead's (S3, S26, S27, S50): no sentence of this amendment rests on them, and
-the lead did not go back to the report for them. Where that reader says a thing is not stated, it read five
-chapters by line or by search and four by search only, and says so. Its brief asked it to write its own list of
-what the report does not state before it opened the claims; by its transcript it read the report first, and it
-wrote that list down nowhere before its report. By their transcripts and by the lead's listing of their folders
-neither reader saved a file of the repository; the lead has not read their two short filter scripts line by
-line. Both reports are in the lead's ledger, later than the last entry of the ledger's public copy. Nobody has
-read the design's files, and on the owner's terms nobody may.
+words about the rings; the report's PDF and its source file were not read. Nor were its pictures and plots:
+neither reader fetched an image. One of them, by its caption as the surveyor gives it, plots the extracted ring
+of 13 stages against its supply with the measured frequency, and the surveyor found its points nowhere in the
+text. Of the logs of the five runs the surveyor read one whole; the second reader read the same one whole, parts
+of two others, and searched four. By the surveyor's list alone the report points to a fuller report of the
+rings' measurement in another repository (github.com/ckdur/RISCVConsole); nobody has opened it and the owner was
+not asked about it, so what this amendment calls not stated is not stated in the report that was read. The lead
+found these three things missing here only after a verifier's reading, by setting the surveyor's own table of
+what it left unread against this paragraph. The same has not been done for the first three surveyors' reports,
+on which A18's members rest: each lists things it did not read, and nobody has set those lists against A18 or
+the file. A second reader was then given 53 of the rows and the 12 lines of that list, with four changes made by
+the lead among them and a key written and hashed first, and read each at the report (RR4); the three rows it was
+not given are of other things on the chip. It named all four changes. By the lead's count of its table it found
+57 of the 65 the same, 3 different and 5 partly so; its own count says 55 the same, which its table does not
+bear out. Four rows were not the same without a change of the lead's (S3, S26, S27, S50): no sentence of this
+amendment rests on them, and the lead did not go back to the report for them. Where that reader says a thing is
+not stated, it read five chapters by line or by search and four by search only, and says so. Its brief asked it
+to write its own list of what the report does not state before it opened the claims; by its transcript it read
+the report first, and it wrote that list down nowhere before its report. By their transcripts and by the lead's
+listing of their folders neither reader saved a file of the repository; the lead has not read their two short
+filter scripts line by line. Both reports are in the lead's ledger, later than the last entry of the ledger's
+public copy. Nobody has read the design's files, and on the owner's terms nobody may.
 
 *The member.* One row more for ihp-sg13g2, in the form of A18's tables and held to the file by the same checks.
 With it that kit's set has five of the kit's own numbers and three of measured silicon, and the three sets have
@@ -2416,14 +2417,14 @@ twenty members, seventeen of them parcel R's to build.
 |---|---|---|---|---|
 | sg-s-ring | a ring of 13 inverting stages of low-voltage devices at L 0.45 um, each stage a p-device of width 4 x 3.4 um and an n-device of 4 x 1.3 um as the report writes the widths (the rows read do not say whether as fingers), made from the report's words and from no file of the design; its frequency at the slow, typical and fast corners, with no wiring, no pad and none of the measured ring's three special stages | 130.8 MHz measured at the ring, which is the pad's 4.088 MHz times the divider's 32, this ring running alone; 4.0 percent lower while the chip's other ring runs; a spread of 1.24 percent over 132 restarts | stated: the ring's supply from a 1.2 V regulator on the board, room temperature with no number, a gate of 1 s for the pad's figure; not stated: the supply as measured at the chip, how many chips, which runs the table's figures were formed from, the load of an ordinary stage; the rows read do not say whether the three special stages are among the thirteen | no line: the report itself calls this result not yet justified, it gives no reading of the supply at the chip, and the ring made here is the report's stage by its words and not the measured ring; reported: the result at the three corners and its ratio to the measured 130.8 MHz, beside the report's own simulated 223.9 MHz (schematic with the pad) and 188.8 MHz (extracted, typical) |
 
-*Why a member, and why no line.* It is the one circuit measured on this kit that any survey found, and the owner
-allowed its report to be read. A line between the corners would fail on the report's own figures: the measured
-130.8 MHz lies below its extracted ring's slow corner, 169.3 MHz. A line drawn wide enough to pass would be
-drawn knowing the result. The report does not claim to understand the result: it names three candidate causes
-and says none is measured, and a reading of the supply with a multimeter at the board's jumpers is among the
-measurements it says are still to make. So the ring is reported and decides nothing, as A18's ring on gf180mcu
-is. What is reported is worth having all the same: with A18's two measured devices of this kit it sets beside
-each other how far a device and how far a circuit of the same kit lie from their models.
+*Why a member, and why no line.* Its report is the one report of a measured circuit on this kit that any survey
+found, and the owner allowed it to be read. A line between the corners would fail on the report's own figures:
+the measured 130.8 MHz lies below its extracted ring's slow corner, 169.3 MHz. A line drawn wide enough to pass
+would be drawn knowing the result. The report does not claim to understand the result: it names three candidate
+causes and says none is measured, and a reading of the supply with a multimeter at the board's jumpers is among
+the measurements it says are still to make. So the ring is reported and decides nothing, as A18's ring on
+gf180mcu is. What is reported is worth having all the same: with A18's two measured devices of this kit it sets
+beside each other how far a device and how far a circuit of the same kit lie from their models.
 
 *What is made is not the measured ring.* Parcel R makes a ring of thirteen stages from the stage the report
 gives in words, and simulates it without wiring. By the rows read, the measured ring has three special stages
@@ -2449,9 +2450,9 @@ which is not made, and the 242.6 MHz that the report's data table gives in the r
 stage stands in A18 as it was written and is no longer true of SG13G2; the file holds this one in its place.
 - A ring's stage with its conditions stated: on sky130 the one measured ring states no trim setting, supply or
   temperature for its measured figure, and the kit's own table of ring delays states no library, supply or
-  temperature, so neither is a member. On SG13G2 the one measured circuit found is the ring of 13 stages that
-  A19 names as a member with no line: its report, read on the owner's word, gives no reading of the supply at
-  the chip and no temperature as a number.
+  temperature, so neither is a member. On SG13G2 the measured rings found are two on one chip, of 13 and of
+  101 stages, in one report read on the owner's word; it gives no reading of the supply at the chip and no
+  temperature as a number, and A19 names the ring of 13 stages as a member with no line.
 
 *What a pass of SG13G2's set will not show.* Anything of this ring: it has no line, and a set passes without it.
 That the ring made here is the measured one. What the supply at the chip, the temperature or the count of chips
