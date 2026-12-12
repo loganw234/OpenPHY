@@ -9,8 +9,9 @@ them (the questions and the readings are the lead's, not his); the lead's notes 
 inside square brackets, each beginning "The lead's note"); and section 12, which the lead added and the owner
 has not read. The rest is as he approved it.
 *[The lead's note, 2026-12-11: after the repository was first published the owner wrote that he had reviewed
-section 12 as it then stood and found nothing to do there. His words, and what they do and do not cover, are
-in that section. What it has gained since then he has not read. (Section 12: A13.)]*
+section 12 and that there was nothing to do there. His words are in that section, with the lead's reading of
+which text they are said of and of what they do and do not cover. What the section has gained since then he
+has not read. (Section 12: A13.)]*
 
 **DRAFT 7, 2026-12-09. Not approved.** Three reviewers, told to refute it, read this plan three times. The
 design reviewer would not approve draft 1, would approve draft 2 with changes, and approved draft 3 with five
@@ -956,9 +957,10 @@ A10.)]*
 
 ## 12. Amendments after approval
 
-The owner approved this plan on 2026-12-09. The lead wrote this section afterwards. The owner had not read
-it when the repository was first published; that evening he wrote that he had reviewed it, and his words
-are in A13, which he has not read, as he has read nothing this section gained after it. It says what has
+The owner approved this plan on 2026-12-09. The lead wrote this section afterwards. When the repository was
+first published this paragraph said that the owner had not read it; that evening he wrote that he had
+reviewed section 12. His words are in A13, with the lead's reading of them. A13 itself he has not read, as
+he has read nothing this section gained after his message. It says what has
 changed since his approval, which decisions are the lead's and his to overrule,
 which were made after figures were seen, what is open, and what nobody has checked.
 
@@ -1663,8 +1665,8 @@ The lead's reading, and what was done:
 placing in the README, the test or this amendment, and the one command had not been run whole on a tree
 that holds them; what followed is in the lead's ledger. No one had seen the figures as a browser draws
 them: the renderings the writer, the lead and the owner looked at were made by another program, whose
-fonts are not a browser's. The alternative texts and captions in the README are the lead's and are held
-to nothing.
+fonts are not a browser's. The alternative texts and captions in the README are the lead's: the lead's
+test holds each alternative text to a least length, and nothing holds what they say.
 
 *Open, the owner's.* The figures are under the repository's licence, as the notice covers every file of
 the tree but the material of others; another licence for them is his to choose (A10).

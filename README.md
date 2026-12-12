@@ -9,7 +9,7 @@ in their PDK information to generate a compatible design".
 
 The plan of record is [PLAN.md](PLAN.md). Read it first; nothing here outranks it.
 
-![The aim: a row of adapters, one per protocol, above the lane's written interface, above one shared lane; a process kit goes into a process profile and a generator, which gives back a lane. Solid outlines exist today; dashed outlines are the aim and are not built.](docs/figures/fig-aim.svg)
+![The aim: a row of six adapters, one for each protocol name in spec/rates.json, above the lane's written interface, above one shared lane; a process kit goes into a process profile and a generator, which gives back a lane. Solid outlines exist today; dashed outlines are the aim and are not built.](docs/figures/fig-aim.svg)
 
 *The aim, drawn. Solid outlines exist today; dashed outlines are not built. This file's four figures are
 drawn by a program from the tree's data; what each rests on and what it does not show is in
@@ -24,9 +24,9 @@ in `gates/parcels.json`.
 What exists:
 
 - **The plan**, `PLAN.md`, approved by the owner on 2026-12-09. Its section 12 records what has changed since
-  his approval. On 2026-12-11 he wrote that he had reviewed that section, as it stood when this repository
-  was first published, and found nothing to do there (his words are in its A13); what it has gained since
-  then he has not read.
+  his approval. On 2026-12-11, after this repository was first published, he wrote that he had reviewed that
+  section and that there was nothing to do there (his words are in its A13). The lead reads them as said
+  of the section as it was then published; what it has gained since then he has not read.
 - **The surveys' findings**, `research/FINDINGS.md`: what two surveys of the field, the protocols, the open
   kits and the routes to silicon established, each item with its standing.
 - **The budget and the targets.** `spec/budget.py` writes `spec/targets.json`, which holds every pass line of
