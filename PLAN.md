@@ -2687,8 +2687,11 @@ measured devices on gf180mcuD.** *Adds nothing to a row of section 6. Adds two m
 gf180mcuD. Gives SG13G2's two members for a device's threshold a line each, which changes one cell of each of
 their rows in A18. Changes what the file says was known before a result for SG13G2's two members for a device's
 current. Changes no other line, no gate and no check of the one command.* This amendment was written on 2026-12-12
-by a writer under the lead's brief. No verifier had read it when it was written, and no whole run of the one
-command had been made on a tree that holds it. The branch it stands on had not been merged. The tree it is built
+by a writer under the lead's brief, but for its sentence below on the lead's key, which the lead rewrote. No
+verifier had read it when it was written, and no whole run of the one command had been made on a tree that holds
+it. A verifier read it afterwards on a copy with errors planted (WA21); seven places of it, this one among them,
+one string of the file and the note of 2026-12-12 in `research/FINDINGS.md` were mended by the lead after its
+reading, and no verifier has read those mends. The branch it stands on had not been merged. The tree it is built
 on, commit 21982b4, was itself under its whole run and not merged when this was written. The owner has not read it
 and has decided nothing in it: the decisions are the lead's, and his to overrule. It was written before any member
 of a reference set had been simulated by anybody in this project.
@@ -2709,8 +2712,10 @@ went to no second reader. A figure used here is the surveyor's, in the surveyor'
 found it the same at the source; where that reader's verdict on a member's row is not that the row is the same,
 the file says why beside the row. The six reports are in the lead's ledger, later than the last entry of the
 ledger's public copy. Nobody has read a source a third time. The lead's key records that the lead looked, in the
-surveyor's fetched copy of the source, at eleven of the twelve places it changed, and no more; of the twelfth, a
-current that the surveyor's script took from a data file, it says that the lead had not redone the figure.
+surveyor's fetched copy of the source, at ten of the twelve places it changed, and no more; of the eleventh, a
+temperature that the changed line says is stated beside a table, it records the lead's search of the text of the
+table's page in each of two reports, which found none; of the twelfth, a current that the surveyor's script took
+from a data file, it says that the lead had not redone the figure.
 
 *SG13G2's two thresholds.* A18 gives sg-k-vtn and sg-k-vtp no line, because the maker's own model report gives a
 simulated threshold at the edge of the page's band or outside it. The rows that reason rests on, K17 and K18 of
@@ -2923,7 +2928,8 @@ of that file now read A18, A19 and A21 together, and its account says so; nothin
 README.md: its passage on the sets names this amendment. `research/FINDINGS.md`: one sentence of item 38 set the
 two SG13G2 devices against the maker's fitting reports with the RF reports' currents and did not say whose devices
 those reports were of; it now names the RF devices and gives the low-voltage reports' currents. That file is
-changed in a commit of its own.
+changed in a commit of its own; after a verifier's reading its note of 2026-12-12 was made to tell of that change,
+in a further commit.
 
 *Not done by this amendment.* Nothing is built or simulated. No gate is written and no check of the one command is
 changed. The file's item under what was not found on a ring's stage, and A18's matching passage, are not
