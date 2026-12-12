@@ -8,9 +8,13 @@ section of it there. Nothing else in this file has changed.
 *Note of 2026-12-12:* items 36, 38 and 40 were corrected from two later surveys, and a dated note was added to
 section 11 and a bullet to section 12. Survey 3 read the web again for reference figures (surveyors RS1 to RS3, one
 for each kit, and second readers RR1 to RR3); survey 4 read the SG13G2 ring's own report (surveyor RS4, second
-reader RR4). Their reports are in the round's ledger, which is not in this repository; the owner keeps it, and with
-it the keys that list the places the lead altered as a control (section 12). A citation such as (RS2 S7; RR2) names
-a row of a surveyor's table and its second reader. Nothing else in this file has changed.
+reader RR4). Later the same day item 38 was changed again from survey 5, which read a fuller report of that ring's
+measurement (surveyor RS5, second readers RR5a and RR5b); section 12 was given a bullet for that survey, and its
+bullet before that one was changed where it tells who has set the lists of what the first surveyors and their
+second readers left unread against the plan. Their reports are in the round's ledger, which is not in this
+repository; the owner keeps it, and with it the keys that list the places the lead altered as a control (section
+12). A citation such as (RS2 S7; RR2) names a row of a surveyor's table and its second reader. Nothing else in this
+file has changed.
 
 Written by the lead on 2026-12-09 from the fifteen surveyors' reports and the seven verifiers' reports in
 `research/survey-1/` and `research/survey-2/`. The ledgers under `.ledger/` are the record. This file is a
@@ -614,12 +618,16 @@ of SATA Revision 3.0 appears to be served from sata-io.org; nobody here opened i
   instrument was not told. The planted error it missed was a clause on what a surveyor had not read; so the lead set
   the fourth surveyor's own table of what it left unread against item 38, which no reader had been asked to do, and
   added what was missing there: the report's plots and the fuller report elsewhere. The same was not done then for
-  the first three surveys' reports; one reader has done it since, against the plan's amendment A18 and the reference
-  file, and what it found is told in A18. No item of this file was changed from it. Nobody has read these last
-  mends, and no whole run of the repository's one command has been made on a tree that holds this text; that command
-  and the tools that carry a tree to the public repository do not read prose.
+  the reports of the first three surveyors and of their second readers; one reader has done it since, against the
+  plan's amendment A18 and the reference file, and what it found is told in A18. No item of this file was changed
+  from it. A verifier then read A18's mend and this bullet's words on it, on a copy with planted errors, and the
+  words here for whose reports they were are mended after its reading. Nobody has read these last mends, and no
+  whole run of the repository's one command has been made on a tree that holds this text; that command and the tools
+  that carry a tree to the public repository do not read prose.
 - **Survey 5 (2026-12-12)** read the fuller report of the SG13G2 rings' measurement in its authors' other
   repository, which the owner allowed to be read for its figures in a second answer, copying no file: one surveyor,
   then two second readers who were given its 133 rows and lines with eight changes of the lead's among them and
-  named all eight. One sentence of item 38 was changed from it and nothing else in this file. What it found, and
-  what its readers did not read, is in PLAN.md, A20. Nobody but the lead has read that sentence or that amendment.
+  named all eight. In item 38 one sentence was changed from it and one added, and nothing else in this file but
+  this bullet and the note at the file's head. What it found, and what its readers did not read, is in PLAN.md,
+  A20. A verifier has since read those sentences and that amendment on a copy with planted errors; the amendment
+  and this bullet were mended after its reading, and nobody has read those mends.
