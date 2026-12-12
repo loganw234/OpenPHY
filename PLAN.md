@@ -2706,9 +2706,9 @@ frequencies that the surveyor's script took from waveforms; RS6b's S1 to S8, its
 plots of models beside hardware, its S24 and S26 to S29, and its table of shuttle projects; and RS6c's S11 to S14,
 K9 and its places c2, c3 and c6. No member rests on those, and where a sentence below tells of one it says that it
 went to no second reader. A figure used here is the surveyor's, in the surveyor's report, and its second reader
-found it the same at the source; where that reader's verdict on a row is not that the row is the same, the file
-says why beside the row. The six reports are in the lead's ledger, later than the last entry of the ledger's
-public copy. Nobody has read a source a third time. The lead's key records that the lead looked, in the
+found it the same at the source; where that reader's verdict on a member's row is not that the row is the same,
+the file says why beside the row. The six reports are in the lead's ledger, later than the last entry of the
+ledger's public copy. Nobody has read a source a third time. The lead's key records that the lead looked, in the
 surveyor's fetched copy of the source, at eleven of the twelve places it changed, and no more; of the twelfth, a
 current that the surveyor's script took from a data file, it says that the lead had not redone the figure.
 
@@ -2773,10 +2773,11 @@ Two members are added, of the tier silicon, built by parcel R. Each makes the ki
 current at the slow, typical and fast corners. The line is between the corners, with the measured figure. The
 specification's slow and fast figures for the n-device, 430 and 590 uA/um, stand in the same row as the measured
 figure (RS6b K22); the row for the p-device gives none (RS6b K23), and the specification's table that gf-k-idp
-rests on gives 210 and 290 in magnitude (RS2 K4). The measured figures lie between them, at 0.996 and 1.016 of the
-typical figures by this amendment's arithmetic. The same column gives measured thresholds, 0.644 V and -0.733 V.
-They are read and not named, by the lead's decision: the set stays short, and the method of the measured threshold
-is the maker's and would be a second thing to get right.
+rests on gives 210 and 290 in magnitude (RS2 K4); the rows do not say whether that table and section 2.5 are one
+document. The measured figures lie between them, at 0.996 and 1.016 of the typical figures by this amendment's
+arithmetic. The same column gives measured thresholds, 0.644 V and -0.733 V. They are read and not named, by the
+lead's decision: the set stays short, and the method of the measured threshold is the maker's and would be a
+second thing to get right.
 
 | member | what is made | the published figure | conditions: stated, not stated, assumed | line |
 |---|---|---|---|---|
@@ -2794,8 +2795,9 @@ specification's resistors and matching condition, and the two ring projects' own
 reports, are named nowhere here, and are no member. So this list is not a list of every row read twice.
 - sky130A, rows of RS6a that RR6a read again: a further measured oscillator on a shuttle chip, in a project of a
   regulator and an oscillator, whose supply, count of stages and instrument are not stated, whose own simulation,
-  8.1 to 10.8 MHz, does not meet its measured 6.25 MHz, whose output pad was not in that simulation, and whose
-  ring is current-starved, so that its frequency rests on a bias source of its own (S18, S19); a public dataset of
+  8.1 to 10.8 MHz, does not meet its measured 6.25 MHz, whose output pad was not in that simulation, which only
+  the surveyor's row says, its second reader having been given the row without that sentence, and whose ring is
+  current-starved, so that its frequency rests on a bias source of its own (S18, S19); a public dataset of
   low-temperature measurements, which holds rings at 4, 20, 50 and 100 K only and room-temperature files for five
   devices only (its place a1, S5 to S9); a paper on a ring's noise that does not by its own text name this kit,
   and whose stated supply and length do not fit it, which is the surveyor's inference (its place a2, in no
@@ -2925,8 +2927,9 @@ changed in a commit of its own.
 
 *Not done by this amendment.* Nothing is built or simulated. No gate is written and no check of the one command is
 changed. The file's item under what was not found on a ring's stage, and A18's matching passage, are not
-rewritten. Rows S1 to S4 of RS6a, S1 to S8 of RS6b and S11 to S14 of RS6c went to no second reader and are used
-nowhere. A member may come of the places still unread only by a later amendment.
+rewritten. The rows that went to no second reader are listed under what this amendment rests on, and no member
+rests on one. A member may come of the places still unread only by a later amendment.
+
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the
 file's order, and each keeps the part that says what is or is not tried. Those an amendment above already
