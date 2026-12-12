@@ -555,8 +555,9 @@ the last line `N FAILED`, exit code 1:
 
 For a tree on which a serial whole run passes, the join prints that run's lines byte for byte, but for what any two
 runs print differently (a line that ends in its time); a test holds it on a copy of made-up gates, tests and
-controls. Where a serial run fails, the joined run fails too; it may name more failures, since a part goes on where
-a serial run stops: a failure to clear before a control stops the units after it in that part only.
+controls. Where a unit fails in its part as it fails in a serial run, the joined run fails too; it may name more
+failures, since a part goes on where a serial run stops: a failure to clear before a control stops the units after
+it in that part only. A failure that comes only from one unit meeting what an earlier unit left may not show (below).
 
 **The start**, `gates/parts`, runs on the machine that holds the tree, outside the image. It reads the parts file
 (`gates/parts.json`, the lead's: `{"parts": [[unit, ...], ...]}`) and refuses it by name unless its parts cover the
