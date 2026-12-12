@@ -1897,6 +1897,76 @@ His leave to go on with the copy is the first half of the message that A13 quote
 *Open, the owner's.* What is stood in for and what stays in are his to widen or narrow. The copy is under the
 repository's licence, as the notice covers every file of the tree but the material of others; another licence
 for it is his to choose (A10). He had not seen the copy when this was written.
+*[The lead's note, 2026-12-12: he has since written that he reviewed the copy, and that its licence can be the
+MIT License if it fits well enough. The lead judged that it fits, and from the commit that adds this note the
+copy is under that licence. (Section 12: A15.)]*
+
+**A15. The licence of the ledger's public copy.** *Adds nothing to a row. Replaces, in A14's last paragraph, the
+sentence that the copy is under the repository's licence.* This amendment was written on 2026-12-12 by the
+lead, and no verifier had read it when it was written.
+
+*The owner's words.* One message of 2026-12-12, quoted whole, as he wrote it, and recorded in the lead's
+ledger at the entry of 06:39:44. It came after the copy was published that morning, and after two messages of
+the lead's which said that the licence of the ledger's copy and of the figures was open and his; the lead had
+put no question:
+
+> I've reviewed the ledger copy and figures, the license for the ledger can be MIT if it fits well enough
+
+*The lead's reading, the lead's and the owner's to overrule.*
+- "the ledger" is the public copy: every file under `ledger/`, this copy and any later copy placed there. The
+  ledger itself is not published and no licence is stated for it.
+- "if it fits well enough" leaves the judgment to the lead, and he asks for no question back. The lead judged
+  that it fits. For it: the copy is text files, briefs, reports and records with code, commands and their
+  output quoted, and the MIT License's own words are of "software and associated documentation files"; its
+  terms are that its notice stays with copies and that there is no warranty, and both suit a record; his
+  message in A10 allowed more than one licence. Against it: it was written for software, a Creative Commons
+  licence is the more usual choice for prose, and it says nothing of attribution beyond keeping its notice.
+  The lead took neither as a reason to come back to him. This is a judgment of use, not legal advice, and
+  nobody with legal training has read it.
+- He names no licence for the figures. They stay under the repository's licence, as they have been since
+  they were placed.
+- "I've reviewed the ledger copy and figures": he has read both. A14's last sentence, that he had not seen the
+  copy, says what stood when it was written. His words are not read as a review of what this section has
+  gained since his message in A13.
+
+*What changed with it.* `docs/licence/MIT.txt` is new: the MIT License's text with his copyright line.
+`docs/licence/NOTICE` gained part 5, which states the licence of the files under `ledger/`, and item 4.8 on
+the licence's text; its part 3 no longer says that the notice covers every file but the material of others.
+The README's section "Licence" and its table say the same, and `docs/licence/CHANGES.txt` has an entry. No
+file under `ledger/` was changed, and none could be: the one command holds each to the copy's manifest. So the
+copy does not name its own licence; the notice and the README do. The licence's condition is that its notice
+goes with copies, and the notice is not in `ledger/`: who copies that directory alone must take
+`docs/licence/MIT.txt` with it (the notice's part 5 says so).
+
+*What it does not do, and what nobody has checked.*
+- The licence covers what is his. The ledger quotes others in short: figures and short passages from
+  specifications, papers and datasheets, lines of other projects' files, the output of programs. Those stay
+  their authors' (the notice's part 5 says so). Nobody has listed them one by one; what A14 tells of the cuts
+  is what was done about the longer ones.
+- Lines of this tree's own files that the ledger quotes (the one command, the tests, sentences of the README
+  and of this plan) are, as they stand in the copy, under the MIT License, while the files themselves stay
+  under the CERN-OHL-W v2. The lead made no exception for them: with one, a reader could not tell which lines
+  of a file of the copy are under which licence. No circuit exists yet, so no design source is quoted. The
+  owner was told; an exception is his to ask for.
+- The copy was first published on 2026-12-12 under the notice as it then stood, the CERN-OHL-W v2 for every
+  file. What that earlier statement still gives anyone who took the copy then is a legal question the lead
+  does not answer.
+- Most of the ledger was written by AI agents. Whether such text carries copyright, and so what a licence of
+  it grants, is a legal question the lead does not answer; the notice claims for the copy what it claims for
+  every other file.
+- The MIT License's text was not written from memory. Its words from "Permission is hereby granted" to the
+  end were compared by a script of the lead's, with every run of white space made one space, with two
+  published copies fetched on 2026-12-12 (the notice's item 4.8 names them) and with
+  `third_party/8b10b/LICENSE`: 162 words, the same in all four. No test holds that, or the copyright line, or
+  any sentence of the notice's part 5 and item 4.8, of the README's paragraph on it or of this amendment.
+  Check 9 of `tests/test_plan_amendments.py` holds the README's first four paragraphs to the notice's parts
+  1 and 2 as before; check 10 looks for "or later" in the notice, the README and A10, and so reads the new
+  text of the first two.
+- The public repository's page names one licence, which its host reads from the file LICENSE at the top of
+  the tree. Nothing on that page names the copy's licence but the README.
+
+*Open, the owner's.* The judgment of fit, the wording of the notice's part 5, and whether lines of the
+project's own files quoted in the ledger should be excepted.
 
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the

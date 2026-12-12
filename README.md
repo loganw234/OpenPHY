@@ -68,7 +68,7 @@ On the sampler's clock:
 > Hold to 6 if able, settling with 5 if unable
 
 The first kit for silicon is not decided (O2's other half is open). The licence is decided (below, and PLAN.md
-section 12, A10).
+section 12, A10; the ledger's copy has a licence of its own, A15).
 
 ![The rates of spec/rates.json: ten line rates, each from one of five oscillator frequencies and a divider of 4, 2 or 1, with the protocols each rate serves. No oscillator is built yet.](docs/figures/fig-rates.svg)
 
@@ -114,7 +114,7 @@ Read this before anything else here is judged.
 | `README.md` | This file. |
 | `PLAN.md` | The plan of record, approved by the owner on 2026-12-09; section 12 holds the amendments since. |
 | `LICENSE` | The text of the CERN-OHL-W v2. |
-| `docs/` | `interface.md`, the lane's interface in words; `figures/`: this file's four figures, the program that draws them from the tree's data (`make.py`), and what each figure rests on and does not show; `licence/`: the notice (`NOTICE`), the record of changes (`CHANGES.txt`) and CERN's guide to the licence. |
+| `docs/` | `interface.md`, the lane's interface in words; `figures/`: this file's four figures, the program that draws them from the tree's data (`make.py`), and what each figure rests on and does not show; `licence/`: the notice (`NOTICE`), the record of changes (`CHANGES.txt`), CERN's guide to the licence, and the MIT License's text (`MIT.txt`), which is the licence of `ledger/` alone. |
 | `research/` | `FINDINGS.md`, the surveys' findings; `plan_numbers.py`, which computes the plan's figures, and its output `plan_numbers.txt`. |
 | `spec/` | The owning files. Each shared fact lives in one of them: the rates, the interface, the shape of a process profile and its one loader, the budget and the targets it writes, and the answer to whether a layout extractor may be used. |
 | `env/` | The tool image, pinned by digest, the three kits with a hash of each kit file this project reads (`env/manifests/`), and `env/run`, which runs a command inside that image with the network off and never pulls. It holds each program there to one OpenMP thread (ngspice otherwise takes about seven cores a run, for the same figures). `python -I env/run --check` says whether the environment is as pinned. With `OPENPHY_ENV_HOST=NAME` in front, the same command runs on another machine that has the image (the tree is copied there over ssh, what the command wrote comes back, nothing is left there). |
@@ -124,7 +124,7 @@ Read this before anything else here is judged.
 | `calib/` | Parcel X's gate (`calib/gate/`), the same. |
 | `rtl/` | Parcel D's gate (`rtl/gate/`), the same. |
 | `third_party/` | Files fetched from others and kept byte for byte, each listed in `third_party/MANIFEST.json` with its source, licence and hash; the manifest's own hash is in the registry. |
-| `ledger/` | A frozen copy of the working ledger: the plan's record, the two surveys and the rounds, every file as it stood at 2026-12-11 20:35:08 -0700, changed only as `ledger/README.md` says. It is a record, not a part of the design: no program of the tree takes anything from it, and the one command reads it only to hold it (each file's bytes against the manifest, each file under an owner, no file changed by a step of a run). Its files are kept byte for byte and listed with their hashes in `ledger/MANIFEST.json`, whose own hash is in the registry: the one command holds this directory as it holds `third_party/`, and where this file says "the fetched files" or "the fetched directories" of what the one command does, `ledger/` is among them. |
+| `ledger/` | A frozen copy of the working ledger: the plan's record, the two surveys and the rounds, every file as it stood at 2026-12-11 20:35:08 -0700, changed only as `ledger/README.md` says. It is a record, not a part of the design: no program of the tree takes anything from it, and the one command reads it only to hold it (each file's bytes against the manifest, each file under an owner, no file changed by a step of a run). Its files are kept byte for byte and listed with their hashes in `ledger/MANIFEST.json`, whose own hash is in the registry: the one command holds this directory as it holds `third_party/`, and where this file says "the fetched files" or "the fetched directories" of what the one command does, `ledger/` is among them. It alone is licensed under the MIT License (Licence, below). |
 | `gates/` | The registry of parcels and the one command. |
 | `tests/` | The lead's tests of the files above, and of the one command itself (each test breaks one thing in a copy of the tree and looks for the failure by name). |
 | `.gitignore`, `.gitattributes` | What version control leaves out (among it `.ledger/` and `build/`, where runs write), and LF line endings for every text file but those under `third_party/` and `ledger/`, which are left byte for byte. |
@@ -729,9 +729,17 @@ applicable conditions.
 
 Source location: https://github.com/loganw234/OpenPHY
 
-That notice covers OpenPHY's own files: every file of this tree except the material of others, which
+That notice covers OpenPHY's own files but for the ledger's copy: every file of this tree except the files under
+`ledger/` (next paragraph) and the material of others, which
 [docs/licence/NOTICE](docs/licence/NOTICE) lists item by item with the licence its own files state, or that
 they state none. The same
 notice stands at the head of that file. The licence's text is [LICENSE](LICENSE). CERN's guide to the licence is
 [docs/licence/cern_ohl_w_v2_howto.pdf](docs/licence/cern_ohl_w_v2_howto.pdf), and changes are recorded in
 [docs/licence/CHANGES.txt](docs/licence/CHANGES.txt).
+
+The ledger's public copy, every file under `ledger/`, is licensed under the MIT License, by the owner's word of
+2026-12-12 (PLAN.md section 12, A15): Copyright (c) 2026 Logan W. The licence's text is
+[docs/licence/MIT.txt](docs/licence/MIT.txt), and a copy of `ledger/` alone needs that file beside it. No file
+under `ledger/` says so, since the copy is kept byte for byte and was frozen before he chose: part 5 of the
+notice says it, and says what that licence does not cover there, which is what the ledger quotes from others. Before that change this tree stated the CERN-OHL-W v2 for the copy as for every other file,
+and the copy was first published so, earlier the same day.

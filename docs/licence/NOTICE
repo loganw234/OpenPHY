@@ -20,8 +20,11 @@ docs/licence/cern_ohl_w_v2_howto.pdf, and changes are noted in docs/licence/CHAN
 
 3. What this notice covers
 
-This notice covers every file of this tree except the material of others named in part 4: the
-files listed there, and the parts of files listed there.
+This notice covers every file of this tree except:
+- the files under ledger/, the ledger's public copy: their copyright line and their licence are
+  in part 5;
+- the material of others named in part 4: the files listed there, and the parts of files listed
+  there.
 
 4. Material of others
 
@@ -153,3 +156,45 @@ https://cern-ohl.web.cern.ch/ leads to, and they are in this tree as fetched, un
   itself and does not name its author; the PDF's document information states none either. The
   guide says that it is to be distributed together with the hardware design sources. The fonts
   embedded in the PDF (DejaVu and Liberation) carry their makers' own notices.
+
+4.8 The MIT License's text
+
+docs/licence/MIT.txt is the text of the MIT License with the copyright line of part 5 written
+into it. The licence's words are not this project's. The lead compared them on 2026-12-12, from
+"Permission is hereby granted" to the end and with every run of white space made one space, with
+two published copies fetched that day and with third_party/8b10b/LICENSE (4.1 a), which is
+another copy of the same licence: 162 words, the same in all four. The published copies:
+- text/MIT.txt of https://github.com/spdx/license-list-data, which holds the text alone, with
+  "<year> <copyright holders>" in its copyright line, and names no author of the text;
+- _licenses/mit.txt of https://github.com/github/choosealicense.com, which has a header of its
+  own above the text and "[year] [fullname]" in its copyright line. docs/licence/MIT.txt is that
+  file's text from "MIT License" to the end, line for line, with the copyright line filled in.
+
+5. The ledger's public copy
+
+The files under ledger/ are a frozen copy of the project's working record; ledger/README.md says
+what the copy is and what was changed in it. By the owner's word of 2026-12-12 they are licensed
+under the MIT License, and the licence of part 2 does not cover them. Their copyright line:
+
+Copyright (c) 2026 Logan W.
+
+The licence's text, with that line, is docs/licence/MIT.txt (4.8). Its condition is that the
+copyright notice and the permission notice "shall be included in all copies or substantial
+portions"; no file under ledger/ holds them, so a copy of ledger/ alone needs that file beside it.
+
+No file under ledger/ carries this statement. The copy is kept byte for byte as its tool wrote
+it, and gates/run fails on a file there that ledger/MANIFEST.json does not list, so the statement
+is here and in README.md. Where a file of the copy speaks of the copy's licence, it says what
+stood when it was written.
+
+Before the change that added this part, this notice covered the copy with every other file of
+the tree, and the copy was first published so, on 2026-12-12 (docs/licence/CHANGES.txt).
+
+What the MIT License does not cover there is the material of others. The ledger quotes figures
+and short passages from specifications, papers, datasheets and other projects' files, and the
+output of programs. They are their authors', as 4.5 and 4.6 say of such material in the rest of
+the tree.
+
+Lines of this tree's other files that the ledger quotes are, as they stand in the copy, under
+the MIT License with the rest of the copy. The files they are quoted from stay under the licence
+of part 2.
