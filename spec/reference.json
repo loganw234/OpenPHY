@@ -1,8 +1,8 @@
 {
- "about": "The reference sets of PLAN.md's amendments A17, A18 and A19: for each kit a short list of simple circuits and devices with a published figure, to be made by the generator's own steps and set against that figure. Every line here was written before any member was simulated. The words under made, figure_words, conditions_words and line_words are the words of A18's tables and A19's; tests/test_plan_amendments.py (its class ReferenceSet) holds the two to each other and holds this file's form. Nothing here says a figure is its source's: each was read at its source by a surveyor and again by a second reader (the two rows under read), and by nobody else. A20 changed the conditions, the source, the rows read and the known figures of one member, sg-s-ring, after a fuller report of its measurement was read; it changed no line.",
+ "about": "The reference sets of PLAN.md's amendments A17, A18, A19 and A21: for each kit a short list of simple circuits and devices with a published figure, to be made by the generator's own steps and set against that figure. Every line here was written before any member was simulated. The words under made, figure_words, conditions_words and line_words are the words of the tables of A18, A19 and A21; tests/test_plan_amendments.py (its class ReferenceSet) holds the two to each other and holds this file's form. Nothing here says a figure is its source's: each was read at its source by a surveyor and again by a second reader (the two rows under read), and by nobody else. A20 changed the conditions, the source, the rows read and the known figures of one member, sg-s-ring, after a fuller report of its measurement was read; it changed no line. A21, after a sixth survey, gave the two members of SG13G2's thresholds a line each, named the reports behind what was known of two of its currents, and added two members of measured silicon on gf180mcuD, its maker's own measured currents of two devices; it changed no other line.",
  "decided": "2026-12-12",
  "tiers": {
-  "kit": "the kit's own numbers: what its maker publishes about it; a miss is taken first as a fault of the project's own, and can be the maker's model missing the maker's own table (two members have no line for that reason)",
+  "kit": "the kit's own numbers: what its maker publishes about it; a miss is taken first as a fault of the project's own, and can be the maker's model missing the maker's own table (two members had no line for that reason until A21, which found that reason rested on another device's report)",
   "silicon": "measured silicon: a published measurement of something fabricated on the kit; a miss does not say whose it is"
  },
  "line_kinds": {
@@ -253,6 +253,52 @@
    "after_a_result": false
   },
   {
+   "id": "gf-s-idn",
+   "kit": "gf180mcuD",
+   "tier": "silicon",
+   "quantity": "a device's current",
+   "made": "one 3.3 V n-device, W 10 um and L 0.28 um, the device of gf-k-idn; its drain current for each micron of width at the slow, typical and fast corners",
+   "figure_words": "508 uA/um measured, in the column that the maker's section 2.5 heads Measurement, for its typical device; beside it the specification's typical figure, 510 uA/um",
+   "conditions_words": "stated: the saturation current with the body at 0 V and drain and gate at Vdd, the table's own words for its measured and simulated results, and values for 25 C unless specified; not stated: the number of devices and of dice and the instrument behind the column, and whether its typical row is one device; Vdd taken as 3.3 V by the lead, the row not giving its value; the maker's document says its \"models were fitted to the hardware first, and then re-centered to match the EP specification nominal target\", so the model's typical result is expected at the specification's figure and not at the measured one; that sentence was read by the surveyor alone",
+   "line": {
+    "kind": "between_corners",
+    "measured": 508,
+    "unit": "uA/um"
+   },
+   "line_words": "508 uA/um lies between the results at the slow and the fast corner; the ratio of measured to the typical result is reported, and so is the ratio to the specification's 510",
+   "source": "google/gf180mcu-pdk, docs/analog/model_parameters/LV/LV_2_5.html, section 2.5.1, its columns EP Specification and Measurement; and LV_2_1.html, section 2.1, on how the models were made",
+   "read": [
+    "RS2 K3, for the device and its specification's typical figure; RS6b K22, the lines above its table, and K29",
+    "RR2 K3: SAME; RR6b K22: SAME; the line above the table held the lead's planted change RR6b-3, which the reader found, saying as the surveyor does that no instrument or count of dice is stated for those figures; K29 held the lead's planted change RR6b-4 in place of the sentence on re-centring, and the reader marked it the same without finding it, so that sentence is read by the surveyor alone"
+   ],
+   "built_by": "R",
+   "known_before": "the specification's slow and fast figures for the same row are 430 and 590 uA/um (RS6b K22; RR6b K22: SAME), and the measured 508 lies between them; it is 0.996 of the typical 510, by this amendment's arithmetic",
+   "after_a_result": false
+  },
+  {
+   "id": "gf-s-idp",
+   "kit": "gf180mcuD",
+   "tier": "silicon",
+   "quantity": "a device's current",
+   "made": "one 3.3 V p-device, W 10 um and L 0.28 um, the device of gf-k-idp; its drain current for each micron of width at the slow, typical and fast corners",
+   "figure_words": "254.1 uA/um in magnitude measured, in the same column, for its typical device; beside it the specification's typical figure, 250 uA/um in magnitude",
+   "conditions_words": "as for the n-device, with the signs turned",
+   "line": {
+    "kind": "between_corners",
+    "measured": 254.1,
+    "unit": "uA/um"
+   },
+   "line_words": "254.1 uA/um lies between the magnitudes of the results at the slow and the fast corner; the ratio of measured to the typical result is reported, and so is the ratio to the specification's 250",
+   "source": "google/gf180mcu-pdk, docs/analog/model_parameters/LV/LV_2_5.html, section 2.5.1, its columns EP Specification and Measurement; and LV_2_1.html, section 2.1, on how the models were made",
+   "read": [
+    "RS2 K4, for the device and its specification's figures; RS6b K23, the lines above its table, and K29",
+    "RR2 K4: SAME; RR6b K23: SAME; the line above the table held the lead's planted change RR6b-3, which the reader found, saying as the surveyor does that no instrument or count of dice is stated for those figures; K29 held the lead's planted change RR6b-4 in place of the sentence on re-centring, and the reader marked it the same without finding it, so that sentence is read by the surveyor alone"
+   ],
+   "built_by": "R",
+   "known_before": "the row of section 2.5 as the surveyor gives it holds no slow or fast figure for this device (RS6b K23; RR6b K23: SAME); the specification's table that gf-k-idp rests on gives 210 and 290 uA/um in magnitude (RS2 K4; RR2 K4: SAME), and the measured 254.1 lies between them; it is 1.016 of the typical 250, by this amendment's arithmetic; the rows do not say whether that table and section 2.5 are one document",
+   "after_a_result": false
+  },
+  {
    "id": "gf-s-ring",
    "kit": "gf180mcuD",
    "tier": "silicon",
@@ -316,7 +362,7 @@
     "RR3 K1: SAME"
    ],
    "built_by": "R",
-   "known_before": "issue 1259 on the kit's repository quotes a simulator run of the kit's version 0.3.0 at 27 C that gives 479 uA/um at the typical corner (RS3 K16; RR3 K16: SAME); the maker's own model report gives 488 uA/um simulated for a device 10 um by 0.13 um (RS3 K17; RR3 read the 488 the same and differs from the row in other cells)",
+   "known_before": "issue 1259 on the kit's repository quotes a simulator run of the kit's version 0.3.0 at 27 C that gives 479 uA/um at the typical corner (RS3 K16; RR3 K16: SAME); the maker's own model report for its RF devices gives 488 uA/um simulated for a device 10 um by 0.13 um (RS3 K17; RR3 read the 488 the same and differs from the row in other cells); the maker's own model report for the low-voltage devices gives 382, 479 and 581 simulated for the same device at the slow, typical and fast corners, the unit of its column not shown (RS6c K1; RR6c K1: the figures the same)",
    "after_a_result": false
   },
   {
@@ -340,7 +386,7 @@
     "RR3 K4: SAME"
    ],
    "built_by": "R",
-   "known_before": "the same issue's run gives 203.1 uA/um at the typical corner (RS3 K16; RR3 K16: SAME); the maker's own model report, dated 2019 in its header, gives 232 uA/um simulated for a device 10 um by 0.13 um (RS3 K18; RR3 K18: SAME)",
+   "known_before": "the same issue's run gives 203.1 uA/um at the typical corner (RS3 K16; RR3 K16: SAME); the maker's own model report for its RF devices, dated 2019 in its header, gives 232 uA/um simulated for a device 10 um by 0.13 um (RS3 K18; RR3 K18: SAME); the maker's own model report for the low-voltage devices gives 161, 203 and 261 in magnitude simulated for the same device at the slow, typical and fast corners, the unit of its column not shown (RS6c K5; RR6c K5: the figures the same)",
    "after_a_result": false
   },
   {
@@ -351,15 +397,20 @@
    "made": "the n-device of the row above; its threshold by the page's own method",
    "figure_words": "0.50 V, 0.43 to 0.55, row VTN10x013",
    "conditions_words": "stated: drain at 0.05 V; the threshold is the gate voltage extrapolated from the point of greatest slope, less half the drain voltage; 27 C",
-   "line": null,
-   "line_words": "no line: the maker's own model report gives a simulated threshold of 430 mV against a target of 500, at the edge of this row's band, so a miss here could be the model's and not the project's; the result and its ratio to 0.50 V are reported",
+   "line": {
+    "kind": "inside",
+    "min": 0.43,
+    "max": 0.55,
+    "unit": "V"
+   },
+   "line_words": "inside 0.43 to 0.55 V, 14 percent under to 10 percent over 0.50, the page's minimum and maximum; the ratio to 0.50 V is reported; the low-voltage devices' own model report gives this device's simulated threshold as 550, 498 and 436 mV at the slow, typical and fast corners, so the typical lies inside the band and the slow at its top; the reason A18 gave for no line rested on the RF devices' reports",
    "source": "IHP-Open-PDK documentation, Process Specifications, page 02_process_control_params.html, Revision 48638e0d",
    "read": [
-    "RS3 K2",
-    "RR3 K2: SAME"
+    "RS3 K2; RS6c K1",
+    "RR3 K2: SAME; RR6c K1: the figures the same, the row partly so only for the line above the table, which held the lead's planted temperature (RR6c-3) and which the reader found not at the source"
    ],
    "built_by": "R",
-   "known_before": "RS3 K17, whose threshold figures RR3 read again and found the same; that report's current figure, 488 uA/um, is not the 479 of the issue's run, so its model may not be the kit's present one",
+   "known_before": "the maker's own model report for its RF devices gives a simulated threshold of 430 mV against a target of 500 for this device (RS3 K17, whose threshold figures RR3 read again and found the same); that report's current figure, 488 uA/um, is not the 479 of the issue's run, so its model may not be the kit's present one. The maker's own model report for the low-voltage devices gives 550, 498 and 436 mV simulated at the slow, typical and fast corners against targets of 550, 500 and 440, and 382, 479 and 581 for the current for each width, its unit not shown (RS6c K1; RR6c K1: the figures the same); the rows give no method or drain voltage for that report's threshold, and its page states no corner conditions, supply or temperature; by the surveyor it carries the same title date and model version as the RF report",
    "after_a_result": false
   },
   {
@@ -370,15 +421,20 @@
    "made": "the p-device of the row above; its threshold by the page's own method",
    "figure_words": "0.47 V in magnitude, 0.41 to 0.53, row VTP10x013",
    "conditions_words": "as for the n-device, with the signs turned",
-   "line": null,
-   "line_words": "no line: the maker's own model report gives a simulated threshold of 358 mV in magnitude against a target of 460, outside this row's band, so a miss here could be the model's and not the project's; the result and its ratio to 0.47 V are reported",
+   "line": {
+    "kind": "inside",
+    "min": 0.41,
+    "max": 0.53,
+    "unit": "V"
+   },
+   "line_words": "inside 0.41 to 0.53 V in magnitude, 13 percent either side of 0.47, the page's minimum and maximum; the ratio to 0.47 V is reported; the low-voltage devices' own model report gives this device's simulated threshold as 524, 460 and 411 mV in magnitude at the slow, typical and fast corners, all three inside the band; the reason A18 gave for no line rested on the RF devices' reports",
    "source": "IHP-Open-PDK documentation, Process Specifications, page 02_process_control_params.html, Revision 48638e0d",
    "read": [
-    "RS3 K5",
-    "RR3 K5: SAME"
+    "RS3 K5; RS6c K5",
+    "RR3 K5: SAME; RR6c K5: the figures the same, the row partly so only for the line above the table, which held the lead's planted temperature (RR6c-3) and which the reader found not at the source"
    ],
    "built_by": "R",
-   "known_before": "RS3 K18; RR3 K18: SAME; that report's model is dated 2019 in its own header and its current figure, 232 uA/um, is not the 203.1 of the issue's run, so its model may not be the kit's present one",
+   "known_before": "the maker's own model report for its RF devices, dated 2019 in its own header, gives a simulated threshold of 358 mV in magnitude against a target of 460 for this device (RS3 K18; RR3 K18: SAME); its current figure, 232 uA/um, is not the 203.1 of the issue's run, so its model may not be the kit's present one. The maker's own model report for the low-voltage devices gives 524, 460 and 411 mV in magnitude simulated at the slow, typical and fast corners against targets of 520, 460 and 410, and 161, 203 and 261 in magnitude for the current for each width, its unit not shown (RS6c K5; RR6c K5: the figures the same); the rows give no method or drain voltage for that report's threshold, and its page states no corner conditions, supply or temperature; by the surveyor it carries the same title date and model version as the RF report",
    "after_a_result": false
   },
   {
@@ -481,6 +537,9 @@
   "sky130A, rows of RS1 that RR1 read again: the measured ring and the table's ring delays told of above (S1, S2, K5, K6, K7, K8, K9); the thresholds of its tables, where no method of extraction is stated and, for the short n-device, the table's own model figure lies below its band (K3, K4); its other resistors and the resistors' temperature coefficients (K11, K12, K19); its capacitors and its interlayer, oxide, overlap and junction capacitances (K13, K14, K15, K18); its models' mismatch and noise parameters (K16, K17); what its pads' guide says of their limits (K20); measurements of a memory test chip (S8, S9, S10); a paper's measured devices at 77 K and 300 K, given as a fitted model's error and not as figures (S12).",
   "gf180mcuD, rows of RS2 that RR2 read again: the other taps and tests of the ring's own project (S2, S4, S6); other rings and oscillators on shuttle chips (S7, S8, S9, S10, S11); a voltage reference, a buffer, a capacitor, two converters, a timer, a gate and digital designs on shuttle chips, each of which needs its designer's own circuit (S12, S13, S14, S15, S16, S17, S18, S19); one paper's converter and amplifiers, which the second reader did not reach (S20); its thresholds, off current and 5 V devices (K1, K2, K5, K6, K7); its gate oxide capacitance, its capacitor, its high-resistance poly, and its resistors' temperature coefficients and matching (K8, K11, K13, K14, K21); an inverter's figures in its library's timing file and databook, and the library's corners (K15, K16, K17); its pads' protection target and delay (K18, K19).",
   "ihp-sg13g2, rows of RS3 that RR3 read again: a third party's reading of the p-device's file (S3); a measured oxide capacitor and a measured junction (S5, S6); its long-channel threshold (K3); its Miller and junction capacitances (K6, K7), and its oxide thickness, where the second reader found the surveyor's row not the source's (K8); its other two resistors (K9, K11); its metals' sheet resistances, its capacitor and its metal-to-metal capacitances (K12, K13, K14, K15); two more tables of the maker's model reports (K19, K20); its pads' simulated drive currents and their timing file (K21, K22, K23); its models' statistics (K24). Rows K16, K17 and K18 stand beside members above as what was known of a simulation.",
-  "ihp-sg13g2, rows of RS4 that RR4 read again: the same chip's ring of 101 stages, measured at 135.4 MHz where its extracted netlist gives 27.7 MHz, which the report calls an open anomaly (S16, S18, S31, S33, S45, S46); and 35 rows on the chip, its cells, the 13-stage ring's other measurements and the report's simulations and doubts (S1 to S7, S12 to S14, S20, S22 to S29, S34 to S38, S40 to S42, S44, S47 to S53), four of which the second reader found partly not the source's (S3, S26, S27, S50). Row S39 stands beside the member above as what was known of a simulation."
+  "ihp-sg13g2, rows of RS4 that RR4 read again: the same chip's ring of 101 stages, measured at 135.4 MHz where its extracted netlist gives 27.7 MHz, which the report calls an open anomaly (S16, S18, S31, S33, S45, S46); and 35 rows on the chip, its cells, the 13-stage ring's other measurements and the report's simulations and doubts (S1 to S7, S12 to S14, S20, S22 to S29, S34 to S38, S40 to S42, S44, S47 to S53), four of which the second reader found partly not the source's (S3, S26, S27, S50). Row S39 stands beside the member above as what was known of a simulation.",
+  "sky130A, rows of RS6a that RR6a read again: a further measured oscillator on a shuttle chip, in a project of a regulator and an oscillator, whose supply, count of stages and instrument are not stated, whose own simulation, 8.1 to 10.8 MHz, does not meet its measured 6.25 MHz, whose output pad was not in that simulation, and whose ring is current-starved, so that its frequency rests on a bias source of its own (S18, S19); a public dataset of low-temperature measurements, which holds rings at 4, 20, 50 and 100 K only and room-temperature files for five devices only (its place a1, S5 to S9); a paper on a ring's noise that does not by its own text name this kit, and whose stated supply and length do not fit it, which is the surveyor's inference (its place a2, in no numbered row); and measured devices of one size in the raw-data repository, whose three like devices of one module give 202.4, 212.6 and 187.7 uA, from 6.6 percent under to 5.8 percent over their mean of 200.9 by this amendment's arithmetic, a caution on what one device's figure carries for sky-s-idn and sky-s-idp, whose lines are not changed (S10).",
+  "gf180mcuD, rows of RS6b that RR6b read again: the second chip's ring of five stages of a larger inverter, which the ring's own readme calls unconfirmed (S19); the design's own expected frequencies in the comments of its source, which carry no corner, date or kind (S21); the maker's mismatch plots for the 6 V devices and the bipolar devices, read by eye again (S9 to S12); and the measured thresholds of the column that gives gf-s-idn and gf-s-idp their currents, 0.644 and -0.733 V, read and not named because the set stays short and the method of the measured threshold is the maker's and would be a second thing to get right (K22, K23).",
+  "ihp-sg13g2, rows of RS6c that RR6c read again: the rings of a shuttle project whose author's sheet gives four frequencies for four lengths of ring, 108.07, 54.186, 27.32 and 13.69 MHz for 125, 251, 501 and 1001 inverters (S1 to S4). The sheet states no supply, temperature, count of chips, instrument or date; it heads its table as initial results, and by its second reader it nowhere calls the cells measurements; and no row read twice says which cell the ring is made of. Before it could be a member, the project's design files, which nobody has read, would have to be read for the cell and the stage, and a source found for the supply, the temperature, the count of chips, the instrument and the date of the readings, and for whether the cells are measurements."
  ]
 }

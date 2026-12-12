@@ -64,7 +64,7 @@ What this holds, and nothing else:
    number of checks this test class holds (its methods whose names begin "test_"). There must be one such note.
 
 The class ReferenceSet, below the fourteen checks and not counted among them, holds spec/reference.json and
-the amendments that name its members (SET_AMENDMENTS: A18 and A19, read as one text) in three ways:
+the amendments that name its members (SET_AMENDMENTS: A18, A19 and A21, read as one text) in three ways:
 R1. Every member of the file has the same fields and no others. Its kit is one of env/kits.json; its tier and
    its builder are named in the file; the letter in its id says its tier. It was read by one surveyor's row and
    one second reader's row. Its line is of a kind the file names, with that kind's fields, or it has no line
@@ -763,7 +763,7 @@ REFERENCE_FIELDS = ("id", "kit", "tier", "quantity", "made", "figure_words", "co
 LINE_FIELDS = {"inside": ("min", "max", "unit"), "between_corners": ("measured", "unit")}
 LINE_WORD = {"inside": "inside", "between_corners": "between"}
 MEMBER_ID = r"(?:sky|gf|sg)-([ks])-[a-z]+"
-SET_AMENDMENTS = (18, 19)
+SET_AMENDMENTS = (18, 19, 21)
 
 
 class ReferenceSet(unittest.TestCase):

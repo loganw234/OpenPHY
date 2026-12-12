@@ -2262,8 +2262,8 @@ own measurement files.
 |---|---|---|---|---|
 | sg-k-idn | one low-voltage n-device, W 10 um and L 0.13 um; its drain current for each micron of width at the typical corner | 480 uA/um, 380 to 600, row IDSN013 | stated: drain and gate at 1.2 V, body at 0 V; the page says its measurements are typically made at 27 C, and that its transistor figures must not be used for circuit simulation | inside 380 to 600 uA/um, 21 percent under to 25 percent over; the ratio to 480 is reported |
 | sg-k-idp | one low-voltage p-device, W 10 um and L 0.13 um; its drain current for each micron of width at the typical corner | 215 uA/um in magnitude, 170 to 270, row IDSP013 | as for the n-device, with the signs turned | inside 170 to 270 uA/um in magnitude, 21 percent under to 26 percent over; the ratio to 215 is reported |
-| sg-k-vtn | the n-device of the row above; its threshold by the page's own method | 0.50 V, 0.43 to 0.55, row VTN10x013 | stated: drain at 0.05 V; the threshold is the gate voltage extrapolated from the point of greatest slope, less half the drain voltage; 27 C | no line: the maker's own model report gives a simulated threshold of 430 mV against a target of 500, at the edge of this row's band, so a miss here could be the model's and not the project's; the result and its ratio to 0.50 V are reported |
-| sg-k-vtp | the p-device of the row above; its threshold by the page's own method | 0.47 V in magnitude, 0.41 to 0.53, row VTP10x013 | as for the n-device, with the signs turned | no line: the maker's own model report gives a simulated threshold of 358 mV in magnitude against a target of 460, outside this row's band, so a miss here could be the model's and not the project's; the result and its ratio to 0.47 V are reported |
+| sg-k-vtn | the n-device of the row above; its threshold by the page's own method | 0.50 V, 0.43 to 0.55, row VTN10x013 | stated: drain at 0.05 V; the threshold is the gate voltage extrapolated from the point of greatest slope, less half the drain voltage; 27 C | inside 0.43 to 0.55 V, 14 percent under to 10 percent over 0.50, the page's minimum and maximum; the ratio to 0.50 V is reported; the low-voltage devices' own model report gives this device's simulated threshold as 550, 498 and 436 mV at the slow, typical and fast corners, so the typical lies inside the band and the slow at its top; the reason A18 gave for no line rested on the RF devices' reports |
+| sg-k-vtp | the p-device of the row above; its threshold by the page's own method | 0.47 V in magnitude, 0.41 to 0.53, row VTP10x013 | as for the n-device, with the signs turned | inside 0.41 to 0.53 V in magnitude, 13 percent either side of 0.47, the page's minimum and maximum; the ratio to 0.47 V is reported; the low-voltage devices' own model report gives this device's simulated threshold as 524, 460 and 411 mV in magnitude at the slow, typical and fast corners, all three inside the band; the reason A18 gave for no line rested on the RF devices' reports |
 | sg-k-rppd | one resistor of the kit's unsalicided p-poly, 2 um wide or wider; its resistance for each square | 260 ohm a square, 235 to 285, row RSRPPD | the page's code A.i, whose words neither report gives; the documents advise 2 um or wider for precision; 27 C as the page's general condition | inside 235 to 285 ohm a square, 10 percent either side of 260; the ratio to 260 is reported |
 | sg-s-idn | one low-voltage n-device, W 10 um and L 0.13 um; its drain current at the slow, typical and fast corners | 4.427 mA measured with gate and drain at 1.2 V and body at 0 V, which is 442.7 uA/um; 3.946 mA with the drain at 0.6 V; 0.730 mA at 0.05 V; one device, module S540 | stated in the file: 27 C; it names its source-measure channels and no instrument | 4.427 mA lies between the results at the slow and the fast corner; reported: the ratio of measured to the typical result, the other two figures, and the threshold by the page's method against 0.489 V, which two readers worked from the file's 50 mV steps and which is coarse to about 25 mV |
 | sg-s-idp | one low-voltage p-device, W 10 um and L 0.13 um; its drain current at the slow, typical and fast corners | 1.932 mA in magnitude measured with gate and drain 1.2 V below the source, which is 193.2 uA/um; 1.587 mA with the drain 0.6 V below; 0.219 mA with it 0.05 V below; one device, module S548 | as for the n-device | 1.932 mA lies between the magnitudes of the results at the slow and the fast corner; reported: the ratio of measured to the typical result, the other two figures, and the threshold by the page's method against 0.439 V in magnitude, worked the same way |
@@ -2682,6 +2682,250 @@ the fifth survey's other rows are further figures of the same measurement of the
 simulations and its doubts, and they are in the readers' reports in the lead's ledger. The places that A19 lists
 as still saying that this ring's figures were read once are not changed.
 
+**A21. The sixth survey: lines for SG13G2's two thresholds, the reports behind two of its currents named, and two
+measured devices on gf180mcuD.** *Adds nothing to a row of section 6. Adds two members to the set A18 names for
+gf180mcuD. Gives SG13G2's two members for a device's threshold a line each, which changes one cell of each of
+their rows in A18. Changes what the file says was known before a result for SG13G2's two members for a device's
+current. Changes no other line, no gate and no check of the one command.* This amendment was written on 2026-12-12
+by a writer under the lead's brief. No verifier had read it when it was written, and no whole run of the one
+command had been made on a tree that holds it. The branch it stands on had not been merged. The tree it is built
+on, commit 21982b4, was itself under its whole run and not merged when this was written. The owner has not read it
+and has decided nothing in it: the decisions are the lead's, and his to overrule. It was written before any member
+of a reference set had been simulated by anybody in this project.
+
+*What it rests on.* A18 says that the lead means to have the places most likely to hold a figure for a set read by
+a further survey before parcel R's gate is written. This is that survey, the sixth. Three surveyors, one for each
+kit, read the places that the third survey saw and did not read (RS6a for sky130A, RS6b for gf180mcuD, RS6c for
+ihp-sg13g2). Three second readers, one for each kit, then read the surveyors' rows again at their sources (RR6a,
+RR6b, RR6c). Each was given its rows with four changes made by the lead among them, and the lead's key to the
+twelve changes was written first. Counted by a script over the rows of the readers' tables: RR6a found 16 of its
+33 rows the same, 2 different and 15 partly so; RR6b found 31 of its 44 the same, 3 different and 10 partly so,
+and found different a line above one of the tables it was given; RR6c found 27 of its 46 the same, 3 different and
+16 partly so. Not every row went to a second reader. These did not: RS6a's S1 to S4, the dataset's ring
+frequencies that the surveyor's script took from waveforms; RS6b's S1 to S8, its readings by eye of the maker's
+plots of models beside hardware, its S24 and S26 to S29, and its table of shuttle projects; and RS6c's S11 to S14,
+K9 and its places c2, c3 and c6. No member rests on those, and where a sentence below tells of one it says that it
+went to no second reader. A figure used here is the surveyor's, in the surveyor's report, and its second reader
+found it the same at the source; where that reader's verdict on a row is not that the row is the same, the file
+says why beside the row. The six reports are in the lead's ledger, later than the last entry of the ledger's
+public copy. Nobody has read a source a third time. The lead's key records that the lead looked at the source at
+each of the twelve places it changed, and no more.
+
+*SG13G2's two thresholds.* A18 gives sg-k-vtn and sg-k-vtp no line, because the maker's own model report gives a
+simulated threshold at the edge of the page's band or outside it. The rows that reason rests on, K17 and K18 of
+the third survey's second part, are of the model reports for the RF devices. The sixth survey read the model
+reports for the low-voltage devices themselves (RS6c, its place c1). Their table of target against simulated
+values gives, for the device 10 um by 0.13 um, at the slow, typical and fast corners (RS6c K1 and K5):
+- the n-device: a simulated threshold of 550, 498 and 436 mV, against targets of 550, 500 and 440; a simulated
+  current for each width of 382, 479 and 581, against targets of 380, 480 and 580;
+- the p-device: a simulated threshold of -524, -460 and -411 mV, against targets of -520, -460 and -410; a
+  simulated current for each width of -161, -203 and -261, against targets of -160, -205 and -260.
+
+The surveyor's line above that table says that the unit of the current is not shown, and that the page states no
+corner conditions, supply or temperature. The second reader read every figure above the same at the source (RR6c
+K1 and K5). It marks both rows partly so for one reason alone: the line above the table, as it was given to it,
+said that a temperature of 25 C stands beside the table, which was the lead's planted change, and the reader found
+no temperature in that page's text. It viewed no page as a picture, so a label in the page's image is neither
+found nor ruled out, by its own words.
+
+So the simulated threshold at the typical corner lies inside the page's band for each member: 0.498 V inside 0.43
+to 0.55, and 0.460 V in magnitude inside 0.41 to 0.53. Each member now has a line of the kind inside, with the
+band its row of A18 already gave, the page's minimum and maximum. The second check of the plan's test holds A18's
+rows to the file, so the line cell of each of the two rows is changed where it stands, in A18; its other cells are
+not. The n-device's slow figure, 550 mV, stands at the top of its band. The rows do not say by what method the
+report takes its threshold, at what drain voltage or at what temperature. The page's own method, which the
+members' conditions give, is the gate voltage extrapolated from the point of greatest slope less half the drain
+voltage, at a drain of 0.05 V. That the report's threshold and the page's are the same quantity is not shown.
+
+The two sets of reports disagree. For the same device the RF reports give a simulated typical threshold of 430 mV
+and 358 mV in magnitude and a current of 488 and 232 (RS3 K17, K18; RR3); the low-voltage reports give 498 and 460
+mV and 479 and 203. By the surveyor, both sets carry the same title date and model version (RS6c, its notes on
+where an earlier report is out of date). Nobody here knows why their simulated columns differ. The sixth survey's
+surveyor did not read the RF reports again, and its second reader did not read them (RR6c N11, and its list of
+what it did not read). The low-voltage reports' typical currents, 479 and 203, agree with the issue's run that the
+file already gives beside the two current members, 479 and 203.1 uA/um (RS3 K16; RR3 K16: SAME); that is not shown
+to be the kit's present model either.
+
+*SG13G2's two currents.* For sg-k-idn and sg-k-idp the file's words of what was known before a result said that
+"the maker's own model report gives" 488 and 232 uA/um. Those figures are of the RF devices' reports, and the
+words now say so. They add the low-voltage reports' simulated currents at the three corners given above, with the
+rows read. No line is changed. The same words, of the maker's own model report and its 488 and 232, stand under
+sg-s-idn and sg-s-idp and are not changed here.
+
+*gf180mcuD: the maker's own measured currents.* The maker's document for this kit sets, in its section 2.5, a
+column that it heads Measurement beside its specification for typical devices (RS6b, its table K). For the 3.3 V
+n-device and p-device, W 10 um and L 0.28 um, that column gives a current for each micron of width of 508 uA/um
+and 254.1 uA/um in magnitude, beside the specification's typical 510 and 250 (RS6b K22, K23). These are the
+devices of gf-k-idn and gf-k-idp: the same kind, width and length, and the specification's typical figures are the
+ones those members carry (RS2 K3, K4; RR2 K3, K4: SAME). The second reader read both rows the same (RR6b K22,
+K23). It also found the line above the table changed: it had been given a sentence that the column is the median
+of several dice, the lead's planted change, and it said that the source states this only for its noise
+measurement, and that no instrument or count of dice is stated for these figures.
+
+The maker's document says how its models were made. As the surveyor quotes it, the "models were fitted to the
+hardware first, and then re-centered to match the EP specification nominal target" (RS6b K29). So the model's
+typical result is expected at the specification's figures, 510 and 250, and not at the measured 508 and 254.1.
+That sentence was read by the surveyor alone. In the second reader's copy of the row it had been replaced by other
+words of the same paragraph, the lead's planted change, and the reader marked the row the same without finding it.
+
+Two members are added, of the tier silicon, built by parcel R. Each makes the kit member's device and reports its
+current at the slow, typical and fast corners. The line is between the corners, with the measured figure. The
+specification's slow and fast figures for the n-device, 430 and 590 uA/um, stand in the same row as the measured
+figure (RS6b K22); the row for the p-device gives none (RS6b K23), and the specification's table that gf-k-idp
+rests on gives 210 and 290 in magnitude (RS2 K4). The measured figures lie between them, at 0.996 and 1.016 of the
+typical figures by this amendment's arithmetic. The same column gives measured thresholds, 0.644 V and -0.733 V.
+They are read and not named, by the lead's decision: the set stays short, and the method of the measured threshold
+is the maker's and would be a second thing to get right.
+
+| member | what is made | the published figure | conditions: stated, not stated, assumed | line |
+|---|---|---|---|---|
+| gf-s-idn | one 3.3 V n-device, W 10 um and L 0.28 um, the device of gf-k-idn; its drain current for each micron of width at the slow, typical and fast corners | 508 uA/um measured, in the column that the maker's section 2.5 heads Measurement, for its typical device; beside it the specification's typical figure, 510 uA/um | stated: the saturation current with the body at 0 V and drain and gate at Vdd, the table's own words for its measured and simulated results, and values for 25 C unless specified; not stated: the number of devices and of dice and the instrument behind the column, and whether its typical row is one device; Vdd taken as 3.3 V by the lead, the row not giving its value; the maker's document says its "models were fitted to the hardware first, and then re-centered to match the EP specification nominal target", so the model's typical result is expected at the specification's figure and not at the measured one; that sentence was read by the surveyor alone | 508 uA/um lies between the results at the slow and the fast corner; the ratio of measured to the typical result is reported, and so is the ratio to the specification's 510 |
+| gf-s-idp | one 3.3 V p-device, W 10 um and L 0.28 um, the device of gf-k-idp; its drain current for each micron of width at the slow, typical and fast corners | 254.1 uA/um in magnitude measured, in the same column, for its typical device; beside it the specification's typical figure, 250 uA/um in magnitude | as for the n-device, with the signs turned | 254.1 uA/um lies between the magnitudes of the results at the slow and the fast corner; the ratio of measured to the typical result is reported, and so is the ratio to the specification's 250 |
+
+With these the set for gf180mcuD has five of the kit's own numbers and four of measured silicon, and the three
+sets have twenty-two members, nineteen of them parcel R's to build.
+
+*Read twice and not named.* Held to the file word for word, as A18's lists are. Only the places that the lead's
+brief named are listed. The sixth survey's other rows that were read twice (on sky130A the dataset's devices and
+the regulator's other figures; on gf180mcuD the measured ring's other rows, the maker's other tables and its
+record of releases; on ihp-sg13g2 the reports' other devices, the second tab of the author's sheet, the
+specification's resistors and matching condition, and the two ring projects' own pages) are in the readers'
+reports, are named nowhere here, and are no member. So this list is not a list of every row read twice.
+- sky130A, rows of RS6a that RR6a read again: a further measured oscillator on a shuttle chip, in a project of a
+  regulator and an oscillator, whose supply, count of stages and instrument are not stated, whose own simulation,
+  8.1 to 10.8 MHz, does not meet its measured 6.25 MHz, whose output pad was not in that simulation, and whose
+  ring is current-starved, so that its frequency rests on a bias source of its own (S18, S19); a public dataset of
+  low-temperature measurements, which holds rings at 4, 20, 50 and 100 K only and room-temperature files for five
+  devices only (its place a1, S5 to S9); a paper on a ring's noise that does not by its own text name this kit,
+  and whose stated supply and length do not fit it, which is the surveyor's inference (its place a2, in no
+  numbered row); and measured devices of one size in the raw-data repository, whose three like devices of one
+  module give 202.4, 212.6 and 187.7 uA, from 6.6 percent under to 5.8 percent over their mean of 200.9 by this
+  amendment's arithmetic, a caution on what one device's figure carries for sky-s-idn and sky-s-idp, whose lines
+  are not changed (S10).
+- gf180mcuD, rows of RS6b that RR6b read again: the second chip's ring of five stages of a larger inverter, which
+  the ring's own readme calls unconfirmed (S19); the design's own expected frequencies in the comments of its
+  source, which carry no corner, date or kind (S21); the maker's mismatch plots for the 6 V devices and the
+  bipolar devices, read by eye again (S9 to S12); and the measured thresholds of the column that gives gf-s-idn
+  and gf-s-idp their currents, 0.644 and -0.733 V, read and not named because the set stays short and the method
+  of the measured threshold is the maker's and would be a second thing to get right (K22, K23).
+- ihp-sg13g2, rows of RS6c that RR6c read again: the rings of a shuttle project whose author's sheet gives four
+  frequencies for four lengths of ring, 108.07, 54.186, 27.32 and 13.69 MHz for 125, 251, 501 and 1001 inverters
+  (S1 to S4). The sheet states no supply, temperature, count of chips, instrument or date; it heads its table as
+  initial results, and by its second reader it nowhere calls the cells measurements; and no row read twice says
+  which cell the ring is made of. Before it could be a member, the project's design files, which nobody has read,
+  would have to be read for the cell and the stage, and a source found for the supply, the temperature, the count
+  of chips, the instrument and the date of the readings, and for whether the cells are measurements.
+
+*Found since, where A18 says nothing was found.* A18's paragraph on what was not found, and the file's list of the
+same, are true as they stand of what was read when they were written, and are not changed. The sixth survey adds
+these under their heads; none of them is a member.
+- Noise and jitter: the two reports for SG13G2's low-voltage devices, and the one for its 3.3 V n-device, carry
+  the same sentence as the RF reports, that no flicker-noise measurement had yet been made on its devices (RS6c
+  K10; RR6c K10: SAME, for the two low-voltage reports). On gf180mcuD the maker's document states how its
+  flicker-noise measurement was taken (RS6b K30; RR6b K30: SAME), and the surveyor read four of its noise plots by
+  eye (RS6b S3, S4), which went to no second reader. No figure of noise is named.
+- A comparator's offset: on gf180mcuD the maker's mismatch plots for the 6 V devices and the bipolar devices were
+  read by eye again (RS6b S9 to S12; RR6b). On SG13G2 the specification names a matching coefficient of the MOS
+  devices among its conditions of measurement, and no row of its MOS tables gives a value (RS6c K12; RR6c K12:
+  SAME). No measured comparator was found.
+- A ring's stage with its conditions stated: on sky130A a further measured oscillator, on a shuttle chip, whose
+  supply, count of stages and instrument are not stated; and a dataset whose rings were measured at low
+  temperature only. On gf180mcuD the second chip's ring of a larger inverter, unconfirmed by its own readme. On
+  SG13G2 the rings of a shuttle project, from its author's sheet, which states no supply, temperature, count of
+  chips, instrument or date. The list above gives each with its rows.
+- Anything measured at 1 GHz or above: on SG13G2 the surveyor read the text of the maker's reports on the
+  high-frequency noise of its bipolar devices, at 2.5 to 26 GHz, and took no figure from them; that place went to
+  no second reader (RS6c, its place c3). No driver, output stage or pad's capacitance was found.
+
+*What A18 lists as seen and not read, and what the sixth survey read of it.* Item by item, in A18's order, from
+the surveyors' own lists of what they did not read and the second readers' parts on what they did not read. A18's
+list is not changed.
+- sky130A, the NIST dataset: read by RS6a, its two archives fetched and unpacked, with their listings, readmes,
+  eight of the deck's slides, three sheets of the workbook in part, eight ring waveforms and five device files
+  read. RR6a read the rows on it again, but not S1 to S4. Unread by the surveyor: the deck of layouts, the data of
+  capacitors, diodes, resistors, via chains and the transistor module, 86 of the 94 ring waveforms and every ring
+  plot, the files of the tile measured at 4 K beyond their headers, and the rest of the deck and the workbook.
+  Unread by the second reader besides: the workbook, the deck of layouts, every picture, the files of the tile
+  measured at 4 K, which it listed, and the device files' sweeps of drain voltage.
+- sky130A, the repository of measured device data: read in part by RS6a, its pad documentation's table, the
+  listings of its folders and eight files of one size of n-device; RR6a read the same eight files and the table in
+  part. Unread by both: the pad documentation's other forms, the notebooks, every other data file and the
+  repository's history.
+- sky130A, the NIST paper on a ring's noise: RS6a read its text to the end of its first figure and searched the
+  rest by word; RR6a read its text but for the references, and neither looked at a plot. The paper on measured
+  analog cells with a licensed-download mark was read by nobody in this survey. The shuttle chip's project with
+  the measured ring was read by RS6a and again by RR6a, as text; neither looked at its plots, so the temperature
+  endpoints of its sweep are not known. The same shuttle's other ring projects were not read.
+- gf180mcuD, the maker's plots of models beside hardware: RS6b looked at 15 of the 49 plots of its MOS devices, by
+  its own count, two of which it says elsewhere it did not look at beyond the page's listing (its S6), and at the
+  two mismatch plots. RR6b looked at the two mismatch plots and at none of the 49, and the readings of the 49 went
+  to no second reader. Unread by both: 34 of the 49, every plot of the bipolar devices and diodes, and the
+  mismatch plots after the two. Of the models repository's 410 workbooks, which the surveyor found to be a
+  simulator's output, the surveyor opened four and the second reader searched the words of one.
+- gf180mcuD, the measured ring's own project: RS6b read its readme, its one-page report as text, its figure, its
+  files of statistics and its testbench; RR6b read the same, but did not look at the report's plots. The
+  testbench's comment that guesses one tap's frequency has now been read by both (RS6b S23; RR6b S23: SAME).
+  Unread by both: the extracted netlist, every capture of the scope, and the first chip's sweep file, which the
+  earlier survey's two readers had read.
+- gf180mcuD, the shuttle projects' pages: RS6b scanned the descriptions of 179 projects by a script and read 24
+  pages whole; this place went to no second reader. Unread: the feedback of the pages not fetched.
+- ihp-sg13g2, the maker's model reports: the two for the low-voltage devices were read by RS6c, in part: of each
+  its front matter, its corner table and its sections 8 and 9, and of the n-device's also sections 1 to 3, the
+  headings and three pages of plots. RR6c read parts of both by text, as its list of what it did not read gives
+  them, viewed no page as a picture, and searched the n-device's pages of plots only for their captions. Unread by
+  both: the plots, the reports made for the second simulator, and the p-device's report for 3.3 V; the second
+  reader did not read the RF reports or the report for the 3.3 V n-device either.
+- ihp-sg13g2, the specification in its PDF form: read whole as text by RS6c; RR6c read pages 1 to 7, 10 to 12 and
+  its attachment, and searched the rest. Neither searched its parts that are pictures only. What A18 says of the
+  builds of the page that the third survey's second reader read is not answered by this survey.
+- ihp-sg13g2, the matching coefficient of the MOS devices: the specification names it among its conditions and
+  gives no value in its MOS tables (RS6c K12; RR6c K12 and N14: SAME).
+- ihp-sg13g2, the other folders of measured data and the documents of the test structures: read by RS6c, the seven
+  documents whole and the folders in part; this place went to no second reader. Unread: the other folders' data
+  files, the layout files and the plots.
+- ihp-sg13g2, the two ring projects and the sheet: RS6c read both projects' pages and two tabs of the sheet, and
+  RR6c read the same tabs whole; the sheet's other tabs and the projects' design files were read by nobody. The
+  maker's repository of designs sent for manufacture: RS6c read its listing and five text files and opened no
+  design; no second reader. The papers on bipolar rings and on other circuits were read by nobody in this survey.
+- The papers that one surveyor of the third survey recalled with no source: the sixth survey's reports say nothing
+  of them.
+
+*What no second reader read, where a row here rests on it.* The plots and pictures of every place (RR6a: the
+pictures of the dataset and of the shuttle project; RR6b: the 49 plots and the ring report's plots; RR6c: every
+plot, and the reports' pages of plots searched only for their captions). The RF reports, on this round (RR6c). The
+workbooks (RR6a did not read the dataset's workbook; RR6b searched one workbook's words only). The licence files
+(RR6a and RR6b did not read them). Every searched part was searched for the words its report lists and no others.
+
+*What a pass will not show.* That the low-voltage reports' threshold is taken by the page's method, at its drain
+voltage and temperature: the rows state none of these for the report. Why the RF and the low-voltage reports'
+simulated columns differ, or which of them, if either, is the kit's present model. For gf180mcuD's measured
+column: how many devices and dice stand behind it, what instrument, what Vdd (taken as 3.3 V), or that its typical
+row is one device. A pass of these two between-corners lines shows little: the models were moved to the
+specification's typical figure, and the measured figure lies within 0.4 and 1.6 percent of it, which the lead knew
+before the lines were written. Anything of a kit's spread: sky130A's three like devices of one module lie from 6.6
+percent under to 5.8 percent over their mean, so one device's figure carries that much at least. That a figure is
+its source's: nothing on this text's way out holds one to its source, as A18 says. And all that A17 to A20 list.
+
+*What A18 and A19 say that is out of date.* Their sentences are not changed, but for the two cells of A18's rows
+named above. Out of date with this amendment and standing as written: A18's and A19's counts of members, and of
+those that parcel R builds; A18's words that SG13G2's two members for a device's threshold have no line to miss,
+and that a pass shows nothing, by a line, of a threshold on any kit; and A18's words that the sixth survey had no
+second reader and that nothing of it is in this tree.
+
+*Changed with it.* `spec/reference.json`: the two new members, the lines and the line words of sg-k-vtn and
+sg-k-vtp and their rows read, the words of what was known before for those two and for sg-k-idn and sg-k-idp, the
+words of the tier for the kit's own numbers, which said that two members have no line, the three items above under
+what was not named, and a sentence of its account of itself on this amendment. The plan's test: its three checks
+of that file now read A18, A19 and A21 together, and its account says so; nothing else in it is changed.
+README.md: its passage on the sets names this amendment. `research/FINDINGS.md`: one sentence of item 38 set the
+two SG13G2 devices against the maker's fitting reports with the RF reports' currents and did not say whose devices
+those reports were of; it now names the RF devices and gives the low-voltage reports' currents. That file is
+changed in a commit of its own.
+
+*Not done by this amendment.* Nothing is built or simulated. No gate is written and no check of the one command is
+changed. The file's item under what was not found on a ring's stage, and A18's matching passage, are not
+rewritten. Rows S1 to S4 of RS6a, S1 to S8 of RS6b and S11 to S14 of RS6c went to no second reader and are used
+nowhere. A member may come of the places still unread only by a later amendment.
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the
 file's order, and each keeps the part that says what is or is not tried. Those an amendment above already
