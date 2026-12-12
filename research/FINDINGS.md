@@ -11,10 +11,11 @@ for each kit, and second readers RR1 to RR3); survey 4 read the SG13G2 ring's ow
 reader RR4). Later the same day item 38 was changed again from survey 5, which read a fuller report of that ring's
 measurement (surveyor RS5, second readers RR5a and RR5b); section 12 was given a bullet for that survey, and its
 bullet before that one was changed where it tells who has set the lists of what the first surveyors and their
-second readers left unread against the plan. Their reports are in the round's ledger, which is not in this
-repository; the owner keeps it, and with it the keys that list the places the lead altered as a control (section
-12). A citation such as (RS2 S7; RR2) names a row of a surveyor's table and its second reader. Nothing else in this
-file has changed.
+second readers left unread against the plan. Later again item 38 was changed from survey 6, where it tells of
+SG13G2's fitting reports: that survey read in part the maker's reports for the low-voltage devices (surveyor RS6c,
+second reader RR6c). Their reports are in the round's ledger, which is not in this repository; the owner keeps it,
+and with it the keys that list the places the lead altered as a control (section 12). A citation such as (RS2 S7;
+RR2) names a row of a surveyor's table and its second reader. Nothing else in this file has changed.
 
 Written by the lead on 2026-12-09 from the fifteen surveyors' reports and the seven verifiers' reports in
 `research/survey-1/` and `research/survey-2/`. The ledgers under `.ledger/` are the record. This file is a
