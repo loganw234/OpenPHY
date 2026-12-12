@@ -229,7 +229,7 @@ def guard(what, fn, *args):
 TIMES = []
 TIMES_LOCK = threading.Lock()
 TIMES_FILE = "gates-run-times.txt"
-NO_WAIT = getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+NO_WAIT = getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
 
 
 def time_step(name, began):
@@ -2057,7 +2057,7 @@ def part_selected(given):
                                                                                          "is" if len(twice) == 1 else "are"))
     PART = [u for u in units if u in names]
     REGISTERED[:] = [p["id"] for p in reg["registered"]]
-    REGISTRY.append(reg)
+    REGISTRY.extend([reg])
     return set(u.split(":", 1)[1] for u in PART if u.startswith("controls:"))
 
 
@@ -2495,9 +2495,10 @@ def main(argv):
     except Refused as exc:
         print("gates/run refused: %s; nothing was run" % shown(str(exc)))
         return 2
-    keep_out()
     if JOIN_ASKED:
+        keep_out()
         return join(JOIN_ASKED[0])
+    keep_out()
     try:
         selected = selected_ids(selection)
     except Refused as exc:

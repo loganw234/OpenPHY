@@ -46,8 +46,21 @@ STANDIN = (
     "        sys.exit(int(code))\n"
     "if cmd and cmd[0] == 'python3':\n"
     "    cmd[0] = sys.executable\n"
+    "meet = os.environ.get('STANDIN_MEET')\n"
+    "if meet and any(a.startswith('--part=') for a in cmd):\n"
+    "    import time\n"
+    "    open(os.path.join(meet, str(os.getpid())), 'w').close()\n"
+    "    began = time.time()\n"
+    "    here = lambda: len([n for n in os.listdir(meet) if not n.endswith('.met')])\n"
+    "    while here() < int(os.environ['STANDIN_MEET_N']) and time.time() - began < 30:\n"
+    "        time.sleep(0.1)\n"
+    "    with open(os.path.join(meet, '%d.met' % os.getpid()), 'w') as f:\n"
+    "        f.write(str(here()))\n"
     "sys.stdout.flush()\n"
-    "sys.exit(subprocess.call(cmd, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))\n")
+    "code = subprocess.call(cmd, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))\n"
+    "if os.environ.get('STANDIN_STDERR') and any(a.startswith('--part=') for a in cmd):\n"
+    "    sys.stderr.write(os.environ['STANDIN_STDERR'] + '\\n')\n"
+    "sys.exit(code)\n")
 
 ONE = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.assertEqual(1, 1)\n"
 TWO = ("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.assertEqual(1, 1)\n\n"
@@ -308,6 +321,61 @@ class PartsAndTheirJoin(unittest.TestCase):
                 self.fails([self.variant(k, short(unit, words))] + self.others(k),
                            "ran %s, and its lines are not those a whole run prints for it when it passes" % unit)
 
+    def test_a_line_after_a_gate_s_last_control_is_not_its_pass_lines(self):
+        """A whole run prints nothing of a gate's controls after the last control's kept-run line but a failure, which
+        the part counts; a line there that is not counted is not the unit's pass lines."""
+        def after(lines):
+            said, _ = said_of(lines)
+            at, n = block_at(said, "controls:M")
+            for r in said["ran"]:
+                if r[0] == "controls:M":
+                    r[1] += 1
+            return put_said(lines[:at + n] + ["ok    a line after the last control"] + lines[at + n:], said)
+        self.fails([self.variant(1, after)] + self.others(1),
+                   "ran controls:M, and its lines are not those a whole run prints for it when it passes")
+
+    def test_a_part_that_ran_its_units_out_of_a_serial_run_s_order_is_a_failure_by_name(self):
+        def swapped(lines):
+            said, _ = said_of(lines)
+            a, na = block_at(said, "controls:M")
+            b, nb = block_at(said, "gate:A")
+            ran = said["ran"]
+            i, j = [r[0] for r in ran].index("controls:M"), [r[0] for r in ran].index("gate:A")
+            ran[i], ran[j] = ran[j], ran[i]
+            return put_said(lines[:a] + lines[b:b + nb] + lines[a:a + na] + lines[b + nb:], said)
+        self.fails([self.variant(1, swapped)] + self.others(1), "did not run its units once each in a serial run's order")
+
+    def test_a_tree_changed_after_the_parts_ran_is_a_failure_by_name(self):
+        """The join's own digest is of the tree it stands in: a file's bytes changed there after the parts ran (and
+        put back after this test) is a failure by name, though every part names one digest."""
+        path = self.c.path("tests/test_one.py")
+        with open(path, "rb") as f:
+            was = f.read()
+        try:
+            with open(path, "wb") as f:
+                f.write(was + b"\n")
+            self.fails(self.good, "stood on a tree whose digest is")
+        finally:
+            with open(path, "wb") as f:
+                f.write(was)
+        self.assertEqual(self.join(*self.good)[0], 0)
+
+    def test_output_that_is_not_utf8_is_a_failure_by_name(self):
+        with open(os.path.join(self.good[0], "output.txt"), "rb") as f:
+            data = f.read()
+        self.assertEqual(data.count(b"PASS  M 0"), 1)
+        d = keep(os.path.join(self.tmp, "latin"), "", 3)
+        with open(os.path.join(d, "output.txt"), "wb") as f:
+            f.write(data.replace(b"PASS  M 0", b"PASS  M \xff0"))
+        self.fails([d] + self.others(1), "is not a whole part's output: it is not UTF-8 (")
+
+    def test_an_exit_code_that_is_no_number_is_a_failure_by_name(self):
+        d = keep(os.path.join(self.tmp, "nocode"), output_of(self.good[0]), 3)
+        with open(os.path.join(d, "exit.txt"), "w") as f:
+            f.write("not started: [Errno 2] No such file or directory\n")
+        self.fails([d] + self.others(1), "its exit code is written as 'not started: [Errno 2] No such file or directory', "
+                                         "which is no number")
+
     def test_a_control_s_ok_lines_out_of_their_order_are_not_its_pass_lines(self):
         def swap(lines):
             said, _ = said_of(lines)
@@ -380,6 +448,16 @@ class PartsAndTheirJoin(unittest.TestCase):
             lines[-1] = lines[-1].replace("no pass given (", "no pass given (1")
             return lines
         self.fails([self.variant(1, notes)] + self.others(1), "its last line (part run (")
+
+        def failed(count):
+            def edit(lines):
+                said, _ = said_of(lines)
+                said["start"][2] += 1
+                lines[-1] = "%d FAILED" % count
+                return put_said(lines, said)
+            return edit
+        self.fails([self.variant(1, failed(2), code=1)] + self.others(1), "its last line (2 FAILED) is not what its own counts give")
+        self.fails([self.variant(1, failed(1), code=1)] + self.others(1), "named 1 failure by its own count")
 
     def test_part_lines_that_are_not_json_are_a_failure_by_name(self):
         def broken(lines):
@@ -671,6 +749,35 @@ class TheStart(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(d, "tree", "build", "gates-run-times.txt")))
             with io.open(os.path.join(d, "units.txt"), encoding="utf-8") as f:
                 self.assertEqual(f.read().split(), GIVEN[k - 1])
+
+    def test_the_parts_run_at_the_same_time(self):
+        """Each stand-in env/run of a part waits (30 s at most) until every part's has begun, and writes how many it
+        saw: three parts, each saw three."""
+        meet = os.path.join(self.tmp, "meet")
+        os.makedirs(meet)
+        os.environ["STANDIN_MEET"], os.environ["STANDIN_MEET_N"] = meet, "3"
+        try:
+            code, out, where = self.start(GIVEN)
+        finally:
+            del os.environ["STANDIN_MEET"], os.environ["STANDIN_MEET_N"]
+        self.assertEqual(code, 0, out)
+        met = sorted(n for n in os.listdir(meet) if n.endswith(".met"))
+        self.assertEqual(len(met), 3, met)
+        for n in met:
+            with open(os.path.join(meet, n)) as f:
+                self.assertEqual(f.read(), "3", n)
+
+    def test_a_line_env_run_s_side_writes_into_a_part_s_output_is_quoted(self):
+        """What env/run or ssh writes to its standard error goes into the part's output (the start joins the two): a
+        line after the part's last line is no line of a run, quoted by name."""
+        os.environ["STANDIN_STDERR"] = "Warning: Permanently added the host to the list of known hosts."
+        try:
+            code, out, where = self.start(GIVEN)
+        finally:
+            del os.environ["STANDIN_STDERR"]
+        self.assertEqual(code, 1, out)
+        self.assertIn("a line that is no line of a run: Warning: Permanently added the host to the list of known hosts.", out)
+        self.assertNotIn("all checks passed", out)
 
     def test_a_part_whose_env_run_did_not_run_is_a_failure_by_name_and_never_left_out(self):
         for code, words in ((3, "its exit code is 3 (3 without a part's last lines is env/run's own"),
