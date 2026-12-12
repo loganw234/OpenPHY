@@ -607,7 +607,8 @@ What a joined pass rests on that a serial pass does not, and what it does not sh
   `.git`, `.ledger`, `__pycache__`, `build/` and `*.pyc` (so a `*.raw` or `*.log` file is in a serial run's container
   and in no part's). A file's mode and an empty directory are not copied.
 - `gates/parts.json` is the lead's and under no hash; the start and the join check only that its parts cover the
-  units. No part has a time limit: a part that never ends holds the start.
+  units. No part has a time limit: a part that never ends holds the start. What comes back under each part's
+  `build/` (its times file among it) is kept, and nothing reads it.
 - `tests/test_parts.py` holds the join and the start on a made-up tree whose `env/run` is a stand-in that runs each
   part on the same machine: nothing of the real `env/run`, `ssh`, the other machine, the image or the real gates.
   The refusal harness (`tests/fixtures/refusals/mutate.py`) runs only `tests/test_run.py` against a removal from
