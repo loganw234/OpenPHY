@@ -2393,18 +2393,20 @@ the surveyor's list alone the report points to a fuller report of the rings' mea
 (github.com/ckdur/RISCVConsole); nobody has opened it and the owner was not asked about it, so what this
 amendment calls not stated is not stated in the report that was read. The lead found these three things missing
 here only after a verifier's reading, by setting the surveyor's own table of what it left unread against this
-paragraph. A second reader was then given 53 of the rows and the 12 lines of that list, with four changes made
-by the lead among them and a key written and hashed first, and read each at the report (RR4); the three rows it
-was not given are of other things on the chip. It named all four changes. By the lead's count of its table it
-found 57 of the 65 the same, 3 different and 5 partly so; its own count says 55 the same, which its table does
-not bear out. Four rows were not the same without a change of the lead's (S3, S26, S27, S50): no sentence of
-this amendment rests on them, and the lead did not go back to the report for them. Where that reader says a
-thing is not stated, it read five chapters by line or by search and four by search only, and says so. Its brief
-asked it to write its own list of what the report does not state before it opened the claims; by its transcript
-it read the report first, and it wrote that list down nowhere before its report. By their transcripts and by the
-lead's listing of their folders neither reader saved a file of the repository; the lead has not read their two
-short filter scripts line by line. Both reports are in the lead's ledger, later than the last entry of the
-ledger's public copy. Nobody has read the design's files, and on the owner's terms nobody may.
+paragraph. The same has not been done for the first three surveyors' reports, on which A18's members rest: each
+lists things it did not read, and nobody has set those lists against A18 or the file. A second reader was then
+given 53 of the rows and the 12 lines of that list, with four changes made by the lead among them and a key
+written and hashed first, and read each at the report (RR4); the three rows it was not given are of other things
+on the chip. It named all four changes. By the lead's count of its table it found 57 of the 65 the same, 3
+different and 5 partly so; its own count says 55 the same, which its table does not bear out. Four rows were not
+the same without a change of the lead's (S3, S26, S27, S50): no sentence of this amendment rests on them, and
+the lead did not go back to the report for them. Where that reader says a thing is not stated, it read five
+chapters by line or by search and four by search only, and says so. Its brief asked it to write its own list of
+what the report does not state before it opened the claims; by its transcript it read the report first, and it
+wrote that list down nowhere before its report. By their transcripts and by the lead's listing of their folders
+neither reader saved a file of the repository; the lead has not read their two short filter scripts line by
+line. Both reports are in the lead's ledger, later than the last entry of the ledger's public copy. Nobody has
+read the design's files, and on the owner's terms nobody may.
 
 *The member.* One row more for ihp-sg13g2, in the form of A18's tables and held to the file by the same checks.
 With it that kit's set has five of the kit's own numbers and three of measured silicon, and the three sets have
