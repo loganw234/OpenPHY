@@ -76,8 +76,9 @@ R2. A18 has one table row for each member and for nothing else, and the row's fo
    is made one space.
 R3. A member whose line was set after a result is named in A18 in a sentence that holds the word "after".
 What these cannot see: whether a figure is its source's; whether a line is wise; whether a member was simulated
-before its line was written; a member that should be in a set and is not. While no line is marked as set after a
-result, R3 reads nothing.
+before its line was written; a member that should be in a set and is not; whether the first part of an id names
+its member's kit; whether the rows a member gives as read are that member's rows; whether a line's unit is its
+figure's. While no line is marked as set after a result, R3 reads nothing.
 
 What it cannot see: it holds names, exact quotations and the approved lines, not whether any sentence is
 true. A key named in the wrong place, a figure copied wrongly, a figure changed in spec/targets.json while its

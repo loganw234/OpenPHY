@@ -80,8 +80,9 @@ order (PLAN.md section 12): by A16 the one command is to be made faster before A
 kit is to get a set of reference circuits, simple circuits and devices with published figures, to be run through
 the generator before a cell made on that kit is trusted. By A18 the first sets are named: nineteen members over
 the three kits, each with its published figure, and with its line or the words that it has none, written before
-any is simulated. None is built yet, and none was found for jitter, noise, a comparator's offset or any circuit
-at 1 GHz or above.
+any is simulated. None is built yet. By the surveyors' one reading no measured figure was found for jitter,
+noise, a comparator's offset, a line driver, a pad's capacitance or any circuit at 1 GHz or above, and no set
+has a member for them.
 
 ## How the work is done
 

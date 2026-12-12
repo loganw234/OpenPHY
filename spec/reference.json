@@ -2,7 +2,7 @@
  "about": "The reference sets of PLAN.md's amendments A17 and A18: for each kit a short list of simple circuits and devices with a published figure, to be made by the generator's own steps and set against that figure. Every line here was written before any member was simulated. The words under made, figure_words, conditions_words and line_words are the words of A18's tables; tests/test_plan_amendments.py (its class ReferenceSet) holds the two to each other and holds this file's form. Nothing here says a figure is its source's: each was read at its source by a surveyor and again by a second reader (the two rows under read), and by nobody else.",
  "decided": "2026-12-12",
  "tiers": {
-  "kit": "the kit's own numbers: what its maker publishes about it; a miss is a fault of the project's own",
+  "kit": "the kit's own numbers: what its maker publishes about it; a miss is taken first as a fault of the project's own, and can be the maker's model missing the maker's own table (two members have no line for that reason)",
   "silicon": "measured silicon: a published measurement of something fabricated on the kit; a miss does not say whose it is"
  },
  "line_kinds": {
@@ -261,7 +261,7 @@
    "figure_words": "a measured fit of the period against the count of stages: 0.240 ns times the count, plus 4.19 ns, over 14 taps of 3 to 161 stages on chip 1, residuals -0.66 to +0.76 ns; a second chip about 2 percent slower",
    "conditions_words": "stated: 3.300 V at the core supply, room temperature and not controlled, a scope on a divide-by-8 pad, 8 times the median of 30 single-period readings, 3 runs each; the second chip's readings were taken another way, by its second reader's note",
    "line": null,
-   "line_words": "no line here: section 6's row for X and amendment A7 hold this ring, and this amendment adds nothing to them",
+   "line_words": "no line here or anywhere: section 6's row for X reports this ring with no pass line, amendment A7 adds none, and this amendment adds nothing to them",
    "source": "github.com/mattvenn/ttgf0p2-vgaringosc-measurements, its README and chip1/div8_uio7/sweep_div8.csv",
    "read": [
     "RS2 S1, S3 and S5",
@@ -278,7 +278,7 @@
    "quantity": "matching (the sampler's offset)",
    "made": "a pair of 3.3 V n-devices and a pair of p-devices, each device W 0.44 um and L 0.28 um, so that 1 over the root of W times L is 2.85 for each micron; the spread, one sigma, of the difference of the pair's linear thresholds over a Monte Carlo run",
    "figure_words": "about 25 mV for the n pair and for the p pair, read by eye off the maker's plot of measured and simulated points by two readers; the second gives its reading as good to about 1 mV",
-   "conditions_words": "stated: the threshold is the gate voltage at a drain current of 0.1 uA times W over L, with the drain at 0.1 V; not stated: the count of samples behind a point, and the W and L of a point; the size above is the lead's choice",
+   "conditions_words": "stated: the threshold is the gate voltage at a drain current of 0.1 uA times W over L, with the drain at 0.1 V; not stated: the count of samples behind a point; the rows give a point by its 1 over the root of W times L and not by its W and L, and the size above is the lead's choice",
    "line": {
     "kind": "inside",
     "min": 20,
@@ -316,7 +316,7 @@
     "RR3 K1: SAME"
    ],
    "built_by": "R",
-   "known_before": "issue 1259 on the kit's repository quotes a simulator run of the kit's version 0.3.0 at 27 C that gives 479 uA/um at the typical corner (RS3 K16; RR3 K16: SAME)",
+   "known_before": "issue 1259 on the kit's repository quotes a simulator run of the kit's version 0.3.0 at 27 C that gives 479 uA/um at the typical corner (RS3 K16; RR3 K16: SAME); the maker's own model report gives 488 uA/um simulated for a device 10 um by 0.13 um (RS3 K17; RR3 read the 488 the same and differs from the row in other cells)",
    "after_a_result": false
   },
   {
@@ -340,7 +340,7 @@
     "RR3 K4: SAME"
    ],
    "built_by": "R",
-   "known_before": "the same issue's run gives 203.1 uA/um at the typical corner (RS3 K16; RR3 K16: SAME)",
+   "known_before": "the same issue's run gives 203.1 uA/um at the typical corner (RS3 K16; RR3 K16: SAME); the maker's own model report, dated 2019 in its header, gives 232 uA/um simulated for a device 10 um by 0.13 um (RS3 K18; RR3 K18: SAME)",
    "after_a_result": false
   },
   {
@@ -425,7 +425,7 @@
     "RR3 S7 and S9: the source's figures are the surveyor's; the one difference found was the lead's planted figure"
    ],
    "built_by": "R",
-   "known_before": "measured over the issue's 479 uA/um is 0.924, by the lead's arithmetic; the same run gives 382 and 581 uA/um at the slow and fast corners, and the measured 442.7 lies between them",
+   "known_before": "measured over the issue's 479 uA/um is 0.924, by the lead's arithmetic; the same run gives 382 and 581 uA/um at the slow and fast corners, and the measured 442.7 lies between them; the maker's own model report gives 488 uA/um simulated (RS3 K17, as under sg-k-idn)",
    "after_a_result": false
   },
   {
@@ -448,7 +448,7 @@
     "RR3 S8 and S10: SAME"
    ],
    "built_by": "R",
-   "known_before": "measured over the issue's 203.1 uA/um is 0.951, by the lead's arithmetic; the same run gives 161.4 and 261.2 uA/um at the slow and fast corners, and the measured 193.2 lies between them",
+   "known_before": "measured over the issue's 203.1 uA/um is 0.951, by the lead's arithmetic; the same run gives 161.4 and 261.2 uA/um at the slow and fast corners, and the measured 193.2 lies between them; the maker's own model report gives 232 uA/um simulated (RS3 K18; RR3 K18: SAME)",
    "after_a_result": false
   }
  ],
@@ -461,6 +461,6 @@
  "not_named": [
   "sky130A, rows of RS1 that RR1 read again: the measured ring and the table's ring delays told of above (S1, S2, K5, K6, K7, K8, K9); the thresholds of its tables, where no method of extraction is stated and, for the short n-device, the table's own model figure lies below its band (K3, K4); its other resistors and the resistors' temperature coefficients (K11, K12, K19); its capacitors and its interlayer, oxide, overlap and junction capacitances (K13, K14, K15, K18); its models' mismatch and noise parameters (K16, K17); what its pads' guide says of their limits (K20); measurements of a memory test chip (S8, S9, S10); a paper's measured devices at 77 K and 300 K, given as a fitted model's error and not as figures (S12).",
   "gf180mcuD, rows of RS2 that RR2 read again: the other taps and tests of the ring's own project (S2, S4, S6); other rings and oscillators on shuttle chips (S7, S8, S9, S10, S11); a voltage reference, a buffer, a capacitor, two converters, a timer, a gate and digital designs on shuttle chips, each of which needs its designer's own circuit (S12, S13, S14, S15, S16, S17, S18, S19); one paper's converter and amplifiers, which the second reader did not reach (S20); its thresholds, off current and 5 V devices (K1, K2, K5, K6, K7); its gate oxide capacitance, its capacitor, its high-resistance poly, and its resistors' temperature coefficients and matching (K8, K11, K13, K14, K21); an inverter's figures in its library's timing file and databook, and the library's corners (K15, K16, K17); its pads' protection target and delay (K18, K19).",
-  "ihp-sg13g2, rows of RS3 that RR3 read again: a third party's reading of the p-device's file (S3); a measured oxide capacitor and a measured junction (S5, S6); its long-channel threshold (K3); its Miller and junction capacitances, and its oxide thickness, where the second reader found the surveyor's row not the source's (K6, K7, K8); its other two resistors (K9, K11); its metals' sheet resistances, its capacitor and its metal-to-metal capacitances (K12, K13, K14, K15); two more tables of the maker's model reports (K19, K20); its pads' simulated drive currents and their timing file (K21, K22, K23); its models' statistics (K24). Rows K16, K17 and K18 stand beside members above as what was known of a simulation."
+  "ihp-sg13g2, rows of RS3 that RR3 read again: a third party's reading of the p-device's file (S3); a measured oxide capacitor and a measured junction (S5, S6); its long-channel threshold (K3); its Miller and junction capacitances (K6, K7), and its oxide thickness, where the second reader found the surveyor's row not the source's (K8); its other two resistors (K9, K11); its metals' sheet resistances, its capacitor and its metal-to-metal capacitances (K12, K13, K14, K15); two more tables of the maker's model reports (K19, K20); its pads' simulated drive currents and their timing file (K21, K22, K23); its models' statistics (K24). Rows K16, K17 and K18 stand beside members above as what was known of a simulation."
  ]
 }
