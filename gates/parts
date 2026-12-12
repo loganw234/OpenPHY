@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""A whole run of the one command in parts, each in a container of its own.
+
+    OPENPHY_ENV_HOST=NAME python -I -B gates/parts PARTS.json OUTDIR
+
+It is run from the tree's root, on the machine that holds the tree (not in the image). It reads PARTS.json (the
+lead's gates/parts.json: {"parts": [[unit, ...], ...]}, an "about" beside it allowed), and refuses it by name unless
+its parts cover the units of this tree (gates/run's units_of, from the one reading of gates/parcels.json and the
+listing of tests/) each exactly once. It lists the tree as gates/run lists it, reads each listed file once, and
+writes them into OUTDIR/part-NN/tree for every part (OUTDIR must be outside the tree, and empty or not there). It
+then starts, at the same time, one env/run for each part, in that part's copy:
+
+    python -I -B <copy>/env/run -- python3 -I -B gates/run --part=UNIT,UNIT,...
+
+each in a container of its own on the machine OPENPHY_ENV_HOST names (a name, and not "local": parts in one place,
+or in one container, are what README's limit on --jobs is about; with no host it refuses). It waits for all of them,
+keeps each part's output and error, as they came, in OUTDIR/part-NN/output.txt and its exit code in exit.txt (what
+the part wrote under build/ comes back into its copy's build/, the times file among it), then runs the join
+(gates/run --join, from this tree, on those directories) and prints what the join prints, and exits with its code.
+It starts no container itself and leaves OPENPHY_NO_DOCKER as it is. What it did and when is in OUTDIR/start.txt,
+and the id of every process it started in OUTDIR/pids.txt. A part whose env/run did not run (its exit codes 3, 4
+and 5) is the join's to name: it is never left out.
+
+Exit code: the join's (0 a pass, 1 a failure); 2 when it refused, with nothing started.
+"""
+import sys
+if __name__ == "__main__" and (not sys.flags.isolated or sys.pycache_prefix is not None):
+    sys.stdout.write("gates/parts refused: it is started with -I and without a compiled-file prefix; nothing was run\n")
+    sys.exit(2)
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import os
+import subprocess
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class Refused(Exception):
+    """What is given cannot be run; it says why, and nothing is started."""
+
+
+def the_command():
+    """gates/run of this tree, loaded as a module (it runs nothing when loaded so): its listing, its reading of JSON,
+    its units and its digest are the ones every part and the join use."""
+    loader = importlib.machinery.SourceFileLoader("one_command_for_parts", os.path.join(ROOT, "gates", "run"))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("one_command_for_parts", loader))
+    before, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = before
+    return module
+
+
+def the_parts(run, path, units):
+    """The parts PARTS.json gives, each a list of units, checked: JSON with no key twice, {"parts": [[unit, ...],
+    ...]} (and "about"), no part empty, every unit a unit of this tree, none twice, none left out."""
+    try:
+        data = json.loads(run.read_bytes(os.path.abspath(path)).decode("utf-8"), object_pairs_hook=run.no_twice)
+    except run.Named as exc:
+        raise Refused("%s cannot be read: %s" % (path, exc))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise Refused("%s is not JSON: %s" % (path, exc))
+    if not isinstance(data, dict) or not isinstance(data.get("parts"), list) or set(data) - {"parts", "about"}:
+        raise Refused("%s is not {\"parts\": [[unit, ...], ...]} (and \"about\")" % path)
+    parts = data["parts"]
+    if not parts:
+        raise Refused("%s gives no part" % path)
+    seen = {}
+    for k, part in enumerate(parts, 1):
+        if not isinstance(part, list) or not part or not all(isinstance(u, str) for u in part):
+            raise Refused("%s: part %d is not a list of one unit or more, each a name" % (path, k))
+        for u in part:
+            if u not in units:
+                raise Refused("%s: part %d names %s, which is no unit of this tree (its units are %s)"
+                              % (path, k, run.shown(u), ", ".join(units)))
+            if u in seen:
+                raise Refused("%s: %s is in part %d and in part %d; a unit is in one part, once" % (path, u, seen[u], k))
+            seen[u] = k
+    missing = [u for u in units if u not in seen]
+    if missing:
+        raise Refused("%s leaves out %s; every unit of this tree is in one part" % (path, ", ".join(missing)))
+    return parts
+
+
+def main(argv):
+    if len(argv) != 2:
+        sys.stdout.write(__doc__)
+        return 2
+    try:
+        return start(argv[0], argv[1])
+    except Refused as exc:
+        sys.stdout.write("gates/parts refused: %s; nothing was run\n" % exc)
+        return 2
+
+
+def start(parts_file, outdir):
+    host = os.environ.get("OPENPHY_ENV_HOST", "")
+    if not host or host == "local":
+        raise Refused("OPENPHY_ENV_HOST %s; each part runs in a container of its own on the machine it names, and parts "
+                      "in one place are what README's limit on --jobs is about"
+                      % ("is not set" if not host else "is 'local'"))
+    run = the_command()
+    try:
+        reg = run.read_json("gates/parcels.json")
+        units = run.units_of(reg, run.test_modules())
+    except run.Named as exc:
+        raise Refused("the units of this tree cannot be listed: %s" % exc)
+    except (KeyError, TypeError, AttributeError, IndexError, ValueError) as exc:
+        raise Refused("the units of this tree cannot be listed: %s: %s" % (type(exc).__name__, exc))
+    parts = the_parts(run, parts_file, units)
+    out = os.path.abspath(outdir)
+    root = os.path.normcase(os.path.realpath(ROOT))
+    real = os.path.normcase(os.path.realpath(out))
+    if real == root or real.startswith(root.rstrip(os.sep) + os.sep):
+        raise Refused("%s is inside the tree; the parts' copies are made outside it" % outdir)
+    if os.path.lexists(out) and (not os.path.isdir(out) or os.path.islink(out) or os.listdir(out)):
+        raise Refused("%s is there and is not an empty directory; a run's results are never written over" % outdir)
+    try:
+        files = run.walked_files()
+        data = dict((rel, run.read_bytes(os.path.join(ROOT, *rel.split("/")))) for rel in files)
+    except run.Named as exc:
+        raise Refused("the tree cannot be copied: %s" % exc)
+    digest = run.tree_digest(dict((rel, hashlib.sha256(b).hexdigest()) for rel, b in data.items()))
+    os.makedirs(out, exist_ok=True)
+    log = open(os.path.join(out, "start.txt"), "w", encoding="utf-8", newline="\n")
+    began = time.monotonic()
+
+    def say(text):
+        log.write("%s  %8.1f s  %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S %z"), time.monotonic() - began, text))
+        log.flush()
+
+    say("%d files of the tree read once, digest %s; %d parts on %s" % (len(data), digest, len(parts), host))
+    dirs = []
+    for k, part in enumerate(parts, 1):
+        d = os.path.join(out, "part-%02d" % k)
+        for rel, b in data.items():
+            path = os.path.join(d, "tree", *rel.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(b)
+        with open(os.path.join(d, "units.txt"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("".join(u + "\n" for u in part))
+        dirs.append(d)
+    say("copies made")
+    procs = []
+    try:
+        for k, (d, part) in enumerate(zip(dirs, parts), 1):
+            copy = os.path.join(d, "tree")
+            argv = [sys.executable, "-I", "-B", os.path.join(copy, "env", "run"), "--", "python3", "-I", "-B", "gates/run",
+                    "--part=" + ",".join(part)]
+            output = open(os.path.join(d, "output.txt"), "wb")
+            try:
+                proc = subprocess.Popen(argv, cwd=copy, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
+            except OSError as exc:
+                output.close()
+                say("part %d not started: %s" % (k, exc))
+                procs.append((d, None, None))
+                with open(os.path.join(d, "exit.txt"), "w") as f:
+                    f.write("not started: %s\n" % exc)
+                continue
+            procs.append((d, proc, output))
+            with open(os.path.join(out, "pids.txt"), "a", encoding="utf-8", newline="\n") as f:
+                f.write("part-%02d %d\n" % (k, proc.pid))
+            say("part %d started (pid %d): %s" % (k, proc.pid, ",".join(part)))
+        for k, (d, proc, output) in enumerate(procs, 1):
+            if proc is None:
+                continue
+            code = proc.wait()
+            output.close()
+            with open(os.path.join(d, "exit.txt"), "w", encoding="utf-8", newline="\n") as f:
+                f.write("%d\n" % code)
+            say("part %d ended, exit code %d" % (k, code))
+    finally:
+        for d, proc, output in procs:          # stopped only by the ids this run recorded
+            if proc is not None and proc.poll() is None:
+                proc.terminate()
+    joined = subprocess.run([sys.executable, "-I", "-B", os.path.join(ROOT, "gates", "run"), "--join"] + dirs, cwd=ROOT,
+                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    with open(os.path.join(out, "join.txt"), "wb") as f:
+        f.write(joined.stdout)
+    say("join ended, exit code %d" % joined.returncode)
+    log.close()
+    sys.stdout.flush()
+    sys.stdout.buffer.write(joined.stdout)
+    sys.stdout.buffer.flush()
+    return joined.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
