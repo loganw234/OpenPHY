@@ -2543,8 +2543,9 @@ member and what it leaves unstated.** *Adds nothing to a row of section 6. Adds 
 Changes one cell of A19's row for its member, and that member's conditions, source, rows read and known figures
 in the file. Changes no pass line, no gate and no check.* This amendment was written on 2026-12-12 by the lead.
 No verifier had read it when it was written, and no whole run of the one command had been made on a tree that
-holds it. The owner has not read it. His answer below allows a reading; what is made of that reading here is the
-lead's, and his to overrule.
+holds it. A verifier read it afterwards on a copy with errors planted (WA20); five places of it and one string
+of the file were mended after its reading, and no verifier has read those mends. The owner has not read it. His
+answer below allows a reading; what is made of that reading here is the lead's, and his to overrule.
 
 *The owner's words.* One message of 2026-12-12, quoted whole, as he wrote it. The lead's ledger records it at
 the entry of 11:53:56, which is later than the last entry of the ledger's public copy. A19 says that the report
@@ -2562,10 +2563,12 @@ placed it: the folder of the measurement's results holds no report. Its text sta
 The lead ruled that this text is the report his answer allows, with the tables and logs of the results folder as
 for the first report, and told him. Read on that ruling: the three text files of the report's folder, the eleven
 files of the results folder, the repository's page, the first lines of its licence file, listings of those two
-folders, and the list of commits of the results folder. Not allowed and not read: the build file and the script
-that stand in the report's folder, any picture, plot or PDF, any code, netlist or simulation file, anything else
-of the repository, a mirror or a fork. The other places the first report points to are not covered by his
-answer, and nobody has opened them. The answer makes nothing a member and sets no line.
+folders, and the list of commits of the results folder. The surveyor also listed, once and by its names only,
+the folder that the results folder stands in; the lead's brief allowed that listing only if the results folder
+was not at its believed place, and it was there. Not allowed and not read: the build file and the script that
+stand in the report's folder, any picture, plot or PDF, any code, netlist or simulation file, anything else of
+the repository, a mirror or a fork. The other places the first report points to are not covered by his answer,
+and nobody has opened them. The answer makes nothing a member and sets no line.
 
 *What was read, and by whom.* A fifth survey. One surveyor read the eleven files of the results folder and then
 the three files of the text, and set down 111 rows on them, three rows on the repository and its licence, a
@@ -2584,17 +2587,19 @@ reading found the same, on rows that the lead had changed and for which the seco
 value, which is the surveyor's, and for the licence on one row found partly so, as it says there. What no second
 reader read: the build file and the script of the report's folder, any picture, plot or PDF, and anything else
 of the repository. RR5b did not read one of the five runs' logs or the log of the programming tool. RR5a covered
-296 lines of one log by a script alone and read three lines of the licence file. Each searched for the words its
-report lists and for no others. By their transcripts and by the lead's listing of their folders no reader of the
-three saved a file of the repository; the lead has not read their short filter scripts line by line. The four
-reports are in the lead's ledger, later than the last entry of the ledger's public copy.
+296 lines of one log by a script alone, read three lines of the licence file, and read of the repository's page
+only what a search for six words showed. Each searched for the words its report lists and for no others. By
+their transcripts and by the lead's listing of their folders no reader of the three saved a file of the
+repository; the lead has not read their short filter scripts line by line. The four reports are in the lead's
+ledger, later than the last entry of the ledger's public copy.
 
 *What the fuller report is.* Its text is a form. The measured figures of the two rings are names in it, filled
-in from the results folder when the report is built, and no built report, table or plot is in the repository. So
-those figures stand as numbers only in the folder's README, its tables and its logs. The text does not say where
-a built report is published, and the first report's pointer to a file of it is borne out by nothing that was
-read. The repository's licence file begins "MIT License", by the surveyor and by the three lines one second
-reader read; that is recorded and not judged, and no file of the repository is in this tree.
+in from the results folder when the report is built, and no built report, table or plot stands in the listings
+that were read; the rest of the repository was listed by nobody. So those figures stand as numbers only in the
+folder's README, its tables and its logs. The text does not say where a built report is published, and the first
+report's pointer to a file of it is borne out by nothing that was read. The repository's licence file begins
+"MIT License", by the surveyor and by the three lines one second reader read; that is recorded and not judged,
+and no file of the repository is in this tree.
 
 *What it leaves unstated.* The four things that A19 gives as not stated for the measured figure are not stated
 in the fuller report's text or in its results folder either, by the surveyor and by both second readers: the
@@ -2603,7 +2608,11 @@ table's two figures were formed from. The text itself lists a reading of the sup
 board's jumpers among its next steps, and its "some 40 mV lost in the supply path" while the other ring runs is
 its estimate and no reading. By the arithmetic of all three readers the table's 130.8 and 135.4 MHz are the
 means of the readings of each ring alone in three of the five runs; no source says so. So the member still has
-no stated supply at the chip, no temperature and no count of chips, and A19's reasons for no line stand.
+no stated supply at the chip, no temperature and no count of chips, and A19's reasons for no line stand. The
+first of them is the first report's alone: neither the fuller report's text nor its results folder calls the
+result not yet justified, by the surveyor and by the second reader of each, who searched for the words. The
+count of 132 restarts in the member's figure stands in the folder's README as in the first report; neither
+second reader rebuilt it from the logs it read.
 
 *What it adds.*
 - The three special stages are among the stages counted. The text says that three stages are special, and its
@@ -2652,8 +2661,9 @@ this ring over corners, supply and temperature. The file's account of itself nam
 test is not changed: its first check of the file still asks two entries of rows read, one that begins with a
 surveyor's report and one that begins with a second reader's, and each of this member's two now goes on to the
 fifth survey's. `research/FINDINGS.md`: item 38's sentence that the fuller report was opened by nobody now tells
-of this reading, and the file's last section names the fifth survey. README.md: its passage on the sets names
-this amendment.
+of this reading, and the file's last section names the fifth survey. That file was changed in this amendment's
+commit and not in a commit of its own, as A18 and A19 have it for their corrections. README.md: its passage on
+the sets names this amendment.
 
 *Not done by this amendment.* Nothing is built or simulated. No figure of the fuller report or of its results
 folder is given a line or used as a target. The file's list of rows read twice and not named is not extended:
