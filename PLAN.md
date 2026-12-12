@@ -2415,7 +2415,7 @@ twenty members, seventeen of them parcel R's to build.
 
 | member | what is made | the published figure | conditions: stated, not stated, assumed | line |
 |---|---|---|---|---|
-| sg-s-ring | a ring of 13 inverting stages of low-voltage devices at L 0.45 um, each stage a p-device of width 4 x 3.4 um and an n-device of 4 x 1.3 um as the report writes the widths (the rows read do not say whether as fingers), made from the report's words and from no file of the design; its frequency at the slow, typical and fast corners, with no wiring, no pad and none of the measured ring's three special stages | 130.8 MHz measured at the ring, which is the pad's 4.088 MHz times the divider's 32, this ring running alone; 4.0 percent lower while the chip's other ring runs; a spread of 1.24 percent over 132 restarts | stated: the ring's supply from a 1.2 V regulator on the board, room temperature with no number, a gate of 1 s for the pad's figure; not stated: the supply as measured at the chip, how many chips, which runs the table's figures were formed from, the load of an ordinary stage; the rows read do not say whether the three special stages are among the thirteen | no line: the report itself calls this result not yet justified, it gives no reading of the supply at the chip, and the ring made here is the report's stage by its words and not the measured ring; reported: the result at the three corners and its ratio to the measured 130.8 MHz, beside the report's own simulated 223.9 MHz (schematic with the pad) and 188.8 MHz (extracted, typical) |
+| sg-s-ring | a ring of 13 inverting stages of low-voltage devices at L 0.45 um, each stage a p-device of width 4 x 3.4 um and an n-device of 4 x 1.3 um as the report writes the widths (the rows read do not say whether as fingers), made from the report's words and from no file of the design; its frequency at the slow, typical and fast corners, with no wiring, no pad and none of the measured ring's three special stages | 130.8 MHz measured at the ring, which is the pad's 4.088 MHz times the divider's 32, this ring running alone; 4.0 percent lower while the chip's other ring runs; a spread of 1.24 percent over 132 restarts | stated: the ring's supply from a 1.2 V regulator on the board, room temperature with no number, a gate of 1 s for the pad's figure; not stated in the report, nor in the fuller report read since: the supply as measured at the chip, how many chips, which runs the table's figures were formed from; not stated in the report: the load of an ordinary stage; by the fuller report's figure, which draws N-3 ordinary stages for a ring of N, the three special stages are among the thirteen | no line: the report itself calls this result not yet justified, it gives no reading of the supply at the chip, and the ring made here is the report's stage by its words and not the measured ring; reported: the result at the three corners and its ratio to the measured 130.8 MHz, beside the report's own simulated 223.9 MHz (schematic with the pad) and 188.8 MHz (extracted, typical) |
 
 *Why a member, and why no line.* Its report is the one report of a measured circuit on this kit that any survey
 found, and the owner allowed it to be read. A line between the corners would fail on the report's own figures:
@@ -2477,6 +2477,129 @@ labels them so. None of these is changed here: they are a later seam's. Item 38 
 same places, and neither list is offered as complete. `research/FINDINGS.md` is corrected in a commit of its
 own, as A18 says. Rows S54 to S56 of the survey, on the chip's converter, its serial port and its pads, went to
 no second reader and are used nowhere.
+
+**A20. The fuller report of that ring's measurement, read on the owner's second word: what it adds to A19's
+member and what it leaves unstated.** *Adds nothing to a row of section 6. Adds no member and sets no line.
+Changes one cell of A19's row for its member, and that member's conditions, source, rows read and known figures
+in the file. Changes no pass line, no gate and no check.* This amendment was written on 2026-12-12 by the lead.
+No verifier had read it when it was written, and no whole run of the one command had been made on a tree that
+holds it. The owner has not read it. His answer below allows a reading; what is made of that reading here is the
+lead's, and his to overrule.
+
+*The owner's words.* One message of 2026-12-12, quoted whole, as he wrote it. The lead's ledger records it at
+the entry of 11:53:56, which is later than the last entry of the ledger's public copy. A19 says that the report
+it read points to a fuller report of the rings' measurement in another repository
+(github.com/ckdur/RISCVConsole) and that nobody had opened it. The lead asked him whether a reader may open that
+fuller report, for figures only and copying no file; the two answers offered were "Yes, read only" and "Leave
+it". His answer:
+
+> Yes, read only
+
+*The lead's reading of it* (the lead's; his to overrule). The terms are those of his first answer: a reader may
+open that report and read its figures, no file of the repository is saved anywhere, and a figure, its unit,
+where it stands and a short phrase may enter this tree. The report was not where the fourth survey's row had
+placed it: the folder of the measurement's results holds no report. Its text stands in a folder beside that one.
+The lead ruled that this text is the report his answer allows, with the tables and logs of the results folder as
+for the first report, and told him. Read on that ruling: the three text files of the report's folder, the eleven
+files of the results folder, the repository's page, the first lines of its licence file, listings of those two
+folders, and the list of commits of the results folder. Not allowed and not read: the build file and the script
+that stand in the report's folder, any picture, plot or PDF, any code, netlist or simulation file, anything else
+of the repository, a mirror or a fork. The other places the first report points to are not covered by his
+answer, and nobody has opened them. The answer makes nothing a member and sets no line.
+
+*What was read, and by whom.* A fifth survey. One surveyor read the eleven files of the results folder and then
+the three files of the text, and set down 111 rows on them, three rows on the repository and its licence, a
+paragraph on where the report is published, and for each of the two folders a list of nine conditions with what
+the source states of each (RS5, two reports). Two second readers were then given all of that, one the folder's
+64 rows and lines and one the text's 69, each with four changes made by the lead among them and a key written
+and hashed first, and read each at the source (RR5a, RR5b). By the order of its calls each wrote its own list of
+what the source states before it opened the rows. Each named its four changes. Their own counts of their
+verdicts do not add up, and both say so; by the lead's count of their tables RR5a found 50 of its 64 the same, 3
+different, 8 partly so and 3 not at the source, and RR5b found 55 of its 69 the same, 5 different, 3 partly so,
+5 not at the source and one that it did not read, a row on three plots that are not in the repository. Of the
+eight found different, seven are changes of the lead's; the lead's eighth change is among those found partly so;
+the one difference that is the surveyor's own is the file in which two sections of the text stand. The rows not
+at the source are rows that themselves say a thing was not found. This amendment rests on rows that the second
+reading found the same, on rows that the lead had changed and for which the second reader gave the source's own
+value, which is the surveyor's, and for the licence on one row found partly so, as it says there. What no second
+reader read: the build file and the script of the report's folder, any picture, plot or PDF, and anything else
+of the repository. RR5b did not read one of the five runs' logs or the log of the programming tool. RR5a covered
+296 lines of one log by a script alone and read three lines of the licence file. Each searched for the words its
+report lists and for no others. By their transcripts and by the lead's listing of their folders no reader of the
+three saved a file of the repository; the lead has not read their short filter scripts line by line. The four
+reports are in the lead's ledger, later than the last entry of the ledger's public copy.
+
+*What the fuller report is.* Its text is a form. The measured figures of the two rings are names in it, filled
+in from the results folder when the report is built, and no built report, table or plot is in the repository. So
+those figures stand as numbers only in the folder's README, its tables and its logs. The text does not say where
+a built report is published, and the first report's pointer to a file of it is borne out by nothing that was
+read. The repository's licence file begins "MIT License", by the surveyor and by the three lines one second
+reader read; that is recorded and not judged, and no file of the repository is in this tree.
+
+*What it leaves unstated.* The four things that A19 gives as not stated for the measured figure are not stated
+in the fuller report's text or in its results folder either, by the surveyor and by both second readers: the
+supply as measured at the chip, the temperature as a number, how many chips were measured, and which runs the
+table's two figures were formed from. The text itself lists a reading of the supply with a multimeter at the
+board's jumpers among its next steps, and its "some 40 mV lost in the supply path" while the other ring runs is
+its estimate and no reading. By the arithmetic of all three readers the table's 130.8 and 135.4 MHz are the
+means of the readings of each ring alone in three of the five runs; no source says so. So the member still has
+no stated supply at the chip, no temperature and no count of chips, and A19's reasons for no line stand.
+
+*What it adds.*
+- The three special stages are among the stages counted. The text says that three stages are special, and its
+  figure of the ring draws N-3 ordinary inverters for a ring of N, with N 13 or 101. So by that figure the
+  measured ring of 13 has ten ordinary stages and three special ones; no sentence of the text says so in words.
+- The stage's devices are as the first report gives them, and the text does not say whether the four in each
+  width are fingers.
+- The report's simulations were made with ngspice-47 and the kit's PSP103 models on schematic netlists. Its
+  extraction was made with KLayout-PEX in its 2.5D mode, with coupling capacitance and with no resistance.
+- The text gives the ring's frequency as moving "about 12 percent per 100 mV" of supply and, by one second
+  reader's remark, does not say whether that is simulated or measured. The folder's README says that the
+  extracted ring would run at the measured frequency "with about 0.97 V". Neither is a measurement of the
+  supply.
+- The instrument is a counter in the board's FPGA with a gate of 1 s, and the pad carries the ring's frequency
+  divided by 32.
+- The measurement is dated 2026-10-29 in the folder's README and in its file of versions, and nowhere in the
+  text.
+
+One thing the source says against itself: the folder's README says that one control bit of the ring has no
+effect, and the log beside it gives 392706 against 417320 edges in 100 ms for the ring of 13 with that bit
+changed. Setting the two side by side is the readers' doing and not the source's. This amendment takes no figure
+from that sentence of the README.
+
+*The member.* It stays as A19 names it: a ring of thirteen like stages made from the report's words, reported
+with no line. Its row is changed in one cell, the conditions, which now says that the fuller report leaves the
+same three things unstated and that the three special stages are among the thirteen. The second check of the
+plan's test holds that row to the file, so the row is changed where it stands, in A19. What is made is not
+changed. By the figure above the measured ring has ten such stages and three special ones, so the ring made here
+differs from it in three stages as well as in wiring, divider and pad; A19's paragraph on that stands.
+
+*What A19 says that is out of date.* A19's sentences are not changed, but for that cell. One is out of date with
+this amendment and stands as written: that nobody has opened the fuller report and that the owner was not asked
+about it. What A19 calls not stated can now be said of both reports, for the four things named above and for no
+others.
+
+*What this amendment does not show.* That a built report, which nobody here has seen, says no more than its text
+and its results folder. That the tables and logs of this results folder are the same files as those of the first
+report's data folder: nobody has set the one against the other. That the source is right where three readers
+agree on what it says. Which revision of the text was read, beyond the branch's name and the time of each
+reading; the results folder's list of commits shows one, c32ae7a. What the pictures and plots show. And all that
+A17 to A19 list.
+
+*Changed with it.* `spec/reference.json`: the member's conditions, its source, the rows it gives as read, and
+one clause more of what was known of a simulation, since the results folder holds further simulated figures of
+this ring over corners, supply and temperature. The file's account of itself names this amendment. The plan's
+test is not changed: its first check of the file still asks two entries of rows read, one that begins with a
+surveyor's report and one that begins with a second reader's, and each of this member's two now goes on to the
+fifth survey's. `research/FINDINGS.md`: item 38's sentence that the fuller report was opened by nobody now tells
+of this reading, and the file's last section names the fifth survey. README.md: its passage on the sets names
+this amendment.
+
+*Not done by this amendment.* Nothing is built or simulated. No figure of the fuller report or of its results
+folder is given a line or used as a target. The file's list of rows read twice and not named is not extended:
+the fifth survey's other rows are further figures of the same measurement of the same two rings, the report's
+simulations and its doubts, and they are in the readers' reports in the lead's ledger. The places that A19 lists
+as still saying that this ring's figures were read once are not changed.
 
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the

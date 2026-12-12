@@ -81,9 +81,10 @@ is to get a set of reference circuits, simple circuits and devices with publishe
 generator before a cell made on that kit is trusted. By A18 the first sets are named: nineteen members over the
 three kits, each with its published figure, and with its line or the words that it has none, written before any
 is simulated. By A19 a twentieth is named, a ring measured on SG13G2 whose report the owner allowed to be read,
-with the words that it has no line. None is built yet. By the surveyors' one reading no measured figure was
+with the words that it has no line. By A20 a fuller report of that measurement was read as well, also on his
+word; it leaves the ring with no line. None is built yet. By the surveyors' one reading no measured figure was
 found for jitter, noise, a comparator's offset, a line driver, a pad's capacitance or any circuit at 1 GHz or
-above, and no set has a member for them. What a pass of a set does not show is listed in A17 to A19, which say
+above, and no set has a member for them. What a pass of a set does not show is listed in A17 to A20, which say
 more than this passage.
 
 ## How the work is done

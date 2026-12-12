@@ -343,15 +343,18 @@ which is 65 ps at 0.13 um. [1, by V6]
       three readings of it, several edges circulating among them; it shows none. Neither reader fetched an image, so
       the report's plots were not read, one of the extracted 13-stage ring against its supply with the measured
       frequency among them; and a fuller report of the rings' measurement, to which by the surveyor's list this one
-      points in another repository, was opened by nobody. Not stated for the measured figures: the temperature as a
-      number, how many chips were measured, and how the table's two figures were formed from the five runs the
-      report speaks of. By the second reader's arithmetic alone, on the logs, the two equal the mean of the three
-      runs that hold a reading of a ring running alone; no sentence of the report says so. The chip's cells are two
-      custom libraries, and the report says their timing library was adapted from sky130's and not characterised on
-      SG13G2. For the rings' stages the report gives device sizes; by the surveyor's reading alone it names no
-      library cell for them. From a report dated October 2026 on IHP's September 2025 open run. [V: read at the
-      report by a surveyor and again by a second reader, RS4 and RR4; before them 1, by V6, the quoted words and the
-      0.77 read again by PV2 and by the lead; the two clauses that say "alone" are one reading each]
+      points in another repository, was opened by nobody then. It was read since, on the owner's second word, by a
+      fifth survey and two second readers (PLAN.md, A20; RS5, RR5a, RR5b): its text gives the rings' measured
+      figures as names filled in at build, and neither the text nor the tables and logs beside it state any of the
+      three things that follow. Not stated for the measured figures: the temperature as a number, how many chips
+      were measured, and how the table's two figures were formed from the five runs the report speaks of. By the
+      second reader's arithmetic alone, on the logs, the two equal the mean of the three runs that hold a reading of
+      a ring running alone; no sentence of the report says so. The chip's cells are two custom libraries, and the
+      report says their timing library was adapted from sky130's and not characterised on SG13G2. For the rings'
+      stages the report gives device sizes; by the surveyor's reading alone it names no library cell for them. From
+      a report dated October 2026 on IHP's September 2025 open run. [V: read at the report by a surveyor and again
+      by a second reader, RS4 and RR4; before them 1, by V6, the quoted words and the 0.77 read again by PV2 and by
+      the lead; the two clauses that say "alone" are one reading each]
     - gf180mcu: rings on a Tiny Tapeout chip, measured 2026-11-09, fit about 120 ps per stage at 3.3 V. The 7-track
       library gives 116.5 ps for that gate at fan-out one. The measurement page does not state the library; the
       design's source names the 7-track, 5 V-rated library's `inv_2`, run at 3.3 V. The project published no
@@ -614,3 +617,8 @@ of SATA Revision 3.0 appears to be served from sata-io.org; nobody here opened i
   first three surveyors' reports. Nobody has read these last mends, and no whole run of the repository's one command
   has been made on a tree that holds this text; that command and the tools that carry a tree to the public
   repository do not read prose.
+- **Survey 5 (2026-12-12)** read the fuller report of the SG13G2 rings' measurement in its authors' other
+  repository, which the owner allowed to be read for its figures in a second answer, copying no file: one surveyor,
+  then two second readers who were given its 133 rows and lines with eight changes of the lead's among them and
+  named all eight. One sentence of item 38 was changed from it and nothing else in this file. What it found, and
+  what its readers did not read, is in PLAN.md, A20. Nobody but the lead has read that sentence or that amendment.
