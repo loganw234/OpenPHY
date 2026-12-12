@@ -487,8 +487,8 @@ The times of a run. Every run that begins (not `--hash`, `--join`, a refusal or 
 that does not go back (`time.monotonic`), a tab, and the step as its own `ok` or `FAIL` line names it (the lead's
 tests, a gate's own tests, a control, a gate's run on its parcel's work); one line for each unit of a whole run
 (below; `unit controls:D`), one for the start's checks and one for the end's, and last one for the whole run. A file
-that cannot be written (`build/` a file or not writable, a directory where the file or its `.new` goes) is passed
-over in silence: it changes no line the run prints and no exit code. Nothing checks its figures, and it lies
+that cannot be written (`build/` not writable, a directory where the file or its `.new` goes) is passed over
+in silence: it changes no line the run prints and no exit code. Nothing checks its figures, and it lies
 under `build/`, which a gate's process can write.
 
 ## A whole run in parts
