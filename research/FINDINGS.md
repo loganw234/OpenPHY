@@ -307,13 +307,13 @@ which is 65 ps at 0.13 um. [1, by V6]
     the greatest values of IHP's process specification and not its targets: 0.021 is the greatest of TopMetal1's
     0.015, 0.018 and 0.021 (least, target, greatest), and 0.0145 the greatest of TopMetal2's 0.0075, 0.011 and
     0.0145. The same specification has a second row for each metal, from a snake structure: 0.014, 0.018 and 0.022
-    for TopMetal1 at a width of 1.5 um, and TopMetal2's same three figures at 2.0 um; so the greatest value it gives
-    for TopMetal1 is 0.022, not 0.021. [V; RS3 K13; RR3] Survey 3's rows give no thickness of either metal: which
-    thickness goes with which metal's name rests on the first surveys. sky130's thickest routing metal is 1.2 um at
-    0.0285. [V] The 0.0285 is the nominal of its table, between limits of 0.0212 and 0.0358, so the two kits'
-    resistances here are not on one basis. [V; RS1 K10; RR1] gf180mcu's top metal is 0.69, 0.99, 1.19 or 3.035 um by
-    option. [V] sky130 also has a redistribution layer above its metals. [1] (S3, T6, V1 claim 17, V6 claim 12;
-    survey 3)
+    for TopMetal1 at a width of 1.5 um, and 0.0075, 0.011 and 0.0145 for TopMetal2 at 2.0 um, the three of its first
+    row; so the greatest value it gives for TopMetal1 is 0.022, not 0.021. [V; RS3 K13; RR3] Survey 3's rows give no
+    thickness of either metal: which thickness goes with which metal's name rests on the first surveys. sky130's
+    thickest routing metal is 1.2 um at 0.0285. [V] The 0.0285 is the nominal of its table, between limits of 0.0212
+    and 0.0358, so the two kits' resistances here are not on one basis. [V; RS1 K10; RR1] gf180mcu's top metal is
+    0.69, 0.99, 1.19 or 3.035 um by option. [V] sky130 also has a redistribution layer above its metals. [1] (S3,
+    T6, V1 claim 17, V6 claim 12; survey 3)
 37. sky130's library inductor model is two 4.96 nH halves at 2.059 ohm each, and states neither a quality
     factor nor a self-resonance. [V] T6's crude estimate from the netlist is a quality factor near 45 at 3 GHz
     and self-resonance no higher than 3.4 GHz. [C, T6 only] A sky130 project's own octagonal inductor is
@@ -379,7 +379,9 @@ which is 65 ps at 0.13 um. [1, by V6]
       which shows a simulation of the layout extracted with Magic. No page states how many chips were measured. For
       the first two no supply or temperature of the measurement is stated. For the third the page says its devices
       run on the 3.3 V core supply, neither reader's row gives a temperature, and the one who measured it reports a
-      signal of about 100 mV at a loaded analog pin. [V; RS2 S7 to S9; RR2]
+      signal of about 100 mV at a loaded analog pin. The second reader found no instrument named on the page or in
+      that report, where the surveyor's row had named one; that rests on the second reader alone. [V; RS2 S7 to S9;
+      RR2]
     - Not retold here, by row. On gf180mcu: a bandgap, a capacitor, two oscillators with a control voltage and a
       buffer on Tiny Tapeout chips, and the maker's own plots of mismatch against its model (RS2 S10 to S14, K20,
       K21); and a converter from a paper, read once, which the second reader could not reach (RS2 S20). On SG13G2:
@@ -392,11 +394,11 @@ which is 65 ps at 0.13 um. [1, by V6]
     And one extracted-against-schematic pair without silicon: an SG13G2 ring whose routed, extracted netlist runs at
     0.48 to 0.53 of its schematic. [V] (S9, V7 claim 12)
     Places elsewhere in this repository rest on this item as it stood, were written before surveys 3 and 4, and are
-    not changed with this file. `spec/budget.py`, `spec/targets.json` (in two places) and a row of the plan's
-    amendment A7 that cites D13 call the SG13G2 chip's ratio of silicon to simulation read once. The plan's section
-    2 says that three rings have been measured against a prediction, and `research/plan_numbers.py` labels them so;
-    this item now tells of more. A verifier's search found these places and the lead read them; the list is not
-    offered as complete.
+    not changed with this file. `spec/budget.py` (in two places), `spec/targets.json` (in the two written from them)
+    and a row of the plan's amendment A7 that cites D13 call the SG13G2 chip's ratio of silicon to simulation read
+    once. The plan's section 2 says that three rings have been measured against a prediction, and
+    `research/plan_numbers.py` labels them so; this item now tells of more. A verifier's search found these places
+    and the lead read them; the list is not offered as complete.
 39. sky130's and gf180mcu's transistor models are binned BSIM4; IHP's are PSP 103.6, a different model family
     that the simulator must support. [V] sky130 has an open report of non-physical behaviour since 2022. [V]
     gf180mcu's corners are described as "primarily for predicting static logic delay". [1] One open report says
@@ -581,21 +583,28 @@ of SATA Revision 3.0 appears to be served from sata-io.org; nobody here opened i
 - **Cost:** 22 agents, 5,420,197 tokens by the harness's notices (survey 1: 2,955,603; survey 2: 2,464,594;
   the seven verifiers 1,547,622 of that). The lead's own use is not measured.
 - **Surveys 3 and 4 (2026-12-12)** read the web again for reference figures: three surveyors, one for each kit, and
-  then one surveyor on the SG13G2 ring's own report, which the owner allowed to be read for its figures, copying no
-  file; the tables of numbers and the logs in the folder below that report were read too, on the lead's ruling. The
-  rows went to second readers, who were given the rows and not the reports; eight rows did not go: two that the lead
-  set aside (RS1 S3 and S11), two that the surveyor's own later rows replaced (RS3 S1 and S2), a third party's check
-  (RS3 S4), and three on other parts of the SG13G2 chip (RS4 S54 to S56). The lead had altered the rows in sixteen
-  places as a control, listed in keys written before the second readers began, and the second readers caught
-  fifteen. The one missed was a condition added to a measured figure in the sky130 ring's row, a trim setting that
-  the source does not give for it; what item 38 says of that ring's trim therefore rests on the surveyor alone.
-  Items 36, 38 and 40 were corrected from rows read twice; where a sentence rests on one reading, it says so. What
-  the correction does not show: that a source is right where two readers agree on what it says; which revision of a
-  page or file was read, beyond the time of reading each row gives and a revision where a row names one; that "not
-  stated" means more than that the readers did not find it; and anything about the older text of these items, whose
-  reports were not read again. The lead's own check of the figures was a script that looked for each figure in both
-  readers' rows; it sees no clause that holds no figure. A verifier then read the corrected text on a copy in which
-  the lead had planted five errors; it found the five and, besides them, faults and loose wordings of the lead's
-  own, which were mended, but for five remarks on wording that were passed over. Nobody has read the mended text,
-  and no whole run of the repository's one command has been made on a tree that holds it; that command and the tools
-  that carry a tree to the public repository do not read prose.
+  then one surveyor on the SG13G2 ring's own report, all of them and their second readers AI agents that the lead
+  started and briefed, which the owner allowed to be read for its figures, copying no file; the tables of numbers
+  and the logs in the folder below that report were read too, on the lead's ruling. The rows went to second readers,
+  who were given the rows and not the reports; eight rows did not go: two that the lead set aside (RS1 S3 and S11),
+  two that the surveyor's own later rows replaced (RS3 S1 and S2), a third party's check (RS3 S4), and three on
+  other parts of the SG13G2 chip (RS4 S54 to S56). The lead had altered the rows in sixteen places as a control,
+  listed in keys written before the second readers began, and the second readers caught fifteen. The one missed was
+  a condition added to a measured figure in the sky130 ring's row, a trim setting that the source does not give for
+  it; what item 38 says of that ring's trim therefore rests on the surveyor alone. Items 36, 38 and 40 were
+  corrected from rows read twice; where a sentence rests on one reading, it says so. What the correction does not
+  show: that a source is right where two readers agree on what it says; which revision of a page or file was read,
+  beyond the time of reading each row gives and a revision where a row names one; that "not stated" means more than
+  that the readers did not find it; and anything about the older text of these items, whose reports were not read
+  again. No other item of this file was read again or set against the new surveys' rows. The lead's own check of the
+  figures was a script that looked for each figure in both readers' rows; it sees no clause that holds no figure. A
+  verifier then read the corrected text on a copy in which the lead had planted five errors; it found the five and,
+  besides them, faults and loose wordings of the lead's own, which were mended, but for five remarks on wording that
+  were passed over. A second verifier then read the mended text beside the plan's amendment A19, on a copy with
+  seven planted errors, one of them in this file. It named six of the seven, the one in this file among them; the
+  one it missed was in the plan. It found this file and that amendment to disagree in two places, where the fault
+  was the amendment's, and in this file three things mended since: the second row of TopMetal2 was told as "the same
+  three figures" in words that read as TopMetal1's, the budget file was named once for its two places, and the third
+  ring's missing instrument was not told. Nobody has read these last mends, and no whole run of the repository's one
+  command has been made on a tree that holds this text; that command and the tools that carry a tree to the public
+  repository do not read prose.
