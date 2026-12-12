@@ -2167,7 +2167,8 @@ def end_of_part():
     if FAILS:
         print("%d FAILED" % len(FAILS))
         return 1
-    print("part run (a part of a whole run, to be joined: %d units): no pass given (%d notes)" % (len(PART), len(NOTES)))
+    print("part run (a part of a whole run, to be joined: %d unit%s): no pass given (%d notes)" % (len(PART), "" if len(PART) == 1 else "s",
+                                                                                          len(NOTES)))
     return 3
 
 
