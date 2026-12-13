@@ -593,11 +593,18 @@ class TheList(unittest.TestCase):
     def test_the_files_searched_are_the_eight_each_with_its_letter_its_tests_and_a_removal(self):
         # (TR8, brief A.3) env/inside.py is the eighth file: searched, with its own letter, run against tests.test_env
         # and tests.test_refusals_env, its main's codes automatic, and at least one removal of its own in the list
+        # (OC10) gates/parts, the start of a whole run in parts, is the ninth: its letter G, run against tests.test_parts
+        # (its only tests, as old and as new), its main's codes automatic, its own look at its start by hand; the test
+        # keeps its name, which breaks.py gives
         eight = ["spec/profile.py", "spec/extractors.py", "gates/run", "sim/spice.py", "env/run", "spec/budget.py",
-                 "spec/pad.py", "env/inside.py"]
+                 "spec/pad.py", "env/inside.py", "gates/parts"]
         self.assertEqual(self.m.FILES, eight)
         self.assertEqual(sorted(self.m.PREFIX), sorted(eight))
-        self.assertEqual(len(set(self.m.PREFIX.values())), 8)
+        self.assertEqual(len(set(self.m.PREFIX.values())), 9)
+        self.assertEqual(self.m.PREFIX["gates/parts"], "G")
+        self.assertEqual(self.m.TEST_FILES["gates/parts"], ["tests.test_parts"])
+        self.assertEqual(self.m.NEW_FILES["gates/parts"], ["tests.test_parts"])
+        self.assertIn("gates/parts", self.m.EXIT_CODE_FILES)
         self.assertEqual(sorted(self.m.TEST_FILES), sorted(eight))
         self.assertEqual(sorted(self.m.NEW_FILES), sorted(eight))
         self.assertEqual(self.m.PREFIX["env/inside.py"], "I")
@@ -617,6 +624,15 @@ class TheList(unittest.TestCase):
         self.assertEqual(sorted(a.split("  ")[0] for a in autos), ["exit code", "exit code", "raise", "raise"], autos)
         self.assertTrue(any(a.startswith('raise  raise SystemExit("kit %s: the pattern') for a in autos), autos)
         self.assertGreaterEqual(len([x for x in inside if not x["auto"]]), 30)
+        # (OC10) gates/parts: by kind, not by line: the_parts's eight raises, main's two codes, start's six raises; and
+        # its three by hand, each of its own look at its start
+        parts = by_file["gates/parts"]
+        autos = [x["name"].split(" ", 1)[1].strip() for x in parts if x["auto"]]
+        self.assertEqual(sorted(a.split("  ")[0] for a in autos), ["exit code"] * 2 + ["raise"] * 14, autos)
+        self.assertEqual(sorted(x["name"] for x in parts if not x["auto"]),
+                         ["gates/parts: a refused start ends there, with exit code 2",
+                          "gates/parts: a start with a compiled-file prefix is refused",
+                          "gates/parts: a start without -I is refused"])
 
     def test_two_removals_of_one_name_are_refused(self):
         # (TR7) --names-for keys a removal by its name, so a name is one removal's; two names alike and one apart
@@ -696,9 +712,10 @@ class TheList(unittest.TestCase):
         # is among the list's exit codes, line by line
         import ast
         self.assertEqual(self.m.EXIT_CODE_FUNCTIONS, {"gates/run": ("main",), "env/run": ("main", "on_host", "docker"),
-                                                      "spec/budget.py": ("main",), "env/inside.py": ("main",)})
+                                                      "spec/budget.py": ("main",), "env/inside.py": ("main",),
+                                                      "gates/parts": ("main",)})
         expected = {"gates/run": ["main"], "env/run": ["main", "on_host", "docker"], "spec/budget.py": ["main"],
-                    "env/inside.py": ["main"]}
+                    "env/inside.py": ["main"], "gates/parts": ["main"]}
         for rel, funcs in sorted(expected.items()):
             with io.open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f:
                 tree = ast.parse(f.read())
@@ -744,6 +761,12 @@ class Guards(unittest.TestCase):
         self.assertEqual(self.quiet(["--file", "gates/run"])[0], 2)
         with self.assertRaisesRegex(AssertionError, "began to build a tree"):
             self.quiet(["--file", "gates/run", "--with-gates-run"])
+        # (OC10) gates/parts's tests start gates/run as well
+        code, said = self.quiet(["--file", "gates/parts"])
+        self.assertEqual(code, 2, said)
+        self.assertIn("this run would start gates/parts's tests, which start gates/run; give --with-gates-run", said)
+        with self.assertRaisesRegex(AssertionError, "began to build a tree"):
+            self.quiet(["--file", "gates/parts", "--with-gates-run"])
         with self.assertRaisesRegex(AssertionError, "began to build a tree"):
             self.quiet(["--file", "spec/pad.py", "--workers", "1"])
 

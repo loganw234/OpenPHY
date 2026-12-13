@@ -17,7 +17,8 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
 
 ## What the harness cannot see
 
-1. Only the eight files of FILES are searched (env/inside.py the eighth since TR8). In them, a refusal that is not a
+1. Only the nine files of FILES are searched (env/inside.py the eighth since TR8, gates/parts the ninth since
+   OC10). In them, a refusal that is not a
    `fail()`, a `raise`, an `errors.append()` or an exit code of a function whose result is the exit code
    (EXIT_CODE_FUNCTIONS), and not written out by hand in MANUAL, is never removed, so no run says whether a test
    holds it.
@@ -89,7 +90,8 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     run" or "main: the tree is cleared before anything is run", WTR6's H65 and H240, H64 and H238 since TR7 took
     an entry out above them) leaves the other to do it, and survives.
 21. The exit-code rule (EXIT_CODE_FUNCTIONS) takes `return N`, N > 0, in gates/run's main, env/run's main, on_host
-    and docker, spec/budget.py's main, and (since TR8) env/inside.py's main. It leaves out: gates/run's two
+    and docker, spec/budget.py's main, (since TR8) env/inside.py's main and (since OC10) gates/parts's main. It
+    leaves out: gates/run's two
     `return 1` in remove_quietly and one in remove_directory (since OC8; a count of what was removed, which nothing
     reads); env/run's `return NOT_HERE` in
     docker (a name, not a number: held by hand in MANUAL); and every `return` of a number in any other function (a
@@ -99,7 +101,9 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     at its start (OC8: no `-I`, or a compiled-file prefix, ends in `sys.exit(2)` before any import but sys) is held
     by hand too (TR9: its two conditions and its exit); a removal there is shown only by a test that starts the
     copy's gates/run as a process of its own, since a test that loads gates/run as a module never runs the look
-    (`__name__` is not `"__main__"` there).
+    (`__name__` is not `"__main__"` there). gates/parts's own look at its start (the same two conditions and its
+    `sys.exit(2)`) is held by hand in the same way since OC10, and the same holds there: only a test that starts
+    the copy's gates/parts as a process of its own shows a removal of it.
 22. A `--names-for` map is keyed by the removals' names, and each entry carries its removal's signature (the
     sha256 of its file, name and the text it takes out and puts in): an entry made for another list or another
     text of the removal is refused, not run under another removal. The map's file is not in the tree hash; its
@@ -135,7 +139,7 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
     each; their entries keep TR8's comment under a line naming the test, and tr9-names-for.json names it, so a run
     of that map shows whether it catches.)
 28. Nothing in the list removes a value of data the code reads: env/kits.json's pinned `path` and `pythonpath`
-    lists, gates/parcels.json and the image's own files are read by the eight files and refused there, but a
+    lists, gates/parcels.json and the image's own files are read by the nine files and refused there, but a
     wrong entry in them is no removal (a removal changes code, not data), and the shell the image starts is held
     only through env/run's own text.
 29. The copies the refusal tests and `mutate.py` make leave out .git at every depth and keep the top .gitignore

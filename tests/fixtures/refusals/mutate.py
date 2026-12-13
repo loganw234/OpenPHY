@@ -1,6 +1,6 @@
-"""The removal harness: list every refusal in the files of FILES (eight: spec/profile.py, spec/extractors.py,
-gates/run, sim/spice.py, env/run, spec/budget.py, spec/pad.py and, since TR8, env/inside.py), and remove each one
-in turn.
+"""The removal harness: list every refusal in the files of FILES (nine: spec/profile.py, spec/extractors.py,
+gates/run, sim/spice.py, env/run, spec/budget.py, spec/pad.py, since TR8 env/inside.py and, since OC10, gates/parts),
+and remove each one in turn.
 
     python -I -B tests/fixtures/refusals/mutate.py list       # the list, with counts, the cross-check (printed, never refused: README 25), and what is refused
     python -I -B tests/fixtures/refusals/mutate.py run  --tests existing|all|new [--workers 3] [--only SUBSTRING or ID]
@@ -98,17 +98,20 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.getcwd()          # run from the root of the tree (env/run does)
 FILES = ["spec/profile.py", "spec/extractors.py", "gates/run", "sim/spice.py", "env/run", "spec/budget.py", "spec/pad.py",
-         "env/inside.py"]
+         "env/inside.py"] + ["gates/parts"]        # (OC10) the start of a whole run in parts, the ninth
 PREFIX = {"spec/profile.py": "P", "spec/extractors.py": "X", "gates/run": "R", "sim/spice.py": "S", "env/run": "E",
-          "spec/budget.py": "B", "spec/pad.py": "N", "env/inside.py": "I"}
-EXIT_CODE_FILES = ("gates/run", "env/run", "spec/budget.py", "env/inside.py")      # a return of a number above zero, or of UNREACHED, is how these refuse
+          "spec/budget.py": "B", "spec/pad.py": "N", "env/inside.py": "I", "gates/parts": "G"}
+EXIT_CODE_FILES = ("gates/run", "env/run", "spec/budget.py", "env/inside.py", "gates/parts")      # a return of a number above zero, or of UNREACHED, is how these refuse
 # ... but only in a function whose result is the exit code (TR5: WTR4's finding 3; gates/run's remove_quietly returns
 # 1 as a count of what it removed, which nothing reads, and three such removals were listed and could not be caught).
 # gates/run: sys.exit(main(...)); env/run: sys.exit(main(...)), and main returns what on_host and docker return;
 # (TR7: WTR6's finding 5) spec/budget.py: sys.exit(main(sys.argv[1:])), its --check returning 1 when the file is
 # missing or differs.
 # (TR8) env/inside.py: sys.exit(main(sys.argv[1:])), its check returning 1 when the image is not as pinned.
+# (OC10) gates/parts: sys.exit(main(sys.argv[1:])), its main returning 2 for its use and for a refusal (Refused); its
+# own look at its start, a sys.exit(2), is held by hand below.
 EXIT_CODE_FUNCTIONS = {"gates/run": ("main",), "env/run": ("main", "on_host", "docker"), "spec/budget.py": ("main",),
+                       "gates/parts": ("main",),
                        "env/inside.py": ("main",)}
 SKIP = shutil.ignore_patterns(".git", ".ledger", "build", "__pycache__", "*.pyc", "*.raw", "*.log", ".env-run-argv.json")
 
@@ -1933,6 +1936,16 @@ MANUAL = [
     # and no "pass_lines" after the refusal).
     ("start: a refused start ends there, with exit code 2", "gates/run",
      "sys.pycache_prefix))\n    sys.exit(2)\n", "sys.pycache_prefix))\n"),
+    # OC10: gates/parts, the start of a whole run in parts, its own look at its start (L29-31): a sys.exit before any
+    # import but sys, as gates/run's above, so no exit-code rule takes it. Caught by (each): tests.test_parts's
+    # TheStart.test_the_start_refuses_a_start_without_dash_i_or_with_a_compiled_file_prefix (-B; -I -B -X
+    # pycache_prefix; no host set, so that a start that went on would print a second line).
+    ("gates/parts: a start without -I is refused", "gates/parts",
+     "(not sys.flags.isolated or sys.pycache_prefix is not None)", "(sys.pycache_prefix is not None)"),
+    ("gates/parts: a start with a compiled-file prefix is refused", "gates/parts",
+     "(not sys.flags.isolated or sys.pycache_prefix is not None)", "(not sys.flags.isolated)"),
+    ("gates/parts: a refused start ends there, with exit code 2", "gates/parts",
+     "nothing was run\\n\")\n    sys.exit(2)\n", "nothing was run\\n\")\n"),
     # L179, other. Caught by: P.test_a_key_given_twice_in_one_object_is_a_failure_by_name.
     ("read_json: a key given twice in one object is refused", "gates/run",
      "json.loads(read_text(path), object_pairs_hook=once)", "json.loads(read_text(path))"),
@@ -2679,6 +2692,7 @@ TEST_FILES = {
     "env/inside.py": ["tests.test_env"],
     "spec/budget.py": ["tests.test_p0a", "tests.test_budget"],
     "spec/pad.py": ["tests.test_budget"],
+    "gates/parts": ["tests.test_parts"],
 }
 NEW_FILES = {
     "spec/budget.py": ["tests.test_budget", "tests.test_refusals_budget"],
@@ -2689,6 +2703,7 @@ NEW_FILES = {
     "sim/spice.py": ["tests.test_refusals_spice"],
     "env/run": ["tests.test_refusals_env"],
     "env/inside.py": ["tests.test_refusals_env"],
+    "gates/parts": ["tests.test_parts"],
 }
 HARNESS_TESTS = "tests.test_refusals_harness"      # run on the unbroken tree with the rest, never on a removal
 
@@ -3028,7 +3043,9 @@ def cmd_run(argv):
         len(muts), files, runs, HARNESS_TESTS), flush=True)
     if "gates/run" in files and "--with-gates-run" not in argv:
         return refuse("this run would start gates/run's tests; give --with-gates-run to mean it")
-    base = tempfile.mkdtemp(prefix="openphy-mut-")
+    if "gates/parts" in files and "--with-gates-run" not in argv:       # (OC10) its tests start gates/run as well
+        return refuse("this run would start gates/parts's tests, which start gates/run; give --with-gates-run to mean it")
+    base =tempfile.mkdtemp(prefix="openphy-mut-")
     lock = threading.Lock()
     results = []
     if outp:
