@@ -188,6 +188,12 @@ Each check of the file, and what it fails:
   number, so 0.5 is found in "0.50"). So 8 is not found in "1.8 V", nor 3.51 in "3.512", and 1.8 is found in "1.8V".
   A value of 0 is taken as written when the words hold `0` whole or say "at the source" (for instance, "body at the
   source").
+- **Which of the words' numbers a value is, is not held.** Where the words give two numbers, either is found for the
+  one field. And because the magnitude is also sought times 1e6, a value a million times too small is found too
+  (1.8e-06 in "1.8 V"). Where a field is used only by the report lines (`ratio_to`, `band_reference`), nothing
+  else holds its value. On this tree the check finds no fault in sky-k-idn's `band_reference` set to 13 (its words
+  give 13 and 3.510), nor in its `ratio_to` set to 3.512e-06; the second verifier (WGR2) ran the gate with each on
+  its copy of the tree, and both runs passed with only report lines changed.
 - **The sign is not held by the words.** A row's words give magnitudes and say "with the signs turned", so a value
   of -1.8 is found in "1.8 V". The sign of a bias is held where the netlist is held: its bias against the
   authority's signed value (`hold_device`).
@@ -296,7 +302,10 @@ work gave are the members' circuits as held here.
 - **Whose fault a miss is.** A miss against measured silicon does not say whose it is. The sources leave open what was
   simulated, what supply the chip had and whether the result is understood. So the source, the model, the extraction
   and the generator are each a candidate.
-- **A wide band.** A pass by a wide band is weak, and the band's width is printed beside each result.
+- **A wide band.** A pass by a wide band is weak. The band's width is printed beside each result that is judged
+  against a band (an `inside` line: twelve members). For eleven of them it is worked from the line and the entry's
+  `band_reference`; for gf-s-match it is words typed in `check.py` ("+-20 % of 25 mV"), worked from neither. A
+  between-corners line has no band: its result is printed with the two corners it must lie between, and no width.
 
 ### What A18 adds
 
@@ -405,6 +414,13 @@ A20 says it does not show these, which hold for this gate as for the plan:
 - **A choice entry is held to nothing in the file.** An entry that carries `choice` names a ledger entry the gate
   does not read, and an entry with its `choice` made blank passes (kind f26 above).
 - **Numbers in lists** (`seeds`, `sweep_v`, `tran`) and the numbers under `source_read` are held to no words.
+- **The quotes are walked under the members only.** No words hold a kit's own numbers in `authority.json`
+  (`supply_v`, `temperature_c`, `least_length_um`, `scale`) or the factors of the file's `units`. A kit's `scale_quote`
+  (only sky130A gives one) is read by nothing, and so is every `standing` (`confirmed` or `assumed`, beside 194
+  values of the file).
+- **The three scripts under `probes/` are run by nothing:** not by the gate, its tests or its controls, and no file
+  outside this directory names them. Their kept outputs are the second round's own runs and are made again by no
+  check.
 - **`after_a_result` is read by nothing in the gate:** a member set to `true` passes (kind f21 above).
 - **Other fields of `spec/reference.json` are read by nothing in the gate:** `quantity`, `source`, `read`,
   `known_before`, and the words of `tiers`; `decided` is printed only, and `line_words` is read only through the
@@ -435,6 +451,15 @@ A20 says it does not show these, which hold for this gate as for the plan:
   `deck_resistor`, `deck_ring`), the reading of the simulator's output (`simulate` and `sim/spice.py`),
   `threshold_of` (but for a failed sweep), `judge_drawn` and the running of the work (`run_work`). The kept
   controls exercise them only as a whole.
+  This list is not whole, and nobody has listed every rule that no test holds. Ten breaks of rules outside it,
+  made one at a time by the second verifier (WGR2) and again by the lead on this `check.py`, each left all 69
+  tests passing: the corner's tolerance made 1e-4 absolute (`corner_faults`: no test puts a supply or a
+  temperature just past the tolerance); a `.param` name's case and a `.lib` path taken as written
+  (`line_gives`); the pairs' body-to-source bias, and their one shared gate node (`hold_pairs`); the pairs'
+  sweep begun at 0 and not at the source (`deck_pairs`); the pairs' spread made 1.1 times itself
+  (`judge_pairs`); the body of the ring's p devices (`hold_ring`); the drawn length's upper end
+  (`draw_devices`); and the tier check (`file_faults`). An eleventh, the threshold's gate voltage not taken from
+  the source, is in `threshold_of`, named above. The tolerance of the resistor's current is probed by no test.
 - **The kept controls run one seed of the drawn devices,** 20261213.
 - **The number of simulations at once is shown not to matter only for the runs made.** The passing stub at seed
   20261213 printed the same lines with one at a time as with four (the second round's run), and the verifier WGR
@@ -632,8 +657,10 @@ The tests (`tests/test_gate.py`) are 69 in all:
 
 - the first round's 32: 19 scenarios on the gate as it is, 12 breaks, and 1 test that there is one break for each
   property;
-- the second round's 37: 17 scenarios, 18 breaks, and 2 tests of the second table (each of its breaks names a
-  scenario of that table, and each of its anchors stands once in `check.py`).
+- the second round's 37: 17 scenarios, 18 breaks, and 2 tests of the second table: the scenarios its breaks name
+  are exactly that table's scenarios, and its breaks whose ids begin with `w` are the verifier WGR's eleven.
+  Neither test looks at a break's text. That a break's old text stands exactly once in `check.py` is checked
+  where each break's own test makes the broken text (`load_check`).
 
 No test simulates. The band comparisons are given their results directly, and where a test needs a simulator's
 result it is given one made up (a `results` table, or a made-up kit for `model_files_check`).
