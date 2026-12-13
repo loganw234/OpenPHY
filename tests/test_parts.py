@@ -11,9 +11,11 @@ it beside gates/run's; nothing is sent), ssh, aibox or the image (the stand-in r
 run on, one after another in the join's tests, at the same time in the start's); anything of the real gates, tests or
 their times.
 """
+import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -126,6 +128,32 @@ def keep(d, out, code):
     with io.open(os.path.join(d, "exit.txt"), "w", encoding="utf-8", newline="") as f:
         f.write("%d\n" % code)
     return d
+
+
+# OC10, T6: three empty files of the made tree, two of them in gates' directories, made one file by hard links
+THREE = ("calib/gate/tests/__init__.py", "rtl/gate/tests/__init__.py", "tests/__init__.py")
+
+
+def load(path, name):
+    """A program of the copy (gates/run, gates/parts, env/run) loaded as a module, with no compiled file written; it
+    runs nothing when loaded so."""
+    import importlib.machinery
+    import importlib.util
+    loader = importlib.machinery.SourceFileLoader(name, path)
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+    sys.dont_write_bytecode, before = True, sys.dont_write_bytecode
+    try:
+        loader.exec_module(m)
+    finally:
+        sys.dont_write_bytecode = before
+    return m
+
+
+def with_notes(lines, more):
+    """lines with the count of notes that ends a part's last line made larger by more."""
+    m = re.match(r"\A(.*\()([0-9]+)( notes\))\Z", lines[-1])
+    assert m, lines[-1]
+    return lines[:-1] + ["%s%d%s" % (m.group(1), int(m.group(2)) + more, m.group(3))]
 
 
 def said_of(lines):
@@ -588,6 +616,150 @@ class PartsAndTheirJoin(unittest.TestCase):
         empty = tempfile.mkdtemp(dir=self.tmp)
         self.fails([empty] + self.others(1), "its output or its exit code cannot be read")
 
+    # --- OC10, T: what the verifiers' breaks and the planter showed no test held
+
+    def test_a_part_whose_start_or_end_counts_differ_from_the_first_part_s_is_a_failure_by_name(self):
+        """OC10, T2 (WOC9's break O2): the lines of the start's checks, and of the end's, are the same in a part as in
+        the first, and so are their counts of notes. Two cases, each in part 2: one more note counted for the start,
+        one more for the end, its last line made to agree. The join prints the first part's start and end and adds
+        its notes, so a count that differs would be lost; each is a failure by name."""
+        for where, words in (("start", "'s lines of the start's checks are not part 1 ("),
+                             ("end", "'s lines of the end's checks are not part 1 (")):
+            def more(lines):
+                said, _ = said_of(lines)
+                said[where][1] += 1
+                return put_said(with_notes(lines, 1), said)
+            with self.subTest(where=where):
+                self.fails([self.good[0], self.variant(2, more), self.good[2]], words)
+
+    def test_a_hash_for_no_registered_gate_is_a_failure_by_name(self):
+        """OC10, T2 (WOC9's break O3) and T3 (the first planter's 'extra keys of a part's gate hashes'): a part's PART
+        TREE that gives every registered gate's hash and one for Q, which is no registered gate."""
+        def extra(lines):
+            said, tree = said_of(lines)
+            tree["gates"]["Q"] = "2" * 64
+            return put_said(lines, tree=tree)
+        self.fails([self.variant(3, extra)] + self.others(3), "gives a hash for Q, which is no registered gate")
+
+    def test_one_line_that_is_not_a_gate_s_own_tests_line_is_not_its_pass_lines(self):
+        """OC10, T2 (WOC9's break O4): a gate's own tests pass with ONE line, and only that line: gate X's in part 2,
+        swapped for each of three other single lines (the count of lines kept), is a failure by name each time."""
+        for other in ("ok    gate D's own tests (rtl/gate/tests) pass: 2 tests (0 skipped)",
+                      "ok    no tests of gate X's own to run (rtl/gate/tests is not there, and the gate's hash is the "
+                      "registered one)",
+                      "ok    a line that is no gate's own tests' line"):
+            def swap(lines):
+                said, _ = said_of(lines)
+                at, n = block_at(said, "own-tests:X")
+                i = [j for j in range(at, at + n) if lines[j].startswith("ok    gate X's own tests")][0]
+                return lines[:i] + [other] + lines[i + 1:]
+            with self.subTest(other=other):
+                self.fails([self.good[0], self.variant(2, swap), self.good[2]],
+                           "ran own-tests:X, and its lines are not those a whole run prints for it when it passes")
+
+    def test_a_last_line_whose_count_of_units_is_not_the_units_told_is_a_failure_by_name(self):
+        """OC10, T2 (WOC9's break O6) and T3 (the first planter's 'the count of units in a part's last line'): part 2
+        was told five units; its last line made to say six, and four, nothing else changed."""
+        for said_units in (6, 4):
+            def count(lines):
+                lines[-1] = lines[-1].replace("to be joined: 5 units", "to be joined: %d units" % said_units)
+                return lines
+            with self.subTest(units=said_units):
+                self.fails([self.good[0], self.variant(2, count), self.good[2]],
+                           "its last line (part run (a part of a whole run, to be joined: %d units)" % said_units)
+
+    def test_a_negative_count_is_not_a_part_s_counts_and_cannot_hide_a_failure(self):
+        """OC10, T2 (WOC9's break O7): a part's counts are whole numbers of 0 or more. Two cases in part 1, each between
+        two of its units, so that its totals, its last line and its start are as they were (the start is compared with
+        the other parts', a unit's counts are not): a FAIL line added to gate M's controls and counted there as one
+        failure, gate A's failures made -1 so that they add up to none; and a note moved from gate M's controls (0,
+        made -1) to gate A's run. Either way the part is not whole, by name; the start and the end are left as they
+        are, since a count there that differs from the first part's is named by the start's comparison already."""
+        def hidden(lines):
+            said, _ = said_of(lines)
+            at, n = block_at(said, "controls:M")
+            for r in said["ran"]:
+                if r[0] == "controls:M":
+                    r[1], r[3] = r[1] + 1, r[3] + 1
+                if r[0] == "gate:A":
+                    r[3] -= 1
+            return put_said(lines[:at] + ["FAIL  gate M, control 'pass 1': a failure the part counted"] + lines[at:], said)
+
+        def moved(lines):
+            said, _ = said_of(lines)
+            for r in said["ran"]:
+                if r[0] == "controls:M":
+                    r[2] -= 1
+                if r[0] == "gate:A":
+                    r[2] += 1
+            return put_said(lines, said)
+        for name, edit in (("a failure hidden", hidden), ("a note moved", moved)):
+            with self.subTest(name=name):
+                self.fails([self.variant(1, edit)] + self.others(1),
+                           "is not a whole part's output: ran is not a list of [unit, lines, notes, failures]")
+
+    def test_a_unit_named_twice_in_what_a_part_ran_is_a_failure_by_name(self):
+        """OC10, T3 (the first planter's 'no test makes a unit twice in ran'; its input word for word): in part 1, a FAIL
+        line put before gate M's controls and counted as a block of its own, ["controls:M", 1, 0, 1], before the true
+        one in "ran"; the last line made '1 FAILED', the exit code left 3. The part's lines add up, and the second block
+        of a unit is the one the join keeps; the join names the part as not having run its units once each."""
+        def twice(lines):
+            said, _ = said_of(lines)
+            at, n = block_at(said, "controls:M")
+            i = [r[0] for r in said["ran"]].index("controls:M")
+            said["ran"].insert(i, ["controls:M", 1, 0, 1])
+            lines = put_said(lines[:at] + ["FAIL  gate M, control 'pass 1': a failure the part counted"] + lines[at:], said)
+            lines[-1] = "1 FAILED"
+            return lines
+        self.fails([self.variant(1, twice)] + self.others(1), "did not run its units once each in a serial run's order")
+
+    def test_a_stray_raw_file_put_in_a_gate_s_directory_after_the_parts_ran_fails_the_join_by_name(self):
+        """OC10, T5 (WOC9m's break O8): as the *.log case above, with a *.raw file (gates/run's BINARY names it, and the
+        top .gitignore leaves it out of the listing) in gate D's directory: a serial run of the tree so changed fails at
+        the start's checks, and the join fails by name on its digest."""
+        rel = "rtl/gate/controls/stray.raw"
+        self.c.write_bytes(rel, b"\x00\x01 a simulator's leaving\n")
+        try:
+            code, serial = self.c.run()
+            self.assertEqual(code, 1, serial)
+            self.assertIn("FAIL  registry: parcel D's gate has changed (now ", serial)
+            self.fails(self.good, "stood on a tree whose digest is")
+        finally:
+            os.remove(self.c.path(rel))
+        self.assertEqual(self.join(*self.good)[0], 0)
+
+    @unittest.skipUnless(hasattr(os, "link"), "no hard links on this system")
+    def test_a_file_under_two_names_whose_last_parts_differ_fails_the_join_by_name(self):
+        """OC10, T5 (WOC9m's break O6): after the parts ran, a new file and a hard link to it under another directory and
+        another name. The join names both."""
+        a, b = "docs/zz_one.txt", "sim/zz_two.dat"
+        self.c.write(a, "x\n")
+        os.link(self.c.path(a), self.c.path(b))
+        try:
+            self.fails(self.good, "the join: its own tree could not be read: one file under two names or more (a hard "
+                                  "link)", "(R1): %s and %s" % (a, b))
+        finally:
+            os.remove(self.c.path(b))
+            os.remove(self.c.path(a))
+        self.assertEqual(self.join(*self.good)[0], 0)
+
+    @unittest.skipUnless(hasattr(os, "link"), "no hard links on this system")
+    def test_a_file_under_three_names_fails_the_join_and_each_name_is_said(self):
+        """OC10, T6 (the second planter's 'no test has three names'): after the parts ran, three empty files, two of
+        them gates', made one file, so no file's bytes change. The join names all three."""
+        a, b, c = THREE
+        for x in (b, c):
+            os.remove(self.c.path(x))
+            os.link(self.c.path(a), self.c.path(x))
+        try:
+            self.fails(self.good, "the join: its own tree could not be read: one file under two names or more (a hard "
+                                  "link)", "(R1): %s and %s and %s" % (a, b, c))
+        finally:
+            for x in (b, c):
+                os.remove(self.c.path(x))
+                self.c.write(x, "")
+        self.assertEqual(self.join(*self.good)[0], 0)
+
 
 class APart(unittest.TestCase):
     """What --part refuses before anything runs, and the units of a tree (units_of, test_modules) on their own."""
@@ -694,6 +866,65 @@ class APart(unittest.TestCase):
                          ["own-tests:" + i for i in ids] + [x for i in ids for x in ("controls:" + i, "gate:" + i)])
         self.assertEqual(len(units), len(set(units)))
 
+    # --- OC10, T1: the two "could not be checked" of --part, and "cannot be listed" for a directory of the lead's tests
+
+    def test_a_part_whose_registry_cannot_be_read_or_has_no_list_is_refused_before_anything_runs(self):
+        """OC10, T1: --part checks its units against units_of before anything runs; a registry that is not JSON (Named)
+        and one that has no list of registered parcels (KeyError) each make it refuse by name, exit code 2."""
+        was = self.c.read("gates/parcels.json")
+        try:
+            for text, words in (("{", "--part=gate:M could not be checked: gates/parcels.json is not JSON"),
+                                ("{}", "--part=gate:M could not be checked: gates/parcels.json or tests/ has an entry "
+                                       "missing or of the wrong shape (KeyError: 'registered')")):
+                with self.subTest(text=text):
+                    self.c.write("gates/parcels.json", text)
+                    self.refused("--part=gate:M", words=[words])
+        finally:
+            self.c.write("gates/parcels.json", was)
+        self.assertEqual(self.c.read("gates/parcels.json"), was)
+
+    def test_a_directory_of_the_lead_s_tests_that_cannot_be_listed_is_a_failure_by_name(self):
+        """OC10, T1: test_modules lists tests/ and each package below it; a package that cannot be listed is a failure
+        by name (Named), and --part (part_selected) and the start refuse by name on it. os.listdir is made to fail, in
+        this process, for one package of the lead's tests (a stand-in for a directory the user cannot read); what this
+        does not show is a real file system's way of failing there."""
+        from unittest import mock
+        self.c.write("tests/zz_pkg/__init__.py", "")
+        self.c.write("tests/zz_pkg/test_zz.py", "")
+        real, target = os.listdir, os.path.normcase(self.c.path("tests/zz_pkg"))
+        words = "tests/zz_pkg cannot be listed (Permission denied), so the lead's tests cannot be named"
+
+        def listdir(path="."):
+            if os.path.normcase(os.fspath(path)) == target:
+                raise PermissionError(13, "Permission denied", path)
+            return real(path)
+        got = {}
+        try:
+            r, parts = self.module(), load(self.c.path("gates/parts"), "parts_start_listdir")
+            said = io.StringIO()
+            with mock.patch("os.listdir", listdir):
+                for name, call in (("test_modules", r.test_modules), ("part_selected", lambda: r.part_selected("gate:M"))):
+                    try:
+                        call()
+                        got[name] = None
+                    except Exception as exc:
+                        got[name] = exc
+                with mock.patch.dict(os.environ, {"OPENPHY_ENV_HOST": "standin"}), contextlib.redirect_stdout(said):
+                    try:
+                        got["the start"] = parts.main([os.path.join(self.c.base, "no-parts.json"),
+                                                       os.path.join(self.c.base, "no-out")])
+                    except Exception as exc:
+                        self.fail("the start raised %r" % exc)
+        finally:
+            shutil.rmtree(self.c.path("tests/zz_pkg"), ignore_errors=True)
+        self.assertIsInstance(got["test_modules"], r.Named, got)
+        self.assertEqual(str(got["test_modules"]), words)
+        self.assertIsInstance(got["part_selected"], r.Refused, got)
+        self.assertEqual(str(got["part_selected"]), "--part=gate:M could not be checked: " + words)
+        self.assertEqual((got["the start"], said.getvalue()),
+                         (2, "gates/parts refused: the units of this tree cannot be listed: %s; nothing was run\n" % words))
+        self.assertFalse(os.path.exists(os.path.join(self.c.base, "no-out")))
+
 
 class TheTimes(unittest.TestCase):
     """OC9, A: build/gates-run-times.txt, and that a file that cannot be written changes nothing a run prints."""
@@ -752,6 +983,41 @@ class TheTimes(unittest.TestCase):
                 self.assertEqual(got, (code, out))
                 self.assertFalse(os.path.isfile(c.path("build/gates-run-times.txt")), make)
 
+    @unittest.skipUnless(hasattr(os, "symlink") and getattr(os, "O_NOFOLLOW", 0) and os.name == "posix",
+                         "symbolic links and O_NOFOLLOW as on Linux")
+    def test_a_link_at_the_times_file_s_two_names_is_never_followed(self):
+        """OC10, T3 (the first planter's 'none puts a link at the times file's places'): a symbolic link at each of the
+        two names the times file is written through, build/gates-run-times.txt.new and build/gates-run-times.txt,
+        each to a file outside the tree. The run refuses the link at its first walk (R1) and writes the times all the
+        same; the file outside is not written. What this does not hold: a link at build/ itself, the third place. On
+        the image's Python (3.12) os.replace is not among os.supports_dir_fd, so write_times never opens build/ as a
+        directory and follows such a link: the times file is written outside the tree (OC10's finding; the test of it
+        stays out of the tree, as a failing test would fail every whole run)."""
+        c = Copy()
+        self.addCleanup(c.close)
+        away = os.path.join(c.base, "away")
+        for place in ("build/gates-run-times.txt.new", "build/gates-run-times.txt"):
+            with self.subTest(place=place):
+                shutil.rmtree(c.path("build"), ignore_errors=True)
+                shutil.rmtree(away, ignore_errors=True)
+                os.makedirs(away)
+                os.makedirs(c.path("build"))
+                target = os.path.join(away, "victim.txt")
+                with open(target, "w") as f:
+                    f.write("precious\n")
+                os.symlink(target, c.path(place))
+                try:
+                    code, out = c.run()
+                finally:            # a link followed may have been moved to the other name: both are cleared
+                    for name in ("build/gates-run-times.txt.new", "build/gates-run-times.txt"):
+                        if os.path.lexists(c.path(name)):
+                            os.remove(c.path(name))
+                self.assertEqual(code, 1, out)
+                self.assertIn("%s (a symbolic link)" % place, out)
+                self.assertEqual(sorted(os.listdir(away)), ["victim.txt"])
+                with open(target) as f:
+                    self.assertEqual(f.read(), "precious\n")
+
 
 class TheStart(unittest.TestCase):
     """gates/parts on the made tree, its env/run the stand-in, its host a name the stand-in never looks at."""
@@ -769,10 +1035,11 @@ class TheStart(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix="openphy-start-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
-    def start(self, parts, out=None, host="standin", act="", raw=None):
-        path = os.path.join(self.tmp, "parts.json")
-        with io.open(path, "w", encoding="utf-8", newline="") as f:
-            f.write(raw if raw is not None else json.dumps({"parts": parts}))
+    def start(self, parts, out=None, host="standin", act="", raw=None, path=None):
+        if path is None:                # OC10: a path given is used as it is, nothing written there
+            path = os.path.join(self.tmp, "parts.json")
+            with io.open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(raw if raw is not None else json.dumps({"parts": parts}))
         env = dict(os.environ, OPENPHY_NO_DOCKER="1", STANDIN_ACT=act)
         env.pop("OPENPHY_IN_IMAGE", None)
         env.pop("OPENPHY_ENV_HOST", None)
@@ -900,17 +1167,160 @@ class TheStart(unittest.TestCase):
     def test_a_stray_file_in_no_gate_s_directory_passes_the_joined_run_as_it_passes_the_serial_run(self):
         """OC9m, H1: a *.log file outside every gate's directory is in a serial run's container, and no check there
         fails on it. It is in each part's copy and in the parts' digests and the join's, and the joined run is the serial
-        run, byte for byte."""
-        rel = "docs/stray.log"
-        self.c.write_bytes(rel, b"a simulator's leaving\n")
+        run, byte for byte. OC10, T5 (WOC9m's breaks O7 and O8): the same with a *.raw file, which a part's digest and
+        the join's must hold as they hold the *.log. Two cases: docs/stray.log, docs/stray.raw."""
+        for k, rel in enumerate(("docs/stray.log", "docs/stray.raw")):
+            with self.subTest(rel=rel):
+                self.c.write_bytes(rel, b"a simulator's leaving\n")
+                try:
+                    code, serial = self.c.run("--controls", with_tests=True)
+                    got, out, where = self.start(GIVEN, out=os.path.join(self.tmp, "out-%d" % k))
+                finally:
+                    os.remove(self.c.path(rel))
+                self.assertEqual((code, last_line(serial)), (0, "all checks passed (5 notes)"), serial)
+                self.assertEqual((got, out), (0, serial))
+                self.assertTrue(os.path.isfile(os.path.join(where, "part-02", "tree", *rel.split("/"))))
+
+    # --- OC10: the start's refusals that no test held (D), and the files under several names (T5, T6)
+
+    @unittest.skipUnless(hasattr(os, "link"), "no hard links on this system")
+    def test_a_file_under_two_names_whose_last_parts_differ_is_refused_by_the_start(self):
+        """OC10, T5 (WOC9m's break O6): a new file and a hard link to it under another directory and another name. A
+        serial run refuses it at its first walk (R1); the start refuses it by name, both names said, and makes no copy."""
+        a, b = "docs/zz_one.txt", "sim/zz_two.dat"
+        self.c.write(a, "x\n")
+        os.link(self.c.path(a), self.c.path(b))
         try:
-            code, serial = self.c.run("--controls", with_tests=True)
+            code, serial = self.c.run()
             got, out, where = self.start(GIVEN)
         finally:
+            os.remove(self.c.path(b))
+            os.remove(self.c.path(a))
+        self.assertEqual(code, 1, serial)
+        self.assertIn("(a regular file with 2 links (a hard link))", serial)
+        self.assertEqual(got, 2, out)
+        self.assertIn("gates/parts refused: the tree cannot be copied: one file under two names or more (a hard link)", out)
+        self.assertIn("(R1): %s and %s; nothing was run" % (a, b), out)
+        self.assertFalse(os.path.exists(os.path.join(where, "part-01")), out)
+
+    @unittest.skipUnless(hasattr(os, "link"), "no hard links on this system")
+    def test_a_file_under_three_names_is_refused_by_the_start_and_each_name_is_said(self):
+        """OC10, T6 (the second planter's 'no test has three names'): three empty files, two of them gates', made one
+        file, so no hash changes. A serial run refuses it at its first walk; the start refuses it, all three names
+        said, and makes no copy."""
+        a, b, c = THREE
+        for x in (b, c):
+            os.remove(self.c.path(x))
+            os.link(self.c.path(a), self.c.path(x))
+        try:
+            code, serial = self.c.run()
+            got, out, where = self.start(GIVEN)
+        finally:
+            for x in (b, c):
+                os.remove(self.c.path(x))
+                self.c.write(x, "")
+        self.assertEqual(code, 1, serial)
+        self.assertIn("(a regular file with 3 links (a hard link))", serial)
+        self.assertEqual(got, 2, out)
+        self.assertIn("(R1): %s and %s and %s; nothing was run" % (a, b, c), out)
+        self.assertFalse(os.path.exists(os.path.join(where, "part-01")), out)
+
+    def test_the_start_refuses_a_start_without_dash_i_or_with_a_compiled_file_prefix(self):
+        """OC10, D: gates/parts's own look at its start (before any import but sys): without -I, or with a compiled-file
+        prefix, it prints one line, exits 2 and does nothing else. With no host set, so that a start that went on would
+        print the host's refusal as a second line."""
+        path = os.path.join(self.tmp, "parts.json")
+        with io.open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(json.dumps({"parts": GIVEN}))
+        env = dict(os.environ, OPENPHY_NO_DOCKER="1")
+        env.pop("OPENPHY_ENV_HOST", None)
+        env.pop("PYTHONPYCACHEPREFIX", None)
+        prefix = os.path.join(self.tmp, "prefix")
+        for k, flags in enumerate((["-B"], ["-I", "-B", "-X", "pycache_prefix=" + prefix])):
+            with self.subTest(flags=flags):
+                out = os.path.join(self.tmp, "out-%d" % k)
+                p = bounded([sys.executable] + flags + [self.c.path("gates/parts"), path, out], stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, cwd=self.c.root, env=env)
+                said = p.stdout.decode("utf-8", "replace")
+                self.assertEqual((p.returncode, said), (2, "gates/parts refused: it is started with -I and without a "
+                                                            "compiled-file prefix; nothing was run\n"))
+                self.assertFalse(os.path.exists(out), said)
+
+    def test_the_start_given_other_than_two_arguments_prints_its_use_and_runs_nothing(self):
+        """OC10, D: gates/parts takes exactly two arguments, the parts file and OUTDIR. With none, one or three it prints
+        its use (its docstring) and exits 2."""
+        path = os.path.join(self.tmp, "parts.json")
+        with io.open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(json.dumps({"parts": GIVEN}))
+        env = dict(os.environ, OPENPHY_NO_DOCKER="1", OPENPHY_ENV_HOST="standin")
+        out = os.path.join(self.tmp, "out")
+        for args in ([], [path], [path, out, out]):
+            with self.subTest(args=len(args)):
+                p = bounded([sys.executable, "-I", "-B", self.c.path("gates/parts")] + args, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, cwd=self.c.root, env=env)
+                said = p.stdout.decode("utf-8", "replace")
+                self.assertEqual(p.returncode, 2, said)
+                self.assertTrue(said.startswith("A whole run of the one command in parts, each in a container of its own."),
+                                said)
+                self.assertIn("Exit code: the join's (0 a pass, 1 a failure); 2 when it refused", said)
+                self.assertFalse(os.path.exists(out), said)
+
+    def test_a_parts_file_that_cannot_be_read_is_refused_by_name(self):
+        """OC10, D: a parts file that is not there, and one that is a directory."""
+        gone, folder = os.path.join(self.tmp, "no-such-parts.json"), os.path.join(self.tmp, "a-directory")
+        os.makedirs(folder)
+        for path, why in ((gone, "cannot be read ("), (folder, "is a directory, not a regular file")):
+            with self.subTest(why=why):
+                self.refused("%s cannot be read: " % path, None, path=path)
+                self.refused(why, None, path=path)
+
+    def test_a_tree_whose_units_cannot_be_listed_is_refused_by_the_start(self):
+        """OC10, D: the start lists the tree's units as gates/run does (units_of, from the registry and tests/); a
+        registry that is not JSON, and one that has no list of registered parcels, are refused by name."""
+        was = self.c.read("gates/parcels.json")
+        try:
+            for text, words in (("{", "the units of this tree cannot be listed: gates/parcels.json is not JSON"),
+                                ("{}", "the units of this tree cannot be listed: KeyError: 'registered'")):
+                with self.subTest(text=text):
+                    self.c.write("gates/parcels.json", text)
+                    self.refused(words, GIVEN)
+        finally:
+            self.c.write("gates/parcels.json", was)
+        self.assertEqual(self.c.read("gates/parcels.json"), was)
+
+    def test_a_sent_file_whose_entry_cannot_be_looked_at_is_refused_by_the_start(self):
+        """OC10, T1 ("cannot be read" where the files env/run would send are looked at one by one): the start is loaded
+        in this process and run with os.lstat made to fail once, for one file of the tree (a stand-in for a file whose
+        entry cannot be looked at, or that went between the walk and the look); it refuses by name and copies nothing.
+        What this does not show: a real file system's way of failing there."""
+        from unittest import mock
+        rel = "docs/zz_looked_at.txt"
+        self.c.write(rel, "x\n")
+        parts, real, target, seen = load(self.c.path("gates/parts"), "parts_start_lstat"), os.lstat, \
+            os.path.normcase(self.c.path(rel)), []
+
+        def lstat(path, *args, **kw):
+            if not seen and os.path.normcase(os.fspath(path)) == target:
+                seen.append(path)
+                raise PermissionError(13, "Permission denied", path)
+            return real(path, *args, **kw)
+        path, out = os.path.join(self.tmp, "parts.json"), os.path.join(self.tmp, "out")
+        with io.open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(json.dumps({"parts": GIVEN}))
+        said = io.StringIO()
+        try:
+            with mock.patch.dict(os.environ, {"OPENPHY_ENV_HOST": "standin"}), mock.patch("os.lstat", lstat), \
+                    contextlib.redirect_stdout(said):
+                try:
+                    code = parts.main([path, out])
+                except Exception as exc:        # a crash is no refusal by name
+                    self.fail("the start raised %r" % exc)
+        finally:
             os.remove(self.c.path(rel))
-        self.assertEqual((code, last_line(serial)), (0, "all checks passed (5 notes)"), serial)
-        self.assertEqual((got, out), (0, serial))
-        self.assertTrue(os.path.isfile(os.path.join(where, "part-02", "tree", "docs", "stray.log")))
+        self.assertEqual(len(seen), 1)
+        self.assertEqual((code, said.getvalue()), (2, "gates/parts refused: the tree cannot be copied: %s cannot be read "
+                                                      "(Permission denied); nothing was run\n" % rel))
+        self.assertFalse(os.path.exists(out))
 
     @unittest.skipUnless(hasattr(os, "link"), "no hard links on this system")
     def test_a_hard_link_in_the_tree_is_refused_by_the_start_as_the_serial_run_refuses_it(self):
@@ -965,11 +1375,19 @@ class WhatEnvRunSends(unittest.TestCase):
                 "sim/zz.env-run-argv.json.x", "zz.pyo", "sim/zz.pyc.txt", "sim/zz.PYC", "calib/gate/zz.log", "rtl/zz.raw"]
         for rel in left + kept:
             c.write(rel, "x\n")
-        for phase in ("build a directory", "build a file"):
+        # OC10, T5 (WOC9m's break O2): a third phase, in which the three names are files at the top (a directory of each
+        # name stands there in the first two phases, so no file of that name can)
+        for phase in ("build a directory", "build a file", "the three names files at the top"):
             if phase == "build a file":
                 shutil.rmtree(c.path("build"))
                 c.write("build", "x\n")
                 left, kept = [l for l in left if not l.startswith("build/")], kept + ["build"]
+            if phase == "the three names files at the top":
+                for top in (".git", ".ledger", "__pycache__"):
+                    shutil.rmtree(c.path(top))
+                    c.write(top, "x\n")
+                left = [l for l in left if l.split("/")[0] not in (".git", ".ledger", "__pycache__")] + \
+                    [".git", ".ledger", "__pycache__"]
             with self.subTest(phase=phase):
                 theirs = sorted(name for _, name in env.tree_members(c.root, scratch=False))
                 ours = run.sent_files()
@@ -979,6 +1397,146 @@ class WhatEnvRunSends(unittest.TestCase):
                 for rel in kept:
                     self.assertIn(rel, ours, rel)
                 self.assertEqual(sorted(run.sent_tree()), ours)
+
+    def test_a_sent_file_whose_entry_cannot_be_looked_at_is_a_failure_by_name(self):
+        """OC10, T1 ("cannot be read" where the files env/run would send are looked at one by one): sent_tree with
+        os.lstat made to fail once, in this process, for one file that is not the first it looks at (a stand-in for a
+        file whose entry cannot be looked at, or that went between the walk and the look): a failure by name (Named).
+        The start's words for it are held in TheStart; the join's and a part's are held by no test."""
+        from unittest import mock
+        c = Copy()
+        self.addCleanup(c.close)
+        rel = "docs/zz_looked_at.txt"
+        c.write(rel, "x\n")
+        run, real, target, seen = load(c.path("gates/run"), "one_command_lstat"), os.lstat, os.path.normcase(c.path(rel)), []
+        self.assertNotEqual(run.sent_files()[0], rel)
+
+        def lstat(path, *args, **kw):
+            if not seen and os.path.normcase(os.fspath(path)) == target:
+                seen.append(path)
+                raise PermissionError(13, "Permission denied", path)
+            return real(path, *args, **kw)
+        with mock.patch("os.lstat", lstat):
+            try:
+                run.sent_tree()
+                got = None
+            except Exception as exc:
+                got = exc
+        self.assertEqual(len(seen), 1)
+        self.assertIsInstance(got, run.Named)
+        self.assertEqual(str(got), "%s cannot be read (Permission denied)" % rel)
+
+
+class AGateWhoseWorkExists(unittest.TestCase):
+    """OC10, T3 (the first planter's 'none runs the branch of a gate whose parcel's work exists'): the made tree with a
+    stand-in for parcel M's work and a gate command of M's own that passes on it, so that a whole run prints 'ok    gate M
+    passes'. One part runs every unit; it joins to the serial run, and a gate:M block that does not end with that line is
+    a failure by name."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.c = made_tree()
+        reg = cls.c.json("gates/parcels.json")
+        p = [q for q in reg["registered"] if q["id"] == "M"][0]
+        g = p["gate"].rstrip("/")
+        cls.c.write(g + "/fake_M_run.py", "import sys\nprint('PASS  M on its work')\nprint(%r)\nsys.exit(0)\n" % p["verdicts"]["passed"])
+        p["command"] = [g + "/fake_M_run.py"]
+        cls.c.write(p["work"], "# a stand-in for parcel M's work\n")
+        cls.c.put_json("gates/parcels.json", reg)
+        cls.c.register()
+        cls.base = tempfile.mkdtemp(prefix="openphy-parts-work-")
+        cls.serial_code, cls.serial = cls.c.run("--controls", with_tests=True)
+        code, out = cls.c.run("--part=" + ",".join(UNITS), with_tests=True)
+        cls.part = keep(os.path.join(cls.base, "all"), out, code)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.c.close()
+        shutil.rmtree(cls.base, ignore_errors=True)
+
+    def test_a_gate_whose_parcel_s_work_exists_joins_only_if_its_block_ends_with_its_pass_line(self):
+        self.assertEqual(self.serial_code, 0, self.serial)
+        self.assertIn("\nok    gate M passes\n", self.serial)
+        code, out = self.c.run("--join", self.part, with_tests=True)
+        self.assertEqual((code, out), (0, self.serial))
+        text = output_of(self.part)
+
+        def cut(lines):             # the block's last line taken out, its count of lines made to agree
+            said, _ = said_of(lines)
+            at, n = block_at(said, "gate:M")
+            self.assertEqual(lines[at + n - 1], "ok    gate M passes")
+            for r in said["ran"]:
+                if r[0] == "gate:M":
+                    r[1] -= 1
+            return put_said(lines[:at + n - 1] + lines[at + n:], said)
+
+        def noted(lines):           # the block made the note of a gate whose work is not there
+            said, _ = said_of(lines)
+            at, n = block_at(said, "gate:M")
+            for r in said["ran"]:
+                if r[0] == "gate:M":
+                    r[1], r[2] = 1, r[2] + 1
+            return with_notes(put_said(lines[:at] + ["note  gate M not run: the parcel's work (model/loop.py) does not "
+                                                     "exist yet"] + lines[at + n:], said), 1)
+        for k, (name, edit) in enumerate((("its last line taken out", cut), ("the note in its place", noted))):
+            with self.subTest(name=name):
+                d = keep(os.path.join(self.base, "edit-%d" % k), "\n".join(edit(text.split("\n")[:-1])) + "\n", 3)
+                code, out = self.c.run("--join", d, with_tests=True)
+                self.assertEqual(code, 1, out)
+                self.assertIn("\nFAIL  part 1 (%s) ran gate:M, and its lines are not those a whole run prints for it when "
+                              "it passes\n" % d, out)
+
+
+class ATestInTheTestsPackage(unittest.TestCase):
+    """OC10, T4 (WOC9's finding 13): a test in tests/__init__.py. A whole run's one unittest process loads the package
+    once; each module's unit loads it again, so the joined line of the lead's tests counts it once for each module. This
+    holds what the code does today (no change of the code is asked); the README says it."""
+
+    def test_a_test_in_tests_init_is_counted_once_for_each_module_in_the_join(self):
+        c = made_tree()
+        self.addCleanup(c.close)
+        c.write("tests/__init__.py", ONE.replace("class T(", "class InThePackage("))
+        base = tempfile.mkdtemp(prefix="openphy-parts-init-")
+        self.addCleanup(shutil.rmtree, base, True)
+        code, serial = c.run("--controls", with_tests=True)
+        self.assertEqual(code, 0, serial)
+        dirs = []
+        for k, units in enumerate(GIVEN, 1):
+            got, out = c.run("--part=" + ",".join(units), with_tests=True)
+            dirs.append(keep(os.path.join(base, "p%d" % k), out, got))
+        lines = [l for d in dirs for l in output_of(d).split("\n")]
+        self.assertIn("ok    the lead's tests (tests/test_one.py) pass: 2 tests (0 skipped)", lines)
+        self.assertIn("ok    the lead's tests (tests/test_two.py) pass: 3 tests (1 skipped)", lines)
+        code, out = c.run("--join", *dirs, with_tests=True)
+        self.assertEqual(code, 0, out)
+        was, now = ("ok    the lead's tests (tests/) pass: 4 tests (1 skipped)",
+                    "ok    the lead's tests (tests/) pass: 5 tests (1 skipped)")
+        self.assertEqual(serial.split("\n").count(was), 1, serial)
+        self.assertEqual(out, serial.replace("\n" + was + "\n", "\n" + now + "\n"))
+
+
+class AModuleAfterWhichTheTreeCannotBeCleared(unittest.TestCase):
+    """OC10, T1 ("were not run" for one module of the lead's tests): in a part, each module is run after a clearing of
+    its own (run_test_module). A module that leaves a symbolic link under build/ (which the listing leaves out, and R1
+    does not) makes the clearing before the next module fail: that module is named as not run, and the part fails."""
+
+    @unittest.skipUnless(hasattr(os, "symlink") and os.name == "posix", "symbolic links as on Linux")
+    def test_a_module_after_which_the_tree_cannot_be_cleared_is_named_as_not_run(self):
+        c = made_tree()
+        self.addCleanup(c.close)
+        c.write("tests/test_one.py", "import os\nimport unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n"
+                "        build = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'build')\n"
+                "        os.makedirs(build, exist_ok=True)\n"
+                "        os.symlink('nowhere', os.path.join(build, 'zz-left-by-a-test'))\n")
+        shutil.rmtree(c.path("build"), ignore_errors=True)
+        code, out = c.run("--part=tests/test_one.py,tests/test_two.py", with_tests=True)
+        self.assertEqual(code, 1, out)
+        lines = out.split("\n")
+        self.assertIn("ok    the lead's tests (tests/test_one.py) pass: 1 tests (0 skipped)", lines)
+        self.assertIn("FAIL  the lead's tests (tests/test_two.py) were not run: under the tree there are regular files and "
+                      "directories and nothing else, so nothing more is run: build/zz-left-by-a-test (a symbolic link)",
+                      lines)
+        self.assertFalse(any("(tests/test_two.py) pass" in l for l in lines), out)
 
 
 if __name__ == "__main__":
