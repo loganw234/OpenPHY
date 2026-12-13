@@ -2187,7 +2187,7 @@
     "branch_head": "de3240d7529a6970437ac3344820aaae7839f215",
     "path_commit": "LV_2_5.rst df0f549be9c6b9290bd663ab862ea886680f9e30 (2022-08-02T11:57:26Z); LV_2_1.rst 7886e3ca94fae1c79691e45b1d0d4dcdc5ba681f (2022-07-20T17:47:58Z)",
     "path_commit_date": "see path_commit",
-    "note": "GR-sources.md: the file's words name two .html pages, for which the branch has no commit; the readers read the pages on the kit's documentation site, and nobody has checked that site's build against the repository; the commits are those of the .rst files",
+    "note": "GR-sources.md: when that table was made the file's words named two .html paths of the repository, for which the branch has no commit (since this gate's seam the words name the documentation's two pages); the readers read the pages on the kit's documentation site, and nobody has checked that site's build against the repository; the commits are those of the .rst files",
     "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
     "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
    },

@@ -266,7 +266,7 @@
     "unit": "uA/um"
    },
    "line_words": "508 uA/um lies between the results at the slow and the fast corner; the ratio of measured to the typical result is reported, and so is the ratio to the specification's 510",
-   "source": "google/gf180mcu-pdk, docs/analog/model_parameters/LV/LV_2_5.html, section 2.5.1, its columns EP Specification and Measurement; and LV_2_1.html, section 2.1, on how the models were made",
+   "source": "google/gf180mcu-pdk documentation, analog/model_parameters/LV/LV_2_5, section 2.5.1, its columns EP Specification and Measurement; and LV_2_1, section 2.1, on how the models were made",
    "read": [
     "RS2 K3, for the device and its specification's typical figure; RS6b K22, the lines above its table, and K29",
     "RR2 K3: SAME; RR6b K22: SAME; the line above the table held the lead's planted change RR6b-3, which the reader found, saying as the surveyor does that no instrument or count of dice is stated for those figures; K29 held the lead's planted change RR6b-4 in place of the sentence on re-centring, and the reader marked it the same without finding it, so that sentence is read by the surveyor alone"
@@ -289,7 +289,7 @@
     "unit": "uA/um"
    },
    "line_words": "254.1 uA/um lies between the magnitudes of the results at the slow and the fast corner; the ratio of measured to the typical result is reported, and so is the ratio to the specification's 250",
-   "source": "google/gf180mcu-pdk, docs/analog/model_parameters/LV/LV_2_5.html, section 2.5.1, its columns EP Specification and Measurement; and LV_2_1.html, section 2.1, on how the models were made",
+   "source": "google/gf180mcu-pdk documentation, analog/model_parameters/LV/LV_2_5, section 2.5.1, its columns EP Specification and Measurement; and LV_2_1, section 2.1, on how the models were made",
    "read": [
     "RS2 K4, for the device and its specification's figures; RS6b K23, the lines above its table, and K29",
     "RR2 K4: SAME; RR6b K23: SAME; the line above the table held the lead's planted change RR6b-3, which the reader found, saying as the surveyor does that no instrument or count of dice is stated for those figures; K29 held the lead's planted change RR6b-4 in place of the sentence on re-centring, and the reader marked it the same without finding it, so that sentence is read by the surveyor alone"
