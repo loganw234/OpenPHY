@@ -1,9 +1,10 @@
 # Gate R: the reference circuits of the three kits
 
-Parcel R makes the reference circuits of PLAN amendments A17 to A21 with the generator's own steps. This gate was
-written before the work. It judges the nineteen members of `spec/reference.json` that the file gives to R
-(`built_by: "R"`). The three members built by X (gf-k-wire, gf-k-plate, gf-s-ring) are named in one report line, and
-nothing here judges them.
+Parcel R makes the reference circuits of PLAN amendments A17 to A21. A pass of this gate exercises the netlists the
+work gives, which the gate holds by name, simulates and measures itself; it does not show that they were made by the
+generator's own steps (see "What a pass exercises, and what it does not"). This gate was written before the work. It
+judges the nineteen members of `spec/reference.json` that the file gives to R (`built_by: "R"`). The three members
+built by X (gf-k-wire, gf-k-plate, gf-s-ring) are named in one report line, and nothing here judges them.
 
     python -I env/run -- python3 -I -B reference/gate/check.py                      the work, reference/generator.py
     python -I env/run -- python3 -I -B reference/gate/check.py --work <program>     another generator (the stubs)
@@ -114,12 +115,15 @@ measurement itself and runs the deck through `sim/spice.py`.
   `i(<drain source>)` at 0. The current comes from the work's own bias.
   - The sign must be that of the kind's current.
   - The magnitude is the result.
-  - For each micron, it is divided by the row's drawn width.
+  - For each micron (the entry's `divide_by_width` is `true`), it is divided by the row's drawn width `w_um`.
 - **A figure at a second bias.** The drain's source is swept 0.01 V either side of the value asked, and read there.
 - **A threshold.** The gate's source is swept from 0 to 1.2 V in 1 mV steps, one step past the last point read, and
   the current is read at each of the 1201 points.
   - The slope at each inner point is the central difference.
-  - The greatest slope is the first largest.
+  - The greatest slope is the first largest: of two slopes exactly equal the first is taken (the comparison is
+    `slope > best`; the test's curve with equal greatest slopes at points 2 and 6 gives point 2), but two slopes
+    equal on paper can differ in their last bit, and then the one larger by that bit is taken, which may be the
+    later (the verifier's segments 0.3 to 0.5 and 0.8 to 1.2 gave point 91, in the second).
   - The threshold is Vg - I / slope - Vds / 2 (`threshold_max_slope`).
   - For sg-s-idn and sg-s-idp the drain is held at 0.05 V by a second sweep of one point in the same `.dc` line.
 - **A resistance for each square.** (V(t1) - V(t2)) divided by the netlist's current, then by length over width as
@@ -134,11 +138,20 @@ measurement itself and runs the deck through `sim/spice.py`.
   - The gate also requires each device's threshold to vary, with no pair equal.
   - It also runs one deck of each kind without the line, which must give every threshold the same value.
 
-Two gaps of `sim/kits.py` for gf180mcuD are filled by the gate (`authority.json` `runner_additions`). Each line is
-added only while `sim/kits.py` does not give it, and is proposed to the lead as a change there:
+Two gaps of `sim/kits.py` for gf180mcuD are filled by the gate (`authority.json` `runner_additions`). By the lead's
+decision of 2026-12-13 they stay the gate's own, and `sim/kits.py` is not changed for them:
 
-- the poly resistor's section `.lib .../sm141064.ngspice res_typical` (or `res_ss`, `res_ff`);
-- the mismatch switch `.param sw_stat_mismatch=1`.
+- the poly resistor's section `.lib .../sm141064.ngspice res_typical` (or `res_ss`, `res_ff`), in the resistor's
+  decks;
+- the mismatch switch `.param sw_stat_mismatch=1`, in gf-s-match's decks.
+
+If `sim/kits.py`'s model lines for a section ever give what one of these lines gives, the file part fails by name for
+that kit, section and addition (`runner_overlap_faults`), and the gate does not add that line a second time. "What it
+gives" is the same file and section of a `.lib`, or the same file of an `.include`, whatever the spacing, the quotes
+or the section's case; or the same parameter of a `.param`, whatever its value. The runner and the gate must then
+change together. Such a change of the runner is not harmless: the runner's lines go into every deck of the kit, so
+with the mismatch line there every gf180mcuD device would vary, gf-k-idn among them, and the gate's run without the
+line would vary too.
 
 ## Lines
 
@@ -146,7 +159,8 @@ added only while `sim/kits.py` does not give it, and is proposed to the lead as 
 |---|---|---|
 | inside | `min <= result <= max` at the typical corner, both ends inside | the ratio to the row's figure; the band's percent below and above its reference; the result's percent from it |
 | between_corners | `line.measured` between the slow and the fast results, either order, ends inside | the ratio of measured to typical; each further figure the row asks for, at each corner, with its ratio; a slow result above the fast one, printed as a FINDING |
-| no line (sg-s-ring) | nothing | the result at each corner; the ratio to 130.8 MHz; the report's 223.9 and 188.8 MHz beside it |
+| no line (sg-s-ring, the one member `authority.json` names `without_line`) | nothing | the result at each corner; the ratio to 130.8 MHz; the report's 223.9 and 188.8 MHz beside it |
+| any other (a null line not so named, or a kind this gate does not know) | never: a FAIL by name | nothing |
 
 ## The file held (property 11) and the numbers in words (property 1)
 
@@ -154,25 +168,73 @@ Each check of the file, and what it fails:
 
 - **Members against entries.** A member built by R with no authority entry fails by name, and so does an entry for
   anything else.
+- **A member with no line.** A member built by R whose `line` is null fails by name unless `authority.json` names it
+  as a member without a line (its entry's `without_line`, whose words "no line" are found again in the member's
+  `line_words`). A member so named that has a line fails too. Only sg-s-ring is so named. When the results are
+  judged, only a member so named gets the report lines of a member with no line; any other member whose line is not
+  one this gate judges is a FAIL by name there as well.
 - **Line kind.** A line kind that is not `inside` or `between_corners` (both listed in the file's `line_kinds`) fails.
 - **Line fields.**
   - A missing field fails, and so does a number that is not finite.
-  - A `min` not below its `max` fails.
+  - A `min` not below its `max` fails; a `min` equal to its `max` is among them.
   - A unit `authority.json` does not convert fails.
   - So does a tier other than `kit` or `silicon`.
+- **divide_by_width.** Where an entry gives it, its value must be `true`, or the file part fails by name; a member
+  that is not divided does not give it. The result is divided by `w_um` exactly when it is `true`.
 - **Numbers in words.** Every number `authority.json` takes from words sits beside those words. On every run the gate
   finds the words again in the member's field (`made`, `figure_words`, `conditions_words`, `line_words`), and finds
-  the number written in them. A value of 0 is taken as written when the words hold `0` or say "at the source" (for
-  instance, "body at the source").
+  the number written in them as a whole number: its magnitude, as itself or times 1e6, with no digit or point just
+  before it and no digit, nor a point and a digit, just after it (trailing zeros after its point are the same
+  number, so 0.5 is found in "0.50"). So 8 is not found in "1.8 V", nor 3.51 in "3.512", and 1.8 is found in "1.8V".
+  A value of 0 is taken as written when the words hold `0` whole or say "at the source" (for instance, "body at the
+  source").
+- **The sign is not held by the words.** A row's words give magnitudes and say "with the signs turned", so a value
+  of -1.8 is found in "1.8 V". The sign of a bias is held where the netlist is held: its bias against the
+  authority's signed value (`hold_device`).
 - **The writer's choices.** Each choice carries `choice` (the ledger entry where it was written before any simulation)
-  and `why`.
+  and `why`. The gate reads neither.
 
 The fields the file could carry so that no number is taken from words are in `authority.json`'s `proposed_fields`.
 
-The proposal for holding `spec/reference.json`, in the way the registry holds pass lines, is a `reference_sha256` in
-R's registry entry. It is a hash of the canonical JSON (`sort_keys`, `separators=(",", ":")`) of the members whose
-`built_by` is `R`, together with the file's `line_kinds` and `tiers`. `gates/run` would take it again on every run,
-as it does `pass_lines_sha256`, so that a changed member cannot pass under an unchanged gate.
+**What a misshapen file ends in.** The thirty kinds the verifier WGR tried, made again on this tree one at a time
+(`probes/misshapen.py`, kept output `probes/misshapen.txt`; each a part run with `--only`, which ends where a whole
+run prints its verdict with `part run (--only ...): no verdict`, by `finish`):
+
+| what ends the run | kinds (the verifier's numbers) |
+|---|---|
+| a FAIL by name, then the run's end (a whole run: `GATE R: NOT PASSED`) | f01 an entry taken out; f02 an entry added; f03 an unknown line kind; f04 min above max; f06 min not a number; f08 an unknown tier; f09 an unknown builder; f10 words not in their field; f11 a value's sign turned (by the netlist's bias); f12 a value that stands only inside a longer number; f14 a model file's hash; f15 a model file not listed; f16 divide_by_width false; f19 the file's line kinds empty; f20 a fixed parameter changed (by the netlist); f22 a device's line null; f28 a quoted model line moved; f29 a measured figure negative (by the line); f30 a member taken out of the file |
+| a FAIL by name, then a traceback and no verdict | f05 a unit the authority does not convert (KeyError); f07 a max written as text (TypeError); f13 a unit taken out of the authority (KeyError) |
+| a traceback alone, no FAIL and no verdict | f17 a between-corners member given one corner (KeyError 'slow'); f18 authority.json not JSON; f24 spec/reference.json missing; f25 a manifest missing (each FileNotFoundError or JSONDecodeError) |
+| no FAIL: the run's end (a whole run would pass) | f21 after_a_result true; f23 gf-s-match's unit V; f26 a choice entry blank; f27 the ring given the typical corner only |
+
+A traceback exits with a code that is not 0, but it is not a verdict, and the one command treats a crash as showing
+nothing. The four kinds that end in no FAIL are limits, stated below.
+
+**What holds `spec/reference.json` as a whole.** The registry holds no hash of that file, by the lead's decision of
+2026-12-13. Two things hold it: the lead's test class `ReferenceSet` in `tests/test_plan_amendments.py`, which runs
+in the one command, and this gate's file part. Field by field, as their code reads:
+
+| field | `ReferenceSet` holds | this gate holds |
+|---|---|---|
+| (each member) | it has exactly the fourteen fields below | nothing of the set of fields |
+| id | unique; of the form `sky`, `gf` or `sg`, `-k-` or `-s-`, a name; the ids are those of the rows of A18's, A19's and A21's tables, one row each | that each member built by R has an entry and no entry is for another |
+| kit | one of `env/kits.json`'s kits | which kit's devices and sections the entry uses |
+| tier | one of the file's tiers, and the one the id's letter names | `kit` or `silicon`; it names the part a line is printed in |
+| quantity | words, not empty; not held to the plan | read by nothing |
+| made, figure_words, conditions_words, line_words | words, not empty, each the cell of the member's row in the plan's tables word for word | the words each authority entry quotes are found in them |
+| line | null only where `line_words` begin "no line"; else a kind the file names with exactly its fields, its numbers above 0, an inside `min` below its `max`, each number standing whole in `line_words`, and `line_words` holding the kind's word ("inside", "between") | its kind one this gate knows; its fields present; its numbers finite; an inside `min` below its `max`; null only for a member named without a line |
+| line.unit | present, and nothing more: not held to the words | converted by `authority.json`'s `units`, or a FAIL |
+| source | words, not empty; not held to the plan | read by nothing |
+| read | two rows, the first a surveyor's (`RS` and a digit), the second a second reader's (`RR` and a digit) | read by nothing |
+| built_by | one of the file's builders; not held to the plan | which members are this gate's; an unlisted builder fails |
+| known_before | words (may be empty) | read by nothing |
+| after_a_result | true or false; a member not false must be named beside "after" in the plan | read by nothing |
+| decided, about, the words of tiers, line_kinds and built_by | nothing but the line kinds' names | `decided` is printed; the line kinds' names are read; nothing else |
+
+So a change of a member's `source`, `quantity` or `known_before`, of its `read` within the two rows' form, or of a
+line's unit to another unit the authority converts, passes both. A member moved from R to X or from X to R passes
+`ReferenceSet` and fails this gate's file part (an entry for a member not built by R, or a member built by R with no
+entry).
 
 ## Revisions (property 12)
 
@@ -200,7 +262,8 @@ gf-s-idn, gf-s-idp, gf-s-match, the five IHP page members and sg-s-ring carry no
 
 ## What a pass exercises, and what it does not
 
-A pass exercises the generator's steps:
+A pass exercises the netlists the work gives: the gate holds each by name, then simulates it and measures it itself.
+Holding them asks these of the work's netlists, and a pass shows that they have them:
 
 - naming the kit's device for the row's kind;
 - writing its size in the kit's units;
@@ -219,7 +282,9 @@ It does not exercise any of these:
 - layout, extraction or parasitics. The ring is a schematic; the report's 188.8 MHz is extracted.
 
 A generator with a table typed for the nineteen members would pass the members. It fails only on the drawn devices,
-whose sizes change from run to run, and the drawn devices carry no line.
+whose sizes change from run to run, and the drawn devices carry no line. So a pass does not show that the netlists
+were made by the generator's own steps (A17's kit profile, sizing, netlist and setup): it shows that the netlists the
+work gave are the members' circuits as held here.
 
 ### What A17 says a pass will not show
 
@@ -263,6 +328,20 @@ whose sizes change from run to run, and the drawn devices carry no line.
 - Whose the gap is. On the kept run the schematic ring simulated here is 2.28 times the measured frequency at the
   typical corner.
 
+### What A20 adds (SG13G2's ring, the fuller report)
+
+A20 says it does not show these, which hold for this gate as for the plan:
+
+- That the fuller report, if it were built, would say no more than its text and its results folder do: nobody here
+  has seen it built.
+- That the tables and logs in that results folder are the same files as those in the first report's data folder:
+  nobody has compared them.
+- That the source is right where three readers agree about what it says.
+- Which revision of the text was read: only the branch's name and the time of each reading are known; the results
+  folder's list of commits shows a single commit, c32ae7a.
+- What the report's pictures and plots show.
+- Everything A17, A18 and A19 list.
+
 ### What A21 adds
 
 - **The page's method for the reports' threshold.** It does not show that the low-voltage reports' threshold is taken
@@ -287,7 +366,8 @@ whose sizes change from run to run, and the drawn devices carry no line.
   - the seed count;
   - the pairs as consecutive devices.
 
-  They were written in GR's ledger before any simulation and are in `authority.json`.
+  They were written in GR's ledger before any simulation and are in `authority.json`. Every entry that carries
+  `choice` is in the table below ("The writer's choices, entry by entry").
 - **The 0.1 V drain of gf-s-match's p devices** is taken from the row's n-device words with the sign turned.
 - **400 pairs.** 400 pairs resolve a one-sigma spread to about +-6.9 percent at 95 percent. A true spread within that
   distance of 20 or 30 mV can read on either side of the line.
@@ -295,6 +375,149 @@ whose sizes change from run to run, and the drawn devices carry no line.
   line. The line's effect is shown by the run without it, but the gate reads nothing of the kit's own figures for
   the spread.
 - **The drawn devices are held and simulated, never judged by a number.**
+- **No published netlist is simulated as it stands.** A17 asks for that check beside the generator's; this gate does
+  it for no member.
+- **The drawn devices are few.** One a kit, each a device (no resistor, pair or ring), at the typical corner only,
+  with the kit's supply on gate and drain and the body at the source.
+- **The work can read the answers.** It runs with the tree's root as its working directory, so `authority.json` and
+  `check.py`, with every size, bias, section and temperature the gate holds, are there for it to copy.
+- **The gate's parse is its own.** A form that ngspice reads otherwise than the gate (a node named `gnd`, a comment
+  form the gate does not list such as `//`, a line separator other than a new line, a backslash continuation) is
+  covered only as far as somebody has tried it.
+- **Parameters and sizes.** A parameter the authority's `fixed` list admits is held to one value, but nothing shows
+  that the kit's subcircuit takes it under that name. A size equal within 1e-9 relative, written in another form of
+  the same number, passes; nothing shows that ngspice reads the same number.
+- **The corners are a choice.** slow is `ss`, typical `tt` (gf180mcuD: `typical`) and fast `ff` on every kit; `sf`
+  and `fs` are not run, and for ihp-sg13g2 the runner pairs the resistor and capacitor corners with the transistors'.
+- **The kit tier is simulated at the typical corner only.**
+- **The threshold's rule has limits of its own.** Noise in the current, a plateau, or a greatest slope at either end
+  of the sweep is judged by the rule above; whether the rule is the page's own way is not shown, since the page gives
+  no grid.
+- **The threshold sweep ends at 1.2 V.** A greatest slope beyond it is not seen.
+- **gf-s-match runs the same four seeds every time,** so a pass shows one draw of the mismatch.
+- **No member measures matching on sky130A or ihp-sg13g2.**
+- **A resistor's result is ohms over drawn squares.** End and contact resistance and the gap between drawn and
+  electrical width are inside it, and the published sheet figure's own test structure is not known.
+- **A line's unit is not held to its result's kind.** A unit `authority.json` converts passes whatever it measures:
+  gf-s-match given the unit `V` is still judged in mV and passes (kind f23 above). `judge_pairs` does not read the
+  line's unit.
+- **The sign of a value is not held by the words** (see "The file held" above); the netlist's bias holds it.
+- **A choice entry is held to nothing in the file.** An entry that carries `choice` names a ledger entry the gate
+  does not read, and an entry with its `choice` made blank passes (kind f26 above).
+- **Numbers in lists** (`seeds`, `sweep_v`, `tran`) and the numbers under `source_read` are held to no words.
+- **`after_a_result` is read by nothing in the gate:** a member set to `true` passes (kind f21 above).
+- **Other fields of `spec/reference.json` are read by nothing in the gate:** `quantity`, `source`, `read`,
+  `known_before`, and the words of `tiers`; `decided` is printed only, and `line_words` is read only through the
+  quotes (the table "What holds `spec/reference.json` as a whole" above).
+- **A member's corners come from `authority.json` alone.** The row's words ("at the slow, typical and fast
+  corners") are not held to them, and a between-corners member given only the typical corner ends in a traceback
+  (KeyError 'slow'), not a FAIL by name (kind f17 above).
+- **The members built by X are not checked by `file_faults`,** their lines among them.
+- **The model files are hashed before the work runs, and nothing hashes them after.** If the work could write the
+  kit's files, the simulations would read what it wrote. Not exploitable on the image as it is: the verifier found
+  none of the 254 model files writable by uid 1000; nothing here holds that.
+- **Files the simulator reads that no `.lib` or `.include` names are outside the closure of property 12:** among them
+  the six OSDI models that ihp-sg13g2's start-up file loads (psp103, psp103_nqs, r3_cmc, mosvar, cap_cmomi,
+  cap_cmomf), and any file found by a relative name.
+- **A process the work leaves behind is neither waited for nor ended.** During the simulations it could rewrite a
+  deck between its listing and its start (the gap `sim/spice.py` states), write to the gate's output, or change files
+  a later run rests on. Not probed.
+- **The tree's top is first on the gate's `sys.path`** (`check.py`'s `__main__`). A module the gate first imports
+  after the work ran would be taken from the tree's top if the work wrote one there; `sim` is imported before the
+  work runs. Not probed.
+- **The work's output is shown only when it fails,** and then only its last 600 characters. The work has 300 s, each
+  simulation 600 s (`sim/spice.py`'s default), and the whole run no limit.
+- **Some functions are held by no test at a known input.** Since the second round tests hold `current_of`'s sign,
+  the threshold deck's last point, the threshold's failure and the division by width in `judge_member`, the
+  resistor's current direction, `model_files_check`'s hash comparison (on a made-up kit), `judge_pairs`' checks that
+  both devices vary and that the run without the line is flat, and the corner's temperature. Still held by no test
+  at a known input: the current, second-bias, resistor and ring decks (`deck_current`, `deck_second_bias`,
+  `deck_resistor`, `deck_ring`), the reading of the simulator's output (`simulate` and `sim/spice.py`),
+  `threshold_of` (but for a failed sweep), `judge_drawn` and the running of the work (`run_work`). The kept
+  controls exercise them only as a whole.
+- **The kept controls run one seed of the drawn devices,** 20261213.
+- **The number of simulations at once is shown not to matter only for the runs made.** The passing stub at seed
+  20261213 printed the same lines with one at a time as with four (the second round's run), and the verifier WGR
+  found the same for one, four and eight; nothing holds it for another work, seed or host.
+
+## The writer's choices, entry by entry
+
+Every entry of `authority.json` that carries `choice`, listed by a script over the file (23 entries). Each names
+the same ledger entry, GR's of 2026-12-13 00:59:35 -0700, written before any simulation. The gate reads neither
+`choice` nor `why`.
+
+| member | field | value | why (the entry's words) |
+|---|---|---|---|
+| sky-k-rpoly | current_a | 0.0001 | no current is stated for this row; 100 uA is the one measurement current stated in the set (gf-k-rpoly) |
+| sky-k-rpoly | l_um | 100 | the row leaves the count of squares to the gate's writer: 10 drawn squares |
+| sky-k-rpoly | w_um | 10 | the row leaves the width to the gate's writer: a wide resistor, nearest the sheet itself |
+| gf-k-idn | vbs_v | 0 | the row states no source or body: source and body at 0 V, as gf-s-idn's row states for the same device |
+| gf-k-idp | vbs_v | 0 | as for gf-k-idn: the body at the source |
+| gf-k-rpoly | l_um | 50 | the row gives the width only: 10 drawn squares, as for the other two resistors |
+| gf-s-match | copies | 100 | pairs of each kind in one deck |
+| gf-s-match | seeds | [1, 2, 3, 4] | four decks of each kind, 400 pairs of each kind |
+| gf-s-match | sweep_v | [0.2, 1.3, 0.002] | \|Vgs\| from 0.2 to 1.3 V in 2 mV steps |
+| gf-s-match | temperature_c | 25 | no temperature is stated; the gf rows' 25 C |
+| gf-s-match | vbs_v | 0 | the row states no body: the body at the source |
+| sg-k-vtn | sweep_v | [0.0, 1.2, 0.001] | Vgs from 0 to the kit's 1.2 V in 1 mV steps; slope by central difference; greatest slope the first largest |
+| sg-k-vtn | vgs_v | 1.2 | the netlist's gate bias, which the gate's sweep replaces: the kit's 1.2 V |
+| sg-k-vtp | sweep_v | [0.0, -1.2, -0.001] | Vgs from 0 to the kit's 1.2 V in 1 mV steps; slope by central difference; greatest slope the first largest |
+| sg-k-vtp | vgs_v | -1.2 | the netlist's gate bias, which the gate's sweep replaces: the kit's 1.2 V |
+| sg-k-rppd | current_a | 0.0001 | no current is stated; 100 uA, as for sky-k-rpoly |
+| sg-k-rppd | l_um | 100 | 10 drawn squares, as for the other two resistors |
+| sg-k-rppd | w_um | 10 | the row: '2 um wide or wider'; 10 um, the width of the sky130 resistor |
+| sg-s-idn | threshold.sweep_v | [0.0, 1.2, 0.001] | as for sg-k-vtn |
+| sg-s-idp | threshold.sweep_v | [0.0, -1.2, -0.001] | as for sg-k-vtp |
+| sg-s-ring | fingers_choice | "ng" | the widths as fingers of one device: w the total, ng the count; the rows read do not say whether as fingers |
+| sg-s-ring | temperature_c | 27 | 'room temperature with no number': the page's general 27 C and the models' measurement temperature |
+| sg-s-ring | tran | {"step_s": 5e-12, "stop_s": 2.5e-07, "first_rise": 11, "last_rise": 21} | frequency = 10 / (t21 - t11) at half the supply at the first stage's output |
+
+gf-s-match's sizes (W 0.44 um, L 0.28 um) are the row's, not a choice.
+
+## What was expected before the sizes were fixed, and a sweep of the resistors' sizes
+
+**What GR's ledger shows.** The entry of 2026-12-13 00:59:35 -0700, which fixes the choices above, says "Measured:
+nothing simulated" and writes figures expected from the kit files, not from a simulation, beside the choices:
+
+- sky-k-rpoly: from the kit's `rp1=48.2`, `tol_poly = 0.0`, `poly_dw = -0.056u` and the model's width offset, about
+  48.2 to 48.5 ohm a square at 10 um, with a much narrower resistor giving more;
+- gf-k-rpoly: the body's 350 a square at typical (`rsh_ppolyf_u=350`), and about 356 expected;
+- sg-k-rppd: `rsh_rppd = 260.0` in the kit file, against the row's 260;
+- gf-s-match: about 27 mV for an n pair's difference and about 25 mV for a p pair's, from the kit's mismatch
+  parameters and the row's size.
+
+So the writer knew, before any simulation and from the files alone, roughly what the chosen sizes would give. The
+ledger gives no expected figure for any other size, beyond its words that a much narrower sky130A resistor would
+give more.
+
+**A sweep of width and squares** (`probes/resistor_sweep.py`, kept output `probes/resistor_sweep.txt`, run on aibox
+on 2026-12-13). Each resistor at several widths and at 2, 10 and 50 squares, held and simulated as the gate does
+(`hold_resistor`, the runner additions, `deck_resistor`, `sim/spice.py`), the result ohms between the terminals over
+drawn squares, at 100 uA and the typical corner:
+
+| member (line) | width um | 2 squares | 10 squares | 50 squares |
+|---|---|---|---|---|
+| sky-k-rpoly (42.2 to 55.8) | 0.35 | 57.228 FAIL | 57.2279 FAIL | 57.228 FAIL |
+| | 0.4 | 55.897 FAIL | 55.897 FAIL | 55.897 FAIL |
+| | 0.5 | 54.1345 | 54.1345 | 54.1346 |
+| | 1 | 50.923 | 50.9231 | 50.9232 |
+| | 10 (the gate's, 10 squares) | 48.3421 | 48.3422 | 48.3422 |
+| | 20 | 48.2064 | 48.2064 | 48.2064 |
+| gf-k-rpoly (280 to 420) | 1 | 432.026 FAIL | 381.453 | 371.338 |
+| | 5 (the gate's, 10 squares) | 365.729 | 356.031 | 354.092 |
+| | 20 | 353.902 | 351.496 | 351.016 |
+| sg-k-rppd (235 to 285) | 0.5 | 326.918 FAIL | 270.918 | 259.718 |
+| | 1 | 293.45 FAIL | 265.45 | 259.85 |
+| | 10 (the gate's, 10 squares) | 263.344 | 260.544 | 259.984 |
+| | 20 | 261.672 | 260.272 | 259.992 |
+
+The table above is a selection; the kept output has all 60 sizes (sky130A also at 0.7, 2 and 5 um; gf180mcuD at 2
+and 10 um; ihp-sg13g2 at 2 and 5 um), and every size not shown passes. sky130A's figure hardly moves with squares
+and falls with width, failing below 0.5 um; the other two fall with squares (their end resistance is inside the
+figure) and fail only at 2 squares and narrow widths. Every size of 10 squares or more and 0.5 um or wider passes on
+all three kits. So the gate's sizes are not the only ones that pass, and they are not near a line's end; a sky130A
+resistor narrower than 0.5 um, or one of 2 squares at 1 um or less on the other two kits, would fail. The sweep
+changes no choice.
 
 ## Loops over members and field names, written out
 
@@ -341,7 +564,8 @@ but `source_read`. Each field, with what holds it:
 | temperature_c | `corner_faults` |
 | supply_v (ring) | `hold_ring`, against the supply source |
 | corners | the request, `plan_member` (a corner missing or extra fails), and the judging |
-| divide_by_width | its presence switches the division by w_um on; its own value is **held by nothing** (w_um is used) |
+| divide_by_width | `file_faults`: where given it must be `true`; the result is divided by w_um exactly when it is `true` |
+| without_line | `file_faults`: given only for a member whose line is null (sg-s-ring), its words found in `line_words`; it alone lets a member reach the report lines of no line |
 | ratio_to, band_reference, specification, beside | the report lines' arithmetic |
 | second_bias (vds_v, measured, unit) | the second-bias deck and its report |
 | threshold (vds_v, against, sweep_v), sweep_v | the threshold deck and its report |
@@ -404,13 +628,15 @@ line.
 
 ## Tests and breaks
 
-The tests (`tests/test_gate.py`) are 32 in all:
+The tests (`tests/test_gate.py`) are 69 in all:
 
-- 19 scenarios on the gate as it is;
-- 12 breaks;
-- 1 test that there is one break for each property.
+- the first round's 32: 19 scenarios on the gate as it is, 12 breaks, and 1 test that there is one break for each
+  property;
+- the second round's 37: 17 scenarios, 18 breaks, and 2 tests of the second table (each of its breaks names a
+  scenario of that table, and each of its anchors stands once in `check.py`).
 
-No test simulates. The band comparisons are given their results directly.
+No test simulates. The band comparisons are given their results directly, and where a test needs a simulator's
+result it is given one made up (a `results` table, or a made-up kit for `model_files_check`).
 
 | property | scenario | what the scenario checks | the break (one text change in check.py) |
 |---|---|---|---|
@@ -439,11 +665,40 @@ The scenarios with no break:
 | s2_nothing_else | eleven kinds of extra line or value refused |
 | s4_band_percent | 3.039 to 3.981 is 13.4188 % either side of 3.510 |
 
+The second round's table. Each break is one text change in `check.py`, made in a copy; the w-breaks are the
+verifier WGR's own. Each was run with the whole suite (`probes/breaks_harness.py`, kept output
+`probes/breaks_harness.txt`): against a baseline of 69 tests all passing, each break made its own scenario fail.
+
+| break | scenario | what the scenario checks | the break |
+|---|---|---|---|
+| c1a | r2_c1_no_line | the tree's files have no fault; sky-k-idn's line made null fails the file part by name; sg-s-ring with its `without_line` taken out fails; sky-k-idn named without a line while its line is given fails; sky-k-idn judged with its line null is a FAIL by name with nothing reported; sg-s-ring is reported in MHz with no FAIL | the file part's check made `False` |
+| c1b | r2_c1_no_line | (the same) | the report branch taken for any null line |
+| c2 | r2_c2_whole_number | seventeen cases: the number whole; inside a longer number after and before its point; a digit just before, just after; beside a unit with no space; a point ending the sentence; a trailing zero; a trailing digit not a zero; ".0" after a whole number; "0" after a whole number with no point; times 1e6, whole and inside a longer number; the sign turned (not held); 0 as "at the source", 0 whole, 0 inside "0.05" | the search made a substring test |
+| c3 | r2_c3_runner_overlap | eight cases: nothing given (both lines added); the resistor's line with two spaces; quoted with its section in capitals; the parameter at another value, spaced; the parameter in section ss only (a fault for ss, added at typical); another section of the same file, the same section of another file, another parameter (no fault, added) | nothing counted as given |
+| c4 | r2_c4_divide_by_width | true passes; false, null, 10, 1 and the word "true" in an entry, and bare false and bare null, each fail by name; bare true passes; a member not divided gives none; 5.1 mA with true gives 510 uA/um and passes, with none 5100 uA/um and fails | the value's check made `False` |
+| w04 | r2_w04_first_of_equal_slopes | equal greatest slopes at points 2 and 6 give point 2, threshold 0.75 and slope 1.0; the later greater gives 6; the earlier greater gives 2 | `>` made `>=` |
+| w07 | r2_w07_current_sign | n: -1e-3 and -1e-15 A pass; 0, 1e-15 and 1e-3 A fail; p: the same with the signs turned; the magnitude always the current's | the sign check made `True` |
+| w08 | r2_w08_per_micron_by_width | gf-k-idn at 5.1 mA gives 510 uA/um, sg-k-idn at 4.79153 mA gives 479.153 uA/um, both divided by W 10 um, not L | divided by `l_um` |
+| w11 | r2_w11_source_to_node0 | each source to node 0 held; the drain's source written to the source node, or to the body node, and the gate's to the drain node, refused | node 0 not checked |
+| w12 | r2_w12_resistor_current_direction | 100 uA from node 0 into the first terminal held, and -100 uA written the other way held; 100 uA out of it refused, and -100 uA written into it refused | the direction taken as its magnitude |
+| w13 | r2_w13_hash_compared | on a made-up kit: the hashes agree (PASS); authority.json's hash differs, the manifest's hash differs, a file read and not listed (each a FAIL by name) | the hash check made `False` |
+| w15 | r2_w15_threshold_sweep_end | the `.dc` line runs one step past the last point (`.dc vg 0 1.201 0.001`), with 1201 points and the last measurement at the last point: n, p, with the drain held, with the source at 0.3 V | the sweep stops at the last point |
+| r1 | r2_r1_threshold_failure | a failed threshold sweep fails by name and nothing is judged against the line (run1's fault) | the drain current taken as the threshold |
+| w16 | r2_w16_flatness | the run without the line: a range of 0 and of 0.9e-9 V passes; 1e-9 V (the bound), 1.1e-9 V and 0.109 V fail; each kind | the bound made 1e9 |
+| w17 | r2_w17_draw_varies | over seeds 1 to 40, on every kit, W and L each take more than one value, both kinds are drawn, W lies from 1 to 10 um and L from the kit's least length to 1 um | W fixed at 7.0 |
+| w20 | r2_w20_pairs_vary | every device varied passes; one pair's two thresholds equal, the second devices all one value, the first devices all one value, each fail by name; each kind | only the first devices' spread checked |
+| w21 | r2_w21_corner_temperature | as asked passes, and 27 x (1 + 5e-10) C passes; 25 C where 27 C is asked, 27.001 C, the temperature as `true`, 1.21 V and section ss each fail | the temperature not checked |
+| m1 | r2_file_min_max | the file's 3.039 to 3.981 passes; min equal to max fails by name; min 1e-9 below max passes; min 1e-9 above max fails, and so does min above max | `not min < max` made `min > max` |
+
+Where a simulator would be needed: none of these breaks needs one to be caught. What the made-up results stand in
+for (that ngspice gives those measurements for those decks) is shown only by the kept controls.
+
 What the tests do not show:
 
 - That the decks measure what they say. Only the kept controls show this, by running them.
-- That the threshold's failure gives no result. Run1 found that fault, and it was mended; no test holds it.
-- That `model_files_check` fails on a changed hash. It runs only in the image, on the real files.
+- That `model_files_check` holds the real kits' files: the test runs it on a made-up kit; on the real files it runs
+  only in the image.
+- That the functions listed in "Some functions are held by no test at a known input" above are right.
 
 ## Stubs and kept controls (seed 20261213)
 
@@ -491,7 +746,8 @@ gives 51.7292 uA at the typical corner against the measured 30.155 uA (ratio 0.5
 
 ## Time
 
-Measured on aibox by `date` around each command, `env/run` included; seed 20261213; four simulations at once.
+The first round, measured on aibox by `date` around each command, `env/run` included; seed 20261213; four
+simulations at once.
 
 | unit | seconds |
 |---|---|
@@ -503,4 +759,18 @@ Measured on aibox by `date` around each command, `env/run` included; seed 202612
 | control fail_other_kind | 133 |
 | the gate's command on a work like the stub | about 120 to 140 (the kept runs' own "whole run" lines say 117 to 142) |
 
-With `--jobs 1` a run would take about four times as long. That figure is a belief, not measured.
+The second round, measured on aibox on 2026-12-13 by `date +%s` inside the container around each command
+(`env/run` not included); seed 20261213:
+
+| unit | seconds | the run's own "whole run" line |
+|---|---|---|
+| control pass_generator, four at once | 120 | 120 s |
+| control fail_other_size | 119 | 119 s |
+| control fail_source_sets_figure | 120 | 121 s |
+| control fail_typical_for_slow | 117 | 117 s |
+| control fail_other_kind | 122 | 121 s |
+| pass_generator with `--jobs 1` | 370 | 370 s |
+
+With `--jobs 1` the passing run took 370 s against 120 s with four at once, about three times as long. Its printed
+lines were the same as the four-at-once run's and the kept control's, but for the line that says how many
+simulations ran at once (masked as `gates/run`'s steady comparison masks them).
