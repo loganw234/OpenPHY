@@ -1,0 +1,143 @@
+report file python 3.12.3; gate R reads spec/reference.json (decided 2026-12-12) and reference/gate/authority.json
+report file members built by another parcel, judged by nothing here: gf-k-wire, gf-k-plate, gf-s-ring
+PASS file every member built by R has an authority entry, there is no other entry, and every line's kind, fields and unit are known
+PASS file every number authority.json takes from words stands beside words found in the member's field, and is written in them
+report drawn seed 20261213 (give --seed 20261213 to draw the same devices again; the kept controls give 20261213)
+PASS file gf180mcuD: 3 model files read, each with the hash authority.json holds
+report file gf180mcuD: of them 3 in env/manifests/gf180mcuD.txt with that hash, 0 in no manifest
+report file gf180mcuD: 3 model lines authority.json quotes for its devices found again in the kit's files
+PASS file ihp-sg13g2: 13 model files read, each with the hash authority.json holds
+report file ihp-sg13g2: of them 13 in env/manifests/ihp-sg13g2.txt with that hash, 0 in no manifest
+report file ihp-sg13g2: 3 model lines authority.json quotes for its devices found again in the kit's files
+PASS file sky130A: 238 model files read, each with the hash authority.json holds
+report file sky130A: of them 238 in env/manifests/sky130A.txt with that hash, 0 in no manifest
+report file sky130A: 3 model lines authority.json quotes for its devices found again in the kit's files
+report file the work answered in 0 s
+report file 70 simulations, 4 at once, in 116 s
+PASS kit sky-k-idn: netlist held at typical: the kit's sky130_fd_pr__nfet_01v8, the row's size and bias, nothing else
+PASS kit sky-k-idn: 3.67621 mA at the typical corner, inside the line 3.039 to 3.981 mA
+report kit sky-k-idn: ratio to 3.512: 1.0468
+report kit sky-k-idn: the band is 13.4 % below and 13.4 % above 3.51; the result is +4.7 % from it
+PASS kit sky-k-idp: netlist held at typical: the kit's sky130_fd_pr__pfet_01v8, the row's size and bias, nothing else
+PASS kit sky-k-idp: 1.45105 mA at the typical corner, inside the line 0.917 to 1.777 mA
+report kit sky-k-idp: ratio to 1.347: 1.0772
+report kit sky-k-idp: the band is 31.9 % below and 31.9 % above 1.347; the result is +7.7 % from it
+PASS kit sky-k-rpoly: netlist held at typical: the kit's sky130_fd_pr__res_generic_po, the row's size and bias, nothing else
+report kit sky-k-rpoly typical: 483.422 ohm between the terminals, 10 drawn squares
+PASS kit sky-k-rpoly: 48.3422 ohm a square at the typical corner, inside the line 42.2 to 55.8 ohm a square
+report kit sky-k-rpoly: ratio to 48.2: 1.0030
+report kit sky-k-rpoly: the band is 12.4 % below and 15.8 % above 48.2; the result is +0.3 % from it
+PASS silicon sky-s-idn: netlist held at slow, typical, fast: the kit's sky130_fd_pr__nfet_01v8, the row's size and bias, nothing else
+PASS silicon sky-s-idn: measured 818.07 uA lies between slow 736.95 and fast 1004.05 (typical 870.535)
+report silicon sky-s-idn: ratio of measured to typical: 0.9397
+report silicon sky-s-idn slow: with the drain at 0.1 V: 198.626 uA, against 212.12 (ratio 1.0679)
+report silicon sky-s-idn typical: with the drain at 0.1 V: 238.089 uA, against 212.12 (ratio 0.8909)
+report silicon sky-s-idn fast: with the drain at 0.1 V: 279.172 uA, against 212.12 (ratio 0.7598)
+PASS silicon sky-s-idp: netlist held at slow, typical, fast: the kit's sky130_fd_pr__pfet_01v8, the row's size and bias, nothing else
+PASS silicon sky-s-idp: measured 291.96 uA lies between slow 226.642 and fast 443.611 (typical 334.519)
+report silicon sky-s-idp: ratio of measured to typical: 0.8728
+report silicon sky-s-idp slow: with the drain at -0.1 V: 39.6926 uA, against 30.155 (ratio 0.7597)
+report silicon sky-s-idp typical: with the drain at -0.1 V: 51.7292 uA, against 30.155 (ratio 0.5829)
+report silicon sky-s-idp fast: with the drain at -0.1 V: 64.3087 uA, against 30.155 (ratio 0.4689)
+PASS kit gf-k-idn: netlist held at typical: the kit's nfet_03v3, the row's size and bias, nothing else
+PASS kit gf-k-idn: 509.962 uA/um at the typical corner, inside the line 430 to 590 uA/um
+report kit gf-k-idn: ratio to 510: 0.9999
+report kit gf-k-idn: the band is 15.7 % below and 15.7 % above 510; the result is -0.0 % from it
+PASS kit gf-k-idp: netlist held at typical: the kit's pfet_03v3, the row's size and bias, nothing else
+PASS kit gf-k-idp: 250.345 uA/um at the typical corner, inside the line 210 to 290 uA/um
+report kit gf-k-idp: ratio to 250: 1.0014
+report kit gf-k-idp: the band is 16.0 % below and 16.0 % above 250; the result is +0.1 % from it
+PASS kit gf-k-rpoly: netlist held at typical: the kit's ppolyf_u, the row's size and bias, nothing else
+report kit gf-k-rpoly typical: 3560.31 ohm between the terminals, 10 drawn squares
+PASS kit gf-k-rpoly: 356.031 ohm a square at the typical corner, inside the line 280 to 420 ohm a square
+report kit gf-k-rpoly: ratio to 350: 1.0172
+report kit gf-k-rpoly: the band is 20.0 % below and 20.0 % above 350; the result is +1.7 % from it
+PASS silicon gf-s-idn: netlist held at slow, typical, fast: the kit's nfet_03v3, the row's size and bias, nothing else
+PASS silicon gf-s-idn: measured 508 uA/um lies between slow 430.297 and fast 590.504 (typical 509.962)
+report silicon gf-s-idn: ratio of measured to typical: 0.9962
+report silicon gf-s-idn: typical over the specification's 510: 0.9999
+PASS silicon gf-s-idp: netlist held at slow, typical, fast: the kit's pfet_03v3, the row's size and bias, nothing else
+PASS silicon gf-s-idp: measured 254.1 uA/um lies between slow 210.55 and fast 290.465 (typical 250.345)
+report silicon gf-s-idp: ratio of measured to typical: 1.0150
+report silicon gf-s-idp: typical over the specification's 250: 1.0014
+PASS silicon gf-s-match: netlist held at typical: the kit's nfet_03v3/pfet_03v3, the row's size and bias, nothing else
+PASS silicon gf-s-match nmos: both devices of every pair vary (first's spread 19.83 mV, second's 18.56 mV, no pair equal)
+PASS silicon gf-s-match nmos: without the gate's mismatch line every threshold is 0.59142 (range 0 V): the line is what varies them
+PASS silicon gf-s-match nmos: one-sigma spread of the pair difference 27.18 mV over 400 pairs, inside the line 20 to 30 mV
+report silicon gf-s-match nmos: ratio to 25 mV: 1.0870; mean difference -0.35 mV
+PASS silicon gf-s-match pmos: both devices of every pair vary (first's spread 18.66 mV, second's 17.55 mV, no pair equal)
+PASS silicon gf-s-match pmos: without the gate's mismatch line every threshold is -0.732468 (range 0 V): the line is what varies them
+PASS silicon gf-s-match pmos: one-sigma spread of the pair difference 25.66 mV over 400 pairs, inside the line 20 to 30 mV
+report silicon gf-s-match pmos: ratio to 25 mV: 1.0265; mean difference -0.22 mV
+report silicon gf-s-match: 400 pairs of each kind; a one-sigma spread from 400 samples has a relative standard error of 3.5 % (95 % interval about +-6.9 %); the band is +-20 % of 25 mV, so a true spread within about 6.9 % of an end can read on either side of it
+FAIL kit sg-k-idn: netlist not held: typical: x1 is sg13_hv_nmos, not the kit's sg13_lv_nmos
+PASS kit sg-k-idp: netlist held at typical: the kit's sg13_lv_pmos, the row's size and bias, nothing else
+PASS kit sg-k-idp: 203.086 uA/um at the typical corner, inside the line 170 to 270 uA/um
+report kit sg-k-idp: ratio to 215: 0.9446
+report kit sg-k-idp: the band is 20.9 % below and 25.6 % above 215; the result is -5.5 % from it
+PASS kit sg-k-vtn: netlist held at typical: the kit's sg13_lv_nmos, the row's size and bias, nothing else
+report kit sg-k-vtn typical: greatest slope 0.0012765 A/V at |Vgs| 0.806 V, current there 0.000359053 A
+report kit sg-k-vtn typical: drain current at the netlist's bias 0.000805558 A
+PASS kit sg-k-vtn: 0.499721 V at the typical corner, inside the line 0.43 to 0.55 V
+report kit sg-k-vtn: ratio to 0.5: 0.9994
+report kit sg-k-vtn: the band is 14.0 % below and 10.0 % above 0.5; the result is -0.1 % from it
+PASS kit sg-k-vtp: netlist held at typical: the kit's sg13_lv_pmos, the row's size and bias, nothing else
+report kit sg-k-vtp typical: greatest slope 0.0003685 A/V at |Vgs| 0.736 V, current there 9.22398e-05 A
+report kit sg-k-vtp typical: drain current at the netlist's bias 0.000237624 A
+PASS kit sg-k-vtp: 0.460688 V at the typical corner, inside the line 0.41 to 0.53 V
+report kit sg-k-vtp: ratio to 0.47: 0.9802
+report kit sg-k-vtp: the band is 12.8 % below and 12.8 % above 0.47; the result is -2.0 % from it
+PASS kit sg-k-rppd: netlist held at typical: the kit's rppd, the row's size and bias, nothing else
+report kit sg-k-rppd typical: 2605.44 ohm between the terminals, 10 drawn squares
+PASS kit sg-k-rppd: 260.544 ohm a square at the typical corner, inside the line 235 to 285 ohm a square
+report kit sg-k-rppd: ratio to 260: 1.0021
+report kit sg-k-rppd: the band is 9.6 % below and 9.6 % above 260; the result is +0.2 % from it
+PASS silicon sg-s-idn: netlist held at slow, typical, fast: the kit's sg13_lv_nmos, the row's size and bias, nothing else
+PASS silicon sg-s-idn: measured 4.427 mA lies between slow 3.8227 and fast 5.80603 (typical 4.79153)
+report silicon sg-s-idn: ratio of measured to typical: 0.9239
+report silicon sg-s-idn slow: with the drain at 0.6 V: 3.49553 mA, against 3.946 (ratio 1.1289)
+report silicon sg-s-idn typical: with the drain at 0.6 V: 4.28173 mA, against 3.946 (ratio 0.9216)
+report silicon sg-s-idn fast: with the drain at 0.6 V: 5.01104 mA, against 3.946 (ratio 0.7875)
+report silicon sg-s-idn slow: with the drain at 0.05 V: 0.772328 mA, against 0.73 (ratio 0.9452)
+report silicon sg-s-idn typical: with the drain at 0.05 V: 0.805558 mA, against 0.73 (ratio 0.9062)
+report silicon sg-s-idn fast: with the drain at 0.05 V: 0.806981 mA, against 0.73 (ratio 0.9046)
+report silicon sg-s-idn slow: greatest slope 0.0012975 A/V at |Vgs| 0.865 V, current there 0.000373606 A
+report silicon sg-s-idn slow: threshold by the page's method 0.5521 V, against 0.489 (ratio 0.8858)
+report silicon sg-s-idn typical: greatest slope 0.0012765 A/V at |Vgs| 0.806 V, current there 0.000359053 A
+report silicon sg-s-idn typical: threshold by the page's method 0.4997 V, against 0.489 (ratio 0.9785)
+report silicon sg-s-idn fast: greatest slope 0.0012295 A/V at |Vgs| 0.722 V, current there 0.000319214 A
+report silicon sg-s-idn fast: threshold by the page's method 0.4374 V, against 0.489 (ratio 1.1180)
+PASS silicon sg-s-idp: netlist held at slow, typical, fast: the kit's sg13_lv_pmos, the row's size and bias, nothing else
+PASS silicon sg-s-idp: measured 1.932 mA lies between slow 1.614 and fast 2.61244 (typical 2.03086)
+report silicon sg-s-idp: ratio of measured to typical: 0.9513
+report silicon sg-s-idp slow: with the drain at -0.6 V: 1.33154 mA, against 1.587 (ratio 1.1919)
+report silicon sg-s-idp typical: with the drain at -0.6 V: 1.65156 mA, against 1.587 (ratio 0.9609)
+report silicon sg-s-idp fast: with the drain at -0.6 V: 2.11222 mA, against 1.587 (ratio 0.7513)
+report silicon sg-s-idp slow: with the drain at -0.05 V: 0.203538 mA, against 0.219 (ratio 1.0760)
+report silicon sg-s-idp typical: with the drain at -0.05 V: 0.237624 mA, against 0.219 (ratio 0.9216)
+report silicon sg-s-idp fast: with the drain at -0.05 V: 0.296609 mA, against 0.219 (ratio 0.7383)
+report silicon sg-s-idp slow: greatest slope 0.0003421 A/V at |Vgs| 0.788 V, current there 8.14429e-05 A
+report silicon sg-s-idp slow: threshold by the page's method 0.5249 V, against 0.439 (ratio 0.8363)
+report silicon sg-s-idp typical: greatest slope 0.0003685 A/V at |Vgs| 0.736 V, current there 9.22398e-05 A
+report silicon sg-s-idp typical: threshold by the page's method 0.4607 V, against 0.439 (ratio 0.9529)
+report silicon sg-s-idp fast: greatest slope 0.0004275 A/V at |Vgs| 0.718 V, current there 0.000119878 A
+report silicon sg-s-idp fast: threshold by the page's method 0.4126 V, against 0.439 (ratio 1.0640)
+PASS silicon sg-s-ring: netlist held at slow, typical, fast: the kit's sg13_lv_nmos/sg13_lv_pmos, the row's size and bias, nothing else
+report silicon sg-s-ring slow: 274.293 MHz
+report silicon sg-s-ring typical: 298.054 MHz
+report silicon sg-s-ring fast: 323.031 MHz
+report silicon sg-s-ring: typical over the published 130.8 MHz: 2.2787
+report silicon sg-s-ring: beside it, the report's 223.9 MHz (schematic with the pad): typical over it 1.3312
+report silicon sg-s-ring: beside it, the report's 188.8 MHz (extracted, typical): typical over it 1.5787
+PASS drawn drawn-gf180mcuD: netlist held: pmos W 4.19 um L 0.91 um at the kit's supply
+report drawn drawn-gf180mcuD: drain current 0.00033457 A (7.98496e-05 A for each micron); no line
+PASS drawn drawn-ihp-sg13g2: netlist held: pmos W 6.33 um L 0.53 um at the kit's supply
+report drawn drawn-ihp-sg13g2: drain current 0.000308862 A (4.87934e-05 A for each micron); no line
+PASS drawn drawn-sky130A: netlist held: nmos W 1.19 um L 0.96 um at the kit's supply
+report drawn drawn-sky130A: drain current 0.000157978 A (0.000132755 A for each micron); no line
+count file: 5 PASS, 0 FAIL, 10 report
+count kit: 20 PASS, 1 FAIL, 27 report
+count silicon: 20 PASS, 0 FAIL, 47 report
+count drawn: 3 PASS, 0 FAIL, 4 report
+the whole run in 117 s
+GATE R: NOT PASSED
