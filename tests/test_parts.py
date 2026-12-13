@@ -768,6 +768,20 @@ class PartsAndTheirJoin(unittest.TestCase):
                 self.fails([self.variant(1, edit)] + self.others(1),
                            "is not a whole part's output: ran is not a list of [unit, lines, notes, failures]")
 
+    def test_a_part_none_of_whose_units_needs_the_image_says_no_environment_and_joins(self):
+        """OC11, T3 (the script's row 20, 'env is not None', held by no test: every part of GIVEN asks the environment
+        check): the made tree in two parts, the first the two modules of the lead's tests, none of which needs the
+        image, so that it asks no environment check and says its environment is null; the second the rest. The join
+        passes and prints the serial run byte for byte."""
+        first = ["tests/test_one.py", "tests/test_two.py"]
+        dirs = []
+        for k, units in enumerate((first, [u for u in UNITS if u not in first]), 1):
+            code, out = self.c.run("--part=" + ",".join(units), with_tests=True)
+            dirs.append(keep(os.path.join(self.tmp, "env-%d" % k), out, code))
+        self.assertIsNone(said_of(output_of(dirs[0]).split("\n")[:-1])[0]["environment"])
+        self.assertIsNotNone(said_of(output_of(dirs[1]).split("\n")[:-1])[0]["environment"])
+        self.assertEqual(self.join(*dirs), (0, self.serial))
+
     def test_a_negative_count_of_lines_is_not_a_part_s_counts(self):
         """OC11, T3 (WOC10's finding 8 and its break M11): the column of lines. In part 1, gate A's run (one line) made
         -1 and gate M's controls two more, so that the part's lines still add up to its counts: the part is not whole,
@@ -799,7 +813,8 @@ class PartsAndTheirJoin(unittest.TestCase):
 
     def test_each_field_of_what_a_part_said_out_of_its_shape_is_a_failure_by_name(self):
         """OC11, T3: one case for each field of PART UNITS, PART TREE and a part's last lines that the script's table
-        gave as held by no test, each in part 1 alone (the others good), each a failure by name. The cases, counted: 27."""
+        gave as held by no test, each in part 1 alone (the others good), each a failure by name; the last, which of two
+        such failures is named. The cases, counted: 28."""
         def said_edit(fn):
             def edit(lines):
                 said, tree = said_of(lines)
@@ -840,6 +855,11 @@ class PartsAndTheirJoin(unittest.TestCase):
 
         def one_more_failure(said):
             said["ran"][only_unit_line(said)][3] = 1
+
+        def both_out(lines):
+            said, tree = said_of(lines)
+            said["told"] = "gate:A"
+            return put_said(lines, said, tree=[tree])
 
         shape = "is not a whole part's output: "
         cases = [
@@ -893,8 +913,10 @@ class PartsAndTheirJoin(unittest.TestCase):
              shape + "PART TREE's object is not {tree, gates}"),
             ("27 a failure counted under a part's own last line", said_edit(one_more_failure),
              shape + "its last line (part run ("),
+            ("28 PART UNITS and PART TREE both out of shape: PART UNITS's is the one named", raw(both_out),
+             shape + "told is not a list of units"),
         ]
-        self.assertEqual(len(cases), 27)
+        self.assertEqual(len(cases), 28)
         for name, edit, words in cases:
             with self.subTest(name=name):
                 self.fails([self.variant(1, edit)] + self.others(1), words)
@@ -968,9 +990,8 @@ class PartsAndTheirJoin(unittest.TestCase):
         looked at whole and for each name, so a name left out fails this test."""
         names = make_four_names(self, self.c)
         try:
-            self.fails(self.good, "the join: its own tree could not be read: one file under two names or more (a hard "
-                                  "link)", "(R1): %s" % " and ".join(names))
-            out = self.join(*self.good)[1]
+            out = self.fails(self.good, "the join: its own tree could not be read: one file under two names or more (a hard "
+                                        "link)", "(R1): %s" % " and ".join(names))
             said = [l for l in out.split("\n") if "(a hard link)" in l]
             self.assertEqual(len(said), 1, out)
             for name in names:

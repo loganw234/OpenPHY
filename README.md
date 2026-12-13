@@ -710,7 +710,7 @@ What a joined pass rests on that a serial pass does not, and what it does not sh
   `gates/run` and `gates/parts` loaded as modules: they hold what the code says of such a failure, not that a real
   file system fails that way; and of "cannot be read" for a sent file they hold `sent_tree`'s words and the start's,
   not the join's or a part's. Of the two with `os.lstat`, each also holds which call met the failure (`sent_tree`'s
-  own look, not `read_bytes`'s, whose refusal has the same words; since OC11). Of its 96 tests, 14 can skip, each
+  own look, not `read_bytes`'s, whose refusal has the same words; since OC11). Of its 97 tests, 14 can skip, each
   by its decorator or by a `skipTest` (counted by OC11's script over the file, not in the tree): eight need hard
   links and skip where the system has none (`os.link`); two need symbolic links, `O_NOFOLLOW` and a posix system,
   two symbolic links and a posix system, one a FIFO and a posix system, and each of those five skips where the system
