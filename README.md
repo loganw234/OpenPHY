@@ -76,8 +76,9 @@ What comes next is the plan's order (PLAN.md section 6, "Order"): parcels M, A, 
 their gates; the four cell parcels (the ring oscillator, the sampler, the output stage, the phase rotator and
 dividers) start when A's SG13G2 profile has passed its seam test; then a second wave, the layout route and the
 planner. Section 7 gives the later rounds, as intent only. Six amendments of 2026-12-12 stand beside that order
-(PLAN.md section 12): by A16 the one command is to be made faster before A, D and X go on, and by A17 each kit
-is to get a set of reference circuits, simple circuits and devices with published figures, to be run through the
+(PLAN.md section 12): by A16 the one command is to be made faster before A, D and X go on (a whole run can now be
+made in parts and joined, below; whether such a run may decide a seam is not decided), and by A17 each kit is to
+get a set of reference circuits, simple circuits and devices with published figures, to be run through the
 generator before a cell made on that kit is trusted. By A18 the first sets are named: nineteen members over the
 three kits, each with its published figure, and with its line or the words that it has none, written before any
 is simulated. By A19 a twentieth is named, a ring measured on SG13G2 whose report the owner allowed to be read,
@@ -644,9 +645,16 @@ What a joined pass rests on that a serial pass does not, and what it does not sh
 - `tests/test_parts.py` holds the join and the start on a made-up tree whose `env/run` is a stand-in that runs each
   part on the same machine: nothing of the real `env/run` but its rule of which files it sends, `ssh`, the other
   machine, the image or the real gates.
-  The refusal harness (`tests/fixtures/refusals/mutate.py`) runs only `tests/test_run.py` against a removal from
-  `gates/run`, so a removal of a refusal of `--part` is run against tests that do not hold it, and the join's
-  failures, which are no `fail` or `raise`, are not removed by it at all.
+  The refusal harness (`tests/fixtures/refusals/mutate.py`) names three test files for a removal from
+  `gates/run`: `tests/test_run.py` and `tests/test_parts.py` as its existing tests, and
+  `tests/test_refusals_run.py` as its new ones. Seventeen of the refusals that its list finds in `gates/run` by
+  the syntax tree came with the parts (158 against 141 in the tree before them). One run of the harness, on
+  2026-12-12, took each of the seventeen out and ran the 54 tests of `tests/test_parts.py` and no others: twelve
+  removals were caught and five were not. The five: "cannot be read" where the files `env/run` would send are
+  looked at one by one; the two "could not be checked" of `--part`; "cannot be listed" for a directory of the
+  lead's tests; and "were not run" for one module of them. That run did not run `tests/test_run.py`, and no run
+  of the harness over the other refusals of `gates/run` has been made on this tree. The join's failures, which
+  are no `fail` or `raise`, are not removed by it at all.
 
 ## The programs a command finds by name
 
