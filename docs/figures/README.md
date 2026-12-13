@@ -118,10 +118,10 @@ counts.
 
 ## fig-parcels.svg: the parcels and their gates
 
-**Caption.** The parcels of `gates/parcels.json`: four registered, each with its gate written and its work not there
+**Caption.** The parcels of `gates/parcels.json`: five registered, each with its gate written and its work not there
 yet; six reserved, a name and a directory only.
 
-**Alt text.** Cards for four registered parcels (M, A, X, D) showing each parcel's gate directory as written and
+**Alt text.** Cards for five registered parcels (M, A, X, D, R) showing each parcel's gate directory as written and
 registered and its work file as not there yet; below, four reserved cell parcels (F1 to F4) and two reserved
 second-wave parcels (L and C), each with only its name and directory.
 

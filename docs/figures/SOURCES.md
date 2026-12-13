@@ -100,69 +100,75 @@ Rows written by the program: 41. Titles, descriptions and texts found by parsing
 
 ## fig-parcels.svg
 
-Rows written by the program: 59. Titles, descriptions and texts found by parsing the written SVG: 59.
+Rows written by the program: 65. Titles, descriptions and texts found by parsing the written SVG: 65.
 
 | # | What | Text in the figure | Source: file, and the words there |
 |---|---|---|---|
 | 1 | title | `Parcels and their gates` | gates/parcels.json: ""registered"" |
-| 2 | description | `Cards for the parcels of gates/parcels.json. Four registered parcels, M, A, X and D, each have a gate written and registered; the work of each is not there yet. Four cell parcels and two second-wave parcels are only reserved: a name and a directory, nothing more.` | gates/parcels.json: ""registered""<br>gates/parcels.json: ""reserved""<br>README.md: "each written before the work it judges"<br>README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>README.md: "the four cell parcels (`cells/`) are only reserved"<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)"<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v)"<br>(tested): "no reserved parcel's directory exists (cells/ring/, cells/sampler/, cells/txstage/, cells/rotator/, layout/, tools/planner/)" |
+| 2 | description | `Cards for the parcels of gates/parcels.json. Five registered parcels, M, A, X, D and R, each have a gate written and registered; the work of each is not there yet. Four cell parcels and two second-wave parcels are only reserved: a name and a directory, nothing more.` | gates/parcels.json: ""registered""<br>gates/parcels.json: ""reserved""<br>README.md: "each written before the work it judges"<br>README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>README.md: "the four cell parcels (`cells/`) are only reserved"<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate, reference/gate)"<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v, reference/generator.py)"<br>(tested): "no reserved parcel's directory exists (cells/ring/, cells/sampler/, cells/txstage/, cells/rotator/, layout/, tools/planner/)" |
 | 3 | text | `Parcels and their gates` | gates/parcels.json: ""registered"" |
-| 4 | text | `Every registered gate is written; no parcel's work is in the tree yet.` | README.md: "each written before the work it judges"<br>README.md: "No parcel's work is in the tree"<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)"<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v)" |
-| 5 | text | `written, in the tree` | README.md: "each written before the work it judges"<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)" |
-| 6 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v)" |
-| 7 | text | `Registered: the gate is written and registered` | gates/parcels.json: ""registered""<br>README.md: "each written before the work it judges"<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)" |
+| 4 | text | `Every registered gate is written; no parcel's work is in the tree yet.` | README.md: "each written before the work it judges"<br>README.md: "No parcel's work is in the tree"<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate, reference/gate)"<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v, reference/generator.py)" |
+| 5 | text | `written, in the tree` | README.md: "each written before the work it judges"<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate, reference/gate)" |
+| 6 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v, reference/generator.py)" |
+| 7 | text | `Registered: the gate is written and registered` | gates/parcels.json: ""registered""<br>README.md: "each written before the work it judges"<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate, reference/gate)" |
 | 8 | text | `M` | gates/parcels.json: ""id": "M"" |
 | 9 | text | `Loop and link model` | gates/parcels.json: ""name": "Loop and link model"" |
 | 10 | text | `model/gate` | gates/parcels.json: ""gate": "model/gate"" |
-| 11 | text | `written, registered` | README.md: "each written before the work it judges"<br>gates/parcels.json: ""gate": "model/gate""<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)" |
+| 11 | text | `written, registered` | README.md: "each written before the work it judges"<br>gates/parcels.json: ""gate": "model/gate""<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate, reference/gate)" |
 | 12 | text | `model/loop.py` | gates/parcels.json: ""work": "model/loop.py"" |
-| 13 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>gates/parcels.json: ""work": "model/loop.py""<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v)" |
+| 13 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>gates/parcels.json: ""work": "model/loop.py""<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v, reference/generator.py)" |
 | 14 | text | `A` | gates/parcels.json: ""id": "A"" |
 | 15 | text | `Process profile` | gates/parcels.json: ""name": "Process profile"" |
 | 16 | text | `tools/profile/gate` | gates/parcels.json: ""gate": "tools/profile/gate"" |
-| 17 | text | `written, registered` | README.md: "each written before the work it judges"<br>gates/parcels.json: ""gate": "tools/profile/gate""<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)" |
+| 17 | text | `written, registered` | README.md: "each written before the work it judges"<br>gates/parcels.json: ""gate": "tools/profile/gate""<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate, reference/gate)" |
 | 18 | text | `tools/profile/liberty.py` | gates/parcels.json: ""work": "tools/profile/liberty.py"" |
-| 19 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>gates/parcels.json: ""work": "tools/profile/liberty.py""<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v)" |
+| 19 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>gates/parcels.json: ""work": "tools/profile/liberty.py""<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v, reference/generator.py)" |
 | 20 | text | `X` | gates/parcels.json: ""id": "X"" |
 | 21 | text | `Extraction and one` | gates/parcels.json: ""name": "Extraction and one ring"" |
 | 22 | text | `ring` | gates/parcels.json: ""name": "Extraction and one ring"" |
 | 23 | text | `calib/gate` | gates/parcels.json: ""gate": "calib/gate"" |
-| 24 | text | `written, registered` | README.md: "each written before the work it judges"<br>gates/parcels.json: ""gate": "calib/gate""<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)" |
+| 24 | text | `written, registered` | README.md: "each written before the work it judges"<br>gates/parcels.json: ""gate": "calib/gate""<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate, reference/gate)" |
 | 25 | text | `calib/flow.py` | gates/parcels.json: ""work": "calib/flow.py"" |
-| 26 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>gates/parcels.json: ""work": "calib/flow.py""<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v)" |
+| 26 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>gates/parcels.json: ""work": "calib/flow.py""<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v, reference/generator.py)" |
 | 27 | text | `D` | gates/parcels.json: ""id": "D"" |
 | 28 | text | `Adapter skeleton` | gates/parcels.json: ""name": "Adapter skeleton"" |
 | 29 | text | `rtl/gate` | gates/parcels.json: ""gate": "rtl/gate"" |
-| 30 | text | `written, registered` | README.md: "each written before the work it judges"<br>gates/parcels.json: ""gate": "rtl/gate""<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate)" |
+| 30 | text | `written, registered` | README.md: "each written before the work it judges"<br>gates/parcels.json: ""gate": "rtl/gate""<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate, reference/gate)" |
 | 31 | text | `rtl/enc8b10b.v` | gates/parcels.json: ""work": "rtl/enc8b10b.v"" |
-| 32 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>gates/parcels.json: ""work": "rtl/enc8b10b.v""<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v)" |
-| 33 | text | `Reserved, the cell parcels: a name and a directory only` | README.md: "the four cell parcels (`cells/`) are only reserved"<br>(tested): "no reserved parcel's directory exists (cells/ring/, cells/sampler/, cells/txstage/, cells/rotator/, layout/, tools/planner/)" |
-| 34 | text | `They start when A's SG13G2 profile has passed its seam test.` | README.md: "start when A's SG13G2 profile has passed its seam test" |
-| 35 | text | `F1` | gates/parcels.json: ""id": "F1"" |
-| 36 | text | `Ring` | gates/parcels.json: ""name": "Ring"" |
-| 37 | text | `cells/ring/` | gates/parcels.json: ""cells/ring/"" |
-| 38 | text | `F2` | gates/parcels.json: ""id": "F2"" |
-| 39 | text | `Sampler` | gates/parcels.json: ""name": "Sampler"" |
-| 40 | text | `cells/sampler/` | gates/parcels.json: ""cells/sampler/"" |
-| 41 | text | `F3` | gates/parcels.json: ""id": "F3"" |
-| 42 | text | `Output` | gates/parcels.json: ""name": "Output stage"" |
-| 43 | text | `stage` | gates/parcels.json: ""name": "Output stage"" |
-| 44 | text | `cells/txstage/` | gates/parcels.json: ""cells/txstage/"" |
-| 45 | text | `F4` | gates/parcels.json: ""id": "F4"" |
-| 46 | text | `Rotator` | gates/parcels.json: ""name": "Rotator and dividers"" |
-| 47 | text | `and` | gates/parcels.json: ""name": "Rotator and dividers"" |
-| 48 | text | `dividers` | gates/parcels.json: ""name": "Rotator and dividers"" |
-| 49 | text | `cells/rotator/` | gates/parcels.json: ""cells/rotator/"" |
-| 50 | text | `Reserved, the second wave` | README.md: "then a second wave, the layout route and the"<br>gates/parcels.json: ""enters": "second wave"" |
-| 51 | text | `L` | gates/parcels.json: ""id": "L"" |
-| 52 | text | `Layout` | gates/parcels.json: ""name": "Layout route"" |
-| 53 | text | `route` | gates/parcels.json: ""name": "Layout route"" |
-| 54 | text | `layout/` | gates/parcels.json: ""layout/"" |
-| 55 | text | `C` | gates/parcels.json: ""id": "C"" |
-| 56 | text | `Planner` | gates/parcels.json: ""name": "Planner"" |
-| 57 | text | `tools/planner/` | gates/parcels.json: ""tools/planner/"" |
-| 58 | text | `A reserved parcel has no gate yet:` | gates/parcels.json: "A parcel is 'registered' once its gate exists; before that its directories are only reserved"<br>(tested): "no reserved parcel's directory exists (cells/ring/, cells/sampler/, cells/txstage/, cells/rotator/, layout/, tools/planner/)" |
-| 59 | text | `its directories are only reserved.` | gates/parcels.json: "A parcel is 'registered' once its gate exists; before that its directories are only reserved"<br>(tested): "no reserved parcel's directory exists (cells/ring/, cells/sampler/, cells/txstage/, cells/rotator/, layout/, tools/planner/)" |
+| 32 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>gates/parcels.json: ""work": "rtl/enc8b10b.v""<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v, reference/generator.py)" |
+| 33 | text | `R` | gates/parcels.json: ""id": "R"" |
+| 34 | text | `Reference circuits` | gates/parcels.json: ""name": "Reference circuits"" |
+| 35 | text | `reference/gate` | gates/parcels.json: ""gate": "reference/gate"" |
+| 36 | text | `written, registered` | README.md: "each written before the work it judges"<br>gates/parcels.json: ""gate": "reference/gate""<br>(tested): "the gate directory of every registered parcel exists (model/gate, tools/profile/gate, calib/gate, rtl/gate, reference/gate)" |
+| 37 | text | `reference/generator.py` | gates/parcels.json: ""work": "reference/generator.py"" |
+| 38 | text | `not there yet` | README.md: "the one command reports each registered gate as not run because its parcel's work does not exist"<br>gates/parcels.json: ""work": "reference/generator.py""<br>(tested): "the work file of every registered parcel is absent (model/loop.py, tools/profile/liberty.py, calib/flow.py, rtl/enc8b10b.v, reference/generator.py)" |
+| 39 | text | `Reserved, the cell parcels: a name and a directory only` | README.md: "the four cell parcels (`cells/`) are only reserved"<br>(tested): "no reserved parcel's directory exists (cells/ring/, cells/sampler/, cells/txstage/, cells/rotator/, layout/, tools/planner/)" |
+| 40 | text | `They start when A's SG13G2 profile has passed its seam test.` | README.md: "start when A's SG13G2 profile has passed its seam test" |
+| 41 | text | `F1` | gates/parcels.json: ""id": "F1"" |
+| 42 | text | `Ring` | gates/parcels.json: ""name": "Ring"" |
+| 43 | text | `cells/ring/` | gates/parcels.json: ""cells/ring/"" |
+| 44 | text | `F2` | gates/parcels.json: ""id": "F2"" |
+| 45 | text | `Sampler` | gates/parcels.json: ""name": "Sampler"" |
+| 46 | text | `cells/sampler/` | gates/parcels.json: ""cells/sampler/"" |
+| 47 | text | `F3` | gates/parcels.json: ""id": "F3"" |
+| 48 | text | `Output` | gates/parcels.json: ""name": "Output stage"" |
+| 49 | text | `stage` | gates/parcels.json: ""name": "Output stage"" |
+| 50 | text | `cells/txstage/` | gates/parcels.json: ""cells/txstage/"" |
+| 51 | text | `F4` | gates/parcels.json: ""id": "F4"" |
+| 52 | text | `Rotator` | gates/parcels.json: ""name": "Rotator and dividers"" |
+| 53 | text | `and` | gates/parcels.json: ""name": "Rotator and dividers"" |
+| 54 | text | `dividers` | gates/parcels.json: ""name": "Rotator and dividers"" |
+| 55 | text | `cells/rotator/` | gates/parcels.json: ""cells/rotator/"" |
+| 56 | text | `Reserved, the second wave` | README.md: "then a second wave, the layout route and the"<br>gates/parcels.json: ""enters": "second wave"" |
+| 57 | text | `L` | gates/parcels.json: ""id": "L"" |
+| 58 | text | `Layout` | gates/parcels.json: ""name": "Layout route"" |
+| 59 | text | `route` | gates/parcels.json: ""name": "Layout route"" |
+| 60 | text | `layout/` | gates/parcels.json: ""layout/"" |
+| 61 | text | `C` | gates/parcels.json: ""id": "C"" |
+| 62 | text | `Planner` | gates/parcels.json: ""name": "Planner"" |
+| 63 | text | `tools/planner/` | gates/parcels.json: ""tools/planner/"" |
+| 64 | text | `A reserved parcel has no gate yet:` | gates/parcels.json: "A parcel is 'registered' once its gate exists; before that its directories are only reserved"<br>(tested): "no reserved parcel's directory exists (cells/ring/, cells/sampler/, cells/txstage/, cells/rotator/, layout/, tools/planner/)" |
+| 65 | text | `its directories are only reserved.` | gates/parcels.json: "A parcel is 'registered' once its gate exists; before that its directories are only reserved"<br>(tested): "no reserved parcel's directory exists (cells/ring/, cells/sampler/, cells/txstage/, cells/rotator/, layout/, tools/planner/)" |
 
 ## fig-method.svg
 

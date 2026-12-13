@@ -843,10 +843,13 @@ class TransmitBudget(unittest.TestCase):
     def test_the_registered_gates_pass_lines_are_the_ones_they_were_registered_with(self):
         with io.open(os.path.join(ROOT, "gates", "parcels.json"), encoding="utf-8") as f:
             reg = json.load(f)["registered"]
-        self.assertEqual(sorted(p["id"] for p in reg), ["A", "D", "M", "X"])
+        self.assertEqual(sorted(p["id"] for p in reg), ["A", "D", "M", "R", "X"])
+        # Gate R has no pass lines in spec/targets.json: the lines it judges by are in spec/reference.json, of which
+        # the registry holds no hash. The registry holds for it the hash of no lines, as gates/run takes it.
+        self.assertNotIn("R", self.t["pass_lines"])
         for p in reg:
             with self.subTest(parcel=p["id"]):
-                lines = self.t["pass_lines"][p["id"]]
+                lines = None if p["id"] == "R" else self.t["pass_lines"][p["id"]]
                 got = hashlib.sha256(json.dumps(lines, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
                 self.assertEqual(got, p["pass_lines_sha256"])
 

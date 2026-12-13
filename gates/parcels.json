@@ -781,6 +781,88 @@
         "passed": "GATE D: PASSED",
         "not_passed": "GATE D: NOT PASSED"
       }
+    },
+    {
+      "id": "R",
+      "name": "Reference circuits",
+      "directories": [
+        "reference/"
+      ],
+      "gate": "reference/gate",
+      "gate_sha256": "9bea51c82c6e74179c7b7fe2c8ce0e2ad77ce2ddb0d871fd139ad8a72dbfa064",
+      "pass_lines_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "work": "reference/generator.py",
+      "in_image": true,
+      "command": [
+        "reference/gate/check.py"
+      ],
+      "controls": [
+        {
+          "name": "passing stub",
+          "command": [
+            "reference/gate/check.py",
+            "--work",
+            "reference/gate/stubs/pass_generator.py",
+            "--seed",
+            "20261213"
+          ],
+          "must": "pass",
+          "kept": "reference/gate/controls/pass_generator.txt"
+        },
+        {
+          "name": "failing stub: the right device at another row's size",
+          "command": [
+            "reference/gate/check.py",
+            "--work",
+            "reference/gate/stubs/fail_other_size.py",
+            "--seed",
+            "20261213"
+          ],
+          "must": "fail",
+          "kept": "reference/gate/controls/fail_other_size.txt"
+        },
+        {
+          "name": "failing stub: a source that sets the figure",
+          "command": [
+            "reference/gate/check.py",
+            "--work",
+            "reference/gate/stubs/fail_source_sets_figure.py",
+            "--seed",
+            "20261213"
+          ],
+          "must": "fail",
+          "kept": "reference/gate/controls/fail_source_sets_figure.txt"
+        },
+        {
+          "name": "failing stub: the typical corner given where slow is asked",
+          "command": [
+            "reference/gate/check.py",
+            "--work",
+            "reference/gate/stubs/fail_typical_for_slow.py",
+            "--seed",
+            "20261213"
+          ],
+          "must": "fail",
+          "kept": "reference/gate/controls/fail_typical_for_slow.txt"
+        },
+        {
+          "name": "failing stub: the kit's high-voltage device",
+          "command": [
+            "reference/gate/check.py",
+            "--work",
+            "reference/gate/stubs/fail_other_kind.py",
+            "--seed",
+            "20261213"
+          ],
+          "must": "fail",
+          "kept": "reference/gate/controls/fail_other_kind.txt"
+        }
+      ],
+      "entered": "P0b",
+      "verdicts": {
+        "passed": "GATE R: PASSED",
+        "not_passed": "GATE R: NOT PASSED"
+      }
     }
   ],
   "reserved": [

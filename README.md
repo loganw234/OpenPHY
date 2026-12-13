@@ -51,12 +51,16 @@ What exists:
     extracted netlist against its measured fit.
   - *D*, `rtl/gate/`: holds 8b/10b coding, comma alignment and a pattern generator and checker in plain Verilog
     to a published 8b/10b table, and checks that the netlist Yosys writes prints what the source prints.
+  - *R*, `reference/gate/`: holds the netlists the parcel's generator gives for nineteen reference circuits of
+    the three kits (`spec/reference.json`; PLAN.md A17 to A21) to each row's device, size and bias, simulates
+    and measures them itself, and judges each result by its row's line, written before any was simulated. One
+    row has no line and is reported only.
 
   Each gate's README says what it checks, what it cannot see, and how to run it. Who has read or verified a
   gate, the plan or the budget, and what was found, is recorded in PLAN.md section 12 ("What has and has not
   been checked") and in each gate's README; this file does not summarise it.
 
-![The parcels and their gates: M, A, X and D each have a gate that is written and registered and work that is not there yet; the four cell parcels and the two parcels of the second wave are only reserved.](docs/figures/fig-parcels.svg)
+![The parcels and their gates: M, A, X, D and R each have a gate that is written and registered and work that is not there yet; the four cell parcels and the two parcels of the second wave are only reserved.](docs/figures/fig-parcels.svg)
 
 What is decided. The owner's two answers of 2026-12-10, quoted under O2 in PLAN.md section 5, with the lead's
 question and the lead's reading of each beside them. On the first rate:
@@ -137,10 +141,11 @@ Read this before anything else here is judged.
 | `tools/` | Parcel A's gate (`tools/profile/gate/`), the same. |
 | `calib/` | Parcel X's gate (`calib/gate/`), the same. |
 | `rtl/` | Parcel D's gate (`rtl/gate/`), the same. |
+| `reference/` | Parcel R's gate (`reference/gate/`), the same, and three probes of that gate with their kept outputs. |
 | `third_party/` | Files fetched from others and kept byte for byte, each listed in `third_party/MANIFEST.json` with its source, licence and hash; the manifest's own hash is in the registry. |
 | `ledger/` | A frozen copy of the working ledger: the plan's record, the two surveys and the rounds, every file as it stood at 2026-12-11 20:35:08 -0700, changed only as `ledger/README.md` says. It is a record, not a part of the design: no program of the tree takes anything from it, and the one command reads it only to hold it (each file's bytes against the manifest, each file under an owner, no file changed by a step of a run). Its files are kept byte for byte and listed with their hashes in `ledger/MANIFEST.json`, whose own hash is in the registry: the one command holds this directory as it holds `third_party/`, and where this file says "the fetched files" or "the fetched directories" of what the one command does, `ledger/` is among them. It alone is licensed under the MIT License (Licence, below). |
 | `gates/` | The registry of parcels and the one command; `parts`, which runs a whole run in parts on another machine and joins them, and `parts.json`, the lead's parts (below, "A whole run in parts"). |
-| `tests/` | The lead's tests of the files above, and of the one command itself (each test breaks one thing in a copy of the tree and looks for the failure by name). |
+| `tests/` | The lead's tests of the files above, and of the one command itself (each test breaks one thing in a copy of the tree and looks for the failure by name; a copy holds the four gates those tests were written with, M, A, X and D, and leaves gate R and its directory out, so those tests show nothing of what the command does with gate R). |
 | `.gitignore`, `.gitattributes` | What version control leaves out (among it `.ledger/` and `build/`, where runs write), and LF line endings for every text file but those under `third_party/` and `ledger/`, which are left byte for byte. |
 
 ## How to run it

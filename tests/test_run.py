@@ -71,12 +71,22 @@ def bounded(args, timeout=None, check=False, **kw):
     return subprocess.CompletedProcess(args, p.returncode, out, err)
 
 
+# The registered parcels the tests that use Copy were written with. A parcel registered since is left out of a copy.
+WRITTEN_WITH = ("M", "A", "X", "D")
+
+
 class Copy(object):
     """A copy of the tree for one test, as the tree was before any parcel's work was merged: every registered
     parcel's work file is left out, and no parcel is marked merged. A test that wants a gate run on something
     writes a stand-in for the work itself. Otherwise every copy would run each merged parcel's real work under
     its gate (minutes a time, once for every test here: parcel M's first run of the one command on its merged
-    tree was stopped after an hour for this), and a parcel's code would run under the tests' process."""
+    tree was stopped after an hour for this), and a parcel's code would run under the tests' process.
+
+    A copy holds the registered parcels of WRITTEN_WITH and no other: a parcel registered since (R, at its gate's
+    seam on 2026-12-13) is taken out of the copy's registry and its directories out of the copy, so that what
+    these tests expect the command to print (which gates it names, how many notes it ends with) does not change
+    with each registration. So no test that uses a copy shows what the command does with such a parcel: that is
+    seen only where the command is run on the tree itself."""
 
     def __init__(self, source=ROOT, skip=SKIP):
         self.base = tempfile.mkdtemp(prefix="openphy-run-")
@@ -84,6 +94,12 @@ class Copy(object):
         shutil.copytree(source, self.root, ignore=skip)
         reg = self.json("gates/parcels.json")
         marked = False
+        for p in [q for q in reg.get("registered", []) if q.get("id") not in WRITTEN_WITH]:
+            for d in p.get("directories", []):
+                if os.path.isdir(self.path(d.rstrip("/"))):
+                    shutil.rmtree(self.path(d.rstrip("/")))
+            reg["registered"].remove(p)
+            marked = True
         for p in reg.get("registered", []):
             if p.get("work") and os.path.isfile(self.path(p["work"])):
                 os.remove(self.path(p["work"]))

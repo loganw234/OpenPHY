@@ -802,3 +802,18 @@ With `--jobs 1` the passing run took 370 s against 120 s with four at once, abou
 lines were the same as the four-at-once run's and the kept control's, but for the line that says how many
 simulations ran at once ("1 at once" for "4 at once"), the seconds masked as `gates/run`'s steady comparison masks
 them.
+
+## Who has read this gate
+
+Two verifiers told to refute have read it, each on a copy with five planted errors. Their reports are in the lead's
+working ledger, which is not in this tree (the copy under `ledger/` ends on 2026-12-11).
+
+- **WGR** read the first round (commit c23761f) on 2026-12-13 and found two of the five planted errors. What it
+  found of the gate itself is the second round's work: C1 to C4, the tests owed and the sentences S1 to S8.
+- **WGR2** read the second round (e531959) the same day and found all five. It found no wrong verdict, crash or
+  hang on what an honest work and an unchanged `authority.json` give. Six places of this file that it found untrue
+  or short were mended by the lead at the gate's seam; no verifier had read those mends when they were made. The
+  cases it found that no test holds are not mended: they are named under "Some functions are held by no test at
+  a known input" and are owed to a later round.
+
+Neither verifier read the work, which does not exist yet, and the gate has been run on its stubs only.
