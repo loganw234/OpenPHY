@@ -1,14 +1,13 @@
 {
-  "about": "The lead's parts of a whole run of the one command (gates/parts; README 'A whole run in parts'): each part a list of units of gates/run's units_of, every unit in one part, once. Set on 2026-12-12 for aibox (6 cores, 12 threads) from each unit's seconds in part runs there (OC9's report, D): gate A's own tests alone, the two longest controls each alone, the two longest test modules together, and the rest.",
+  "about": "The lead's parts of a whole run of the one command (gates/parts; README 'A whole run in parts'): each part a list of units of gates/run's units_of, every unit in one part, once. Set on 2026-12-12 for aibox (6 cores, 12 threads) in five parts: gate A's own tests alone, gate D's controls alone, gate A's controls alone, the two longest test modules together, and the rest; every unit but the two controls from its seconds in part runs there (OC9's report, D), and the two controls, which were not measured so, from the lead's approximate minutes for them in one serial whole run on the tree f8741f9, read from the times of the files it left (gate D's 71, gate A's 67). Changed on 2026-12-13 (OC10) to four, from build/gates-run-times.txt of each part of the lead's whole run in those five parts on aibox on 2026-12-12: gate A's controls (1,505 s as a unit; 1,583 s that part's whole run) are put into the last part (2,781 s its whole run); the two, 4,286 s together, are under 4,500 s, as is every other part but gate A's own tests (7,873 s), which bounds the whole.",
   "parts": [
     ["own-tests:A"],
     ["controls:D"],
-    ["controls:A"],
     ["tests/test_refusals_run.py", "tests/test_run.py"],
     ["tests/test_budget.py", "tests/test_chain.py", "tests/test_env.py", "tests/test_figures.py", "tests/test_gate_m.py",
      "tests/test_p0a.py", "tests/test_parts.py", "tests/test_plan_amendments.py", "tests/test_refusals_budget.py",
      "tests/test_refusals_env.py", "tests/test_refusals_harness.py", "tests/test_refusals_profile.py",
      "tests/test_refusals_spice.py", "tests/test_sim.py", "own-tests:M", "own-tests:X", "own-tests:D",
-     "controls:M", "gate:M", "gate:A", "controls:X", "gate:X", "gate:D"]
+     "controls:M", "gate:M", "controls:A", "gate:A", "controls:X", "gate:X", "gate:D"]
   ]
 }

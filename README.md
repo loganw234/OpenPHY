@@ -569,7 +569,13 @@ the last line `N FAILED`, exit code 1:
 
 For a tree on which a serial whole run passes, the join prints that run's lines byte for byte, but for what any two
 runs print differently (a line that ends in its time); a test holds it on a copy of made-up gates, tests and
-controls. Where a unit fails in its part as it fails in a serial run, the joined run fails too; it may name more
+controls. On the real tree one comparison was made, by the lead on 2026-12-12 and counted again by OC10's own script
+from the two files: a serial whole run with every control and the joined run of the five parts of that day, on one
+tree (e123756), a passing one, both through `env/run` on aibox, one run of each way. Each printed 4,099 lines; 4,050
+are the same as they stand, and each of the other 49 differs only in the one whole number of seconds that ends it
+(` in N s`); with that figure taken out none differs, and both end `all checks passed (5 notes)`. It does not show
+the same of a tree on which a serial run fails, of another tree or of another machine, nor that the figures of time
+agree (they are the 49). Where a unit fails in its part as it fails in a serial run, the joined run fails too; it may name more
 failures, since a part goes on where a serial run stops: a failure to clear before a control stops the units after
 it in that part only. A failure that comes only from one unit meeting what an earlier unit left may not show (below).
 
@@ -583,11 +589,20 @@ there), starts one `env/run` for each part at the same time, each in its own cop
 came back under its copy's `build/`, runs the join from the tree, prints what it prints and exits with its code. A
 part whose `env/run` did not run (its codes 3, 4 and 5) is a failure by name, never a part left out. It starts no
 container itself, and writes what it did, and when, in `OUTDIR/start.txt`, and the id of each process it started in
-`OUTDIR/pids.txt`. `gates/parts.json` holds five parts for a machine of six cores (gate A's own tests alone, gate D's
-and gate A's controls, `controls:D` and `controls:A`, each alone, the two longest modules of the lead's tests together,
-and the rest), set from the seconds of every unit but those two controls in part runs on 2026-12-12, and, for the two
-controls, which were not measured so, from the lead's approximate minutes for them in one serial whole run on the tree
-f8741f9, read from the times of the files it left (gate D's 71, gate A's 67); the longest part bounds the whole.
+`OUTDIR/pids.txt`. `gates/parts.json` holds four parts for a machine of six cores: gate A's own tests alone, gate D's
+controls (`controls:D`) alone, the two longest modules of the lead's tests together, and the rest, gate A's controls
+(`controls:A`) among it. Its five parts of 2026-12-12 had gate A's controls alone too; they were set from the seconds
+of every unit but those two controls in part runs on 2026-12-12, and, for the two controls, which were not measured
+so, from the lead's approximate minutes for them in one serial whole run on the tree f8741f9, read from the times of
+the files it left (gate D's 71, gate A's 67). The lead's two whole runs of 2026-12-12 through `env/run` on aibox, on
+the tree e123756, one serial and one in those five parts, measure them in their times files
+(`build/gates-run-times.txt`, counted by OC10's own script): gate D's controls 4,418 s in the serial run and 4,051 s
+in their part (about 74 and 68 minutes), gate A's 1,381 s and 1,505 s (about 23 and 25 minutes). By the same files the
+last part's whole run took 2,781 s and gate A's controls 1,505 s in theirs: added, 4,286 s, under 4,500 s, and so is
+every other part but gate A's own tests (7,873 s that part's whole run), which bounds the whole. The sum is no
+measured run: the four parts have not been run together. `tests/test_parts.py`, in the last part, grew in OC10's
+round from 54 tests to 77; its 77 took from 143 s to 150 s in four runs of the harness on the unbroken tree in the
+image on 2026-12-13 (how loaded the machine was then is not known), where the last part of 2026-12-12 gave its 54 167 s.
 
 What a joined pass rests on that a serial pass does not, and what it does not show:
 
@@ -608,7 +623,12 @@ What a joined pass rests on that a serial pass does not, and what it does not sh
   parts that asked only.
 - The lead's tests run in one process for each module: a test that depends on another module having run in the same
   process (the state of a module, a file left in `/tmp`, an environment variable) can end otherwise, and a module
-  whose every test is skipped fails as its unit (R4) where a whole run passes.
+  whose every test is skipped fails as its unit (R4) where a whole run passes. A test in `tests/__init__.py` is
+  loaded by each module's own discover, and by a whole run's one discover once, so the joined line of the lead's
+  tests counts it once for each module and the serial line once: the two lines differ, both runs pass, and the
+  joined run is not the serial run byte for byte. A test holds this on a made tree whose two modules are both in
+  `tests/` itself (it adds one test to a whole run's count and two to the join's); a test in the `__init__.py` of a
+  package below `tests/` was not tried. The tree has no test in a package's `__init__.py` today.
 - What one unit leaves for the next (a file under `build/`, a compiled file, a process left outside its group, a
   file changed) reaches only the units after it in the same part: a failure that shows only when two units run one
   after the other in one container shows in a joined run only if they share a part in that order; and a unit no
@@ -624,9 +644,11 @@ What a joined pass rests on that a serial pass does not, and what it does not sh
   directory named `.git`, `.ledger` or `__pycache__` anywhere or under the top `build/`, one of one of those three
   names, one named `.env-run-argv.json` and one whose name ends `.pyc` (`sent_files` in `gates/run`, set beside
   `env/run`'s own rule by a test). So a part's container holds the files a serial run's container holds, a `*.raw` or
-  `*.log` file among them, and the parts' digests and the join's cover them, a top `build` that is a file too: where a
-  serial run through `env/run` would fail at the start's checks, each part fails as it would, and the joined run fails
-  and names the serial run's failures; a tree changed after the parts ran in any of those files fails the join. Where
+  `*.log` file among them, and the join's digest covers them, a top `build` that is a file too; so do the parts'
+  digests, but for a `*.pyo` file (the next item), which a part's first walk removes before its digest is taken:
+  where a serial run through `env/run` would fail at the start's checks, each part fails as it would, and the joined
+  run fails and names the serial run's failures; a tree changed after the parts ran in any of those files fails the
+  join. Where
   a serial run's container would hold a link, or would not be made, the start refuses by name, exit code 2, and runs
   nothing: a file among them that is a symbolic link, is not a regular file or cannot be read, two that are one file
   (a hard link, which `env/run`'s tar sends as a link when it sends both names, and R1 refuses); and it refuses a
@@ -639,22 +661,46 @@ What a joined pass rests on that a serial pass does not, and what it does not sh
   each copy is at the image's mount point, where a serial run's tree is: gate X prints the tree's absolute path in its
   lines, and its kept runs hold `/foss/designs/...`, so a part run from a copy anywhere else fails that control
   (measured on 2026-12-12).
+- Three trees on which the joined way and a serial run through `env/run` part (WOC9m's findings 4 and 7). A `*.pyo`
+  file: `env/run` sends it (its rule leaves out a name ending `.pyc`, not `.pyo`), and every run's first walk removes
+  it (R1's clearing takes both), so a serial run passes over it; but each part takes its digest after that walk,
+  without the file, and the join takes its own of the tree as it stands, with it, so the join names every part as
+  having stood on another tree and the joined run fails where the serial run passes. Two names that differ only in
+  case, with OUTDIR on a file system that folds case: the start writes both into one file of each copy (the later
+  one's bytes under the earlier one's name), so the parts' digests are not the join's and the join fails by name,
+  where a serial run's container, whose file system does not fold case, holds both. A name that is not UTF-8 (one a
+  serial run's R1 refuses): the start ends in a traceback (a UnicodeEncodeError, exit code 1) where it takes the
+  digest of the files it read (`tree_digest` writes each path as UTF-8), before OUTDIR is made, and runs nothing; it
+  is no refusal by name. The first was run by the verifier WOC9m on its made tree; the other two were read from the
+  code, by it and in OC10's round. None of the three was run in OC10's round, and no test holds any of them.
 - `gates/parts.json` is the lead's and under no hash; the start and the join check only that its parts cover the
   units. No part has a time limit: a part that never ends holds the start. What comes back under each part's
   `build/` (its times file among it) is kept, and nothing reads it.
 - `tests/test_parts.py` holds the join and the start on a made-up tree whose `env/run` is a stand-in that runs each
   part on the same machine: nothing of the real `env/run` but its rule of which files it sends, `ssh`, the other
-  machine, the image or the real gates.
+  machine, the image or the real gates. Two of its tests (OC10) make a failure of the file system in their own
+  process instead (`os.lstat` failing for one file, `os.listdir` for one package of the lead's tests) and call
+  `gates/run` and `gates/parts` loaded as modules: they hold what the code says of such a failure, not that a real
+  file system fails that way; and of "cannot be read" for a sent file they hold `sent_tree`'s words and the start's,
+  not the join's or a part's. The tests that need symbolic or hard links skip where the system has none.
   The refusal harness (`tests/fixtures/refusals/mutate.py`) names three test files for a removal from
   `gates/run`: `tests/test_run.py` and `tests/test_parts.py` as its existing tests, and
-  `tests/test_refusals_run.py` as its new ones. Seventeen of the refusals that its list finds in `gates/run` by
-  the syntax tree came with the parts (158 against 141 in the tree before them). One run of the harness, on
-  2026-12-12, took each of the seventeen out and ran the 54 tests of `tests/test_parts.py` and no others: twelve
-  removals were caught and five were not. The five: "cannot be read" where the files `env/run` would send are
-  looked at one by one; the two "could not be checked" of `--part`; "cannot be listed" for a directory of the
-  lead's tests; and "were not run" for one module of them. That run did not run `tests/test_run.py`, and no run
-  of the harness over the other refusals of `gates/run` has been made on this tree. The join's failures, which
-  are no `fail` or `raise`, are not removed by it at all.
+  `tests/test_refusals_run.py` as its new ones; and, since OC10, it searches `gates/parts` as its ninth file, with
+  `tests/test_parts.py` as both its existing and its new tests. Seventeen of the refusals that its list finds in
+  `gates/run` by the syntax tree came with the parts (158 against 141 in the tree before them). One run of the
+  harness, on 2026-12-12, took each of the seventeen out and ran the 54 tests of `tests/test_parts.py` and no
+  others: twelve removals were caught and five were not. The five: "cannot be read" where the files `env/run`
+  would send are looked at one by one; the two "could not be checked" of `--part`; "cannot be listed" for a
+  directory of the lead's tests; and "were not run" for one module of them. OC10 added tests for the five, and one
+  run of the harness on 2026-12-13 took each of the five out and ran the 77 tests of `tests/test_parts.py` and no
+  others: all five were caught. In `gates/parts` the harness's list finds 19 removals: 16 by the syntax tree (its
+  14 `raise` and the two `return 2` of its main) and three by hand (the two conditions of its own look at its start
+  and its `sys.exit(2)`); one run on 2026-12-13 took each out and ran `tests/test_parts.py`: all 19 were caught.
+  Neither run ran `tests/test_run.py`, and no run of the harness over the other refusals of `gates/run` was made in
+  OC10's round, none being asked. The join's failures, which are no `fail` or `raise`, are not removed by it at
+  all; nor is the start's own line for a part whose `env/run` could not be started (written to its `exit.txt`,
+  which the join then names), and a refusal that is no `raise` of `Refused`, no `return` of a number in its main
+  and not written out by hand is not removed either.
 
 ## The programs a command finds by name
 
