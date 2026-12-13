@@ -642,6 +642,58 @@ class Apart(unittest.TestCase):
         self.assertEqual(os.listdir(elsewhere), [])
         self.assertEqual(sorted(os.listdir(r.workdir)), [".spiceinit", "deck.spice", "log.txt"])
 
+    def test_a_directory_another_run_made_between_the_look_and_the_making_is_taken(self):
+        """Gate R's writer met it with four simulations at once: two runs of one process both found build/sim/
+        missing, both made it, and the second raised 'File exists'. Here another run makes build/, and then
+        build/sim/, just before this one's own making of each."""
+        wanted = [os.path.join(self.root, "build"), os.path.join(self.root, "build", "sim")]
+        real, first = os.mkdir, []
+
+        def other_run_first(path, *args, **kw):
+            if path in wanted and path not in first:
+                first.append(path)
+                real(path)
+            return real(path, *args, **kw)
+
+        with mock.patch.object(spice.os, "mkdir", side_effect=other_run_first):
+            r = self.ran(Stand())
+        self.assertEqual(first, wanted)
+        self.assertEqual(sorted(os.listdir(r.workdir)), [".spiceinit", "deck.spice", "log.txt"])
+
+    def test_a_link_or_a_file_that_appears_between_the_look_and_the_making_is_not_taken(self):
+        """What is taken in place of the making is a real directory only: a link or a file put at build/, or at
+        build/sim/, just before the making leaves the making's own error, and nothing is written where the link
+        points."""
+        top = os.path.join(self.root, "build")
+        for at in ("build", os.path.join("build", "sim")):
+            for what in ("a link", "a file"):
+                with self.subTest(at=at, what=what):
+                    if os.path.islink(top) or os.path.isfile(top):
+                        os.unlink(top)
+                    elif os.path.lexists(top):
+                        shutil.rmtree(top)
+                    target = os.path.join(self.root, at)
+                    elsewhere = self.place.p("elsewhere-%s-%s" % (at.replace(os.sep, "-"), what[2:]))
+                    os.makedirs(elsewhere)
+                    real, put = os.mkdir, []
+
+                    def something_first(path, *args, **kw):
+                        if path == target and not put:
+                            put.append(path)
+                            if what == "a link":
+                                os.symlink(elsewhere, path)
+                            else:
+                                with open(path, "w"):
+                                    pass
+                        return real(path, *args, **kw)
+
+                    with mock.patch.object(spice.os, "mkdir", side_effect=something_first), \
+                            mock.patch.object(spice.subprocess, "run", side_effect=Stand()):
+                        with self.assertRaises(FileExistsError):
+                            spice.run("ihp-sg13g2", self.CORNER, "* b", "x", need=["t1"])
+                    self.assertEqual(put, [target])
+                    self.assertEqual(os.listdir(elsewhere), [])
+
     def test_what_comes_back_under_build_sim_replaces_a_planted_link_and_a_planted_file(self):
         keep = self.ran(Stand()).workdir
         elsewhere = self.place.p("elsewhere")

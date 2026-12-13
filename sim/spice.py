@@ -309,14 +309,21 @@ def strays(top, dirs, files, need):
 
 def kept_in(keep):
     """Make keep (under ROOT/build/sim) a new, empty, real directory: a link or a file at keep, or at build/ or
-    build/sim/, is removed, never followed; a directory at keep is removed with what it holds."""
+    build/sim/, is removed, never followed; a directory at keep is removed with what it holds. Several runs of
+    one process may be at this at once (a gate that starts its simulations side by side): build/ or build/sim/
+    that another of them made between this call's look and its own making is taken if it is a real directory,
+    and anything else found there then is not taken (the making's own error is raised)."""
     if not os.path.isdir(ROOT):
         os.makedirs(ROOT)
     for d in (os.path.join(ROOT, "build"), os.path.join(ROOT, "build", "sim")):
         if os.path.islink(d) or (os.path.lexists(d) and not os.path.isdir(d)):
             os.unlink(d)
         if not os.path.lexists(d):
-            os.mkdir(d)
+            try:
+                os.mkdir(d)
+            except FileExistsError:
+                if os.path.islink(d) or not os.path.isdir(d):
+                    raise
     if os.path.islink(keep) or (os.path.lexists(keep) and not os.path.isdir(keep)):
         os.unlink(keep)
     elif os.path.lexists(keep):
