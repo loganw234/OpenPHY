@@ -3045,7 +3045,7 @@ def cmd_run(argv):
         return refuse("this run would start gates/run's tests; give --with-gates-run to mean it")
     if "gates/parts" in files and "--with-gates-run" not in argv:       # (OC10) its tests start gates/run as well
         return refuse("this run would start gates/parts's tests, which start gates/run; give --with-gates-run to mean it")
-    base =tempfile.mkdtemp(prefix="openphy-mut-")
+    base = tempfile.mkdtemp(prefix="openphy-mut-")
     lock = threading.Lock()
     results = []
     if outp:
