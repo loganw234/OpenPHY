@@ -756,9 +756,9 @@ What a joined pass rests on that a serial pass does not, and what it does not sh
   script over the list and the diff). None of these runs ran `tests/test_run.py` or `tests/test_refusals_run.py`
   with a removal in place, and no run of the harness over the other refusals of `gates/run` has been made on this
   tree; OC11 ran those two modules once each on the unbroken tree, and both passed. The join's failures, which are
-  no `fail` or `raise`, are not removed by it at all; nor is the start's own line for a part whose `env/run` could not be started (written to its
-  `exit.txt`, which the join then names), and a refusal that is no `raise` of `Refused`, no `return` of a number in
-  its main and not written out by hand is not removed either.
+  no `fail` or `raise`, are not removed by it at all; nor is the start's own line for a part whose `env/run` could
+  not be started (written to its `exit.txt`, which the join then names), and a refusal that is no `raise` of
+  `Refused`, no `return` of a number in its main and not written out by hand is not removed either.
 
 ## The programs a command finds by name
 
