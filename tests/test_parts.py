@@ -1224,6 +1224,8 @@ class TheTimes(unittest.TestCase):
                     os.chmod(c.path("build"), 0o755)
                 self.assertEqual(got, (code, out))
                 self.assertFalse(os.path.isfile(c.path("build/gates-run-times.txt")), make)
+                if make == "the file a directory":       # OC11: the written .new is left beside it (README)
+                    self.assertTrue(os.path.isfile(c.path("build/gates-run-times.txt.new")), make)
 
     @unittest.skipUnless(hasattr(os, "symlink") and getattr(os, "O_NOFOLLOW", 0) and os.name == "posix",
                          "symbolic links and O_NOFOLLOW as on Linux")
