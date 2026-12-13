@@ -641,8 +641,14 @@ What a joined pass rests on that a serial pass does not, and what it does not sh
   loaded by each module's own discover, and by a whole run's one discover once, so the joined line of the lead's
   tests counts it once for each module and the serial line once: the two lines differ, both runs pass, and the
   joined run is not the serial run byte for byte. A test holds this on a made tree whose two modules are both in
-  `tests/` itself (it adds one test to a whole run's count and two to the join's); a test in the `__init__.py` of a
-  package below `tests/` was not tried. The tree has no test in a package's `__init__.py` today.
+  `tests/` itself (it adds one test to a whole run's count and two to the join's). A test in the `__init__.py` of a
+  package below `tests/` is counted in the unit of every module whose own directory holds that package, not only in
+  the units of the package's own modules: each module's discover starts at the module's own directory and loads
+  every package's `__init__.py` below it whatever its pattern, so a package directly below `tests/` is counted in
+  the unit of every module that stands in `tests/` itself; and once in a whole run. A test holds this on a made
+  tree with a package directly below `tests/` that holds no module of its own (OC11: it adds one test to a whole
+  run's count and two to the join's, one for each of the tree's two modules, both in `tests/` itself); a module in
+  a directory below `tests/` was not tried with it. The tree has no test in a package's `__init__.py` today.
 - What one unit leaves for the next (a file under `build/`, a compiled file, a process left outside its group, a
   file changed) reaches only the units after it in the same part: a failure that shows only when two units run one
   after the other in one container shows in a joined run only if they share a part in that order; and a unit no
@@ -687,6 +693,13 @@ What a joined pass rests on that a serial pass does not, and what it does not sh
   digest of the files it read (`tree_digest` writes each path as UTF-8), before OUTDIR is made, and runs nothing; it
   is no refusal by name. The first was run by the verifier WOC9m on its made tree; the other two were read from the
   code, by it and in OC10's round. None of the three was run in OC10's round, and no test holds any of them.
+- A fourth such tree, since OC11: a gate's directory of tests that holds no file `env/run` sends (only a
+  `__pycache__`, a `.git`, a `.ledger` or a `*.pyc` file, or nothing). The start copies no such directory, so each
+  part prints that the gate has no tests of its own to run; the join, which asks whether the directory is there in
+  the tree it stands in (as a serial run started there asks), takes only the gate's pass line, and the joined run
+  fails by name where a serial run through `env/run`, whose container would not hold the directory either, passes.
+  The joined way fails there; it does not pass. A test holds it for a directory that holds only a compiled file in
+  its `__pycache__`.
 - `gates/parts.json` is the lead's and under no hash; the start and the join check only that its parts cover the
   units. No part has a time limit: a part that never ends holds the start. What comes back under each part's
   `build/` (its times file among it) is kept, and nothing reads it.
@@ -696,7 +709,17 @@ What a joined pass rests on that a serial pass does not, and what it does not sh
   process instead (`os.lstat` failing for one file, `os.listdir` for one package of the lead's tests) and call
   `gates/run` and `gates/parts` loaded as modules: they hold what the code says of such a failure, not that a real
   file system fails that way; and of "cannot be read" for a sent file they hold `sent_tree`'s words and the start's,
-  not the join's or a part's. The tests that need symbolic or hard links skip where the system has none.
+  not the join's or a part's. Of the two with `os.lstat`, each also holds which call met the failure (`sent_tree`'s
+  own look, not `read_bytes`'s, whose refusal has the same words; since OC11). Of its 96 tests, 14 can skip, each
+  by its decorator or by a `skipTest` (counted by OC11's script over the file, not in the tree): eight need hard
+  links and skip where the system has none (`os.link`); two need symbolic links, `O_NOFOLLOW` and a posix system,
+  two symbolic links and a posix system, one a FIFO and a posix system, and each of those five skips where the system
+  is not posix even where it has symbolic links; one needs symbolic links (`os.symlink`) and skips too where a link
+  cannot be made; and the two of four names, among the eight, skip too where the file system folds case. One more
+  leaves out a case without skipping: the times test of a `build/` that cannot be written makes that case only where
+  the tests do not run as root. The runs of these tests that OC10's and OC11's rounds record were made in the Linux
+  image; the start is run on the machine that holds the tree, whatever its system, and neither round records a run
+  of these tests on another system.
   The refusal harness (`tests/fixtures/refusals/mutate.py`) names three test files for a removal from
   `gates/run`: `tests/test_run.py` and `tests/test_parts.py` as its existing tests, and
   `tests/test_refusals_run.py` as its new ones; and, since OC10, it searches `gates/parts` as its ninth file, with
