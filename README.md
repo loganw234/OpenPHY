@@ -503,7 +503,11 @@ tests, a gate's own tests, a control, a gate's run on its parcel's work); one li
 (below; `unit controls:D`), one for the start's checks and one for the end's, and last one for the whole run. A file
 that cannot be written (`build/` not writable, a directory where the file or its `.new` goes) is passed over
 in silence: it changes no line the run prints and no exit code. Nothing checks its figures, and it lies
-under `build/`, which a gate's process can write.
+under `build/`, which a gate's process can write. A symbolic link at `build/` itself is followed: the times file is
+then written into the directory the link names, which can lie outside the tree (shown in OC10's round and again by
+its verifier; on the image's Python, 3.12, `os.replace` is not among `os.supports_dir_fd`, so the run never opens
+`build/` as a directory without following a link). A link at either of the file's own two names is not followed;
+a test holds those two.
 
 ## A whole run in parts
 
@@ -678,7 +682,7 @@ What a joined pass rests on that a serial pass does not, and what it does not sh
   `build/` (its times file among it) is kept, and nothing reads it.
 - `tests/test_parts.py` holds the join and the start on a made-up tree whose `env/run` is a stand-in that runs each
   part on the same machine: nothing of the real `env/run` but its rule of which files it sends, `ssh`, the other
-  machine, the image or the real gates. Two of its tests (OC10) make a failure of the file system in their own
+  machine, the image or the real gates. Three of its tests (OC10) make a failure of the file system in their own
   process instead (`os.lstat` failing for one file, `os.listdir` for one package of the lead's tests) and call
   `gates/run` and `gates/parts` loaded as modules: they hold what the code says of such a failure, not that a real
   file system fails that way; and of "cannot be read" for a sent file they hold `sent_tree`'s words and the start's,
@@ -696,11 +700,11 @@ What a joined pass rests on that a serial pass does not, and what it does not sh
   others: all five were caught. In `gates/parts` the harness's list finds 19 removals: 16 by the syntax tree (its
   14 `raise` and the two `return 2` of its main) and three by hand (the two conditions of its own look at its start
   and its `sys.exit(2)`); one run on 2026-12-13 took each out and ran `tests/test_parts.py`: all 19 were caught.
-  Neither run ran `tests/test_run.py`, and no run of the harness over the other refusals of `gates/run` was made in
-  OC10's round, none being asked. The join's failures, which are no `fail` or `raise`, are not removed by it at
-  all; nor is the start's own line for a part whose `env/run` could not be started (written to its `exit.txt`,
-  which the join then names), and a refusal that is no `raise` of `Refused`, no `return` of a number in its main
-  and not written out by hand is not removed either.
+  Neither run ran `tests/test_run.py`, and no run of the harness over the other refusals of `gates/run` has been
+  made on this tree (none was asked of OC10's round). The join's failures, which are no `fail` or `raise`, are not
+  removed by it at all; nor is the start's own line for a part whose `env/run` could not be started (written to its
+  `exit.txt`, which the join then names), and a refusal that is no `raise` of `Refused`, no `return` of a number in
+  its main and not written out by hand is not removed either.
 
 ## The programs a command finds by name
 
