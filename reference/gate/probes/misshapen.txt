@@ -1,0 +1,123 @@
+# kept output of reference/gate/probes/misshapen.py, run on aibox through env/run, 2026-12-13 (container times in started.txt of the run: 12:04:09 to 12:12:52 CET); GR2
+== f01-auth-entry-removed (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 30 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file sky-k-idp is built by R in spec/reference.json and has no entry in authority.json
+== f02-auth-entry-extra (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 31 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file authority.json has an entry for gf-k-wire, which is not a member built by R in spec/reference.json
+   FAIL file gf-k-wire: authority.json names model sky130_fd_pr__nfet_01v8 for its nmos device, where the kit's device spec is nfet_03v3
+   FAIL file gf-k-wire: gf-k-wire.band_reference: the words '13 percent either side of 3.510' do not stand in gf-k-wire's line_words
+   FAIL file gf-k-wire: gf-k-wire.l_um: the words 'L 0.15 um' do not stand in gf-k-wire's made
+   FAIL file gf-k-wire: gf-k-wire.model_words: the words 'one nfet_01v8' do not stand in gf-k-wire's made
+   FAIL file gf-k-wire: gf-k-wire.ratio_to: the words '3.512 mA in the table's MODEL column at TT' do not stand in gf-k-wire's figure_words
+   FAIL file gf-k-wire: gf-k-wire.temperature_c: the words '27 C' do not stand in gf-k-wire's conditions_words
+   FAIL file gf-k-wire: gf-k-wire.vbs_v: the words 'source and body at 0 V' do not stand in gf-k-wire's conditions_words
+   FAIL file gf-k-wire: gf-k-wire.vds_v: the words 'gate and drain at 1.8 V' do not stand in gf-k-wire's conditions_words
+   FAIL file gf-k-wire: gf-k-wire.vgs_v: the words 'gate and drain at 1.8 V' do not stand in gf-k-wire's conditions_words
+   FAIL file gf-k-wire: gf-k-wire.w_um: the words 'W 7 um' do not stand in gf-k-wire's made
+== f03-line-kind-within (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 30 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file sky-k-idn: line kind 'within' is not one this gate knows (between_corners, inside)
+   FAIL kit sky-k-idn: no line this gate judges (line "within"), and authority.json does not name it as a member without a line: its result is not reported as if it had none
+== f04-min-above-max (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 30 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file sky-k-idn: its line's min is not below its max
+   FAIL kit sky-k-idn: 3.67621 mA at the typical corner, OUTSIDE the line 3.981 to 3.039 mA
+== f05-unit-kA (--only sky-k-idn): exit 1, a FAIL by name, then a traceback; 29 s
+   ends: traceback: KeyError: 'kA'
+   FAIL file sky-k-idn: its line's unit 'kA' is not one authority.json converts
+== f06-min-NaN (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 29 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file sky-k-idn: its line's min is not a finite number
+   FAIL file sky-k-idn: its line's min is not below its max
+   FAIL kit sky-k-idn: 3.67621 mA at the typical corner, OUTSIDE the line nan to 3.981 mA
+== f07-max-string (--only sky-k-idn): exit 1, a FAIL by name, then a traceback; 30 s
+   ends: traceback: TypeError: '<=' not supported between instances of 'float' and 'str'
+   FAIL file sky-k-idn: its line's max is not a finite number
+== f08-tier-chip (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 29 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file sky-k-idn: tier 'chip' is neither kit nor silicon
+== f09-unknown-builder (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 29 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file spec/reference.json names builders it does not list: Q
+== f10-words-not-in-field (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 26 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file sky-k-idn: sky-k-idn.w_um: the words 'W 7.0 um' do not stand in sky-k-idn's made
+== f11-value-sign-turned (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 24 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL kit sky-k-idn: netlist not held: typical: x1: gate to source is 1.8 V, where the row's bias is -1.8 V
+== f12-value-substring (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 26 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file sky-k-idn: sky-k-idn.vgs_v: the value 8 is not written in its words 'gate and drain at 1.8 V'
+   FAIL kit sky-k-idn: netlist not held: typical: x1: gate to source is 1.8 V, where the row's bias is 8 V
+== f13-unit-mA-removed (--only sky-k-idn): exit 1, a FAIL by name, then a traceback; 29 s
+   ends: traceback: KeyError: 'mA'
+   FAIL file sky-k-idn: its line's unit 'mA' is not one authority.json converts
+   FAIL file sky-k-idp: its line's unit 'mA' is not one authority.json converts
+   FAIL file sg-s-idn: its line's unit 'mA' is not one authority.json converts
+   FAIL file sg-s-idp: its line's unit 'mA' is not one authority.json converts
+== f14-model-hash-changed (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 30 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file sky130A: libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_mim_m3_1.model.spice's hash is not the one authority.json holds
+== f15-model-file-unlisted (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 29 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file ihp-sg13g2: libs.tech/ngspice/models/sg13g2_svaricaphv_mod.lib is read by the decks and not in authority.json
+== f16-divide-by-width-false (--only gf-k-idn): exit 1, a FAIL by name and the run's end; 29 s
+   ends: part run (--only gf-k-idn): no verdict
+   FAIL file gf-k-idn: divide_by_width is false; when it is given it must be true (the result is then divided by w_um), and a member not divided does not give it
+   FAIL kit gf-k-idn: 5099.62 uA/um at the typical corner, OUTSIDE the line 430 to 590 uA/um
+== f17-between-one-corner (--only sky-s-idn): exit 1, a traceback alone; 30 s
+   ends: traceback: KeyError: 'slow'
+== f18-auth-not-json (--only sky-k-idn): exit 1, a traceback alone; 0 s
+   ends: traceback: json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+== f19-line-kinds-empty (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 29 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file sky-k-idn: line kind 'inside' is not one this gate knows (between_corners, inside)
+   FAIL file sky-k-idp: line kind 'inside' is not one this gate knows (between_corners, inside)
+   FAIL file sky-k-rpoly: line kind 'inside' is not one this gate knows (between_corners, inside)
+   FAIL file sky-s-idn: line kind 'between_corners' is not one this gate knows (between_corners, inside)
+   FAIL file sky-s-idp: line kind 'between_corners' is not one this gate knows (between_corners, inside)
+   FAIL file gf-k-idn: line kind 'inside' is not one this gate knows (between_corners, inside)
+   FAIL file gf-k-idp: line kind 'inside' is not one this gate knows (between_corners, inside)
+   FAIL file gf-k-rpoly: line kind 'inside' is not one this gate knows (between_corners, inside)
+   FAIL file gf-s-idn: line kind 'between_corners' is not one this gate knows (between_corners, inside)
+   FAIL file gf-s-idp: line kind 'between_corners' is not one this gate knows (between_corners, inside)
+   FAIL file gf-s-match: line kind 'inside' is not one this gate knows (between_corners, inside)
+   FAIL file sg-k-idn: line kind 'inside' is not one this gate knows (between_corners, inside)
+   FAIL file sg-k-idp: line kind 'inside' is not one this gate knows (between_corners, inside)
+   FAIL file sg-k-vtn: line kind 'inside' is not one this gate knows (between_corners, inside)
+   FAIL file sg-k-vtp: line kind 'inside' is not one this gate knows (between_corners, inside)
+   FAIL file sg-k-rppd: line kind 'inside' is not one this gate knows (between_corners, inside)
+   FAIL file sg-s-idn: line kind 'between_corners' is not one this gate knows (between_corners, inside)
+   FAIL file sg-s-idp: line kind 'between_corners' is not one this gate knows (between_corners, inside)
+== f20-fixed-nf-2 (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 2 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL kit sky-k-idn: netlist not held: typical: x1: nf=1, where only 2 is accepted
+   FAIL drawn drawn-sky130A: netlist not held: x1: nf=1, where only 2 is accepted
+== f21-after-a-result-true (--only sky-k-idn): exit 0, no FAIL: the run's end; 28 s
+   ends: part run (--only sky-k-idn): no verdict
+== f22-line-null-device (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 28 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file sky-k-idn: its line is null, and authority.json does not name it as a member without a line (a member built by R with no line would be judged by nothing)
+   FAIL kit sky-k-idn: no line this gate judges (line null), and authority.json does not name it as a member without a line: its result is not reported as if it had none
+== f23-match-unit-V (--only gf-s-match): exit 0, no FAIL: the run's end; 28 s
+   ends: part run (--only gf-s-match): no verdict
+== f24-reference-missing (--only sky-k-idn): exit 1, a traceback alone; 0 s
+   ends: traceback: FileNotFoundError: [Errno 2] No such file or directory: '/tmp/gateR-misshapen-sbjprnrc/f24-reference-missing/spec/reference.json'
+== f25-manifest-missing (--only sky-k-idn): exit 1, a traceback alone; 1 s
+   ends: traceback: FileNotFoundError: [Errno 2] No such file or directory: '/tmp/gateR-misshapen-sbjprnrc/f25-manifest-missing/env/manifests/sky130A.txt'
+== f26-choice-entry-blank (--only sky-k-rpoly): exit 0, no FAIL: the run's end; 28 s
+   ends: part run (--only sky-k-rpoly): no verdict
+== f27-corners-typical-only-ring (--only sg-s-ring): exit 0, no FAIL: the run's end; 27 s
+   ends: part run (--only sg-s-ring): no verdict
+== f28-kit-quote-line-off (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 28 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file sky130A nmos: line 36 of libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8__tt.pm3.spice is not the line authority.json quotes for the device's model
+== f29-measured-negative (--only sky-s-idn): exit 1, a FAIL by name and the run's end; 52 s
+   ends: part run (--only sky-s-idn): no verdict
+   FAIL silicon sky-s-idn: measured -818.07 uA does NOT lie between slow 736.95 and fast 1004.05 (typical 870.535)
+== f30-ref-member-dropped (--only sky-k-idn): exit 1, a FAIL by name and the run's end; 29 s
+   ends: part run (--only sky-k-idn): no verdict
+   FAIL file authority.json has an entry for sky-k-idp, which is not a member built by R in spec/reference.json
+30 kinds
+exit 0

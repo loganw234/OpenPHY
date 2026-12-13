@@ -1,0 +1,3169 @@
+{
+ "about": "Gate R's authority: every number the gate holds a netlist or a result to that spec/reference.json gives only in words, each beside the member's own words (the gate finds the words again in the member's field on every run); every choice the gate's writer made, with the ledger entry where it was written before any simulation; the kits' devices, sections and model files; and the revision at which each source was read. Written by GR's script mk_authority.py (scratch), then checked by the gate.",
+ "units": {
+  "mA": 1000.0,
+  "uA": 1000000.0,
+  "uA/um": 1000000.0,
+  "ohm a square": 1.0,
+  "mV": 1000.0,
+  "V": 1.0,
+  "MHz": 1e-06
+ },
+ "units_about": "a result in SI (A; A for each micron of drawn width; ohm for each drawn square; V; Hz) times this is the result in the line's unit",
+ "kits": {
+  "sky130A": {
+   "sections": {
+    "slow": "ss",
+    "typical": "tt",
+    "fast": "ff"
+   },
+   "sections_why": "C0.1 of GR's ledger, entry of 2026-12-13 00:59:35 -0700: slow, typical and fast are these sections of sim/kits.py, at the measurement's own supply and temperature",
+   "supply_v": 1.8,
+   "temperature_c": 27,
+   "least_length_um": 0.15,
+   "scale": 1e-06,
+   "scale_quote": {
+    "file": "libs.tech/ngspice/all.spice",
+    "line": 2,
+    "text": ".option scale=1.0u"
+   },
+   "devices": {
+    "nmos": {
+     "model": "sky130_fd_pr__nfet_01v8",
+     "w": "w",
+     "l": "l",
+     "fixed": {
+      "nf": 1,
+      "mult": 1
+     },
+     "kit_quote": {
+      "file": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8__tt.pm3.spice",
+      "line": 35,
+      "text": ".subckt  sky130_fd_pr__nfet_01v8 d g s b"
+     }
+    },
+    "pmos": {
+     "model": "sky130_fd_pr__pfet_01v8",
+     "w": "w",
+     "l": "l",
+     "fixed": {
+      "nf": 1,
+      "mult": 1
+     },
+     "kit_quote": {
+      "file": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8__tt.pm3.spice",
+      "line": 30,
+      "text": ".subckt  sky130_fd_pr__pfet_01v8 d g s b"
+     }
+    }
+   },
+   "resistor": {
+    "model": "sky130_fd_pr__res_generic_po",
+    "w": "w",
+    "l": "l",
+    "terminals": 2,
+    "fixed": {},
+    "kit_quote": {
+     "file": "libs.tech/ngspice/sky130_fd_pr__model__r+c.model.spice",
+     "line": 216,
+     "text": ".subckt sky130_fd_pr__res_generic_po t1 t2 w=1 l=1"
+    }
+   },
+   "other_kinds_note": "sky130_fd_pr__nfet_g5v0d10v5 and sky130_fd_pr__pfet_g5v0d10v5 are the kit's 5 V devices; a netlist naming them fails by its model's name",
+   "model_files": [
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_mim_m3_1.model.spice",
+     "sha256": "5cb086313d55341351305d30500ca39571d689b692d2be525c4b3b8b4db86e6f",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_mim_m3_2.model.spice",
+     "sha256": "a2e9ed5568b23debce5ac002f15df8c675010bac34d05b0c4e8a8dcca916260f",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_var_hvt.model.spice",
+     "sha256": "450b49b213811b230d3f3b2e066fd37291f8d76588ecfb9d0d181e016e6e5132",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_var_lvt.model.spice",
+     "sha256": "ef07259bd556443e004118ffbfab8f8844f225ecfffb29252e3d1550afeee0d1",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_02p7x06p1_m1m2m3m4_shieldl1_fingercap.model.spice",
+     "sha256": "1d1e7826d37b70c0d713f8c143c622d29ca5339b7393d4f9e7527942323dd00f",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_02p7x11p1_m1m2m3m4_shieldl1_fingercap.model.spice",
+     "sha256": "574e2bbfa7cd17a8896ef3b5368d83a5be9d5745beecfaad1c6749065945b26e",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_02p7x21p1_m1m2m3m4_shieldl1_fingercap.model.spice",
+     "sha256": "a33318e0ef6424e31d4bdc84bfd3b9b1b7b70666948e7049047f7f9aa1d1a71f",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_02p7x41p1_m1m2m3m4_shieldl1_fingercap.model.spice",
+     "sha256": "d5bbcea2c2037ebc2a18fff481eabf558131c20b0f2ff5412801cf4b4e422af6",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_02p9x06p1_m1m2m3m4_shieldl1_fingercap2.model.spice",
+     "sha256": "426e06d06ae9f9622fd78b2d4541498dda35331458a04a68b2f3161d5e979a78",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_04p4x04p6_m1m2_noshield_o1nhv.model.spice",
+     "sha256": "6f58199124ce1837e16d31732dea4cc4d1ce0f90901e4c9af71eaad0ec540dd8",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_04p4x04p6_m1m2_noshield_o1phv.model.spice",
+     "sha256": "35e9d616992a0daa28f585db8c62c46ddcdf903d36d4bba021f81562055cd1c5",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_04p4x04p6_m1m2m3_shieldl1.model.spice",
+     "sha256": "843c72841b193f533d3b9202ef5ed8394600e7a1ae76c9e79f668012a7e57c7b",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_04p4x04p6_m1m2m3_shieldl1m5_floatm4.model.spice",
+     "sha256": "cf72fe1a83b78d6ea4c1e6642ebbeeed4cce2f1576ebacd1877345169338b4a9",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_05p9x05p9_m1m2m3m4_shieldl1_wafflecap.model.spice",
+     "sha256": "3ba9ebf584a8d918da8c2e2cd3367d7a4126e987f0b211ce031bcc6315ddd6d4",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_06p8x06p1_l1m1m2m3_shieldpom4.model.spice",
+     "sha256": "1ddbf337f0181395931ae806c62e41f146c3546d4fdbf9f696ad513cdc43964d",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_06p8x06p1_m1m2m3_shieldl1m4.model.spice",
+     "sha256": "bac04f2476f5f59ce3d2635012b45e769d30bf9f7e37184670d7880470ba094c",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_08p6x07p8_l1m1m2_noshield_o1.model.spice",
+     "sha256": "7f0bf5a9d06a65f5b5a8ccffef993314d67f1446a88ef1d28de7da07516b7a85",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_08p6x07p8_m1m2m3_shieldl1.model.spice",
+     "sha256": "af59c5d1cdbee04d8d6b0288222b8a728feb7059c38eb958449ba78cef57b8bf",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_08p6x07p8_m1m2m3_shieldl1m5_floatm4.model.spice",
+     "sha256": "da793ff90e4a0f4c6e391c9df38c4cab8f55fc696caeac53e374299062bc94f8",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_11p3x11p3_m1m2m3m4_shieldl1_wafflecap.model.spice",
+     "sha256": "3f097889845cac35adee04665a5294bfa76d3913481012ce5281b50bca070e24",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_11p3x11p8_l1m1m2m3m4_shieldm5_nhv.model.spice",
+     "sha256": "2bb6db3a27902e6e3f95c4184f28347650bfdca806fe0a3e5b4f3d658243c060",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_11p3x11p8_l1m1m2m3m4_shieldm5_nhv__base.model.spice",
+     "sha256": "70941ff54f00d092d781acac4f3e9b1b37b9f69cd47206af585edb816e9b8aa2",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3_shieldm4.model.spice",
+     "sha256": "d061413a098abd3200c8f793cc3d49c0684b694ac92c2a234f9782722d27aa96",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3_shieldpom4.model.spice",
+     "sha256": "f89f5926560580da9b4032a7e7b25b287830c8dc5535dd7f6a70f4922fd344e4",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3m4_shieldm5.model.spice",
+     "sha256": "4298c99e69fc2d2002c60c0c8cdf2433473523b881756bb3ec6caf2f242eca15",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3m4_shieldpom5.model.spice",
+     "sha256": "709267ddbf511a083935671e3342abe2b0882eb54408a5f48214a396c067d535",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_11p5x11p7_l1m1m2m3m4_shieldpom5_x.model.spice",
+     "sha256": "2c1c793a7a735a73cb660217bfacd2d99488f9783ad7b655bed43085fd940fb4",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3_shieldl1.model.spice",
+     "sha256": "470feafc452b3cc8c021b81616db38c4644ce8b2fd8458e59f86fe4693034b67",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3_shieldl1m5_floatm4.model.spice",
+     "sha256": "3f66908aeba3f7623e41b53c9a7447b84761b64a7404cdc37fc008fd68711748",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3m4_shieldl1m5.model.spice",
+     "sha256": "70921b5bac4f58b95e6c1fb435b61f0df848006772c6ededf2fcf445fda56206",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_11p5x11p7_m1m2m3m4_shieldm5.model.spice",
+     "sha256": "b8e5ab03db75a9f7094e5afc50cff7bbf7db5d8ae6902d6ece51332ceee3b66d",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_11p5x11p7_m1m4_noshield.model.spice",
+     "sha256": "0535b752338e25aaee54a60c9e470c81083ffe5ccbde921c82da69f6414c62fa",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_vpp_44p7x23p1_pol1m1m2m3m4m5_noshield.model.spice",
+     "sha256": "9c51ae7a30dc108b6bfe05847199fb94d4e38d8f8ba3bdaad0bca47d4cf30c69",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__diode_pd2nw_05v5.model.spice",
+     "sha256": "991227f64be92e63a1751f423e5cc13e92171191e76de9b3a4f195724492028d",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__diode_pd2nw_05v5_hvt.model.spice",
+     "sha256": "9f3b9a028e7e4dd5d2d87a26d949de52daee032603ca75c90891dde864dc01a5",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__diode_pd2nw_05v5_lvt.model.spice",
+     "sha256": "02c4cf2e034e5f0bbcfac4edb7a32c417233295e48fb60d9ea5a3357d9d689f8",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__diode_pd2nw_11v0.model.spice",
+     "sha256": "3134e9ffc310d89e29ce5356b7b55d71f3a47ae4b7517ec5f66d0ca606ccdf18",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__diode_pw2nd_05v5.model.spice",
+     "sha256": "ca6cc52ed9449e0e57a2d212aa94582083f4c67f94689d3c384a029919d4aded",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__diode_pw2nd_05v5__extended_drain.model.spice",
+     "sha256": "bc57f6aa5bc7d45816b2053d8f9e4d245c5fc1c15f04edf6fa1daa66b0acb82b",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__diode_pw2nd_05v5_lvt.model.spice",
+     "sha256": "b303be24a4a7897e3f23425e0069cc4636ca5e62afbe6bdebed9748a4678b95d",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__diode_pw2nd_05v5_nvt.model.spice",
+     "sha256": "f6e4452b10e6d3897d34df709824c89063dfc5d68c32391ccd346cb40d0f3129",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__diode_pw2nd_11v0.model.spice",
+     "sha256": "47c33e82bd01f8a5419bc08d7de023c220d836f48c47c82be60d95fb8c84487f",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__esd_nfet_01v8.pm3.spice",
+     "sha256": "b00978da581468871971827a5d635440c7df9b7648ee52ba3dd8b8f26da64d80",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__esd_nfet_01v8__ff.corner.spice",
+     "sha256": "0206cc43047aaa9fbdf2162f70efc716b33e4149362009f1cb8b76ed6e66ff35",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__esd_nfet_01v8__ss.corner.spice",
+     "sha256": "e68650b0bd8e376525fda37bc03e88452d4eaa2790b7823729c8540c6d24fcc0",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__esd_nfet_01v8__tt.corner.spice",
+     "sha256": "2fe2461e85a325fc5856da7b47cfd98333af4c7a8c1efa036c7af414e568d77d",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__esd_nfet_g5v0d10v5.pm3.spice",
+     "sha256": "167d3a824f9402a1c75ce96b2e393d7e044578a488fcd5e5155b59ddeabace04",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__esd_nfet_g5v0d10v5__ff.corner.spice",
+     "sha256": "b5cc17d0ccaced826597dfeb00dd78227b1f54f085788570a77cb56557dea4a1",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__esd_nfet_g5v0d10v5__ss.corner.spice",
+     "sha256": "92ca30e89fb3873a7994a632bafd97820e6cc9ad1505628402f55a6bed04d0a3",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__esd_nfet_g5v0d10v5__tt.corner.spice",
+     "sha256": "61500e742b5dd0eb4eda5721dba5f1567f36c940b950484e50ce7078d73fa315",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__esd_pfet_g5v0d10v5.pm3.spice",
+     "sha256": "a1dfbac415cd5b8f0a69f0de4a9bf53b8920e264d3a07783b8d9dd2bf511072f",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__esd_pfet_g5v0d10v5__ff.corner.spice",
+     "sha256": "5a21d27681490ef97667eb3210d1258853f4d8246ef0564c50064a05f916feb2",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__esd_pfet_g5v0d10v5__ss.corner.spice",
+     "sha256": "5913c622d254d677a437ec13d8c850445a1cc842b614eb4d65e38a0d3ade96d7",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__esd_pfet_g5v0d10v5__tt.corner.spice",
+     "sha256": "ceed8cc24d9ec0291dbdd74adad28178b2e5c1730021ae6757354b71d1f70683",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8__ff.pm3.spice",
+     "sha256": "abbf671996e76bf3e75ea2bb26036fa17b99f92599330e25bb814ac498b600fe",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8__mismatch.corner.spice",
+     "sha256": "24a3b29d7d7f26f99098811c31eb5497950a3aed520ab83768a96f35467fe818",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8__ss.pm3.spice",
+     "sha256": "4a70607ef6e016b426e9b447fe75ca417cdb7e44fe98ca6d7f0319656e65ed0c",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8__tt.pm3.spice",
+     "sha256": "459eca963a134574cf7c842ad6d3814e7e0752bfb5de8e581c2f483534b5ad06",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8_lvt__ff.corner.spice",
+     "sha256": "e84da569821a546bb7d59834543d680b1bd09523f5951ff5be0c67ff32370601",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8_lvt__ff.pm3.spice",
+     "sha256": "75f096a448b5e6c9f5e6b5970f598f839a9081ae1f687e5aaccbf1dba37cd675",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8_lvt__mismatch.corner.spice",
+     "sha256": "1855038a2ad2fe3989b64a17128d47daaa3dbc15d0f4db2c4526988923daa311",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8_lvt__ss.corner.spice",
+     "sha256": "23eb2d35ada169b393a334d4ada4dcb587f074f993315b8f23ccd241429819aa",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8_lvt__ss.pm3.spice",
+     "sha256": "b7639f99ca4633080da895a9ea305f531371f26b53d658a0ccb02239fc402f35",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8_lvt__tt.corner.spice",
+     "sha256": "716b48c11275bb1edbb228807f1b8849453884adf498ac7c57a31b9295335f2b",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8_lvt__tt.pm3.spice",
+     "sha256": "7e946eed0e30b40fd1f1788510a2e8ab128ea0fa93865cf9f9204004276d20bc",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_03v3_nvt.pm3.spice",
+     "sha256": "b4bd56719dbce94a0a9134d4224a226cdf586238a9ff142c0ea7654065a55a8c",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_03v3_nvt__ff.corner.spice",
+     "sha256": "0fdaf141f890121d6f67e9dfdd942d1afd8d97065b30405c803712168c308e73",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_03v3_nvt__mismatch.corner.spice",
+     "sha256": "fd3813731a14eb0c987b0ce58a3ed26c0a76a8a4eb152ecd7260ba15d34936c2",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_03v3_nvt__ss.corner.spice",
+     "sha256": "a7e9ecf9dad2a681c9a11ee6d46812261836121b6d09e7d4a4dc6f99724cf59c",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_03v3_nvt__tt.corner.spice",
+     "sha256": "6ac550dbda38845d879cb665dbbf3a2acc874e833fa53abf1e2d3b8bb7d331b4",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_05v0_nvt.pm3.spice",
+     "sha256": "03c6de985d6ad50aada78ac92fded0912a552ebc3fbdf65d667f842e437c480e",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_05v0_nvt__ff.corner.spice",
+     "sha256": "2adc32d1c5f38df8dd6ba496d5aa92cd2e0b573bc59ea837819d1f43e5e5e131",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_05v0_nvt__mismatch.corner.spice",
+     "sha256": "4c1ce4d79656afd5087dc73417740c506c8465bb361ece5db8835ad3d9b362df",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_05v0_nvt__ss.corner.spice",
+     "sha256": "47dcdf2c517f75df8a76b7b292f1a4f31276262058d4b20a3028b14a14d950e1",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_05v0_nvt__tt.corner.spice",
+     "sha256": "ad6f98b01ba312f9817a9154d12bb73bcf1e323c2a8a599fd26bafda54397b28",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0__fs_discrete.corner.spice",
+     "sha256": "6f8acc38821304a85341972c34a5d6bd5599228c502c491301172cc80008cf50",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0__sf_discrete.corner.spice",
+     "sha256": "86c6b605f6748542400029ac41b264c929e973ea4fb277b634aadfbafc7dc932",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0__subcircuit.pm3.spice",
+     "sha256": "64b63a8bd76ca1a5f7f14849d80399e99dd85ed39534c452ae65c4a3fa19e270",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0__tt_discrete.corner.spice",
+     "sha256": "437039ebf2762d9f1124f05c68743a9dde63c58e541666913ce0931faf900a24",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0_iso__subcircuit.pm3.spice",
+     "sha256": "0ba6101d75c9ca9271c9e0254901804a33f2981d6a7b60e35d3a71e311e9fc56",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0_nvt__fs_discrete.corner.spice",
+     "sha256": "23e9c408698a7632746b668a5016529e36abb15d92485ab467bcba6535fce5bb",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0_nvt__parasitic__diode_ps2dn.model.spice",
+     "sha256": "af1de0925ac35d8cbc2f7fc04d636d15e76bc199d00045b860fc169194998e22",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0_nvt__sf_discrete.corner.spice",
+     "sha256": "9a7208e7fcba94cd06dcc7d9a50c93a709ee5679f0d35f25fb9dfbff3364faaa",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0_nvt__subcircuit.pm3.spice",
+     "sha256": "1b3c68a09794e92515d24ff596f92e087b527f68eb696df63dfadb3a78cb9c04",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0_nvt__tt_discrete.corner.spice",
+     "sha256": "8a4e88bcbce811f316a21c21842fe87afdd2d7abf82a26449082652a536adfaf",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0_reverse_iso__subcircuit.pm3.spice",
+     "sha256": "062eab05dff385bd35c8505351b7a15c38e47cbdb723aa7a056018bc0834c742",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0_zvt__fs_discrete.corner.spice",
+     "sha256": "d9e116bbf8c2ff0db28fa472e33f7130c54c5bd5841317b4059fef45ecc5e1c3",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0_zvt__parasitic__diode_ps2dn__extended_drain.model.spice",
+     "sha256": "bcd6c8cc696074cbdd06c670286b7756bf9ec76a827e4851ecbbdb9f518a5013",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0_zvt__sf_discrete.corner.spice",
+     "sha256": "2366432b5213e267e85cb63b0d3444ef89985955763a5a54e5eba70ff9be1c1c",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0_zvt__subcircuit.pm3.spice",
+     "sha256": "a2173e3b3d601fc070e8c2babad25c01f6d0c61df8b3432d25245c800d51389d",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_20v0_zvt__tt_discrete.corner.spice",
+     "sha256": "c7d5cfef6e9cd1e742e9e97da0e823ee81f2fa087a1ba8d1e9517f70335167f5",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_g5v0d10v5__ff.corner.spice",
+     "sha256": "23e17fb740ff03ff47f0c5cddfbcfa3af5c16465f388d521520d7ea057935bc2",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_g5v0d10v5__ff.pm3.spice",
+     "sha256": "7d76a0f2023e966607fddfca92f53b2a2fd74db585917abb217261f0cf70c7ef",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_g5v0d10v5__mismatch.corner.spice",
+     "sha256": "e4124d91feee11f97c53b40752c711bb4293d94cd22c2778291a163c8abf3e9c",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_g5v0d10v5__ss.corner.spice",
+     "sha256": "5b2ef445a9fa6f8686eba7a2bfcbca327c35fde17ae8a8f60eb4f4b9f03942ab",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_g5v0d10v5__ss.pm3.spice",
+     "sha256": "84fd6f1eafb18dc709d278bd6f3c382218dbc27fe0079740bd839cb83257af3e",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_g5v0d10v5__tt.corner.spice",
+     "sha256": "c6220fd1b3ed009078cc3bfe66f6fabccddd5b33653c8efd8c9c4b344253cd25",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_g5v0d10v5__tt.pm3.spice",
+     "sha256": "9a848a7f7d1e6d1cbf1992662b8f3b8123f4ba4eb60892784add24b7869fd966",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_g5v0d16v0.pm3.spice",
+     "sha256": "95d37f7f07b7bd93fdcbcbae43ab23478360348394dced4f467a69d15a17d0d5",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_g5v0d16v0__ff_discrete.corner.spice",
+     "sha256": "7e258c446bbdcac9021b7500b0eafc5a5e5f4fa06dd50962b02097a0e2d55361",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_g5v0d16v0__ss_discrete.corner.spice",
+     "sha256": "4608d0b5f22966918278cf81551d31b6708dbfc8b0d23eaffbb87321bcd217c5",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_g5v0d16v0__subcircuit.pm3.spice",
+     "sha256": "8da026795a287790d5ad324f90ceae2130eaf2fe38ce4f70648c984141fa5f63",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_g5v0d16v0__tt_discrete.corner.spice",
+     "sha256": "4345c8cad35b7e1b703d73db2d727a5c490ca60c9082546224a304f7cfd6a646",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__npn_05v5_W1p00L1p00.model.spice",
+     "sha256": "02f9057ac1ba5dc1ac8dadb15c6308a5f899b6e63e9dc68ccf85216e10bc8b6c",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__npn_05v5_W1p00L2p00.model.spice",
+     "sha256": "e37da16e95b991202fbafe559bda34b9e5d4c67eb30de64c5d2c2fecdf8b6b7a",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__npn_05v5__f.corner.spice",
+     "sha256": "0bbd20b5b08c2cc975be4557a62418175a033b9a0b9364b117732898933353f5",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__npn_05v5__s.corner.spice",
+     "sha256": "7fbf55b3c6092f6b20a01463afffca43cefd9daebafa984be63ae12e04ca8a5b",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__npn_05v5__t.corner.spice",
+     "sha256": "625e1d8028c8d3e569ef6ab62c56c7e5225e5053cd5b63591c7f02e79a67a29b",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__npn_11v0_W1p00L1p00.model.spice",
+     "sha256": "1ce8a924194dbdbb198b714aae82692687246130d3f8011a25aec5b83eb0260a",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8__ff.corner.spice",
+     "sha256": "30ba71bde4024ff291a68352930bf2fc3e07f627efb090e1575b9dbd7b6e75da",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8__ff.pm3.spice",
+     "sha256": "2712f1132a4b21c608db59697c9ed284a8702b6a5a38c9e09a49fc592255d958",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8__mismatch.corner.spice",
+     "sha256": "f4d560668712678ea60641de923fce7691e64acda951949f840986837c31741a",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8__ss.corner.spice",
+     "sha256": "8d8b59726b48aa7a435b8f9bf0d0ecce0cef9f6359d4bb206f0a31306712e310",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8__ss.pm3.spice",
+     "sha256": "14f5f987c67b0d1d0b0c3d0f5ea21fcee06485798661a44832cf36a9da0b80f2",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8__tt.corner.spice",
+     "sha256": "641d251a08bf9ddcfc67ba4bd4698ae1978d09447eb6ebf90055fdf3d21917ab",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8__tt.pm3.spice",
+     "sha256": "c943246ce012ea3db2777e3f4633ddccdfee7c8f1bf4dca79af9f7ff17b3d51f",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_hvt__ff.pm3.spice",
+     "sha256": "d67e1b0f7f379ea42f2e21d8976dbb94e93c52bbc77ece644b63ffa152c4d7ef",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_hvt__mismatch.corner.spice",
+     "sha256": "05e258ab6724c8276cc058f6dba732e8024c5f0bb79ff3131ca219143491d631",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_hvt__ss.pm3.spice",
+     "sha256": "ec4f1b79d6dc56c48f4bbf2a5d8aa33274e6e881b68433120974e27056f28076",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_hvt__tt.pm3.spice",
+     "sha256": "3a1be2e1c50d710bdb951d414ecca711113a8c3fe8bcc1be65fb16c6fe004e83",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_lvt__ff.corner.spice",
+     "sha256": "4be6d4c6ee9e4ffcef6f438bbd1b83a1436b896c33a4061b9563500943eeb3d7",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_lvt__ff.pm3.spice",
+     "sha256": "7aaf05bda602e2e45dc9836460988d74a5ed4f571f7c6902e3e8c5017c3d7ae7",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_lvt__mismatch.corner.spice",
+     "sha256": "6fa9be51a32f2f66d8d0858159e1db7b72e37adca31020af8b1a0c2df6e72cb9",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_lvt__ss.corner.spice",
+     "sha256": "838e42d3bd0394b05f248b53c2a54a6a3012c897aafaa730faf35d665b9cd14a",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_lvt__ss.pm3.spice",
+     "sha256": "d91f2ac093039a522afeadec110c3fd2e782fd8673f20dbfec4bfb15d588be97",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_lvt__tt.corner.spice",
+     "sha256": "ddb3ddcd4ccb85c1f68c51e41fd1d999d04de5d2836b43217841efd79912888a",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_lvt__tt.pm3.spice",
+     "sha256": "57d99ed36c675cf756a33916a462c3b7235cbc2364e2c871133551c77ffb564f",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_mvt.pm3.spice",
+     "sha256": "0ce88958b752e4311cee9119a34d606a2883022134d35f99e679b92d7603d5b1",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_20v0__fs_discrete.corner.spice",
+     "sha256": "835aa506b3d5e671fd73742472ac4157bf6c923d896f478349a88246ea41bb07",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_20v0__parasitic__diode_pw2dn.model.spice",
+     "sha256": "cd6817a3318398c8a373583e9455a2f07fa12500c7df5cddc5738c6fe74a1c57",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_20v0__sf_discrete.corner.spice",
+     "sha256": "c22b2c86558d22e75a6d3844c2e25b7af2cbc86cbbcad03f5e94202242a6a57a",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_20v0__subcircuit.pm3.spice",
+     "sha256": "5ac0449e927e098e43b89b7ad84c506e59aca864fd8d1dae8e1f15b1dece9660",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_20v0__tt_discrete.corner.spice",
+     "sha256": "3027fce9091c0cdd8f097dabe70a7bad076e991054ad746de49831ae7cc798eb",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_g5v0d10v5__ff.corner.spice",
+     "sha256": "70c2630c319f9856b6ef8bdf671d7ed0813ee3d07bcc4734dff5ec3beef4dfe8",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_g5v0d10v5__ff.pm3.spice",
+     "sha256": "952ec743d60aa649b90fd45552ed0da204ac6c26f24666c9b56ad7f0ec20694d",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_g5v0d10v5__mismatch.corner.spice",
+     "sha256": "7564bd6e8ba2e7a19d594970b1db2b37202a8117cb49fc22861d2579d77d0339",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_g5v0d10v5__ss.corner.spice",
+     "sha256": "171fe57846f7562cde7f32ef5012a7a21ec20c2e843f80bbfcbf91a1a13184a8",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_g5v0d10v5__ss.pm3.spice",
+     "sha256": "a9c660373b84d60013f326d8ee00ad21e0ebaeff406775cfe6c78a5af53ae7cf",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_g5v0d10v5__tt.corner.spice",
+     "sha256": "52707b93246551402e9467132ce3d9cb4939d810cd910aa9968dbd534e3f7907",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_g5v0d10v5__tt.pm3.spice",
+     "sha256": "d3d1497098047ad3de2e778c5eb72f6e535a3d09900fa93c2e27d2452173e549",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_g5v0d16v0.pm3.spice",
+     "sha256": "f61567098b8dcc89adae232b90321c46e1e92cb24fede2cf1973732cba6c6400",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_g5v0d16v0__ff.corner.spice",
+     "sha256": "be86f65df228255832bddeb9d9527d019f729691cac383fcc16c59880bcd96c3",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_g5v0d16v0__parasitic__diode_pw2dn.model.spice",
+     "sha256": "becc765e76e24279783b114eedbd29f3d14b74e87ea71d81374a8b7f003c7400",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_g5v0d16v0__ss.corner.spice",
+     "sha256": "7ae02c1c3aaf0c09ebf112d7e7465df3a749b2ef1f74e0f3f744670f8b2954ee",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_g5v0d16v0__subcircuit.pm3.spice",
+     "sha256": "1e0c19100db1bb3f78b2faf59d8e5a12d890fba53866da570302f7cc4605c9f5",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_g5v0d16v0__tt.corner.spice",
+     "sha256": "a4d9c6839b8668a058a325a8c6f510d8c041396a8500295dd1febbcd61bc99c0",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pnp_05v5_W0p68L0p68.model.spice",
+     "sha256": "512f1b81a1b09382552dda04acbbecc3dad95fa7e73d7e1d6bb740e5657a2637",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pnp_05v5_W3p40L3p40.model.spice",
+     "sha256": "c77f3564d71b285d2a17520ebdf21ccb553151f0931436ed7bba06aaa5bfd3c8",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_generic_nd.model.spice",
+     "sha256": "69ac9426c1e2dd1abb3cdefb77b7a813fd6c23272b7bcf5e77a730f533a8e692",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_generic_pd.model.spice",
+     "sha256": "c953cb9b1158ceb37684bfa4a587692e4f884fa8a4fcfcf89f6584898d6c8ada",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_high_po.model.spice",
+     "sha256": "dfe6e94934301aab023df90baeed14b0ee0e43689e2ad3475bf5963b59cdad4c",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_high_po_0p35.model.spice",
+     "sha256": "5012e5c17781fda2201468075affa44e833ee67479fef18d745ca52a6ae237e4",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_high_po_0p69.model.spice",
+     "sha256": "ebdc054a2461258c5120a3d7c085d3beb6b75ae99778adc9c4a4fb91d6f0eb76",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_high_po_1p41.model.spice",
+     "sha256": "125257861ec797b4abc7160c13b6a06f6ebaacbb43e1f32df0fe832c14a4cc77",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_high_po_2p85.model.spice",
+     "sha256": "7cf177af04ad913db53ce388d9a2140b27a355670e9964510dddf8d9765a8eab",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_high_po_5p73.model.spice",
+     "sha256": "6f255b1ba5a50a8ba84d90518bd4cfc382ec566aa432c01572b701cf888684e8",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_iso_pw.model.spice",
+     "sha256": "9cce1db3f8aba6fbe02f237430143799314130cf0949d8429f1384ce159f2a27",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_xhigh_po.model.spice",
+     "sha256": "cc1ded14e18d11570d32f9106a862ebd777cd198e848a219df7eaec58c4bc1d9",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_xhigh_po_0p35.model.spice",
+     "sha256": "940ed59e4935e9f8bda6fe493bf0e5a33f7d7a6961f73fdb15e666637fa50f83",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_xhigh_po_0p69.model.spice",
+     "sha256": "d35a4b6371a9bd678f7fa1dabfbcfdbd3f29059ab5073516b4e55b6f92cb6b32",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_xhigh_po_1p41.model.spice",
+     "sha256": "c5993a674226d7878ac8a7400db00a26bfd25db3bd35c7b9a9da29db8ca11c14",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_xhigh_po_2p85.model.spice",
+     "sha256": "ecce036dde19fe4f0404652375a0ef549df115f393696f4c55639fde33cd9a47",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_xhigh_po_5p73.model.spice",
+     "sha256": "d4e13ad468f778656baf3438a3a2e7c5a6f64644678995f6ab6ec7e2e1636e3b",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_xhigh_po__base.model.spice",
+     "sha256": "dfd4555cbf283e9140650b6bd8b6f4a26651589f71c68c7ac982015cf457c96f",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_01v8.pm3.spice",
+     "sha256": "dd1d04c190d31692e149c9a59f0901a6e9ea2666e43f842178d329ec840ccb8d",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_01v8__mismatch.corner.spice",
+     "sha256": "ca52edda038b4cf56f39c9a6335d91bccabb4a3b12b6f98895060c4b37d68a98",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_01v8_b.pm3.spice",
+     "sha256": "b3eca56bef28f3478720070144fd6d9a96dfeba2f8929033958f6debb54d31d2",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_01v8_b__ff.corner.spice",
+     "sha256": "b0d63e167d520cf29ca61039c4de84c43a678ada8ce73c4678d81fee7dcc553b",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_01v8_b__ss.corner.spice",
+     "sha256": "1f26d2444234120c2b2399d182fa55d456e9fd7e528db21709f0ea37781c6236",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_01v8_b__tt.corner.spice",
+     "sha256": "0cdef6b84f4779b97623b2dab53f5a51b97128e46906bb088fcc1960bfbc5ac2",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_01v8_lvt.pm3.spice",
+     "sha256": "0bb1e7a3df76f120ba9b3afaaf125eab8c7c112d9fe0f62e0759ac0cd0c4626f",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_01v8_lvt__mismatch.corner.spice",
+     "sha256": "f199d4f4e906ba3939aebe2a06752fd24bc749b61332fcdc5f69d7954b5372b4",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_01v8_lvt_b.pm3.spice",
+     "sha256": "188171b49208b7c63a8f265d97cc96c73398735610ef05ee9f6d322cbd45a1c7",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_01v8_lvt_b__ff.corner.spice",
+     "sha256": "57a43c568eb7a35c8ffe4fa32a22c9cb0a266318d36d700a675efd820256fe05",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_01v8_lvt_b__ss.corner.spice",
+     "sha256": "c04e981d19d05d8eb9b694f982202a2c7e7e8e260b048a5db2a8ffdb299a839e",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_01v8_lvt_b__tt.corner.spice",
+     "sha256": "d48d5b1be4fe96b97e80115b25e38d1a5d324cb5b817faceabe2f364df9e4b77",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_g5v0d10v5.pm3.spice",
+     "sha256": "cc1cd3b324345059e5d21abf48c731ba740ad1d5b7ac073ec015ba2817b8ae1c",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_g5v0d10v5__mismatch.corner.spice",
+     "sha256": "29cf2ce6e1910f3c58dd74300ff330ea918053384a29652db134367c110584bb",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_g5v0d10v5_b.pm3.spice",
+     "sha256": "31414444562c296ec69fa20e871e18f09a796417d6fa268027f7196c12ac64ef",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_g5v0d10v5_b__ff.corner.spice",
+     "sha256": "57f151000b60dc65cfeab38fd8929dc4db983a94534b7c524a1f1009bb007de6",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_g5v0d10v5_b__ss.corner.spice",
+     "sha256": "cec1fc1e8d0b0377d821d1c8f80c1117963b34d954c0e8d11c479e7b9dc435b6",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_nfet_g5v0d10v5_b__tt.corner.spice",
+     "sha256": "120c2c096ff8702947b7f8593a0591cb66cd2a7228f97d97068e68c9ded393d3",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_pfet_01v8.pm3.spice",
+     "sha256": "089d6c9a4cc5fc7aa4cc2da6ed62fe843cdc4e387faa92efb59f7681c5d785b7",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_pfet_01v8__mismatch.corner.spice",
+     "sha256": "329b992466fa736b42ee32d5f15fc163410f7745bc57a9aa57a77bb732dfaaab",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_pfet_01v8_b.pm3.spice",
+     "sha256": "e5ed14af71ad71967109753d727cf47125a8d5f3b049f130cf9201aac8625e3c",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_pfet_01v8_b__ff.corner.spice",
+     "sha256": "41c98373171935548b2e28c548d63a0e68aa79761956b2e388dcfba7e164652b",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_pfet_01v8_b__ss.corner.spice",
+     "sha256": "e6170a98263edd3cf7718944b3c767397da94951794d4b30638e488c5de427de",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_pfet_01v8_b__tt.corner.spice",
+     "sha256": "06457396b67c95ffa49b13984171e9d4c3ac58b0f31a329d5f936a9f4a6052ee",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_pfet_01v8_mvt.pm3.spice",
+     "sha256": "c1994983307665666126446655157fc4cf458a5e43b464bd74e1a12e6e9b790c",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_pfet_01v8_mvt__ff_discrete.corner.spice",
+     "sha256": "98813f397c0c0a4b77fa8c238051cb22521ea3a062c16720af844efcec54b74f",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_pfet_01v8_mvt__mismatch.corner.spice",
+     "sha256": "4be07e841b5c0e6534c25b823133aaa1b9f9689afdd780b66305e82a4460f636",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_pfet_01v8_mvt__ss_discrete.corner.spice",
+     "sha256": "a85aa19e3ffadb05f5f5154cc21371a0783313f2d3ae7a55f8bf0f41acec1f19",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__rf_pfet_01v8_mvt__tt_discrete.corner.spice",
+     "sha256": "cf21900fade43a2e9040d15c69d07a2e5705a87b5909894ff3f9673c5dc99bf5",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__special_nfet_latch.pm3.spice",
+     "sha256": "634af21934ab8f0838888ca695fea99b73b23136b5dc998a68c8bd40cf837f11",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__special_nfet_latch__mismatch.corner.spice",
+     "sha256": "2fa340dc33350ac2aefedccc380019570a23ac0ad03d269817f8c8ac21cf9749",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__special_nfet_pass.pm3.spice",
+     "sha256": "065c3a36cd891edc4cba6f8c6fe5d1318a103e90cb4c3a0c02d20b06abfe3256",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__special_nfet_pass__mismatch.corner.spice",
+     "sha256": "6211325195acde110081a7ebe0485df31921a5185a9d2147f5e616e1985aec55",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__special_nfet_pass_flash.pm3.spice",
+     "sha256": "484f90f58677ce58e6cf0a46513275618ec61369aef7b684bd7b12c8ef56a2c0",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__special_nfet_pass_flash__mismatch.corner.spice",
+     "sha256": "3e1ac9dc32bad9a21b4ca34bc3c9d3d3f63f0458feed4b74a3ee30126c5faebc",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__special_nfet_pass_lvt.pm3.spice",
+     "sha256": "a19185ab805a9bb542c911fc9e3184406b8b173c8f49caa52beaa09a83ba466b",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__special_nfet_pass_lvt__ff.corner.spice",
+     "sha256": "c4e3d962522f9e96a75dd18bf19b8622d4d97f28868fc4a3f58bf96ffa42289d",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__special_nfet_pass_lvt__ss.corner.spice",
+     "sha256": "d1aad00138019e9a74faa229977802536aade2333e845818c819a550c9bde2b3",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__special_nfet_pass_lvt__tt.corner.spice",
+     "sha256": "9f736cd439c64f0a1b49348e54fb6f023ecaab4708d97f8475c8a0e74cd4672e",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__special_pfet_latch.pm3.spice",
+     "sha256": "a71d8e707ff90f4ee23cfe84c1c660f6c50609ce320c3602573bb646ac510978",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.ref/sky130_fd_pr/spice/sky130_fd_pr__special_pfet_latch__mismatch.corner.spice",
+     "sha256": "8538ce99191b69de8bf38dc87eab0366245322ade8501908c21fb74496219430",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/all.spice",
+     "sha256": "ada86dba53017af314dfa04dac253c8424e0941158cf476a7ca191c55aea3bbb",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/capacitors/sky130_fd_pr__model__cap_mim.model.spice",
+     "sha256": "7e4802d7047f0f116a3e4c7e49118962cfe248dc9cbb6d626d49196d30cb273a",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/capacitors/sky130_fd_pr__model__cap_vpp_only_mos.model.spice",
+     "sha256": "7daca9f9743d93a489160eaba60c56bae4bd943a11f2cb08126459cdaea42972",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/capacitors/sky130_fd_pr__model__cap_vpp_only_p.model.spice",
+     "sha256": "80cf9e98c6d05ff23f90312be6cd93c0ad3f83035ec685949ff70d0ad008f371",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/capacitors/sky130_fd_pr__model__cap_vpp_only_pq.model.spice",
+     "sha256": "ec9f9f3796d17696cff4867e62b9d83c2be6564b94f2a62ca4cece1684949cef",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/corners/ff.spice",
+     "sha256": "3635cfbfc67a8375c1c9fff99cd32bac57ef04cc0a9e7372d2b55e17599a4a04",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/corners/ff/nonfet.spice",
+     "sha256": "d03e3604898888b64c71a6ddba5f03dd8a05b298ac6a10a5dc2ae1c01ab73a74",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/corners/ff/rf.spice",
+     "sha256": "393419a64b47329dcfc74d6c4a3fb40a477777266828b45274772dcc735480f8",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/corners/ff/specialized_cells.spice",
+     "sha256": "3f6580d1d5c7997a747964fee6e145dddfc2aaa66d18e0707fe76972a436f127",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/corners/ss.spice",
+     "sha256": "1a1c30ec682899f9c890f21b02fa225002cc6ff7577c304c38b491687c24abb8",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/corners/ss/nonfet.spice",
+     "sha256": "7aa4c20bf9cc7d8e16239ccc750e435433f959123a2e6c2214a549f0f76395b1",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/corners/ss/rf.spice",
+     "sha256": "a84b63c6204a7b9e4d847c6c1a66466d11a20a84eb94e5f3f0724f7475208965",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/corners/ss/specialized_cells.spice",
+     "sha256": "3274a8b79dfe72c853ebcde7b7e855a2a5c81d01b01d742bb425c0cbc8939e22",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/corners/tt.spice",
+     "sha256": "961b2e4f381bb8a6306a16840afacd8772b400b42cd4dee6c284d58e03983d9d",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/corners/tt/nonfet.spice",
+     "sha256": "9e442b3828f29c8cf0a4d030c37b913fae11a23b00b58a4622d8bdf6909b56dd",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/corners/tt/rf.spice",
+     "sha256": "9bba9a4521426fb265d6f403e8c2ac8afd0673ffbcbde66003d19679f3f589e0",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/corners/tt/specialized_cells.spice",
+     "sha256": "658f71e2e534f48984ca055aa3c73982dedc3e52abdaf16b324576dc0fdb62ac",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/head.spice",
+     "sha256": "0c2499173f578cf0084df58a03872072e76f34c25a085cfbd24cca8c23bcb1ef",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/parameters/lod.spice",
+     "sha256": "6200b50c14eebb68d8009ca68e452d4c045e2d25d7438ee417c155883527fd7c",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/parameters/typical.spice",
+     "sha256": "315e71e2896bfbfad4f2ed0d86ff28cc1e44f56eb12eaf2371fb672de1507c6d",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/parasitics/sky130_fd_pr__model__parasitic__diode_ps2dn.model.spice",
+     "sha256": "47f9c12a2ff58b5602906873474b9a305e42bee36b09154cb7bf36b9002f5792",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/parasitics/sky130_fd_pr__model__parasitic__diode_ps2dn__extended_drain.model.spice",
+     "sha256": "a76a5546b7e36e8ae4aed3b493887a027b8f9cfc34f2265c4a2f0bff283f3b09",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/parasitics/sky130_fd_pr__model__parasitic__diode_ps2nw.model.spice",
+     "sha256": "3576794a3db5dd40f05745c98b4fcf8832888222bd983c2f1d8d051157470ad1",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/parasitics/sky130_fd_pr__model__parasitic__diode_pw2dn.model.spice",
+     "sha256": "cfad4923ff030d973362bf7c51e4d6314c02b3972ecac39ebfae54993f2b4cc0",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/parasitics/sky130_fd_pr__model__parasitic__diode_pw2dn__extended_drain.model.spice",
+     "sha256": "c47d1d62f82ec0d907b737f1a4cc94d4b77e12d869843617993ea75e35d7cbf1",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/parasitics/sky130_fd_pr__model__parasitic__res_po.model.spice",
+     "sha256": "5e65d93416a1bdf22ac2b876d43c03de9ced5f0f7bd7686afeb132cc78e429e4",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/r+c/res_typical__cap_typical.spice",
+     "sha256": "7c29723076a22fe5b080d245adb97451de5ad0812f0344f6bfe31c9697b71f0d",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/r+c/res_typical__cap_typical__lin.spice",
+     "sha256": "4deedaa4be27f2e1f083567a945cbaed02027e018fcd09431e57a02c08a117b1",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/sky130.lib.spice",
+     "sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/sky130_fd_pr__model__linear.model.spice",
+     "sha256": "881a81256ed63b136e126ccf25fa1aeb5829ed4f5de50835fed2315c7ab55da7",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/sky130_fd_pr__model__r+c.model.spice",
+     "sha256": "07bda041aa46bd832057d6886d40f327e0749e7b1e66222c214c57bde5341dbb",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/sonos_e/begin_of_life/mm.spice",
+     "sha256": "8a4c2d8b90947a09aa671c7336345c3d26f72d668991ef9034e7c003a34d8873",
+     "manifest": "env/manifests/sky130A.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/sonos_p/begin_of_life/mm.spice",
+     "sha256": "051c18598854776f43ec7194503d4d8046e768ac78d3a0012c6ef697e6de0a8b",
+     "manifest": "env/manifests/sky130A.txt"
+    }
+   ]
+  },
+  "gf180mcuD": {
+   "sections": {
+    "slow": "ss",
+    "typical": "typical",
+    "fast": "ff"
+   },
+   "sections_why": "C0.1 of GR's ledger, entry of 2026-12-13 00:59:35 -0700: slow, typical and fast are these sections of sim/kits.py, at the measurement's own supply and temperature",
+   "supply_v": 3.3,
+   "temperature_c": 25,
+   "least_length_um": 0.28,
+   "scale": 1.0,
+   "devices": {
+    "nmos": {
+     "model": "nfet_03v3",
+     "w": "w",
+     "l": "l",
+     "fixed": {
+      "nf": 1,
+      "m": 1,
+      "par": 1
+     },
+     "kit_quote": {
+      "file": "libs.tech/ngspice/sm141064.ngspice",
+      "line": 46922,
+      "text": ".subckt nfet_03v3 d g s b w=1e-5 l=2.8e-7 nf=1 m=1"
+     }
+    },
+    "pmos": {
+     "model": "pfet_03v3",
+     "w": "w",
+     "l": "l",
+     "fixed": {
+      "nf": 1,
+      "m": 1,
+      "par": 1
+     },
+     "kit_quote": {
+      "file": "libs.tech/ngspice/sm141064.ngspice",
+      "line": 46936,
+      "text": ".subckt pfet_03v3 d g s b w=1e-5 l=2.8e-7 nf=1 m=1"
+     }
+    }
+   },
+   "resistor": {
+    "model": "ppolyf_u",
+    "w": "r_width",
+    "l": "r_length",
+    "terminals": 3,
+    "fixed": {
+     "par": 1,
+     "s": 1
+    },
+    "kit_quote": {
+     "file": "libs.tech/ngspice/sm141064.ngspice",
+     "line": 38722,
+     "text": ".subckt ppolyf_u 1 2 3 r_length=l r_width=w dtemp=0 par=1 s=1"
+    }
+   },
+   "other_kinds_note": "nfet_05v0, nfet_06v0, nfet_06v0_nvt, pfet_05v0 and pfet_06v0 are the kit's other devices; a netlist naming them fails by its model's name",
+   "model_files": [
+    {
+     "path": "libs.tech/ngspice/design.ngspice",
+     "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+     "manifest": "env/manifests/gf180mcuD.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/sm141064.ngspice",
+     "sha256": "69a7ab877344a6d477fdd11440457f64e7ad88a624504a737a161da463de8bc8",
+     "manifest": "env/manifests/gf180mcuD.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/sm141064.spice",
+     "sha256": "69a7ab877344a6d477fdd11440457f64e7ad88a624504a737a161da463de8bc8",
+     "manifest": "env/manifests/gf180mcuD.txt"
+    }
+   ]
+  },
+  "ihp-sg13g2": {
+   "sections": {
+    "slow": "ss",
+    "typical": "tt",
+    "fast": "ff"
+   },
+   "sections_why": "C0.1 of GR's ledger, entry of 2026-12-13 00:59:35 -0700: slow, typical and fast are these sections of sim/kits.py, at the measurement's own supply and temperature",
+   "supply_v": 1.2,
+   "temperature_c": 27,
+   "least_length_um": 0.13,
+   "scale": 1.0,
+   "devices": {
+    "nmos": {
+     "model": "sg13_lv_nmos",
+     "w": "w",
+     "l": "l",
+     "fingers": "ng",
+     "fixed": {
+      "ng": 1,
+      "m": 1,
+      "mm_ok": 0
+     },
+     "kit_quote": {
+      "file": "libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+      "line": 66,
+      "text": ".subckt sg13_lv_nmos d g s b"
+     }
+    },
+    "pmos": {
+     "model": "sg13_lv_pmos",
+     "w": "w",
+     "l": "l",
+     "fingers": "ng",
+     "fixed": {
+      "ng": 1,
+      "m": 1,
+      "mm_ok": 0
+     },
+     "kit_quote": {
+      "file": "libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+      "line": 155,
+      "text": ".subckt sg13_lv_pmos d g s b"
+     }
+    }
+   },
+   "resistor": {
+    "model": "rppd",
+    "w": "w",
+    "l": "l",
+    "terminals": 3,
+    "fixed": {
+     "b": 0,
+     "m": 1
+    },
+    "kit_quote": {
+     "file": "libs.tech/ngspice/models/resistors_mod.lib",
+     "line": 181,
+     "text": ".subckt rppd 1 2 bn"
+    }
+   },
+   "other_kinds_note": "sg13_hv_nmos and sg13_hv_pmos are the kit's high-voltage devices; a netlist naming them fails by its model's name",
+   "model_files": [
+    {
+     "path": "libs.tech/ngspice/models/cap_cmomf.lib",
+     "sha256": "410001def252a236f221442efcea6353874d1614db593db4142ea3b8a499a207",
+     "manifest": "env/manifests/ihp-sg13g2.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/models/cap_cmomi.lib",
+     "sha256": "ae6270ea4abf6ad409065d6d24df2a9aa5b121cba3d6facbc14d6a3ceb7b424f",
+     "manifest": "env/manifests/ihp-sg13g2.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/models/capacitors_mod.lib",
+     "sha256": "ff9eb4cc9fdccc0645d9db0bd37e25e9fee2a633765910a7f55ac2084c49695f",
+     "manifest": "env/manifests/ihp-sg13g2.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/models/cornerCAP.lib",
+     "sha256": "4fc4a0f17ca2aef66ca38c2d2e7cead3307b69508d304ed073129565ec1c3e56",
+     "manifest": "env/manifests/ihp-sg13g2.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/models/cornerMOShv.lib",
+     "sha256": "5a1f862dc304fdfe2fb9758b15d54809a688d83c3ce981dad2e8473b3e93481a",
+     "manifest": "env/manifests/ihp-sg13g2.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/models/cornerMOSlv.lib",
+     "sha256": "03d505847c880d233b341be115a1e5460edf4d8e9b3e8a7df791a52fa4455d67",
+     "manifest": "env/manifests/ihp-sg13g2.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/models/cornerRES.lib",
+     "sha256": "e0432415be26b0e530ea1acea44000c42d65904b406955464e4a7f97e95bfa2c",
+     "manifest": "env/manifests/ihp-sg13g2.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/models/resistors_mod.lib",
+     "sha256": "b79812f31c7b757013a872fe419ad8c1cea3416f77f82826ac3ba34a4506e60d",
+     "manifest": "env/manifests/ihp-sg13g2.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/models/sg13g2_moshv_mod.lib",
+     "sha256": "58ce3084c253f2d3753c3b95386e8f4b81dcadfed4f4503dce56862a556c3328",
+     "manifest": "env/manifests/ihp-sg13g2.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/models/sg13g2_moshv_parm.lib",
+     "sha256": "eea5bbed39184cb1e2654ae29425a9ed6ee2f2341d6cb76c472591c75237bd35",
+     "manifest": "env/manifests/ihp-sg13g2.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+     "sha256": "84ec57080b9dd4666417f05db6f7b34c8dd3f12118929f9b308018613bece16e",
+     "manifest": "env/manifests/ihp-sg13g2.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/models/sg13g2_moslv_parm.lib",
+     "sha256": "cbf10b8453a18bb70b8ad0d6e40faa0937338e699b5460947a94900db6c92a6e",
+     "manifest": "env/manifests/ihp-sg13g2.txt"
+    },
+    {
+     "path": "libs.tech/ngspice/models/sg13g2_svaricaphv_mod.lib",
+     "sha256": "b6ae39c7334c75c222ecdee9d6b04c9be48657e91351429aebac47d1192a9abb",
+     "manifest": "env/manifests/ihp-sg13g2.txt"
+    }
+   ]
+  }
+ },
+ "runner_additions": {
+  "gf180mcuD": {
+   "resistor": {
+    "lines": [
+     ".lib {pdk}/gf180mcuD/libs.tech/ngspice/sm141064.ngspice {res_section}"
+    ],
+    "res_sections": {
+     "typical": "res_typical",
+     "ss": "res_ss",
+     "ff": "res_ff"
+    },
+    "why": "sim/kits.py's gf180mcuD sections take design.ngspice and the transistors' section only; the poly resistor ppolyf_u is in section res of sm141064.spice, reached through res_typical, res_ss and res_ff (sm141064.ngspice line 406: '.lib res_typical'). Proposed to the lead as a change of sim/kits.py; the gate adds the line only while sim/kits.py does not give it."
+   },
+   "mismatch": {
+    "lines": [
+     ".param sw_stat_mismatch=1"
+    ],
+    "why": "design.ngspice sets sw_stat_mismatch=0 and its table says 1 turns the devices' mismatch on; no section of sim/kits.py does. Proposed to the lead as a section of sim/kits.py; the gate adds the line only while sim/kits.py does not give it."
+   }
+  }
+ },
+ "proposed_fields": {
+  "about": "Fields spec/reference.json could carry so that no number is taken from words; until it does, authority.json holds each beside its words.",
+  "made": [
+   "model (the kit's subcircuit name)",
+   "count",
+   "w_um",
+   "l_um",
+   "fingers"
+  ],
+  "conditions": [
+   "vgs_v",
+   "vds_v",
+   "vbs_v",
+   "current_a (resistors)",
+   "supply_v",
+   "temperature_c",
+   "corner names"
+  ],
+  "figure": [
+   "the published figure as a number, beside line.min and line.max, for the ratio",
+   "the band's reference (the centre the percent is of)"
+  ],
+  "further": [
+   "each further figure a between-corners row asks for: its bias and its published value"
+  ]
+ },
+ "members": {
+  "sky-k-idn": {
+   "circuit": "device",
+   "kind": "nmos",
+   "model": "sky130_fd_pr__nfet_01v8",
+   "model_words": {
+    "value": "nfet_01v8",
+    "words": "one nfet_01v8",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "count": 1,
+   "w_um": {
+    "value": 7,
+    "words": "W 7 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 0.15,
+    "words": "L 0.15 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "vgs_v": {
+    "value": 1.8,
+    "words": "gate and drain at 1.8 V",
+    "field": "conditions_words",
+    "standing": "assumed"
+   },
+   "vds_v": {
+    "value": 1.8,
+    "words": "gate and drain at 1.8 V",
+    "field": "conditions_words",
+    "standing": "assumed"
+   },
+   "vbs_v": {
+    "value": 0,
+    "words": "source and body at 0 V",
+    "field": "conditions_words",
+    "standing": "assumed"
+   },
+   "temperature_c": {
+    "value": 27,
+    "words": "27 C",
+    "field": "conditions_words",
+    "standing": "assumed"
+   },
+   "corners": [
+    "typical"
+   ],
+   "result": "drain current",
+   "ratio_to": {
+    "value": 3.512,
+    "words": "3.512 mA in the table's MODEL column at TT",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "band_reference": {
+    "value": 3.51,
+    "words": "13 percent either side of 3.510",
+    "field": "line_words",
+    "standing": "confirmed"
+   },
+   "source_read": {
+    "repository": "google/skywater-pdk",
+    "branch_head": "7198cf647113f56041e02abf3eb623692820c5e1",
+    "path_commit": "b79a54e2351d84566ed113ad1ffb704d5c8ad028",
+    "path_commit_date": "2020-10-01T00:46:39Z",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   }
+  },
+  "sky-k-idp": {
+   "circuit": "device",
+   "kind": "pmos",
+   "model": "sky130_fd_pr__pfet_01v8",
+   "model_words": {
+    "value": "pfet_01v8",
+    "words": "one pfet_01v8",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "count": 1,
+   "w_um": {
+    "value": 7,
+    "words": "W 7 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 0.15,
+    "words": "L 0.15 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "vgs_v": {
+    "value": -1.8,
+    "words": "with gate and drain 1.8 V below the source",
+    "field": "conditions_words",
+    "standing": "assumed"
+   },
+   "vds_v": {
+    "value": -1.8,
+    "words": "with gate and drain 1.8 V below the source",
+    "field": "conditions_words",
+    "standing": "assumed"
+   },
+   "vbs_v": {
+    "value": 0,
+    "words": "source and body at 0 V",
+    "field": "conditions_words",
+    "standing": "assumed",
+    "member": "sky-k-idn",
+    "note": "the p-row says 'as for the n-device'; the body at the source"
+   },
+   "temperature_c": {
+    "value": 27,
+    "words": "27 C",
+    "field": "conditions_words",
+    "standing": "assumed",
+    "member": "sky-k-idn",
+    "note": "the p-row says 'as for the n-device'"
+   },
+   "corners": [
+    "typical"
+   ],
+   "result": "drain current",
+   "ratio_to": {
+    "value": 1.347,
+    "words": "1.347 mA in the MODEL column at TT",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "band_reference": {
+    "value": 1.347,
+    "words": "32 percent either side of 1.347",
+    "field": "line_words",
+    "standing": "confirmed"
+   },
+   "source_read": {
+    "repository": "google/skywater-pdk",
+    "branch_head": "7198cf647113f56041e02abf3eb623692820c5e1",
+    "path_commit": "b79a54e2351d84566ed113ad1ffb704d5c8ad028",
+    "path_commit_date": "2020-10-01T00:46:39Z",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   }
+  },
+  "sky-k-rpoly": {
+   "circuit": "resistor",
+   "model": "sky130_fd_pr__res_generic_po",
+   "model_words": {
+    "value": "generic poly",
+    "words": "the kit's generic poly kind",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "terminals": 2,
+   "count": 1,
+   "w_um": {
+    "value": 10,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "the row leaves the width to the gate's writer: a wide resistor, nearest the sheet itself",
+    "standing": "assumed"
+   },
+   "l_um": {
+    "value": 100,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "the row leaves the count of squares to the gate's writer: 10 drawn squares",
+    "standing": "assumed"
+   },
+   "choice_words": {
+    "value": null,
+    "words": "the gate's writer fixes the width and the count of squares and writes them down before the run",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "current_a": {
+    "value": 0.0001,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "no current is stated for this row; 100 uA is the one measurement current stated in the set (gf-k-rpoly)",
+    "standing": "assumed"
+   },
+   "temperature_c": {
+    "value": 27,
+    "words": "27 C assumed",
+    "field": "conditions_words",
+    "standing": "assumed"
+   },
+   "corners": [
+    "typical"
+   ],
+   "result": "resistance for each drawn square",
+   "ratio_to": {
+    "value": 48.2,
+    "words": "48.2 ohm a square",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "band_reference": {
+    "value": 48.2,
+    "words": "the ratio to 48.2 is reported",
+    "field": "line_words",
+    "standing": "confirmed"
+   },
+   "source_read": {
+    "repository": "google/skywater-pdk",
+    "branch_head": "7198cf647113f56041e02abf3eb623692820c5e1",
+    "path_commit": "b79a54e2351d84566ed113ad1ffb704d5c8ad028",
+    "path_commit_date": "2020-10-01T00:46:39Z",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   }
+  },
+  "sky-s-idn": {
+   "circuit": "device",
+   "kind": "nmos",
+   "model": "sky130_fd_pr__nfet_01v8",
+   "model_words": {
+    "value": "nfet_01v8",
+    "words": "one nfet_01v8",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "count": 1,
+   "w_um": {
+    "value": 1.68,
+    "words": "W 1.68 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 0.15,
+    "words": "L 0.15 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "vgs_v": {
+    "value": 1.8,
+    "words": "gate and drain at 1.8 V",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "vds_v": {
+    "value": 1.8,
+    "words": "gate and drain at 1.8 V",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "vbs_v": {
+    "value": 0,
+    "words": "source and body at 0 V",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "temperature_c": {
+    "value": 27,
+    "words": "27 C assumed",
+    "field": "conditions_words",
+    "standing": "assumed"
+   },
+   "corners": [
+    "slow",
+    "typical",
+    "fast"
+   ],
+   "result": "drain current",
+   "ratio_to": null,
+   "band_reference": null,
+   "source_read": {
+    "repository": "google/skywater-pdk-sky130-raw-data",
+    "branch_head": "1f7214f2f81a0629303947a07e1ec00a28ae8a33",
+    "path_commit": "5738bf8753688baf2111d8d1b6a3e51a38a0bbeb",
+    "path_commit_date": "2022-07-21T15:57:30Z",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   },
+   "second_bias": [
+    {
+     "vds_v": {
+      "value": 0.1,
+      "words": "with the drain at 0.1 V",
+      "field": "figure_words",
+      "standing": "confirmed"
+     },
+     "measured": {
+      "value": 212.12,
+      "words": "212.12 uA",
+      "field": "figure_words",
+      "standing": "confirmed"
+     },
+     "unit": "uA"
+    }
+   ]
+  },
+  "sky-s-idp": {
+   "circuit": "device",
+   "kind": "pmos",
+   "model": "sky130_fd_pr__pfet_01v8",
+   "model_words": {
+    "value": "pfet_01v8",
+    "words": "one pfet_01v8",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "count": 1,
+   "w_um": {
+    "value": 1.68,
+    "words": "W 1.68 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 0.15,
+    "words": "L 0.15 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "vgs_v": {
+    "value": -1.8,
+    "words": "gate and drain 1.8 V below the source",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "vds_v": {
+    "value": -1.8,
+    "words": "gate and drain 1.8 V below the source",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "vbs_v": {
+    "value": 0,
+    "words": "body at the source",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "temperature_c": {
+    "value": 27,
+    "words": "27 C assumed",
+    "field": "conditions_words",
+    "standing": "assumed",
+    "member": "sky-s-idn",
+    "note": "the p-row says 'as for the n-device'"
+   },
+   "corners": [
+    "slow",
+    "typical",
+    "fast"
+   ],
+   "result": "drain current",
+   "ratio_to": null,
+   "band_reference": null,
+   "source_read": {
+    "repository": "google/skywater-pdk-sky130-raw-data",
+    "branch_head": "1f7214f2f81a0629303947a07e1ec00a28ae8a33",
+    "path_commit": "5738bf8753688baf2111d8d1b6a3e51a38a0bbeb",
+    "path_commit_date": "2022-07-21T15:57:30Z",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   },
+   "second_bias": [
+    {
+     "vds_v": {
+      "value": -0.1,
+      "words": "with the drain 0.1 V below",
+      "field": "figure_words",
+      "standing": "confirmed"
+     },
+     "measured": {
+      "value": 30.155,
+      "words": "30.155 uA",
+      "field": "figure_words",
+      "standing": "confirmed"
+     },
+     "unit": "uA"
+    }
+   ]
+  },
+  "gf-k-idn": {
+   "circuit": "device",
+   "kind": "nmos",
+   "model": "nfet_03v3",
+   "model_words": {
+    "value": "3.3 V n-device",
+    "words": "one 3.3 V n-device",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "count": 1,
+   "w_um": {
+    "value": 10,
+    "words": "W 10 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 0.28,
+    "words": "L 0.28 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "vgs_v": {
+    "value": 3.3,
+    "words": "drain and gate at 3.3 V in magnitude",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "vds_v": {
+    "value": 3.3,
+    "words": "drain and gate at 3.3 V in magnitude",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "vbs_v": {
+    "value": 0,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "the row states no source or body: source and body at 0 V, as gf-s-idn's row states for the same device",
+    "standing": "assumed"
+   },
+   "temperature_c": {
+    "value": 25,
+    "words": "25 C assumed by the lead",
+    "field": "conditions_words",
+    "standing": "assumed"
+   },
+   "corners": [
+    "typical"
+   ],
+   "result": "drain current",
+   "divide_by_width": {
+    "value": true,
+    "words": "for each micron of width",
+    "field": "made",
+    "standing": "confirmed",
+    "note": "the drain current divided by the drawn width w_um (divide_by_width is true or not given; second round, C4)"
+   },
+   "ratio_to": {
+    "value": 510,
+    "words": "510 uA/um",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "band_reference": {
+    "value": 510,
+    "words": "16 percent either side of 510",
+    "field": "line_words",
+    "standing": "confirmed"
+   },
+   "source_read": {
+    "repository": "google/gf180mcu-pdk",
+    "branch_head": "de3240d7529a6970437ac3344820aaae7839f215",
+    "path_commit": "7886e3ca94fae1c79691e45b1d0d4dcdc5ba681f",
+    "path_commit_date": "2022-07-20T17:47:58Z",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   }
+  },
+  "gf-k-idp": {
+   "circuit": "device",
+   "kind": "pmos",
+   "model": "pfet_03v3",
+   "model_words": {
+    "value": "3.3 V p-device",
+    "words": "one 3.3 V p-device",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "count": 1,
+   "w_um": {
+    "value": 10,
+    "words": "W 10 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 0.28,
+    "words": "L 0.28 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "vgs_v": {
+    "value": -3.3,
+    "words": "drain and gate at 3.3 V in magnitude",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "gf-k-idn",
+    "note": "the p-row: 'as for the n-device, with the signs turned'"
+   },
+   "vds_v": {
+    "value": -3.3,
+    "words": "drain and gate at 3.3 V in magnitude",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "gf-k-idn",
+    "note": "the p-row: 'as for the n-device, with the signs turned'"
+   },
+   "vbs_v": {
+    "value": 0,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "as for gf-k-idn: the body at the source",
+    "standing": "assumed"
+   },
+   "temperature_c": {
+    "value": 25,
+    "words": "25 C assumed by the lead",
+    "field": "conditions_words",
+    "standing": "assumed",
+    "member": "gf-k-idn"
+   },
+   "corners": [
+    "typical"
+   ],
+   "result": "drain current",
+   "divide_by_width": {
+    "value": true,
+    "words": "for each micron of width",
+    "field": "made",
+    "standing": "confirmed",
+    "note": "the drain current divided by the drawn width w_um (divide_by_width is true or not given; second round, C4)"
+   },
+   "ratio_to": {
+    "value": 250,
+    "words": "250 uA/um in magnitude",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "band_reference": {
+    "value": 250,
+    "words": "16 percent either side of 250",
+    "field": "line_words",
+    "standing": "confirmed"
+   },
+   "source_read": {
+    "repository": "google/gf180mcu-pdk",
+    "branch_head": "de3240d7529a6970437ac3344820aaae7839f215",
+    "path_commit": "7886e3ca94fae1c79691e45b1d0d4dcdc5ba681f",
+    "path_commit_date": "2022-07-20T17:47:58Z",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   }
+  },
+  "gf-k-rpoly": {
+   "circuit": "resistor",
+   "model": "ppolyf_u",
+   "model_words": {
+    "value": "unsalicided P+ poly",
+    "words": "the kit's unsalicided P+ poly",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "terminals": 3,
+   "count": 1,
+   "w_um": {
+    "value": 5,
+    "words": "5 um wide",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 50,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "the row gives the width only: 10 drawn squares, as for the other two resistors",
+    "standing": "assumed"
+   },
+   "current_a": {
+    "value": 0.0001,
+    "words": "measured at 100 uA",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "temperature_c": {
+    "value": 25,
+    "words": "25 C assumed",
+    "field": "conditions_words",
+    "standing": "assumed"
+   },
+   "corners": [
+    "typical"
+   ],
+   "result": "resistance for each drawn square",
+   "ratio_to": {
+    "value": 350,
+    "words": "350 ohm a square",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "band_reference": {
+    "value": 350,
+    "words": "20 percent either side of 350",
+    "field": "line_words",
+    "standing": "confirmed"
+   },
+   "source_read": {
+    "repository": "google/gf180mcu-pdk",
+    "branch_head": "de3240d7529a6970437ac3344820aaae7839f215",
+    "path_commit": "7886e3ca94fae1c79691e45b1d0d4dcdc5ba681f",
+    "path_commit_date": "2022-07-20T17:47:58Z",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   }
+  },
+  "gf-s-idn": {
+   "circuit": "device",
+   "kind": "nmos",
+   "model": "nfet_03v3",
+   "model_words": {
+    "value": "3.3 V n-device",
+    "words": "one 3.3 V n-device",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "count": 1,
+   "w_um": {
+    "value": 10,
+    "words": "W 10 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 0.28,
+    "words": "L 0.28 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "vgs_v": {
+    "value": 3.3,
+    "words": "Vdd taken as 3.3 V by the lead",
+    "field": "conditions_words",
+    "standing": "assumed",
+    "note": "the row: drain and gate at Vdd"
+   },
+   "vds_v": {
+    "value": 3.3,
+    "words": "Vdd taken as 3.3 V by the lead",
+    "field": "conditions_words",
+    "standing": "assumed"
+   },
+   "vbs_v": {
+    "value": 0,
+    "words": "the body at 0 V",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "temperature_c": {
+    "value": 25,
+    "words": "values for 25 C unless specified",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "corners": [
+    "slow",
+    "typical",
+    "fast"
+   ],
+   "result": "drain current",
+   "divide_by_width": {
+    "value": true,
+    "words": "for each micron of width",
+    "field": "made",
+    "standing": "confirmed",
+    "note": "the drain current divided by the drawn width w_um (divide_by_width is true or not given; second round, C4)"
+   },
+   "ratio_to": null,
+   "band_reference": null,
+   "source_read": {
+    "repository": "google/gf180mcu-pdk",
+    "branch_head": "de3240d7529a6970437ac3344820aaae7839f215",
+    "path_commit": "LV_2_5.rst df0f549be9c6b9290bd663ab862ea886680f9e30 (2022-08-02T11:57:26Z); LV_2_1.rst 7886e3ca94fae1c79691e45b1d0d4dcdc5ba681f (2022-07-20T17:47:58Z)",
+    "path_commit_date": "see path_commit",
+    "note": "GR-sources.md: the file's words name two .html pages, for which the branch has no commit; the readers read the pages on the kit's documentation site, and nobody has checked that site's build against the repository; the commits are those of the .rst files",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   },
+   "specification": {
+    "value": 510,
+    "words": "the specification's typical figure, 510 uA/um",
+    "field": "figure_words",
+    "standing": "confirmed"
+   }
+  },
+  "gf-s-idp": {
+   "circuit": "device",
+   "kind": "pmos",
+   "model": "pfet_03v3",
+   "model_words": {
+    "value": "3.3 V p-device",
+    "words": "one 3.3 V p-device",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "count": 1,
+   "w_um": {
+    "value": 10,
+    "words": "W 10 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 0.28,
+    "words": "L 0.28 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "vgs_v": {
+    "value": -3.3,
+    "words": "Vdd taken as 3.3 V by the lead",
+    "field": "conditions_words",
+    "standing": "assumed",
+    "member": "gf-s-idn",
+    "note": "the p-row: 'as for the n-device, with the signs turned'"
+   },
+   "vds_v": {
+    "value": -3.3,
+    "words": "Vdd taken as 3.3 V by the lead",
+    "field": "conditions_words",
+    "standing": "assumed",
+    "member": "gf-s-idn"
+   },
+   "vbs_v": {
+    "value": 0,
+    "words": "the body at 0 V",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "gf-s-idn",
+    "note": "with the signs turned: the body at the source"
+   },
+   "temperature_c": {
+    "value": 25,
+    "words": "values for 25 C unless specified",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "gf-s-idn"
+   },
+   "corners": [
+    "slow",
+    "typical",
+    "fast"
+   ],
+   "result": "drain current",
+   "divide_by_width": {
+    "value": true,
+    "words": "for each micron of width",
+    "field": "made",
+    "standing": "confirmed",
+    "note": "the drain current divided by the drawn width w_um (divide_by_width is true or not given; second round, C4)"
+   },
+   "ratio_to": null,
+   "band_reference": null,
+   "source_read": {
+    "repository": "google/gf180mcu-pdk",
+    "branch_head": "de3240d7529a6970437ac3344820aaae7839f215",
+    "path_commit": "LV_2_5.rst df0f549be9c6b9290bd663ab862ea886680f9e30 (2022-08-02T11:57:26Z); LV_2_1.rst 7886e3ca94fae1c79691e45b1d0d4dcdc5ba681f (2022-07-20T17:47:58Z)",
+    "path_commit_date": "see path_commit",
+    "note": "as for gf-s-idn",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   },
+   "specification": {
+    "value": 250,
+    "words": "the specification's typical figure, 250 uA/um in magnitude",
+    "field": "figure_words",
+    "standing": "confirmed"
+   }
+  },
+  "gf-s-match": {
+   "circuit": "pairs",
+   "models": {
+    "n": "nfet_03v3",
+    "p": "pfet_03v3"
+   },
+   "model_words": {
+    "value": "3.3 V n-devices",
+    "words": "a pair of 3.3 V n-devices and a pair of p-devices",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "w_um": {
+    "value": 0.44,
+    "words": "W 0.44 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 0.28,
+    "words": "L 0.28 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "current_per_square_a": {
+    "value": 1e-07,
+    "words": "a drain current of 0.1 uA times W over L",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "vds_v": {
+    "value": 0.1,
+    "words": "with the drain at 0.1 V",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "vbs_v": {
+    "value": 0,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "the row states no body: the body at the source",
+    "standing": "assumed"
+   },
+   "temperature_c": {
+    "value": 25,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "no temperature is stated; the gf rows' 25 C",
+    "standing": "assumed"
+   },
+   "copies": {
+    "value": 100,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "pairs of each kind in one deck",
+    "standing": "assumed"
+   },
+   "seeds": {
+    "value": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "four decks of each kind, 400 pairs of each kind",
+    "standing": "assumed"
+   },
+   "sweep_v": {
+    "value": [
+     0.2,
+     1.3,
+     0.002
+    ],
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "|Vgs| from 0.2 to 1.3 V in 2 mV steps",
+    "standing": "assumed"
+   },
+   "corners": [
+    "typical"
+   ],
+   "result": "spread, one sigma, of the difference of a pair's thresholds",
+   "ratio_to": {
+    "value": 25,
+    "words": "about 25 mV",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "band_reference": {
+    "value": 25,
+    "words": "20 percent either side of 25",
+    "field": "line_words",
+    "standing": "confirmed"
+   },
+   "source_read": {
+    "repository": "google/gf180mcu-pdk",
+    "branch_head": "de3240d7529a6970437ac3344820aaae7839f215",
+    "path_commit": "7886e3ca94fae1c79691e45b1d0d4dcdc5ba681f",
+    "path_commit_date": "2022-07-20T17:47:58Z",
+    "note": "GR-sources.md: the file's words name a picture on a page and no path; the commit is that of the lead's guess at the page's source and the picture (LV_9_4.rst, images/5_Mismatch1.png), asked by the lead only",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   }
+  },
+  "sg-k-idn": {
+   "circuit": "device",
+   "kind": "nmos",
+   "model": "sg13_lv_nmos",
+   "model_words": {
+    "value": "low-voltage n-device",
+    "words": "one low-voltage n-device",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "count": 1,
+   "w_um": {
+    "value": 10,
+    "words": "W 10 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 0.13,
+    "words": "L 0.13 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "vgs_v": {
+    "value": 1.2,
+    "words": "drain and gate at 1.2 V",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "vds_v": {
+    "value": 1.2,
+    "words": "drain and gate at 1.2 V",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "vbs_v": {
+    "value": 0,
+    "words": "body at 0 V",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "temperature_c": {
+    "value": 27,
+    "words": "typically made at 27 C",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "corners": [
+    "typical"
+   ],
+   "result": "drain current",
+   "divide_by_width": {
+    "value": true,
+    "words": "for each micron of width",
+    "field": "made",
+    "standing": "confirmed",
+    "note": "the drain current divided by the drawn width w_um (divide_by_width is true or not given; second round, C4)"
+   },
+   "ratio_to": {
+    "value": 480,
+    "words": "480 uA/um",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "band_reference": {
+    "value": 480,
+    "words": "the ratio to 480 is reported",
+    "field": "line_words",
+    "standing": "confirmed"
+   },
+   "source_read": {
+    "repository": "IHP-Open-PDK documentation (rendered)",
+    "revision": "48638e0d",
+    "note": "GR-sources.md: not asked; the page's own footer as two readers read it on 2026-12-12",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   }
+  },
+  "sg-k-idp": {
+   "circuit": "device",
+   "kind": "pmos",
+   "model": "sg13_lv_pmos",
+   "model_words": {
+    "value": "low-voltage p-device",
+    "words": "one low-voltage p-device",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "count": 1,
+   "w_um": {
+    "value": 10,
+    "words": "W 10 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 0.13,
+    "words": "L 0.13 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "vgs_v": {
+    "value": -1.2,
+    "words": "drain and gate at 1.2 V",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "sg-k-idn",
+    "note": "the p-row: 'as for the n-device, with the signs turned'"
+   },
+   "vds_v": {
+    "value": -1.2,
+    "words": "drain and gate at 1.2 V",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "sg-k-idn",
+    "note": "the signs turned"
+   },
+   "vbs_v": {
+    "value": 0,
+    "words": "body at 0 V",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "sg-k-idn",
+    "note": "the signs turned: the body at the source"
+   },
+   "temperature_c": {
+    "value": 27,
+    "words": "typically made at 27 C",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "sg-k-idn"
+   },
+   "corners": [
+    "typical"
+   ],
+   "result": "drain current",
+   "divide_by_width": {
+    "value": true,
+    "words": "for each micron of width",
+    "field": "made",
+    "standing": "confirmed",
+    "note": "the drain current divided by the drawn width w_um (divide_by_width is true or not given; second round, C4)"
+   },
+   "ratio_to": {
+    "value": 215,
+    "words": "215 uA/um in magnitude",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "band_reference": {
+    "value": 215,
+    "words": "the ratio to 215 is reported",
+    "field": "line_words",
+    "standing": "confirmed"
+   },
+   "source_read": {
+    "repository": "IHP-Open-PDK documentation (rendered)",
+    "revision": "48638e0d",
+    "note": "as for sg-k-idn",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   }
+  },
+  "sg-k-vtn": {
+   "circuit": "device",
+   "kind": "nmos",
+   "model": "sg13_lv_nmos",
+   "model_words": {
+    "value": "low-voltage n-device",
+    "words": "one low-voltage n-device",
+    "field": "made",
+    "standing": "confirmed",
+    "member": "sg-k-idn",
+    "note": "the row: 'the n-device of the row above'"
+   },
+   "count": 1,
+   "w_um": {
+    "value": 10,
+    "words": "W 10 um",
+    "field": "made",
+    "standing": "confirmed",
+    "member": "sg-k-idn"
+   },
+   "l_um": {
+    "value": 0.13,
+    "words": "L 0.13 um",
+    "field": "made",
+    "standing": "confirmed",
+    "member": "sg-k-idn"
+   },
+   "vds_v": {
+    "value": 0.05,
+    "words": "drain at 0.05 V",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "sg-k-vtn"
+   },
+   "vbs_v": {
+    "value": 0,
+    "words": "body at 0 V",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "sg-k-idn",
+    "note": "the row above's body; for the p-device the body at the source"
+   },
+   "vgs_v": {
+    "value": 1.2,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "the netlist's gate bias, which the gate's sweep replaces: the kit's 1.2 V",
+    "standing": "assumed"
+   },
+   "temperature_c": {
+    "value": 27,
+    "words": "27 C",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "sg-k-vtn"
+   },
+   "method_words": {
+    "value": null,
+    "words": "the threshold is the gate voltage extrapolated from the point of greatest slope, less half the drain voltage",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "sg-k-vtn"
+   },
+   "sweep_v": {
+    "value": [
+     0.0,
+     1.2,
+     0.001
+    ],
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "Vgs from 0 to the kit's 1.2 V in 1 mV steps; slope by central difference; greatest slope the first largest",
+    "standing": "assumed"
+   },
+   "corners": [
+    "typical"
+   ],
+   "result": "threshold by the page's method",
+   "ratio_to": {
+    "value": 0.5,
+    "words": "0.50 V",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "band_reference": {
+    "value": 0.5,
+    "words": "0.50",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "source_read": {
+    "repository": "IHP-Open-PDK documentation (rendered)",
+    "revision": "48638e0d",
+    "note": "as for sg-k-idn",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   }
+  },
+  "sg-k-vtp": {
+   "circuit": "device",
+   "kind": "pmos",
+   "model": "sg13_lv_pmos",
+   "model_words": {
+    "value": "low-voltage p-device",
+    "words": "one low-voltage p-device",
+    "field": "made",
+    "standing": "confirmed",
+    "member": "sg-k-idp",
+    "note": "the row: 'the p-device of the row above'"
+   },
+   "count": 1,
+   "w_um": {
+    "value": 10,
+    "words": "W 10 um",
+    "field": "made",
+    "standing": "confirmed",
+    "member": "sg-k-idp"
+   },
+   "l_um": {
+    "value": 0.13,
+    "words": "L 0.13 um",
+    "field": "made",
+    "standing": "confirmed",
+    "member": "sg-k-idp"
+   },
+   "vds_v": {
+    "value": -0.05,
+    "words": "drain at 0.05 V",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "sg-k-vtn",
+    "note": "the signs turned"
+   },
+   "vbs_v": {
+    "value": 0,
+    "words": "body at 0 V",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "sg-k-idn",
+    "note": "the row above's body; for the p-device the body at the source"
+   },
+   "vgs_v": {
+    "value": -1.2,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "the netlist's gate bias, which the gate's sweep replaces: the kit's 1.2 V",
+    "standing": "assumed"
+   },
+   "temperature_c": {
+    "value": 27,
+    "words": "27 C",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "sg-k-vtn"
+   },
+   "method_words": {
+    "value": null,
+    "words": "the threshold is the gate voltage extrapolated from the point of greatest slope, less half the drain voltage",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "sg-k-vtn"
+   },
+   "sweep_v": {
+    "value": [
+     0.0,
+     -1.2,
+     -0.001
+    ],
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "Vgs from 0 to the kit's 1.2 V in 1 mV steps; slope by central difference; greatest slope the first largest",
+    "standing": "assumed"
+   },
+   "corners": [
+    "typical"
+   ],
+   "result": "threshold by the page's method",
+   "ratio_to": {
+    "value": 0.47,
+    "words": "0.47 V in magnitude",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "band_reference": {
+    "value": 0.47,
+    "words": "0.47",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "source_read": {
+    "repository": "IHP-Open-PDK documentation (rendered)",
+    "revision": "48638e0d",
+    "note": "as for sg-k-idn",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   }
+  },
+  "sg-k-rppd": {
+   "circuit": "resistor",
+   "model": "rppd",
+   "model_words": {
+    "value": "unsalicided p-poly",
+    "words": "the kit's unsalicided p-poly",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "terminals": 3,
+   "count": 1,
+   "w_um": {
+    "value": 10,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "the row: '2 um wide or wider'; 10 um, the width of the sky130 resistor",
+    "standing": "assumed"
+   },
+   "width_words": {
+    "value": null,
+    "words": "2 um wide or wider",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 100,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "10 drawn squares, as for the other two resistors",
+    "standing": "assumed"
+   },
+   "current_a": {
+    "value": 0.0001,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "no current is stated; 100 uA, as for sky-k-rpoly",
+    "standing": "assumed"
+   },
+   "temperature_c": {
+    "value": 27,
+    "words": "27 C as the page's general condition",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "corners": [
+    "typical"
+   ],
+   "result": "resistance for each drawn square",
+   "ratio_to": {
+    "value": 260,
+    "words": "260 ohm a square",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "band_reference": {
+    "value": 260,
+    "words": "10 percent either side of 260",
+    "field": "line_words",
+    "standing": "confirmed"
+   },
+   "source_read": {
+    "repository": "IHP-Open-PDK documentation (rendered)",
+    "revision": "48638e0d",
+    "note": "as for sg-k-idn",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   }
+  },
+  "sg-s-idn": {
+   "circuit": "device",
+   "kind": "nmos",
+   "model": "sg13_lv_nmos",
+   "model_words": {
+    "value": "low-voltage n-device",
+    "words": "one low-voltage n-device",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "count": 1,
+   "w_um": {
+    "value": 10,
+    "words": "W 10 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 0.13,
+    "words": "L 0.13 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "vgs_v": {
+    "value": 1.2,
+    "words": "gate and drain at 1.2 V",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "vds_v": {
+    "value": 1.2,
+    "words": "gate and drain at 1.2 V",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "vbs_v": {
+    "value": 0,
+    "words": "body at 0 V",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "temperature_c": {
+    "value": 27,
+    "words": "27 C",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "corners": [
+    "slow",
+    "typical",
+    "fast"
+   ],
+   "result": "drain current",
+   "ratio_to": null,
+   "band_reference": null,
+   "source_read": {
+    "repository": "IHP-GmbH/IHP-Open-PDK",
+    "branch_head": "e73adb4045731ddec21634146d536380057f6a26",
+    "path_commit": "c7d2e944e370a1b489d6404b162c933a8446b76b",
+    "path_commit_date": "2023-03-03T15:20:24Z",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   },
+   "second_bias": [
+    {
+     "vds_v": {
+      "value": 0.6,
+      "words": "with the drain at 0.6 V",
+      "field": "figure_words",
+      "standing": "confirmed"
+     },
+     "measured": {
+      "value": 3.946,
+      "words": "3.946 mA",
+      "field": "figure_words",
+      "standing": "confirmed"
+     },
+     "unit": "mA"
+    },
+    {
+     "vds_v": {
+      "value": 0.05,
+      "words": "0.730 mA at 0.05 V",
+      "field": "figure_words",
+      "standing": "confirmed"
+     },
+     "measured": {
+      "value": 0.73,
+      "words": "0.730 mA at 0.05 V",
+      "field": "figure_words",
+      "standing": "confirmed"
+     },
+     "unit": "mA"
+    }
+   ],
+   "threshold": {
+    "vds_v": {
+     "value": 0.05,
+     "words": "0.730 mA at 0.05 V",
+     "field": "figure_words",
+     "standing": "confirmed",
+     "note": "the page's method's drain, sg-k-vtn: 'drain at 0.05 V'"
+    },
+    "against": {
+     "value": 0.489,
+     "words": "against 0.489 V",
+     "field": "line_words",
+     "standing": "confirmed"
+    },
+    "sweep_v": {
+     "value": [
+      0.0,
+      1.2,
+      0.001
+     ],
+     "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+     "why": "as for sg-k-vtn",
+     "standing": "assumed"
+    }
+   }
+  },
+  "sg-s-idp": {
+   "circuit": "device",
+   "kind": "pmos",
+   "model": "sg13_lv_pmos",
+   "model_words": {
+    "value": "low-voltage p-device",
+    "words": "one low-voltage p-device",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "count": 1,
+   "w_um": {
+    "value": 10,
+    "words": "W 10 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 0.13,
+    "words": "L 0.13 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "vgs_v": {
+    "value": -1.2,
+    "words": "gate and drain 1.2 V below the source",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "vds_v": {
+    "value": -1.2,
+    "words": "gate and drain 1.2 V below the source",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "vbs_v": {
+    "value": 0,
+    "words": "body at 0 V",
+    "field": "figure_words",
+    "standing": "confirmed",
+    "member": "sg-s-idn",
+    "note": "the p-row: 'as for the n-device'; the body at the source"
+   },
+   "temperature_c": {
+    "value": 27,
+    "words": "27 C",
+    "field": "conditions_words",
+    "standing": "confirmed",
+    "member": "sg-s-idn"
+   },
+   "corners": [
+    "slow",
+    "typical",
+    "fast"
+   ],
+   "result": "drain current",
+   "ratio_to": null,
+   "band_reference": null,
+   "source_read": {
+    "repository": "IHP-GmbH/IHP-Open-PDK",
+    "branch_head": "e73adb4045731ddec21634146d536380057f6a26",
+    "path_commit": "c7d2e944e370a1b489d6404b162c933a8446b76b",
+    "path_commit_date": "2023-03-03T15:20:24Z",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   },
+   "second_bias": [
+    {
+     "vds_v": {
+      "value": -0.6,
+      "words": "with the drain 0.6 V below",
+      "field": "figure_words",
+      "standing": "confirmed"
+     },
+     "measured": {
+      "value": 1.587,
+      "words": "1.587 mA",
+      "field": "figure_words",
+      "standing": "confirmed"
+     },
+     "unit": "mA"
+    },
+    {
+     "vds_v": {
+      "value": -0.05,
+      "words": "with it 0.05 V below",
+      "field": "figure_words",
+      "standing": "confirmed"
+     },
+     "measured": {
+      "value": 0.219,
+      "words": "0.219 mA",
+      "field": "figure_words",
+      "standing": "confirmed"
+     },
+     "unit": "mA"
+    }
+   ],
+   "threshold": {
+    "vds_v": {
+     "value": -0.05,
+     "words": "with it 0.05 V below",
+     "field": "figure_words",
+     "standing": "confirmed"
+    },
+    "against": {
+     "value": 0.439,
+     "words": "against 0.439 V in magnitude",
+     "field": "line_words",
+     "standing": "confirmed"
+    },
+    "sweep_v": {
+     "value": [
+      0.0,
+      -1.2,
+      -0.001
+     ],
+     "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+     "why": "as for sg-k-vtp",
+     "standing": "assumed"
+    }
+   }
+  },
+  "sg-s-ring": {
+   "circuit": "ring",
+   "models": {
+    "n": "sg13_lv_nmos",
+    "p": "sg13_lv_pmos"
+   },
+   "model_words": {
+    "value": "low-voltage devices",
+    "words": "inverting stages of low-voltage devices",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "stages": {
+    "value": 13,
+    "words": "a ring of 13 inverting stages",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "l_um": {
+    "value": 0.45,
+    "words": "L 0.45 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "p_fingers": {
+    "value": 4,
+    "words": "a p-device of width 4 x 3.4 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "p_finger_w_um": {
+    "value": 3.4,
+    "words": "4 x 3.4 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "n_fingers": {
+    "value": 4,
+    "words": "an n-device of 4 x 1.3 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "n_finger_w_um": {
+    "value": 1.3,
+    "words": "4 x 1.3 um",
+    "field": "made",
+    "standing": "confirmed"
+   },
+   "fingers_choice": {
+    "value": "ng",
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "the widths as fingers of one device: w the total, ng the count; the rows read do not say whether as fingers",
+    "standing": "assumed"
+   },
+   "supply_v": {
+    "value": 1.2,
+    "words": "a 1.2 V regulator on the board",
+    "field": "conditions_words",
+    "standing": "confirmed"
+   },
+   "temperature_c": {
+    "value": 27,
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "'room temperature with no number': the page's general 27 C and the models' measurement temperature",
+    "standing": "assumed"
+   },
+   "tran": {
+    "value": {
+     "step_s": 5e-12,
+     "stop_s": 2.5e-07,
+     "first_rise": 11,
+     "last_rise": 21
+    },
+    "choice": "GR's ledger, entry of 2026-12-13 00:59:35 -0700",
+    "why": "frequency = 10 / (t21 - t11) at half the supply at the first stage's output",
+    "standing": "assumed"
+   },
+   "corners": [
+    "slow",
+    "typical",
+    "fast"
+   ],
+   "without_line": {
+    "words": "no line",
+    "field": "line_words",
+    "standing": "confirmed",
+    "note": "spec/reference.json gives this member no line (line null): its result is reported and judged by nothing; the one member built by R that may have no line (second round, C1)"
+   },
+   "result": "frequency",
+   "ratio_to": {
+    "value": 130.8,
+    "words": "130.8 MHz measured at the ring",
+    "field": "figure_words",
+    "standing": "confirmed"
+   },
+   "beside": [
+    {
+     "value": 223.9,
+     "words": "223.9 MHz (schematic with the pad)",
+     "field": "line_words",
+     "standing": "confirmed"
+    },
+    {
+     "value": 188.8,
+     "words": "188.8 MHz (extracted, typical)",
+     "field": "line_words",
+     "standing": "confirmed"
+    }
+   ],
+   "source_read": {
+    "repository": "the ring's two reports (the file's source names them)",
+    "revision": "none recorded for the first; the second read by its branch's name, its results folder showing one commit, c32ae7a",
+    "note": "GR-sources.md: not asked, by either hand; the surveyor read branch main on 2026-12-12 and recorded no commit",
+    "read_on": "2026-12-12, by the surveyor and the second reader; each read the branch's head then (GR-sources.md: believed, not measured; no reader recorded a commit)",
+    "from": "GR-sources.md (the lead's table, sha256 55c258a5e05a7ffacbaa0d23cadb8b000893ae88ab27106d4bf7b964c72c4753)"
+   }
+  }
+ }
+}

@@ -1,0 +1,64 @@
+# kept output of reference/gate/probes/resistor_sweep.py, run on aibox through env/run, 2026-12-13 (container times in started.txt of the run: 12:04:09 to 12:12:52 CET); GR2
+member | W um | L um | squares | ohm between the terminals | ohm a square | line | inside | the gate's size
+gf-k-rpoly | 1 | 2 | 2 | 864.053 | 432.026 | 280 to 420 | FAIL | 
+gf-k-rpoly | 1 | 10 | 10 | 3814.53 | 381.453 | 280 to 420 | PASS | 
+gf-k-rpoly | 1 | 50 | 50 | 18566.9 | 371.338 | 280 to 420 | PASS | 
+gf-k-rpoly | 2 | 4 | 2 | 779.88 | 389.94 | 280 to 420 | PASS | 
+gf-k-rpoly | 2 | 20 | 10 | 3653.15 | 365.315 | 280 to 420 | PASS | 
+gf-k-rpoly | 2 | 100 | 50 | 18019.5 | 360.39 | 280 to 420 | PASS | 
+gf-k-rpoly | 5 | 10 | 2 | 731.458 | 365.729 | 280 to 420 | PASS | 
+gf-k-rpoly | 5 | 50 | 10 | 3560.31 | 356.031 | 280 to 420 | PASS | yes
+gf-k-rpoly | 5 | 250 | 50 | 17704.6 | 354.092 | 280 to 420 | PASS | 
+gf-k-rpoly | 10 | 20 | 2 | 715.648 | 357.824 | 280 to 420 | PASS | 
+gf-k-rpoly | 10 | 100 | 10 | 3530 | 353 | 280 to 420 | PASS | 
+gf-k-rpoly | 10 | 500 | 50 | 17601.8 | 352.036 | 280 to 420 | PASS | 
+gf-k-rpoly | 20 | 40 | 2 | 707.804 | 353.902 | 280 to 420 | PASS | 
+gf-k-rpoly | 20 | 200 | 10 | 3514.96 | 351.496 | 280 to 420 | PASS | 
+gf-k-rpoly | 20 | 1000 | 50 | 17550.8 | 351.016 | 280 to 420 | PASS | 
+sg-k-rppd | 0.5 | 1 | 2 | 653.836 | 326.918 | 235 to 285 | FAIL | 
+sg-k-rppd | 0.5 | 5 | 10 | 2709.18 | 270.918 | 235 to 285 | PASS | 
+sg-k-rppd | 0.5 | 25 | 50 | 12985.9 | 259.718 | 235 to 285 | PASS | 
+sg-k-rppd | 1 | 2 | 2 | 586.899 | 293.45 | 235 to 285 | FAIL | 
+sg-k-rppd | 1 | 10 | 10 | 2654.5 | 265.45 | 235 to 285 | PASS | 
+sg-k-rppd | 1 | 50 | 50 | 12992.5 | 259.85 | 235 to 285 | PASS | 
+sg-k-rppd | 2 | 4 | 2 | 553.445 | 276.722 | 235 to 285 | PASS | 
+sg-k-rppd | 2 | 20 | 10 | 2627.22 | 262.722 | 235 to 285 | PASS | 
+sg-k-rppd | 2 | 100 | 50 | 12996.1 | 259.922 | 235 to 285 | PASS | 
+sg-k-rppd | 5 | 10 | 2 | 533.377 | 266.688 | 235 to 285 | PASS | 
+sg-k-rppd | 5 | 50 | 10 | 2610.88 | 261.088 | 235 to 285 | PASS | 
+sg-k-rppd | 5 | 250 | 50 | 12998.4 | 259.968 | 235 to 285 | PASS | 
+sg-k-rppd | 10 | 20 | 2 | 526.688 | 263.344 | 235 to 285 | PASS | 
+sg-k-rppd | 10 | 100 | 10 | 2605.44 | 260.544 | 235 to 285 | PASS | yes
+sg-k-rppd | 10 | 500 | 50 | 12999.2 | 259.984 | 235 to 285 | PASS | 
+sg-k-rppd | 20 | 40 | 2 | 523.344 | 261.672 | 235 to 285 | PASS | 
+sg-k-rppd | 20 | 200 | 10 | 2602.72 | 260.272 | 235 to 285 | PASS | 
+sg-k-rppd | 20 | 1000 | 50 | 12999.6 | 259.992 | 235 to 285 | PASS | 
+sky-k-rpoly | 0.35 | 0.7 | 2 | 114.456 | 57.228 | 42.2 to 55.8 | FAIL | 
+sky-k-rpoly | 0.35 | 3.5 | 10 | 572.279 | 57.2279 | 42.2 to 55.8 | FAIL | 
+sky-k-rpoly | 0.35 | 17.5 | 50 | 2861.4 | 57.228 | 42.2 to 55.8 | FAIL | 
+sky-k-rpoly | 0.4 | 0.8 | 2 | 111.794 | 55.897 | 42.2 to 55.8 | FAIL | 
+sky-k-rpoly | 0.4 | 4 | 10 | 558.97 | 55.897 | 42.2 to 55.8 | FAIL | 
+sky-k-rpoly | 0.4 | 20 | 50 | 2794.85 | 55.897 | 42.2 to 55.8 | FAIL | 
+sky-k-rpoly | 0.5 | 1 | 2 | 108.269 | 54.1345 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 0.5 | 5 | 10 | 541.345 | 54.1345 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 0.5 | 25 | 50 | 2706.73 | 54.1346 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 0.7 | 1.4 | 2 | 104.503 | 52.2515 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 0.7 | 7 | 10 | 522.516 | 52.2516 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 0.7 | 35 | 50 | 2612.58 | 52.2516 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 1 | 2 | 2 | 101.846 | 50.923 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 1 | 10 | 10 | 509.231 | 50.9231 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 1 | 50 | 50 | 2546.16 | 50.9232 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 2 | 4 | 2 | 98.9124 | 49.4562 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 2 | 20 | 10 | 494.562 | 49.4562 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 2 | 100 | 50 | 2472.81 | 49.4562 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 5 | 10 | 2 | 97.2319 | 48.6159 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 5 | 50 | 10 | 486.159 | 48.6159 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 5 | 250 | 50 | 2430.8 | 48.616 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 10 | 20 | 2 | 96.6843 | 48.3421 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 10 | 100 | 10 | 483.422 | 48.3422 | 42.2 to 55.8 | PASS | yes
+sky-k-rpoly | 10 | 500 | 50 | 2417.11 | 48.3422 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 20 | 40 | 2 | 96.4128 | 48.2064 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 20 | 200 | 10 | 482.064 | 48.2064 | 42.2 to 55.8 | PASS | 
+sky-k-rpoly | 20 | 1000 | 50 | 2410.32 | 48.2064 | 42.2 to 55.8 | PASS | 
+60 sizes in 176 s
+exit 0
