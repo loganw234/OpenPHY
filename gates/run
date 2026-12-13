@@ -1154,7 +1154,7 @@ def run_gate_tests(reg):
             continue
         if not still_registered(p, "before its own tests", "its own tests were not run"):
             continue
-        if not os.path.isdir(os.path.join(ROOT, *rel.split("/"))):
+        if not gate_tests_there(rel):
             ok("no tests of gate %s's own to run (%s is not there, and the gate's hash is the registered one)" % (p["id"], rel))
             continue
         args = ["-m", "unittest", "discover", "-s", rel, "-t", "."]
@@ -2360,12 +2360,21 @@ def whole_part(part, lines, bad):
     return None
 
 
+def gate_tests_there(rel):
+    """OC11, C1: whether a gate's directory of tests (rel, '<gate>/tests') is there in the tree this process stands in.
+    A serial run (run_gate_tests) runs a gate's own tests where it is and prints that the gate has none where it is
+    not; the join (passes_as) takes the one line or the other for a part's unit by this same test of its own tree."""
+    return os.path.isdir(os.path.join(ROOT, *rel.split("/")))
+
+
 def passes_as(unit, block, reg):
     """Whether block (a unit's lines, the environment check's taken out) holds what a whole run prints for that unit
-    when it passes: a module of the lead's tests, one ok line with its count; a gate's own tests, its one ok line;
-    a gate's controls, for each control in the registry's order its two ok lines, after what the gate printed, the
-    last control's last; a gate's run, the note that its parcel's work is not there (when it is not, in the tree the
-    join stands in) or, last, the line that it passes."""
+    when it passes: a module of the lead's tests, one ok line with its count; a gate's own tests, its one ok line,
+    which is its pass line where its directory of tests is there in the tree the join stands in and the line that it
+    has none where it is not (gate_tests_there, the test a serial run makes); a gate's controls, for each control in
+    the registry's order its two ok lines, after what the gate printed, the last control's last; a gate's run, the
+    note that its parcel's work is not there (when it is not, in the tree the join stands in) or, last, the line that
+    it passes."""
     if unit.startswith("tests/"):
         m = len(block) == 1 and LEAD_TESTS_OK.match(block[0])
         return bool(m) and m.group(1) == unit
@@ -2373,10 +2382,13 @@ def passes_as(unit, block, reg):
     p = [q for q in reg["registered"] if q["id"] == i][0]
     if kind == "own-tests":
         rel = p["gate"].rstrip("/") + "/tests"
-        return len(block) == 1 and (block[0] == "ok    no tests of gate %s's own to run (%s is not there, and the gate's hash "
-                                    "is the registered one)" % (i, rel) or re.match(
-                                        r"\Aok    gate %s's own tests \(%s\) pass: [0-9]+ tests \([0-9]+ skipped\)\Z"
-                                        % (re.escape(i), re.escape(rel)), block[0]) is not None)
+        if len(block) != 1:
+            return False
+        if not gate_tests_there(rel):
+            return block[0] == ("ok    no tests of gate %s's own to run (%s is not there, and the gate's hash is the "
+                                "registered one)" % (i, rel))
+        return re.match(r"\Aok    gate %s's own tests \(%s\) pass: [0-9]+ tests \([0-9]+ skipped\)\Z"
+                        % (re.escape(i), re.escape(rel)), block[0]) is not None
     if kind == "controls":
         at = 0
         for c in p.get("controls", []):

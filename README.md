@@ -567,7 +567,9 @@ the last line `N FAILED`, exit code 1:
   exactly once (none missing, none twice, none unknown), and each part ran exactly the units it was told, in a serial
   run's order;
 - for each unit a part ran, its lines hold what a whole run prints for it when it passes: a module's ok line, a
-  gate's own tests' ok line (or the line that it has none), each control's two ok lines in the registry's order with
+  gate's own tests' one ok line (its pass line, with its own id and its own directory of tests, where that directory
+  is there in the tree the join stands in, and the line that it has none where it is not: since OC11 by the one
+  function, `gate_tests_there`, that a serial run asks), each control's two ok lines in the registry's order with
   the last control's last, the gate's note or, last, its `ok    gate M passes`;
 - a part's directory is read once (two arguments naming one directory are a failure), and one part at least is given.
 

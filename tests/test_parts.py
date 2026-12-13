@@ -657,6 +657,60 @@ class PartsAndTheirJoin(unittest.TestCase):
                 self.fails([self.good[0], self.variant(2, swap), self.good[2]],
                            "ran own-tests:X, and its lines are not those a whole run prints for it when it passes")
 
+    # --- OC11, T1 and C1: a gate's own tests' line, case by case (WOC10's finding 6 and its probe P9). In the made tree
+    # gates X (calib/gate/tests, in part 2) and D (rtl/gate/tests, in part 1) have a directory of tests and gates M
+    # (model/gate/tests, in part 3) and A do not.
+
+    def own_tests_swapped(self, k, unit, lines_in_place):
+        """Part k's one line of unit (a gate's own tests) put in place of lines_in_place, its count of lines made to
+        agree; the join of it with the other two good parts."""
+        def swap(lines):
+            said, _ = said_of(lines)
+            at, n = block_at(said, unit)
+            i = [j for j in range(at, at + n) if lines[j].startswith("ok    ")
+                 and ("own tests (" in lines[j] or "no tests of gate" in lines[j])][0]
+            for r in said["ran"]:
+                if r[0] == unit:
+                    r[1] += len(lines_in_place) - 1
+            return put_said(lines[:i] + lines_in_place + lines[i + 1:], said)
+        return [self.variant(k, swap) if j == k else d for j, d in enumerate(self.good, 1)]
+
+    def test_a_gate_s_own_tests_pass_line_with_another_gate_s_directory_is_not_its_pass_lines(self):
+        """OC11, T1 (WOC10's break M07): gate X's pass line, of the right form and with X's own id, but with gate D's
+        directory of tests (rtl/gate/tests) in place of X's own (calib/gate/tests)."""
+        self.fails(self.own_tests_swapped(2, "own-tests:X", ["ok    gate X's own tests (rtl/gate/tests) pass: 1 tests (0 skipped)"]),
+                   "ran own-tests:X, and its lines are not those a whole run prints for it when it passes")
+
+    def test_a_gate_s_own_tests_pass_line_with_another_gate_s_id_is_not_its_pass_lines(self):
+        """OC11, T1: in gate X's place, a pass line of the right form with X's own directory (calib/gate/tests) and gate
+        D's id."""
+        self.fails(self.own_tests_swapped(2, "own-tests:X", ["ok    gate D's own tests (calib/gate/tests) pass: 1 tests (0 skipped)"]),
+                   "ran own-tests:X, and its lines are not those a whole run prints for it when it passes")
+
+    def test_a_gate_s_own_tests_block_of_two_right_lines_is_not_its_pass_lines(self):
+        """OC11, T1 (WOC10's break M08): a block of two lines, each a right line for the gate, in two cases: gate X's
+        pass line twice (part 2), and gate M's line that it has no tests twice (part 3)."""
+        x = "ok    gate X's own tests (calib/gate/tests) pass: 1 tests (0 skipped)"
+        m = "ok    no tests of gate M's own to run (model/gate/tests is not there, and the gate's hash is the registered one)"
+        for k, unit, line in ((2, "own-tests:X", x), (3, "own-tests:M", m)):
+            with self.subTest(unit=unit):
+                self.fails(self.own_tests_swapped(k, unit, [line, line]),
+                           "ran %s, and its lines are not those a whole run prints for it when it passes" % unit)
+
+    def test_the_no_tests_line_of_a_gate_whose_directory_of_tests_is_there_is_not_its_pass_lines(self):
+        """OC11, C1 (WOC10's probe P9): in gate X's place, the line that X has no tests of its own to run, word for word
+        as a serial run prints it where calib/gate/tests is not there; it is there in the tree the join stands in, where
+        a serial run prints X's pass line, so the join fails by name."""
+        self.fails(self.own_tests_swapped(2, "own-tests:X", ["ok    no tests of gate X's own to run (calib/gate/tests is not "
+                                                             "there, and the gate's hash is the registered one)"]),
+                   "ran own-tests:X, and its lines are not those a whole run prints for it when it passes")
+
+    def test_the_pass_line_of_a_gate_whose_directory_of_tests_is_not_there_is_not_its_pass_lines(self):
+        """OC11, C1, the other way round: in gate M's place (model/gate/tests is not there in the tree the join stands in,
+        where a serial run prints that M has no tests), M's pass line of the right form, with its own id and directory."""
+        self.fails(self.own_tests_swapped(3, "own-tests:M", ["ok    gate M's own tests (model/gate/tests) pass: 1 tests (0 skipped)"]),
+                   "ran own-tests:M, and its lines are not those a whole run prints for it when it passes")
+
     def test_a_last_line_whose_count_of_units_is_not_the_units_told_is_a_failure_by_name(self):
         """OC10, T2 (WOC9's break O6) and T3 (the first planter's 'the count of units in a part's last line'): part 2
         was told five units; its last line made to say six, and four, nothing else changed."""
