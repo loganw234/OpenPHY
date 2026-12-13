@@ -220,12 +220,12 @@ def guard(what, fn, *args):
 
 
 # OC9, A: the times of a run. A run that begins writes build/gates-run-times.txt, again whole after each step: a line
-# for each step it ran, the seconds it took by a clock that does not go back (time.monotonic), a tab, and the step as
-# its own ok or FAIL line names it (the lead's tests, a gate's own tests, a control, a gate's run); a line for each
-# unit of units_of ("unit " and its name), for the start's checks and for the end's; and, last, the whole run. The
-# file is written under a name of its own and then put in place, no link followed at either name, no FIFO waited on;
-# a link at build/ itself IS followed (os.replace is never in os.supports_dir_fd, so the branch that opens build/
-# does not run: OC10's finding). What stops the writing is passed over in silence: no line, note or exit code changes.
+# for each step it ran, its seconds by a clock that does not go back (time.monotonic), a tab, and the step as its own ok
+# or FAIL line names it (the lead's tests, a gate's own tests, a control, a gate's run); a line for each unit of
+# units_of ("unit " and its name), for the start's checks and for the end's; last, the whole run. It is written under a
+# name of its own and put in place: with O_NOFOLLOW, no link followed at either name, no FIFO waited on; with os.rename
+# in os.supports_dir_fd (Linux), build/ opened following no link (a link at build/: no times file), elsewhere followed
+# (OC11). What stops the writing is passed over: no line, note or exit code changes.
 TIMES = []
 TIMES_LOCK = threading.Lock()
 TIMES_FILE = "gates-run-times.txt"
@@ -249,7 +249,7 @@ def write_times():
         os.mkdir(build)
     except FileExistsError:
         pass
-    if os.open in os.supports_dir_fd and os.replace in os.supports_dir_fd:
+    if os.open in os.supports_dir_fd and os.rename in os.supports_dir_fd:     # os.replace takes the same; never in it
         d = os.open(build, os.O_RDONLY | NO_WAIT | getattr(os, "O_DIRECTORY", 0))
         try:
             put_file(data, d)

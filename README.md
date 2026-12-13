@@ -503,11 +503,19 @@ tests, a gate's own tests, a control, a gate's run on its parcel's work); one li
 (below; `unit controls:D`), one for the start's checks and one for the end's, and last one for the whole run. A file
 that cannot be written (`build/` not writable, a directory where the file or its `.new` goes) is passed over
 in silence: it changes no line the run prints and no exit code. Nothing checks its figures, and it lies
-under `build/`, which a gate's process can write. A symbolic link at `build/` itself is followed: the times file is
-then written into the directory the link names, which can lie outside the tree (shown in OC10's round and again by
-its verifier; on the image's Python, 3.12, `os.replace` is not among `os.supports_dir_fd`, so the run never opens
-`build/` as a directory without following a link). A link at either of the file's own two names is not followed;
-a test holds those two.
+under `build/`, which a gate's process can write. Where the system can open a directory and rename a file within it
+(`os.rename` among Python's `os.supports_dir_fd`, as on Linux, and so in the image), the run opens `build/` without
+following a link and writes the file there: a symbolic link at `build/` itself, to a directory, to a file or to
+nothing, is not followed, and no times file is written (since OC11; before, the code asked for `os.replace` there,
+which is never among `os.supports_dir_fd`, so the run followed such a link and wrote the times file into the
+directory the link names, which can lie outside the tree: shown in OC10's round and again by its verifier, on the
+image's Python, 3.12). Where the system has no such way (Windows: its `os.supports_dir_fd` is empty), the run writes
+through the path `build/`, and a link at `build/` itself is followed there. Where the system has `O_NOFOLLOW` (as
+Linux has), a link at either of the file's own two names is not followed, and a FIFO at either is not waited on;
+Windows has no `O_NOFOLLOW`, and there a link at `.new` is followed and the times are written where it points (read
+from the code, not tried). Only the last name, `build`, is opened without following a link, so a tree reached
+through a link has its times file in its own `build/`. The tests of `TheTimes` in `tests/test_parts.py` hold each
+of these on Linux; none of them holds what a system without the directory way or without `O_NOFOLLOW` does.
 
 ## A whole run in parts
 

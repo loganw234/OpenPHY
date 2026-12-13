@@ -1039,38 +1039,134 @@ class TheTimes(unittest.TestCase):
 
     @unittest.skipUnless(hasattr(os, "symlink") and getattr(os, "O_NOFOLLOW", 0) and os.name == "posix",
                          "symbolic links and O_NOFOLLOW as on Linux")
-    def test_a_link_at_the_times_file_s_two_names_is_never_followed(self):
-        """OC10, T3 (the first planter's 'none puts a link at the times file's places'): a symbolic link at each of the
-        two names the times file is written through, build/gates-run-times.txt.new and build/gates-run-times.txt,
-        each to a file outside the tree. The run refuses the link at its first walk (R1) and writes the times all the
-        same; the file outside is not written. What this does not hold: a link at build/ itself, the third place. On
-        the image's Python (3.12) os.replace is not among os.supports_dir_fd, so write_times never opens build/ as a
-        directory and follows such a link: the times file is written outside the tree (OC10's finding; the test of it
-        stays out of the tree, as a failing test would fail every whole run)."""
+    def test_a_link_at_the_times_file_s_places_is_never_followed(self):
+        """OC10, T3 (the first planter's 'none puts a link at the times file's places'), the test of three places that
+        OC10 kept out of the tree, put in by OC11 (C2) in place of its test of two: a symbolic link at each of the three
+        places the times file is written through, each to a place outside the tree: build/ (to an empty directory),
+        build/gates-run-times.txt.new and build/gates-run-times.txt (each to a file). The run refuses the link at its
+        first walk (R1); nothing outside the tree is written. Where os.rename is in os.supports_dir_fd (Linux) the run
+        opens build/ without following a link, so with a link there it writes no times file; a link at .new is not
+        opened, so no times file is written either; a link at the final name is replaced by the times file itself."""
         c = Copy()
         self.addCleanup(c.close)
         away = os.path.join(c.base, "away")
-        for place in ("build/gates-run-times.txt.new", "build/gates-run-times.txt"):
+        names = ("build/gates-run-times.txt.new", "build/gates-run-times.txt")
+        for place in ("build", "build/gates-run-times.txt.new", "build/gates-run-times.txt"):
             with self.subTest(place=place):
                 shutil.rmtree(c.path("build"), ignore_errors=True)
+                if os.path.lexists(c.path("build")):
+                    os.remove(c.path("build"))
                 shutil.rmtree(away, ignore_errors=True)
                 os.makedirs(away)
-                os.makedirs(c.path("build"))
-                target = os.path.join(away, "victim.txt")
-                with open(target, "w") as f:
-                    f.write("precious\n")
+                if place == "build":
+                    target = away
+                else:
+                    os.makedirs(c.path("build"))
+                    target = os.path.join(away, "victim.txt")
+                    with open(target, "w") as f:
+                        f.write("precious\n")
                 os.symlink(target, c.path(place))
                 try:
                     code, out = c.run()
+                    final_is_a_file = os.path.isfile(c.path(names[1])) and not os.path.islink(c.path(names[1]))
                 finally:            # a link followed may have been moved to the other name: both are cleared
-                    for name in ("build/gates-run-times.txt.new", "build/gates-run-times.txt"):
+                    if place == "build":
+                        os.remove(c.path("build"))
+                    else:
+                        for name in names:
+                            if os.path.lexists(c.path(name)):
+                                os.remove(c.path(name))
+                self.assertEqual(code, 1, out)
+                self.assertIn("%s (a symbolic link)" % place, out)
+                if place == "build":
+                    self.assertEqual(os.listdir(away), [])
+                else:
+                    self.assertEqual(sorted(os.listdir(away)), ["victim.txt"])
+                    with open(target) as f:
+                        self.assertEqual(f.read(), "precious\n")
+                    self.assertEqual(final_is_a_file, place == names[1], place)
+
+    @unittest.skipUnless(hasattr(os, "symlink") and getattr(os, "O_NOFOLLOW", 0) and os.name == "posix",
+                         "symbolic links and O_NOFOLLOW as on Linux")
+    def test_a_link_at_build_to_a_file_or_to_nothing_writes_nothing_outside_the_tree(self):
+        """OC11, C2: build/ a symbolic link to a file outside the tree, and to a name outside the tree that is not there.
+        The run refuses the link at its first walk (R1); the file is as it was, and nothing is made where the link
+        points. Two cases: 'a file', 'nothing'."""
+        c = Copy()
+        self.addCleanup(c.close)
+        away = os.path.join(c.base, "away")
+        for kind in ("a file", "nothing"):
+            with self.subTest(kind=kind):
+                shutil.rmtree(c.path("build"), ignore_errors=True)
+                if os.path.lexists(c.path("build")):
+                    os.remove(c.path("build"))
+                shutil.rmtree(away, ignore_errors=True)
+                os.makedirs(away)
+                target = os.path.join(away, "victim.txt" if kind == "a file" else "not-there")
+                if kind == "a file":
+                    with open(target, "w") as f:
+                        f.write("precious\n")
+                os.symlink(target, c.path("build"))
+                try:
+                    code, out = c.run()
+                finally:
+                    os.remove(c.path("build"))
+                self.assertEqual(code, 1, out)
+                self.assertIn("build (a symbolic link)", out)
+                self.assertEqual(sorted(os.listdir(away)), ["victim.txt"] if kind == "a file" else [])
+                if kind == "a file":
+                    with open(target) as f:
+                        self.assertEqual(f.read(), "precious\n")
+
+    def run_copy(self, root, limit):
+        """gates/run --no-tests in the copy whose root is root (as Copy.run runs it), ended after limit seconds, when
+        this test fails by name (bounded)."""
+        env = dict(os.environ, OPENPHY_NO_DOCKER="1")
+        env.pop("OPENPHY_IN_IMAGE", None)
+        env.pop("OPENPHY_ENV_HOST", None)
+        p = bounded([sys.executable, "-I", os.path.join(root, "gates", "run"), "--no-tests"], timeout=limit,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=root, env=env)
+        return p.returncode, p.stdout.decode("utf-8", "replace")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo") and os.name == "posix", "FIFOs as on Linux")
+    def test_a_fifo_at_the_times_file_s_two_names_is_never_waited_on(self):
+        """OC11, C2: a FIFO at build/gates-run-times.txt.new, and one at build/gates-run-times.txt. The run refuses it at
+        its first walk (R1) and ends (a run that waited on the FIFO would not end: it is ended after 150 s and this test
+        fails by name); no times file is written through the FIFO at .new; the FIFO at the final name is replaced by the
+        times file."""
+        c = Copy()
+        self.addCleanup(c.close)
+        names = ("build/gates-run-times.txt.new", "build/gates-run-times.txt")
+        for place in names:
+            with self.subTest(place=place):
+                shutil.rmtree(c.path("build"), ignore_errors=True)
+                os.makedirs(c.path("build"))
+                os.mkfifo(c.path(place))
+                try:
+                    code, out = self.run_copy(c.root, 150)
+                    final_is_a_file = os.path.isfile(c.path(names[1]))
+                finally:
+                    for name in names:
                         if os.path.lexists(c.path(name)):
                             os.remove(c.path(name))
                 self.assertEqual(code, 1, out)
-                self.assertIn("%s (a symbolic link)" % place, out)
-                self.assertEqual(sorted(os.listdir(away)), ["victim.txt"])
-                with open(target) as f:
-                    self.assertEqual(f.read(), "precious\n")
+                self.assertIn("%s (a FIFO)" % place, out)
+                self.assertEqual(final_is_a_file, place == names[1], place)
+
+    @unittest.skipUnless(hasattr(os, "symlink") and os.name == "posix", "symbolic links as on Linux")
+    def test_a_tree_reached_through_a_link_has_its_times_file_in_its_own_build(self):
+        """OC11, C2 (WOC10's probe of the root reached through a link): the copy's gates/run started through a symbolic
+        link to the copy's root. Only the last name, build, is opened without following a link, so the times file is
+        written into the copy's own build/, inside the tree, and nothing is made beside the link."""
+        c = Copy()
+        self.addCleanup(c.close)
+        via = os.path.join(c.base, "via")
+        os.symlink(c.root, via)
+        shutil.rmtree(c.path("build"), ignore_errors=True)
+        code, out = self.run_copy(via, 300)
+        self.assertTrue(os.path.isfile(c.path("build/gates-run-times.txt")), out)
+        self.assertEqual(sorted(os.listdir(c.base)), ["tree", "via"], out)
+        self.assertEqual(c.read("build/gates-run-times.txt").split("\n")[-2].split("\t")[1], "the whole run", out)
 
 
 class TheStart(unittest.TestCase):
