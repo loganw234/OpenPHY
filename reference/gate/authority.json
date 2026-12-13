@@ -1569,7 +1569,6 @@
     "typical"
    ],
    "result": "drain current",
-   "divide_by_width": null,
    "ratio_to": {
     "value": 3.512,
     "words": "3.512 mA in the table's MODEL column at TT",
@@ -1646,7 +1645,6 @@
     "typical"
    ],
    "result": "drain current",
-   "divide_by_width": null,
    "ratio_to": {
     "value": 1.347,
     "words": "1.347 mA in the MODEL column at TT",
@@ -1787,7 +1785,6 @@
     "fast"
    ],
    "result": "drain current",
-   "divide_by_width": null,
    "ratio_to": null,
    "band_reference": null,
    "source_read": {
@@ -1871,7 +1868,6 @@
     "fast"
    ],
    "result": "drain current",
-   "divide_by_width": null,
    "ratio_to": null,
    "band_reference": null,
    "source_read": {
@@ -1952,11 +1948,11 @@
    ],
    "result": "drain current",
    "divide_by_width": {
-    "value": 10,
-    "words": "W 10 um",
+    "value": true,
+    "words": "for each micron of width",
     "field": "made",
     "standing": "confirmed",
-    "note": "for each micron of width: the drain current divided by the drawn width"
+    "note": "the drain current divided by the drawn width w_um (divide_by_width is true or not given; second round, C4)"
    },
    "ratio_to": {
     "value": 510,
@@ -2036,10 +2032,11 @@
    ],
    "result": "drain current",
    "divide_by_width": {
-    "value": 10,
-    "words": "W 10 um",
+    "value": true,
+    "words": "for each micron of width",
     "field": "made",
-    "standing": "confirmed"
+    "standing": "confirmed",
+    "note": "the drain current divided by the drawn width w_um (divide_by_width is true or not given; second round, C4)"
    },
    "ratio_to": {
     "value": 250,
@@ -2177,10 +2174,11 @@
    ],
    "result": "drain current",
    "divide_by_width": {
-    "value": 10,
-    "words": "W 10 um",
+    "value": true,
+    "words": "for each micron of width",
     "field": "made",
-    "standing": "confirmed"
+    "standing": "confirmed",
+    "note": "the drain current divided by the drawn width w_um (divide_by_width is true or not given; second round, C4)"
    },
    "ratio_to": null,
    "band_reference": null,
@@ -2260,10 +2258,11 @@
    ],
    "result": "drain current",
    "divide_by_width": {
-    "value": 10,
-    "words": "W 10 um",
+    "value": true,
+    "words": "for each micron of width",
     "field": "made",
-    "standing": "confirmed"
+    "standing": "confirmed",
+    "note": "the drain current divided by the drawn width w_um (divide_by_width is true or not given; second round, C4)"
    },
    "ratio_to": null,
    "band_reference": null,
@@ -2436,10 +2435,11 @@
    ],
    "result": "drain current",
    "divide_by_width": {
-    "value": 10,
-    "words": "W 10 um",
+    "value": true,
+    "words": "for each micron of width",
     "field": "made",
-    "standing": "confirmed"
+    "standing": "confirmed",
+    "note": "the drain current divided by the drawn width w_um (divide_by_width is true or not given; second round, C4)"
    },
    "ratio_to": {
     "value": 480,
@@ -2520,10 +2520,11 @@
    ],
    "result": "drain current",
    "divide_by_width": {
-    "value": 10,
-    "words": "W 10 um",
+    "value": true,
+    "words": "for each micron of width",
     "field": "made",
-    "standing": "confirmed"
+    "standing": "confirmed",
+    "note": "the drain current divided by the drawn width w_um (divide_by_width is true or not given; second round, C4)"
    },
    "ratio_to": {
     "value": 215,
@@ -2856,7 +2857,6 @@
     "fast"
    ],
    "result": "drain current",
-   "divide_by_width": null,
    "ratio_to": null,
    "band_reference": null,
    "source_read": {
@@ -2981,7 +2981,6 @@
     "fast"
    ],
    "result": "drain current",
-   "divide_by_width": null,
    "ratio_to": null,
    "band_reference": null,
    "source_read": {
@@ -3131,6 +3130,12 @@
     "typical",
     "fast"
    ],
+   "without_line": {
+    "words": "no line",
+    "field": "line_words",
+    "standing": "confirmed",
+    "note": "spec/reference.json gives this member no line (line null): its result is reported and judged by nothing; the one member built by R that may have no line (second round, C1)"
+   },
    "result": "frequency",
    "ratio_to": {
     "value": 130.8,

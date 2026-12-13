@@ -138,9 +138,21 @@ def ring_frequency(t_first, t_last, periods):
 
 
 # ---------------------------------------------------------------------------------------------------- the file held
+def written_whole(form, words):
+    """The number `form` ('%g' of a magnitude) stands in `words` as a whole number: no digit or point just before it,
+    and no digit, nor a point and a digit, just after it; trailing zeros after its point (0.5 as '0.50'), or a point
+    and zeros after a form with no point (7 as '7.0'), are the same number. So 8 does not stand in '1.8 V', nor 1 in
+    '1.8 V', nor 1.8 in '11.8' or '1.85', nor 3.51 in '3.512'; 1.8 stands in '1.8 V', in '1.8V', at the end of a
+    sentence ('1.8.') and in '-1.8' (the sign is not held)."""
+    zeros = "0*" if "." in form else ("" if "e" in form else r"(?:\.0+)?")
+    return re.search(r"(?<![0-9.])%s%s(?![0-9]|\.[0-9])" % (re.escape(form), zeros), words) is not None
+
+
 def quote_faults(member_id, entry, members):
     """Property 1: every {"words", "field"} entry under a member of authority.json: the words stand in that field of the
-    member it names (its own unless "member" says another), and a number it gives is written in its words."""
+    member it names (its own unless "member" says another), and a number it gives is written in its words: its magnitude,
+    as itself or times 1e6, as a whole number (written_whole); the sign is not held, since a row's words give
+    magnitudes and say "with the signs turned"."""
     bad = []
 
     def walk(obj, where):
@@ -154,9 +166,10 @@ def quote_faults(member_id, entry, members):
                 v = obj.get("value")
                 if isinstance(v, (int, float)) and not isinstance(v, bool):
                     forms = {"%g" % abs(v), "%g" % (abs(v) * 1e6)}
-                    if v == 0:
-                        forms.add("at the source")      # a terminal's voltage from the source: 'body at the source' is 0 V
-                    if not any(f in obj["words"] for f in forms):
+                    whole = [f for f in forms if written_whole(f, obj["words"])]
+                    if v == 0 and "at the source" in obj["words"]:
+                        whole.append("at the source")   # a terminal's voltage from the source: 'body at the source' is 0 V
+                    if not whole:
                         bad.append("%s: %s: the value %r is not written in its words '%s'" % (member_id, where, v, obj["words"]))
             for k in sorted(obj):
                 if k != "source_read":
@@ -186,8 +199,15 @@ def file_faults(ref, auth):
         if m.get("built_by") != "R":
             continue
         line = m.get("line")
+        e = auth["members"].get(m["id"])
+        named_without = isinstance(e, dict) and "without_line" in e
         if line is None:
+            if not named_without:
+                bad.append("%s: its line is null, and authority.json does not name it as a member without a line "
+                           "(a member built by R with no line would be judged by nothing)" % m["id"])
             continue
+        if named_without:
+            bad.append("%s: authority.json names it as a member without a line, and spec/reference.json gives it a line" % m["id"])
         kind = line.get("kind") if isinstance(line, dict) else None
         if kind not in known or kind not in kinds:
             bad.append("%s: line kind %r is not one this gate knows (%s)" % (m["id"], kind, ", ".join(sorted(known))))
@@ -205,6 +225,11 @@ def file_faults(ref, auth):
         if m.get("tier") not in ("kit", "silicon"):
             bad.append("%s: tier %r is neither kit nor silicon" % (m["id"], m.get("tier")))
     for mid, e in sorted(auth["members"].items()):
+        if isinstance(e, dict) and "divide_by_width" in e:
+            dv = e["divide_by_width"].get("value") if isinstance(e["divide_by_width"], dict) else e["divide_by_width"]
+            if dv is not True:
+                bad.append("%s: divide_by_width is %s; when it is given it must be true (the result is then divided by "
+                           "w_um), and a member not divided does not give it" % (mid, json.dumps(dv)))
         m = [x for x in ref["members"] if x["id"] == mid]
         kit = auth.get("kits", {}).get(m[0]["kit"]) if m else None
         if kit is None:
@@ -788,6 +813,8 @@ def main(argv=None):
     except Exception as exc:              # noqa: BLE001 - said by name
         say("FAIL", "file", "sim/spice.py cannot be loaded here (%s): the gate runs in the image" % exc)
         return finish(a, began)
+    for b in runner_overlap_faults(auth, kits):
+        say("FAIL", "file", b)
     model_files_check(auth, kits)
     work = os.path.join(ROOT, a.work) if not os.path.isabs(a.work) else a.work
     if not os.path.isfile(work):
@@ -831,14 +858,52 @@ def section_for(auth, kit, corner_name):
     return auth["kits"][kit]["sections"][corner_name]
 
 
-def additions(auth, kit, what, section, kits_mod):
-    """The runner's gaps the gate fills (authority.json runner_additions): each line, unless the runner already gives it."""
+def line_gives(line):
+    """What a model line gives, whatever its spacing or quotes: ("lib", file, section) for a .lib of a file's section,
+    ("include", file) for an .include, and ("param", name) for each parameter a .param sets, whatever its value."""
+    m = re.match(r"\s*\.(lib|include|inc|param)\b(.*)$", line, re.I)
+    if not m:
+        return set()
+    word, rest = m.group(1).lower(), m.group(2)
+    if word == "param":
+        return {("param", name.lower()) for name in re.findall(r"([A-Za-z_][A-Za-z0-9_]*)\s*=", rest)}
+    args = [x.strip("'\"") for x in rest.split()]
+    if word == "lib":
+        return {("lib", os.path.normpath(args[0]), args[1].lower())} if len(args) >= 2 else set()
+    return {("include", os.path.normpath(args[0]))} if args else set()
+
+
+def addition_lines(auth, kit, what, section, kits_mod):
+    """The runner's gaps the gate fills (authority.json runner_additions): (lines the gate adds, lines it does not add
+    because sim/kits.py's model lines for the section already give what they give). A line in the second list is a
+    FAIL of the file part (runner_overlap_faults): the runner and the gate must then change together."""
     add = auth.get("runner_additions", {}).get(kit, {}).get(what)
     if not add:
-        return []
-    have = kits_mod.model_lines(kit, section)
+        return [], []
+    have = set()
+    for ln in kits_mod.model_lines(kit, section):
+        have |= line_gives(ln)
     lines = [ln.format(pdk=kits_mod.pdk_root(), section=section, res_section=add.get("res_sections", {}).get(section, "")) for ln in add["lines"]]
-    return [ln for ln in lines if ln not in have]
+    given = [ln for ln in lines if line_gives(ln) & have]
+    return [ln for ln in lines if ln not in given], given
+
+
+def additions(auth, kit, what, section, kits_mod):
+    return addition_lines(auth, kit, what, section, kits_mod)[0]
+
+
+def runner_overlap_faults(auth, kits_mod):
+    """C3 of the second round: a runner addition whose line sim/kits.py already gives (the same file and section, the
+    same included file, or the same parameter whatever its value) fails by name, for each kit, section and line."""
+    bad = []
+    for kit in sorted(auth.get("runner_additions", {})):
+        sections = auth["kits"][kit]["sections"]
+        for corner_name in sorted(sections):
+            for what in sorted(auth["runner_additions"][kit]):
+                for ln in addition_lines(auth, kit, what, sections[corner_name], kits_mod)[1]:
+                    bad.append("%s: sim/kits.py's model lines for section %s already give what the gate's runner addition "
+                               "'%s' adds ('%s'): the runner and the gate must change together" % (kit, sections[corner_name], what, ln))
+    return bad
 
 
 KITS_MOD = []
@@ -1048,7 +1113,7 @@ def judge_member(mid, m, auth, plan, results):
             if fault:
                 say("FAIL", tier, "%s %s: %s" % (mid, cname, fault))
                 continue
-            si = per_micron(mag, r["w_um"]) if r.get("divide_by_width") is not None else mag
+            si = per_micron(mag, r["w_um"]) if r.get("divide_by_width") is True else mag
             if "method_words" in e:
                 vt = threshold_of(mid, cname, plan, results, abs(r["vds_v"]), tier)
                 if vt is None:
@@ -1088,12 +1153,15 @@ def judge_member(mid, m, auth, plan, results):
         say("report", tier, "%s: ratio of measured to typical: %.4f" % (mid, line["measured"] / t))
         if r.get("specification") is not None:
             say("report", tier, "%s: typical over the specification's %s: %.4f" % (mid, fmt(r["specification"]), t / r["specification"]))
-    else:
+    elif line is None and "without_line" in e:
         for cname in e["corners"]:
             say("report", tier, "%s %s: %s MHz" % (mid, cname, fmt(out[cname] / 1e6)))
         say("report", tier, "%s: typical over the published %s MHz: %.4f" % (mid, fmt(r["ratio_to"]), out["typical"] / 1e6 / r["ratio_to"]))
         for b in e.get("beside", []):
             say("report", tier, "%s: beside it, the report's %s: typical over it %.4f" % (mid, b["words"], out["typical"] / 1e6 / val(b)))
+    else:
+        say("FAIL", tier, "%s: no line this gate judges (line %s), and authority.json does not name it as a member without "
+            "a line: its result is not reported as if it had none" % (mid, json.dumps(line.get("kind") if isinstance(line, dict) else line)))
     for i, sb in enumerate(r.get("second_bias", []) or []):
         for cname in e["corners"]:
             meas, err = results.get((mid, cname, "bias%d" % i), (None, "not run"))

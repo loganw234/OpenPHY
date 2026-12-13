@@ -370,5 +370,520 @@ class BreakTable(unittest.TestCase):
         self.assertEqual(sorted(p for p, _, _, _ in BREAKS), list(range(1, 13)))
 
 
+# ================================================================================================ second round (GR2)
+# Each scenario below returns the list of its cases the gate misjudged (empty: every case judged as it must), so that
+# a case fails by its own name. Each is run on the gate as it is (test_<name>: the list must be empty) and on the gate
+# with each break of BREAKS2 written into its text (test_break_<id>: the list must not be empty).
+
+import random   # noqa: E402  (the second round's scenarios only)
+import hashlib  # noqa: E402
+
+
+def member_of(ref, mid):
+    return [m for m in ref["members"] if m["id"] == mid][0]
+
+
+def said(mod, fn):
+    """The lines the gate says while fn() runs, as (verdict, part, text); its printing is caught."""
+    del mod.LINES[:]
+    out, old = io.StringIO(), sys.stdout
+    sys.stdout = out
+    try:
+        fn()
+    finally:
+        sys.stdout = old
+    lines = list(mod.LINES)
+    del mod.LINES[:]
+    return lines
+
+
+def judged(mod, mid, results_for, ref_member=None, auth_entry=None):
+    """What judge_member says of member mid, planned on the passing stub's netlists, with results_for(key) giving each
+    queued simulation's (measures, error)."""
+    req, out = stub_answer(mod)
+    del mod.KITS_MOD[:]
+    mod.KITS_MOD.append(FakeKits)
+    auth = AUTH if auth_entry is None else dict(AUTH, members=dict(AUTH["members"], **{mid: auth_entry}))
+    m = MEMBERS[mid] if ref_member is None else ref_member
+    jobs = []
+    plan = mod.plan_member(mid, m, auth, out, jobs)
+    results = dict((job[0], results_for(job[0])) for job in jobs)
+    return said(mod, lambda: mod.judge_member(mid, m, auth, plan, results))
+
+
+def pairs_said(mod, values_for):
+    """What judge_pairs says of gf-s-match, planned on the passing stub's netlists, with values_for(kind, which, n)
+    giving the n thresholds of each queued deck (which is 'seed1' ... 'seed4' or 'off')."""
+    req, out = stub_answer(mod)
+    del mod.KITS_MOD[:]
+    mod.KITS_MOD.append(FakeKits)
+    m = MEMBERS["gf-s-match"]
+    jobs = []
+    plan = mod.plan_member("gf-s-match", m, AUTH, out, jobs)
+    r = mod.resolve(AUTH["members"]["gf-s-match"])
+    results = {}
+    for key, _kit, _corner, _body, _seed, need in jobs:
+        kind, which = key[2].split("-")
+        results[key] = (dict(("gr_t%03d" % i, v) for i, v in enumerate(values_for(kind, which, len(need)))), None)
+    return said(mod, lambda: mod.judge_pairs("gf-s-match", m, r, plan, results, m["tier"], m["line"]))
+
+
+def varied_values(kind, which, n):
+    rng = random.Random("%s-%s" % (kind, which))
+    return [0.6 + 0.019 * rng.gauss(0.0, 1.0) for _ in range(n)]
+
+
+def line_with(lines, verdict, words):
+    return [t for v, _, t in lines if v == verdict and words in t]
+
+
+def fake_kits(extra):
+    """FakeKits whose model lines for (kit, section) also hold the lines of extra."""
+    class K(FakeKits):
+        @staticmethod
+        def model_lines(kit, section):
+            return FakeKits.model_lines(kit, section) + list(extra.get((kit, section), []))
+    return K
+
+
+def r2_c1_no_line(mod):
+    """C1: a member built by R whose line is null fails the file part by name unless authority.json names it as a
+    member without a line; a member so named that has a line fails too; only a member so named is reported."""
+    bad = []
+    if mod.file_faults(REF, AUTH)[0]:
+        bad.append("the tree's files: a fault")
+    r1 = copy.deepcopy(REF)
+    member_of(r1, "sky-k-idn")["line"] = None
+    f = mod.file_faults(r1, AUTH)[0]
+    if not (len(f) == 1 and "sky-k-idn" in f[0] and "null" in f[0]):
+        bad.append("sky-k-idn's line null, not named: %r" % f)
+    a2 = copy.deepcopy(AUTH)
+    del a2["members"]["sg-s-ring"]["without_line"]
+    f = mod.file_faults(REF, a2)[0]
+    if not (len(f) == 1 and "sg-s-ring" in f[0]):
+        bad.append("sg-s-ring's line null, its naming taken out: %r" % f)
+    a3 = copy.deepcopy(AUTH)
+    a3["members"]["sky-k-idn"]["without_line"] = {"words": "inside", "field": "line_words"}
+    f = mod.file_faults(REF, a3)[0]
+    if not (len(f) == 1 and "sky-k-idn" in f[0]):
+        bad.append("sky-k-idn named without a line, its line given: %r" % f)
+    m = copy.deepcopy(MEMBERS["sky-k-idn"])
+    m["line"] = None
+    lines = judged(mod, "sky-k-idn", lambda key: ({"gr_i": -3.67621e-3}, None), ref_member=m)
+    if not line_with(lines, "FAIL", "no line this gate judges") or [t for _, _, t in lines if "MHz" in t]:
+        bad.append("sky-k-idn judged with its line null: %r" % lines)
+    ring = judged(mod, "sg-s-ring", lambda key: ({"gr_ta": 1e-9, "gr_tb": 1e-9 + 10 / 298.054e6}, None))
+    if not [t for v, _, t in ring if v == "report" and "MHz" in t] or [v for v, _, _ in ring if v == "FAIL"]:
+        bad.append("sg-s-ring judged: %r" % ring)
+    return bad
+
+
+def r2_c2_whole_number(mod):
+    """C2: a value taken from words stands in them as a whole number (its magnitude, as itself or times 1e6)."""
+    cases = [  # (value, words, accepted, case)
+        (1.8, "gate and drain at 1.8 V", True, "the number whole"),
+        (8, "gate and drain at 1.8 V", False, "inside a longer number, after its point"),
+        (1, "gate and drain at 1.8 V", False, "inside a longer number, before its point"),
+        (1.8, "gate at 11.8 V", False, "a digit just before it"),
+        (1.8, "gate at 1.85 V", False, "a digit just after it"),
+        (1.8, "gate and drain at 1.8V", True, "beside a unit with no space"),
+        (1.8, "the drain at 1.8.", True, "a point that ends the sentence"),
+        (0.5, "0.50 V", True, "a trailing zero"),
+        (3.51, "either side of 3.512", False, "a trailing digit that is not a zero"),
+        (7, "W 7.0 um", True, "a point and a zero after a whole number"),
+        (1, "W 10 um", False, "a zero after a whole number with no point"),
+        (1e-4, "measured at 100 uA", True, "the second form, times 1e6"),
+        (1e-5, "measured at 100 uA", False, "the second form inside a longer number"),
+        (-1.8, "gate and drain at 1.8 V", True, "the sign turned: not held"),
+        (0, "body at the source", True, "0 as 'at the source'"),
+        (0, "body at 0 V", True, "0 whole"),
+        (0, "drain at 0.05 V", False, "0 inside a longer number"),
+    ]
+    bad = []
+    for v, words, ok, case in cases:
+        got = not mod.quote_faults("m", {"x": {"words": words, "field": "conditions_words", "value": v}},
+                                   {"m": {"conditions_words": words}})
+        if got != ok:
+            bad.append("%s: %r in %r judged %s" % (case, v, words, "written" if got else "not written"))
+    return bad
+
+
+def r2_c3_runner_overlap(mod):
+    """C3: a runner addition whose line sim/kits.py already gives (the same file and section whatever the spacing;
+    the same parameter whatever its value) fails the file part by name and is not added a second time; otherwise the
+    gate adds its lines."""
+    m = "/pdk/gf180mcuD/libs.tech/ngspice"
+    res_line, mm_line = ".lib %s/sm141064.ngspice res_typical" % m, ".param sw_stat_mismatch=1"
+    cases = [  # (case, extra lines, faults wanted as (section, addition), additions wanted at typical)
+        ("nothing given", {}, [], {"resistor": [res_line], "mismatch": [mm_line]}),
+        ("the resistor's line with two spaces", {("gf180mcuD", "typical"): [".lib  %s/sm141064.ngspice  res_typical" % m]},
+         [("typical", "resistor")], {"resistor": [], "mismatch": [mm_line]}),
+        ("the resistor's line quoted, its section in capitals", {("gf180mcuD", "typical"): [".lib '%s/sm141064.ngspice' RES_TYPICAL" % m]},
+         [("typical", "resistor")], {"resistor": [], "mismatch": [mm_line]}),
+        ("the parameter at another value, spaced", {("gf180mcuD", "typical"): [".param sw_stat_mismatch = 0"]},
+         [("typical", "mismatch")], {"resistor": [res_line], "mismatch": []}),
+        ("the parameter in section ss only", {("gf180mcuD", "ss"): [".param sw_stat_mismatch=1"]},
+         [("ss", "mismatch")], {"resistor": [res_line], "mismatch": [mm_line]}),
+        ("another section of the same file", {("gf180mcuD", "typical"): [".lib %s/sm141064.ngspice res_ss" % m]},
+         [], {"resistor": [res_line], "mismatch": [mm_line]}),
+        ("the same section of another file", {("gf180mcuD", "typical"): [".lib %s/other.ngspice res_typical" % m]},
+         [], {"resistor": [res_line], "mismatch": [mm_line]}),
+        ("another parameter", {("gf180mcuD", "typical"): [".param sw_stat_global=1"]},
+         [], {"resistor": [res_line], "mismatch": [mm_line]}),
+    ]
+    bad = []
+    for case, extra, want, adds in cases:
+        kits_mod = fake_kits(extra)
+        faults = mod.runner_overlap_faults(AUTH, kits_mod)
+        got = sorted((s, w) for s in ("ss", "typical", "ff") for w in ("resistor", "mismatch")
+                     for f in faults if ("section %s " % s) in f and ("'%s'" % w) in f)
+        if got != sorted(want) or len(faults) != len(want):
+            bad.append("%s: faults %r" % (case, faults))
+        for what, lines in sorted(adds.items()):
+            if mod.additions(AUTH, "gf180mcuD", what, "typical", kits_mod) != lines:
+                bad.append("%s: the gate's %s lines at typical are %r" % (case, what, mod.additions(AUTH, "gf180mcuD", what, "typical", kits_mod)))
+    return bad
+
+
+def r2_c4_divide_by_width(mod):
+    """C4: divide_by_width, when given, must be true (the file part refuses any other value by name), and the result
+    is divided by w_um exactly then."""
+    bad = []
+    for case, value, ok in (("true in its entry", {"value": True, "words": "for each micron of width", "field": "made"}, True),
+                            ("false in its entry", {"value": False, "words": "for each micron of width", "field": "made"}, False),
+                            ("null in its entry", {"value": None, "words": "for each micron of width", "field": "made"}, False),
+                            ("10 in its entry (the first round's)", {"value": 10, "words": "W 10 um", "field": "made"}, False),
+                            ("1 in its entry", {"value": 1, "words": "W 10 um", "field": "made"}, False),
+                            ("the word true", {"value": "true", "words": "for each micron of width", "field": "made"}, False),
+                            ("bare true", True, True), ("bare false", False, False), ("bare null", None, False)):
+        a = copy.deepcopy(AUTH)
+        a["members"]["gf-k-idn"]["divide_by_width"] = value
+        f = mod.file_faults(REF, a)[0]
+        if ok != (not f) or (f and not (len(f) == 1 and "gf-k-idn" in f[0] and "divide_by_width" in f[0])):
+            bad.append("%s: %r" % (case, f))
+    if "divide_by_width" in AUTH["members"]["sky-k-idn"] or mod.file_faults(REF, AUTH)[0]:
+        bad.append("a member not divided gives no divide_by_width, and the tree's files have no fault")
+    lines = judged(mod, "gf-k-idn", lambda key: ({"gr_i": -5.1e-3}, None))
+    if not line_with(lines, "PASS", "gf-k-idn: 510 uA/um at the typical corner"):
+        bad.append("gf-k-idn, divide_by_width true, 5.1 mA: %r" % lines)
+    e = copy.deepcopy(AUTH["members"]["gf-k-idn"])
+    del e["divide_by_width"]
+    lines = judged(mod, "gf-k-idn", lambda key: ({"gr_i": -5.1e-3}, None), auth_entry=e)
+    if not line_with(lines, "FAIL", "gf-k-idn: 5100 uA/um at the typical corner, OUTSIDE"):
+        bad.append("gf-k-idn, no divide_by_width, 5.1 mA: %r" % lines)
+    return bad
+
+
+def r2_w04_first_of_equal_slopes(mod):
+    """w04: of two greatest slopes equal in floating point the rule takes the first; a later one replaces it only when
+    strictly greater. On a grid of whole volts with currents in halves every slope is exact."""
+    vg = [float(k) for k in range(9)]
+    bad = []
+    for case, cur, want_k in (("two equal greatest slopes, at 2 and at 6", [0, 0, 1, 2, 2, 2, 3, 4, 4], 2),
+                              ("the later greater", [0, 0, 1, 2, 2, 2, 3, 4.5, 4.5], 6),
+                              ("the earlier greater", [0, 0, 1, 2.5, 2.5, 2.5, 3, 4, 4], 2)):
+        vt, k, slope = mod.threshold_max_slope(vg, [float(c) for c in cur], 0.5)
+        if k != want_k:
+            bad.append("%s: index %d, not %d" % (case, k, want_k))
+    vt, k, slope = mod.threshold_max_slope(vg, [0.0, 0.0, 1.0, 2.0, 2.0, 2.0, 3.0, 4.0, 4.0], 0.5)
+    if vt != 0.75 or slope != 1.0:
+        bad.append("the equal case's threshold %r and slope %r, not 0.75 and 1.0" % (vt, slope))
+    return bad
+
+
+def r2_w07_current_sign(mod):
+    """w07: an n device's current leaves its drain source's positive node (i < 0), a p device's enters it (i > 0);
+    0 is neither."""
+    bad = []
+    for i, kind, ok in ((-1e-3, "nmos", True), (-1e-15, "nmos", True), (0.0, "nmos", False), (1e-15, "nmos", False), (1e-3, "nmos", False),
+                        (1e-3, "pmos", True), (1e-15, "pmos", True), (0.0, "pmos", False), (-1e-15, "pmos", False), (-1e-3, "pmos", False)):
+        mag, fault = mod.current_of({"gr_i": i}, kind)
+        if (fault is None) != ok or mag != abs(i):
+            bad.append("i = %r for %s: magnitude %r, fault %r" % (i, kind, mag, fault))
+    return bad
+
+
+def r2_w08_per_micron_by_width(mod):
+    """w08: a per-micron member's current is divided by its drawn width W (10 um), not its length."""
+    bad = []
+    for mid, i, words in (("gf-k-idn", -5.1e-3, "gf-k-idn: 510 uA/um at the typical corner, inside"),
+                          ("sg-k-idn", -4.79153e-3, "sg-k-idn: 479.153 uA/um at the typical corner, inside")):
+        lines = judged(mod, mid, lambda key, i=i: ({"gr_i": i}, None))
+        if not line_with(lines, "PASS", words):
+            bad.append("%s with %r A: %r" % (mid, i, [t for v, _, t in lines if v != "report"]))
+    return bad
+
+
+def r2_w11_source_to_node0(mod):
+    """w11: each terminal's voltage source is written from its node to node 0; one written to another node is refused."""
+    k = AUTH["kits"]["sky130A"]
+    m = {"kind": "nmos", "w_um": 7, "l_um": 0.15, "vgs_v": 1.8, "vds_v": 1.8, "vbs_v": 0}
+    good = GEN.device("sky130A", "nmos", 7, 0.15, 1.8, 1.8)
+    bad = []
+    for case, net, ok in (("each source to node 0", good, True),
+                          ("the drain's source written to the source node", good.replace("Vd d 0 DC 1.8", "Vd d s DC 1.8"), False),
+                          ("the drain's source written to the body node", good.replace("Vd d 0 DC 1.8", "Vd d b DC 1.8"), False),
+                          ("the gate's source written to the drain node", good.replace("Vg g 0 DC 1.8", "Vg g d DC 0"), False)):
+        f = mod.hold_device(k["devices"], k["scale"], m, net)[0]
+        if (not f) != ok:
+            bad.append("%s: %r" % (case, f))
+    return bad
+
+
+def r2_w12_resistor_current_direction(mod):
+    """w12: the resistor's current source drives the row's current INTO its first terminal; the other way is refused."""
+    k = AUTH["kits"]["sky130A"]
+    r = mod.resolve(AUTH["members"]["sky-k-rpoly"])
+    good = GEN.resistor("sky130A", 10, 100, 100e-6)
+    bad = []
+    for case, net, ok in (("0.0001 A from node 0 into the terminal", good, True),
+                          ("0.0001 A out of the terminal", good.replace("I1 0 p DC 0.0001", "I1 p 0 DC 0.0001"), False),
+                          ("-0.0001 A written out of the terminal (into it)", good.replace("I1 0 p DC 0.0001", "I1 p 0 DC -0.0001"), True),
+                          ("-0.0001 A written into the terminal (out of it)", good.replace("I1 0 p DC 0.0001", "I1 0 p DC -0.0001"), False)):
+        f = mod.hold_resistor(k["resistor"], k["scale"], r, net)[0]
+        if (not f) != ok:
+            bad.append("%s: %r" % (case, f))
+    return bad
+
+
+def r2_w13_hash_compared(mod):
+    """w13: model_files_check compares each model file's hash with authority.json's and with the manifest's."""
+    top = tempfile.mkdtemp(prefix="gateR-test-")
+    saved = mod.manifest_of
+    try:
+        os.makedirs(os.path.join(top, "kitx"))
+        with io.open(os.path.join(top, "kitx", "models.lib"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(".lib tt\n* a model\n.endl tt\n")
+        with open(os.path.join(top, "kitx", "models.lib"), "rb") as f:
+            h = hashlib.sha256(f.read()).hexdigest()
+
+        class Kits(object):
+            @staticmethod
+            def model_lines(kit, section):
+                return [".lib %s/kitx/models.lib %s" % (top, section)]
+
+            @staticmethod
+            def pdk_root():
+                return top
+
+        def auth(files):
+            return {"kits": {"kitx": {"sections": {"typical": "tt"}, "model_files": files, "devices": {},
+                                      "resistor": {"kit_quote": {"file": "models.lib", "line": 1, "text": ".lib tt"}}}}}
+        bad = []
+        for case, files, man, verdict, words in (
+                ("the hashes agree", [{"path": "models.lib", "sha256": h}], h, "PASS", "kitx: 1 model files read, each with the hash authority.json holds"),
+                ("authority.json's hash differs", [{"path": "models.lib", "sha256": "0" * 64}], h, "FAIL", "models.lib's hash is not the one authority.json holds"),
+                ("the manifest's hash differs", [{"path": "models.lib", "sha256": h}], "1" * 64, "FAIL", "models.lib (manifest)'s hash"),
+                ("a file read and not listed", [], h, "FAIL", "models.lib is read by the decks and not in authority.json")):
+            mod.manifest_of = lambda kit, man=man: {"models.lib": man}
+            lines = said(mod, lambda: mod.model_files_check(auth(files), Kits))
+            fails = [t for v, _, t in lines if v == "FAIL"]
+            if not line_with(lines, verdict, words) or (verdict == "PASS" and fails):
+                bad.append("%s: %r" % (case, lines))
+        return bad
+    finally:
+        mod.manifest_of = saved
+        shutil.rmtree(top, ignore_errors=True)
+
+
+def r2_w15_threshold_sweep_end(mod):
+    """w15: the threshold's sweep runs one step past the last point read (ngspice can end short of its stop)."""
+    held = {"s": "s", "g": "g", "d": "d", "v": {"s": 0.0}, "src": {"g": "vg", "d": "vd"}}
+    bad = []
+    for case, vs, sweep, drain, want in (("n, 0 to 1.2 V", 0.0, (0.0, 1.2, 0.001), None, ".dc vg 0 1.201 0.001"),
+                                         ("p, 0 to -1.2 V", 0.0, (0.0, -1.2, -0.001), None, ".dc vg 0 -1.201 -0.001"),
+                                         ("with the drain held", 0.0, (0.0, 1.2, 0.001), 0.05, ".dc vg 0 1.201 0.001 vd 0.05 0.05 1"),
+                                         ("the source at 0.3 V", 0.3, (0.0, 1.2, 0.001), None, ".dc vg 0.3 1.501 0.001")):
+        h = dict(held, v={"s": vs})
+        deck, pts = mod.deck_threshold("X1 d g s b m", h, sweep, drain)
+        lines = deck.split("\n")
+        last = [x for x in lines if " gr_p1200 " in x]
+        if want not in lines or len(pts) != 1201 or abs(pts[-1] - (vs + sweep[1])) > 1e-12 \
+                or last != [".meas dc gr_p1200 find i(vd) at=%.6g" % (vs + sweep[1])]:
+            bad.append("%s: %r, %r (%d points)" % (case, [x for x in lines if x.startswith(".dc")], last, len(pts)))
+    return bad
+
+
+def r2_r1_threshold_failure(mod):
+    """Run1's fault: a failed threshold sweep gives no result; the drain current is never judged against the line."""
+    lines = judged(mod, "sg-k-vtn", lambda key: ({"gr_i": -1e-3}, None) if key[2] == "main" else (None, "no measurement named gr_p1200"))
+    bad = []
+    if not line_with(lines, "FAIL", "the threshold sweep failed"):
+        bad.append("no FAIL for the failed sweep: %r" % lines)
+    if [t for _, _, t in lines if "at the typical corner" in t]:
+        bad.append("a result judged against the line: %r" % lines)
+    return bad
+
+
+def r2_w16_flatness(mod):
+    """w16: without the gate's mismatch line every threshold must be the same: a range under 1e-9 V passes, one at
+    1e-9 V or above fails."""
+    bad = []
+    for case, top, verdict in (("range 0", 0.0, "PASS"), ("range 0.9e-9 V", 0.9e-9, "PASS"), ("range 1e-9 V, the bound", 1e-9, "FAIL"),
+                               ("range 1.1e-9 V", 1.1e-9, "FAIL"), ("range 0.109 V", 0.109, "FAIL")):
+        def values(kind, which, n, top=top):
+            return varied_values(kind, which, n) if which != "off" else [0.0] * (n - 1) + [top]
+        lines = pairs_said(mod, values)
+        if len([t for t in line_with(lines, verdict, "without the gate's mismatch line")]) != 2:
+            bad.append("%s: %r" % (case, [(v, t) for v, _, t in lines if "without" in t]))
+    return bad
+
+
+def r2_w20_pairs_vary(mod):
+    """w20: both devices of every pair vary and no pair's two thresholds are equal, or the member fails by name."""
+    bad = []
+
+    def same_pair(kind, which, n):
+        v = varied_values(kind, which, n)
+        if which == "seed1":
+            v[3] = v[2]
+        return v
+
+    def second_fixed(kind, which, n):
+        v = varied_values(kind, which, n)
+        return [x if i % 2 == 0 else 0.6 for i, x in enumerate(v)] if which != "off" else [0.6] * n
+
+    def first_fixed(kind, which, n):
+        v = varied_values(kind, which, n)
+        return [x if i % 2 == 1 else 0.6 for i, x in enumerate(v)] if which != "off" else [0.6] * n
+
+    def off_flat(fn):
+        return lambda kind, which, n: fn(kind, which, n) if which != "off" else [0.6] * n
+
+    for case, fn, verdict, words in (("every device varied", off_flat(varied_values), "PASS", "both devices of every pair vary"),
+                                     ("one pair's two thresholds equal", off_flat(same_pair), "FAIL", "did not vary"),
+                                     ("the second devices all one value", second_fixed, "FAIL", "did not vary"),
+                                     ("the first devices all one value", first_fixed, "FAIL", "did not vary")):
+        lines = pairs_said(mod, fn)
+        if len(line_with(lines, verdict, words)) != 2:
+            bad.append("%s: %r" % (case, [(v, t) for v, _, t in lines if "vary" in t]))
+    return bad
+
+
+def r2_w17_draw_varies(mod):
+    """w17: over many seeds the drawn W, L and kind each take more than one value for every kit, inside their ranges."""
+    bad = []
+    draws = [d for s in range(1, 41) for d in mod.draw_devices(s, AUTH)]
+    for kit in sorted(AUTH["kits"]):
+        mine = [d for d in draws if d["kit"] == kit]
+        least = AUTH["kits"][kit]["least_length_um"]
+        ws, ls, kinds = [d["w_um"] for d in mine], [d["l_um"] for d in mine], set(d["kind"] for d in mine)
+        for case, ok in (("W takes more than one value", len(set(ws)) > 1), ("L takes more than one value", len(set(ls)) > 1),
+                         ("both kinds drawn", kinds == {"nmos", "pmos"}), ("W from 1 to 10 um", 1.0 <= min(ws) and max(ws) <= 10.0),
+                         ("L from the least length to 1 um", least <= min(ls) and max(ls) <= 1.0)):
+            if not ok:
+                bad.append("%s: %s" % (kit, case))
+    return bad
+
+
+def r2_w21_corner_temperature(mod):
+    """w21: the corner's temperature is held to the member's, as its section and supply are."""
+    want = ("tt", 1.2, 27)
+    bad = []
+    for case, corner, ok in (("as asked", {"process_section": "tt", "supply_v": 1.2, "temperature_c": 27}, True),
+                             ("25 C where 27 C is asked", {"process_section": "tt", "supply_v": 1.2, "temperature_c": 25}, False),
+                             ("27 C within the relative tolerance", {"process_section": "tt", "supply_v": 1.2, "temperature_c": 27 * (1 + 5e-10)}, True),
+                             ("27.001 C", {"process_section": "tt", "supply_v": 1.2, "temperature_c": 27.001}, False),
+                             ("the temperature as true", {"process_section": "tt", "supply_v": 1.2, "temperature_c": True}, False),
+                             ("1.21 V", {"process_section": "tt", "supply_v": 1.21, "temperature_c": 27}, False),
+                             ("section ss", {"process_section": "ss", "supply_v": 1.2, "temperature_c": 27}, False)):
+        f = mod.corner_faults(corner, *want)
+        if (not f) != ok:
+            bad.append("%s: %r" % (case, f))
+    return bad
+
+
+def r2_file_min_max(mod):
+    """The file part: an inside line's min must be below its max; equal, or above, fails by name."""
+    bad = []
+    for case, lo, hi, ok in (("3.039 to 3.981, the file's", 3.039, 3.981, True), ("min equal to max", 3.981, 3.981, False),
+                             ("min 1e-9 below max", 3.981 - 1e-9, 3.981, True), ("min 1e-9 above max", 3.981 + 1e-9, 3.981, False),
+                             ("min above max", 3.981, 3.039, False)):
+        r = copy.deepcopy(REF)
+        member_of(r, "sky-k-idn")["line"].update({"min": lo, "max": hi})
+        f = mod.file_faults(r, AUTH)[0]
+        if ok != (not f) or (f and not any("sky-k-idn" in x and "min is not below its max" in x for x in f)):
+            bad.append("%s: %r" % (case, f))
+    return bad
+
+
+SCENARIOS2 = {
+    "r2_c1_no_line": r2_c1_no_line, "r2_c2_whole_number": r2_c2_whole_number, "r2_c3_runner_overlap": r2_c3_runner_overlap,
+    "r2_c4_divide_by_width": r2_c4_divide_by_width, "r2_w04_first_of_equal_slopes": r2_w04_first_of_equal_slopes,
+    "r2_w07_current_sign": r2_w07_current_sign, "r2_w08_per_micron_by_width": r2_w08_per_micron_by_width,
+    "r2_w11_source_to_node0": r2_w11_source_to_node0, "r2_w12_resistor_current_direction": r2_w12_resistor_current_direction,
+    "r2_w13_hash_compared": r2_w13_hash_compared, "r2_w15_threshold_sweep_end": r2_w15_threshold_sweep_end,
+    "r2_r1_threshold_failure": r2_r1_threshold_failure, "r2_w16_flatness": r2_w16_flatness, "r2_w20_pairs_vary": r2_w20_pairs_vary,
+    "r2_w17_draw_varies": r2_w17_draw_varies, "r2_w21_corner_temperature": r2_w21_corner_temperature,
+    "r2_file_min_max": r2_file_min_max,
+}
+
+# (id, scenario it must make wrong, anchor in check.py, the break). The w-breaks are the verifier WGR's, word for word
+# (its scratch b3.py); c1a to c4 take out the second round's changes; r1 puts back run1's fault; m1 is the planter's
+# weakness (an equal minimum and maximum accepted).
+BREAKS2 = [
+    ("c1a", "r2_c1_no_line", "            if not named_without:", "            if False:"),
+    ("c1b", "r2_c1_no_line", '    elif line is None and "without_line" in e:', "    elif line is None:"),
+    ("c2", "r2_c2_whole_number", '    return re.search(r"(?<![0-9.])%s%s(?![0-9]|\\.[0-9])" % (re.escape(form), zeros), words) is not None',
+     "    return form in words"),
+    ("c3", "r2_c3_runner_overlap", "    given = [ln for ln in lines if line_gives(ln) & have]", "    given = [ln for ln in lines if False]"),
+    ("c4", "r2_c4_divide_by_width", "            if dv is not True:", "            if False:"),
+    ("w04", "r2_w04_first_of_equal_slopes", "if best is None or slope > best[1]:", "if best is None or slope >= best[1]:"),
+    ("w07", "r2_w07_current_sign", 'ok = i < 0 if kind == "nmos" else i > 0', "ok = True"),
+    ("w08", "r2_w08_per_micron_by_width", 'si = per_micron(mag, r["w_um"])', 'si = per_micron(mag, r["l_um"])'),
+    ("w11", "r2_w11_source_to_node0", 'if len(vs) != 1 or vs[0].nodes[1] != "0":', "if len(vs) != 1:"),
+    ("w12", "r2_w12_resistor_current_direction", "into = isrc[0].value if isrc[0].nodes[1] == t1 else -isrc[0].value", "into = abs(isrc[0].value)"),
+    ("w13", "r2_w13_hash_compared", '            if h != held[p]["sha256"]:', "            if False:"),
+    ("w15", "r2_w15_threshold_sweep_end", '(held["src"][held["g"]], vs + start, vs + stop + step, step)', '(held["src"][held["g"]], vs + start, vs + stop, step)'),
+    ("r1", "r2_r1_threshold_failure", "                if vt is None:\n                    continue", "                if vt is None:\n                    vt = si"),
+    ("w16", "r2_w16_flatness", "flat < 1e-9 else", "flat < 1e9 else"),
+    ("w17", "r2_w17_draw_varies", "w = round(rng.uniform(1.0, 10.0), 2)", "w = round(rng.uniform(1.0, 10.0), 2) * 0 + 7.0"),
+    ("w20", "r2_w20_pairs_vary", "varied = spread(a_vals) > 0 and spread(b_vals) > 0 and equal == 0", "varied = spread(a_vals) > 0"),
+    ("w21", "r2_w21_corner_temperature", 'for key, want in (("supply_v", supply), ("temperature_c", temperature)):', 'for key, want in (("supply_v", supply),):'),
+    ("m1", "r2_file_min_max", 'not line["min"] < line["max"]:', 'line["min"] > line["max"]:'),
+]
+
+
+class Scenarios2(unittest.TestCase):
+    pass
+
+
+class Breaks2(unittest.TestCase):
+    pass
+
+
+def _make2(name, fn):
+    def test(self):
+        self.assertEqual(fn(MOD), [], "the gate as it is misjudged cases of %s" % name)
+    test.__doc__ = fn.__doc__
+    return test
+
+
+def _make_break2(bid, name, old, new):
+    def test(self):
+        broken = load_check((old, new))
+        try:
+            misjudged = SCENARIOS2[name](broken)
+        except Exception as exc:      # noqa: BLE001 - a broken gate that raises has misjudged
+            misjudged = ["raised %s: %s" % (type(exc).__name__, exc)]
+        self.assertNotEqual(misjudged, [], "break %s was not caught by %s" % (bid, name))
+    return test
+
+
+for _name, _fn in sorted(SCENARIOS2.items()):
+    setattr(Scenarios2, "test_" + _name, _make2(_name, _fn))
+for _bid, _name, _old, _new in BREAKS2:
+    setattr(Breaks2, "test_break_%s_%s" % (_bid, _name), _make_break2(_bid, _name, _old, _new))
+
+
+class BreakTable2(unittest.TestCase):
+    def test_every_second_round_scenario_has_a_break(self):
+        self.assertEqual(sorted(set(name for _, name, _, _ in BREAKS2)), sorted(SCENARIOS2))
+
+    def test_the_verifier_s_eleven_breaks_are_each_held(self):
+        self.assertEqual(sorted(b for b, _, _, _ in BREAKS2 if b.startswith("w")),
+                         ["w04", "w07", "w08", "w11", "w12", "w13", "w15", "w16", "w17", "w20", "w21"])
+
+
 if __name__ == "__main__":
     unittest.main()

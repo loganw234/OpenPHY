@@ -1,0 +1,78 @@
+# kept output of reference/gate/probes/breaks_harness.py, run on aibox through env/run, 2026-12-13 (container times in started.txt of the run: 12:04:09 to 12:12:52 CET); GR2
+baseline (the unbroken copy): exit 0, 69 tests ran, 69 parsed, 0 not ok
+BREAK c1a ('if not named_without:' -> 'if False:'): CAUGHT by test_break_c1a_r2_c1_no_line, test_r2_c1_no_line; 69 tests ran, exit 1
+    r2_c1_no_line misjudged: sky-k-idn's line null, not named: []
+    r2_c1_no_line misjudged: sg-s-ring's line null, its naming taken out: []
+BREAK c1b ('elif line is None and "without_line" in e:' -> 'elif line is None:'): CAUGHT by test_break_c1b_r2_c1_no_line, test_r2_c1_no_line; 69 tests ran, exit 1
+    r2_c1_no_line misjudged: sky-k-idn judged with its line null: [('PASS', 'kit', "sky-k-idn: netlist held at typical: the kit's sky130_fd_pr__nfet_01v8, the row's size and bias, nothing else"), ('report', 'kit', 'sky-k-idn typical: 3.67621e-09 MHz'), ('report', 'kit', 'sky-k-idn: typical over the published 3.512 MHz: 0.0000')
+BREAK c2 ('return re.search(r"(?<![0-9.])%s%s(?![0-9]|\\.[0-9])" % (re.escape(form' -> 'return form in words'): CAUGHT by test_break_c2_r2_c2_whole_number, test_r2_c2_whole_number; 69 tests ran, exit 1
+    r2_c2_whole_number misjudged: inside a longer number, after its point: 8 in 'gate and drain at 1.8 V' judged written
+    r2_c2_whole_number misjudged: inside a longer number, before its point: 1 in 'gate and drain at 1.8 V' judged written
+    r2_c2_whole_number misjudged: a digit just before it: 1.8 in 'gate at 11.8 V' judged written
+    r2_c2_whole_number misjudged: a digit just after it: 1.8 in 'gate at 1.85 V' judged written
+    r2_c2_whole_number misjudged: a trailing digit that is not a zero: 3.51 in 'either side of 3.512' judged written
+    r2_c2_whole_number misjudged: a zero after a whole number with no point: 1 in 'W 10 um' judged written
+    ... and 2 more cases
+BREAK c3 ('given = [ln for ln in lines if line_gives(ln) & have]' -> 'given = [ln for ln in lines if False]'): CAUGHT by test_break_c3_r2_c3_runner_overlap, test_r2_c3_runner_overlap; 69 tests ran, exit 1
+    r2_c3_runner_overlap misjudged: the resistor's line with two spaces: faults []
+    r2_c3_runner_overlap misjudged: the resistor's line with two spaces: the gate's resistor lines at typical are ['.lib /pdk/gf180mcuD/libs.tech/ngspice/sm141064.ngspice res_typical']
+    r2_c3_runner_overlap misjudged: the resistor's line quoted, its section in capitals: faults []
+    r2_c3_runner_overlap misjudged: the resistor's line quoted, its section in capitals: the gate's resistor lines at typical are ['.lib /pdk/gf180mcuD/libs.tech/ngspice/sm141064.ngspice res_typical']
+    r2_c3_runner_overlap misjudged: the parameter at another value, spaced: faults []
+    r2_c3_runner_overlap misjudged: the parameter at another value, spaced: the gate's mismatch lines at typical are ['.param sw_stat_mismatch=1']
+    ... and 1 more cases
+BREAK c4 ('if dv is not True:' -> 'if False:'): CAUGHT by test_break_c4_r2_c4_divide_by_width, test_r2_c4_divide_by_width; 69 tests ran, exit 1
+    r2_c4_divide_by_width misjudged: false in its entry: []
+    r2_c4_divide_by_width misjudged: null in its entry: []
+    r2_c4_divide_by_width misjudged: 10 in its entry (the first round's): []
+    r2_c4_divide_by_width misjudged: 1 in its entry: []
+    r2_c4_divide_by_width misjudged: the word true: []
+    r2_c4_divide_by_width misjudged: bare false: []
+    ... and 1 more cases
+BREAK w04 ('if best is None or slope > best[1]:' -> 'if best is None or slope >= best[1]:'): CAUGHT by test_break_w04_r2_w04_first_of_equal_slopes, test_r2_w04_first_of_equal_slopes; 69 tests ran, exit 1
+    r2_w04_first_of_equal_slopes misjudged: two equal greatest slopes, at 2 and at 6: index 6, not 2
+    r2_w04_first_of_equal_slopes misjudged: the equal case's threshold 2.75 and slope 1.0, not 0.75 and 1.0
+BREAK w07 ('ok = i < 0 if kind == "nmos" else i > 0' -> 'ok = True'): CAUGHT by test_break_w07_r2_w07_current_sign, test_r2_w07_current_sign; 69 tests ran, exit 1
+    r2_w07_current_sign misjudged: i = 0.0 for nmos: magnitude 0.0, fault None
+    r2_w07_current_sign misjudged: i = 1e-15 for nmos: magnitude 1e-15, fault None
+    r2_w07_current_sign misjudged: i = 0.001 for nmos: magnitude 0.001, fault None
+    r2_w07_current_sign misjudged: i = 0.0 for pmos: magnitude 0.0, fault None
+    r2_w07_current_sign misjudged: i = -1e-15 for pmos: magnitude 1e-15, fault None
+    r2_w07_current_sign misjudged: i = -0.001 for pmos: magnitude 0.001, fault None
+BREAK w08 ('si = per_micron(mag, r["w_um"])' -> 'si = per_micron(mag, r["l_um"])'): CAUGHT by test_break_w08_r2_w08_per_micron_by_width, test_r2_c4_divide_by_width, test_r2_w08_per_micron_by_width; 69 tests ran, exit 1
+    r2_w08_per_micron_by_width misjudged: gf-k-idn with -0.0051 A: ["gf-k-idn: netlist held at typical: the kit's nfet_03v3, the row's size and bias, nothing else", 'gf-k-idn: 18214.3 uA/um at the typical corner, OUTSIDE the line 430 to 590 uA/um']
+    r2_w08_per_micron_by_width misjudged: sg-k-idn with -0.00479153 A: ["sg-k-idn: netlist held at typical: the kit's sg13_lv_nmos, the row's size and bias, nothing else", 'sg-k-idn: 36857.9 uA/um at the typical corner, OUTSIDE the line 380 to 600 uA/um']
+BREAK w11 ('if len(vs) != 1 or vs[0].nodes[1] != "0":' -> 'if len(vs) != 1:'): CAUGHT by test_break_w11_r2_w11_source_to_node0, test_r2_w11_source_to_node0; 69 tests ran, exit 1
+    r2_w11_source_to_node0 misjudged: the drain's source written to the source node: []
+    r2_w11_source_to_node0 misjudged: the drain's source written to the body node: []
+BREAK w12 ('into = isrc[0].value if isrc[0].nodes[1] == t1 else -isrc[0].value' -> 'into = abs(isrc[0].value)'): CAUGHT by test_break_w12_r2_w12_resistor_current_direction, test_r2_w12_resistor_current_direction; 69 tests ran, exit 1
+    r2_w12_resistor_current_direction misjudged: 0.0001 A out of the terminal: []
+    r2_w12_resistor_current_direction misjudged: -0.0001 A written into the terminal (out of it): []
+BREAK w13 ('if h != held[p]["sha256"]:' -> 'if False:'): CAUGHT by test_break_w13_r2_w13_hash_compared, test_r2_w13_hash_compared; 69 tests ran, exit 1
+    r2_w13_hash_compared misjudged: authority.json's hash differs: [('PASS', 'file', 'kitx: 1 model files read, each with the hash authority.json holds'), ('report', 'file', 'kitx: of them 1 in env/manifests/kitx.txt with that hash, 0 in no manifest'), ('report', 'file', "kitx: 1 model lines authority.json quotes for its devices found
+BREAK w15 ('(held["src"][held["g"]], vs + start, vs + stop + step, step)' -> '(held["src"][held["g"]], vs + start, vs + stop, step)'): CAUGHT by test_break_w15_r2_w15_threshold_sweep_end, test_r2_w15_threshold_sweep_end; 69 tests ran, exit 1
+    r2_w15_threshold_sweep_end misjudged: n, 0 to 1.2 V: ['.dc vg 0 1.2 0.001'], ['.meas dc gr_p1200 find i(vd) at=1.2'] (1201 points)
+    r2_w15_threshold_sweep_end misjudged: p, 0 to -1.2 V: ['.dc vg 0 -1.2 -0.001'], ['.meas dc gr_p1200 find i(vd) at=-1.2'] (1201 points)
+    r2_w15_threshold_sweep_end misjudged: with the drain held: ['.dc vg 0 1.2 0.001 vd 0.05 0.05 1'], ['.meas dc gr_p1200 find i(vd) at=1.2'] (1201 points)
+    r2_w15_threshold_sweep_end misjudged: the source at 0.3 V: ['.dc vg 0.3 1.5 0.001'], ['.meas dc gr_p1200 find i(vd) at=1.5'] (1201 points)
+BREAK r1 ('if vt is None:\n                    continue' -> 'if vt is None:\n                    vt = si'): CAUGHT by test_break_r1_r2_r1_threshold_failure, test_r2_r1_threshold_failure; 69 tests ran, exit 1
+    r2_r1_threshold_failure misjudged: a result judged against the line: [('PASS', 'kit', "sg-k-vtn: netlist held at typical: the kit's sg13_lv_nmos, the row's size and bias, nothing else"), ('FAIL', 'kit', 'sg-k-vtn typical: the threshold sweep failed: no measurement named gr_p1200'), ('report', 'kit', "sg-k-vtn typical: drain current a
+BREAK w16 ('flat < 1e-9 else' -> 'flat < 1e9 else'): CAUGHT by test_break_w16_r2_w16_flatness, test_r2_w16_flatness; 69 tests ran, exit 1
+    r2_w16_flatness misjudged: range 1e-9 V, the bound: [('PASS', "gf-s-match nmos: without the gate's mismatch line every threshold is 0 (range 1e-09 V): the line is what varies them"), ('PASS', "gf-s-match pmos: without the gate's mismatch line every threshold is 0 (range 1e-09 V): the line is what varies them")]
+    r2_w16_flatness misjudged: range 1.1e-9 V: [('PASS', "gf-s-match nmos: without the gate's mismatch line every threshold is 0 (range 1.1e-09 V): the line is what varies them"), ('PASS', "gf-s-match pmos: without the gate's mismatch line every threshold is 0 (range 1.1e-09 V): the line is what varies them")]
+    r2_w16_flatness misjudged: range 0.109 V: [('PASS', "gf-s-match nmos: without the gate's mismatch line every threshold is 0 (range 0.109 V): the line is what varies them"), ('PASS', "gf-s-match pmos: without the gate's mismatch line every threshold is 0 (range 0.109 V): the line is what varies them")]
+BREAK w17 ('w = round(rng.uniform(1.0, 10.0), 2)' -> 'w = round(rng.uniform(1.0, 10.0), 2) * 0 + 7.0'): CAUGHT by test_r2_w17_draw_varies; 69 tests ran, exit 1
+    r2_w17_draw_varies misjudged: gf180mcuD: W takes more than one value
+    r2_w17_draw_varies misjudged: ihp-sg13g2: W takes more than one value
+    r2_w17_draw_varies misjudged: sky130A: W takes more than one value
+BREAK w20 ('varied = spread(a_vals) > 0 and spread(b_vals) > 0 and equal == 0' -> 'varied = spread(a_vals) > 0'): CAUGHT by test_break_w20_r2_w20_pairs_vary, test_r2_w20_pairs_vary; 69 tests ran, exit 1
+    r2_w20_pairs_vary misjudged: one pair's two thresholds equal: [('PASS', "gf-s-match nmos: both devices of every pair vary (first's spread 18.52 mV, second's 18.45 mV, no pair equal)"), ('PASS', "gf-s-match pmos: both devices of every pair vary (first's spread 19.24 mV, second's 19.20 mV, no pair equal)")]
+    r2_w20_pairs_vary misjudged: the second devices all one value: [('PASS', "gf-s-match nmos: both devices of every pair vary (first's spread 18.52 mV, second's 0.00 mV, no pair equal)"), ('PASS', "gf-s-match pmos: both devices of every pair vary (first's spread 19.24 mV, second's 0.00 mV, no pair equal)")]
+BREAK w21 ('for key, want in (("supply_v", supply), ("temperature_c", temperature)' -> 'for key, want in (("supply_v", supply),):'): CAUGHT by test_break_w21_r2_w21_corner_temperature, test_r2_w21_corner_temperature; 69 tests ran, exit 1
+    r2_w21_corner_temperature misjudged: 25 C where 27 C is asked: []
+    r2_w21_corner_temperature misjudged: 27.001 C: []
+    r2_w21_corner_temperature misjudged: the temperature as true: []
+BREAK m1 ('not line["min"] < line["max"]:' -> 'line["min"] > line["max"]:'): CAUGHT by test_break_m1_r2_file_min_max, test_r2_file_min_max; 69 tests ran, exit 1
+    r2_file_min_max misjudged: min equal to max: []
+18 of 18 breaks caught, against a baseline of 69 tests all ok
+exit 0
