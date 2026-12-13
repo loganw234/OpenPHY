@@ -367,8 +367,11 @@ ae11624 (2026-12-10), during its controls: gate M writes nothing in the tree (it
 `build/sim/gateA_*` in its check 6, which the controls leave out) and no compiled file: it runs `toolworker.py`
 with `-I -B`, which runs a stub's `write_profile.py` by `runpy` in its own process; gate X writes under
 `build/gateX/` only (its child processes run with `-B`); gate D writes nothing in the tree (its scratch is a
-temporary directory outside it). No two write the same file. A gate registered later is to be read for the same
-before it is run with others.
+temporary directory outside it). Gate R, registered on 2026-12-13 and read by the lead from its code on its seam,
+writes under `build/reference-gate/` (a directory for each run, named by the seed and the process, for the request
+and the work's answer) and, through `sim/spice.py`, under `build/sim/gateR-*`, and no compiled file (the work runs
+with `-I -B`). No two write the same file. A gate registered later is to be read for the same before it is run with
+others.
 
 What it cannot show. A pass shows what the command saw at its looks, and no more: a process a gate's or a
 control's child starts that leaves its process group stays alive into the next steps, and between two looks of
@@ -612,6 +615,9 @@ every other part but gate A's own tests (7,873 s that part's whole run), which b
 measured run: the four parts have not been run together. `tests/test_parts.py`, in the last part, grew in OC10's
 round from 54 tests to 77; its 77 took from 143 s to 150 s in four runs of the harness on the unbroken tree in the
 image on 2026-12-13 (how loaded the machine was then is not known), where the last part of 2026-12-12 gave its 54 167 s.
+Since gate R was registered (2026-12-13) the last part also holds that gate's three units, which have not been measured
+in a part run: by the figures of that gate's README they add some 630 s, which makes that part about 4,900 s, over the
+4,500 s and under gate A's own tests.
 
 What a joined pass rests on that a serial pass does not, and what it does not show:
 

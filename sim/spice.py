@@ -312,7 +312,10 @@ def kept_in(keep):
     build/sim/, is removed, never followed; a directory at keep is removed with what it holds. Several runs of
     one process may be at this at once (a gate that starts its simulations side by side): build/ or build/sim/
     that another of them made between this call's look and its own making is taken if it is a real directory,
-    and anything else found there then is not taken (the making's own error is raised)."""
+    and anything else found there then is not taken (the making's own error is raised). No test holds: two runs
+    that both find a link or a file at build/ and both remove it (the second removal raises); two runs with the
+    same deck and the same name at once, which share one directory under build/sim/; the first lines here, which
+    make the tree's root when it is missing."""
     if not os.path.isdir(ROOT):
         os.makedirs(ROOT)
     for d in (os.path.join(ROOT, "build"), os.path.join(ROOT, "build", "sim")):

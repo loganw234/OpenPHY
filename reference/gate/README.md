@@ -192,8 +192,10 @@ Each check of the file, and what it fails:
   one field. And because the magnitude is also sought times 1e6, a value a million times too small is found too
   (1.8e-06 in "1.8 V"). Where a field is used only by the report lines (`ratio_to`, `band_reference`), nothing
   else holds its value. On this tree the check finds no fault in sky-k-idn's `band_reference` set to 13 (its words
-  give 13 and 3.510), nor in its `ratio_to` set to 3.512e-06; the second verifier (WGR2) ran the gate with each on
-  its copy of the tree, and both runs passed with only report lines changed.
+  give 13 and 3.510), nor in its `ratio_to` set to 3.512e-06. The second verifier (WGR2) ran the gate on that member
+  alone with each on its copy of the tree: two part runs with no FAIL line, which give no verdict. The seam's
+  verifier (WSR) ran the whole gate with each on its copy, on the passing stub: both runs passed, and each differed
+  from its unchanged run in one report line.
 - **The sign is not held by the words.** A row's words give magnitudes and say "with the signs turned", so a value
   of -1.8 is found in "1.8 V". The sign of a bias is held where the netlist is held: its bias against the
   authority's signed value (`hold_device`).
@@ -805,15 +807,19 @@ them.
 
 ## Who has read this gate
 
-Two verifiers told to refute have read it, each on a copy with five planted errors. Their reports are in the lead's
-working ledger, which is not in this tree (the copy under `ledger/` ends on 2026-12-11).
+Two verifiers told to refute have read it, and a third its seam, each on a copy with five planted errors. Their
+reports are in the lead's working ledger, which is not in this tree (the copy under `ledger/` ends on 2026-12-11).
 
 - **WGR** read the first round (commit c23761f) on 2026-12-13 and found two of the five planted errors. What it
   found of the gate itself is the second round's work: C1 to C4, the tests owed and the sentences S1 to S8.
 - **WGR2** read the second round (e531959) the same day and found all five. It found no wrong verdict, crash or
   hang on what an honest work and an unchanged `authority.json` give. Six places of this file that it found untrue
   or short were mended by the lead at the gate's seam; no verifier had read those mends when they were made. The
-  cases it found that no test holds are not mended: they are named under "Some functions are held by no test at
-  a known input" and are owed to a later round.
+  cases it found that no test holds are not mended and are owed to a later round: eleven breaks of its making are
+  named under "Some functions are held by no test at a known input", and the other cases stand only in its report.
+- **WSR** read the seam the same day (the gate's registration and the lead's mends, up to commit 6f6f0d5) and found
+  all five. Six places that it found untrue or short, three of them in this file, were mended by the lead; no
+  verifier has read those mends.
 
-Neither verifier read the work, which does not exist yet, and the gate has been run on its stubs only.
+No verifier read the work, which does not exist yet. The gate has been run on its stubs, and by the verifiers on
+stubs and files of their copies that they changed; it has not been run on a work of the parcel.
