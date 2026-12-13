@@ -773,4 +773,5 @@ The second round, measured on aibox on 2026-12-13 by `date +%s` inside the conta
 
 With `--jobs 1` the passing run took 370 s against 120 s with four at once, about three times as long. Its printed
 lines were the same as the four-at-once run's and the kept control's, but for the line that says how many
-simulations ran at once (masked as `gates/run`'s steady comparison masks them).
+simulations ran at once ("1 at once" for "4 at once"), the seconds masked as `gates/run`'s steady comparison masks
+them.
