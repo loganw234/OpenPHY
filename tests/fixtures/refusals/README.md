@@ -193,3 +193,16 @@ removal-run-sb-pad.txt, removal-run-sb2-budget.txt, removal-run-sb2-pad.txt, the
 40. A run of `breaks.py` leaves a directory `openphy-mut-*` in the temporary directory for each break under which a
     harness test stops before its own cleanup (TR9 run G2: 22 entries left, 1 before and 23 after); the unbroken
     runs leave none. Which breaks leave one was not looked at.
+41. A removal's id is made by `all_mutants` from where the removal stands, not from what it removes: an automatic
+    removal's is `A`, its file's letter (PREFIX) and the line it starts on (`AR1128`), and a by-hand removal's is `H`
+    and its place in MANUAL, counted from 0 (`H492`). So an id moves whenever a line is put above the removal in its
+    file, or an entry is put before it in MANUAL, and the same id can name another removal in another commit: OC10
+    put its three by-hand entries for `gates/parts` (H492 to H494) in the middle of MANUAL, so each of the 74
+    by-hand removals after them has an id three higher than in a record made before OC10; and OC11 put twelve lines
+    more into `gates/run` from its line 2363 on (a new function, and more lines in `passes_as`), so the 18 automatic
+    removals below them (the last 18 of its 158, AR2547 to AR2673 before) each have an id twelve higher (AR2559 to
+    AR2685), and three of the new ids (AR2559, AR2617, AR2626) are ids that named other removals before (counted by
+    OC11's script over the two lists). A record's ids are those of the tree it was made on (its tree line gives the
+    harness's hash of that tree's files, not a commit), and are read only against the list of that tree. A by-hand
+    removal is found again in another tree by its name; an automatic one by its file, its kind and the text it takes
+    out, since its name holds its line as its id does (item 22).

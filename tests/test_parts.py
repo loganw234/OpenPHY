@@ -133,6 +133,22 @@ def keep(d, out, code):
 # OC10, T6: three empty files of the made tree, two of them in gates' directories, made one file by hard links
 THREE = ("calib/gate/tests/__init__.py", "rtl/gate/tests/__init__.py", "tests/__init__.py")
 
+# OC11, T4: four names of one new file that differ only in case, in the order sent_files lists them (sorted)
+FOUR = ("docs/ZZ_CASE.txt", "docs/Zz_case.txt", "docs/zZ_case.txt", "docs/zz_case.txt")
+
+
+def make_four_names(test, c):
+    """FOUR made one file in copy c (the first written, the other three hard links to it); test skipped where the file
+    system folds case (the second name is then the first). Returns the four names."""
+    c.write(FOUR[0], "x\n")
+    if os.path.lexists(c.path(FOUR[1])):
+        os.remove(c.path(FOUR[0]))
+        test.skipTest("the file system folds case")
+    for name in FOUR[1:]:
+        os.link(c.path(FOUR[0]), c.path(name))
+    test.assertEqual(sorted(FOUR), list(FOUR))
+    return list(FOUR)
+
 
 def load(path, name):
     """A program of the copy (gates/run, gates/parts, env/run) loaded as a module, with no compiled file written; it
@@ -657,6 +673,60 @@ class PartsAndTheirJoin(unittest.TestCase):
                 self.fails([self.good[0], self.variant(2, swap), self.good[2]],
                            "ran own-tests:X, and its lines are not those a whole run prints for it when it passes")
 
+    # --- OC11, T1 and C1: a gate's own tests' line, case by case (WOC10's finding 6 and its probe P9). In the made tree
+    # gates X (calib/gate/tests, in part 2) and D (rtl/gate/tests, in part 1) have a directory of tests and gates M
+    # (model/gate/tests, in part 3) and A do not.
+
+    def own_tests_swapped(self, k, unit, lines_in_place):
+        """Part k's one line of unit (a gate's own tests) put in place of lines_in_place, its count of lines made to
+        agree; the join of it with the other two good parts."""
+        def swap(lines):
+            said, _ = said_of(lines)
+            at, n = block_at(said, unit)
+            i = [j for j in range(at, at + n) if lines[j].startswith("ok    ")
+                 and ("own tests (" in lines[j] or "no tests of gate" in lines[j])][0]
+            for r in said["ran"]:
+                if r[0] == unit:
+                    r[1] += len(lines_in_place) - 1
+            return put_said(lines[:i] + lines_in_place + lines[i + 1:], said)
+        return [self.variant(k, swap) if j == k else d for j, d in enumerate(self.good, 1)]
+
+    def test_a_gate_s_own_tests_pass_line_with_another_gate_s_directory_is_not_its_pass_lines(self):
+        """OC11, T1 (WOC10's break M07): gate X's pass line, of the right form and with X's own id, but with gate D's
+        directory of tests (rtl/gate/tests) in place of X's own (calib/gate/tests)."""
+        self.fails(self.own_tests_swapped(2, "own-tests:X", ["ok    gate X's own tests (rtl/gate/tests) pass: 1 tests (0 skipped)"]),
+                   "ran own-tests:X, and its lines are not those a whole run prints for it when it passes")
+
+    def test_a_gate_s_own_tests_pass_line_with_another_gate_s_id_is_not_its_pass_lines(self):
+        """OC11, T1: in gate X's place, a pass line of the right form with X's own directory (calib/gate/tests) and gate
+        D's id."""
+        self.fails(self.own_tests_swapped(2, "own-tests:X", ["ok    gate D's own tests (calib/gate/tests) pass: 1 tests (0 skipped)"]),
+                   "ran own-tests:X, and its lines are not those a whole run prints for it when it passes")
+
+    def test_a_gate_s_own_tests_block_of_two_right_lines_is_not_its_pass_lines(self):
+        """OC11, T1 (WOC10's break M08): a block of two lines, each a right line for the gate, in two cases: gate X's
+        pass line twice (part 2), and gate M's line that it has no tests twice (part 3)."""
+        x = "ok    gate X's own tests (calib/gate/tests) pass: 1 tests (0 skipped)"
+        m = "ok    no tests of gate M's own to run (model/gate/tests is not there, and the gate's hash is the registered one)"
+        for k, unit, line in ((2, "own-tests:X", x), (3, "own-tests:M", m)):
+            with self.subTest(unit=unit):
+                self.fails(self.own_tests_swapped(k, unit, [line, line]),
+                           "ran %s, and its lines are not those a whole run prints for it when it passes" % unit)
+
+    def test_the_no_tests_line_of_a_gate_whose_directory_of_tests_is_there_is_not_its_pass_lines(self):
+        """OC11, C1 (WOC10's probe P9): in gate X's place, the line that X has no tests of its own to run, word for word
+        as a serial run prints it where calib/gate/tests is not there; it is there in the tree the join stands in, where
+        a serial run prints X's pass line, so the join fails by name."""
+        self.fails(self.own_tests_swapped(2, "own-tests:X", ["ok    no tests of gate X's own to run (calib/gate/tests is not "
+                                                             "there, and the gate's hash is the registered one)"]),
+                   "ran own-tests:X, and its lines are not those a whole run prints for it when it passes")
+
+    def test_the_pass_line_of_a_gate_whose_directory_of_tests_is_not_there_is_not_its_pass_lines(self):
+        """OC11, C1, the other way round: in gate M's place (model/gate/tests is not there in the tree the join stands in,
+        where a serial run prints that M has no tests), M's pass line of the right form, with its own id and directory."""
+        self.fails(self.own_tests_swapped(3, "own-tests:M", ["ok    gate M's own tests (model/gate/tests) pass: 1 tests (0 skipped)"]),
+                   "ran own-tests:M, and its lines are not those a whole run prints for it when it passes")
+
     def test_a_last_line_whose_count_of_units_is_not_the_units_told_is_a_failure_by_name(self):
         """OC10, T2 (WOC9's break O6) and T3 (the first planter's 'the count of units in a part's last line'): part 2
         was told five units; its last line made to say six, and four, nothing else changed."""
@@ -697,6 +767,159 @@ class PartsAndTheirJoin(unittest.TestCase):
             with self.subTest(name=name):
                 self.fails([self.variant(1, edit)] + self.others(1),
                            "is not a whole part's output: ran is not a list of [unit, lines, notes, failures]")
+
+    def test_a_part_none_of_whose_units_needs_the_image_says_no_environment_and_joins(self):
+        """OC11, T3 (the script's row 20, 'env is not None', held by no test: every part of GIVEN asks the environment
+        check): the made tree in two parts, the first the two modules of the lead's tests, none of which needs the
+        image, so that it asks no environment check and says its environment is null; the second the rest. The join
+        passes and prints the serial run byte for byte."""
+        first = ["tests/test_one.py", "tests/test_two.py"]
+        dirs = []
+        for k, units in enumerate((first, [u for u in UNITS if u not in first]), 1):
+            code, out = self.c.run("--part=" + ",".join(units), with_tests=True)
+            dirs.append(keep(os.path.join(self.tmp, "env-%d" % k), out, code))
+        self.assertIsNone(said_of(output_of(dirs[0]).split("\n")[:-1])[0]["environment"])
+        self.assertIsNotNone(said_of(output_of(dirs[1]).split("\n")[:-1])[0]["environment"])
+        self.assertEqual(self.join(*dirs), (0, self.serial))
+
+    def test_a_negative_count_of_lines_is_not_a_part_s_counts(self):
+        """OC11, T3 (WOC10's finding 8 and its break M11): the column of lines. In part 1, gate A's run (one line) made
+        -1 and gate M's controls two more, so that the part's lines still add up to its counts: the part is not whole,
+        by name."""
+        def lines_moved(lines):
+            said, _ = said_of(lines)
+            for r in said["ran"]:
+                if r[0] == "gate:A":
+                    self.assertEqual(r[1], 1, said)
+                    r[1] = -1
+                if r[0] == "controls:M":
+                    r[1] += 2
+            return put_said(lines, said)
+        self.fails([self.variant(1, lines_moved)] + self.others(1),
+                   "is not a whole part's output: ran is not a list of [unit, lines, notes, failures]")
+
+    def test_a_negative_count_of_the_start_s_or_the_end_s_notes_in_every_part_is_not_a_part_s_counts(self):
+        """OC11, T3 (the script's rows for start and end): the start's count of notes made -1 in all three parts, and
+        each part's last line made to agree, so that the start's comparison among the parts sees no difference and the
+        join would count fewer notes than the parts printed; the same for the end. Each part is not whole, by name."""
+        for where in ("start", "end"):
+            def less(lines):
+                said, _ = said_of(lines)
+                was, said[where][1] = said[where][1], -1
+                return put_said(with_notes(lines, -1 - was), said)
+            with self.subTest(where=where):
+                self.fails([self.variant(k, less) for k in (1, 2, 3)],
+                           "is not a whole part's output: start or end is not [lines, notes, failures]")
+
+    def test_each_field_of_what_a_part_said_out_of_its_shape_is_a_failure_by_name(self):
+        """OC11, T3: one case for each field of PART UNITS, PART TREE and a part's last lines that the script's table
+        gave as held by no test, each in part 1 alone (the others good), each a failure by name; the last, which of two
+        such failures is named. The cases, counted: 28."""
+        def said_edit(fn):
+            def edit(lines):
+                said, tree = said_of(lines)
+                fn(said)
+                return put_said(lines, said)
+            return edit
+
+        def tree_edit(fn):
+            def edit(lines):
+                said, tree = said_of(lines)
+                return put_said(lines, tree=fn(tree))
+            return edit
+
+        def raw(fn):
+            return fn
+
+        def only_unit_line(said):           # the index in "ran" of a unit that printed one line (tests/test_two.py)
+            return [k for k, r in enumerate(said["ran"]) if r[1] == 1][0]
+
+        def put(key, value):
+            def fn(said):
+                said[key] = value
+            return fn
+
+        def ran_entry(fn):
+            def edit(said):
+                fn(said["ran"], only_unit_line(said))
+            return edit
+
+        def env_at(index, value):
+            def fn(said):
+                said["environment"][index] = value
+            return fn
+
+        def keyed(tree, key, value):
+            tree[key] = value
+            return tree
+
+        def one_more_failure(said):
+            said["ran"][only_unit_line(said)][3] = 1
+
+        def both_out(lines):
+            said, tree = said_of(lines)
+            said["told"] = "gate:A"
+            return put_said(lines, said, tree=[tree])
+
+        shape = "is not a whole part's output: "
+        cases = [
+            ("1 a count that is a string", said_edit(ran_entry(lambda ran, k: ran[k].__setitem__(2, "0"))),
+             shape + "ran is not a list of [unit, lines, notes, failures]"),
+            ("2 a count that is true", said_edit(ran_entry(lambda ran, k: ran[k].__setitem__(1, True))),
+             shape + "ran is not a list of [unit, lines, notes, failures]"),
+            ("3 an entry of ran with three members", said_edit(ran_entry(lambda ran, k: ran[k].pop())),
+             shape + "ran is not a list of [unit, lines, notes, failures]"),
+            ("4 an entry of ran that is no list", said_edit(ran_entry(lambda ran, k: ran.__setitem__(k, "x"))),
+             shape + "ran is not a list of [unit, lines, notes, failures]"),
+            ("5 an entry of ran whose unit is no name", said_edit(ran_entry(lambda ran, k: ran[k].__setitem__(0, 7))),
+             shape + "ran is not a list of [unit, lines, notes, failures]"),
+            ("6 ran that is no list", said_edit(put("ran", {})), shape + "ran is not a list of [unit, lines, notes, failures]"),
+            ("7 the start that is no list", said_edit(put("start", "x")), shape + "start or end is not [lines, notes, failures]"),
+            ("8 the start with two counts", said_edit(lambda said: said["start"].pop()),
+             shape + "start or end is not [lines, notes, failures]"),
+            ("9 the end with four counts", said_edit(lambda said: said["end"].append(0)),
+             shape + "start or end is not [lines, notes, failures]"),
+            ("10 PART UNITS's object that is no object", raw(lambda lines: lines[:-4] + ["PART UNITS: []"] + lines[-3:]),
+             shape + "its keys are not told, ran, start, end and environment"),
+            ("11 a key more", said_edit(put("more", 1)), shape + "its keys are not told, ran, start, end and environment"),
+            ("12 a key less", said_edit(lambda said: said.pop("environment")),
+             shape + "its keys are not told, ran, start, end and environment"),
+            ("13 told that is no list", said_edit(put("told", "gate:A")), shape + "told is not a list of units"),
+            ("14 a unit in told that is no name", said_edit(lambda said: said["told"].__setitem__(0, 7)),
+             shape + "told is not a list of units"),
+            ("15 the environment that is no list", said_edit(put("environment", "x")),
+             shape + "environment is not null or [unit, first line, lines]"),
+            ("16 the environment with two members", said_edit(lambda said: said["environment"].pop()),
+             shape + "environment is not null or [unit, first line, lines]"),
+            ("17 the environment's unit that is no name", said_edit(env_at(0, 7)),
+             shape + "environment is not null or [unit, first line, lines]"),
+            ("18 the environment's first line negative", said_edit(env_at(1, -1)),
+             shape + "environment is not null or [unit, first line, lines]"),
+            ("19 the environment's count of lines negative", said_edit(env_at(2, -1)),
+             shape + "environment is not null or [unit, first line, lines]"),
+            ("20 the blank line before the last line taken out", raw(lambda lines: lines[:-2] + lines[-1:]),
+             shape + "it has no part's last lines"),
+            ("21 PART TREE's word changed", raw(lambda lines: lines[:-3] + ["PART TREES: " + lines[-3][len("PART TREE: "):]]
+                                                 + lines[-2:]), shape + "it has no part's last lines"),
+            ("22 PART UNITS's word changed", raw(lambda lines: lines[:-4] + ["PART UNIT: " + lines[-4][len("PART UNITS: "):]]
+                                                  + lines[-3:]), shape + "it has no part's last lines"),
+            ("23 no first line 'python <version>'", raw(lambda lines: ["python"] + lines[1:]),
+             shape + "it has no first line 'python <version>'"),
+            ("24 PART TREE's object that is no object", tree_edit(lambda tree: [tree]),
+             shape + "PART TREE's object is not {tree, gates}"),
+            ("25 PART TREE with a key more", tree_edit(lambda tree: keyed(tree, "more", 1)),
+             shape + "PART TREE's object is not {tree, gates}"),
+            ("26 PART TREE's gates that is no object", tree_edit(lambda tree: keyed(tree, "gates", [])),
+             shape + "PART TREE's object is not {tree, gates}"),
+            ("27 a failure counted under a part's own last line", said_edit(one_more_failure),
+             shape + "its last line (part run ("),
+            ("28 PART UNITS and PART TREE both out of shape: PART UNITS's is the one named", raw(both_out),
+             shape + "told is not a list of units"),
+        ]
+        self.assertEqual(len(cases), 28)
+        for name, edit, words in cases:
+            with self.subTest(name=name):
+                self.fails([self.variant(1, edit)] + self.others(1), words)
 
     def test_a_unit_named_twice_in_what_a_part_ran_is_a_failure_by_name(self):
         """OC10, T3 (the first planter's 'no test makes a unit twice in ran'; its input word for word): in part 1, a FAIL
@@ -758,6 +981,25 @@ class PartsAndTheirJoin(unittest.TestCase):
             for x in (b, c):
                 os.remove(self.c.path(x))
                 self.c.write(x, "")
+        self.assertEqual(self.join(*self.good)[0], 0)
+
+    @unittest.skipUnless(hasattr(os, "link"), "no hard links on this system")
+    def test_a_file_under_four_names_that_differ_only_in_case_fails_the_join_and_each_name_is_said(self):
+        """OC11, T4 (WOC10's finding 9, its break M18): after the parts ran, one new file under FOUR names that differ
+        only in case (hard links). The join names all four, in the order it lists them; the line that says them is
+        looked at whole and for each name, so a name left out fails this test."""
+        names = make_four_names(self, self.c)
+        try:
+            out = self.fails(self.good, "the join: its own tree could not be read: one file under two names or more (a hard "
+                                        "link)", "(R1): %s" % " and ".join(names))
+            said = [l for l in out.split("\n") if "(a hard link)" in l]
+            self.assertEqual(len(said), 1, out)
+            for name in names:
+                self.assertIn(name, said[0])
+        finally:
+            for name in names:
+                if os.path.lexists(self.c.path(name)):
+                    os.remove(self.c.path(name))
         self.assertEqual(self.join(*self.good)[0], 0)
 
 
@@ -982,41 +1224,139 @@ class TheTimes(unittest.TestCase):
                     os.chmod(c.path("build"), 0o755)
                 self.assertEqual(got, (code, out))
                 self.assertFalse(os.path.isfile(c.path("build/gates-run-times.txt")), make)
+                if make == "the file a directory":       # OC11: the written .new is left beside it (README)
+                    self.assertTrue(os.path.isfile(c.path("build/gates-run-times.txt.new")), make)
 
     @unittest.skipUnless(hasattr(os, "symlink") and getattr(os, "O_NOFOLLOW", 0) and os.name == "posix",
                          "symbolic links and O_NOFOLLOW as on Linux")
-    def test_a_link_at_the_times_file_s_two_names_is_never_followed(self):
-        """OC10, T3 (the first planter's 'none puts a link at the times file's places'): a symbolic link at each of the
-        two names the times file is written through, build/gates-run-times.txt.new and build/gates-run-times.txt,
-        each to a file outside the tree. The run refuses the link at its first walk (R1) and writes the times all the
-        same; the file outside is not written. What this does not hold: a link at build/ itself, the third place. On
-        the image's Python (3.12) os.replace is not among os.supports_dir_fd, so write_times never opens build/ as a
-        directory and follows such a link: the times file is written outside the tree (OC10's finding; the test of it
-        stays out of the tree, as a failing test would fail every whole run)."""
+    def test_a_link_at_the_times_file_s_places_is_never_followed(self):
+        """OC10, T3 (the first planter's 'none puts a link at the times file's places'), the test of three places that
+        OC10 kept out of the tree, put in by OC11 (C2) in place of its test of two: a symbolic link at each of the three
+        places the times file is written through, each to a place outside the tree: build/ (to an empty directory),
+        build/gates-run-times.txt.new and build/gates-run-times.txt (each to a file). The run refuses the link at its
+        first walk (R1); nothing outside the tree is written. Where os.rename is in os.supports_dir_fd (Linux) the run
+        opens build/ without following a link, so with a link there it writes no times file; a link at .new is not
+        opened, so no times file is written either; a link at the final name is replaced by the times file itself."""
         c = Copy()
         self.addCleanup(c.close)
         away = os.path.join(c.base, "away")
-        for place in ("build/gates-run-times.txt.new", "build/gates-run-times.txt"):
+        names = ("build/gates-run-times.txt.new", "build/gates-run-times.txt")
+        for place in ("build", "build/gates-run-times.txt.new", "build/gates-run-times.txt"):
             with self.subTest(place=place):
                 shutil.rmtree(c.path("build"), ignore_errors=True)
+                if os.path.lexists(c.path("build")):
+                    os.remove(c.path("build"))
                 shutil.rmtree(away, ignore_errors=True)
                 os.makedirs(away)
-                os.makedirs(c.path("build"))
-                target = os.path.join(away, "victim.txt")
-                with open(target, "w") as f:
-                    f.write("precious\n")
+                if place == "build":
+                    target = away
+                else:
+                    os.makedirs(c.path("build"))
+                    target = os.path.join(away, "victim.txt")
+                    with open(target, "w") as f:
+                        f.write("precious\n")
                 os.symlink(target, c.path(place))
                 try:
                     code, out = c.run()
+                    final_is_a_file = os.path.isfile(c.path(names[1])) and not os.path.islink(c.path(names[1]))
                 finally:            # a link followed may have been moved to the other name: both are cleared
-                    for name in ("build/gates-run-times.txt.new", "build/gates-run-times.txt"):
+                    if place == "build":
+                        os.remove(c.path("build"))
+                    else:
+                        for name in names:
+                            if os.path.lexists(c.path(name)):
+                                os.remove(c.path(name))
+                self.assertEqual(code, 1, out)
+                self.assertIn("%s (a symbolic link)" % place, out)
+                if place == "build":
+                    self.assertEqual(os.listdir(away), [])
+                else:
+                    self.assertEqual(sorted(os.listdir(away)), ["victim.txt"])
+                    with open(target) as f:
+                        self.assertEqual(f.read(), "precious\n")
+                    self.assertEqual(final_is_a_file, place == names[1], place)
+
+    @unittest.skipUnless(hasattr(os, "symlink") and getattr(os, "O_NOFOLLOW", 0) and os.name == "posix",
+                         "symbolic links and O_NOFOLLOW as on Linux")
+    def test_a_link_at_build_to_a_file_or_to_nothing_writes_nothing_outside_the_tree(self):
+        """OC11, C2: build/ a symbolic link to a file outside the tree, and to a name outside the tree that is not there.
+        The run refuses the link at its first walk (R1); the file is as it was, and nothing is made where the link
+        points. Two cases: 'a file', 'nothing'."""
+        c = Copy()
+        self.addCleanup(c.close)
+        away = os.path.join(c.base, "away")
+        for kind in ("a file", "nothing"):
+            with self.subTest(kind=kind):
+                shutil.rmtree(c.path("build"), ignore_errors=True)
+                if os.path.lexists(c.path("build")):
+                    os.remove(c.path("build"))
+                shutil.rmtree(away, ignore_errors=True)
+                os.makedirs(away)
+                target = os.path.join(away, "victim.txt" if kind == "a file" else "not-there")
+                if kind == "a file":
+                    with open(target, "w") as f:
+                        f.write("precious\n")
+                os.symlink(target, c.path("build"))
+                try:
+                    code, out = c.run()
+                finally:
+                    os.remove(c.path("build"))
+                self.assertEqual(code, 1, out)
+                self.assertIn("build (a symbolic link)", out)
+                self.assertEqual(sorted(os.listdir(away)), ["victim.txt"] if kind == "a file" else [])
+                if kind == "a file":
+                    with open(target) as f:
+                        self.assertEqual(f.read(), "precious\n")
+
+    def run_copy(self, root, limit):
+        """gates/run --no-tests in the copy whose root is root (as Copy.run runs it), ended after limit seconds, when
+        this test fails by name (bounded)."""
+        env = dict(os.environ, OPENPHY_NO_DOCKER="1")
+        env.pop("OPENPHY_IN_IMAGE", None)
+        env.pop("OPENPHY_ENV_HOST", None)
+        p = bounded([sys.executable, "-I", os.path.join(root, "gates", "run"), "--no-tests"], timeout=limit,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=root, env=env)
+        return p.returncode, p.stdout.decode("utf-8", "replace")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo") and os.name == "posix", "FIFOs as on Linux")
+    def test_a_fifo_at_the_times_file_s_two_names_is_never_waited_on(self):
+        """OC11, C2: a FIFO at build/gates-run-times.txt.new, and one at build/gates-run-times.txt. The run refuses it at
+        its first walk (R1) and ends (a run that waited on the FIFO would not end: it is ended after 150 s and this test
+        fails by name); no times file is written through the FIFO at .new; the FIFO at the final name is replaced by the
+        times file."""
+        c = Copy()
+        self.addCleanup(c.close)
+        names = ("build/gates-run-times.txt.new", "build/gates-run-times.txt")
+        for place in names:
+            with self.subTest(place=place):
+                shutil.rmtree(c.path("build"), ignore_errors=True)
+                os.makedirs(c.path("build"))
+                os.mkfifo(c.path(place))
+                try:
+                    code, out = self.run_copy(c.root, 150)
+                    final_is_a_file = os.path.isfile(c.path(names[1]))
+                finally:
+                    for name in names:
                         if os.path.lexists(c.path(name)):
                             os.remove(c.path(name))
                 self.assertEqual(code, 1, out)
-                self.assertIn("%s (a symbolic link)" % place, out)
-                self.assertEqual(sorted(os.listdir(away)), ["victim.txt"])
-                with open(target) as f:
-                    self.assertEqual(f.read(), "precious\n")
+                self.assertIn("%s (a FIFO)" % place, out)
+                self.assertEqual(final_is_a_file, place == names[1], place)
+
+    @unittest.skipUnless(hasattr(os, "symlink") and os.name == "posix", "symbolic links as on Linux")
+    def test_a_tree_reached_through_a_link_has_its_times_file_in_its_own_build(self):
+        """OC11, C2 (WOC10's probe of the root reached through a link): the copy's gates/run started through a symbolic
+        link to the copy's root. Only the last name, build, is opened without following a link, so the times file is
+        written into the copy's own build/, inside the tree, and nothing is made beside the link."""
+        c = Copy()
+        self.addCleanup(c.close)
+        via = os.path.join(c.base, "via")
+        os.symlink(c.root, via)
+        shutil.rmtree(c.path("build"), ignore_errors=True)
+        code, out = self.run_copy(via, 300)
+        self.assertTrue(os.path.isfile(c.path("build/gates-run-times.txt")), out)
+        self.assertEqual(sorted(os.listdir(c.base)), ["tree", "via"], out)
+        self.assertEqual(c.read("build/gates-run-times.txt").split("\n")[-2].split("\t")[1], "the whole run", out)
 
 
 class TheStart(unittest.TestCase):
@@ -1276,11 +1616,13 @@ class TheStart(unittest.TestCase):
 
     def test_a_tree_whose_units_cannot_be_listed_is_refused_by_the_start(self):
         """OC10, D: the start lists the tree's units as gates/run does (units_of, from the registry and tests/); a
-        registry that is not JSON, and one that has no list of registered parcels, are refused by name."""
+        registry that is not JSON, and one that has no list of registered parcels, are refused by name. OC11, T5: and
+        one whose list of registered parcels is a number (TypeError), the third case."""
         was = self.c.read("gates/parcels.json")
         try:
             for text, words in (("{", "the units of this tree cannot be listed: gates/parcels.json is not JSON"),
-                                ("{}", "the units of this tree cannot be listed: KeyError: 'registered'")):
+                                ("{}", "the units of this tree cannot be listed: KeyError: 'registered'"),
+                                ('{"registered": 5}', "the units of this tree cannot be listed: TypeError: ")):
                 with self.subTest(text=text):
                     self.c.write("gates/parcels.json", text)
                     self.refused(words, GIVEN)
@@ -1292,7 +1634,8 @@ class TheStart(unittest.TestCase):
         """OC10, T1 ("cannot be read" where the files env/run would send are looked at one by one): the start is loaded
         in this process and run with os.lstat made to fail once, for one file of the tree (a stand-in for a file whose
         entry cannot be looked at, or that went between the walk and the look); it refuses by name and copies nothing.
-        What this does not show: a real file system's way of failing there."""
+        OC11, T6: and the failing look is the one sent_tree makes itself, not read_bytes's, whose refusal has the same
+        words (the caller of os.lstat is recorded). What this does not show: a real file system's way of failing there."""
         from unittest import mock
         rel = "docs/zz_looked_at.txt"
         self.c.write(rel, "x\n")
@@ -1301,7 +1644,7 @@ class TheStart(unittest.TestCase):
 
         def lstat(path, *args, **kw):
             if not seen and os.path.normcase(os.fspath(path)) == target:
-                seen.append(path)
+                seen.append(sys._getframe(1).f_code.co_name)        # OC11, T6: which call was reached
                 raise PermissionError(13, "Permission denied", path)
             return real(path, *args, **kw)
         path, out = os.path.join(self.tmp, "parts.json"), os.path.join(self.tmp, "out")
@@ -1317,10 +1660,96 @@ class TheStart(unittest.TestCase):
                     self.fail("the start raised %r" % exc)
         finally:
             os.remove(self.c.path(rel))
-        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen, ["sent_tree"])
         self.assertEqual((code, said.getvalue()), (2, "gates/parts refused: the tree cannot be copied: %s cannot be read "
                                                       "(Permission denied); nothing was run\n" % rel))
         self.assertFalse(os.path.exists(out))
+
+    # --- OC11, T4 and T5: four names; the clauses of the start's refusals that no test held (the T5 table)
+
+    @unittest.skipUnless(hasattr(os, "link"), "no hard links on this system")
+    def test_a_file_under_four_names_that_differ_only_in_case_is_refused_by_the_start_and_each_name_is_said(self):
+        """OC11, T4 (WOC10's finding 9, its break M18): one new file under four names that differ only in case (hard
+        links). The start refuses it by name, all four names said in the order it lists them (the line looked at whole
+        and for each name, so a name left out fails this test), and makes no copy."""
+        names = make_four_names(self, self.c)
+        try:
+            got, out, where = self.start(GIVEN)
+        finally:
+            for name in names:
+                if os.path.lexists(self.c.path(name)):
+                    os.remove(self.c.path(name))
+        self.assertEqual(got, 2, out)
+        self.assertIn("gates/parts refused: the tree cannot be copied: one file under two names or more (a hard link)", out)
+        self.assertIn("(R1): %s; nothing was run" % " and ".join(names), out)
+        for name in names:
+            self.assertIn(name, out)
+        self.assertFalse(os.path.exists(os.path.join(where, "part-01")), out)
+
+    def test_the_start_s_refusals_that_no_test_held_each_by_its_clause(self):
+        """OC11, T5: one case for each clause of the start's refusals that the T5 table gave as held by no test, each
+        refused by its own words, exit code 2, nothing copied. Counted: six cases, each a line below."""
+        units = [u for part in GIVEN for u in part]
+        bad_bytes = os.path.join(self.tmp, "not-utf8.json")
+        with open(bad_bytes, "wb") as f:
+            f.write(b'{"parts": [], "about": "\xff"}')
+        a_file = os.path.join(self.tmp, "a-file")
+        with open(a_file, "w") as f:
+            f.write("x\n")
+        self.refused("is not JSON", None, path=bad_bytes)                                   # L67 UnicodeDecodeError
+        self.refused("is not {\"parts\"", None, raw=json.dumps({"parts": "gate:M"}))        # L69 parts no list
+        self.refused("is not {\"parts\"", None, raw=json.dumps({"about": "no parts"}))      # L69 parts not there
+        self.refused("part 2 is not a list of one unit or more", [units[:-1], "gate:X"])    # L76 a part no list
+        self.refused("is inside the tree", [units], out=self.c.root)                        # L120 OUTDIR the root itself
+        self.refused("is there and is not an empty directory", [units], out=a_file)         # L122 OUTDIR a file
+        with open(a_file) as f:
+            self.assertEqual(f.read(), "x\n")
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "no symbolic links on this system")
+    def test_an_outdir_that_is_a_link_to_an_empty_directory_is_refused(self):
+        """OC11, T5 (WOC10's break M19): OUTDIR a symbolic link, outside the tree, to an empty directory outside the
+        tree. The start refuses it by name (its results are never written through a link) and the directory stays
+        empty."""
+        empty, link = os.path.join(self.tmp, "empty"), os.path.join(self.tmp, "out-link")
+        os.makedirs(empty)
+        try:
+            os.symlink(empty, link)
+        except OSError as exc:          # a system that has the call but will not make the link for this user
+            self.skipTest("no symbolic link can be made here: %s" % exc)
+        self.refused("is there and is not an empty directory", [[u for part in GIVEN for u in part]], out=link)
+        self.assertEqual(os.listdir(empty), [])
+
+    def test_gates_parts_loaded_as_a_module_with_a_compiled_file_prefix_runs_nothing(self):
+        """OC11, T5 (the first clause of the look at its start, __name__ == "__main__"): gates/parts loaded as a module
+        in a process that has a compiled-file prefix does not end the process; it runs nothing (only a start of its
+        own, as __main__, is refused so)."""
+        before = sys.pycache_prefix
+        sys.pycache_prefix = os.path.join(self.tmp, "prefix")
+        try:
+            m = load(self.c.path("gates/parts"), "parts_loaded_with_a_prefix")
+        except SystemExit as exc:
+            self.fail("loading gates/parts ended the process (exit code %r)" % exc.code)
+        finally:
+            sys.pycache_prefix = before
+        self.assertTrue(callable(m.main))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "prefix")))
+
+    def test_a_gate_s_directory_of_tests_with_no_file_env_run_sends_fails_the_joined_run_by_name(self):
+        """OC11, C1's limit: gate M's directory of tests (model/gate/tests) holding only a compiled file in __pycache__,
+        which env/run does not send and the start does not copy. Each part's copy has no such directory, so its part
+        prints that M has no tests; the tree the join stands in has it, so the join takes only M's pass line there, and
+        the joined run fails by name (a serial run through env/run, whose container would not hold the directory either,
+        would print the line the part printed)."""
+        rel = "model/gate/tests/__pycache__/zz.cpython-312.pyc"
+        self.c.write_bytes(rel, b"\x00 not a module\n")
+        try:
+            got, out, where = self.start(GIVEN)
+        finally:
+            shutil.rmtree(self.c.path("model/gate/tests"), ignore_errors=True)
+        self.assertEqual(got, 1, out)
+        self.assertIn("ran own-tests:M, and its lines are not those a whole run prints for it when it passes", out)
+        self.assertIn("ok    no tests of gate M's own to run (model/gate/tests is not there", output_of(os.path.join(where, "part-03")))
+        self.assertFalse(os.path.exists(os.path.join(where, "part-03", "tree", "model", "gate", "tests")))
 
     @unittest.skipUnless(hasattr(os, "link"), "no hard links on this system")
     def test_a_hard_link_in_the_tree_is_refused_by_the_start_as_the_serial_run_refuses_it(self):
@@ -1402,7 +1831,9 @@ class WhatEnvRunSends(unittest.TestCase):
         """OC10, T1 ("cannot be read" where the files env/run would send are looked at one by one): sent_tree with
         os.lstat made to fail once, in this process, for one file that is not the first it looks at (a stand-in for a
         file whose entry cannot be looked at, or that went between the walk and the look): a failure by name (Named).
-        The start's words for it are held in TheStart; the join's and a part's are held by no test."""
+        OC11, T6: the failing look is the one sent_tree makes itself, not read_bytes's, whose refusal has the same words
+        (the caller of os.lstat is recorded). The start's words for it are held in TheStart; the join's and a part's are
+        held by no test."""
         from unittest import mock
         c = Copy()
         self.addCleanup(c.close)
@@ -1413,7 +1844,7 @@ class WhatEnvRunSends(unittest.TestCase):
 
         def lstat(path, *args, **kw):
             if not seen and os.path.normcase(os.fspath(path)) == target:
-                seen.append(path)
+                seen.append(sys._getframe(1).f_code.co_name)        # OC11, T6: which call was reached
                 raise PermissionError(13, "Permission denied", path)
             return real(path, *args, **kw)
         with mock.patch("os.lstat", lstat):
@@ -1422,7 +1853,7 @@ class WhatEnvRunSends(unittest.TestCase):
                 got = None
             except Exception as exc:
                 got = exc
-        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen, ["sent_tree"])
         self.assertIsInstance(got, run.Named)
         self.assertEqual(str(got), "%s cannot be read (Permission denied)" % rel)
 
@@ -1486,6 +1917,22 @@ class AGateWhoseWorkExists(unittest.TestCase):
                 self.assertIn("\nFAIL  part 1 (%s) ran gate:M, and its lines are not those a whole run prints for it when "
                               "it passes\n" % d, out)
 
+    def test_a_gate_s_pass_line_that_is_not_the_last_line_of_its_block_is_a_failure_by_name(self):
+        """OC11, T2 (WOC10's finding 7, its break M12): gate M's block keeps its pass line, moved up one place, so that
+        it is not the block's last line (the gate's own last line, its verdict, is last); nothing else changed."""
+        def moved(lines):
+            said, _ = said_of(lines)
+            at, n = block_at(said, "gate:M")
+            block = lines[at:at + n]
+            self.assertEqual(block[-1], "ok    gate M passes")
+            self.assertGreaterEqual(n, 2)
+            return lines[:at] + block[:-2] + [block[-1], block[-2]] + lines[at + n:]
+        d = keep(os.path.join(self.base, "moved"), "\n".join(moved(output_of(self.part).split("\n")[:-1])) + "\n", 3)
+        code, out = self.c.run("--join", d, with_tests=True)
+        self.assertEqual(code, 1, out)
+        self.assertIn("\nFAIL  part 1 (%s) ran gate:M, and its lines are not those a whole run prints for it when "
+                      "it passes\n" % d, out)
+
 
 class ATestInTheTestsPackage(unittest.TestCase):
     """OC10, T4 (WOC9's finding 13): a test in tests/__init__.py. A whole run's one unittest process loads the package
@@ -1497,6 +1944,33 @@ class ATestInTheTestsPackage(unittest.TestCase):
         self.addCleanup(c.close)
         c.write("tests/__init__.py", ONE.replace("class T(", "class InThePackage("))
         base = tempfile.mkdtemp(prefix="openphy-parts-init-")
+        self.addCleanup(shutil.rmtree, base, True)
+        code, serial = c.run("--controls", with_tests=True)
+        self.assertEqual(code, 0, serial)
+        dirs = []
+        for k, units in enumerate(GIVEN, 1):
+            got, out = c.run("--part=" + ",".join(units), with_tests=True)
+            dirs.append(keep(os.path.join(base, "p%d" % k), out, got))
+        lines = [l for d in dirs for l in output_of(d).split("\n")]
+        self.assertIn("ok    the lead's tests (tests/test_one.py) pass: 2 tests (0 skipped)", lines)
+        self.assertIn("ok    the lead's tests (tests/test_two.py) pass: 3 tests (1 skipped)", lines)
+        code, out = c.run("--join", *dirs, with_tests=True)
+        self.assertEqual(code, 0, out)
+        was, now = ("ok    the lead's tests (tests/) pass: 4 tests (1 skipped)",
+                    "ok    the lead's tests (tests/) pass: 5 tests (1 skipped)")
+        self.assertEqual(serial.split("\n").count(was), 1, serial)
+        self.assertEqual(out, serial.replace("\n" + was + "\n", "\n" + now + "\n"))
+
+    def test_a_test_in_the_init_of_a_package_below_tests_is_counted_in_the_unit_of_each_module_in_tests(self):
+        """OC11, T7 (WOC10's finding 16, its probe P3): a test in tests/zz_sub/__init__.py, a package below tests/ that
+        holds no module of its own. Each module's unit runs discover from the module's own directory (here tests/ for
+        both) with the module's name as its pattern, and discover loads every package's __init__.py below its start
+        whatever the pattern, so the test is counted in the unit of each module that stands in tests/ itself
+        (tests/test_one.py and tests/test_two.py alike, though neither is in that package), and once in a whole run. This holds what the code does today (no change of the code is asked); the README says it."""
+        c = made_tree()
+        self.addCleanup(c.close)
+        c.write("tests/zz_sub/__init__.py", ONE.replace("class T(", "class InTheSubPackage("))
+        base = tempfile.mkdtemp(prefix="openphy-parts-sub-")
         self.addCleanup(shutil.rmtree, base, True)
         code, serial = c.run("--controls", with_tests=True)
         self.assertEqual(code, 0, serial)
