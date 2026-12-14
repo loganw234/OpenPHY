@@ -1,10 +1,10 @@
 """A second source for the 8b/10b code, for the tests of parcel D.
 
-Written from the published 5b/6b and 3b/4b tables (the code of the standard, one column for each running disparity,
-each written out in full, not derived from the other column) and the disparity rule. It does not read the gate's
-authority.json, its table8b10b.py or the table file. The tables are the author's own transcription of the published
-ones, so a slip shared with the gate's table is a slip two transcriptions would have to share; the gate's table is
-the arbiter (README of this directory, "What nothing checks").
+The 5b/6b and 3b/4b tables (one column for each running disparity, each written out in full, not derived from the
+other column) and the disparity rule, written by the parcel's first writer from its own knowledge of the published
+tables: no file of the tree is a publication they were read from, and the same writer wrote the modules, so a slip
+of that knowledge can be in both (rtl/README.md, "The tests" and "What nothing checks"). It does not read the gate's
+authority.json, its table8b10b.py or the table file; the gate's table is the arbiter.
 
 A code word is an int with bit 0 the first bit sent ("a"), as the modules' ports have it.
 """
@@ -51,6 +51,19 @@ def encode(byte, k, rd):
         s4 = D4[y][rd1]
     rd2 = rd1 ^ (0 if ones(s4) == 2 else 1)
     return to_int(s6 + s4), rd2, False
+
+
+def encode_kerr(byte, rd):
+    """The encoder's value when k is 1 and byte is not a control symbol (k_err 1), as rtl/README.md states it: the
+    data symbol's 5b/6b group at rd, then the control column's 3b/4b group of y at the disparity after the 6b group.
+    -> (word, rd_next). A choice of the module's, not the standard's."""
+    x, y = byte & 31, byte >> 5
+    assert byte not in CONTROL_BYTES
+    s6 = D6[x][rd]
+    rd1 = rd ^ (0 if ones(s6) == 3 else 1)
+    s4 = K4[y][rd1]
+    rd2 = rd1 ^ (0 if ones(s4) == 2 else 1)
+    return to_int(s6 + s4), rd2
 
 
 def to_int(s):

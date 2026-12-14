@@ -12,51 +12,86 @@ its name, and two helper modules:
 | `prbs_gen.v`, `prbs_chk.v` | PRBS7 and PRBS31 generator and checker at W = 10, 20, 40. |
 
 **The coding is sub-block logic, not a table of whole words.** The only tables are the two small sub-block tables
-(six- and four-bit constants, which N1 never counts). Nothing in `rtl/` is made by a script. N1's counts as the gate
-printed them: `0 data words among sized ten-bit literals (line 16), 0 control words among them, 1 words among
-literals of every form`. The widths report is in the gate's output (run `rtl/gate/check.py --only N`); the widest
-literal is 32 bits and no width other than 1, 3, 4, 5, 6 and 32 occurs 16 or more times.
+(six- and four-bit constants, which N1 never counts). No file of the parcel's (the seven `.v` files directly in
+`rtl/`, this README, and `tb/`) is made by a script; the files of `rtl/gate/` are the gate's, and some of them are
+made by its scripts. N1's counts as the gate printed them on commit {{C1}} (run {{RUNG}}): {{N1COUNTS}}. The one literal
+that equals a code word is `comma_align.v:32` `7'b1111100`, the comma pattern, whose value 124 is K28.7's RD- word
+read with bit 0 first (`ref.code_words_among_literals` prints every such literal of the sources, comments left out,
+against the second source's words in either bit order). The widths report is in the gate's output (run
+`rtl/gate/check.py --only N`): {{WIDTHS}}.
 
 **Which sense the patterns have:** not inverted (the gate's choice): the register is all ones after reset, the
-PRBS31 pattern holds a run of 31 ones in its period (the history) and its first bit is 0. ITU-T O.150's 2^31-1
-signal is the inverted one. This module does not settle which sense an adapter sends (an open question for the owner):
-an adapter that wants the other sense inverts the word between generator and line and again before the checker.
+PRBS31 pattern holds a run of 31 ones in its period (the history) and its first bit is 0. The gate's README ("The two
+patterns", from one reading of ITU-T O.150 by an agent of the lead's) says O.150's 2^31-1 signal is the inverted one;
+no file of the parcel's shows it. These modules do not settle which sense an adapter sends (an open question for the
+owner): an adapter that wants the other sense inverts the word between generator and line and again before the
+checker.
 
-## Behaviour that the gate does not hold, and what each module does
+## Behaviour, and what each module does where the gate does not look
 
-- **comma_align.** The comma is `0011111` or `1100000`, first bit first. The first comma found sets the grid (its
-  first bit's position modulo 10). If its last bit is in word t, `aligned` is 1 from cycle t+2 (the README's line is
-  t+4) and stays 1 until reset; before that it is 0. `dout` is a window of W bits starting on the grid; the first
-  window begins in word t, and measured from cycle t+2 the lag of the first window is 1 or 2 words behind the line
-  (`INFO` lines of `tb/run_tests.py`); consecutive windows follow. Before `aligned` is 1, `dout` is a window taken at
-  offset 0 and means nothing. The first window starts at bit `c mod 10` of word t (a bit position on the grid), so at W of
-  20 or 40 the comma's code word is at no fixed place in `dout`: it is wherever the grid puts it.
-  Not held by the gate and decided here: a comma is looked for only after the first word (none on the first word's
-  tail); a second comma at another offset after the lock does nothing (no re-alignment); there is no loss of lock;
-  reset (one clock or more) clears the lock and the line is looked at again from the next clock, din during reset is
-  ignored; K28.7: the aligner locks on the first comma pattern whatever symbol it is, and when the line is cut
-  inside a K28.7 the pattern at its tail can be the first one and the grid is then wrong (measured: 1 of 40, 1 of 80
-  and 6 of 160 lines with K28.7 in them, `align.k28_7_W*`); an x on din is not defined and not tested.
-- **prbs_chk.** It takes the first SEED words after reset as the pattern's history (SEED = ceil(ORDER/W): W 10, 20,
-  40 at ORDER 7: 1, 1, 1 words; at ORDER 31: 4, 2, 1 words), does not check them, then runs its own copy of the
-  pattern from that history (it never predicts from a received bit): one flipped bit counts once, a burst of k
-  adjacent bits counts k at any length (7, 31, 32 and longer than the order are tested). `synced` is 1 from cycle
-  SEED (4 at most, the line is 8) and stays 1; `err_count` counts every received bit that differs, from word SEED
-  on (a bit in the seed is never checked), saturating at 2^32-1 (not wrapping). Costs and limits: an error among
-  the last ORDER bits of the seed locks the checker to a wrong pattern (count then rises at about half the bits),
-  an error earlier in the seed words is dropped (W=40, ORDER 7: the first 33 bits of word 0); a slip of the line is not
-  followed (count rises, `synced` stays 1); only reset locks again. The pattern may start anywhere (tested from random
-  histories).
-- **prbs_gen.** `dout` is a function of the register only; in reset it is the first word.
+Cycle numbers are those of the samples taken just before each rising edge, the first cycle after reset being 0, as
+in the gate's README. Each statement below names the test that holds it, or says that nothing does.
+
+- **comma_align.** The comma is `0011111` or `1100000`, first bit first. Let c be the first bit of the first comma
+  on the line and t_c the word that holds its last bit (the gate's terms). `aligned` is 0 up to cycle t_c + 1 and 1
+  from cycle t_c + 2 on, until reset (the gate's line is t_c + 4). From cycle t_c + 2, `dout` is the window of W
+  bits that starts at bit W*t_c + (c mod 10) of the line, and each cycle after it the next window: the first window
+  starts in word t_c, on the grid, and lags the line by two words when c mod 10 is 0 and by one word otherwise.
+  Before cycle t_c + 2, `dout` is the word of two cycles before (0 at cycles 0 and 1): the window at offset 0, which
+  means nothing. At W of 20 or 40 the comma's code word is at no fixed place in `dout`: it is wherever the grid puts
+  it. All of this is held cycle by cycle in every aligner test (`judge_align` in `tb/run_tests.py`).
+  Not held by the gate and decided here, each held by the test named: on the first word after reset a comma is
+  looked for inside that word only, since the six bits before it are reset zeros and not the line (the sweeps, which
+  put the first comma at every bit 0 to 2W+9); a second comma at another offset after the lock does nothing: no
+  re-alignment, no loss of lock (`align.second_comma_after_a_slip_is_ignored_W*`); reset, of one clock or more,
+  clears the lock and the line is looked at again from the next clock, and `din` during reset is ignored
+  (`align.reset_between_lines_W*`); K28.7: the aligner locks on the first comma pattern whatever symbol it is, and
+  when the line is cut inside a K28.7 the pattern at its tail can be the first one and the grid is then wrong
+  (measured: {{K287}}, `align.k28_7_W*`). An x on `din` is not defined and not tested.
+- **prbs_chk.** It locks to the pattern from the first ORDER bits it receives after reset, as the gate's README
+  says. They are in the first SEED words, SEED = ceil(ORDER/W): at W 10, 20, 40, 1, 1, 1 words at ORDER 7 and 4, 2,
+  1 words at ORDER 31. The other bits of the seed words are not checked: the checker runs the pattern on from the
+  first ORDER bits by its own recurrence to the end of the seed words, and from then on runs its own copy (it never
+  predicts from a received bit): one flipped bit counts once, a burst of k adjacent bits counts k at any length (7,
+  31, 32 and longer than the order are tested). First ORDER bits that are all zeros are no state of the pattern
+  (which never holds ORDER zeros in a row): the checker does not lock on them and takes the next SEED words as the
+  seed in the same way. `synced` is 1 from cycle SEED (4 at most; the gate's line is 8) when the first ORDER bits
+  are not all zeros, else from the end of the first block of SEED words whose first ORDER bits are not; it stays 1
+  until reset. `err_count` counts every received bit that differs from the pattern, from the first word after the
+  seed words it locked on, saturating at 2^32-1 (not wrapping). Held by `chk.clean`, `chk.mid_pattern_start`,
+  `chk.single`, `chk.burst`, `chk.spacing`, `chk.random` and `chk.reset_clears_count_and_synced` (every cycle's
+  count and `synced` against the errors put in), and `sat.counter_saturates_at_2_32_minus_1`.
+  Costs and limits, each held by a test that also holds every cycle against this paragraph's rule bit by bit:
+  - an error among the first ORDER bits locks the checker to a wrong pattern and the count then rises, at {{SEEDRATE}}
+    of the bits checked over 300 words (`chk.error_in_the_seed_*`, which needs 50 or more); the one exception is a
+    flip that makes those bits all zeros (at PRBS7 from the generator's reset, the first seven bits are 0000001, so
+    the flip of bit 6), after which the checker locks on the next SEED words;
+  - an error in the other bits of the seed words is not seen: {{SEEDUNSEEN}} (`chk.error_in_the_seed_*`);
+  - a line stuck at zero never sets `synced`; a line of zeros for some words and then the pattern locks on the
+    first block of SEED words whose first ORDER bits are not all zeros; a line stuck at one locks at cycle SEED (ORDER
+    ones are a state of the pattern) and counts about half the bits ({{ONES}}); a line that goes to zero after the
+    lock counts every one the pattern would have sent (`chk.stuck_lines_*`);
+  - a slip of the line is not followed: `synced` stays 1 and the count rises ({{SLIP}} of the bits checked over the
+    199 words after a slip at word 200, `chk.slip_is_not_followed_*`); only reset locks again.
+  The pattern may start anywhere: six random histories and one from all ones (`chk.mid_pattern_start_*`).
+- **prbs_gen.** `dout` is a function of the register only, so it changes only at a clock edge. From a reset's second
+  cycle on it is the first word; in the sample of a reset's first cycle it is the word that would have come next
+  (the reset acts at the edge that ends that cycle). Both are held by `gen.pattern_and_reset_*`.
 - **dec8b10b.** When `disp_err` is 1, `rd_next` is the disparity after the word counted from its ones (`rd` kept if
-  five ones, else flipped); when `code_err` is 1, `data`, `k`, `rd_next` are 0 or 1 values of no meaning.
-- **enc8b10b.** When `k_err` is 1, `code` and `rd_next` are those the data group with the control column's 3b/4b
-  group gives: defined, no meaning.
-- **A reset not held for two edges, a second clock, an asynchronous reset, an x or z on an input:** one-clock resets
-  are tested (aligner, checker); the rest is not given and not tested.
+  five ones, else flipped), held by `codec.decoder_rd_next_is_defined_when_it_flags`; when `code_err` is 1, `data`,
+  `k`, `rd_next` are defined values of no meaning (held: no x or z, `codec.decoder_all_2048_inputs`).
+- **enc8b10b.** When `k_err` is 1, `code` and `rd_next` are those the data symbol's 6b group (D.x at `rd`) with the
+  control column's 3b/4b group (K.x.y at the disparity after the 6b group) gives: defined, no meaning. Held for all
+  488 such inputs by `codec.encoder_when_k_err_is_defined` against `ref8b10b.encode_kerr`.
+- **Reset.** Resets of one clock and of more are tested for the aligner, the generator and the checker. From a
+  reset's second cycle on, the aligner gives `aligned` 0 and `dout` 0 and the checker `err_count` 0 and `synced` 0,
+  held at every such cycle of every aligner and checker test. In the sample of a reset's first cycle they show what
+  the edge before it made (the reset acts at the edge that ends that cycle): judged by no test for these two.
+- **Not given and not tested:** a reset held for no edge, a second clock, an asynchronous reset, an x or z on an
+  input.
 
-The two timing lines cost nothing worth the name: the aligner would need no logic fewer at 4 words than at 2 (it
-has one register stage for the offset and one for `dout`); the checker's `synced` follows from needing ORDER bits.
+The two timing lines cost nothing worth the name: the aligner would need no logic fewer at 4 words than at 2 (it has
+one register stage for the offset and one for `dout`); the checker's `synced` follows from needing ORDER bits.
 
 ## How to run the tests
 
@@ -64,63 +99,114 @@ From the root of the worktree, in the image on aibox (each start through the pro
 
     OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tb/run_tests.py            # the source
     OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tb/run_tests.py --net      # the netlist Yosys writes
-    OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tb/breaks.py               # the breaks
+    OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I -B tb/breaks.py               # the breaks (--net: on the netlist)
 
-`--only ref,codec,stream,align,gen,chk,sat,cells` picks groups. A run ends with `TESTS: ALL PASSED` or `NOT PASSED`.
-Measured on aibox 2026-12-14: 86 tests on the source in 74 s (load average 2.2 to 2.9 beside other work) and 103 on
-the netlist in 183 s; the whole gate (`rtl/gate/check.py`) 184 s.
+`--only ref,codec,stream,align,gen,chk,sat,cells` picks groups. The first two lines of a run say when, on what and
+the load; every other line begins PASS, FAIL (a test's own assertion), ERROR (a test that could not be run or
+judged), SKIP (a test not run in this mode: `sat` with `--net`) or INFO (a measured figure or a report, judged by
+nothing), but the two summary lines at the end, the last of which is `TESTS: ALL PASSED` or `NOT PASSED`. A run with
+a FAIL or an ERROR exits 1.
+Measured on aibox on commit {{C1}}: {{MEASURED}}
 
 ## The tests (each walks the cases written out here)
 
-All tests judge against `tb/ref8b10b.py` (a second source: 5b/6b and 3b/4b tables with both columns written out in
-full, from the published tables, not read from the gate's files) or against a bit-serial reference of the pattern
-(`prbs_bits` in `tb/run_tests.py`). **A slip shared with the second source is possible:** the author wrote it and the
-modules from the same memory of the standard, and one slip was in fact shared (K28.3's 3b/4b group: the gate's
-table found it, not the second source). The gate's table is the arbiter.
+The tests of the coding judge against `tb/ref8b10b.py` (a second source: 5b/6b and 3b/4b tables with both columns
+written out in full, not read from the gate's files); those of the aligner judge against the line they were given;
+those of the generator and checker against a bit-serial reference of the pattern (`prbs_bits` in
+`tb/run_tests.py`). `sat` judges against constants written in the test. **A slip shared with the second source is
+possible:** the parcel's first writer wrote it and the modules from its own knowledge of the code, and by that
+writer's account (its ledger, not a file of the tree) one slip was in fact shared, K28.3's 3b/4b group, which the
+gate's table found and the second source did not; no earlier `ref8b10b.py` is kept. The gate's table is the arbiter.
 
 | Test | Cases | Holds |
 |---|---|---|
-| `ref.second_source_is_a_code`, `ref.prbs_senses` | all 268 symbols at both disparities; PRBS7 period 127, 64 ones, runs 7 and 6; PRBS31 first bit 0, no run of 31 in 2000 bits | the second source against itself |
-| `codec.encoder_all_1024_inputs` | every data byte at k 0 and 1 at RD- and RD+ | code, `rd_next`, `k_err` |
-| `codec.decoder_all_2048_inputs` | every ten-bit word at both disparities | both flags, data, k, `rd_next` where judged |
-| `codec.decoder_rd_next_is_defined_when_it_flags` | the 2048 words | `rd_next` of a `disp_err` word, 0/1 values |
-| `codec.encoder_when_k_err_is_defined` | the 488 invalid control inputs | 0/1 outputs |
-| `codec.stream_120000_symbols` | one in six control; 200 K28.5, 200 K28.7, 100 K23.7, the twelve controls five times, D.x.7 for every x eight times | encoder, decoder, rd tracked, running sum at most 3, run at most 5 |
-| `align.sweep_k28_5_W*`, `align.sweep_k28_1_W*` | W of 10, 20, 40; start disparity 0 and 1; 0 to 2W/10+1 data symbols before the comma; cuts 0 to 10 times that count plus 9 bits (first comma at every bit 0 to 2W+9, K28.5 and K28.1): 200, 420 and 1100 runs per W | `aligned` 0 before the comma's word, 1 from 4 words after, never falls; `dout` consecutive windows on the grid, causal |
-| `align.no_comma_W*` | cuts 0 to 2W-1, both disparities, data and non-comma controls K28.0, K28.2, K28.3, K28.4, K28.6, K23.7, K27.7, K29.7, K30.7; a K28.0/K28.6 line at W cuts | `aligned` stays 0 |
-| `align.k28_7_W*` | K28.7 three times in the line, cuts 0 to 2W-1 | same judgement; counts locks off the code word start |
-| `align.second_comma_after_a_slip_is_ignored_W*` | slips of 1 to 9 bits, with 0 and 3 symbols before the first comma | no re-alignment |
-| `align.reset_between_lines_W*` | 24 lines with a reset of 1 or 2 cycles with a comma word on din, followed by comma-less lines | relock; reset clears; din in reset ignored |
-| `gen.pattern_and_reset_W*_PRBS*` | W 10, 20, 40 at ORDER 7 (4000 cycles) and 31 (30000), a reset mid-run, a reset of 3 cycles, and a single-cycle reset | every word; the first word in reset |
-| `chk.clean`, `chk.mid_pattern_start` | 3000 and 20000 words from all ones; 7 starts from random histories | count 0, `synced` exactly at SEED |
-| `chk.single` | an error at every bit of the first checked word; at the last bit of word k and the first of k+1 for k in SEED, SEED+1, SEED+2, 9, 17, 31 | exact count, every cycle |
-| `chk.burst` | lengths 1, 2, 3, 6, 7, 8, 9, 15, 27, 28, 30, 31, 32, 33, 39, 40, 41, 63, 64, 65, 80, 100, 127, 200 at the first checked bit, 3 bits in, across a word end, at a word start | exactly L |
-| `chk.spacing` | two errors 1 to 90 bits apart; 30 errors every 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 20, 27, 28, 29, 30, 31, 32, 33, 56, 59, 62, 63 bits | exact count every cycle |
-| `chk.random` | density 0.001, 0.01, 0.1, 0.5, 0.9, two runs each, 1500 words; every checked bit flipped | exact count every cycle |
-| `chk.reset_clears_count_and_synced` | 12 runs with errors, resets of 2 then of 1 cycle with garbage on din; a reset in mid-run restarting from the middle of the pattern | count and `synced` cleared |
-| `chk.error_in_the_seed` | an error at every bit of the seed words | positions before the last ORDER bits change nothing; positions within them give 50 or more in 300 words (the stated limit) |
-| `chk.slip_is_not_followed` | one extra bit at word 200 | `synced` stays 1, count keeps rising (the stated limit) |
-| `sat.counter_saturates_at_2_32_minus_1` | source only: counter set to 2^32-16, 5 errors, 10 errors to the top, 10 over the top | 4294967285 + 5, then 4294967295 and held |
-| `cells.yosys_size_*` | the 17 configurations plus the two coding blocks | cell counts, printed |
+| `ref.second_source_is_a_code` | the 268 symbols of the second source at RD- and RD+; the 244 bytes that are no control symbol, at k 1 | each word has 4, 5 or 6 ones, the disparity rule, no word twice in a column, 536 words; `k_err` for the 244 |
+| `ref.prbs_senses` | PRBS7, three periods; PRBS31, 4000 bits from the register of ones | PRBS7 period 127, 64 ones, longest runs 7 ones and 6 zeros; PRBS31 first bit 0, no run of 31 in the first 2000 bits |
+| `ref.code_words_among_literals` | every literal of the seven sources, comments left out | nothing: a report (INFO), the literals equal to a code word |
+| `codec.encoder_all_1024_inputs` | every byte at k 0 and 1, at RD- and RD+ | `code`, `rd_next` and `k_err` where `k_err` is 0; `k_err` where it is 1 |
+| `codec.decoder_all_2048_inputs` | every ten-bit word at both disparities | both flags, never both 1; `data`, `k` where `code_err` is 0; `rd_next` where neither flag is 1; no x or z on any output |
+| `codec.decoder_rd_next_is_defined_when_it_flags` | the 2048 words | `rd_next` of each `disp_err` word, from its ones |
+| `codec.encoder_when_k_err_is_defined` | the 488 inputs with `k_err` 1 (244 bytes, both disparities) | `k_err`, `code`, `rd_next` against `ref8b10b.encode_kerr` |
+| `codec.stream_120000_symbols` | 200 K28.5, 200 K28.7, 100 K23.7; the twelve controls in a row five times; D0.7 to D31.7 in order eight times; K28.0, K28.5, K28.7 in turn 100 times; then random to 120000 symbols, one in six a control | encoder and decoder word by word, rd tracked through both, running sum at most 3, run at most 5 |
+| `align.sweep_k28_5_W*`, `align.sweep_k28_1_W*` | W of 10, 20, 40; start disparity 0 and 1; 0 to 2W/10+1 data symbols before the comma; cuts 0 to 10 times that count plus 9 bits: 200, 420 and 1100 runs per W and comma, the first comma at {{SWEEP}} | `aligned` 0 up to t_c + 1, 1 from t_c + 2, never falls; `dout` the word of two cycles before until then, then the windows from bit W*t_c + (c mod 10) |
+| `align.no_comma_W*` | cuts 0 to 2W-1 of 60 symbols at both disparities, data and the non-comma controls K28.0, K28.2, K28.3, K28.4, K28.6, K23.7, K27.7, K29.7, K30.7; a K28.0/K28.6 line at W cuts | `aligned` stays 0; `dout` the word of two cycles before |
+| `align.k28_7_W*` | cuts 0 to 2W-1, both disparities, a line whose comma symbol is K28.7 every 8 to 24 symbols, with 0 to 3 symbols before the first and K28.7 put at 3 more random places | the same judgement as the sweeps; counts locks off a code word start (INFO) |
+| `align.second_comma_after_a_slip_is_ignored_W*` | slips of 1 to 9 bits, with 0 and 3 symbols before the first comma | the same judgement over the whole line: no re-alignment |
+| `align.reset_between_lines_W*` | 24 locking lines with a reset of 1 and 2 cycles in turn and 24 comma-less lines with resets of 1, 1, 2, 2 cycles in turn, a comma word on `din` in reset; then 24 locking lines each after a reset of 1 cycle, every second one on a grid other than the one before | the same judgement after each reset; `aligned` 0 and `dout` 0 from each reset's second cycle |
+| `gen.pattern_and_reset_W*_PRBS*` | W 10, 20, 40 at ORDER 7 (4000 cycles) and 31 (30000): a reset of 2 cycles at the start, one of 1 cycle at word 1234 (ORDER 7) or 12345 (ORDER 31), one of 3 cycles, 50 words, one of 1 cycle, 50 words | every word; the first word from a reset's second cycle; the word that would have come in a reset's first cycle |
+| `chk.clean_*`, `chk.mid_pattern_start_*` | 3000 (ORDER 7) and 20000 (ORDER 31) words from all ones; six random histories and one from all ones, SEED + 40 words each | count 0, `synced` exactly at SEED |
+| `chk.single_*` | an error at each bit of the first checked word; at the last bit of word k and the first of word k+1 for k in SEED, SEED+1, SEED+2, 9, 17, 31 | exact count, every cycle |
+| `chk.burst_*` | lengths 1, 2, 3, 6, 7, 8, 9, 15, 27, 28, 30, 31, 32, 33, 39, 40, 41, 63, 64, 65, 80, 100, 127, 200, at the first checked bit, 3 bits in, across a word end and at a word start | exactly L, every cycle |
+| `chk.spacing_*` | two errors 1 to 90 bits apart; 30 errors every 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 20, 27, 28, 29, 30, 31, 32, 33, 56, 59, 62, 63 bits | exact count, every cycle |
+| `chk.random_*` | density 0.001, 0.01, 0.1, 0.5, 0.9, two runs each, 1500 words; one run of 300 words with every bit flipped from the first checked bit | exact count, every cycle |
+| `chk.reset_clears_count_and_synced_*` | 12 runs with 1 to 12 errors played twice, every reset of 2 cycles and then every reset of 1 cycle, random words on `din` in reset; a reset of 2 cycles in mid-run, the line going on from the middle of the pattern | count and `synced` from 0 after each reset, every cycle; 0 and 0 from each reset's second cycle |
+| `chk.error_in_the_seed_*` | one error at each bit of the seed words, 300 words each | every cycle against the rule; each run as its case says (above) |
+| `chk.stuck_lines_*` | 300 words of zeros; 1 to 2*SEED+1 words of zeros then the pattern; 300 words of ones; the pattern then zeros from word 100 | every cycle against the rule; `synced` never on zeros; locks at z + SEED after z words of zeros when z is a multiple of SEED; ones lock at SEED and count; the count after word 100 is the pattern's ones |
+| `chk.slip_is_not_followed_*` | one extra bit at word 200 of 400 | `synced` unchanged, count 0 up to word 200 and more than 50W at the end, never falling |
+| `sat.counter_saturates_at_2_32_minus_1` | source only (SKIP with `--net`), the generator feeding the checker at W 10, ORDER 7: the counter set to 2^32-16 by its hierarchical name in cycle 20, 5 bit errors in the word of cycle 30, 10 in that of 40 (to the top), 10 in that of 50 (over the top) | 0 at cycle 19; 4294967280 at 20, 21 and 30; 4294967285 at 31; 4294967295 at 41 and at every cycle to 59 |
+| `cells.yosys_size_*` | `--net` only: the two coding blocks, the aligner at W 10, 20, 40, the generator and the checker at the six (W, ORDER) | nothing: a report (INFO) of the cells and flip-flops of each netlist; ERROR if Yosys fails |
 
-Run on the netlist (`--net`) every test above but `sat` is judged again (the test sets the counter by its
-hierarchical name, which the netlist does not keep).
+Run on the netlist (`--net`), every test of codec, stream, align, gen and chk is judged again on the netlist; the
+tests of ref use no module and are the same; `sat` is SKIP (it sets the counter by its hierarchical name, which the
+netlist does not keep); the cells reports run only there.
 
 ## What nothing checks
 
-- A count above 2^32 other than by setting the counter in the source (the `sat` test): no 2^32 errors are simulated.
-- An x or z on any input; a second clock; an asynchronous reset; a reset held for no edge.
+- A count above 2^32 other than by setting the counter in the source (the `sat` test): no 2^32 errors are simulated,
+  and the netlist's saturation is held by no test (`sat` is SKIP there, so B24 is not run with `--net`).
+- An x or z on any input; a second clock; an asynchronous reset; a reset held for no edge; the aligner's and the
+  checker's outputs in the sample of a reset's first cycle.
+- The parameter defaults (W = 10, ORDER = 7): every testbench gives W and ORDER, the gate's and these, so no test
+  uses a module's default.
 - Whether the netlist of another synthesis tool agrees; timing.
-- The second source and the modules share one author's memory of the published tables (see above).
-- That the `chk.error_in_the_seed` and slip behaviours are what an adapter wants: they are stated, not judged.
+- That the second source is right: it and the modules come from one writer's knowledge of the code (above).
+- That the seed, stuck-line and slip behaviours are what an adapter wants: they are stated and held, not judged
+  against a need.
 - A re-alignment on a second comma, loss of lock: not provided.
+- The project's one command with its tests: run on this parcel only as `gates/run --no-tests` ({{ONECMD}}); a run with
+  the tests is the lead's.
+- No verifier has read this round's changes. Still owed: the lead's triage, a second reading of the mends, the
+  one-commit merge, the names search and the push.
 
 ## Breaks (a test that cannot fail is not a test)
 
-`tb/breaks.py` copies the sources, damages one, runs the tests of the groups that should notice, and counts a catch
-only where a test that passed on the unbroken sources fails by its own assertion. On aibox 2026-12-14: **31 caught of
-32 tried** (run 1 and a re-run of B24). B24 (the count wraps at 2^32) was first NOT caught: the test's own
-errors reached exactly 2^32-1 and no further, mended in `t_sat.v`, then caught by `sat.counter_saturates_at_2_32_minus_1`.
-**B12** (the decoder's check against an invalid symbol's encoding left out of `ok0`) is not caught and is
-**equivalent**: the decoder never offers `k` with a symbol the encoder refuses, so `k_err` is never 1 there. The 32 breaks
-are listed in `tb/breaks.py` with what each is (encoder and decoder 12, aligner 7, generator 3, checker 10).
+`tb/breaks.py` damages a copy of the sources, one break at a time, and runs the tests of the groups that should
+notice; its docstring says how each outcome is decided and what the exit code is. It first runs the tests on the
+unbroken sources for each set of groups it will use and refuses (exit 3) if any of them fails. A break is CAUGHT when
+a test that passed there FAILs by its own assertion; the harness says when every such FAIL is on an unknown value
+(the x check alone). A test's ERROR, a test gone and a time limit passed are counted apart, and a break with any of
+them and no FAIL is NOT JUDGED. `--list` prints every break with its groups and what it does; `--check` holds every
+break's text against `rtl/` in a few seconds.
+
+The breaks, 121 in all (encoder and sub-blocks 67, decoder 12, aligner 16, generator 5,
+checker 21):
+- encoder: B01 to B08, B33 (`.k(k & ~k_err)` at `enc8b10b.v:22`), B49 (K28 known by x's top three bits), B50
+  (`k_err` without the other four controls), B51 to B55 with B06 (the alternate seven missing for each of x 17, 18,
+  20 at RD- and 11, 13, 14 at RD+), B114, B115 (the sub-blocks' `flip`), and B62 to B110: each item of `enc6b`'s
+  case (x 0 to 31) and of `enc4b`'s two cases (K.x.0 to K.x.7; D.x.0 to D.x.7 and the alternate seven) with the
+  first bit of its RD- word flipped;
+- decoder: B09 to B12, B56 to B61 (`hit6`, the `xd` loop, `hit4`, `yk`, `k4_rd1`, `hit_a7`), B111 (`ok1`), B116
+  (`code_err`);
+- aligner: B13 to B19, B18v (B18 with the lock's register given a start value), B34 (`aligned` and `dout` one clock
+  later, every register reset), B35 (`dout` alone one clock later), B36 (the highest of two starts in one view
+  wins), B37 (no comma inside the first word), B38 (the six bits of the word before taken one bit early), B39, B40
+  (the word before never taken, or never counted as there), B41 (reset acting only from a reset's second edge);
+- generator: B20 to B22, B48 (its recurrence by XNOR), B117 (its next history);
+- checker: B23 to B32, B28v (B28 with the count given a start value), B42 (reset acting only from a reset's second
+  edge), B43 to B47, B47a (the seed: not run on, words in the wrong order, the first round's rule of the last ORDER
+  bits, no refusal of zeros, the checker's copy or the seed's run by XNOR), B112, B113 (`h`'s reset value and its
+  value when zeros are passed over), B118 (the seed words counted two at a time).
+
+On aibox on commit {{C1}}, on the source (run {{RUNB}}): {{BSRC}}. On the netlist (runs {{RUNBN}}): {{BNET}}.
+Caught by the unknown-value check alone: {{XONLY}}. Listed as equivalent and not caught: B12 and B111 (the decoder
+offers `k` 1 only with a control symbol, so `e0` and `e1` are always 0), B112 and B113 (every bit of `h` that is
+read is loaded from `din` before). Not run with `--net`: B24, its only group (`sat`) being SKIP there.
+
+The first round's README said "31 caught of 32 tried", B24 first not caught and then mended in `t_sat.v`. That is the
+first writer's account (its ledger and report); its first breaks run ran no test (its harness counted nothing as an
+error and exited 0), and no earlier `t_sat.v` is kept. The figures above replace it.
+
+Places no break touches, by a reading of each source against the list above: the sub-blocks' output bit order (`w`
+from `v`), `enc6b`'s `balanced` and `enc4b`'s `alt` beyond B04, the decoder's `xs`, `ys`, `xk` and `ds`, the
+aligner's `win` and `off` beyond B14, the generator's `dout` beyond B22, the checker's `first` beyond B44 and its
+`advance` beyond B43 and B47a.
