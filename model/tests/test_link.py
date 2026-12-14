@@ -21,7 +21,7 @@ with io.open(os.path.join(ROOT, "spec", "targets.json"), encoding="utf-8") as _f
 class Transmitter(unittest.TestCase):
     def test_deemphasis_and_swing(self):
         bits = np.array([0, 1, 1, 1, 0, 0, 1, 0, 1, 1])
-        for de in TARGETS["read"]["deemphasis_db"]["pcie_2g5"] + TARGETS["read"]["deemphasis_db"]["pcie_5g0"] + [0.0, 9.5]:
+        for de in TARGETS["read"]["deemphasis_db"]["pcie"]["2.5"] + TARGETS["read"]["deemphasis_db"]["pcie"]["5"] + [0.0, 3.0, 4.0, 9.5]:
             lv = transmitter.levels(bits, 1.0, de)
             changed = bits[1:] != bits[:-1]
             full = np.abs(lv[1:][changed])
