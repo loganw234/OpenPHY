@@ -4,12 +4,15 @@ committed profiles/<kit>.json.
 
 What these tests do not run: the simulator. The chain's deck is checked as text, and the arithmetic on its
 measurements with a stand-in for sim/spice.py; the simulated figures themselves are held by gate A (check 6, within
-1.0 percent of the gate's own chain; check 4c, byte for byte). Runs in the image only (PDK_ROOT).
+1.0 percent of the gate's own chain; check 4c, byte for byte). ProfileFigures and Chain run in the image only
+(PDK_ROOT); LefForms, FixedPointBounds and CommandRefusals (PA2's, the second round) need no kit: the last two stand
+in for the kit's tables and files with small ones written here, whose values PA2 worked by hand.
 """
 import decimal
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -154,19 +157,34 @@ class FakeSpice(object):
 
 
 STAGES = {1: 101e-12, 2: 79e-12, 3: 100.5e-12, 4: 80.2e-12, 5: 100e-12, 6: 80e-12, 7: 99.9e-12, 8: 81e-12}
+# The settledness (gate A's README: how far stages 3, 4 and 7 are from the figure's stages 5 and 6), worked by PA2: the
+# largest of |d3 - d5| / d5, |d7 - d5| / d5 and |d4 - d6| / d6, in percent. Each set makes another term the largest.
+#   STAGES:              0.5/100 = 0.5 %,  0.1/100 = 0.1 %,  0.2/80 = 0.25 %   -> 0.5  (stage 3's)
+#   stage 7 at 101.5 ps: 0.5 %,            1.5/100 = 1.5 %,  0.25 %            -> 1.5  (stage 7's)
+#   stage 4 at 81.6 ps:  0.5 %,            0.1 %,            1.6/80 = 2.0 %    -> 2.0  (stage 4's)
+# Read from stage 8 in place of 7 (WPA-B3), the first set gives |81 - 100| / 100 = 19.0 %.
+SETTLED = ((STAGES, 0.5), (dict(list(STAGES.items()) + [(7, 101.5e-12)]), 1.5), (dict(list(STAGES.items()) + [(4, 81.6e-12)]), 2.0))
 
 
 class ProfileFigures(unittest.TestCase):
     built = None
 
+    fault = None
+
     @classmethod
     def setUpClass(cls):
         cls.wp = C.tool("write_profile")
         if C.PDK and os.path.isdir(C.PDK):
-            cls.built = dict((kit, cls.wp.build(kit, C.PDK, chain=False)) for kit in C.KITS)
+            try:
+                cls.built = dict((kit, cls.wp.build(kit, C.PDK, chain=False)) for kit in C.KITS)
+            except Exception as exc:
+                # judged in setUp, as a failed assertion of each test, not as an error of the class
+                cls.fault = "build() raised %s: %s" % (type(exc).__name__, exc)
 
     def setUp(self):
         C.need_pdk(self)
+        if self.fault:
+            self.fail(self.fault)
 
     def test_corners_are_the_contract_and_each_file_says_so(self):
         two = C.second()
@@ -233,6 +251,8 @@ class ProfileFigures(unittest.TestCase):
             with io.open(path, encoding="utf-8", errors="replace") as f:
                 text = f.read()
             self.assertTrue(lef_units_are_pf_and_ohm(text), kit)
+            u = re.search(r"(?ms)^\s*UNITS\b(.*?)^\s*END\s+UNITS\b", text)
+            C.report("LEF UNITS of %s: %s" % (kit, [l.strip() for l in u.group(1).splitlines() if l.strip()] if u else "no UNITS block"))
             lines = text.split("\n")
             want = lef_routing(text)
             self.assertEqual([m["name"] for m in p["metals"]], [n for n, _ in want], kit)
@@ -305,21 +325,23 @@ class Chain(unittest.TestCase):
         self.kits = C.load_path("pa_sim_kits", os.path.join(C.ROOT, "sim", "kits.py"))
 
     def parts(self, kit):
+        """The inverter, its netlist pins and their roles, each call of the tool through pa_common.must (a raise is a
+        failed assertion)."""
         k = C.KITS[kit]
-        lib = self.wp.liberty.Library(C.timing_path(kit, "slow"))
+        lib = C.must(self, "%s: Library" % kit, self.wp.liberty.Library, C.timing_path(kit, "slow"))
         pins = dict((n, g.one("direction")) for g in lib.cell(k["inv"]).sub("pin") for n in g.names())
         inp = [n for n, d in pins.items() if d == "input"][0]
         out = [n for n, d in pins.items() if d == "output"][0]
         with io.open(os.path.join(C.PDK, kit, k["spice"]), encoding="utf-8", errors="replace") as f:
-            netlist_pins, _ = self.wp.subckt_pins(f.read(), k["inv"])
-        roles = self.wp.pin_roles(lib, k["inv"], netlist_pins, inp, out)
+            netlist_pins, _ = C.must(self, "%s: subckt_pins" % kit, self.wp.subckt_pins, f.read(), k["inv"])
+        roles = C.must(self, "%s: pin_roles" % kit, self.wp.pin_roles, lib, k["inv"], netlist_pins, inp, out)
         return k["inv"], netlist_pins, roles
 
     def test_the_deck_is_the_readmes_chain(self):
         for kit in sorted(C.KITS):
             cell, pins, roles = self.parts(kit)
             for T, vdd in ((50.0, 1.2), (61.388491444967705, 1.8), (436.53584459821434, 4.5)):
-                body = self.wp.chain_body(cell, pins, roles, vdd, T)
+                body = C.must(self, "%s: chain_body" % kit, self.wp.chain_body, cell, pins, roles, vdd, T)
                 lines = body.split("\n")
                 inst = [l for l in lines if l.startswith("X")]
                 self.assertEqual(len(inst), 117)
@@ -343,7 +365,8 @@ class Chain(unittest.TestCase):
 
     def test_the_chain_figure_from_its_measurements(self):
         """With sim/spice.py standing in: the figure is the mean of stages 5 and 6, in ps; every stage is named as needed;
-        the run is at the corner's section, supply and temperature, with the kit's cells."""
+        the run is at the corner's section, supply and temperature, with the kit's cells; the settledness is 0.5 percent
+        (PA2's assertion; worked in SETTLED below)."""
         fake = FakeSpice(STAGES)
         saved = self.wp.tree_spice
         self.wp.tree_spice = lambda: fake
@@ -353,10 +376,11 @@ class Chain(unittest.TestCase):
                 for cname in C.CORNERS:
                     section, v, t = C.CONTRACT[kit][cname]
                     corner = {"process_section": section, "supply_v": v, "temperature_c": t, "name": cname}
-                    r = self.wp.run_chain(kit, corner, cell, pins, roles, 90.0)
+                    r = C.must(self, "%s %s: run_chain" % (kit, cname), self.wp.run_chain, kit, corner, cell, pins, roles, 90.0)
                     self.assertAlmostEqual(r["mean_ps"], 90.0, delta=1e-9)
                     self.assertAlmostEqual(r["rise_ps"], 100.0, delta=1e-9)
                     self.assertAlmostEqual(r["fall_ps"], 80.0, delta=1e-9)
+                    self.assertAlmostEqual(r["settled_pct"], 0.5, delta=1e-9, msg="%s %s: settled_pct" % (kit, cname))
                     call = fake.calls[-1]
                     self.assertEqual(call["kit"], kit)
                     self.assertEqual((call["corner"]["process_section"], call["corner"]["supply_v"], call["corner"]["temperature_c"]), (section, v, t))
@@ -365,6 +389,23 @@ class Chain(unittest.TestCase):
                     self.assertEqual(call["body"], self.wp.chain_body(cell, pins, roles, v, 90.0))
             names = [c["name"] for c in fake.calls]
             self.assertEqual(len(set(names)), len(names), "each run's name its own")
+        finally:
+            self.wp.tree_spice = saved
+
+    def test_the_settledness_from_each_of_its_stages(self):
+        """settled_pct with each of the three terms the largest in turn (SETTLED, worked by PA2), ihp-sg13g2's slow
+        corner: a term left out, or read from another stage, changes one of the three."""
+        cell, pins, roles = self.parts("ihp-sg13g2")
+        section, v, t = C.CONTRACT["ihp-sg13g2"]["slow"]
+        corner = {"process_section": section, "supply_v": v, "temperature_c": t, "name": "slow"}
+        saved = self.wp.tree_spice
+        try:
+            for stages, want in SETTLED:
+                fake = FakeSpice(stages)
+                self.wp.tree_spice = lambda: fake
+                r = C.must(self, "run_chain", self.wp.run_chain, "ihp-sg13g2", corner, cell, pins, roles, 90.0)
+                self.assertAlmostEqual(r["settled_pct"], want, delta=1e-9, msg="stages %r" % sorted(stages.items()))
+                self.assertAlmostEqual(r["mean_ps"], 90.0, delta=1e-9)
         finally:
             self.wp.tree_spice = saved
 
@@ -380,23 +421,25 @@ class Chain(unittest.TestCase):
         try:
             kit = "ihp-sg13g2"
             a, b = os.path.join(d, "a.json"), os.path.join(d, "b.json")
-            self.assertEqual(self.wp.main(["write_profile.py", kit, a]), 0)
-            self.assertEqual(self.wp.main(["write_profile.py", kit, b]), 0)
+            self.assertEqual(C.must(self, "main, first", self.wp.main, ["write_profile.py", kit, a]), 0)
+            self.assertEqual(C.must(self, "main, second", self.wp.main, ["write_profile.py", kit, b]), 0)
             with open(a, "rb") as f:
                 ra = f.read()
             with open(b, "rb") as f:
                 rb = f.read()
             self.assertEqual(ra, rb)
             prof = json.loads(ra.decode("utf-8"))
+            self.assertIn("chain_delay_ps", prof, "the command wrote no chain_delay_ps")
+            self.assertEqual(sorted(prof["chain_delay_ps"]), sorted(C.CORNERS))
             for c in C.CORNERS:
                 self.assertAlmostEqual(prof["chain_delay_ps"][c]["value"], 90.0, delta=1e-9)
             spec_profile.load(a)
             nothing = os.path.join(d, "nothing.json")
-            self.assertEqual(self.wp.main(["write_profile.py", "no-such-kit", nothing]), 1)
-            self.assertEqual(self.wp.main(["write_profile.py", kit]), 2)
+            self.assertEqual(C.must(self, "main, no such kit", self.wp.main, ["write_profile.py", "no-such-kit", nothing]), 1)
+            self.assertEqual(C.must(self, "main, no OUT", self.wp.main, ["write_profile.py", kit]), 2)
             saved_pdk = os.environ.pop("PDK_ROOT")
             try:
-                self.assertEqual(self.wp.main(["write_profile.py", kit, nothing]), 2)
+                self.assertEqual(C.must(self, "main, no PDK_ROOT", self.wp.main, ["write_profile.py", kit, nothing]), 2)
             finally:
                 os.environ["PDK_ROOT"] = saved_pdk
             self.assertFalse(os.path.exists(nothing))
@@ -459,31 +502,276 @@ END LIBRARY
 class LefForms(unittest.TestCase):
     """The LEF reader on a small file of the forms the kits' LEFs use and some they do not."""
 
-    def test_routing_layers_and_their_figures(self):
-        wp = C.tool("write_profile")
-        got = wp.metals("x.lef", LEF)
-        self.assertEqual([m["name"] for m in got], ["M1", "M2"])
+    def check_routing(self, got, label):
+        self.assertEqual([m["name"] for m in got], ["M1", "M2"], label)
         m1, m2 = got
         want = {"min_width_um": 0.16, "min_space_um": 0.18, "thickness_um": 0.40, "sheet_resistance_ohm_sq": 0.135,
                 "area_cap_af_um2": 34.9, "edge_cap_af_um": 31.6}
-        self.assertEqual(sorted(k for k in m1 if k != "name"), sorted(want))
+        self.assertEqual(sorted(k for k in m1 if k != "name"), sorted(want), label)
         for key, value in want.items():
-            self.assertAlmostEqual(m1[key]["value"], value, delta=1e-12, msg=key)
-        self.assertIn("line 23", m1["thickness_um"]["source"])
-        self.assertEqual(m2["min_width_um"]["value"], 0.2)
-        self.assertEqual(m2["min_space_um"]["value"], 0.21)
-        self.assertEqual(sorted(k for k in m2 if k != "name"), ["min_space_um", "min_width_um"])
+            self.assertAlmostEqual(m1[key]["value"], value, delta=1e-12, msg="%s: %s" % (label, key))
+        self.assertEqual(m2["min_width_um"]["value"], 0.2, label)
+        self.assertEqual(m2["min_space_um"]["value"], 0.21, label)
+        self.assertEqual(sorted(k for k in m2 if k != "name"), ["min_space_um", "min_width_um"], label)
+
+    def test_routing_layers_and_their_figures(self):
+        wp = C.tool("write_profile")
+        got = C.must(self, "metals", wp.metals, "x.lef", LEF)
+        self.check_routing(got, "the LEF")
+        self.assertIn("line 23", got[0]["thickness_um"]["source"])
+
+    def test_units_that_are_taken(self):
+        """PA2's (WPA's finding 9, T6 C90): the UNITS the command takes. RESISTANCE OHMS 1 beside the capacitance; a
+        UNITS block with neither a CAPACITANCE nor a RESISTANCE line (IHP's holds only DATABASE MICRONS); no UNITS
+        block at all. Each is read as pF and ohm, the same figures."""
+        wp = C.tool("write_profile")
+        units = LEF[LEF.index("UNITS"):LEF.index("END UNITS") + len("END UNITS\n")]
+        for what, text in (("RESISTANCE OHMS 1", LEF.replace("CAPACITANCE PICOFARADS 1 ;", "CAPACITANCE PICOFARADS 1 ;\n  RESISTANCE OHMS 1 ;")),
+                           ("no CAPACITANCE or RESISTANCE line", LEF.replace("  CAPACITANCE PICOFARADS 1 ;\n", "")),
+                           ("no UNITS block", LEF.replace(units, ""))):
+            self.assertNotEqual(text, LEF, what)
+            self.check_routing(C.must(self, what, wp.metals, "x.lef", text), what)
 
     def test_refusals(self):
         wp = C.tool("write_profile")
-        for what, text in (("a quote never closed", LEF.replace('"TYPE ROUTING', 'TYPE ROUTING', 1)),
-                           ("a figure given twice, differently", LEF.replace("WIDTH 0.2 ;", "WIDTH 0.2 ; WIDTH 0.3 ;")),
-                           ("a layer with no END", LEF.replace("END M2\n", "")),
-                           ("capacitance in other units", LEF.replace("CAPACITANCE PICOFARADS 1 ;", "CAPACITANCE PICOFARADS 10 ;")),
-                           ("a routing layer twice", LEF.replace("VIA V1_a", "LAYER M2\n  TYPE ROUTING ;\nEND M2\nVIA V1_a")),
-                           ("no routing layer", LEF.replace("TYPE ROUTING ;\n", "TYPE MASTERSLICE ;\n"))):
-            with self.assertRaises(wp.ProfileFault, msg=what):
-                wp.metals("x.lef", text)
+        cases = (("a quote never closed", LEF.replace('"TYPE ROUTING', 'TYPE ROUTING', 1)),
+                 ("a figure given twice, differently", LEF.replace("WIDTH 0.2 ;", "WIDTH 0.2 ; WIDTH 0.3 ;")),
+                 ("a layer with no END", LEF.replace("END M2\n", "")),
+                 ("capacitance in other units", LEF.replace("CAPACITANCE PICOFARADS 1 ;", "CAPACITANCE PICOFARADS 10 ;")),
+                 ("a routing layer twice", LEF.replace("VIA V1_a", "LAYER M2\n  TYPE ROUTING ;\nEND M2\nVIA V1_a")),
+                 ("no routing layer", LEF.replace("TYPE ROUTING ;\n", "TYPE MASTERSLICE ;\n")),
+                 # PA2's three (T6 C90): resistance at a factor not 1, a capacitance unit not picofarads, resistance not ohms
+                 ("resistance in other units", LEF.replace("CAPACITANCE PICOFARADS 1 ;", "CAPACITANCE PICOFARADS 1 ;\n  RESISTANCE OHMS 10 ;")),
+                 ("capacitance not in picofarads", LEF.replace("CAPACITANCE PICOFARADS 1 ;", "CAPACITANCE NANOFARADS 1 ;")),
+                 ("resistance not in ohms", LEF.replace("CAPACITANCE PICOFARADS 1 ;", "CAPACITANCE PICOFARADS 1 ;\n  RESISTANCE KOHMS 1 ;")))
+        for what, text in cases:
+            self.assertNotEqual(text, LEF, what)
+            C.must_refuse(self, wp.ProfileFault, what, wp.metals, "x.lef", text)
+        self.assertEqual(len(cases), 9)
+
+
+class FakeTable(object):
+    """A stand-in for liberty.Table in fixed_point: its axes, and at() from a function of (slew, load)."""
+
+    def __init__(self, wp, fn):
+        self.variables = (wp.liberty.AXIS_SLEW, wp.liberty.AXIS_LOAD)
+        self.axes = [[0.0], [8.0]]
+        self.fn = fn
+        self.calls = 0
+
+    def at(self, s, l):
+        self.calls += 1
+        return self.fn(self, s, l)
+
+
+class FakeLib(object):
+    """A stand-in for liberty.Library in fixed_point: an input of 2 fF and four tables."""
+    path = "fake.lib"
+
+    def __init__(self, tables):
+        self.tables = tables
+
+    def pin_capacitance_ff(self, cell, pin):
+        return 2.0
+
+    def table(self, cell, out, inp, name):
+        return self.tables[name]
+
+
+class FixedPointBounds(unittest.TestCase):
+    """PA2's (WPA's finding 11, T6 row 29): the fixed point's stop rule at its bound and its limit of 10000 turns, on
+    stand-in tables (no kit). The rule (write_profile.py): stop when the larger move of the two slews is at most 1e-12
+    times the larger slew. The slew axis is [0.0], so s_f starts at 0; rise_transition answers 1.0 always, so s_r is 1.0
+    and the larger slew is 1.0 from the first turn; fall_transition answers c. The first turn moves s_f by c: at
+    c = 1e-12 (the bound) it stops at turn 1; at the next float above 1e-12 it goes on, and stops at turn 2 (no move)."""
+
+    def run_fp(self, ft_fn):
+        wp = C.tool("write_profile")
+        tables = {"rise_transition": FakeTable(wp, lambda t, s, l: 1.0), "fall_transition": FakeTable(wp, ft_fn),
+                  "cell_rise": FakeTable(wp, lambda t, s, l: 5.0), "cell_fall": FakeTable(wp, lambda t, s, l: 7.0)}
+        return wp, C.must(self, "fixed_point", wp.fixed_point, FakeLib(tables), "c", "A", "Y")
+
+    def test_the_stop_rule_at_its_bound(self):
+        for c, turns in ((1e-12, 1), (math.nextafter(1e-12, math.inf), 2), (math.nextafter(1e-12, 0.0), 1), (2e-12, 2)):
+            wp, fp = self.run_fp(lambda t, s, l, c=c: c)
+            self.assertEqual(fp["turns"], turns, "fall_transition %r" % c)
+            self.assertEqual((fp["slew_fall_ps"], fp["slew_rise_ps"], fp["load_ff"]), (c, 1.0, 8.0))
+            self.assertEqual(fp["delay_ps"], 6.0)
+
+    def test_ten_thousand_turns_and_no_more(self):
+        """fall_transition's k-th answer is k until the n-th, which repeats the one before: the slews move by 1 a turn
+        and stand still at turn n. n = 10000 answers (in 10000 turns); n = 10001 is refused (ProfileFault) before its
+        10001st turn."""
+        def counted(n):
+            return lambda t, s, l: float(t.calls) if t.calls < n else float(n - 1)
+        wp, fp = self.run_fp(counted(10000))
+        self.assertEqual(fp["turns"], 10000)
+        wp = C.tool("write_profile")
+        tables = {"rise_transition": FakeTable(wp, lambda t, s, l: 1.0), "fall_transition": FakeTable(wp, counted(10001)),
+                  "cell_rise": FakeTable(wp, lambda t, s, l: 5.0), "cell_fall": FakeTable(wp, lambda t, s, l: 7.0)}
+        exc = C.must_refuse(self, wp.ProfileFault, "10001 turns", wp.fixed_point, FakeLib(tables), "c", "A", "Y")
+        self.assertIn("10000", str(exc))
+        self.assertEqual(tables["fall_transition"].calls, 10000)
+
+
+FAKE_LIB = """library (fake) {
+  delay_model : table_lookup;
+  time_unit : "1ns";
+  capacitive_load_unit (1, pf);
+  nom_voltage : %(v)s;
+  nom_temperature : %(t)s;
+  input_threshold_pct_rise : %(itr)s;
+  input_threshold_pct_fall : %(itf)s;
+  output_threshold_pct_rise : %(otr)s;
+  output_threshold_pct_fall : %(otf)s;
+  lu_table_template (D) { variable_1 : input_net_transition; variable_2 : total_output_net_capacitance; index_1 ("1, 2, 3"); index_2 ("1, 2, 3"); }
+  cell (inv) {
+    pin (A) { direction : input; capacitance : 0.002; }%(extra_pin)s
+    pin (%(out)s) { direction : output; function : "!A";
+      timing () { related_pin : "A";
+        cell_rise (D) { index_1 ("0.01, 0.02, 0.04"); index_2 ("0.001, 0.005, 0.01");
+          values ("0.011, 0.015, 0.02", "0.021, 0.025, 0.03", "0.041, 0.045, 0.05"); }
+        cell_fall (D) { index_1 ("0.01, 0.02, 0.04"); index_2 ("0.001, 0.005, 0.01");
+          values ("0.012, 0.02, 0.03", "0.022, 0.03, 0.04", "0.042, 0.05, 0.06"); }
+        rise_transition (D) { index_1 ("0.01, 0.02, 0.04"); index_2 ("0.001, 0.005, 0.01");
+          values ("0.03, 0.03, 0.03", "0.03, 0.03, 0.03", "0.03, 0.03, 0.03"); }
+        fall_transition (D) { index_1 ("0.01, 0.02, 0.04"); index_2 ("0.001, 0.005, 0.01");
+          values ("0.02, 0.02, 0.02", "0.02, 0.02, 0.02", "0.02, 0.02, 0.02"); }
+      }
+    }
+  }
+}
+"""
+FAKE_CORNERS = {"slow": ("slow.lib", "ss", 1.08, 125.0), "typical": ("typ.lib", "tt", 1.2, 25.0), "fast": ("fast.lib", "ff", 1.32, -40.0)}
+FAKE_NETLIST = """* a stand-in kit's inverter
+.subckt inv A Y VDD VSS
+MN Y A VSS VSS nch w=1u l=1u
+MP Y A VDD VDD pch w=2u l=1u
+.ends
+"""
+
+
+def fake_lib_text(corner, **changes):
+    _, _, v, t = FAKE_CORNERS[corner]
+    d = {"v": repr(v), "t": repr(t), "itr": "50", "itf": "50", "otr": "50", "otf": "50", "extra_pin": "", "out": "Y"}
+    d.update(changes)
+    return FAKE_LIB % d
+
+
+class CommandRefusals(unittest.TestCase):
+    """PA2's (WPA's finding 12, T6 rows 26, 31 and 36): the command's refusals, on a stand-in kit of three small timing
+    files, the LEF of LefForms and a netlist of one inverter, written here; no kit and no simulator.
+
+    The stand-in's tables, worked by PA2 (slews 10, 20, 40 ps; loads 1, 5, 10 fF; the input 2 fF, so L = 8 fF):
+    cell_rise = slew + load, cell_fall = slew + 2 x load, rise_transition 30 ps and fall_transition 20 ps everywhere. The
+    fixed point: s_r = 30, s_f = 20; cell_rise(20, 8) = 28, cell_fall(30, 8) = 46 (both straight in each axis, so the
+    bilinear reading is exact); the delay (28 + 46) / 2 = 37.0 ps at each corner."""
+
+    def setUp(self):
+        self.wp = C.tool("write_profile")
+        self.root = tempfile.mkdtemp(prefix="pa-fake-kit-")
+        self.saved = (dict(self.wp.KITS), self.wp.tree_spice, os.environ.get("PDK_ROOT"))
+        self.wp.KITS["fake"] = {"library": "fakelib", "inverter": "inv", "corners": FAKE_CORNERS, "timing_dir": "lib",
+                                "lef": "tech.lef", "spice": "cells.spice", "chain_note": ""}
+        self.wp.tree_spice = lambda: FakeSpice(STAGES)
+        self.write_kit()
+
+    def tearDown(self):
+        kits, spice, pdk = self.saved
+        self.wp.KITS.clear()
+        self.wp.KITS.update(kits)
+        self.wp.tree_spice = spice
+        if pdk is None:
+            os.environ.pop("PDK_ROOT", None)
+        else:
+            os.environ["PDK_ROOT"] = pdk
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def write_kit(self, **texts):
+        """The stand-in kit under self.root/fake: each timing file as fake_lib_text gives it unless texts names it."""
+        base = os.path.join(self.root, "fake")
+        os.makedirs(os.path.join(base, "lib"), exist_ok=True)
+        for corner, (fname, _, _, _) in FAKE_CORNERS.items():
+            with io.open(os.path.join(base, "lib", fname), "w", encoding="utf-8", newline="\n") as f:
+                f.write(texts.get(corner, fake_lib_text(corner)))
+        for name, text in (("tech.lef", LEF), ("cells.spice", FAKE_NETLIST)):
+            with io.open(os.path.join(base, name), "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+
+    def test_the_stand_in_kit_is_written(self):
+        """Unchanged, the stand-in kit is built: each refusal below is its change's."""
+        p = C.must(self, "build", self.wp.build, "fake", self.root, False)
+        for c, (_, section, v, t) in FAKE_CORNERS.items():
+            self.assertEqual((p["corners"][c]["supply_v"], p["corners"][c]["temperature_c"], p["corners"][c]["process_section"]), (v, t, section))
+            self.assertAlmostEqual(p["gate_delay_ps"][c]["value"], 37.0, delta=1e-9, msg=c)
+        self.assertEqual(p["devices"]["inverter_nmos"]["model"], "nch")
+        self.assertEqual(p["devices"]["inverter_pmos"]["model"], "pch")
+        self.assertNotIn("chain_delay_ps", p)
+
+    def test_each_refusal_of_the_kits_files(self):
+        cases = (
+            ("the slow file's supply not the contract's", {"slow": fake_lib_text("slow", v="1.09")}),
+            ("the typical file's supply not the contract's", {"typical": fake_lib_text("typical", v="1.1")}),
+            ("the fast file's temperature not the contract's", {"fast": fake_lib_text("fast", t="-39.0")}),
+            ("the slow file's temperature not the contract's", {"slow": fake_lib_text("slow", t="125.5")}),
+            ("input_threshold_pct_rise not 50", {"slow": fake_lib_text("slow", itr="40")}),
+            ("input_threshold_pct_fall not 50", {"typical": fake_lib_text("typical", itf="60")}),
+            ("output_threshold_pct_rise not 50", {"fast": fake_lib_text("fast", otr="30")}),
+            ("output_threshold_pct_fall not 50", {"slow": fake_lib_text("slow", otf="70")}),
+            ("the typical file's output pin named otherwise", {"typical": fake_lib_text("typical", out="Z")}),
+            ("the fast file with a second input", {"fast": fake_lib_text("fast", extra_pin="\n    pin (B) { direction : input; capacitance : 0.002; }")}),
+            ("two inputs in every file", dict((c, fake_lib_text(c, extra_pin="\n    pin (B) { direction : input; capacitance : 0.002; }")) for c in FAKE_CORNERS)),
+        )
+        for what, texts in cases:
+            self.write_kit(**texts)
+            exc = C.must_refuse(self, self.wp.ProfileFault, what, self.wp.build, "fake", self.root, False)
+            self.assertTrue(str(exc).strip(), what)
+        self.assertEqual(len(cases), 11)
+
+    def test_the_command_refuses_and_writes_nothing(self):
+        """main(): exit 0 and a file with the chain on the unchanged stand-in (the runner standing in); exit 1 and no
+        file for a header not the contract's; and an exception that is neither ProfileFault nor LibertyError is not
+        caught: it leaves main (a traceback, and python exits 1) and no file is written."""
+        os.environ["PDK_ROOT"] = self.root
+        out = os.path.join(self.root, "out.json")
+        self.assertEqual(C.must(self, "main", self.wp.main, ["write_profile.py", "fake", out]), 0)
+        with open(out, "rb") as f:
+            prof = json.loads(f.read().decode("utf-8"))
+        self.assertEqual(sorted(prof["chain_delay_ps"]), sorted(C.CORNERS))
+        os.remove(out)
+        self.write_kit(slow=fake_lib_text("slow", v="1.09"))
+        self.assertEqual(C.must(self, "main, a header", self.wp.main, ["write_profile.py", "fake", out]), 1)
+        self.assertFalse(os.path.exists(out))
+        self.write_kit()
+        saved = self.wp.build
+
+        def broken(kit, pdk_root, chain=True):
+            raise RuntimeError("a fault of the command's own")
+        self.wp.build = broken
+        try:
+            exc = C.must_refuse(self, RuntimeError, "main, another exception", self.wp.main, ["write_profile.py", "fake", out])
+            self.assertIn("own", str(exc))
+        finally:
+            self.wp.build = saved
+        self.assertFalse(os.path.exists(out))
+
+    def test_a_chain_missing_a_corner(self):
+        whole = {"slow": 1, "typical": 2, "fast": 3}
+        self.assertIs(C.must(self, "whole_chain", self.wp.whole_chain, whole), whole)
+        for corners in (("slow", "typical"), ("typical", "fast"), ("slow",), (), ("slow", "typical", "fast", "other")):
+            C.must_refuse(self, self.wp.ProfileFault, "the chain at %r" % (corners,), self.wp.whole_chain, dict((c, 1) for c in corners))
+
+    def test_devices_by_their_bulk_not_their_names(self):
+        """T6 row 31: a device is n-channel by its bulk on the ground side, whatever its model's name says."""
+        roles = {"A": "inp", "Y": "out", "VDD": "vdd", "VSS": "vss"}
+        pins = ["A", "Y", "VDD", "VSS"]
+        got = C.must(self, "devices", self.wp.devices, "inv", ["MN Y A VSS VSS pfet_by_name w=1u", "MP Y A VDD VDD nfet_by_name w=2u"], roles, pins)
+        self.assertEqual(got["inverter_nmos"]["model"], "pfet_by_name")
+        self.assertEqual(got["inverter_pmos"]["model"], "nfet_by_name")
+        for what, body in (("a bulk on the output", ["MN Y A VSS Y nch", "MP Y A VDD VDD pch"]),
+                           ("two on the ground side", ["MN Y A VSS VSS nch", "MP Y A VDD VSS pch"]),
+                           ("one device", ["MN Y A VSS VSS nch"])):
+            C.must_refuse(self, self.wp.ProfileFault, what, self.wp.devices, "inv", body, roles, pins)
 
 
 if __name__ == "__main__":

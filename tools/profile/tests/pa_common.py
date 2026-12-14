@@ -57,6 +57,9 @@ CONTRACT = {
 }
 CORNERS = ("slow", "typical", "fast")
 TABLES = ("cell_rise", "cell_fall", "rise_transition", "fall_transition")
+# the units the README names ("Units"), each with what it is in ps or fF, written here from the units' definitions
+TIME_UNITS_PS = {"s": "1e12", "ms": "1e9", "us": "1e6", "ns": "1e3", "ps": "1", "fs": "1e-3"}
+CAP_UNITS_FF = {"pf": "1e3", "ff": "1"}
 
 
 def load_path(name, path):
@@ -131,6 +134,28 @@ def message_faults(msg, cell, table, passed, all_vars=(SLEW_VAR, LOAD_VAR)):
             if other != passed[0][0] and other in msg:
                 faults.append("names the other axis %s" % other)
     return faults
+
+
+def must(case, what, fn, *args):
+    """fn(*args), a call of the tool that must answer: whatever it raises is a failed assertion of the case
+    (case.fail, naming what and the exception), not an error of the test. So a broken tool that raises where it should
+    answer is judged by an assertion (tests/breaks.py counts only those as caught)."""
+    try:
+        return fn(*args)
+    except Exception as exc:
+        case.fail("%s: raised %s: %s" % (what, type(exc).__name__, exc))
+
+
+def must_refuse(case, kind, what, fn, *args):
+    """fn(*args), a call of the tool that must raise kind (an exception class): its answer, or an exception of another
+    class, is a failed assertion of the case. Returns the exception."""
+    try:
+        got = fn(*args)
+    except Exception as exc:
+        if not isinstance(exc, kind):
+            case.fail("%s: raised %s (%s), not %s" % (what, type(exc).__name__, exc, kind.__name__))
+        return exc
+    case.fail("%s: answered %r; %s was wanted" % (what, got, kind.__name__))
 
 
 def report(line):

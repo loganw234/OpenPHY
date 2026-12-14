@@ -65,7 +65,7 @@ class KitTables(unittest.TestCase):
         for kit, k in sorted(C.KITS.items()):
             for corner in C.CORNERS:
                 path = C.timing_path(kit, corner)
-                L = lib.Library(path)
+                L = C.must(self, "%s %s: Library()" % (kit, corner), lib.Library, path)
                 S = two.SecondLibrary(path)
                 for cell in (k["inv"], k["nand"]):
                     pins = S.pins(cell)
@@ -85,11 +85,15 @@ class KitTables(unittest.TestCase):
                             for s, l, kind in points_for(variables, axes, rng):
                                 kinds[kind] = kinds.get(kind, 0) + 1
                                 want = two.interpolate(variables, axes, values, s, l)
+                                where = "%s %s %s %s->%s %s at (%r ps, %r fF, %s)" % (kit, corner, cell, inp, out, table, s, l, kind)
                                 try:
                                     got, err = L.lookup(cell, out, inp, table, s, l), None
                                 except lib.OutsideTableError as exc:
                                     got, err = None, exc
-                                where = "%s %s %s %s->%s %s at (%r ps, %r fF, %s)" % (kit, corner, cell, inp, out, table, s, l, kind)
+                                except Exception as exc:
+                                    # any other error is a failure of this test, judged by its assertion below
+                                    failures.append("%s: raised %s: %s" % (where, type(exc).__name__, exc))
+                                    continue
                                 if isinstance(want, list):
                                     n_outside += 1
                                     if err is None:
@@ -109,7 +113,7 @@ class KitTables(unittest.TestCase):
                                     if d > TOL * scale:
                                         failures.append("%s: %r against the second reader's %r" % (where, got, float(want)))
                                     if not public_done:
-                                        pub = lib.lookup(path, cell, out, inp, table, s, l)
+                                        pub = C.must(self, where + ": lookup()", lib.lookup, path, cell, out, inp, table, s, l)
                                         n_public += 1
                                         public_done = True
                                         if pub != got:
@@ -128,7 +132,7 @@ class KitTables(unittest.TestCase):
         for kit, k in sorted(C.KITS.items()):
             for corner in C.CORNERS:
                 path = C.timing_path(kit, corner)
-                L = lib.Library(path)
+                L = C.must(self, "%s %s: Library()" % (kit, corner), lib.Library, path)
                 S = two.SecondLibrary(path)
                 for cell in (k["inv"], k["nand"]):
                     pins = S.pins(cell)
@@ -136,8 +140,9 @@ class KitTables(unittest.TestCase):
                     got = {}
                     for p in inputs:
                         want = float(S.pin_capacitance_ff(cell, p))
-                        a = L.pin_capacitance_ff(cell, p)
-                        b = lib.pin_capacitance_ff(path, cell, p)
+                        where = "%s %s %s pin %s" % (kit, corner, cell, p)
+                        a = C.must(self, where + ": Library", L.pin_capacitance_ff, cell, p)
+                        b = C.must(self, where + ": pin_capacitance_ff()", lib.pin_capacitance_ff, path, cell, p)
                         n += 1
                         got[p] = a
                         if a != want or b != want:

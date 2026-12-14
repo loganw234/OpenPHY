@@ -16,10 +16,12 @@ at the end of a line joins it to the next, outside a string and inside one.
 
 How a table is read. A table group names its template (`cell_rise (TEMPLATE) {`); the template's `variable_1` and
 `variable_2` say which axis is the input transition and which the output load; the table's own `index_1` and
-`index_2` are its axes, and the template's are used only where the table has none. `values` holds one row per entry
-of `index_1`, each row one value per entry of `index_2`. A value between entries is read by straight lines in each
-axis (bilinear interpolation); a value exactly at an entry is that entry. Nothing beyond the first or the last entry
-of an axis is answered.
+`index_2` are its axes, and the template's are used only where the table has none. `values` holds one quoted string
+(a row) per entry of `index_1`, each row one value per entry of `index_2`; rows of other lengths, or another number
+of rows, are refused even when the total is right. Only the four tables of the contract (cell_rise, cell_fall,
+rise_transition, fall_transition) are read; any other name is refused. A value between entries is read by straight
+lines in each axis (bilinear interpolation); a value exactly at an entry is that entry. Nothing beyond the first or
+the last entry of an axis is answered.
 
 Units. The call is in ps and fF. The file's `time_unit` and `capacitive_load_unit` say what its numbers are; every
 number of the table asked for is converted to the call's units from its own decimal text (Python's decimal module),
@@ -33,8 +35,11 @@ import re
 AXIS_SLEW = "input_net_transition"
 AXIS_LOAD = "total_output_net_capacitance"
 AXIS_UNIT = {AXIS_SLEW: "ps", AXIS_LOAD: "fF"}
+# the four tables of the contract (gate A's README, "What the parcel must provide"); any other name is refused
+TABLES = ("cell_rise", "cell_fall", "rise_transition", "fall_transition")
 
-# ps in one of each time unit Liberty allows, and fF in one of each capacitance unit
+# ps in one of each time unit this reader reads (s, ms, us, ns, ps, fs), and fF in one of each capacitance unit it reads
+# (pf, ff); any other unit is refused. tests/test_forms.py holds each against the second reader's table and by hand values
 TIME_PS = {"s": decimal.Decimal("1e12"), "ms": decimal.Decimal("1e9"), "us": decimal.Decimal("1e6"),
            "ns": decimal.Decimal("1e3"), "ps": decimal.Decimal("1"), "fs": decimal.Decimal("1e-3")}
 CAP_FF = {"pf": decimal.Decimal("1e3"), "ff": decimal.Decimal("1")}
@@ -473,6 +478,8 @@ class Library(object):
                                                                      ", ".join(repr(g.one("when")) for g in cands), len(plain)))
 
     def table(self, cell, output_pin, related_pin, table):
+        if table not in TABLES:
+            raise LibertyError("%s: the table %r is not one of %s; the reader reads only those" % (cell, table, ", ".join(TABLES)))
         g = self.arc(cell, output_pin, related_pin, table)
         tabs = g.sub(table)
         if len(tabs) != 1:
@@ -532,14 +539,19 @@ class Library(object):
         vals = t.complex.get("values")
         if not vals or len(vals) != 1:
             raise LibertyError("%s: %s values" % (where, "no" if not vals else "%d sets of" % len(vals)))
-        flat = numbers_of(",".join(vals[0]), where + " values")
+        # each argument of values (a quoted string) is a row
+        rows = [numbers_of(r, where + " values") for r in vals[0]]
+        flat = [x for r in rows for x in r]
         tps = self.time_ps()
         shape = [len(a) for a in axes]
-        want = 1
-        for n in shape:
-            want *= n
-        if len(flat) != want:
-            raise LibertyError("%s: %d values for axes of %s entries" % (where, len(flat), " by ".join(str(n) for n in shape) or "no"))
+        # a row for each entry of index_1, each with a value for each entry of index_2; a table of one axis is one row,
+        # a scalar table one row of one value: too few or too many values, and rows of other lengths even when the
+        # total is right, are refused (until round 2 only the total was checked: WPA's finding 5)
+        n_rows, n_cols = (shape[0], shape[1]) if len(shape) == 2 else (1, shape[0] if shape else 1)
+        if len(rows) != n_rows or any(len(r) != n_cols for r in rows):
+            raise LibertyError("%s: %d values in %d strings (of %s); axes of %s entries want %d strings of %d"
+                               % (where, len(flat), len(rows), ", ".join(str(len(r)) for r in rows),
+                                  " by ".join(str(n) for n in shape) or "no", n_rows, n_cols))
         conv = [float(x * tps) for x in flat]
         if not variables:
             values = conv[0]

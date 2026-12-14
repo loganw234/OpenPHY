@@ -525,10 +525,16 @@ def build(kit, pdk_root, chain=True):
         ],
     }
     if chain:
-        if sorted(chains) != sorted(CORNERS):
-            raise ProfileFault("the chain was simulated at %r, not at the three corners" % sorted(chains))
-        profile["chain_delay_ps"] = chains
+        profile["chain_delay_ps"] = whole_chain(chains)
     return profile
+
+
+def whole_chain(chains):
+    """The chain's figures, refused unless they are at the three corners (a test holds the refusal: the loop above
+    always gives all three)."""
+    if sorted(chains) != sorted(CORNERS):
+        raise ProfileFault("the chain was simulated at %r, not at the three corners" % sorted(chains))
+    return chains
 
 
 def main(argv):

@@ -1,17 +1,33 @@
-"""Parcel A's breaks: each a change to a copy of the tool that a test must catch.
+"""Parcel A's breaks: each a change to a copy of the tool that a test must catch by an assertion.
 
-    python3 -I -B tools/profile/tests/breaks.py [--jobs N] [--every] [ID ...]
+    python3 -I -B tools/profile/tests/breaks.py [--jobs N] [--every] [--keep DIR] [ID ...]
 
-For each break: liberty.py and write_profile.py are copied to a new directory; the break's old text must stand there
+The baseline first: the tests the chosen breaks are aimed at are run once on an unbroken copy of the tool. Every one
+of them must pass (each test "ok", none failed, raised or skipped, at least one test in each selection, the runner's
+record whole); if one does not, no break is judged and the exit code is 1.
+
+Then each break: liberty.py and write_profile.py are copied to a new directory; the break's old text must stand there
 exactly once (else the break is void, and counted so); it is replaced by the new text; the tests the break is aimed
-at are run on the copy (PA_TOOL_DIR names it), each as `python3 -I -B -m unittest discover -s tools/profile/tests
--p FILE [-k NAME]`, until one fails (with --every: all of them, and a count for each test of the breaks it caught
-alone). Caught: a test failed (or errored). Missed: every aimed test passed. Before the
-breaks, the aimed tests are run once on an unbroken copy and must all pass, or nothing is judged.
+at are run on the copy (PA_TOOL_DIR names it), each selection through `tests/pa_run.py`, which writes what became of
+each test (ok, fail, error, skip). A selection's run on the broken copy is judged:
+- a time-out: the run took longer than its limit (five times the baseline's time, at least 120 s) and was stopped;
+otherwise, against its baseline:
+- caught by an assertion: a test that passed on the baseline now fails by its own assertion (unittest's failure);
+- an error: no such failure, and a test (or a class's set-up, or the file's loading) raised, or the runner left no
+  whole record;
+- tests gone: none of those, and a test of the baseline did not run or was skipped;
+- missed: every test of the baseline passed again.
+A break is CAUGHT only by an assertion. The selections are run in order until one catches it by an assertion (with
+--every: all of them, and for each selection a count of the kinds it gave over the breaks run on it); a break that
+no selection catches by an assertion is counted by the first, in the order error, time-out, tests gone, missed, that
+any of its selections gave.
 
-Prints a line per break and a count last. Exit 0 when every break is caught, 1 otherwise. Runs in the image.
+Prints a line per break, the count by kind last. Exit 0 only when every break is caught by an assertion; 1
+otherwise (any error, time-out, tests gone, miss or void). --keep DIR writes each break's records there. Runs in
+the image.
 """
 import concurrent.futures
+import json
 import os
 import shutil
 import subprocess
@@ -29,6 +45,8 @@ CAPS = ("test_kit_tables.py", "test_input_capacitances")
 PROFILE = ("test_profile.py", "ProfileFigures")
 CHAIN = ("test_profile.py", "Chain")
 LEF = ("test_profile.py", "LefForms")
+REFUSE = ("test_profile.py", "CommandRefusals")
+FIXED = ("test_profile.py", "FixedPointBounds")
 
 L, W = "liberty.py", "write_profile.py"
 
@@ -107,10 +125,34 @@ BREAKS = (
      "            if len(tmpls) > 1:", "            if False:", (FORMS,)),
     ("L36", L, "an axis with an entry twice taken",
      "                if not a < b:", "                if not a <= b:", (FORMS,)),
+    # L37 re-aimed by PA2 in round 2: the count check it broke was replaced by the rows check below
     ("L37", L, "a table with too many values taken",
-     "        if len(flat) != want:", "        if len(flat) < want:", (FORMS,)),
+     "        if len(rows) != n_rows or any(len(r) != n_cols for r in rows):",
+     "        if len(rows) < n_rows or any(len(r) < n_cols for r in rows):", (FORMS,)),
     ("L38", L, "a pin's capacitance taken as pF whatever the file says",
      '% (cell, pin)) * self.cap_ff())', "% (cell, pin)) * 1000)", (FORMS,)),
+    # PA2's, round 2
+    ("L39", L, "rows of unequal length taken when the total is right (round 1's rule; WPA's finding 5)",
+     "        if len(rows) != n_rows or any(len(r) != n_cols for r in rows):", "        if len(flat) != n_rows * n_cols:", (FORMS,)),
+    ("L40", L, "a table name outside the four read (WPA's finding 12)",
+     "        if table not in TABLES:", "        if False:", (FORMS,)),
+    ("L41", L, "1 ms taken as 1e8 ps (the planted fault of WPA's finding 1)",
+     '"ms": decimal.Decimal("1e9")', '"ms": decimal.Decimal("1e8")', (FORMS,)),
+    ("L42", L, "1 s taken as 1e9 ps",
+     'TIME_PS = {"s": decimal.Decimal("1e12")', 'TIME_PS = {"s": decimal.Decimal("1e9")', (FORMS,)),
+    ("L43", L, "1 fs taken as 1e3 ps",
+     '"fs": decimal.Decimal("1e-3")', '"fs": decimal.Decimal("1e3")', (FORMS,)),
+    ("L44", L, "a library with no time_unit read in ps, not ns",
+     'text = self.attr("time_unit", "1ns")', 'text = self.attr("time_unit", "1ps")', (FORMS,)),
+    ("L45", L, "the template's index lines taken only for a table with no index line of its own (WPA's T6 row 4)",
+     "own = t.complex.get(key) or tmpl.complex.get(key)",
+     'own = t.complex.get(key) if (t.complex.get("index_1") or t.complex.get("index_2")) else tmpl.complex.get(key)',
+     (FORMS,)),
+    ("WPA-B1", L, "the two weights of the shortcut for a point on a load entry exchanged (WPA's break, finding 6)",
+     "            return (1.0 - t) * v[i][j] + t * v[i + 1][j]", "            return t * v[i][j] + (1.0 - t) * v[i + 1][j]", (FORMS, TABLES)),
+    ("WPA-B2", L, "the rows cut by the first axis's length (WPA's break, finding 6)",
+     "            values = [conv[i * shape[1]:(i + 1) * shape[1]] for i in range(shape[0])]",
+     "            values = [conv[i * shape[0]:(i + 1) * shape[0]] for i in range(shape[0])]", (FORMS, TABLES)),
     ("W01", W, "the delay's rising arc read at the rising slew",
      "    rise = cr.at(s_f, load)", "    rise = cr.at(s_r, load)", (PROFILE,)),
     ("W02", W, "a fanout of three",
@@ -156,7 +198,33 @@ BREAKS = (
     ("W22", W, "the LEF's '#' comments read",
      '        if tok.startswith("#"):\n            continue', "        if False:\n            continue", (LEF,)),
     ("W23", W, "the chain simulated and not written (the fault r04 found, made again)",
-     '        profile["chain_delay_ps"] = chains', "        pass", (CHAIN,)),
+     '        profile["chain_delay_ps"] = whole_chain(chains)', "        pass", (CHAIN,)),
+    # PA2's, round 2
+    ("W24", W, "a header whose supply or temperature is not the contract's taken",
+     "        if v != supply or t != temp:", "        if False:", (REFUSE,)),
+    ("W25", W, "a delay threshold not 50 taken",
+     "            if lib.number(attr) != 50.0:", "            if False:", (REFUSE,)),
+    ("W26", W, "pins that differ between a kit's files taken",
+     "        elif got != pins_by_dir:", "        elif False:", (REFUSE,)),
+    ("W27", W, "a cell of more than one input taken",
+     '    if len(pins_by_dir.get("input", [])) != 1 or len(pins_by_dir.get("output", [])) != 1:',
+     '    if not pins_by_dir.get("input") or not pins_by_dir.get("output"):', (REFUSE,)),
+    ("W28", W, "a chain missing a corner written",
+     "    if sorted(chains) != sorted(CORNERS):", "    if not chains:", (REFUSE,)),
+    ("W29", W, "the stop rule's bound itself not taken as still (< for <=)",
+     "        if moved <= 1e-12 * max(s_f, s_r):", "        if moved < 1e-12 * max(s_f, s_r):", (FIXED, PROFILE)),
+    ("W30", W, "a turn more than the limit allowed",
+     "        if turns > 10000:", "        if turns > 10001:", (FIXED,)),
+    ("W31", W, "every exception caught by the command and told as a refusal",
+     "    except (ProfileFault, liberty.LibertyError) as exc:", "    except Exception as exc:", (REFUSE,)),
+    ("W32", W, "a device's side read from its source, not its bulk",
+     "        bulk, model = plain[3], plain[4]", "        bulk, model = plain[2], plain[4]", (REFUSE, PROFILE)),
+    ("W33", W, "the LEF's resistance unit not read",
+     '    for kind, unit in (("CAPACITANCE", "PICOFARADS"), ("RESISTANCE", "OHMS")):', '    for kind, unit in (("CAPACITANCE", "PICOFARADS"),):', (LEF,)),
+    ("W34", W, "the stop rule against the smaller slew",
+     "        if moved <= 1e-12 * max(s_f, s_r):", "        if moved <= 1e-12 * min(s_f, s_r):", (FIXED, PROFILE)),
+    ("WPA-B3", W, "the settledness from stage 8, not 7 (WPA's break; round 1: only gate A's check 4c saw it)",
+     "for k in (3, 7)", "for k in (3, 8)", (CHAIN,)),
 )
 
 
@@ -166,25 +234,69 @@ def copy_tool(where):
         shutil.copyfile(os.path.join(TOOL, name), os.path.join(where, name))
 
 
-def run_tests(tool_dir, selectors, every=False):
-    """[(selector, exit code, seconds, last lines)], stopping at the first that fails unless every is set."""
-    out = []
+def label(sel):
+    return "%s %s" % (sel[0], sel[1] or "(all)")
+
+
+def run_selection(tool_dir, sel, limit, work):
+    """One selection of tests on the tool in tool_dir, through pa_run.py: {sel, secs, timed_out, record, text}."""
+    pattern, name = sel
+    os.makedirs(work, exist_ok=True)
+    out = os.path.join(work, "%s-%s.json" % (pattern[:-3], name or "all"))
+    cmd = [sys.executable, "-I", "-B", os.path.join(HERE, "pa_run.py"), pattern, name or "", out]
     env = dict(os.environ, PA_TOOL_DIR=tool_dir)
-    for pattern, name in selectors:
-        cmd = [sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", HERE, "-p", pattern]
-        if name:
-            cmd += ["-k", name]
-        t0 = time.time()
-        p = subprocess.run(cmd, env=env, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    t0 = time.time()
+    timed_out = False
+    try:
+        p = subprocess.run(cmd, env=env, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=limit)
         text = p.stdout.decode("utf-8", "replace")
-        ran = [l for l in text.splitlines() if l.startswith("Ran ")]
-        out.append(((pattern, name), p.returncode, time.time() - t0, ran[-1] if ran else "(no 'Ran' line)", text))
-        if p.returncode != 0 and not every:
-            break
-    return out
+    except subprocess.TimeoutExpired as exc:
+        timed_out = True
+        text = (exc.stdout or b"").decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+    secs = time.time() - t0
+    record = None
+    if not timed_out and os.path.exists(out):
+        try:
+            with open(out, encoding="utf-8") as f:
+                got = json.load(f)
+            if got.get("complete") is True and isinstance(got.get("outcomes"), dict):
+                record = got
+        except ValueError:
+            record = None
+    return {"sel": sel, "secs": secs, "timed_out": timed_out, "record": record, "text": text}
 
 
-def judge(brk, top, every=False):
+def last_line(detail):
+    lines = [l for l in (detail or "").strip().splitlines() if l.strip()]
+    return lines[-1].strip()[:200] if lines else ""
+
+
+def kind_of(run, base_ids):
+    """(kind, [(test, the last line of what it gave)]) of a selection's run on a broken copy, against the tests that
+    passed on the baseline."""
+    if run["timed_out"]:
+        return "time-out", []
+    rec = run["record"]
+    if rec is None:
+        return "error", [("the runner", "left no whole record: " + last_line(run["text"]))]
+    outs = rec["outcomes"]
+    fails = [(t, last_line(outs[t]["detail"])) for t in sorted(base_ids) if outs.get(t, {}).get("outcome") == "fail"]
+    if fails:
+        return "assertion", fails
+    errors = [(t, last_line(o["detail"])) for t, o in sorted(outs.items()) if o["outcome"] in ("error", "fail")]
+    if errors:
+        return "error", errors
+    gone = [(t, outs[t]["outcome"] if t in outs else "did not run") for t in sorted(base_ids)
+            if outs.get(t, {}).get("outcome") != "ok"]
+    if gone:
+        return "tests gone", gone
+    return "missed", []
+
+
+ORDER = ("assertion", "error", "time-out", "tests gone", "missed")
+
+
+def judge(brk, top, base, every=False, keep=None):
     bid, fname, what, old, new, selectors = brk
     where = os.path.join(top, bid)
     copy_tool(where)
@@ -193,65 +305,99 @@ def judge(brk, top, every=False):
         text = f.read()
     n = text.count(old)
     if n != 1:
-        return bid, "VOID", "the old text stands %d times in %s" % (n, fname), []
+        return bid, "void", "the old text stands %d times in %s" % (n, fname), []
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text.replace(old, new))
-    results = run_tests(where, selectors, every)
-    caught = any(r[1] != 0 for r in results)
-    return bid, "CAUGHT" if caught else "MISSED", what, results
+    results = []
+    for sel in selectors:
+        base_ids, base_secs = base[sel]
+        run = run_selection(where, sel, max(120.0, 5.0 * base_secs), os.path.join(where, "records"))
+        kind, which = kind_of(run, base_ids)
+        results.append((sel, kind, which, run["secs"]))
+        if kind == "assertion" and not every:
+            break
+    kinds = [r[1] for r in results]
+    verdict = min(kinds, key=ORDER.index)
+    if keep:
+        d = os.path.join(keep, bid)
+        if os.path.isdir(os.path.join(where, "records")):
+            shutil.copytree(os.path.join(where, "records"), d)
+    return bid, verdict, what, results
 
 
 def main(argv):
-    jobs, every = 1, False
-    while argv[:1] in (["--jobs"], ["--every"]):
+    jobs, every, keep = 1, False, None
+    while argv[:1] in (["--jobs"], ["--every"], ["--keep"]):
         if argv[0] == "--every":
             every, argv = True, argv[1:]
+        elif argv[0] == "--keep":
+            keep, argv = os.path.abspath(argv[1]), argv[2:]
         else:
             jobs, argv = int(argv[1]), argv[2:]
     chosen = [b for b in BREAKS if not argv or b[0] in argv]
     if len(chosen) != (len(argv) or len(BREAKS)):
         sys.stdout.write("unknown break among %r\n" % argv)
         return 2
+    ids = [b[0] for b in BREAKS]
+    if len(set(ids)) != len(ids):
+        sys.stdout.write("a break's id stands twice in BREAKS\n")
+        return 2
+    if keep:
+        os.makedirs(keep, exist_ok=True)
     top = tempfile.mkdtemp(prefix="pa-breaks-")
     try:
         selectors = sorted(set(s for b in chosen for s in b[5]), key=lambda s: (s[0], s[1] or ""))
         sys.stdout.write("baseline: the aimed tests on an unbroken copy\n")
-        base = os.path.join(top, "baseline")
-        copy_tool(base)
-        bad = 0
+        where = os.path.join(top, "baseline")
+        copy_tool(where)
+        base, bad = {}, 0
         for sel in selectors:
-            r = run_tests(base, [sel])[0]
-            sys.stdout.write("  %s %s: exit %d, %.1f s, %s\n" % (sel[0], sel[1] or "(all)", r[1], r[2], r[3]))
-            if r[1] != 0:
+            run = run_selection(where, sel, 3600.0, os.path.join(where, "records"))
+            rec = run["record"]
+            outs = rec["outcomes"] if rec else {}
+            not_ok = sorted(t for t, o in outs.items() if o["outcome"] != "ok")
+            sys.stdout.write("  %s: %d tests, %d not ok, %.1f s%s\n" % (label(sel), len(outs), len(not_ok), run["secs"],
+                                                                     "" if rec else " (no whole record)"))
+            if rec is None or run["timed_out"] or not outs or not_ok:
                 bad += 1
-                sys.stdout.write(r[4][-3000:] + "\n")
+                for t in not_ok:
+                    sys.stdout.write("    %s %s: %s\n" % (t, outs[t]["outcome"], last_line(outs[t]["detail"])))
+                if rec is None:
+                    sys.stdout.write(run["text"][-3000:] + "\n")
+            base[sel] = (set(outs), run["secs"])
+        if keep:
+            shutil.copytree(os.path.join(where, "records"), os.path.join(keep, "baseline"))
         sys.stdout.flush()
         if bad:
-            sys.stdout.write("baseline: %d of %d selections fail on the unbroken tool; no break judged\n" % (bad, len(selectors)))
+            sys.stdout.write("baseline: %d of %d selections do not pass on the unbroken tool; no break judged\n" % (bad, len(selectors)))
             return 1
-        counts = {"CAUGHT": 0, "MISSED": 0, "VOID": 0}
-        by_selector = {}         # selector: [aimed and run, failed]
+        counts = dict((k, 0) for k in ORDER + ("void",))
+        by_selector = {}         # selector: {kind: count}
         with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-            futures = [pool.submit(judge, b, top, every) for b in chosen]
+            futures = [pool.submit(judge, b, top, base, every, keep) for b in chosen]
             for fut in futures:
                 bid, verdict, what, results = fut.result()
                 counts[verdict] += 1
-                for r in results:
-                    tally = by_selector.setdefault(r[0], [0, 0])
-                    tally[0] += 1
-                    tally[1] += r[1] != 0
-                by = "; ".join("%s %s exit %d %.1f s" % (r[0][0], r[0][1] or "(all)", r[1], r[2]) for r in results)
-                sys.stdout.write("%s %s: %s [%s]\n" % (bid, verdict, what, by))
-                if verdict == "MISSED":
-                    for r in results:
-                        sys.stdout.write("    %s\n" % r[3])
+                for sel, kind, _which, _secs in results:
+                    tally = by_selector.setdefault(sel, {})
+                    tally[kind] = tally.get(kind, 0) + 1
+                by = "; ".join("%s %s %.1f s" % (label(sel), kind, secs) for sel, kind, _w, secs in results)
+                shown = "CAUGHT by an assertion" if verdict == "assertion" else ("NOT CAUGHT (%s)" % verdict)
+                sys.stdout.write("%s %s: %s [%s]\n" % (bid, shown, what, by))
+                for sel, kind, which, _secs in results:
+                    for t, line in which[:3]:
+                        sys.stdout.write("    %s %s: %s: %s\n" % (label(sel), kind, t, line))
                 sys.stdout.flush()
         if every:
             for sel in sorted(by_selector, key=lambda s: (s[0], s[1] or "")):
-                sys.stdout.write("  %s %s alone: caught %d of the %d breaks aimed at it\n"
-                                 % (sel[0], sel[1] or "(all)", by_selector[sel][1], by_selector[sel][0]))
-        sys.stdout.write("breaks: %d tried, %d caught, %d missed, %d void\n" % (len(chosen), counts["CAUGHT"], counts["MISSED"], counts["VOID"]))
-        return 0 if counts["CAUGHT"] == len(chosen) else 1
+                t = by_selector[sel]
+                sys.stdout.write("  %s: of the %d breaks run on it, %s\n"
+                                 % (label(sel), sum(t.values()), ", ".join("%d %s" % (t.get(k, 0), k) for k in ORDER)))
+        sys.stdout.write("breaks: %d tried: %d caught by an assertion; not caught: %d by an error only, %d time-out, "
+                         "%d tests gone, %d missed, %d void\n"
+                         % (len(chosen), counts["assertion"], counts["error"], counts["time-out"], counts["tests gone"],
+                            counts["missed"], counts["void"]))
+        return 0 if counts["assertion"] == len(chosen) else 1
     finally:
         shutil.rmtree(top, ignore_errors=True)
 

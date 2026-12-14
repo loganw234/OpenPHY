@@ -251,8 +251,13 @@ class SecondLibrary(object):
         targ, tbody = tabs[0]
         tname = targ.strip().strip('"').strip()
         vm = re.search(r"(?<![\w.])values\s*\(([^)]*)\)", tbody)
-        vals = [x * self.time for x in numbers(vm.group(1))]
+        # each quoted string of values is a row (PA2: the rows were cut from the flat list before, which took unequal
+        # rows whose total was right; now a row is a string, and its length and their number are checked below)
+        rows = [[x * self.time for x in numbers(s)] for s in re.findall(r'"([^"]*)"', vm.group(1))]
+        vals = [x for r in rows for x in r]
         if tname == "scalar":
+            if len(rows) != 1 or len(rows[0]) != 1:
+                raise Refused("a scalar table of %s values" % [len(r) for r in rows])
             return (), [], vals[0]
         variables, tindex = self.template(tname)
         axes = []
@@ -261,12 +266,9 @@ class SecondLibrary(object):
             entries = numbers(m.group(1)) if m else tindex[k]
             scale = self.time if v == SLEW else self.cap
             axes.append([e * scale for e in entries])
-        if len(variables) == 1:
-            return tuple(variables), axes, [vals]
-        n2 = len(axes[1])
-        rows = [vals[i * n2:(i + 1) * n2] for i in range(len(axes[0]))]
-        if sum(len(r) for r in rows) != len(vals):
-            raise Refused("values do not fill the axes")
+        want = [len(axes[0])] if len(variables) == 1 else [len(axes[1])] * len(axes[0])
+        if [len(r) for r in rows] != want:
+            raise Refused("values in rows of %s; the axes want rows of %s" % ([len(r) for r in rows], want))
         return tuple(variables), axes, rows
 
 
