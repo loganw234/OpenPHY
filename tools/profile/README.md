@@ -13,9 +13,11 @@ Two things, held by gate A (`tools/profile/gate/README.md`, the contract):
   the technology LEF, and the models of the inverter's two transistors. `profiles/<kit>.json` at the root of the tree
   is what it wrote, byte for byte.
 
-Nothing here imports, opens or copies anything of `tools/profile/gate/`; no figure is typed in. The reader was written
-from the Liberty format as the kits' files show it before the gate's own reader (`libref.py`) was read (PA's ledger,
-2026-12-14); where the two would differ on a file is listed below.
+Nothing here imports, opens or copies anything of `tools/profile/gate/`; no figure is typed in. The reader was first
+written from the Liberty format as the kits' files show it before the gate's own reader (`libref.py`) was read (by
+PA's transcript, 2026-12-14: first written 10:44, `libref.py` first read 10:47 -0700); it was edited many times after,
+with `libref.py` read, so its later lines are not a blind second reading. Where the two would differ on a file is listed
+below.
 
 ## The reader
 
