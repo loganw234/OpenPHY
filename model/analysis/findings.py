@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """The lead's findings 1, 2 and 4 (brief-M), re-measured on parcel M's model.
 
-    python -I model/analysis/findings.py        (about two minutes)
+    python -I model/analysis/findings.py        (it prints its own running time at the end)
 
 1. The decimator: two votes of four against a plain sum of eight, by exact count and as the model measures
    it (loop open, a static error, 4 million UI each way).
 2. The paper's three pairs, peaking and bandwidth, with the latency as Table II gives it and doubled; measured
-   with the gate's own swept-tone functions (imported from model/gate/check.py, not copied).
+   with the gate's own swept-tone function (model/gate/check.py's transfer, imported, not copied) and the
+   stimulus it is given there (authority.json's gate_choices.transfer, passed to it whole), with the seeds
+   check 1a uses (that entry's seed_1a).
 4. Saturation: where the integral path stops, and the largest offset at which the loop still holds lock
    (worst error under 0.25 UI over the second half of 1.5 million UI, the gate's own criterion).
 """
@@ -16,6 +18,7 @@ import json
 import math
 import os
 import sys
+import time
 
 import numpy as np
 
@@ -47,8 +50,11 @@ def exact_vote(e, sigma, dens, g):
 
 
 def main():
+    t0 = time.time()
     with io.open(os.path.join(ROOT, "model", "gate", "authority.json"), encoding="utf-8") as f:
-        pl = json.load(f)["paper_loop"]
+        auth = json.load(f)
+    pl = auth["paper_loop"]
+    ch = auth["gate_choices"]["transfer"]
     c = pl["config"]
     sigma, dens = c["random_jitter_ui_rms"], c["transition_density"]
 
@@ -73,7 +79,8 @@ def main():
     for lat in (c["latency_words"], 2 * c["latency_words"]):
         row = []
         for i, st in enumerate(pl["settings"]):
-            pk, bw = gate.transfer(m, dict(c, freq_gain=st["freq_gain"], latency_words=lat), ui_s, 100 + 1000 * i)
+            seed = ch["seed_1a"]["first"] + ch["seed_1a"]["per_setting"] * i
+            pk, bw = gate.transfer(m, dict(c, freq_gain=st["freq_gain"], latency_words=lat), ui_s, seed, ch)
             row.append("%s %.2f dB %.3f MHz" % (st["name"], pk, bw / 1e6))
         print("  latency %d words: %s" % (lat, "; ".join(row)))
     print("  the paper: %s" % "; ".join("%s %.1f dB %.1f MHz" % (s["name"], s["peaking_db"], s["bandwidth_mhz"]) for s in pl["settings"]))
@@ -97,6 +104,7 @@ def main():
             slope = (y[-1] - y[n // 2]) / (n - 1 - n // 2) * 1e6
             row.append("%+.0f: %.2f UI, slope %.1f%s" % (ppm, worst, slope, "" if worst < 0.25 else " (not held)"))
         print("  %.1f million UI from rest, worst error over the second half: %s" % (n / 1e6, "; ".join(row)))
+    print("done in %.0f s" % (time.time() - t0))
     return 0
 
 

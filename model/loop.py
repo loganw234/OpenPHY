@@ -38,12 +38,42 @@ own:
 Besides the two arrays the gate reads, the result carries the model's internals for tests: "code" (the
 rotator code in use at each UI, before wrapping), "decimator" (the decimator's output for each word) and
 "freq_steps" (the frequency register after each word, in code steps per word).
+
+Entries left out take these values: ``update_ui`` absent or null is ``word_ui``; ``freq_limit_steps_per_word``
+and ``max_steps_per_update`` absent or null are no limit (with a ``lane`` the step limit must be given, below);
+``random_jitter_ui_rms`` 0; ``transition_density`` 0.5; in ``lane``, the values shown above but ``divider``,
+which must be given (a KeyError names it otherwise, as it does ``word_ui``, ``latency_words``,
+``dpc_steps_per_ui``, the two gains, ``detector`` and ``decimation``). Whole-number entries are read with int()
+and so truncated, not refused (an offset of 1.5 is read as 1); the rest with float(). A bang-bang detector's
+error of exactly 0 counts +1.
+
+What it refuses, each with a ValueError: a ``dpc_steps_per_ui`` of 0 or less; a ``phase_in_ui`` that is not
+one-dimensional; ``word_ui`` or ``update_ui`` under 1, ``latency_words`` under 1; an ``update_ui`` that does
+not divide ``word_ui``; a vote whose ``group_ui`` is under 1 or does not divide the word; a detector or
+decimation kind it does not know (the decimation's when the first block is decimated); a
+``max_steps_per_update`` under 1. With a ``lane``: an ``n_interleave`` under 1; a divider under 1 or one that
+does not divide the samplers' cycle; a ``dpc_steps_per_ui`` other than what the rotator gives at the divider;
+a ``nonlinearity_cycles_per_turn`` under 1; an ``update_offset_ui`` outside 0 to one period less one; a
+``spacing_ui`` of other than one entry per sampler; a ``max_steps_per_update`` that is not given, or that is a
+whole turn of the rotator's codes or more; an ``update_ui`` off the oscillator period's grid; a word that is
+not a whole number of sampler cycles. The class Refusals in model/tests/test_loop.py holds each, its cases
+written out.
+
+What it takes as given, unrefused: the gains, the register's limit (a negative one too), the jitter and the
+density, whatever their values; a ``dpc_steps_per_ui`` of any positive size with no lane; the lane's
+``rotator_bits``, ``n_interleave`` and ``divider`` against spec/targets.json (it reads no file), so a rotator of
+other bits or samplers is taken as given when its steps per UI agree with it; the nonlinearity's size.
+
+The random part is drawn from ``numpy.random.default_rng(seed)`` in chunks whose size depends on the run's
+length and its blocks (``latency_words`` x ``word_ui`` UI): the same seed, configuration and length give the
+same result, and the same seed at another length gives other draws. A run that is not a whole number of
+blocks is padded with its last value; the arrays returned are cut to the input's length.
 """
 import math
 
 import numpy as np
 
-_CHUNK_UI = 1 << 20          # random numbers are drawn this many UI at a time
+_CHUNK_UI = 1 << 20          # random numbers are drawn about this many UI at a time (rounded down to whole blocks)
 
 
 class Geometry(object):
@@ -51,6 +81,8 @@ class Geometry(object):
 
     def __init__(self, config):
         S = float(config["dpc_steps_per_ui"])
+        if not S > 0:
+            raise ValueError("dpc_steps_per_ui must be more than 0")
         lane = config.get("lane")
         self.lane = lane is not None
         if lane is None:
@@ -65,6 +97,8 @@ class Geometry(object):
             n = int(lane.get("n_interleave", 4))
             d = int(lane["divider"])
             bits = int(lane.get("rotator_bits", 8))
+            if n < 1:
+                raise ValueError("n_interleave must be at least 1")
             if d < 1 or n % d:
                 raise ValueError("divider %d does not divide the %d samplers' cycle" % (d, n))
             self.n_interleave = n
@@ -74,9 +108,7 @@ class Geometry(object):
             if abs(S - want) > 1e-9:
                 raise ValueError("dpc_steps_per_ui is %g; a %d-bit rotator at the oscillator's frequency with "
                                  "divider %d gives %g" % (S, bits, d, want))
-            if turn_ui != int(turn_ui):
-                raise ValueError("an oscillator period of %g UI is not a whole number of bit times" % turn_ui)
-            self.period_ui = int(turn_ui)
+            self.period_ui = int(turn_ui)           # a whole number of bit times, since d divides n
             self.offset_ui = int(lane.get("update_offset_ui", 0))
             if not 0 <= self.offset_ui < self.period_ui:
                 raise ValueError("update_offset_ui must lie inside one oscillator period")
@@ -86,6 +118,8 @@ class Geometry(object):
             self.spacing = np.asarray(sp, dtype=np.float64)
             self.inl_pp_steps = float(lane.get("nonlinearity_ui_pp", 0.0)) * S
             self.inl_cycles = int(lane.get("nonlinearity_cycles_per_turn", 1))
+            if self.inl_cycles < 1:
+                raise ValueError("nonlinearity_cycles_per_turn must be at least 1")
         self.S = S
 
     def rotator_phase_ui(self, code):
@@ -111,7 +145,8 @@ def _decimate(pd, words, W, dec):
 def simulate(config, phase_in_ui, seed):
     W = int(config["word_ui"])
     L = int(config["latency_words"])
-    U = int(config.get("update_ui") or W)
+    U = config.get("update_ui")
+    U = W if U is None else int(U)
     kp = float(config["phase_gain"])
     kf = float(config["freq_gain"])
     flim = config.get("freq_limit_steps_per_word")
@@ -124,8 +159,17 @@ def simulate(config, phase_in_ui, seed):
     dens = float(config.get("transition_density", 0.5))
     geo = Geometry(config)
 
+    if W < 1 or U < 1:
+        raise ValueError("word_ui and update_ui must be at least 1 (update_ui absent or null means word_ui)")
     if L < 1:
         raise ValueError("latency_words must be at least 1")
+    if mstep is not None and mstep < 1:
+        raise ValueError("max_steps_per_update must be at least 1 (absent or null means no limit)")
+    if geo.lane and mstep is None:
+        raise ValueError("a lane's rotator moves its code by a bounded step: max_steps_per_update must be given")
+    if geo.lane and mstep is not None and mstep >= geo.steps_per_turn:
+        raise ValueError("max_steps_per_update %d is a whole turn of the rotator's %d codes or more: its code wraps "
+                         "every turn, so no rotator makes such a move" % (mstep, geo.steps_per_turn))
     if W % U:
         raise ValueError("update_ui (%d) must divide word_ui (%d)" % (U, W))
     if U % geo.period_ui:
@@ -133,14 +177,16 @@ def simulate(config, phase_in_ui, seed):
                          "number of them" % (geo.period_ui, U))
     if W % geo.n_interleave:
         raise ValueError("a word of %d UI is not a whole number of sampler cycles (%d UI)" % (W, geo.n_interleave))
-    if dec["kind"] == "vote" and W % int(dec["group_ui"]):
-        raise ValueError("group_ui must divide word_ui")
+    if dec["kind"] == "vote" and (int(dec["group_ui"]) < 1 or W % int(dec["group_ui"])):
+        raise ValueError("group_ui must be at least 1 and divide word_ui")
     M = W // U                                  # code updates per word
     bang = det["kind"] == "bang-bang"
     if not bang and det["kind"] != "linear":
         raise ValueError("detector kind not known: %r" % det["kind"])
 
     x = np.asarray(phase_in_ui, dtype=np.float64)
+    if x.ndim != 1:
+        raise ValueError("phase_in_ui must be a one-dimensional array, one entry a UI")
     n = x.size
     B = L * W                                   # one block: the codes in use here were fixed before it began
     nblk = -(-n // B)
@@ -203,7 +249,8 @@ def simulate(config, phase_in_ui, seed):
         vout[b * L:(b + 1) * L] = v
 
         # The filter, once a word, and the accumulator, once an update. These make the next block's codes.
-        # (Sums are taken in the same order as the word-by-word loop below, so both paths agree to the bit.)
+        # (Sums are taken in the same order as the word-by-word loop below, so both paths agree to the bit:
+        # ThePhaseIsWhatTheLoopCommanded.test_fast_and_slow_paths_agree_to_the_bit holds it.)
         fs = np.cumsum(np.concatenate([[f], kf * v]))[1:]
         if mstep is None and np.abs(fs).max() <= flim:
             inc = (kp * v)[:, None] * first_upd[None, :] + fs[:, None] * ramp[None, :]

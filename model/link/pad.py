@@ -35,7 +35,8 @@ class Pad(object):
 
     @classmethod
     def from_targets(cls, end="top", targets=None):
-        """The pad of the targets file at the top or bottom of its capacitance range (F3 passes at the top)."""
+        """The pad of the targets file at the top or bottom of its capacitance range (F3's lines are worked out
+        at each end, by the targets file's pad_model.about)."""
         if targets is None:
             with io.open(os.path.join(ROOT, "spec", "targets.json"), encoding="utf-8") as f:
                 targets = json.load(f)

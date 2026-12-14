@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
 """Break the model on purpose, one change at a time, and show which of parcel M's tests catch it.
 
-    python -I model/analysis/mutate.py [SCRATCH_DIR] [--only NAME,NAME]
+    python -I model/analysis/mutate.py [SCRATCH_DIR] [--only N,N] [--jobs J]
 
 Each mutation is applied to a copy of model/ and spec/ under SCRATCH_DIR (a new temporary directory if none is
-given), never to the tree. For each it runs the tests named with it and prints how many ran, failed and
-errored, and the failing tests' names. A mutation is "caught" only if at least one named test FAILS (an
-assertion, not a crash) and the unbroken copy passes the same tests. The tree is not changed.
+given), never to the tree. First the unbroken copy runs every test of model/tests; then, for each mutation, the
+copy runs the test classes named with it, and the script prints how many ran, failed and errored, and the
+failing tests' names. A mutation is "caught" only if at least one named test FAILS (an assertion, not a crash)
+and the unbroken copy passes. A run that errors only, or that does not load (a module that fails to import
+runs one test and errors), or that takes more than 30 minutes, counts as missed. The script compares no
+counts of tests between the unbroken copy and a broken one.
+
+At the end it prints each test of model/tests that no mutation made fail (with --only, of the mutations
+run), and it exits 1 if any mutation was missed or, with every mutation run, any test was never made to fail.
 """
 import argparse
+import concurrent.futures
 import os
 import re
 import shutil
@@ -74,7 +81,113 @@ MUTATIONS = [
     ("chain drops the de-emphasis", "model/link/chain.py",
      "w = 2.0 * transmitter.waveform(bits, swing_v, deemphasis_db, os)", "w = 2.0 * transmitter.waveform(bits, swing_v, 0.0, os)",
      ["Chain"]),
+    # third round: the verifier WPM's three (its B1, B2, B3), then one for each part its finding 12 and the
+    # lead's L6 and L7 found touched by no break
+    ("WPM B1: fast path's proportional step at the last update", "model/loop.py",
+     "first_upd[0] = 1.0", "first_upd[-1] = 1.0",
+     ["ThePhaseIsWhatTheLoopCommanded"]),
+    ("WPM B2: nonlinearity half its size", "model/loop.py",
+     "0.5 * self.inl_pp_steps", "0.25 * self.inl_pp_steps",
+     ["TheRotatorWorksAtTheOscillatorsFrequency"]),
+    ("WPM B3: offset shift holds the block's first update", "model/loop.py",
+     "prev_code = upd_codes[-1]", "prev_code = upd_codes[0]",
+     ["ThePhaseIsWhatTheLoopCommanded", "TheRotatorWorksAtTheOscillatorsFrequency"]),
+    ("nonlinearity's cycles a turn ignored", "model/loop.py",
+     "np.sin(2 * np.pi * self.inl_cycles * frac)", "np.sin(2 * np.pi * frac)",
+     ["TheRotatorWorksAtTheOscillatorsFrequency"]),
+    ("phase wraps with the code (no turns counted)", "model/loop.py",
+     "return code / self.S", "return (np.mod(code, self.steps_per_turn) if self.lane else code) / self.S",
+     ["TheRotatorWorksAtTheOscillatorsFrequency", "ThePhaseIsWhatTheLoopCommanded"]),
+    ("update_ui ignored (one update a word)", "model/loop.py",
+     "U = W if U is None else int(U)", "U = W",
+     ["TheSettingFollowsSpread", "ThePhaseIsWhatTheLoopCommanded"]),
+    ("random draws not from the seed", "model/loop.py",
+     "rng = np.random.default_rng(seed)", "rng = np.random.default_rng()",
+     ["TheDraws"]),
+    ("boxcar decimator averages", "model/loop.py",
+     "return pd.reshape(words, W).sum(axis=1)", "return pd.reshape(words, W).mean(axis=1)",
+     ["ThePhaseIsWhatTheLoopCommanded", "TheDecimatorsGain"]),
+    ("gain decimator sums", "model/loop.py",
+     'return dec["gain"] * pd.reshape(words, W).mean(axis=1)', 'return dec["gain"] * pd.reshape(words, W).sum(axis=1)',
+     ["ThePhaseIsWhatTheLoopCommanded"]),
+    ("setting's proportional gain past the step limit's reach", "model/setting.json",
+     '"phase_gain": 0.02,', '"phase_gain": 0.03,',
+     ["Saturation"]),
+    ("refusal gone: steps per UI against the divider", "model/loop.py",
+     "if abs(S - want) > 1e-9:", "if False:",
+     ["TheRotatorWorksAtTheOscillatorsFrequency", "Refusals"]),
+    ("refusal gone: steps per UI of 0 or less", "model/loop.py",
+     "if not S > 0:", "if False:",
+     ["Refusals"]),
+    ("refusal gone: n_interleave under 1", "model/loop.py",
+     "if n < 1:", "if False:",
+     ["Refusals"]),
+    ("refusal gone: a divider that does not divide the samplers", "model/loop.py",
+     "if d < 1 or n % d:", "if False:",
+     ["Refusals"]),
+    ("refusal gone: nonlinearity cycles under 1", "model/loop.py",
+     "if self.inl_cycles < 1:", "if False:",
+     ["Refusals"]),
+    ("refusal weakened: an offset of a whole period accepted (WPM-1's place)", "model/loop.py",
+     "if not 0 <= self.offset_ui < self.period_ui:", "if not 0 <= self.offset_ui <= self.period_ui:",
+     ["Refusals"]),
+    ("refusal weakened: a negative offset accepted", "model/loop.py",
+     "if not 0 <= self.offset_ui < self.period_ui:", "if not self.offset_ui < self.period_ui:",
+     ["Refusals"]),
+    ("refusal gone: spacing of other than one entry a sampler", "model/loop.py",
+     "if len(sp) != n:", "if False:",
+     ["Refusals"]),
+    ("refusal gone: word or update under 1", "model/loop.py",
+     "if W < 1 or U < 1:", "if False:",
+     ["Refusals"]),
+    ("update_ui 0 read as the word (the first round's reading)", "model/loop.py",
+     "U = W if U is None else int(U)", "U = int(U or W)",
+     ["Refusals"]),
+    ("refusal gone: latency under 1", "model/loop.py",
+     "if L < 1:", "if False:",
+     ["Refusals"]),
+    ("refusal gone: a step limit under 1", "model/loop.py",
+     "if mstep is not None and mstep < 1:", "if False:",
+     ["Refusals"]),
+    ("refusal gone: a lane with no step limit", "model/loop.py",
+     "if geo.lane and mstep is None:", "if False:",
+     ["Refusals"]),
+    ("refusal gone: a step limit of a whole turn", "model/loop.py",
+     "if geo.lane and mstep is not None and mstep >= geo.steps_per_turn:", "if False:",
+     ["Refusals"]),
+    ("refusal gone: an update interval that does not divide the word", "model/loop.py",
+     "if W % U:", "if False:",
+     ["Refusals"]),
+    ("refusal gone: an update off the oscillator's grid", "model/loop.py",
+     "if U % geo.period_ui:", "if False:",
+     ["TheRotatorWorksAtTheOscillatorsFrequency", "Refusals"]),
+    ("refusal gone: a word not whole sampler cycles", "model/loop.py",
+     "if W % geo.n_interleave:", "if False:",
+     ["Refusals"]),
+    ("refusal gone: a vote group under 1 or not dividing the word", "model/loop.py",
+     'if dec["kind"] == "vote" and (int(dec["group_ui"]) < 1 or W % int(dec["group_ui"])):', "if False:",
+     ["Refusals"]),
+    ("refusal gone: an unknown detector kind", "model/loop.py",
+     'if not bang and det["kind"] != "linear":', "if False:",
+     ["Refusals"]),
+    ("an unknown decimation kind taken as a boxcar", "model/loop.py",
+     'raise ValueError("decimation kind not known: %r" % kind)', "return pd.reshape(words, W).sum(axis=1)",
+     ["Refusals"]),
+    ("refusal gone: an input of more than one dimension", "model/loop.py",
+     "if x.ndim != 1:", "if False:",
+     ["Refusals"]),
+    ("bond wire's inductance a tenth of the targets file's", "model/link/pad.py",
+     'pm["bond_inductance_nh"]["value"] * 1e-9', 'pm["bond_inductance_nh"]["value"] * 1e-10',
+     ["Pad"]),
+    ("waveform's samples not held a bit (tiled)", "model/link/transmitter.py",
+     "return np.repeat(levels(bits, swing_v, deemphasis_db), os)", "return np.tile(levels(bits, swing_v, deemphasis_db), os)",
+     ["Transmitter"]),
+    ("PRBS7 of another polynomial of period 127 (x^7 + x^4 + 1)", "model/link/chain.py",
+     "b = ((s >> 6) ^ (s >> 5)) & 1", "b = ((s >> 6) ^ (s >> 2)) & 1",
+     ["Chain"]),
 ]
+
+TIMEOUT_S = 1800
 
 
 def copy_tree(dst):
@@ -83,22 +196,59 @@ def copy_tree(dst):
                         ignore=shutil.ignore_patterns("__pycache__", "controls", "stubs"))
 
 
-def run_tests(root, classes):
+def test_key(name, ident):
+    """Class.test from unittest's "test_x (package.module.Class.test_x)" (or "(package.module.Class)")."""
+    if ident.endswith("." + name):
+        ident = ident[:-len(name) - 1]
+    return "%s.%s" % (ident.rsplit(".", 1)[-1], name)
+
+
+def run_tests(root, classes, verbose=False):
     cmd = [sys.executable, "-I", "-m", "unittest", "discover", "-s", "model/tests", "-t", "."]
+    if verbose:
+        cmd.append("-v")
     for c in classes:
         cmd += ["-k", c]
-    p = subprocess.run(cmd, cwd=root, capture_output=True, text=True)
+    try:
+        p = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        return 0, [], [], None, set()
     out = p.stdout + p.stderr
     ran = re.search(r"Ran (\d+) test", out)
     fails = re.findall(r"^FAIL: (\S+) \(([^)]*)\)", out, re.M)
     errs = re.findall(r"^ERROR: (\S+) \(([^)]*)\)", out, re.M)
-    return (int(ran.group(1)) if ran else 0), fails, errs, p.returncode
+    names = {test_key(t, i) for t, i in re.findall(r"^(test\w*) \(([^)]*)\)", out, re.M)}
+    return (int(ran.group(1)) if ran else 0), fails, errs, p.returncode, names
+
+
+def one(base, i):
+    name, path, old, new, classes = MUTATIONS[i]
+    d = os.path.join(base, "m%02d" % (i + 1))
+    if os.path.exists(d):
+        shutil.rmtree(d)
+    copy_tree(d)
+    fp = os.path.join(d, path)
+    with open(fp, encoding="utf-8") as f:
+        text = f.read()
+    if text.count(old) != 1:
+        return i, "NOT APPLIED: the text occurs %d times" % text.count(old), False, set()
+    with open(fp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text.replace(old, new))
+    n, fails, errs, code, _ = run_tests(d, classes)
+    if code is None:
+        return i, "MISSED: TIMED OUT after %d s" % TIMEOUT_S, False, set()
+    failed = {test_key(t, ident) for t, ident in fails}
+    caught = bool(fails)
+    line = "%s: %d ran, %d failed, %d errors; failing: %s" % (
+        "CAUGHT" if caught else "MISSED", n, len(fails), len(errs), ", ".join(sorted(failed)) or "-")
+    return i, line, caught, failed
 
 
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("scratch", nargs="?")
-    ap.add_argument("--only", default=None)
+    ap.add_argument("--only", default=None, help="mutation numbers, comma-separated")
+    ap.add_argument("--jobs", type=int, default=1)
     args = ap.parse_args(argv)
     base = args.scratch or tempfile.mkdtemp(prefix="m-mutate-")
     os.makedirs(base, exist_ok=True)
@@ -106,39 +256,29 @@ def main(argv):
     if os.path.exists(clean):
         shutil.rmtree(clean)
     copy_tree(clean)
-    every = sorted({c for m in MUTATIONS for c in m[4]})
-    n, fails, errs, code = run_tests(clean, every)
-    print("unbroken copy: %d tests ran, %d failed, %d errors" % (n, len(fails), len(errs)))
-    if fails or errs or not n:
+    n, fails, errs, code, every_test = run_tests(clean, [], verbose=True)
+    print("unbroken copy: %d tests ran, %d failed, %d errors (every test of model/tests)" % (n, len(fails), len(errs)))
+    if fails or errs or not n or code is None:
         print("the unbroken copy does not pass; no mutation can be judged")
         return 1
-    only = None if args.only is None else set(args.only.split(","))
+    print("mutations: %d" % len(MUTATIONS))
+    sys.stdout.flush()
+    picked = range(len(MUTATIONS)) if args.only is None else [int(k) - 1 for k in args.only.split(",")]
     missed = 0
-    for i, (name, path, old, new, classes) in enumerate(MUTATIONS):
-        if only and str(i + 1) not in only:
-            continue
-        d = os.path.join(base, "m%02d" % (i + 1))
-        if os.path.exists(d):
-            shutil.rmtree(d)
-        copy_tree(d)
-        fp = os.path.join(d, path)
-        with open(fp, encoding="utf-8") as f:
-            text = f.read()
-        if text.count(old) != 1:
-            print("%2d %-45s NOT APPLIED: the text occurs %d times" % (i + 1, name, text.count(old)))
-            missed += 1
-            continue
-        with open(fp, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text.replace(old, new))
-        n, fails, errs, code = run_tests(d, classes)
-        caught = bool(fails)
-        missed += 0 if caught else 1
-        print("%2d %-45s %s: %d ran, %d failed, %d errors; failing: %s" % (
-            i + 1, name, "CAUGHT" if caught else "MISSED", n, len(fails), len(errs),
-            ", ".join(sorted({t for t, _ in fails})) or "-"))
-        sys.stdout.flush()
-    print("mutations missed: %d of %d" % (missed, len(MUTATIONS) if not only else len(only)))
-    return 1 if missed else 0
+    made_to_fail = set()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+        for i, line, caught, failed in pool.map(lambda k: one(base, k), picked):
+            missed += 0 if caught else 1
+            made_to_fail |= failed
+            print("%2d %-62s %s" % (i + 1, MUTATIONS[i][0], line))
+            sys.stdout.flush()
+    print("mutations missed: %d of %d" % (missed, len(picked)))
+    never = sorted(every_test - made_to_fail)
+    print("tests of model/tests that no mutation run here made fail: %d of %d%s" % (
+        len(never), len(every_test), "" if args.only is None else " (only some mutations were run)"))
+    for t in never:
+        print("    " + t)
+    return 1 if missed or (args.only is None and never) else 0
 
 
 if __name__ == "__main__":

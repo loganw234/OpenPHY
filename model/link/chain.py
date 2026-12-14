@@ -21,7 +21,8 @@ def received(bits, rate_hz, swing_v, deemphasis_db, loss_db, pad=None, os=32):
 
 
 def edges(bits, rate_hz, swing_v, deemphasis_db, loss_db, pad=None, os=32):
-    """Crossing time of each transition against the mean crossing, in UI; NaN where the bit does not change.
+    """Crossing time of each transition against the mean crossing, in UI; NaN where the bit does not change,
+    and NaN too where it changes but no crossing is found within a bit either side (the eye closed there).
     Entry k is the edge between bit k-1 and bit k."""
     bits = np.asarray(bits)
     v = received(bits, rate_hz, swing_v, deemphasis_db, loss_db, pad, os)
