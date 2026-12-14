@@ -431,6 +431,8 @@ REFUSAL_CASES = {
     ],
     "samplers_and_divider": [
         ("n_interleave 0", _lane(n_interleave=0), _ZEROS, "n_interleave must be at least 1"),
+        ("n_interleave 1, steps per UI 256", dict(_lane(n_interleave=1, spacing_ui=[0.0]), dpc_steps_per_ui=256), _ZEROS, None),
+        ("n_interleave 2, steps per UI 128", dict(_lane(n_interleave=2, spacing_ui=[0.0, 0.0]), dpc_steps_per_ui=128), _ZEROS, None),
         ("divider 0", _lane(divider=0), _ZEROS, "does not divide"),
         ("divider 1", SETTING, _ZEROS, None),
         ("divider 2", _D2, _ZEROS, None),
@@ -505,6 +507,7 @@ REFUSAL_CASES = {
     "vote_group_and_kinds": [
         ("vote group 0", dict(SETTING, decimation={"kind": "vote", "group_ui": 0}), _ZEROS, "group_ui must be at least 1"),
         ("vote group 1", dict(SETTING, decimation={"kind": "vote", "group_ui": 1}), _ZEROS, None),
+        ("vote group 2", dict(SETTING, decimation={"kind": "vote", "group_ui": 2}), _ZEROS, None),
         ("vote group 3 (does not divide 20)", dict(SETTING, decimation={"kind": "vote", "group_ui": 3}), _ZEROS, "divide word_ui"),
         ("vote group 4", dict(SETTING, decimation={"kind": "vote", "group_ui": 4}), _ZEROS, None),
         ("detector kind 'sign'", dict(SETTING, detector={"kind": "sign"}), _ZEROS, "detector kind not known"),

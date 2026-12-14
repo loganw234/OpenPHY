@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The jitter tolerance below the paper's loop bandwidth: why the time-step loop and the paper's Fig. 17 part.
 
-    python -I model/analysis/lowfreq.py            bounds and the linear model only (seconds)
-    python -I model/analysis/lowfreq.py --model    also the time-step model, two ways (about 3 minutes)
+    python -I model/analysis/lowfreq.py            bounds and the linear model only
+    python -I model/analysis/lowfreq.py --model    also the time-step model, two ways
+    (each prints its running time at the end)
 
 For every point of both readings of Fig. 17 (model/gate/fig17_*.json) it prints:
 
@@ -16,11 +17,14 @@ For every point of both readings of Fig. 17 (model/gate/fig17_*.json) it prints:
   bounded), and the component at w of any signal bounded by M is at most 4 M / pi (a square wave's). So
   A <= (4 / pi) (a / w^2 + v / w + E), and the tolerance in UI peak to peak is at most twice that. Latency,
   quantisation and the votes that see no transition only lower it. E = 0.5 UI is a sampler at the eye's
-  edge; E = 0.33 UI is where one bit in a million fails with 7.5 ps of Gaussian jitter, past which a
-  1e-10 error ratio leaves no room;
-- with --model: the time-step model (model/loop.py) at a 1e-10 error ratio, measured as the gate measures it
-  (the tone starts at full slope with the loop at rest, 40,000 UI before the count begins) and with the tone
-  brought in over 3 periods and 4 more periods of settling before the count.
+  edge; E = 0.322 UI (the script prints it) is where one bit in a million fails with 7.5 ps of Gaussian
+  jitter, past which a 1e-10 error ratio leaves no room;
+- with --model: the time-step model (model/loop.py) at a 1e-10 error ratio, measured two ways by this
+  script's own function: "abrupt", the tone at full slope from the start with the loop at rest, 40,000 UI
+  before the count begins (as the gate measured when this script was written; the gate now brings the tone in
+  smoothly over its settling time, model/gate/check.py's tolerance, and no longer measures this way), and
+  "soft", the tone brought in over its first 3 periods, the count beginning 4 periods and 40,000 UI from the
+  start (this script's own choice, not the gate's settling time).
 """
 import argparse
 import importlib.util
@@ -29,6 +33,7 @@ import json
 import math
 import os
 import sys
+import time
 
 import numpy as np
 
@@ -86,6 +91,7 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", action="store_true")
     args = ap.parse_args(argv)
+    t0 = time.time()
     auth = read("authority.json")
     pl = auth["paper_loop"]
     readings = [read(r) for r in auth["jitter_tolerance"]["readings"]]
@@ -102,7 +108,7 @@ def main(argv):
           "million at %.4f UI rms: %.3f UI" % (votes, votes * phug / (S * W) * 1e6, sigma, e_ber6))
     head = "%-11s %6s %8s %8s %7s %8s %8s %7s" % ("setting", "kHz", "paper", "linear", "pap/lin", "bnd.50", "bnd.33", "pap/b33")
     if args.model:
-        head += " %8s %6s %8s %6s" % ("gate-way", "/pap", "soft", "/pap")
+        head += " %8s %6s %8s %6s" % ("abrupt", "/pap", "soft", "/pap")
     print(head)
     over = []
     for st in pl["settings"]:
@@ -135,6 +141,7 @@ def main(argv):
     print("points where the paper's measured tolerance (the lower reading) is above the bound: %d" % len(over))
     for o in over:
         print("  " + o)
+    print("done in %.0f s" % (time.time() - t0))
     return 0
 
 

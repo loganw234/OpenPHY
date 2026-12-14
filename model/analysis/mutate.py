@@ -185,6 +185,11 @@ MUTATIONS = [
     ("PRBS7 of another polynomial of period 127 (x^7 + x^4 + 1)", "model/link/chain.py",
      "b = ((s >> 6) ^ (s >> 5)) & 1", "b = ((s >> 6) ^ (s >> 2)) & 1",
      ["Chain"]),
+    # a break of the test file itself, for the one test that guards the tests: a group of refusal cases that
+    # no test walks
+    ("a group of refusal cases no test walks (the test file)", "model/tests/test_loop.py",
+     '    "input": [', '    "unwalked": [],\n    "input": [',
+     ["Refusals"]),
 ]
 
 TIMEOUT_S = 1800
@@ -239,8 +244,8 @@ def one(base, i):
         return i, "MISSED: TIMED OUT after %d s" % TIMEOUT_S, False, set()
     failed = {test_key(t, ident) for t, ident in fails}
     caught = bool(fails)
-    line = "%s: %d ran, %d failed, %d errors; failing: %s" % (
-        "CAUGHT" if caught else "MISSED", n, len(fails), len(errs), ", ".join(sorted(failed)) or "-")
+    line = "%s: %d ran, %d failing (%d failures, a subtest's counted apart), %d errors; failing: %s" % (
+        "CAUGHT" if caught else "MISSED", n, len(failed), len(fails), len(errs), ", ".join(sorted(failed)) or "-")
     return i, line, caught, failed
 
 
