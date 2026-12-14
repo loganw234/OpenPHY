@@ -190,6 +190,22 @@ MUTATIONS = [
     ("a group of refusal cases no test walks (the test file)", "model/tests/test_loop.py",
      '    "input": [', '    "unwalked": [],\n    "input": [',
      ["Refusals"]),
+    # parts of loop.py that no break above touches, by a reading of the list above against loop.py
+    ("offset shift holds the block's first register", "model/loop.py",
+     "prev_freq = upd_freq[-1]", "prev_freq = upd_freq[0]",
+     ["ThePhaseIsWhatTheLoopCommanded"]),
+    ("the word's frequency step all at its first update", "model/loop.py",
+     "ramp = np.full(M, 1.0 / M)", "ramp = first_upd.copy()",
+     ["ThePhaseIsWhatTheLoopCommanded"]),
+    ("linear detector's gain doubled", "model/loop.py",
+     'pd = float(det["gain_per_ui"]) * err', 'pd = 2.0 * float(det["gain_per_ui"]) * err',
+     ["ThePhaseIsWhatTheLoopCommanded"]),
+    ("random jitter twice the size asked", "model/loop.py",
+     "noise = rng.standard_normal(m) * sigma", "noise = rng.standard_normal(m) * (2 * sigma)",
+     ["TheDecimatorsGain"]),
+    ("transitions twice as dense as asked", "model/loop.py",
+     "trans = rng.random(m) < dens", "trans = rng.random(m) < min(1.0, 2 * dens)",
+     ["TheDecimatorsGain"]),
 ]
 
 TIMEOUT_S = 1800
