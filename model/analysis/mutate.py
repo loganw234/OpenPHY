@@ -206,6 +206,11 @@ MUTATIONS = [
     ("transitions twice as dense as asked", "model/loop.py",
      "trans = rng.random(m) < dens", "trans = rng.random(m) < min(1.0, 2 * dens)",
      ["TheDecimatorsGain"]),
+    # The pad's capacitance read one part in a million high: nothing but the relative check of q.c can see it
+    # (the pole's 0.06 dB and the time domain's 1 percent are far wider).
+    ("pad's capacitance one part in a million high", "model/link/pad.py",
+     "return cls(c * 1e-12, ", "return cls(c * 1.000001e-12, ",
+     ["Pad"]),
 ]
 
 TIMEOUT_S = 1800
