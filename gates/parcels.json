@@ -31,6 +31,7 @@
       "gate_sha256": "8e4b10d40bda822ca1506e11cf5a3611633951be72e4f1ee08bc7239d6aeec91",
       "pass_lines_sha256": "e52a24da8cb0505de18c65b7b057b87c18bb0f5ec17cae8a0210861379deed53",
       "work": "model/loop.py",
+      "merged": true,
       "in_image": true,
       "command": [
         "model/gate/check.py"
@@ -118,6 +119,7 @@
       "gate_sha256": "c7e76505e38159f087f78ce769562b6feb479f1305450efbc88305eff3c3249d",
       "pass_lines_sha256": "399cdafe12aef4089ffedfdedfe40dddf60e976f8574cf44b9ce69b8d3db9fe6",
       "work": "tools/profile/liberty.py",
+      "merged": true,
       "in_image": true,
       "command": [
         "tools/profile/gate/check.py"
@@ -447,6 +449,7 @@
       "gate_sha256": "de55b2e106b186ed603cf86d75c2b9262692f9015dd104f7e37c2703198fa02e",
       "pass_lines_sha256": "55068ad5ce66ea8b2b7e4490cc01de6b010431f398cdbe0c59ea85fc9a9ccfca",
       "work": "rtl/enc8b10b.v",
+      "merged": true,
       "in_image": true,
       "command": [
         "rtl/gate/check.py"
