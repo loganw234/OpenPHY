@@ -1,0 +1,18 @@
+{
+ "results": [
+  {
+   "extractor": "magic",
+   "kit": "ihp-sg13g2",
+   "result": "passed",
+   "version": "magic 8.3.706",
+   "evidence": "calib/README.md, 'The gate's runs': gate X on aibox at the seeds listed there; this file is the writer's word"
+  },
+  {
+   "extractor": "magic",
+   "kit": "sky130A",
+   "result": "passed, coupling unchecked",
+   "version": "magic 8.3.706",
+   "evidence": "calib/README.md, 'The gate's runs': gate X on aibox at the seeds listed there; this file is the writer's word"
+  }
+ ]
+}
