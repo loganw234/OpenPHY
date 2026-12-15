@@ -877,6 +877,7 @@ class Refusals(unittest.TestCase):
                      absent="ok    registry")
 
     def test_a_kit_with_no_profile_before_its_parcel_is_merged_is_a_note_and_not_a_failure(self):
+        self.c.drop_profiles()          # MADM: the case is made in the copy, not taken from the tree
         code, out = self.c.run("--no-tests")
         self.assertIn("note  kits without a profile yet (due with parcel A)", out)
         self.assertNotIn("FAIL", out)

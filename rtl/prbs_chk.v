@@ -16,7 +16,7 @@
 // count then rises), an error in the other bits of the seed words is not seen, and a slip of the line is not
 // followed. A line of zeros that ends inside the first ORDER bits of a block, followed by the pattern taken up in
 // mid-sequence, locks it on a history the pattern does not follow: it counts with no error put in (rtl/README.md,
-// "Costs and limits"; held by no test). Reset is the only way to lock again.
+// Costs and limits; held by no test). Reset is the only way to lock again.
 module prbs_chk #(parameter W = 10, parameter ORDER = 7) (input clk, input rst, input [W-1:0] din,
                                                           output [31:0] err_count, output synced);
     localparam TAP  = (ORDER == 7) ? 6 : 28;
