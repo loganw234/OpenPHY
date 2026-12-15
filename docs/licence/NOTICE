@@ -66,7 +66,9 @@ c) third_party/ttgf0p2-vgaringosc-measurements/ (six files: README.md and five t
 The kits are not in this tree. They are in the pinned tool image named in env/kits.json
 (hpretl/iic-osic-tools, tag 2026.11, by digest). From them this tree holds:
 - lines of the kits' own files, quoted with their line numbers, in
-  tools/profile/gate/authority.json and calib/gate/authority.json;
+  tools/profile/gate/authority.json, calib/gate/authority.json and
+  reference/gate/authority.json, and in the three kit profiles under profiles/, each of
+  which quotes the lines its figures were read from;
 - in env/manifests/, a list of the kit files this project reads: names, sizes and SHA-256
   hashes only, no content.
 None of the three kits has a licence file at its root in the image. Their files state their

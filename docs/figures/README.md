@@ -72,6 +72,17 @@ Limits of the checks, stated plainly:
   else. Work that comes into the tree under another name or in another directory is not seen, and a sentence that
   says it is not built then stands untrue with `--check` passing. A merged parcel is held to its work file and the
   mark, and to its README by the words cited from it; a merged parcel whose other files are gone is not seen.
+- The tests of what is there pass four forms that are not what the figures say, found by the verifier WVIS2: a
+  regular file at a reserved directory's name (`cells/ring`, no slash) is not seen, since the name is tested with
+  its slash; a work file in another letter case is not seen where the file system tells case apart (run, with
+  `calib/Flow.py` on Linux) and is seen where it does not (not run); a `"merged"` mark of any value Python takes
+  as true, the string `"false"` among them, counts as the mark (run), as `gates/run` reads it too; and a
+  kit's manifest file that is a directory counts as there (run).
+- The layout is made for the tree's counts: three kits, three dividers, six protocols, four cell parcels and two of
+  the second wave. A fourth kit's box is drawn over the aim figure's note on the first aim, and a fourth divider's
+  column past the rates figure's right edge, with `--check` passing (WVIS2's runs, in cairosvg's drawing);
+  nothing checks that a text stays inside the drawing or clear of another. A fifth cell card or a third card of
+  the second wave would be drawn past the edge too (read from the code by WVIS2, not run).
 - "Merged" in a figure is the registry's mark and the work file's presence: it says nothing of whether the parcel's
   gate passes, nor of whether its work is what its README says. No figure says that a gate passes.
 - `BUILT`'s words are each parcel's own README's; "No adapter is built" rests on PLAN.md D3's words as well (in
@@ -79,8 +90,9 @@ Limits of the checks, stated plainly:
 - The states other than the one of the tree are drawn by no test of the tree: `tests/test_figures.py` runs `--check`
   on the tree as it stands and on copies with one figure or one rate changed. The states VIS2 drew in copies on
   2026-12-15 (main before the merges, byte for byte as e0336f5 drew it; each of the six mixes of M, A and D between
-  none and all three merged; and the tree itself) and the eight stops it made are recorded in its ledger, not in
-  the tree.
+  none and all three merged; and the tree itself) and the eight stops it made are recorded in the lead's working
+  ledger, not in the tree (the copy of that ledger in `ledger/` ends on 2026-12-11). The verifier WVIS2 ran 122
+  states in copies the same day, recorded there too.
 - A parcel that is registered later, or X or R, has no sentence for its work: when its work file comes into the
   tree, marked or not, the program stops, and its words go into `BUILT` (and any text its work makes untrue into
   `TX` and `STATES`) before the figures are drawn again. So `tests/test_figures.py` fails on a seam that brings X's
@@ -91,8 +103,9 @@ Limits of the checks, stated plainly:
   a difference, with no cause named. The rule on values names five forms and no others: a value such as `file:x`
   or `mailto:a` would pass it.
 - A figure's meaning in a browser is not seen: the first figures were rendered with cairosvg only, with room left
-  around every text; the figures of the merged tree have not been rendered by any program, and no browser's
-  rendering has been looked at.
+  around every text; the figures of the merged tree were rendered with cairosvg by the verifier WVIS2, 700 and
+  1400 pixels wide, which found no text out of its box or over another; no browser's rendering has been looked
+  at.
 - The colour pairs are the program's declared pairs; colour is never the only carrier of a meaning (a state is also a
   word or a dashed against a solid outline), but a dashed outline is explained by the legend of the figure that uses
   it (aim and parcels), not by a word inside each box. While A is not merged, the Process profile box has no word

@@ -90,7 +90,10 @@ when A's SG13G2 profile has passed its seam test; then a second wave, the layout
 first four, the work of M, A and D is in the tree (above) and X's is not. Section 7 gives the later rounds, as
 intent only. Six amendments of 2026-12-12 stand beside that order
 (PLAN.md section 12): by A16 the one command is to be made faster before A, D and X go on (a whole run can now be
-made in parts and joined, below; whether such a run may decide a seam is not decided), and by A17 each kit is to
+made in parts and joined, below; A16 leaves open whether such a run may decide a seam, and the lead decided on
+2026-12-13, in its working ledger, that a joined run of a seam's last commit decides the merge while the one
+command's own files stay as they are on `main` and the seam adds no test module or gate, and that every push
+waits for a whole run made one step after another), and by A17 each kit is to
 get a set of reference circuits, simple circuits and devices with published figures, to be run through the
 generator before a cell made on that kit is trusted. By A18 the first sets are named: nineteen members over the
 three kits, each with its published figure, and with its line or the words that it has none, written before any
