@@ -16,7 +16,8 @@ and holds nothing; it prints ERROR if Yosys fails.
 The first two lines say when, on what and the load; every other line begins PASS, FAIL (a test's own assertion
 failed), ERROR (the test could not be run or judged: a compile that did not work, a time-out), SKIP (a test that is
 not run in this mode, with why), INFO (a measured figure for the README, judged by nothing) or is one of the two
-summary lines at the end. A run with a FAIL or an ERROR exits 1, else 0.
+summary lines at the end. A run with a FAIL or an ERROR exits 1, else 0; --only with a group not named above
+prints the groups and exits 2, running nothing.
 It never writes in the tree: the work directory is a temporary one (or --work).
 """
 import argparse
@@ -918,7 +919,8 @@ def t_chk(name, w, order):
 
 @test("chk.reset_clears_count_and_synced_W%d_PRBS%d")
 def t_chk_reset(w, order):
-    # twelve runs with 1 to 12 errors, each after a reset with random words on din, played twice: every reset of two
+    # twelve runs of 1 to 12 drawn error places (a place drawn twice is one error, so a run may hold fewer), each
+    # after a reset with random words on din, played twice: every reset of two
     # cycles, then every reset of one cycle. Each run's samples must start at 0 and not synced, whatever the run
     # before held. Then a reset (two cycles) in the middle of a run.
     sd = seed_words(w, order)

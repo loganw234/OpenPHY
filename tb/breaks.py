@@ -26,6 +26,7 @@ For every break that ran, its ERRORs and its tests gone are counted and printed 
 The last lines count each outcome. Exit 0 when every break chosen is CAUGHT, or NOT CAUGHT and listed below as
 equivalent; 1 when a break not listed as equivalent is NOT CAUGHT (and none is NOT JUDGED, NOT MADE or NOT RUN);
 2 when any break is NOT JUDGED, NOT MADE or NOT RUN; 3 when the unbroken sources do not pass (nothing tried).
+With --check: exit 2 when a break's text does not match rtl/, else 0.
 """
 import argparse
 import importlib.util
