@@ -36,6 +36,8 @@ class Levels(unittest.TestCase):
             self.assertEqual(BODIES[tap]["counts"]["inputs"], ["ena", "rst_n", "ui_in[0]", "ui_in[1]", "ui_in[2]", "ui_in[3]"])
 
     def test_clksel_bits_each_tap(self):
+        # typed by PX (round 1) from clksel = tap index + 2 (the design's source, as calib/README.md says), clksel
+        # on ui_in[3:0], bit 0 first, a 1 as 3.3 V; the verifier WPX redid all 14 rows (its T6 row 38)
         hi, lo = "DC 3.3", "DC 0"
         want = {3: (lo, hi, lo, lo), 5: (hi, hi, lo, lo), 7: (lo, lo, hi, lo), 9: (hi, lo, hi, lo), 13: (lo, hi, hi, lo),
                 17: (hi, hi, hi, lo), 21: (lo, lo, lo, hi), 25: (hi, lo, lo, hi), 33: (lo, hi, lo, hi), 41: (hi, hi, lo, hi),
@@ -258,7 +260,9 @@ class Predict(unittest.TestCase):
         self.assertEqual(k["wall_s"], 12.3)
 
     def test_not_a_straight_line(self):
-        # a stated fit is a straight line in N; the simulated periods are not (the multiplexer's paths differ by tap)
+        # a stated fit is a straight line in N; the simulated periods are not (the multiplexer's paths differ by tap).
+        # The bound, 0.3 ns off the least-squares line at some tap, is this parcel's own (PX, round 1), from no
+        # source; no case at the bound
         xs = [int(k) for k in self.rec["taps"]]
         ys = [self.rec["taps"][str(x)]["period_s"] * 1e9 for x in xs]
         mx, my = sum(xs) / len(xs), sum(ys) / len(ys)

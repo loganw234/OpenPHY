@@ -16,8 +16,9 @@ What it counts, break by break, from what calib/tests/run.py writes (its --json)
     break), "not applied" (the text to change is not found exactly once), and "nothing" (every test passed).
 Each break's line gives its kind and, beside it, every failure, error and test gone of its run.
 
-The copy is made under the system's temporary directory (never in the tree): calib/'s own files and its tests'
-.py files copied, and links to the tree's calib/gate, sim and third_party beside them, removed at the end; with
+The copy is made under the system's temporary directory (never in the tree): calib/'s own files (OWN: not
+README.md) and its tests' .py files copied, and links to the tree's calib/gate, sim and third_party beside them,
+removed at the end in a 'finally' (a harness that is killed leaves its copies behind); with
 --jobs N, N copies, the breaks run N at a time, one a copy. The run with no break must pass first (no failure, no
 error, no file that does not load), or no break is tried and the exit status is 1. The exit status is 0 only if
 every break tried was caught by an assertion; otherwise 3.

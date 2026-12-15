@@ -18,6 +18,8 @@ IN_IMAGE = bool(os.environ.get("PDK_ROOT")) and shutil.which("magic") is not Non
 
 class Resistance(unittest.TestCase):
     def test_networks(self):
+        # worked by hand (PX, round 1; the verifier WPX redid each, its T6 row 1): one 5 ohm; 2 + 3 in series; 4 and
+        # 4 in parallel, 2; (1 + 1) in parallel with 2, 1; the bridge as said below
         cases = [([("a", "b", 5.0)], 5.0),
                  ([("a", "m", 2.0), ("m", "b", 3.0)], 5.0),
                  ([("a", "b", 4.0), ("b", "a", 4.0)], 2.0),
