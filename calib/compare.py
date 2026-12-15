@@ -3,9 +3,11 @@ parcel's own. Runs in the tool image (gdstk, Magic, KLayout-PEX, FasterCap):
 
     python3 -I -B calib/compare.py <work directory>
 
-It prints one line per figure and writes <work directory>/compare.json. Every extraction goes through calib/flow.py
-`extract`, the command the gate calls; the references are computed here, from the kits' own files, and are this
-parcel's, not the gate's (calib/gate/ is not read).
+It prints one line per figure and writes <work directory>/compare.json; the work directory must be new or empty (it
+is refused otherwise, so that no file of an earlier run stands where Magic or FasterCap would read it). Every
+extraction goes through calib/flow.py `extract`, the command the gate calls; the references are computed here from
+the kits' own files (ITF, LEF, Magic file), but for what is said below to be assumed (a corner's 0.56 squares,
+sky130A's er 3.9), and are this parcel's, not the gate's (calib/gate/ is not read).
 
 The structures (every length in microns; L = 200 for the capacitance structures):
   trio_<s>     a minimum-width Metal1 wire v between two like neighbours l and r at spacing s, each side; s from the
@@ -25,9 +27,10 @@ The references:
           file, inside it (the reading that gives the plate the gap 0.96 - 0.42 um); two mesh refinements, the finer
           one given, the two set side by side. Ends are left out (a 2D solve), so a 3D extractor that counts the
           wire's two ends is above it by those ends.
-          Resistance: RPSQ x squares, from the ITF (Metal1 0.110, Metal2 0.088 ohm/sq; Via1 RPV 9 ohm) and, beside
-          it, from the technology LEF (Metal1 0.135, Metal2 0.103; Via1 20 ohm): the kit's two files disagree, and
-          both are given. A right-angle corner counted as 0.56 squares (the usual figure for a bend of equal widths).
+          Resistance: RPSQ x squares and Via1's RPV, read from the ITF by itf_resistance() (today Metal1 0.110,
+          Metal2 0.088 ohm/sq, Via1 9 ohm), and, beside it, the technology LEF's, read by lef_figures() (Metal1
+          0.135, Metal2 0.103; Via1 20 ohm): the kit's two files disagree, and both are given. A right-angle corner
+          counted as 0.56 squares (the usual figure for a bend of equal widths; typed here, from no file).
   sky130A: the kit's files give no permittivity (gate X says the same), so the solve is under an assumption made
           here: one dielectric of er 3.9 everywhere, at the heights the kit's Magic file gives. Its figures say only
           what such a stack gives; a ratio to them is not a check.
@@ -38,8 +41,9 @@ the perimeter figure, with the area figure, and the rest; SCALE gives the share 
 spacing, and sets the fringe part with the area figure times 2 beside the fringe part at twice the spacing.
 
 Output lines: ROW (a figure, the reference, each extractor), CHECK (the solve against a hand figure), SHIELD,
-JOINT, PARTS, SCALE, NOTE (an extraction that failed); compare.json holds every row, with each solve's coarser
-mesh beside it.
+JOINT, PARTS, SCALE, NOTE (an extraction that failed), APART (a ROW whose two extractors are more than 10 % apart)
+and SUMMARY (the count of ROWs both extractors give and of those apart; the most the two meshes are apart);
+compare.json holds every row, with each solve's coarser mesh beside it.
 """
 import io
 import json
@@ -154,6 +158,28 @@ def magic_heights(kit):
                 if len(w) == 4 and w[0] == "height" and w[1] not in out:
                     out[w[1]] = (float(w[2]), float(w[2]) + float(w[3]))
     return out
+
+
+def itf_resistance(kit):
+    """SG13G2's ITF: RPSQ of each CONDUCTOR and RPV of each VIA that gives one, {name: ohm/sq or ohm}."""
+    path = os.path.join(flow.pdk_root(), KITS[kit]["itf"])
+    out = {}
+    with io.open(path, encoding="utf-8") as f:
+        for line in f:
+            m = re.match(r"\s*(CONDUCTOR|VIA)\s+(\S+)\s*\{([^}]*)\}", line)
+            if m:
+                kv = dict(re.findall(r"(\w+)=(\S+)", m.group(3)))
+                key = "RPSQ" if m.group(1) == "CONDUCTOR" else "RPV"
+                if key in kv:
+                    out[m.group(2)] = float(kv[key])
+    return out
+
+
+def r_reference(info, figs):
+    """A resistance structure's hand figure: its Metal1 and Metal2 squares times each metal's figure, and its vias
+    times Via1's (figs from itf_resistance() or lef_figures())."""
+    return (info.get("squares_m1", 0) * figs["Metal1"] + info.get("squares_m2", 0) * figs["Metal2"]
+            + info.get("vias", 0) * figs["Via1"])
 
 
 def lef_figures(kit):
@@ -352,7 +378,7 @@ def effective_r(res, a, b):
 
 def extract(ext, kit, gds, cell, work, replace=None):
     d = os.path.join(work, "%s__%s__%s%s" % (ext, kit, cell, "__" + replace[0] if replace else ""))
-    os.makedirs(d, exist_ok=True)
+    os.makedirs(d)                      # new: an extraction never runs where an earlier one left its files
     args = [sys.executable, "-I", "-B", FLOW, "extract", ext, kit, gds, cell, "out.spice"]
     if replace:
         args.append(replace[1])
@@ -366,24 +392,35 @@ def extract(ext, kit, gds, cell, work, replace=None):
 
 # ------------------------------------------------------------------ Magic's fringe shielding: the file's figures moved one kind at a time
 
+NUMBER_TOKEN = re.compile(r"^[-+]?[0-9.]+(?:e[-+]?[0-9]+)?$", re.I)
+
+
+def scale_line(line, factors):
+    """A line that starts with a word of `factors` ({word: factor}): its first field that is a plain number, as a
+    whole field (found by its place in the line, not by its text, so a layer name holding the same digits is never
+    touched), times that word's factor. Returns (the line, 1 if changed else 0)."""
+    fields = list(re.finditer(r"\S+", line))
+    if not fields or fields[0].group() not in factors:
+        return line, 0
+    for m in fields[1:]:
+        if NUMBER_TOKEN.match(m.group()):
+            return line[:m.start()] + repr(float(m.group()) * factors[fields[0].group()]) + line[m.end():], 1
+    return line, 0
+
+
 def scaled_copy(kit, factors, work):
-    """A copy of each Magic extraction file of the kit with the first number of every line that starts with a word
-    of `factors` ({word: factor}) times that word's factor; returns (tag, replace.json path)."""
+    """A copy of each Magic extraction file of the kit with every line that starts with a word of `factors` changed
+    by scale_line(); returns (tag, replace.json path)."""
     tag = "+".join("%s_x%g" % (w, f) for w, f in sorted(factors.items()))
     d = os.path.join(work, "copies", kit, tag)
-    os.makedirs(d, exist_ok=True)
+    os.makedirs(d)
     repl, n = {}, 0
     for src in flow.extraction_files("magic", kit):
         out = []
         with io.open(src, encoding="utf-8", errors="surrogateescape") as f:
             for line in f.read().split("\n"):
-                w = line.split()
-                if w and w[0] in factors:
-                    for i, tok in enumerate(w[1:], 1):
-                        if re.match(r"^[-+]?[0-9.]+(?:e[-+]?[0-9]+)?$", tok, re.I):
-                            line = line.replace(tok, repr(float(tok) * factors[w[0]]), 1)
-                            n += 1
-                            break
+                line, k = scale_line(line, factors)
+                n += k
                 out.append(line)
         dst = os.path.join(d, os.path.basename(src))
         with io.open(dst, "w", encoding="utf-8", errors="surrogateescape", newline="\n") as f:
@@ -402,6 +439,9 @@ def main(argv):
     if len(argv) != 1:
         raise CompareFault("usage: compare.py WORKDIR")
     work = os.path.abspath(argv[0])
+    if os.path.exists(work) and (not os.path.isdir(work) or os.listdir(work)):
+        raise CompareFault("%s is not a new or empty directory: an earlier run's files would stand where Magic and "
+                           "FasterCap read" % work)
     os.makedirs(work, exist_ok=True)
     results = []
 
@@ -461,11 +501,11 @@ def main(argv):
         for cell, (rects, labels, cross, info) in sorted(structs.items()):
             mg, kp = got.get(("magic", cell)), got.get(("kpex", cell))
             if cross is None:
-                lef = lef_figures(kit)
+                lef, itr = lef_figures(kit), itf_resistance(kit)
                 r_m = effective_r(mg[1], "a", "b") if mg else None
-                itf = info.get("squares_m1", 0) * 0.110 + info.get("squares_m2", 0) * 0.088 + info.get("vias", 0) * 9.0
-                lf = info.get("squares_m1", 0) * lef["Metal1"] + info.get("squares_m2", 0) * lef["Metal2"] + info.get("vias", 0) * lef["Via1"]
-                row(kit, cell, "R a-b ohm", itf, "ITF: RPSQ x squares (%.2f M1, %.2f M2) + %d via(s) x RPV" % (info.get("squares_m1", 0), info.get("squares_m2", 0), info.get("vias", 0)),
+                itf, lf = r_reference(info, itr), r_reference(info, lef)
+                row(kit, cell, "R a-b ohm", itf, "ITF: RPSQ x squares (%.2f M1, %.2f M2) + %d via(s) x RPV (M1 %g, M2 %g, Via1 %g)"
+                    % (info.get("squares_m1", 0), info.get("squares_m2", 0), info.get("vias", 0), itr["Metal1"], itr["Metal2"], itr["Via1"]),
                     magic=r_m, extra={"lef_reference": lf})
                 say("ROW %-10s %-12s %-14s LEF reference %.2f ohm (RPERSQ M1 %.3f, M2 %.3f, Via1 %.1f)" % (kit, cell, "R a-b ohm", lf, lef["Metal1"], lef["Metal2"], lef["Via1"]))
                 continue
@@ -571,11 +611,37 @@ def main(argv):
                 d = structs["duo_0"][3]["spacing_um"]
                 say("SCALE  %-10s %-8s spacing %5.2f um: fringe share kept %.3f on the shielded edge, h = %.3f um"
                     % (kit, "duo_0", d, share, d / math.tan(share * math.pi / 2.0)))
+    for line in summary(results):
+        say(line)
     with io.open(os.path.join(work, "compare.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(results, f, indent=1)
         f.write("\n")
     say("written %s (%d rows)" % (os.path.join(work, "compare.json"), len(results)))
     return 0
+
+
+def summary(results):
+    """APART and SUMMARY lines over the ROW records: a figure both extractors give (both a number, not both 0) is
+    apart when |Magic / KLayout-PEX - 1| > 0.10, the gate's line (or KLayout-PEX gives 0 and Magic not); and the
+    most the two meshes of a solve are apart, over the rows that hold both (mesh_apart_pct)."""
+    out, both, apart = [], 0, 0
+    for r in results:
+        m, k = r.get("magic"), r.get("kpex")
+        if "figure" not in r or not isinstance(m, float) or not isinstance(k, float) or (m == 0 and k == 0):
+            continue
+        both += 1
+        if k == 0 or abs(m / k - 1) > 0.10:
+            apart += 1
+            out.append("APART %-10s %-12s %-14s magic %10.2f kpex %10.2f magic/kpex %s"
+                       % (r["kit"], r["structure"], r["figure"], m, k, "%.3f" % (m / k) if k else "-"))
+    out.append("SUMMARY extractors: %d ROW figures given by both Magic and KLayout-PEX, %d of them more than 10 %% apart"
+               % (both, apart))
+    mesh = [(abs(r["mesh_apart_pct"]), r) for r in results if isinstance(r.get("mesh_apart_pct"), float)]
+    if mesh:
+        top, r = max(mesh, key=lambda x: x[0])
+        out.append("SUMMARY mesh: the finer and the coarser mesh at most %.2f %% apart over %d ROW figures (%s %s %s)"
+                   % (top, len(mesh), r["kit"], r["structure"], r["figure"]))
+    return out
 
 
 if __name__ == "__main__":

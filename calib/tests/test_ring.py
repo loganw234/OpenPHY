@@ -1,5 +1,8 @@
 """Tests of calib/ring.py: the taps, the inputs each deck sets, the reduction, and what `predict` refuses. Pure
-Python (the published netlist and calib/ring_sim.json are read; nothing is simulated)."""
+Python (the published netlist and calib/ring_sim.json are read; nothing is simulated).
+
+Who worked each expected value is said where it is typed. Each refusal of `predict` is tried at every one of the 14
+taps where it is a check of a tap, and each looks for the file predict must not write."""
 import copy
 import io
 import json
@@ -70,6 +73,13 @@ class Reduction(unittest.TestCase):
     def test_netlist_hash(self):
         self.assertEqual(SHA, "375a0075825b4bc3af53bae0c090d2af17eb632adb1fcb61fe938eab8e47a909")
 
+    def test_card_counts(self):
+        # the published netlist's cards by kind, continuation lines joined: 8025 X, 30159 R, 48866 C. Counted by the
+        # verifier WPX by first character over the file (its run H) and the same in calib/gate/authority.json's text
+        # ("8025 transistors, 48866 C, 30159 R", not read here); `calib/ring.py reduce` prints them
+        net = ring.read_netlist()
+        self.assertEqual((len(net[2]), len(net[3]), len(net[4])), (8025, 30159, 48866))
+
     def test_loads_tied_to_supply(self):
         net = ring.read_netlist()
         red = ring.reduce(net)
@@ -84,20 +94,32 @@ class Reduction(unittest.TestCase):
             self.assertIn(net[2][i][0], names)
 
     def test_no_measured_table_read(self):
+        # five strings of the measurement's table and fit: holds that these do not stand in ring.py's source, not
+        # that no figure of the measurement does (0.24 or a figure written another way passes it)
         src = io.open(os.path.join(CALIB, "ring.py"), encoding="utf-8").read()
         for word in ("sweep_div8", "measurements", "f_ring_Hz", "0.240", "4.19"):
             self.assertNotIn(word, src)
 
 
+TAPS = [str(t) for t, _ in ring.taps()]
+
+
 class Predict(unittest.TestCase):
+    """predict on the kept record and on records changed one thing at a time. Each test but the first takes the
+    bodies built once at the module's import (ring.bodies() is set to give them back, so as not to read the netlist
+    again at each of some two hundred calls); test_kept_record_gives_the_14_taps builds them again as predict does."""
+
     def setUp(self):
         self.d = tempfile.mkdtemp(prefix="pxtest-ring-")
         self.saved = ring.RECORD
+        self.real_bodies = ring.bodies
+        ring.bodies = lambda: (SHA, BODIES)
         with io.open(ring.RECORD, encoding="utf-8") as f:
             self.rec = json.load(f)
 
     def tearDown(self):
         ring.RECORD = self.saved
+        ring.bodies = self.real_bodies
         shutil.rmtree(self.d)
 
     def predict_with(self, rec):
@@ -109,7 +131,28 @@ class Predict(unittest.TestCase):
         with io.open(out, encoding="utf-8") as f:
             return json.load(f)
 
+    def refused(self, rec, what):
+        """predict on rec: refused (RingFault, by exit 2 through main) and no file written."""
+        ring.RECORD = os.path.join(self.d, "rec.json")
+        with io.open(ring.RECORD, "w", encoding="utf-8") as f:
+            json.dump(rec, f)
+        out = os.path.join(self.d, "p.json")
+        if os.path.exists(out):
+            os.remove(out)
+        try:
+            got = ring.main(["predict", out])
+        except Exception as exc:          # anything but exit 2 is a failure of this test, not an error
+            got = exc
+        self.assertEqual(got, 2, what)
+        self.assertFalse(os.path.exists(out), "%s: predict wrote %s" % (what, out))
+
+    def changed(self, tap, **kw):
+        rec = copy.deepcopy(self.rec)
+        rec["taps"][tap].update(kw)
+        return rec
+
     def test_kept_record_gives_the_14_taps(self):
+        ring.bodies = self.real_bodies
         got = self.predict_with(self.rec)
         self.assertEqual(sorted(got), ["periods_s"])
         self.assertEqual(sorted(got["periods_s"], key=int), [str(t) for t, _ in ring.taps()])
@@ -120,22 +163,68 @@ class Predict(unittest.TestCase):
     def test_refused_other_netlist(self):
         rec = copy.deepcopy(self.rec)
         rec["netlist_sha256"] = "0" * 64
-        with self.assertRaises(ring.RingFault):
-            self.predict_with(rec)
+        self.refused(rec, "netlist")
+
+    def test_refused_other_kit_and_corner(self):
+        for key, value in (("kit", "gf180mcuC"), ("corner", {"process_section": "ff", "supply_v": 3.3, "temperature_c": 25.0}),
+                           ("corner", {"process_section": "typical", "supply_v": 3.0, "temperature_c": 25.0}),
+                           ("corner", {"process_section": "typical", "supply_v": 3.3, "temperature_c": 27.0})):
+            rec = copy.deepcopy(self.rec)
+            rec[key] = value
+            self.refused(rec, "%s %r" % (key, value))
 
     def test_refused_other_deck_each_tap(self):
-        for tap in ("3", "161"):
-            rec = copy.deepcopy(self.rec)
-            rec["taps"][tap]["body_sha256"] = "0" * 64
-            with self.assertRaises(ring.RingFault, msg=tap):
-                self.predict_with(rec)
+        for tap in TAPS:
+            self.refused(self.changed(tap, body_sha256="0" * 64), "body at tap " + tap)
+
+    def test_refused_other_clksel_each_tap(self):
+        for tap in TAPS:
+            self.refused(self.changed(tap, clksel=self.rec["taps"][tap]["clksel"] + 1), "clksel at tap " + tap)
+
+    def test_refused_other_simulator_each_tap(self):
+        for tap in TAPS:
+            self.refused(self.changed(tap, simulator="Xyce 7.8"), "simulator at tap " + tap)
 
     def test_refused_missing_tap_each(self):
-        for tap in ("3", "41", "161"):
+        for tap in TAPS:
             rec = copy.deepcopy(self.rec)
             del rec["taps"][tap]
-            with self.assertRaises(ring.RingFault, msg=tap):
-                self.predict_with(rec)
+            self.refused(rec, "tap %s absent" % tap)
+
+    def test_refused_period_not_t4_less_t3_each_tap(self):
+        for tap in TAPS:
+            r = self.rec["taps"][tap]
+            self.refused(self.changed(tap, period_s=r["period_s"] * (1 + 1e-6)), "period at tap " + tap)
+            self.refused(self.changed(tap, period_before_s=r["period_before_s"] * (1 + 1e-6)), "period before at tap " + tap)
+
+    def test_refused_crossings_out_of_order_each_tap(self):
+        for tap in TAPS:
+            r = self.rec["taps"][tap]
+            # the three crossings moved down so that t2 is 0.1 ns before 0, the periods kept as t4 - t3 and t3 - t2
+            # of the moved crossings (still settled): refused by 0 < t2 alone
+            s = r["t2_s"] + 1e-10
+            t2, t3, t4 = r["t2_s"] - s, r["t3_s"] - s, r["t4_s"] - s
+            self.refused(self.changed(tap, t2_s=t2, t3_s=t3, t4_s=t4, period_s=t4 - t3, period_before_s=t3 - t2),
+                         "t2 below 0 at tap " + tap)
+            # t3 and t4 swapped, the periods kept as t4 - t3 and t3 - t2 of those crossings
+            t2, t3, t4 = r["t2_s"], r["t4_s"], r["t3_s"]
+            self.refused(self.changed(tap, t2_s=t2, t3_s=t3, t4_s=t4, period_s=t4 - t3, period_before_s=t3 - t2),
+                         "t3 after t4 at tap " + tap)
+
+    def test_settled_bound_each_side(self):
+        # the bound is ring.SETTLED, 0.001: a record whose period and the one before differ by 0.0009 is taken, by
+        # 0.0011 (either way) refused; t2 set so that the record stays t4 - t3 and t3 - t2 (worked here, by PX2)
+        self.assertEqual(ring.SETTLED, 0.001)
+        for tap in TAPS:
+            r = self.rec["taps"][tap]
+            for x, ok in ((0.0009, True), (-0.0009, True), (0.0011, False), (-0.0011, False)):
+                pb = r["period_s"] / (1 + x)
+                rec = self.changed(tap, t2_s=r["t3_s"] - pb)
+                rec["taps"][tap]["period_before_s"] = r["t3_s"] - rec["taps"][tap]["t2_s"]
+                if ok:
+                    self.assertEqual(self.predict_with(rec)["periods_s"][tap], r["period_s"], (tap, x))
+                else:
+                    self.refused(rec, "settled %g at tap %s" % (x, tap))
 
     def test_refused_no_record(self):
         ring.RECORD = os.path.join(self.d, "absent.json")
@@ -148,6 +237,14 @@ class Predict(unittest.TestCase):
         for k, r in self.rec["taps"].items():
             self.assertLess(abs(r["period_s"] / r["period_before_s"] - 1), 0.001, k)
             self.assertAlmostEqual(r["period_s"], r["t4_s"] - r["t3_s"], delta=1e-15)
+
+    def test_t4_inside_the_transient(self):
+        # each tap's deck runs `.tran 10p <6 x (0.4 x tap + 10)>n` (ring.py, body_for); its kept t4 lies inside that
+        for tap in TAPS:
+            tran = [l.split() for l in BODIES[int(tap)]["body"].split("\n") if l.startswith(".tran ")]
+            self.assertEqual(len(tran), 1, tap)
+            self.assertEqual(tran[0][2], "%gn" % (6 * (0.4 * int(tap) + 10)), tap)
+            self.assertLess(self.rec["taps"][tap]["t4_s"], float(tran[0][2][:-1]) * 1e-9, tap)
 
     def test_kept_takes_t4_less_t3(self):
         b = BODIES[3]

@@ -11,29 +11,40 @@ Magic is offered on both kits. KLayout-PEX is declared not offered on both (NOT_
 prints); `extract kpex` still works, for the parcel's own comparisons (calib/compare.py), and the gate never calls it.
 Each extractor is called in ONE place: run_magic() and run_kpex(). What happens between the extractor's own SPICE
 and the netlist this file returns is to_allowed(), and it does only what the gate's allow-list forces
-(calib/README.md, "Between the extractor and the netlist", card by card):
+(calib/README.md, "Between the extractor and the netlist", card by card). Node names are compared with their case
+folded, as the gate's reader and ngspice fold them. In the order to_allowed() takes them:
 
-    - the extractor's dot-cards (.option scale, .subckt, .ends, .end) are dropped, and one '.subckt <cell> <ports>'
-      and one '.ends' are written around the cards; the ports are the texts of the cell's labels in the GDS;
-    - a ';' comment at the end of a card is cut (ngspice reads ';' as the start of a comment);
-    - the substrate node, as the extractor itself names it, is written as node 0;
-    - a node name the allow-list would not take as a plain name (KLayout-PEX's '\\$2') is written as a new plain name;
-    - letters after a value's scale suffix ('1fF') are cut (ngspice ignores them);
-    - an R or C card of value exactly 0, or joining a node to itself once the substrate is 0, is dropped (it adds
-      nothing to any figure);
-    - every other card, a negative value or a device among them, is written as the extractor wrote it, for the gate
-      to refuse by name.
+    - every dot-card of the extractor (.option scale, .subckt, .ends, .end, and any other: .include, .param ...) is
+      dropped, and one '.subckt <cell> <ports>' and one '.ends' are written around the cards; the ports are the
+      texts of the cell's labels in the GDS;
+    - a ';' comment at the end of a line is cut (ngspice reads ';' as the start of a comment);
+    - an R or C card of four fields whose value is a plain number written with no sign, not in mils, and not
+      written as zero is shaped: the substrate node, as the extractor itself names it, is written as node 0; a node
+      name the allow-list would not take as a plain name (KLayout-PEX's '\\$2') is written as a new plain name that
+      no line of the file uses in any case; letters after the value's scale suffix ('1fF') are cut (ngspice ignores
+      them); and the card is dropped if it then joins a node to itself (it adds nothing to any figure);
+    - a C card whose value is written as zero (no digit but 0) is dropped: ngspice takes it as no capacitor;
+    - every other card is written as the extractor wrote it, for the gate to refuse by name: an R card written as
+      zero (ngspice takes it as a short, so dropping it would open its net), a value with a sign (a negative one
+      among them, even one joining a node to itself), a value in mils ('1mil': ngspice reads 'mil' as a scale of its
+      own, not as milli), a value that is no plain number, a card of other than four fields, a device.
 
 No figure is computed, scaled, read from a table of this file's own, or chosen by the cell's name. The flow learns
 nothing about a structure but its GDS (the extractor reads the shapes; this file reads only the labels' texts).
 
 The extraction files. With replace.json ({"replace": {kit_file: copy}}) Magic reads each copy in place of the kit's
-file it names. Magic's technology file and the files it includes are reached through a private directory of
-symbolic links (made by tempfile.mkdtemp under the system's temporary directory, never in the tree, removed at the
-end), one link per file, named as the kit names it, pointing at the kit's own file or at the copy: Magic takes an
-'include <name>' from the directory of the file it was told to load, so `tech load` and every include then read
-exactly those files. The log (the gate's process.log) gives each link's target and its sha256. A replacement for a
-file this flow does not read is refused (exit 2): it is never ignored.
+file it names. Magic runs in a working directory of the flow's own (made by tempfile.mkdtemp under the system's
+temporary directory, never in the tree), empty but for what the flow writes there before Magic starts: one symbolic
+link per file of the kit's technology (its main file and every file it includes), named as the kit names it,
+pointing at the kit's own file or at the copy, and run.tcl. Magic looks for an 'include <name>' first in its working
+directory, then in its own system directories, then in the directory of the file it loaded: the first place holds
+the links, so every include is read from them, whatever stands in the output's directory or Magic's system
+directories. Magic also reads its own system start-up file (sys/.magicrc of its installation), which this flow does
+not choose. Magic's files (<cell>.ext, <cell>.magic.spice) are read there and copied, with run.tcl, beside the
+output; the directory is then removed (in a 'finally', so a flow that is killed leaves it behind). The log (the
+gate's process.log) gives each link's target and its sha256. A replacement for a file this flow does not read is
+refused (exit 2): it is never ignored. The version the flow gives is `magic --version`'s, and an extraction whose
+Magic prints another version in its banner is refused (exit 2).
 """
 import hashlib
 import importlib.util
@@ -72,9 +83,9 @@ TIMEOUT_S = 900                    # below the gate's 1200 s for one process of 
 
 KPEX_PACKAGE = "klayout_pex_protobuf"
 KPEX_CAP_TABLE = "tech/{kit}/capacitance/nominal.pb.json"
-KPEX_REASON = ("KLayout-PEX 0.11.1's 2.5D engine writes no resistor (wire_r has no R path), and its capacitance "
-               "tables are its own package's catalog (klayout_pex_protobuf, .json), no kit file whose hash the gate "
-               "holds. calib/README.md says what the lead would pin.")
+KPEX_REASON = ("KLayout-PEX's 2.5D engine, as the image holds it, writes no resistor (wire_r has no R path), and its "
+               "capacitance tables are its own package's catalog (klayout_pex_protobuf, .json files), no kit file "
+               "whose hash the gate holds. calib/README.md says what the lead would pin.")
 
 OFFERED = [("magic", "ihp-sg13g2"), ("magic", "sky130A")]
 NOT_OFFERED = [("kpex", "ihp-sg13g2", KPEX_REASON), ("kpex", "sky130A", KPEX_REASON)]
@@ -82,6 +93,7 @@ OWN_USE = [("kpex", "ihp-sg13g2"), ("kpex", "sky130A")]          # extract works
 
 PLAIN = re.compile(r"^[A-Za-z0-9_.\[\]#\\/:<>|-]+$")    # a node name the allow-list takes (its FIELD; no '$')
 VALUE = re.compile(r"^([-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)(meg|[afpnumkgt])?([A-Za-z]*)$", re.I)
+BANNER = re.compile(r"^Magic ([0-9]+\.[0-9]+) revision ([0-9]+)\b", re.M)   # the first line Magic prints when it starts
 
 
 class FlowFault(Exception):
@@ -118,8 +130,11 @@ def program(name):
 
 def run_program(args, cwd):
     say("PX: run %s (in %s)" % (" ".join(args), cwd))
-    p = subprocess.run(args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                       timeout=TIMEOUT_S)
+    try:
+        p = subprocess.run(args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        raise FlowFault("%s did not end within %d s; it was stopped" % (os.path.basename(args[0]), TIMEOUT_S))
     text = p.stdout.decode("utf-8", "replace")
     sys.stdout.write(text)
     sys.stdout.flush()
@@ -129,7 +144,11 @@ def run_program(args, cwd):
 
 
 def last_line_out(args, timeout):
-    p = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+    try:
+        p = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise FlowFault("%s gave no version within %d s" % (" ".join(args), timeout))
     lines = [l.strip() for l in p.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
     if p.returncode != 0 or not lines:
         raise FlowFault("%s gave no version (exit %d)" % (" ".join(args), p.returncode))
@@ -147,9 +166,9 @@ def kpex_version():
 # ------------------------------------------------------------------ the files each extractor reads
 
 def magic_files(kit):
-    """The files Magic reads its technology from: the kit's main technology file and every file it includes, in
-    the order met (Magic's 'include <name>' reads <name>.tech from the directory of the file loaded). Returns
-    [(name, absolute path in the kit)]."""
+    """The files of the kit's Magic technology: its main technology file and every file it includes, in the order
+    met, each looked up in the kit's magic directory (run_magic() links each by this name in Magic's working
+    directory, where Magic looks for an include first). Returns [(name, absolute path in the kit)]."""
     d = os.path.join(pdk_root(), kit, "libs.tech", "magic")
     out, todo = [], [MAGIC_TECH[kit][0]]
     while todo:
@@ -174,8 +193,9 @@ def has_extract_section(path):
 
 
 def kpex_files(kit):
-    """The file KLayout-PEX's 2.5D engine takes its capacitance figures from: its own catalog's table, in its own
-    Python package (not among the kit's files)."""
+    """The one file of KLayout-PEX's own catalog, in its own Python package (not among the kit's files), that this
+    flow names: the kit's capacitance table. The 2.5D engine reads other files of the catalog too (calib/README.md,
+    "KLayout-PEX"); this list is not all it reads."""
     spec = importlib.util.find_spec(KPEX_PACKAGE)
     if spec is None or not spec.submodule_search_locations:
         raise FlowFault("the package %s is not in the image" % KPEX_PACKAGE)
@@ -215,41 +235,56 @@ def labels_of(gds, cell):
 # ------------------------------------------------------------------ between the extractor and the netlist
 
 def is_zero(v):
+    """A value written as zero: a plain number with no digit but 0 before its exponent (0, 0.0, -0, 0e5, 0.000p).
+    Read from the text, never by float(): 1e-400, which float() takes to 0, is not written as zero."""
     m = VALUE.match(v)
-    return bool(m) and float(m.group(1)) == 0.0
+    return bool(m) and not re.search(r"[1-9]", re.split(r"[eE]", m.group(1))[0])
+
+
+def in_mils(m):
+    """A value whose scale is ngspice's 'mil' (25.4e-6), which VALUE alone would read as 'm' and letters after it."""
+    return (m.group(2) or "").lower() == "m" and m.group(3)[:2].lower() == "il"
+
+
+def printable(x):
+    return "".join(ch for ch in x if ch.isprintable())
 
 
 def to_allowed(text, cell, ports, substrate):
     """The extractor's SPICE as the gate's allow-list takes it (module docstring). substrate is the set of names the
-    extractor gives the substrate node. Returns (netlist text, {what was done: count}, [the nodes' names])."""
+    extractor gives the substrate node. Node names are compared with their case folded, as the gate's reader and
+    ngspice fold them. Returns (netlist text, {what was done: count}, [the nodes' names])."""
     done = {}
 
     def count(what):
         done[what] = done.get(what, 0) + 1
-    renamed, taken = {}, set()
+    subs = {x.lower() for x in substrate}
+    renamed, spelled, taken = {}, {}, set()
     for raw in text.split("\n"):
         taken.update(x.lower() for x in raw.split())
 
     def node(x):
-        if x in substrate:
+        if x.lower() in subs:
             return "0"
         if PLAIN.match(x):
             return x
-        if x not in renamed:
+        key = x.lower()
+        if key not in renamed:
             k = len(renamed) + 1
             while "pxn%d" % k in taken:
                 k += 1
-            renamed[x] = "pxn%d" % k
-            taken.add(renamed[x])
+            renamed[key] = "pxn%d" % k
+            taken.add(renamed[key])
             count("wrote a node name the allow-list does not take as a plain name as a new one")
-        return renamed[x]
+        spelled.setdefault(key, set()).add(x)
+        return renamed[key]
     comments, cards, nodes = [], [], []
     for raw in text.split("\n"):
         s = raw.strip()
         if not s:
             continue
         if s.startswith("*"):
-            comments.append("".join(ch for ch in s if ch.isprintable()))
+            comments.append(printable(s))
             continue
         if s.startswith("."):
             count("dropped the card %s" % s.split()[0].lower())
@@ -260,29 +295,29 @@ def to_allowed(text, cell, ports, substrate):
             if not s:
                 continue
         t = s.split()
-        if t[0][0] in "RrCc" and len(t) == 4:
-            a, b = node(t[1]), node(t[2])
-            v = t[3]
-            m = VALUE.match(v)
-            if m and m.group(3):
-                v = m.group(1) + (m.group(2) or "")
-                count("cut the letters after a value's scale suffix")
-            if is_zero(v):
-                count("dropped a card of value 0")
-                continue
-            if a.lower() == b.lower():
-                count("dropped a card joining a node to itself")
-                continue
-            for x in (a, b):
-                if x not in nodes:
-                    nodes.append(x)
-            cards.append(" ".join([t[0], a, b, v]))
-        else:
+        m = VALUE.match(t[3]) if t[0][0] in "RrCc" and len(t) == 4 else None
+        if m and t[0][0] in "Cc" and is_zero(t[3]):
+            count("dropped a C card written as zero")
+            continue
+        if m is None or m.group(1)[0] in "+-" or is_zero(t[3]) or in_mils(m):
             count("passed on a card the allow-list refuses")
             cards.append(s)
+            continue
+        a, b = node(t[1]), node(t[2])
+        v = t[3]
+        if m.group(3):
+            v = m.group(1) + (m.group(2) or "")
+            count("cut the letters after a value's scale suffix")
+        if a.lower() == b.lower():
+            count("dropped a card joining a node to itself")
+            continue
+        for x in (a, b):
+            if x not in nodes:
+                nodes.append(x)
+        cards.append(" ".join([t[0], a, b, v]))
     head = ".subckt %s %s" % (cell, " ".join(ports))
-    for old, new in sorted(renamed.items()):
-        comments.append("* calib/flow.py: node %s is written %s" % ("".join(ch for ch in old if ch.isprintable()), new))
+    for key, new in sorted(renamed.items()):
+        comments.append("* calib/flow.py: node %s is written %s" % (", ".join(sorted(printable(x) for x in spelled[key])), new))
     return "\n".join(comments + [head] + cards + [".ends"]) + "\n", done, nodes
 
 
@@ -305,18 +340,20 @@ def read_replace(path):
     return out
 
 
-def run_magic(kit, gds, cell, replace, work):
-    """Magic on one cell of the GDS, with the kit's technology files or the copies replace names in their place.
-    Returns (Magic's SPICE text, the substrate's names, [(name, file read, sha256)])."""
+def run_magic(kit, gds, cell, replace, outdir):
+    """Magic on one cell of the GDS, with the kit's technology files or the copies replace names in their place, in
+    a working directory of the flow's own (module docstring). Returns (Magic's SPICE text, the substrate's names,
+    [(name, file linked, sha256)], Magic's own output)."""
     files = magic_files(kit)
-    links = tempfile.mkdtemp(prefix="pxflow-magic-")
+    own = tempfile.mkdtemp(prefix="pxflow-magic-")
     try:
+        cwd = own                       # Magic's working directory: the flow's own, holding only the links and run.tcl
         used, read = set(), []
         for name, path in files:
             target = replace.get(os.path.normpath(path), path)
             if target != path:
                 used.add(os.path.normpath(path))
-            os.symlink(target, os.path.join(links, name))
+            os.symlink(target, os.path.join(own, name))
             read.append((name, target, sha256(target)))
             say("PX: Magic reads %s as %s (sha256 %s)" % (name, target, read[-1][2]))
         unused = sorted(set(replace) - used)
@@ -325,34 +362,38 @@ def run_magic(kit, gds, cell, replace, work):
                             % (", ".join(unused), kit, ", ".join(p for _, p in files)))
         main, sub = MAGIC_TECH[kit]
         out = cell + ".magic.spice"
-        with io.open(os.path.join(work, "run.tcl"), "w", encoding="utf-8", newline="\n") as f:
-            f.write(MAGIC_SCRIPT.format(tech=os.path.join(links, main), sub=sub, gds=gds, cell=cell, style=MAGIC_STYLE, out=out))
-        run_program([program("magic"), "-dnull", "-noconsole", "-rcfile", "/dev/null", "run.tcl"], work)
+        with io.open(os.path.join(cwd, "run.tcl"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(MAGIC_SCRIPT.format(tech=os.path.join(own, main), sub=sub, gds=gds, cell=cell, style=MAGIC_STYLE, out=out))
+        log = run_program([program("magic"), "-dnull", "-noconsole", "-rcfile", "/dev/null", "run.tcl"], cwd)
+        subs = set()
+        with io.open(os.path.join(cwd, cell + ".ext"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                w = line.split()
+                if len(w) > 1 and w[0] == "substrate":
+                    n = w[1].strip('"')
+                    subs |= {n, n.rstrip("!")}      # ext2spice writes a global name without its '!'
+        if not subs:
+            raise FlowFault("Magic's %s.ext names no substrate node" % cell)
+        with io.open(os.path.join(cwd, out), encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        for name in ("run.tcl", cell + ".ext", out):     # kept beside the output, for the record; read from cwd only
+            if os.path.realpath(os.path.join(cwd, name)) != os.path.realpath(os.path.join(outdir, name)):
+                shutil.copyfile(os.path.join(cwd, name), os.path.join(outdir, name))
     finally:
-        shutil.rmtree(links, ignore_errors=True)
-    subs = set()
-    with io.open(os.path.join(work, cell + ".ext"), encoding="utf-8", errors="replace") as f:
-        for line in f:
-            w = line.split()
-            if len(w) > 1 and w[0] == "substrate":
-                n = w[1].strip('"')
-                subs |= {n, n.rstrip("!")}      # ext2spice writes a global name without its '!'
-    if not subs:
-        raise FlowFault("Magic's %s.ext names no substrate node" % cell)
-    with io.open(os.path.join(work, out), encoding="utf-8", errors="replace") as f:
-        return f.read(), subs, read
+        shutil.rmtree(own, ignore_errors=True)
+    return text, subs, read, log
 
 
 def run_kpex(kit, gds, cell, replace, work, ports):
     """KLayout-PEX's 2.5D engine on one cell of the GDS, with its own catalog for the kit. Returns (its SPICE text,
-    the substrate's names, [(name, file read, sha256)]). Its output directory is made under the system's temporary
-    directory and removed at the end."""
+    the substrate's names, [(name, file named, sha256)]). It runs in its output directory, made under the system's
+    temporary directory and removed at the end (in a 'finally', so a flow that is killed leaves it behind)."""
     if replace:
         raise FlowFault("this flow cannot hand KLayout-PEX a changed copy of %s" % ", ".join(sorted(replace)))
     od = tempfile.mkdtemp(prefix="pxflow-kpex-")
     try:
         run_program([program("kpex"), "extract", "--pdk", kit, "--gds", gds, "--cell", cell, "--2.5D", "--mode", "RC",
-                     "--threads", "1", "--out-dir", od], work)
+                     "--threads", "1", "--out-dir", od], od)
         found = []
         for top, _, names in os.walk(od):
             found += [os.path.join(top, n) for n in names if n.endswith("_k25d_pex_netlist.spice")]
@@ -380,8 +421,13 @@ def extract(ext, kit, gds, cell, out, replace_path):
     gds = os.path.abspath(gds)
     ports = labels_of(gds, cell)
     if ext == "magic":
-        text, subs, read = run_magic(kit, gds, cell, replace, work)
+        text, subs, read, log = run_magic(kit, gds, cell, replace, work)
         who = magic_version()
+        m = BANNER.search(log)
+        ran = "magic %s.%s" % m.groups() if m else None
+        if ran != who:
+            raise FlowFault("the Magic that extracted gave %s in its banner and `magic --version` gives %s: the "
+                            "version would not be the extracting Magic's" % (ran or "no version", who))
     else:
         text, subs, read = run_kpex(kit, gds, cell, replace, work, ports)
         who = kpex_version()

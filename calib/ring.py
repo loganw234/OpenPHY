@@ -2,7 +2,8 @@
 
     python3 -I -B calib/ring.py predict <out.json>     the gate's command: writes {"periods_s": {"3": s, ...}}
     python3 -I -B calib/ring.py simulate [TAP ...]     runs the simulations and writes calib/ring_sim.json
-    python3 -I -B calib/ring.py reduce                 prints what the reduction keeps (no simulation)
+    python3 -I -B calib/ring.py reduce                 prints the netlist's cards and what the reduction keeps
+                                                       (no simulation)
 
 How each period is got (calib/README.md, "The ring", says it at more length):
 
@@ -13,8 +14,8 @@ How each period is got (calib/README.md, "The ring", says it at more length):
    through its drain or source, a net of the cone, starting from the head inverter's output net (the net the
    netlist names vgaringosc.tapped_ring.c00_inv_array[0]_pdkinv_notouch_.I), with the gate's net of every such
    transistor added to the cone in turn, up to the tile's input pins and the supplies. That is the whole loop at
-   every tap: the head, the 161-inverter chain (the multiplexer reads every tap), the multiplexer and the enable
-   logic back to the pins. A transistor outside the cone whose gate is on a net of the cone is kept as a load, its
+   every tap: the head, the chain up to the longest tap, 161 inverters (the multiplexer reads every tap), the
+   multiplexer and the enable logic back to the pins. A transistor outside the cone whose gate is on a net of the cone is kept as a load, its
    drain and source tied to the supply its body is on. Every R card of a net of the cone is kept; every C card
    with a node on a net of the cone is kept, its other node, if it is on no net of the cone, written as the
    supply it is on or else ground (a neighbour's switching is so not seen). The supply nets (VPWR, VGND and the
@@ -27,12 +28,19 @@ How each period is got (calib/README.md, "The ring", says it at more length):
    rising at 0.1 ns. The ring starts from the operating point with the loop held off by the reset, as the
    measurement was made after a project reset (the page: 12 of 12 started in the fundamental with a reset).
 4. The period: the head's output crosses VDD/2 rising for the 2nd, 3rd and 4th time at t2, t3, t4; the period
-   given is t4 - t3; t3 - t2 is kept beside it, to show the ring had settled.
+   given is t4 - t3; t3 - t2 is kept beside it, to show the ring had settled. The transient's length, 6 x (0.4 x
+   tap + 10) ns, is this parcel's own choice, from no source: room for the four crossings (.option autostop ends
+   the run once the three measures are taken); a test holds that each kept t4 lies inside it.
 
 The simulations take longer than the gate's 600 s for `predict`, so `simulate` runs them and keeps the result in
 calib/ring_sim.json with what each rests on: the netlist's sha256, and for each tap the sha256 of the body of the
-deck this file builds. `predict` builds every body again from the netlist as it is, and writes the periods only if
-the netlist and every body are the ones the kept simulations ran; otherwise it writes nothing and exits 2.
+deck this file builds (each tap's deck and log stay under build/sim/, named by the record's `deck_kept_in`).
+`predict` builds every body again from the netlist as it is and, before it writes anything, checks the record
+(check_record()): the netlist's sha256; the kit and the corner (process section, supply, temperature) are this
+file's; and at every tap, the body's sha256 and clksel are those built now, the simulator is ngspice, 0 < t2 < t3
+< t4, the period is t4 - t3 and the one before t3 - t2 as kept() takes them, and the two are within SETTLED of
+each other. If any check fails it writes nothing and exits 2. It does not run ngspice, so it cannot know that the
+record's figures are what ngspice gives for those decks: that rests on `simulate`.
 """
 import concurrent.futures
 import hashlib
@@ -55,6 +63,7 @@ MODELS = ("pfet_06v0", "nfet_06v0")
 PLAIN = re.compile(r"^[A-Za-z0-9_.#]+$")
 RISE_AT_S = 0.1e-9
 PER_TAP_TIMEOUT_S = 3600
+SETTLED = 0.001         # |period / the one before - 1| below this: the ring had settled (this parcel's bound)
 
 
 class RingFault(Exception):
@@ -267,8 +276,10 @@ def bodies():
 # ------------------------------------------------------------------ the commands
 
 def cmd_reduce():
+    net = read_netlist()
+    print("netlist %s sha256 %s: %d X cards (transistors), %d R cards, %d C cards (continuation lines joined)"
+          % (NETLIST, net[0], len(net[2]), len(net[3]), len(net[4])))
     sha, bs = bodies()
-    print("netlist %s sha256 %s" % (NETLIST, sha))
     for tap, b in sorted(bs.items()):
         print("tap %3d clksel %2d body sha256 %s %s" % (tap, b["clksel"], b["body_sha256"], json.dumps(b["counts"])))
 
@@ -324,14 +335,15 @@ def cmd_simulate(only):
     print("written %s (%d taps)" % (os.path.relpath(RECORD, ROOT), len(results)))
 
 
-def cmd_predict(out):
-    sha, bs = bodies()
-    if not os.path.isfile(RECORD):
-        raise RingFault("no kept simulations (%s): run `calib/ring.py simulate`" % os.path.relpath(RECORD, ROOT))
-    with io.open(RECORD, encoding="utf-8") as f:
-        rec = json.load(f)
+def check_record(rec, sha, bs):
+    """What predict checks of the kept record before it writes anything (module docstring). Returns
+    {tap as text: period in s}; raises RingFault naming the first check that fails."""
     if rec.get("netlist_sha256") != sha:
         raise RingFault("the kept simulations are of another netlist (sha256 %s, now %s)" % (rec.get("netlist_sha256"), sha))
+    if rec.get("kit") != KIT:
+        raise RingFault("the kept simulations are of the kit %r, not %s" % (rec.get("kit"), KIT))
+    if rec.get("corner") != CORNER:
+        raise RingFault("the kept simulations are of the corner %r, not %r" % (rec.get("corner"), CORNER))
     periods = {}
     for tap, b in sorted(bs.items()):
         r = rec.get("taps", {}).get(str(tap))
@@ -339,9 +351,33 @@ def cmd_predict(out):
             raise RingFault("tap %d was not simulated" % tap)
         if r["body_sha256"] != b["body_sha256"]:
             raise RingFault("tap %d: the kept simulation ran another deck (body sha256 %s, now %s)" % (tap, r["body_sha256"], b["body_sha256"]))
+        if r["clksel"] != b["clksel"]:
+            raise RingFault("tap %d: the kept simulation names clksel %r, not %d" % (tap, r["clksel"], b["clksel"]))
+        if "ngspice-" not in str(r.get("simulator")):
+            raise RingFault("tap %d: the kept simulation names the simulator %r, not ngspice" % (tap, r.get("simulator")))
+        if not 0 < r["t2_s"] < r["t3_s"] < r["t4_s"]:
+            raise RingFault("tap %d: the kept crossings are not 0 < t2 < t3 < t4" % tap)
+        if r["period_s"] != r["t4_s"] - r["t3_s"] or r["period_before_s"] != r["t3_s"] - r["t2_s"]:
+            raise RingFault("tap %d: the kept periods are not t4 - t3 and t3 - t2" % tap)
+        if not abs(r["period_s"] / r["period_before_s"] - 1) < SETTLED:
+            raise RingFault("tap %d: the period and the one before differ by %.3g, not less than %g: not settled"
+                            % (tap, r["period_s"] / r["period_before_s"] - 1, SETTLED))
         periods[str(tap)] = r["period_s"]
         print("tap %3d (clksel %2d): %.4f ns, simulated %s (deck %s; the period before %.4f ns)"
               % (tap, b["clksel"], r["period_s"] * 1e9, rec["made"], r["deck_kept_in"], r["period_before_s"] * 1e9))
+    return periods
+
+
+def cmd_predict(out):
+    sha, bs = bodies()
+    if not os.path.isfile(RECORD):
+        raise RingFault("no kept simulations (%s): run `calib/ring.py simulate`" % os.path.relpath(RECORD, ROOT))
+    with io.open(RECORD, encoding="utf-8") as f:
+        rec = json.load(f)
+    try:
+        periods = check_record(rec, sha, bs)
+    except (KeyError, TypeError, AttributeError, ZeroDivisionError) as exc:
+        raise RingFault("the kept record is not as simulate writes it (%s: %s)" % (type(exc).__name__, exc))
     with io.open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump({"periods_s": periods}, f, indent=1)
         f.write("\n")
