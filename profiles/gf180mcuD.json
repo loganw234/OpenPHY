@@ -1,0 +1,310 @@
+{
+  "schema_version": 1,
+  "kit": "gf180mcuD",
+  "written_by": "tools/profile/write_profile.py (parcel A)",
+  "files": [
+    {
+      "path": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ss_125C_4v50.lib.gz",
+      "sha256": "904ccf8852eac458b71296314a4c1f5d1c1bf7c4aad46086475689db779a754a",
+      "role": "Liberty timing file, slow corner"
+    },
+    {
+      "path": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_5v00.lib.gz",
+      "sha256": "5fa3ced0ef354e9920e3d791828539fee05f253880a9a1a379923fbe7baa1d95",
+      "role": "Liberty timing file, typical corner"
+    },
+    {
+      "path": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_5v50.lib.gz",
+      "sha256": "e13dd1626c1be2acf2e15bfbccebbbf28c92ee0cdfa321fca20416211138ef5a",
+      "role": "Liberty timing file, fast corner"
+    },
+    {
+      "path": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef",
+      "sha256": "842b186318d53844561af4ec530b4e30d8ba519bcc58d512a363ef255acc7abd",
+      "role": "technology LEF: the metals"
+    },
+    {
+      "path": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice",
+      "sha256": "0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664",
+      "role": "the cells' SPICE netlist: the chain's cell and the devices"
+    }
+  ],
+  "corners": {
+    "slow": {
+      "process_section": "ss",
+      "supply_v": 4.5,
+      "temperature_c": 125.0,
+      "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ss_125C_4v50.lib.gz: nom_voltage and nom_temperature of its header; process section ss of sim/kits.py, as gate A's README names it"
+    },
+    "typical": {
+      "process_section": "typical",
+      "supply_v": 5.0,
+      "temperature_c": 25.0,
+      "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_5v00.lib.gz: nom_voltage and nom_temperature of its header; process section typical of sim/kits.py, as gate A's README names it"
+    },
+    "fast": {
+      "process_section": "ff",
+      "supply_v": 5.5,
+      "temperature_c": -40.0,
+      "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_5v50.lib.gz: nom_voltage and nom_temperature of its header; process section ff of sim/kits.py, as gate A's README names it"
+    }
+  },
+  "supplies": {
+    "core_v": {
+      "value": 5.0,
+      "unit": "V",
+      "standing": "read once",
+      "source": "the typical corner's file, libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_5v00.lib.gz: nom_voltage"
+    }
+  },
+  "reference_inverter": {
+    "library": "gf180mcu_fd_sc_mcu7t5v0",
+    "cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+    "input_cap_ff": {
+      "value": 4.846,
+      "unit": "fF",
+      "standing": "confirmed",
+      "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ss_125C_4v50.lib.gz: the capacitance of pin I of gf180mcu_fd_sc_mcu7t5v0__inv_1, read by tools/profile/liberty.py",
+      "corner": "slow",
+      "note": "confirmed in the sense of spec/standings.json's second clause: gate A's check 1d holds this reader's pin capacitances in this file to the lead's hand reading; the word stands only where that check has passed"
+    }
+  },
+  "gate_delay_ps": {
+    "slow": {
+      "value": 436.53584459821434,
+      "unit": "ps",
+      "standing": "computed",
+      "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ss_125C_4v50.lib.gz: the fixed point of gf180mcu_fd_sc_mcu7t5v0__inv_1's tables at four times its input pin's 4.846 fF, read by tools/profile/liberty.py",
+      "corner": "slow",
+      "note": "the mean of cell_rise 505.211 ps and cell_fall 367.861 ps at the steady slews 636.804 ps (rising output) and 447.901 ps (falling output)"
+    },
+    "typical": {
+      "value": 248.03941342024805,
+      "unit": "ps",
+      "standing": "computed",
+      "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_5v00.lib.gz: the fixed point of gf180mcu_fd_sc_mcu7t5v0__inv_1's tables at four times its input pin's 4.736 fF, read by tools/profile/liberty.py",
+      "corner": "typical",
+      "note": "the mean of cell_rise 288.19 ps and cell_fall 207.889 ps at the steady slews 366.281 ps (rising output) and 260.969 ps (falling output)"
+    },
+    "fast": {
+      "value": 162.34691617152748,
+      "unit": "ps",
+      "standing": "computed",
+      "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_5v50.lib.gz: the fixed point of gf180mcu_fd_sc_mcu7t5v0__inv_1's tables at four times its input pin's 4.687 fF, read by tools/profile/liberty.py",
+      "corner": "fast",
+      "note": "the mean of cell_rise 189.833 ps and cell_fall 134.861 ps at the steady slews 239.673 ps (rising output) and 173.049 ps (falling output)"
+    }
+  },
+  "metals": [
+    {
+      "name": "Metal1",
+      "min_width_um": {
+        "value": 0.23,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 89: WIDTH 0.230 ;"
+      },
+      "min_space_um": {
+        "value": 0.23,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 90: SPACING 0.230 ;"
+      },
+      "thickness_um": {
+        "value": 0.54,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 94: THICKNESS 0.54 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.09,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 102: RESISTANCE RPERSQ 0.090 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 400.0,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 101: CAPACITANCE CPERSQDIST 0.0004 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "Metal2",
+      "min_width_um": {
+        "value": 0.28,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 139: WIDTH 0.280 ;"
+      },
+      "min_space_um": {
+        "value": 0.28,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 140: SPACING 0.280 ;"
+      },
+      "thickness_um": {
+        "value": 0.54,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 144: THICKNESS 0.54 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.09,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 153: RESISTANCE RPERSQ 0.090 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 300.0,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 152: CAPACITANCE CPERSQDIST 0.0003 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "Metal3",
+      "min_width_um": {
+        "value": 0.28,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 191: WIDTH 0.280 ;"
+      },
+      "min_space_um": {
+        "value": 0.28,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 192: SPACING 0.280 ;"
+      },
+      "thickness_um": {
+        "value": 0.54,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 196: THICKNESS 0.54 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.09,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 205: RESISTANCE RPERSQ 0.090 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 280.0,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 204: CAPACITANCE CPERSQDIST 0.00028 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "Metal4",
+      "min_width_um": {
+        "value": 0.28,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 243: WIDTH 0.280 ;"
+      },
+      "min_space_um": {
+        "value": 0.28,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 244: SPACING 0.280 ;"
+      },
+      "thickness_um": {
+        "value": 0.54,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 248: THICKNESS 0.54 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.09,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 257: RESISTANCE RPERSQ 0.090 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 277.0,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 256: CAPACITANCE CPERSQDIST 0.000277 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "Metal5",
+      "min_width_um": {
+        "value": 0.44,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 297: WIDTH 0.440 ;"
+      },
+      "min_space_um": {
+        "value": 0.46,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 299: SPACING 0.460 ;"
+      },
+      "thickness_um": {
+        "value": 1.19,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 306: THICKNESS 1.19 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.06,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 304: RESISTANCE RPERSQ 0.060 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 39.4,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/techlef/gf180mcu_fd_sc_mcu7t5v0__nom.tlef line 312: CAPACITANCE CPERSQDIST 0.0000394 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    }
+  ],
+  "devices": {
+    "inverter_nmos": {
+      "model": "nfet_05v0",
+      "note": "the model of the reference inverter's n-channel transistor in its own netlist"
+    },
+    "inverter_pmos": {
+      "model": "pfet_05v0",
+      "note": "the model of the reference inverter's p-channel transistor in its own netlist"
+    }
+  },
+  "notes": [
+    "Written by tools/profile/write_profile.py from the kit's own files; tools/profile/README.md says how each figure is read and what checks it.",
+    "gate_delay_ps is the contract's Liberty figure (the fixed point of the inverter's tables at four times its input capacitance); chain_delay_ps is the same inverter in gate A's SPICE chain, on the kit's own cell netlist and models."
+  ],
+  "chain_delay_ps": {
+    "slow": {
+      "value": 251.4355,
+      "unit": "ps",
+      "standing": "simulated",
+      "source": "the chain of gate A's README (\"The chain, defined\"), a deck of tools/profile/write_profile.py run by sim/spice.py at the corner's process section, supply and temperature, the edge scaled by gate_delay_ps",
+      "corner": "slow",
+      "note": "the mean of stage 5 (output rising, 292.913 ps) and stage 6 (output falling, 209.958 ps) of nine; stages 3, 4 and 7 within 0.14 percent of them; -42.4 percent from gate_delay_ps at this corner. The kit's SPICE view of the cell is a schematic with no parasitics, and its Liberty tables were characterised with them: this figure is optimistic, is not the kit's speed, and may not be quoted as it (gate A reports this kit's SPICE with no line, spice_report_only)."
+    },
+    "typical": {
+      "value": 144.7805,
+      "unit": "ps",
+      "standing": "simulated",
+      "source": "the chain of gate A's README (\"The chain, defined\"), a deck of tools/profile/write_profile.py run by sim/spice.py at the corner's process section, supply and temperature, the edge scaled by gate_delay_ps",
+      "corner": "typical",
+      "note": "the mean of stage 5 (output rising, 169.13 ps) and stage 6 (output falling, 120.431 ps) of nine; stages 3, 4 and 7 within 0.16 percent of them; -41.6 percent from gate_delay_ps at this corner. The kit's SPICE view of the cell is a schematic with no parasitics, and its Liberty tables were characterised with them: this figure is optimistic, is not the kit's speed, and may not be quoted as it (gate A reports this kit's SPICE with no line, spice_report_only)."
+    },
+    "fast": {
+      "value": 97.00865,
+      "unit": "ps",
+      "standing": "simulated",
+      "source": "the chain of gate A's README (\"The chain, defined\"), a deck of tools/profile/write_profile.py run by sim/spice.py at the corner's process section, supply and temperature, the edge scaled by gate_delay_ps",
+      "corner": "fast",
+      "note": "the mean of stage 5 (output rising, 114.06 ps) and stage 6 (output falling, 79.9573 ps) of nine; stages 3, 4 and 7 within 0.18 percent of them; -40.2 percent from gate_delay_ps at this corner. The kit's SPICE view of the cell is a schematic with no parasitics, and its Liberty tables were characterised with them: this figure is optimistic, is not the kit's speed, and may not be quoted as it (gate A reports this kit's SPICE with no line, spice_report_only)."
+    }
+  }
+}

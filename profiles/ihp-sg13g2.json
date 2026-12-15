@@ -1,0 +1,397 @@
+{
+  "schema_version": 1,
+  "kit": "ihp-sg13g2",
+  "written_by": "tools/profile/write_profile.py (parcel A)",
+  "files": [
+    {
+      "path": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_slow_1p08V_125C.lib.gz",
+      "sha256": "643a610e8fbac45d1cfe89a48d8ba313dd08843ee4c6ff9a2fcb0217fe597fb1",
+      "role": "Liberty timing file, slow corner"
+    },
+    {
+      "path": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib.gz",
+      "sha256": "bdb71ee9baa4b5290c9a45214154546793755147708795aecff7c0a5d151e24b",
+      "role": "Liberty timing file, typical corner"
+    },
+    {
+      "path": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_fast_1p32V_m40C.lib.gz",
+      "sha256": "da0e859e11d8664115ea1cb9432b48b4ed9368b9cc49244ee0b4b8ecc87b4439",
+      "role": "Liberty timing file, fast corner"
+    },
+    {
+      "path": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef",
+      "sha256": "fb6f0aa5647efc822ad6551a11b57002a278d7d3f98ac20a12cb9f7a65e81d2d",
+      "role": "technology LEF: the metals"
+    },
+    {
+      "path": "libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+      "sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+      "role": "the cells' SPICE netlist: the chain's cell and the devices"
+    }
+  ],
+  "corners": {
+    "slow": {
+      "process_section": "ss",
+      "supply_v": 1.08,
+      "temperature_c": 125.0,
+      "source": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_slow_1p08V_125C.lib.gz: nom_voltage and nom_temperature of its header; process section ss of sim/kits.py, as gate A's README names it"
+    },
+    "typical": {
+      "process_section": "tt",
+      "supply_v": 1.2,
+      "temperature_c": 25.0,
+      "source": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib.gz: nom_voltage and nom_temperature of its header; process section tt of sim/kits.py, as gate A's README names it"
+    },
+    "fast": {
+      "process_section": "ff",
+      "supply_v": 1.32,
+      "temperature_c": -40.0,
+      "source": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_fast_1p32V_m40C.lib.gz: nom_voltage and nom_temperature of its header; process section ff of sim/kits.py, as gate A's README names it"
+    }
+  },
+  "supplies": {
+    "core_v": {
+      "value": 1.2,
+      "unit": "V",
+      "standing": "read once",
+      "source": "the typical corner's file, libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib.gz: nom_voltage"
+    }
+  },
+  "reference_inverter": {
+    "library": "sg13g2_stdcell",
+    "cell": "sg13g2_inv_1",
+    "input_cap_ff": {
+      "value": 2.7026,
+      "unit": "fF",
+      "standing": "confirmed",
+      "source": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_slow_1p08V_125C.lib.gz: the capacitance of pin A of sg13g2_inv_1, read by tools/profile/liberty.py",
+      "corner": "slow",
+      "note": "confirmed in the sense of spec/standings.json's second clause: gate A's check 1d holds this reader's pin capacitances in this file to the lead's hand reading; the word stands only where that check has passed"
+    }
+  },
+  "gate_delay_ps": {
+    "slow": {
+      "value": 96.68170150652205,
+      "unit": "ps",
+      "standing": "computed",
+      "source": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_slow_1p08V_125C.lib.gz: the fixed point of sg13g2_inv_1's tables at four times its input pin's 2.7026 fF, read by tools/profile/liberty.py",
+      "corner": "slow",
+      "note": "the mean of cell_rise 96.4464 ps and cell_fall 96.9171 ps at the steady slews 86.2516 ps (rising output) and 73.6925 ps (falling output)"
+    },
+    "typical": {
+      "value": 61.388491444967705,
+      "unit": "ps",
+      "standing": "computed",
+      "source": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib.gz: the fixed point of sg13g2_inv_1's tables at four times its input pin's 2.86745 fF, read by tools/profile/liberty.py",
+      "corner": "typical",
+      "note": "the mean of cell_rise 61.9887 ps and cell_fall 60.7883 ps at the steady slews 58.8776 ps (rising output) and 48.0068 ps (falling output)"
+    },
+    "fast": {
+      "value": 40.810348942433876,
+      "unit": "ps",
+      "standing": "computed",
+      "source": "libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_fast_1p32V_m40C.lib.gz: the fixed point of sg13g2_inv_1's tables at four times its input pin's 3.05794 fF, read by tools/profile/liberty.py",
+      "corner": "fast",
+      "note": "the mean of cell_rise 41.1993 ps and cell_fall 40.4214 ps at the steady slews 40.3629 ps (rising output) and 34.4318 ps (falling output)"
+    }
+  },
+  "metals": [
+    {
+      "name": "Metal1",
+      "min_width_um": {
+        "value": 0.16,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 75: WIDTH 0.16 ;"
+      },
+      "thickness_um": {
+        "value": 0.4,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 90: THICKNESS 0.40 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.135,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 93: RESISTANCE RPERSQ 0.135 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 34.9,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 94: CAPACITANCE CPERSQDIST 3.49E-05 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      },
+      "edge_cap_af_um": {
+        "value": 31.6,
+        "unit": "aF/um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 95: EDGECAPACITANCE 3.16E-05 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "Metal2",
+      "min_width_um": {
+        "value": 0.2,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 118: WIDTH 0.20 ;"
+      },
+      "thickness_um": {
+        "value": 0.45,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 133: THICKNESS 0.450 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.103,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 136: RESISTANCE RPERSQ 0.103 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 18.1,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 137: CAPACITANCE CPERSQDIST 1.81E-05 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      },
+      "edge_cap_af_um": {
+        "value": 44.7,
+        "unit": "aF/um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 138: EDGECAPACITANCE 4.47E-05 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "Metal3",
+      "min_width_um": {
+        "value": 0.2,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 160: WIDTH 0.20 ;"
+      },
+      "thickness_um": {
+        "value": 0.45,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 174: THICKNESS 0.450 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.103,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 177: RESISTANCE RPERSQ 0.103 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 12.0,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 178: CAPACITANCE CPERSQDIST 1.20E-05 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      },
+      "edge_cap_af_um": {
+        "value": 44.8,
+        "unit": "aF/um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 179: EDGECAPACITANCE 4.48E-05 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "Metal4",
+      "min_width_um": {
+        "value": 0.2,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 202: WIDTH 0.20 ;"
+      },
+      "thickness_um": {
+        "value": 0.45,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 216: THICKNESS 0.450 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.103,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 219: RESISTANCE RPERSQ 0.103 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 8.94,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 220: CAPACITANCE CPERSQDIST 8.94E-06 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      },
+      "edge_cap_af_um": {
+        "value": 45.0,
+        "unit": "aF/um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 221: EDGECAPACITANCE 4.50E-05 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "Metal5",
+      "min_width_um": {
+        "value": 0.2,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 243: WIDTH 0.20 ;"
+      },
+      "thickness_um": {
+        "value": 0.45,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 257: THICKNESS 0.450 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.103,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 260: RESISTANCE RPERSQ 0.103 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 7.13,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 261: CAPACITANCE CPERSQDIST 7.13E-06 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      },
+      "edge_cap_af_um": {
+        "value": 43.7,
+        "unit": "aF/um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 262: EDGECAPACITANCE 4.37E-05 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "TopMetal1",
+      "min_width_um": {
+        "value": 1.64,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 283: WIDTH 1.64 ;"
+      },
+      "min_space_um": {
+        "value": 1.64,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 288: SPACING 1.64 ;"
+      },
+      "thickness_um": {
+        "value": 2.0,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 291: THICKNESS 2.0 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.021,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 294: RESISTANCE RPERSQ 0.021 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 5.64,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 295: CAPACITANCE CPERSQDIST 5.64E-06 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      },
+      "edge_cap_af_um": {
+        "value": 50.8,
+        "unit": "aF/um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 296: EDGECAPACITANCE 5.08E-05 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "TopMetal2",
+      "min_width_um": {
+        "value": 2.0,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 317: WIDTH 2 ;"
+      },
+      "min_space_um": {
+        "value": 2.0,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 322: SPACING 2 ;"
+      },
+      "thickness_um": {
+        "value": 3.0,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 329: THICKNESS 3.0 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.0145,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 332: RESISTANCE RPERSQ 0.0145 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 3.23,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 333: CAPACITANCE CPERSQDIST 3.23E-06 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      },
+      "edge_cap_af_um": {
+        "value": 41.8,
+        "unit": "aF/um",
+        "standing": "read once",
+        "source": "libs.ref/sg13g2_stdcell/lef/sg13g2_tech.lef line 334: EDGECAPACITANCE 4.18E-05 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    }
+  ],
+  "devices": {
+    "inverter_nmos": {
+      "model": "sg13_lv_nmos",
+      "note": "the model of the reference inverter's n-channel transistor in its own netlist"
+    },
+    "inverter_pmos": {
+      "model": "sg13_lv_pmos",
+      "note": "the model of the reference inverter's p-channel transistor in its own netlist"
+    }
+  },
+  "notes": [
+    "Written by tools/profile/write_profile.py from the kit's own files; tools/profile/README.md says how each figure is read and what checks it.",
+    "gate_delay_ps is the contract's Liberty figure (the fixed point of the inverter's tables at four times its input capacitance); chain_delay_ps is the same inverter in gate A's SPICE chain, on the kit's own cell netlist and models."
+  ],
+  "chain_delay_ps": {
+    "slow": {
+      "value": 111.63149999999999,
+      "unit": "ps",
+      "standing": "simulated",
+      "source": "the chain of gate A's README (\"The chain, defined\"), a deck of tools/profile/write_profile.py run by sim/spice.py at the corner's process section, supply and temperature, the edge scaled by gate_delay_ps",
+      "corner": "slow",
+      "note": "the mean of stage 5 (output rising, 111.375 ps) and stage 6 (output falling, 111.888 ps) of nine; stages 3, 4 and 7 within 0.03 percent of them; +15.5 percent from gate_delay_ps at this corner"
+    },
+    "typical": {
+      "value": 71.5017,
+      "unit": "ps",
+      "standing": "simulated",
+      "source": "the chain of gate A's README (\"The chain, defined\"), a deck of tools/profile/write_profile.py run by sim/spice.py at the corner's process section, supply and temperature, the edge scaled by gate_delay_ps",
+      "corner": "typical",
+      "note": "the mean of stage 5 (output rising, 71.3234 ps) and stage 6 (output falling, 71.68 ps) of nine; stages 3, 4 and 7 within 0.03 percent of them; +16.5 percent from gate_delay_ps at this corner"
+    },
+    "fast": {
+      "value": 47.71175,
+      "unit": "ps",
+      "standing": "simulated",
+      "source": "the chain of gate A's README (\"The chain, defined\"), a deck of tools/profile/write_profile.py run by sim/spice.py at the corner's process section, supply and temperature, the edge scaled by gate_delay_ps",
+      "corner": "fast",
+      "note": "the mean of stage 5 (output rising, 47.4453 ps) and stage 6 (output falling, 47.9782 ps) of nine; stages 3, 4 and 7 within 0.02 percent of them; +16.9 percent from gate_delay_ps at this corner"
+    }
+  }
+}
