@@ -37,12 +37,18 @@ def allowed(text, ports=("a", "b"), cell="cell", sub=SUB):
     return cards, done, net
 
 
+_STRICT = []
+
+
 def gate_strict():
-    """The gate's reader, calib/gate/strict.py, loaded by its path (pure Python: no image needed)."""
-    spec = importlib.util.spec_from_file_location("px_gate_strict", os.path.join(CALIB, "gate", "strict.py"))
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
+    """The gate's reader, calib/gate/strict.py, loaded once by its path (pure Python: no image needed), so that its
+    Refused is one class wherever it is raised and looked for."""
+    if not _STRICT:
+        spec = importlib.util.spec_from_file_location("px_gate_strict", os.path.join(CALIB, "gate", "strict.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        _STRICT.append(m)
+    return _STRICT[0]
 
 
 # Cards the flow passes on as the extractor wrote them, for the gate to refuse by name, each one a row (PX2, from
