@@ -185,7 +185,9 @@ That the gate's reader refuses every card the flow passes on, and reads the card
 held by `GateReader` (the gate's `strict.py` run on the flow's output). What ngspice makes of `1mil` and of an R
 of 0 is from the verifier WPX's ngspice runs of round 1 (no command of this tree runs ngspice on them). No netlist
 of the gate's structures held a card that is passed on: in this round's three runs of gate X (below) the flow's
-log lines between the extractor and the netlist are of two kinds only, a `;` comment cut and `.option` dropped.
+log lines between the extractor and the netlist are of two kinds only, a `;` comment cut and `.option` dropped, so
+no card of them was passed on, renamed, cut of letters after its value (`1fF`) or dropped as zero or as a
+self-join (the substrate's renaming to `0` is not counted in the log).
 
 Where the flow collects or compares names, and whether it folds case:
 
@@ -275,8 +277,10 @@ ngspice gave them is held only by the kept record's naming it, and no test runs 
 | period, ns | 4.5534 | 5.0834 | 5.7632 | 6.2726 | 7.1202 | 8.1311 | 9.3408 | 10.3501 | 13.1457 | 14.4824 | 16.9121 | 20.1758 | 27.9392 | 42.1170 |
 
 (`python3 -I -B calib/ring.py predict OUT`, which also prints each period with the one before it.) Nothing of
-the measurement is read by `ring.py`; the gate sets the prediction beside it and prints the ratios. The tie
-(`calib/gate/tie.py`) is the lead's and has not been run.
+the measurement is read by `ring.py`; the gate sets the prediction beside it and prints the ratios (its lines
+`report ring <n> stages: ... predicted/measured`): in this round's gate runs on commit 976987c they run from 0.997
+(5 stages) to 1.022 (13 stages), no line judging them. The tie (`calib/gate/tie.py`) is the lead's and has not
+been run.
 
 What the prediction does not hold: the extraction is the design author's (its own Magic and deck), not this
 parcel's flow; one corner (typical, 3.3 V, 25 C) where the measurement's temperature was not controlled; the
@@ -568,10 +572,12 @@ Every run below was on aibox, in the tool image, through `OPENPHY_ENV_HOST=aibox
 -B <command>`, on 2026-12-15. As said at the top, no verifier has read this round, and the one command with its
 tests has not been run on it.
 
-This round's runs, by the writer PX2, each on commit 976987c, the commit before the one that holds this file.
-That one changes, beside this file, only the docstring of `breaks.py` and comments of `test_ring.py` and
-`test_compare.py`; the writer runs the tests and `gates/run --no-tests` on it, and those runs are in the writer's
-ledger and report.
+This round's runs, by the writer PX2, each on commit 976987c. The two commits after it (effb49f, and the one
+that holds this file) change, beside this file, only the docstring of `breaks.py` and comments of `test_ring.py`
+and `test_compare.py`. On effb49f the writer ran the tests (`PX tests: 77 run, 0 failed, 0 errors, 0 skipped, 0
+files not loaded`), `calib/ring.py reduce` (its first line gives the netlist's counts above) and `gates/run
+--no-tests` (`GATE X: PASSED`, `ok    gate X passes`, no line `FAIL`, exit 3, as a run without the tests gives);
+the runs on the commit that holds this file are in the writer's ledger and report.
 
 | command | outcome (its last lines) |
 |---|---|
@@ -603,4 +609,6 @@ failed, 53 reported; in 72 s); seed 101, a part run (`--only inputs,solve,extrac
 reported, no verdict). Round 1's one command was run as `gates/run --no-tests` only, and it ended with exit 3 (a
 run without the tests gives no pass, as the command says); round 1's tests and breaks (52 tests, 30 breaks) were
 of the round-1 code and are not this round's. The pair's figures above at seeds 1 and 1215 are from round 1's
-gate runs.
+gate runs. PX's ledger and report also record two runs of `compare.py` in round 1 that ran nothing (env/run exit
+4, aibox's name not resolved), and PX's report one run of the tests on the desktop, against the rule that every
+test goes to aibox.
