@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 684" width="760" height="684" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 706" width="760" height="706" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
 <title id="t">How the work is done</title>
 <desc id="d">Five steps: the lead writes a gate before the work; the parcel builds what must pass it and may not change it; a verifier told to refute checks copies with planted errors; the work is merged through a staging branch; the one command, python -I gates/run, checks the tree against its registry and every registered gate.</desc>
-<rect x="0" y="0" width="760" height="684" fill="#ffffff"/>
+<rect x="0" y="0" width="760" height="706" fill="#ffffff"/>
 <text x="30" y="44" font-size="22" fill="#1b2733" font-weight="bold">How the work is done</text>
 <text x="30" y="70" font-size="14" fill="#4a5866">"No claim rests on an agent's say-so." (PLAN.md section 8)</text>
 <rect x="30" y="100" width="700" height="82" rx="8" fill="#f3f5f8" stroke="#7b8794" stroke-width="1.5"/>
@@ -44,5 +44,6 @@
 <text x="104" y="584" font-size="14" fill="#1b2733">It fails by name if the tree and the registry disagree,</text>
 <text x="104" y="604" font-size="14" fill="#1b2733">if a gate's file has changed without the registry changing,</text>
 <text x="104" y="624" font-size="14" fill="#1b2733">or if a registered parcel's gate does not pass.</text>
-<text x="30" y="658" font-size="14" fill="#4a5866">Today every registered gate is reported as not run: no parcel's work exists yet.</text>
+<text x="30" y="658" font-size="14" fill="#4a5866">Today gates X and R are reported as not run: their parcels' work does not exist yet.</text>
+<text x="30" y="680" font-size="14" fill="#4a5866">The gates of M, A and D are run on their parcels' work, which is in the tree.</text>
 </svg>
