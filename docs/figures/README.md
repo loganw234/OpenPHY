@@ -74,16 +74,18 @@ Limits of the checks, stated plainly:
   mark, and to its README by the words cited from it; a merged parcel whose other files are gone is not seen.
 - "Merged" in a figure is the registry's mark and the work file's presence: it says nothing of whether the parcel's
   gate passes, nor of whether its work is what its README says. No figure says that a gate passes.
-- `BUILT`'s words are each parcel's own README's (the plan's for "No adapter is built"); the program holds that they
-  stand there, not that the README is true of the work.
+- `BUILT`'s words are each parcel's own README's; "No adapter is built" rests on PLAN.md D3's words as well (in
+  `WORDS`). The program holds that the words stand there, not that a README is true of the work.
 - The states other than the one of the tree are drawn by no test of the tree: `tests/test_figures.py` runs `--check`
-  on the tree as it stands and on copies with one figure or one rate changed. The states VIS2 drew in copies (main
-  before the merges, and M merged with A and D not) and the stops it made are recorded in its ledger, not in the
-  tree.
+  on the tree as it stands and on copies with one figure or one rate changed. The states VIS2 drew in copies on
+  2026-12-15 (main before the merges, byte for byte as e0336f5 drew it; each of the six mixes of M, A and D between
+  none and all three merged; and the tree itself) and the eight stops it made are recorded in its ledger, not in
+  the tree.
 - A parcel that is registered later, or X or R, has no sentence for its work: when its work file comes into the
   tree, marked or not, the program stops, and its words go into `BUILT` (and any text its work makes untrue into
-  `TX` and `STATES`) before the figures are drawn again. The lead's run of a parcel's seam before the mark is such
-  a state for any parcel.
+  `TX` and `STATES`) before the figures are drawn again. So `tests/test_figures.py` fails on a seam that brings X's
+  or R's work into the tree until `make.py` is changed in that seam; and a run with any parcel's work in the tree
+  before its mark is set stops the program the same way, M, A and D included.
 - The lists of "What the SVG may hold" and the rule on attribute values are applied to what the program writes. A
   committed figure is held to them only through the byte comparison with that: a figure changed by hand fails as
   a difference, with no cause named. The rule on values names five forms and no others: a value such as `file:x`
