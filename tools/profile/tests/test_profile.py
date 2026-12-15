@@ -325,8 +325,8 @@ class Chain(unittest.TestCase):
         self.kits = C.load_path("pa_sim_kits", os.path.join(C.ROOT, "sim", "kits.py"))
 
     def parts(self, kit):
-        """The inverter, its netlist pins and their roles, each call of the tool through pa_common.must (a raise is a
-        failed assertion)."""
+        """The inverter, its netlist pins and their roles: the Library made through pa_common.must (a raise is a failed
+        assertion), its pins' directions then read from it directly, not through must."""
         k = C.KITS[kit]
         lib = C.must(self, "%s: Library" % kit, self.wp.liberty.Library, C.timing_path(kit, "slow"))
         pins = dict((n, g.one("direction")) for g in lib.cell(k["inv"]).sub("pin") for n in g.names())

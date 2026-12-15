@@ -6,7 +6,9 @@ Two things, held by gate A (`tools/profile/gate/README.md`, the contract):
   input_transition_ps, load_ff)` gives one delay or slew table's value in ps by bilinear interpolation;
   `pin_capacitance_ff(path, cell, pin)` gives a pin's `capacitance` in fF; `OutsideTableError` is raised for a point
   beyond either axis of the table. Every other refusal is a `LibertyError` (of which `OutsideTableError` is one), with
-  its reason named.
+  its reason named, but three: a `time_unit` whose number is no decimal (`.ns`, `1.2.3ns`) raises
+  `decimal.InvalidOperation`, and a slew or load that is no number raises Python's `TypeError` (`None`) or
+  `ValueError` (`"abc"`) (the verifier WPA2's files F15, F16, F28 and F29).
 - `write_profile.py KIT OUT.json`, the command that writes a kit's profile (`spec/profile.py` loads it) from the kit's
   own files: the corners, the files read with their hashes, the reference inverter and its input capacitance, the
   contract's Liberty delay `gate_delay_ps` and the SPICE chain's `chain_delay_ps` at each corner, the routing metals of
@@ -44,6 +46,9 @@ one of s, ms, us, ns, ps, fs) and `capacitive_load_unit (n, pf|ff)` (the unit qu
 are. Every number of the table asked for is converted from its own decimal text with Python's `decimal` module, so an end
 of an axis given in the call's units is that end exactly (the float nearest it). A library with no `time_unit` is read as
 `1ns`; one with no `capacitive_load_unit` is refused when a table with a load axis or a pin's capacitance is asked for.
+A unit's number of 0 or below is not refused: an axis is checked to rise on the file's decimals, before the unit is
+applied, so at 0 every entry becomes 0 and below 0 the axis falls, and a point is then refused as outside (WPA2's F14,
+F17, F18); a number beyond a float's range is read as infinity (its F12, F13).
 Each of the six time units, `10ms`, and no `time_unit` at all is read by `test_units_other_than_1ns_and_1pf` at the
 hand points (s, ms, fs and no `time_unit` since the second round; until then no case held them), and the reader's
 tables of units are set beside the second reader's and beside the factors above, unit by unit
@@ -56,7 +61,9 @@ are the candidates: one is read; of several, the one with no `when` condition is
 refused, naming each `when`. The arc's group may hold one table of that name (two are refused). Only the four tables
 of the contract are read: `cell_rise`, `cell_fall`, `rise_transition`, `fall_transition`; any other name (`retaining_rise`,
 a power table) is refused by name before the file's arcs are looked at, even when the arc holds a table of that name
-(`test_a_table_outside_the_four_is_refused_by_name`; until the second round any name was read).
+(`test_a_table_outside_the_four_is_refused_by_name`; until the second round any name was read). Of the three names
+that test asks, only `retaining_rise` stands in its file's arc: `rise_power` and `Cell_Rise` would be refused as no
+such table without the rule (WPA2's break WB1, the rule widened to them, was caught by no test).
 
 **Axes.** The table names its template (`cell_rise (TEMPLATE)`); the library's `lu_table_template` of that name (one
 only: a name defined twice is refused when it is used) gives `variable_1` and `variable_2`, each `input_net_transition`
@@ -78,7 +85,9 @@ value at every point.
 the value is the bilinear sum of the interval's four corners, with an entry's own value returned exactly at an entry. A
 point exactly at the first or the last entry is inside (as a float: the float nearest the end in the call's units). A
 point beyond either axis by any amount, one float step included, raises `OutsideTableError`; nothing is clamped or
-extrapolated. A point that is not a number (NaN) is refused as a `LibertyError`, not as outside.
+extrapolated. A point that is not a number (NaN) on an axis of the table asked is refused as a `LibertyError`, not as
+outside; a coordinate the table does not read (the other of a one-axis table, both of a `scalar` table) is not looked
+at, NaN included (WPA2's F04 to F06 and F40).
 
 **The outside message.** For each axis passed: its variable's name, the value asked for and the end it passed (the
 first entry for a value below, the last for one above), in ps or fF, each written as the shortest decimal that reads back
@@ -144,9 +153,14 @@ for two rows (the second round's three); a 2 by 3 table's values written as thre
 value that is no number; a template not defined, of another variable, of three variables, naming one variable twice,
 or defined twice; a cell defined twice; an index line the template has no variable for; a time unit or capacitance
 unit not known; no `capacitive_load_unit`; no such cell, output pin, arc or table; a table name not one of the four
-(`retaining_rise`, `rise_power`, `Cell_Rise`); a slew or load that is NaN; a pin with no `capacitance` (only
-`rise_capacitance`, say), no such pin, a pin given twice; a brace never closed or one too many; a file that is no
-library group; a `//` comment (not Liberty); a comment or a string never closed.
+(`retaining_rise`, `rise_power`, `Cell_Rise`); a slew or load that is NaN on an axis of the table; a pin with no
+`capacitance` (only `rise_capacitance`, say), no such pin, a pin given twice; a brace never closed or one too many; a
+file that is no library group; a `//` comment (not Liberty); a comment or a string never closed. Refused as well, each
+a `LibertyError`, and held by no case (WPA2's files F19 to F24, and its reading of `Refusals`): `values` given twice;
+an index line given twice, or empty; `variable_2` without `variable_1`; `time_unit` or `capacitive_load_unit` given
+twice; text after the library group. A table of one axis whose string holds too few or too many values is refused,
+and no case gives one (WPA2's break WB4, which took a row of any length there, and its WB5 and WB6, which read
+`values` given twice and text after the group, were caught by no test).
 
 ## The profile command
 
@@ -315,10 +329,15 @@ unchanged file read.
 Who worked the hand values: the seven of `HAND` (the forms test's hand table) by PA, in the first round; those of
 `HAND_PA2`, `ENDS`, `RECT_2x3` and `RECT_3x2` (test_forms.py) and of `SETTLED` and the stand-in kit's tables
 (test_profile.py) by PA2, in the second; each working stands beside its values. No one else has worked them again.
+The expected values of the other cases (`OneAxisAndScalar`'s, `MINI`'s, the two-name pin file's, `LefForms`'s
+figures) have no working beside them: they were written by PA in the first round (commit 62c44a9) and, some of
+`OneAxisAndScalar`'s, by PA2 in the second (7919516); which is whose the history shows, not this README.
 
-Every call of the tool that must answer is made in the tests through `pa_common.must`, and every refusal through
-`pa_common.must_refuse`: an exception where an answer is due, or an exception of the wrong class, fails an assertion of
-the test, not an error (so a break that makes the tool raise is caught by an assertion; see the breaks).
+Every call of the tool that must answer is made in the tests through `pa_common.must`, but two in `Chain` (its
+reading of the inverter's pins, `tests/test_profile.py:332`, and its call of `chain_body`, :389, made directly), and
+every refusal through `pa_common.must_refuse`: an exception where an answer is due, or an exception of the wrong class,
+fails an assertion of the test, not an error (so a break that makes the tool raise is caught by an assertion; see the
+breaks).
 
 `tests/test_profile.py` (in the image):
 - `ProfileFigures`, on `build(kit, chain=False)` for each kit: the corners are the contract's and each file's header
@@ -365,7 +384,8 @@ written) the line that now calls `whole_chain`.
 
 What changed in what the breaks show. Run on the first round's tests with the second round's harness (PA2's r01, the
 tool of b37a622), 42 of the 61 were caught by an assertion and 19 only by an error (L01, L09 to L12, L18 to L23, L29,
-L33, L34, W16, W19 to W21, W23: a call that should have answered raised, and no assertion judged it); the verifier
+L33, L34, W16, W19 to W21, W23: a call that should have answered raised, or in L29 a refusal was raised as another
+class, and no assertion judged it); the verifier
 WPA's own count, by the first failing test alone, was 21, these and L05 and L06, which the kit-table test catches by
 an assertion when it is run after the forms test. Since the second round every call of the tool that must answer goes
 through `pa_common.must` and every refusal through `pa_common.must_refuse`, so such a raise fails an assertion. WPA's
@@ -376,7 +396,17 @@ square, WPA-B3 the settledness asserted. In the table, a selection "not run" is 
 an earlier selection had caught the break by an assertion. The table is PA2's r05 (aibox, 2026-12-14, `breaks.py
 --jobs 2`, on this round's tree as committed but for this README's breaks part and times, which r05's output gave):
 "breaks: 82 tried: 82 caught by an assertion; not caught: 0 by an error only, 0 time-out, 0 tests gone, 0 missed, 0
-void".
+void". The table's rows were written from r05's output by a script of PA2's (`breaks_table.py`) that is not in the
+tree; the verifier WPA2 set them against r05's own table and its own run r02 (all 82 agree where r05 ran).
+
+Of the 82, 22 are caught only because `pa_common.must` or `must_refuse`, or the kit-table test's own list, turns an
+exception of the tool into a failed assertion: L01, L05, L06, L09 to L12, L18 to L23, L33, L34, L44, L45, W16, W19 to
+W21 and WPA-B2. In 21 of them the tool raises its own refusal where an answer is due (`OutsideTableError` 8,
+`LibertyError` 9, `ProfileFault` 4), in WPA-B2 an `IndexError`; no assertion on a value judges them (the verifier
+WPA2's reading of the records of PA2's r06 and of its own run r02, with `--every`). The kit-table test misses L01 (the
+axes taken in the file's order): in every table it reads, the template names the slew first, so the file's order is
+the template's; only `tests/test_forms.py` (and the gate's check 3b, which exchanges one table's axes) can see that
+break (the first round's r08; again WPA2's r02, "test_every_table missed").
 
 | break | file | what it breaks | aimed at | r05: the kind each aimed selection gave, in order | verdict |
 |---|---|---|---|---|---|
@@ -477,6 +507,8 @@ void".
   from the same reading of the format; it shares no code, but a misreading of Liberty that both make (which index the
   rows run over, what a unit means, which arc is the contract's) agrees with itself and no kit test sees it. PA2
   changed both in the second round to take each quoted string of `values` as a row (the same rule, written in each).
+  The gate's `libref.py` reads the rows the same way (each quoted string a row, `gate/libref.py:103`), so on that rule
+  its checks are no outside reading either.
   What sets this reader against an outside reading is the gate: check 1d (the lead's hand lookups at seven points of
   each kit's slow file) and checks 1c, 3a, 3b and 5 (the gate's own reader, `libref.py`); check 2 holds the refusals to
   the gate's quoted ends and uses no reader ("check 2 (the gate's own reader)" stood here until the second round,
@@ -487,8 +519,20 @@ void".
   only these two (as the gate's own README says of its checks: its "cells other than the reference inverter and the
   two-input NAND"). Tables other than the four delay and slew tables (constraint, power, `ccs`) are refused by name
   (since the second round; before it they were read, and never tested).
-- **A one-axis table's other coordinate** is not read: a load no table could hold passes. A scalar table answers any
-  point. Both are what the reader does by design; a caller that wants the other coordinate checked has nothing here.
+- **A one-axis table's other coordinate** is not read: a load no table could hold passes, NaN included. A scalar table
+  answers any point, NaN included. Both are what the reader does by design; a caller that wants the other coordinate
+  checked has nothing here.
+- **What gate A does not ask** (PA2's report and the verifier WPA2's reading of `gate/check.py`): check 2 asks each end
+  at 1.01 and 0.99 times it and far beyond, never one float step beyond an end, nor the end itself; no check reads a
+  table that is not square, or a point on a load entry between two slews; the gate runs no test and no break of this
+  tool.
+- **Cases the tests lack** (the verifier WPA2's reading, and its breaks WB1, WB2 and WB4 to WB6, each caught by no
+  test; the errors the lead planted in its copy touch none of the lines those breaks change): a timing file whose
+  header gives a temperature below its corner's (`CommandRefusals`'s two temperature cases, -39.0 and 125.5, are above
+  their corners; with `t > temp` for `t != temp` in `write_profile.py`'s header check every test passed, the lead's
+  planter's trial of 2026-12-14); three corners with one name wrong for `whole_chain` (its cases all differ from three
+  in number: WB2); the table-name refusal by a name that stands in the arc (WB1, above); a one-axis row of the wrong
+  length, `values` given twice, text after the library group (WB4 to WB6, above). Each is owed.
 - **The LEF figures.** Each is copied as the LEF states it; `test_metals_are_the_lefs` reads the LEF again line by line,
   a reading by the same writer, so a misreading of what a statement means (that a `SPACING` of one number is the layer's
   minimum spacing, that `RPERSQ` is the sheet resistance) is shared. Whether a figure is physically right is checked by
@@ -515,7 +559,9 @@ void".
   the probe of how the command loads `liberty.py` (r03, r04); the runs on the commit that holds this README are told
   in PA2's report and ledger entries, not here, because they come after it. Neither writer ran the whole one command
   (`gates/run` with its tests), which is the lead's at the seam. The verifier WPA read the first round's tree
-  (b37a622, as a copy with the lead's planted errors); no verifier has read the second round's changes.
+  (b37a622, as a copy with the lead's planted errors), and the verifier WPA2 the second round's (7919516, the same
+  way). The lead's seam, the commit after it, mends this README and two docstrings of the tests from WPA2's findings;
+  no verifier has read the seam.
 - **Time.** A lookup reads its file afresh: the gate's checks start one process for each, and gf180mcuD's files take
   about two seconds a reading on aibox (above); a caller making many lookups should keep a `Library`. Why the command
   takes about 75 s on sky130A against about 10 to 13 s on the others (PA's r05, above) has not been measured, and nothing

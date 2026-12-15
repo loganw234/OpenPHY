@@ -15,8 +15,9 @@ the load):
   (10, 1):   the first entries of both axes                                                    = 10.0
   (25, 6):   cell 20-40 x 3-7, t 0.25, u 0.75: .75*.25*22 + .25*.25*40 + .75*.75*44 + .25*.75*70 = 44.5
   (35, 1.5): cell 20-40 x 1-3, t 0.75, u 0.25: .25*.75*16 + .75*.75*30 + .25*.25*22 + .75*.25*40 = 28.75
-Those seven (HAND) were worked by PA. Two more points (HAND_PA2), worked by PA2 in the second round, each where a
-shortcut of the reader's sum is taken that none of the seven reaches:
+Those seven (HAND) were worked by PA. Two more points (HAND_PA2), worked by PA2 in the second round: the first where a
+shortcut of the reader's sum is taken that none of the seven reaches; the second an entry of both axes inside the grid,
+whose shortcut (both weights 0) the seven reach only at (10, 1), the grid's corner:
   (35, 3):   cell 20-40 x 3-7, t 0.75, u 0 (on the 3 fF entry, between slews): .25*22 + .75*40       = 35.5
   (20, 3):   on the 20 ps and the 3 fF entries, an entry inside the grid                           = 22.0
 and the eight points at the ends of the axes that the outside cases answer (ENDS, also PA2's), each on an entry of one
