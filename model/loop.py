@@ -54,20 +54,22 @@ decimation kind it does not know (the decimation's when the first block is decim
 ``max_steps_per_update`` under 1. With a ``lane``: an ``n_interleave`` under 1; a divider under 1 or one that
 does not divide the samplers' cycle; a ``dpc_steps_per_ui`` other than what the rotator gives at the divider;
 a ``nonlinearity_cycles_per_turn`` under 1; an ``update_offset_ui`` outside 0 to one period less one; a
-``spacing_ui`` of other than one entry per sampler; a ``max_steps_per_update`` that is not given, or that is a
-whole turn of the rotator's codes or more; an ``update_ui`` off the oscillator period's grid; a word that is
-not a whole number of sampler cycles. The class Refusals in model/tests/test_loop.py holds each, its cases
-written out.
+``spacing_ui`` of other than one entry per sampler (an empty list is read as no list: zeros); a
+``max_steps_per_update`` that is not given, or that is a whole turn of the rotator's codes or more; an
+``update_ui`` off the oscillator period's grid; a word that is not a whole number of sampler cycles. The class
+Refusals in model/tests/test_loop.py holds each, its cases written out.
 
 What it takes as given, unrefused: the gains, the register's limit (a negative one too), the jitter and the
 density, whatever their values; a ``dpc_steps_per_ui`` of any positive size with no lane; the lane's
 ``rotator_bits``, ``n_interleave`` and ``divider`` against spec/targets.json (it reads no file), so a rotator of
 other bits or samplers is taken as given when its steps per UI agree with it; the nonlinearity's size.
 
-The random part is drawn from ``numpy.random.default_rng(seed)`` in chunks whose size depends on the run's
-length and its blocks (``latency_words`` x ``word_ui`` UI): the same seed, configuration and length give the
-same result, and the same seed at another length gives other draws. A run that is not a whole number of
-blocks is padded with its last value; the arrays returned are cut to the input's length.
+The random part is drawn from ``numpy.random.default_rng(seed)`` in chunks of about 2**20 UI rounded down
+to whole blocks (``latency_words`` x ``word_ui`` UI; the last chunk is the run's rest, so a run under one
+chunk is one chunk): the same seed, configuration and length give the same result; the same seed at another
+length gives other draws when the shorter run is under one chunk, and two runs longer than one chunk share
+the draws of every whole chunk the shorter one holds. A run that is not a whole number of blocks is padded
+with its last value; the arrays returned are cut to the input's length.
 """
 import math
 

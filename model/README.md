@@ -53,14 +53,14 @@ as the lane is (PLAN D4, D6, D9):
   Refusals holds each refusal with the cases in the table under "What each test holds". In short: with a
   `lane` it refuses a `dpc_steps_per_ui` the divider does not give, a divider that does not divide the four
   samplers, an update interval off the oscillator's grid, an update offset outside the period, a spacing
-  list of other than one entry a sampler, a sampler count under 1, a nonlinearity of under one cycle a turn,
-  and a step limit that is not given or is a whole turn of the codes (256) or more; with or without one, a
-  word, update interval, latency or step limit under 1, an update interval that does not divide the word, a
-  vote group under 1 or not dividing the word, a kind it does not know, a `dpc_steps_per_ui` of 0 or less,
-  and an input that is not flat. It does not refuse: any gain, register limit (a negative one too), jitter
-  or density; a non-whole entry where a whole one is read (it is truncated: an offset of 1.5 is read as 1);
-  a rotator of other bits or samplers than spec/targets.json's, when its steps per UI agree with them (the
-  model reads no file); any nonlinearity's size.
+  list of other than one entry a sampler (an empty one is read as no list: zeros), a sampler count under 1, a
+  nonlinearity of under one cycle a turn, and a step limit that is not given or is a whole turn of the codes
+  (256) or more; with or without one, a word, update interval, latency or step limit under 1, an update
+  interval that does not divide the word, a vote group under 1 or not dividing the word, a kind it does not
+  know, a `dpc_steps_per_ui` of 0 or less, and an input that is not flat. It does not refuse: any gain,
+  register limit (a negative one too), jitter or density; a non-whole entry where a whole one is read (it is
+  truncated: an offset of 1.5 is read as 1); a rotator of other bits or samplers than spec/targets.json's,
+  when its steps per UI agree with them (the model reads no file); any nonlinearity's size.
 - Without a `lane` entry the same loop runs with a bare phase converter (the paper's chip): one sampler, no
   grid, no nonlinearity. That is how the gate's checks 1, 2, 3a and 3c call it.
 
@@ -87,7 +87,8 @@ imports math and numpy only, reads no file, writes none, starts no process and p
 ## What each test holds (model/tests/)
 
 Run them with `python -I -m unittest discover -s model/tests -t . -q` (37 tests; "Ran 37 tests in
-132.612s" on aibox).
+132.612s" on aibox). No step of `gates/run` runs these tests (it runs `tests/` and `model/gate/tests`); they
+are run by hand and by mutate.py.
 `python -I model/analysis/mutate.py` applies each break listed there to a copy and shows which tests catch
 it; a break counts as caught only by a failing assertion, and only if the unbroken copy passes every test.
 Its last run here caught all 59 of its breaks ("mutations missed: 0 of 59") and made every test fail under
@@ -95,7 +96,11 @@ at least one ("tests of model/tests that no mutation run here made fail: 0 of 37
 verifier WPM's three; 53 breaks the test file itself, for the one test that guards the list of refusal cases.
 No break touches: a bang-bang error of exactly 0 counting +1; the padding of a run that is not a whole number
 of blocks; the size of the chunks the draws are made in; the truncation of non-whole entries; the lane's
-defaults (a lane entry that leaves keys out); the cut of the returned arrays to the input's length.
+defaults (a lane entry that leaves keys out); the cut of the returned arrays to the input's length; the
+bound of a whole turn at a rotator of other than 8 bits (break 42 takes that refusal out whole, and every case
+of it is of an 8-bit rotator); the nonlinearity's size in steps at a divider of 2 or 4 (its shape test runs at
+a divider of 1); an absent `update_ui` read as the word (no break here changes it; a verifier's break that
+read it as 4 UI failed two tests and passed gate M).
 
 `test_loop.py`
 - **ThePhaseIsWhatTheLoopCommanded** (7). With no random jitter and a transition at every bit the detector is
@@ -135,12 +140,14 @@ defaults (a lane entry that leaves keys out); the cut of the returned arrays to 
 - **Saturation** (2). With the setting the step limit cannot bind: the most an update can add to the
   accumulator is the proportional path's whole word plus the register at its limit shared among the word's
   updates, 0.02 x 20 + 8 / 5 = 2.0 steps, no more than the largest step of 2 (held by that arithmetic, in
-  exact numbers, not by a run; the case where the limit binds is ThePhaseIsWhatTheLoopCommanded's). The
-  setting's frequency register never passes its limit; at 0.9 of the limit the loop holds with its slope
-  within 1 percent; at 1.6 times it loses lock and its slope lies between the limit and the limit plus the
-  proportional path's reach.
+  exact numbers, not by a run; the case where the limit binds is ThePhaseIsWhatTheLoopCommanded's). So check
+  3b's step line shows nothing for this setting beyond that arithmetic. The setting's frequency register never
+  passes its limit; at 0.9 of the limit the loop holds with its slope within 1 percent; at 1.6 times it loses
+  lock and its slope lies between the limit and the limit plus the proportional path's reach.
 - **TheDraws** (1). The same seed, configuration and length give the same arrays; another seed other
-  decimator outputs; the same seed at another length other draws.
+  decimator outputs; the same seed at another length other draws. Both runs are under one chunk of draws
+  (about 2^20 UI, loop.py's `_CHUNK_UI`); two runs longer than a chunk share the draws of every whole chunk
+  the shorter holds, and no test holds that.
 - **Refusals** (11). Every refusal of loop.py, each case below, with the cases beside each bound that it must
   accept; a refusal must be a ValueError carrying the words shown, and any other exception, or none, fails.
   The steps per UI are refused 2e-9 either side of what the divider gives; the tolerance itself (1e-9) is

@@ -391,7 +391,8 @@ class Saturation(unittest.TestCase):
 
 class TheDraws(unittest.TestCase):
     """The random part is the seed's: the same seed, configuration and length give the same arrays; another
-    seed gives others; the same seed at another length gives other draws (loop.py's docstring says so)."""
+    seed gives others; the same seed at another length gives other draws, both runs being under one chunk of
+    draws (loop.py's docstring says what two longer runs share)."""
 
     def test_seed_length_and_result(self):
         cfg = dict(SETTING, random_jitter_ui_rms=0.0157, transition_density=0.5)
