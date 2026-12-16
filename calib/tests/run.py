@@ -9,7 +9,10 @@ With --json it also writes what the break harness (calib/tests/breaks.py) reads:
 
 A failure is unittest's: an AssertionError raised in the test or in anything it called. "frame" is the file of the
 last frame of its traceback outside unittest's own code: the test file when the test's own assertion failed, another
-file when the AssertionError was raised in the code under test. An error is any other exception. A test file that
+file when the AssertionError was raised in the code under test. An error is any other exception; no test of this
+parcel catches every exception, so a crash of the code under test is an error, but for an AssertionError it raises
+(a failure whose frame is not a test file) and the five exceptions that a test turns into its own failure, each the
+case that test holds (breaks.py's docstring names them). A test file that
 cannot be loaded is a load error (its tests are then not run, and not counted). The exit status is 0 only if every
 test file loaded and no test failed or erred.
 """

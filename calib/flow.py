@@ -9,11 +9,16 @@ The contract is calib/gate/README.md ("What the parcel provides"); what this fil
 The extractors: Magic ("magic") and KLayout-PEX's 2.5D engine ("kpex"), each on SG13G2 ("ihp-sg13g2") and sky130A.
 Magic is offered on both kits. KLayout-PEX is declared not offered on both (NOT_OFFERED gives the reason the gate
 prints); `extract kpex` still works, for the parcel's own comparisons (calib/compare.py), and the gate never calls it.
-Each extractor is called in ONE place: run_magic() and run_kpex(). What happens between the extractor's own SPICE
+Each extractor's extraction is run in ONE place, run_magic() and run_kpex(); each program is also started a second
+time, for its version only (`magic --version` by magic_version(), `kpex --version` by kpex_version()), and by nothing
+else. What happens between the extractor's own SPICE
 and the netlist this file returns is to_allowed(), and it does only what the gate's allow-list forces
 (calib/README.md, "Between the extractor and the netlist", card by card). Node names are compared with their case
 folded, as the gate's reader and ngspice fold them. In the order to_allowed() takes them:
 
+    - every line is stripped of blanks at both of its ends before it is judged, so a card written with blanks before
+      it is shaped as one with none (the gate's refusal of a leading blank is never met by the flow's netlist);
+      blank lines are dropped;
     - every dot-card of the extractor (.option scale, .subckt, .ends, .end, and any other: .include, .param ...) is
       dropped, and one '.subckt <cell> <ports>' and one '.ends' are written around the cards; the ports are the
       texts of the cell's labels in the GDS;
@@ -29,6 +34,9 @@ folded, as the gate's reader and ngspice fold them. In the order to_allowed() ta
       among them, even one joining a node to itself), a value in mils ('1mil': ngspice reads 'mil' as a scale of its
       own, not as milli), a value that is no plain number, a card of other than four fields, a device.
 
+Element names (C0, R1) are written as the extractor wrote them and never made unique: two cards of one name are
+both written, for the gate to refuse.
+
 No figure is computed, scaled, read from a table of this file's own, or chosen by the cell's name. The flow learns
 nothing about a structure but its GDS (the extractor reads the shapes; this file reads only the labels' texts).
 
@@ -39,12 +47,18 @@ link per file of the kit's technology (its main file and every file it includes)
 pointing at the kit's own file or at the copy, and run.tcl. Magic looks for an 'include <name>' first in its working
 directory, then in its own system directories, then in the directory of the file it loaded: the first place holds
 the links, so every include is read from them, whatever stands in the output's directory or Magic's system
-directories. Magic also reads its own system start-up file (sys/.magicrc of its installation), which this flow does
-not choose. Magic's files (<cell>.ext, <cell>.magic.spice) are read there and copied, with run.tcl, beside the
-output; the directory is then removed (in a 'finally', so a flow that is killed leaves it behind). The log (the
-gate's process.log) gives each link's target and its sha256. A replacement for a file this flow does not read is
-refused (exit 2): it is never ignored. The version the flow gives is `magic --version`'s, and an extraction whose
-Magic prints another version in its banner is refused (exit 2).
+directories. Magic also reads files of its own installation and system that this flow does not choose: its sys/
+directory's start-up files and minimum.tech, its display files, its Tcl library and Tcl's own (calib/README.md lists
+them). Magic's files (<cell>.ext, <cell>.magic.spice) are read there and copied, with run.tcl, beside the output; the
+directory is then removed (in a 'finally', so a flow that is killed leaves it behind). An output directory that
+already holds a file or link of one of those three names is refused (exit 2) before Magic starts, so that nothing of
+the caller's is replaced or written through. The GDS path and the cell name are written into run.tcl, so a path or
+name holding a character Tcl acts on (anything but letters, digits and '_' '.' '-', and '/' in the path) is refused
+(exit 2). The log (the gate's process.log) gives each link's target and its sha256. A replacement for a file this
+flow does not read is refused (exit 2): it is never ignored; so is a replace.json that is not JSON or names a key
+twice. A label whose text, folded, is the substrate's name is refused (exit 2): its net and the substrate would be
+one node. The version the flow gives is `magic --version`'s, and an extraction whose Magic prints another version in
+its banner, or no banner, is refused (exit 2).
 """
 import hashlib
 import importlib.util
@@ -94,6 +108,8 @@ OWN_USE = [("kpex", "ihp-sg13g2"), ("kpex", "sky130A")]          # extract works
 PLAIN = re.compile(r"^[A-Za-z0-9_.\[\]#\\/:<>|-]+$")    # a node name the allow-list takes (its FIELD; no '$')
 VALUE = re.compile(r"^([-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)(meg|[afpnumkgt])?([A-Za-z]*)$", re.I)
 BANNER = re.compile(r"^Magic ([0-9]+\.[0-9]+) revision ([0-9]+)\b", re.M)   # the first line Magic prints when it starts
+TCL_CELL = re.compile(r"^[A-Za-z0-9_.][A-Za-z0-9_.-]*$")   # a cell name written into run.tcl: nothing Tcl acts on
+TCL_PATH = re.compile(r"^[A-Za-z0-9_./-]+$")              # the GDS's absolute path, the same and '/'
 
 
 class FlowFault(Exception):
@@ -218,6 +234,8 @@ def extraction_files(ext, kit):
 def labels_of(gds, cell):
     """The texts of the cell's own labels, each once, in the order first met. The flow's only reading of the layout;
     the shapes are the extractor's to read."""
+    if not os.path.isfile(gds):
+        raise FlowFault("the GDS %s is not a file" % gds)
     import gdstk
     lib = gdstk.read_gds(gds)
     cells = [c for c in lib.cells if c.name == cell]
@@ -323,11 +341,25 @@ def to_allowed(text, cell, ports, substrate):
 
 # ------------------------------------------------------------------ the extractors, each called here and only here
 
+def once_each(pairs):
+    """json.load's object_pairs_hook: a key given twice in one object is refused (json.load alone keeps the last)."""
+    keys = [k for k, _ in pairs]
+    twice = sorted({k for k in keys if keys.count(k) > 1})
+    if twice:
+        raise FlowFault("replace.json gives the key %s twice" % ", ".join(repr(k) for k in twice))
+    return dict(pairs)
+
+
 def read_replace(path):
     if path is None:
         return {}
-    with io.open(path, encoding="utf-8") as f:
-        data = json.load(f)
+    try:
+        with io.open(path, encoding="utf-8") as f:
+            data = json.load(f, object_pairs_hook=once_each)
+    except ValueError as exc:            # json.JSONDecodeError, and a file that is not UTF-8
+        raise FlowFault("%s is not JSON: %s" % (path, exc))
+    except OSError as exc:
+        raise FlowFault("%s cannot be read: %s" % (path, exc))
     if not isinstance(data, dict) or sorted(data) != ["replace"] or not isinstance(data["replace"], dict):
         raise FlowFault("%s must hold exactly {'replace': {kit file: copy}}" % path)
     out = {}
@@ -343,7 +375,13 @@ def read_replace(path):
 def run_magic(kit, gds, cell, replace, outdir):
     """Magic on one cell of the GDS, with the kit's technology files or the copies replace names in their place, in
     a working directory of the flow's own (module docstring). Returns (Magic's SPICE text, the substrate's names,
-    [(name, file linked, sha256)], Magic's own output)."""
+    [(name, file linked, sha256)], Magic's own output). Refuses, before Magic starts, an output directory that already
+    holds a file or link of a name it copies there."""
+    kept = ("run.tcl", cell + ".ext", cell + ".magic.spice")
+    there = [n for n in kept if os.path.lexists(os.path.join(outdir, n))]
+    if there:
+        raise FlowFault("the output's directory %s already holds %s: the flow copies Magic's files there and would "
+                        "replace a file or write through a link" % (outdir, ", ".join(there)))
     files = magic_files(kit)
     own = tempfile.mkdtemp(prefix="pxflow-magic-")
     try:
@@ -365,6 +403,9 @@ def run_magic(kit, gds, cell, replace, outdir):
         with io.open(os.path.join(cwd, "run.tcl"), "w", encoding="utf-8", newline="\n") as f:
             f.write(MAGIC_SCRIPT.format(tech=os.path.join(own, main), sub=sub, gds=gds, cell=cell, style=MAGIC_STYLE, out=out))
         log = run_program([program("magic"), "-dnull", "-noconsole", "-rcfile", "/dev/null", "run.tcl"], cwd)
+        for name in (cell + ".ext", out):
+            if not os.path.isfile(os.path.join(cwd, name)):
+                raise FlowFault("Magic wrote no %s (its output is in the log above)" % name)
         subs = set()
         with io.open(os.path.join(cwd, cell + ".ext"), encoding="utf-8", errors="replace") as f:
             for line in f:
@@ -419,6 +460,9 @@ def extract(ext, kit, gds, cell, out, replace_path):
     replace = read_replace(replace_path)
     work = os.path.dirname(os.path.abspath(out))
     gds = os.path.abspath(gds)
+    if ext == "magic" and not (TCL_CELL.match(cell) and TCL_PATH.match(gds)):
+        raise FlowFault("the cell name %r or the GDS path %r holds a character Tcl acts on (run.tcl takes letters, "
+                        "digits and '_' '.' '-', and '/' in the path)" % (cell, gds))
     ports = labels_of(gds, cell)
     if ext == "magic":
         text, subs, read, log = run_magic(kit, gds, cell, replace, work)
@@ -431,6 +475,10 @@ def extract(ext, kit, gds, cell, out, replace_path):
     else:
         text, subs, read = run_kpex(kit, gds, cell, replace, work, ports)
         who = kpex_version()
+    same = sorted(p for p in ports if p.lower() in {s.lower() for s in subs})
+    if same:
+        raise FlowFault("the label %s is the substrate's name on %s: its net and the substrate would be one node"
+                        % (", ".join("'%s'" % p for p in same), kit))
     net, done, nodes = to_allowed(text, cell, ports, subs)
     for what, n in sorted(done.items()):
         say("PX: between the extractor and the netlist: %s (%d)" % (what, n))

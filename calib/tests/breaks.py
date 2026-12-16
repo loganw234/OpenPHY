@@ -1,7 +1,7 @@
 """The break harness of parcel X's tests: each break changes one thing in a copy of calib/, the tests are run on the
 copy, and the break counts as caught only if a test aimed at it fails by the test's own assertion.
 
-    python -I env/run -- python3 -I -B calib/tests/breaks.py [--only ID,ID] [--jobs N]
+    python -I env/run -- python3 -I -B calib/tests/breaks.py [--only ID,ID] [--jobs N] [--probes]
 
 What it counts, break by break, from what calib/tests/run.py writes (its --json):
   - "assertion": a test the break names as aimed at it FAILS, and the last frame of that failure's traceback outside
@@ -16,12 +16,32 @@ What it counts, break by break, from what calib/tests/run.py writes (its --json)
     break), "not applied" (the text to change is not found exactly once), and "nothing" (every test passed).
 Each break's line gives its kind and, beside it, every failure, error and test gone of its run.
 
+A crash of the code under test is counted "error", not "assertion" (but for the five exceptions named below),
+because the tests are written so: no test catches every exception. A test that waits for a refusal takes only the
+refusal's own exception (FlowFault, RingFault, CompareFault, the gate's Refused) or its exit status 2, with the
+refusal's words; InImage's run_flow raises Crashed, an error, when the flow run as a program prints a Python
+traceback. Five tests name one exception each and turn it into their own failure, because that exception is the
+case they hold: test_flow's Timeout.test_stopped (subprocess.TimeoutExpired) and
+Replace.test_refused_not_json_or_a_key_twice (ValueError), test_ring's Predict.test_refused_not_json (ValueError)
+and Predict.test_refused_missing_field_each_tap (KeyError), and test_compare's Summary.test_cases (TypeError); a
+break that makes the code raise that exception there is counted "assertion". A check whose only work is to turn a
+crash into a refusal (flow.py's "the GDS ... is not a file" and "Magic wrote no ...") has a case but no break:
+without it the code crashes, which counts "error".
+
+PROBES (--probes) are three changes that make the code under test crash (the verifier WPX2's W1, W6 and W7, each
+raising an exception in code an aimed test runs); each must be counted "error", and the exit status is 0 only if
+every probe is. They hold the rule above: a crash is not counted as caught.
+
 The copy is made under the system's temporary directory (never in the tree): calib/'s own files (OWN: not
 README.md) and its tests' .py files copied, and links to the tree's calib/gate, sim and third_party beside them,
 removed at the end in a 'finally' (a harness that is killed leaves its copies behind); with
---jobs N, N copies, the breaks run N at a time, one a copy. The run with no break must pass first (no failure, no
-error, no file that does not load), or no break is tried and the exit status is 1. The exit status is 0 only if
-every break tried was caught by an assertion; otherwise 3.
+--jobs N, N copies, the breaks run N at a time, one a copy. An --only that names an id no break has (no probe,
+with --probes), or names none, and a list in which two breaks share an id, are refused (exit 2) before any copy is
+made. The run with no break must pass first (no failure, no error, no file that does not load), or no break is
+tried and the exit status is 1. The exit status is 0 only if every break
+tried was caught by an assertion (with --probes, only if every probe was counted as it must be); otherwise 3.
+calib/tests/test_harness.py holds classify() on a made run of each kind and the refusal of such an --only; nothing
+but its own runs holds make_copy(), run_tests() and main()'s counting.
 """
 import concurrent.futures
 import io
@@ -112,7 +132,8 @@ BREAKS = [
      ["test_flow.Timeout.test_stopped"]),
     ("F21", "flow.py", "the version not held against the banner of the Magic that extracted",
      "        if ran != who:\n", "        if False:\n",
-     ["test_flow.InImage.test_version_held_against_the_extracting_magic"]),
+     ["test_flow.InImage.test_version_held_against_the_extracting_magic", "test_flow.InImage.test_version_one_digit_short_refused",
+      "test_flow.InImage.test_version_with_digits_after_refused", "test_flow.InImage.test_no_banner_refused"]),
     ("F22", "flow.py", "the version typed, not asked of Magic (the verifier's W3)",
      '    return "magic " + last_line_out([program("magic"), "--version"], 60)', '    return "magic 8.3.706"',
      ["test_flow.Version.test_offers_give_the_magic_on_path",
@@ -145,6 +166,33 @@ BREAKS = [
     ("F31", "flow.py", "Magic's files not kept beside the output",
      "                shutil.copyfile(os.path.join(cwd, name), os.path.join(outdir, name))", "                pass",
      ["test_flow.InImage.test_magic_files_kept_beside_the_output"]),
+    ("F32", "flow.py", "the banner's version taken when it is a part of --version's (the verifier WPX2's plant, the lead's T4)",
+     "        if ran != who:\n", "        if ran not in who:\n",
+     ["test_flow.InImage.test_version_with_digits_after_refused"]),
+    ("F33", "flow.py", "a cell name or GDS path holding a character Tcl acts on written into run.tcl",
+     '    if ext == "magic" and not (TCL_CELL.match(cell) and TCL_PATH.match(gds)):\n', "    if False:\n",
+     ["test_flow.Refusals.test_each", "test_flow.InImage.test_tcl_in_the_cell_name_refused"]),
+    ("F34", "flow.py", "an output directory already holding run.tcl or a Magic file name taken (copied over, written through)",
+     "    if there:\n", "    if False:\n",
+     ["test_flow.InImage.test_copy_out_over_a_file_or_link_refused"]),
+    ("F35", "flow.py", "a label spelled as the substrate's name taken",
+     "    if same:\n", "    if False:\n",
+     ["test_flow.InImage.test_label_spelled_as_the_substrate_refused"]),
+    ("F36", "flow.py", "a key given twice in replace.json taken (the last kept)",
+     "            data = json.load(f, object_pairs_hook=once_each)\n", "            data = json.load(f)\n",
+     ["test_flow.Replace.test_refused_not_json_or_a_key_twice"]),
+    ("F37", "flow.py", "a replace.json that is not JSON ends in a ValueError, not FlowFault",
+     "    except ValueError as exc:            # json.JSONDecodeError", "    except KeyError as exc:            # json.JSONDecodeError",
+     ["test_flow.Replace.test_refused_not_json_or_a_key_twice"]),
+    ("F38", "flow.py", "a .ext naming no substrate taken",
+     "        if not subs:\n", "        if False:\n",
+     ["test_flow.InImage.test_no_substrate_refused"]),
+    ("F39", "flow.py", "KLayout-PEX run with a replace.json it cannot hand on (the copy ignored)",
+     '    if replace:\n        raise FlowFault("this flow cannot hand', '    if False:\n        raise FlowFault("this flow cannot hand',
+     ["test_flow.InImage.test_kpex_refuses_a_copy"]),
+    ("F40", "flow.py", "a line stripped only at its end (a card or comment with blanks before it not shaped as one with none)",
+     "        s = raw.strip()\n", "        s = raw.rstrip()\n",
+     ["test_flow.Allowed.test_line_stripped_before_it_is_judged"]),
     ("R1", "ring.py", "clksel one less than the design's (tap = clksel - 1)",
      "        out.append((n, k + 2))", "        out.append((n, k + 1))",
      ["test_ring.Taps.test_taps_and_clksel", "test_ring.Levels.test_clksel_bits_each_tap"]),
@@ -173,10 +221,10 @@ BREAKS = [
      '        if r["body_sha256"] != b["body_sha256"]:\n', '        if r["body_sha256"] != b["body_sha256"] and tap in (3, 161):\n',
      ["test_ring.Predict.test_refused_other_deck_each_tap"]),
     ("R10", "ring.py", "the periods written before the record is checked (the verifier's W5)",
-     '    with io.open(RECORD, encoding="utf-8") as f:\n        rec = json.load(f)\n',
-     '    with io.open(RECORD, encoding="utf-8") as f:\n        rec = json.load(f)\n'
-     '    with io.open(out, "w", encoding="utf-8") as f:\n'
-     '        json.dump({"periods_s": {k: r.get("period_s") for k, r in rec.get("taps", {}).items()}}, f)\n',
+     '        with io.open(RECORD, encoding="utf-8") as f:\n            rec = json.load(f)\n',
+     '        with io.open(RECORD, encoding="utf-8") as f:\n            rec = json.load(f)\n'
+     '        with io.open(out, "w", encoding="utf-8") as f:\n'
+     '            json.dump({"periods_s": {k: r.get("period_s") for k, r in rec.get("taps", {}).items()}}, f)\n',
      ["test_ring.Predict.test_refused_other_netlist", "test_ring.Predict.test_refused_other_deck_each_tap"]),
     ("R11", "ring.py", "the record's kit not checked",
      '    if rec.get("kit") != KIT:\n', "    if False:\n",
@@ -192,16 +240,45 @@ BREAKS = [
      ["test_ring.Predict.test_refused_other_simulator_each_tap"]),
     ("R15", "ring.py", "a tap's crossings not checked to be 0 < t2 < t3 < t4",
      '        if not 0 < r["t2_s"] < r["t3_s"] < r["t4_s"]:\n', "        if False:\n",
-     ["test_ring.Predict.test_refused_crossings_out_of_order_each_tap"]),
+     ["test_ring.Predict.test_refused_crossings_out_of_order_each_tap", "test_ring.Predict.test_refused_crossings_reversed_each_tap",
+      "test_ring.Predict.test_crossing_at_zero_each_tap"]),
     ("R16", "ring.py", "a tap's periods not checked to be t4 - t3 and t3 - t2",
      '        if r["period_s"] != r["t4_s"] - r["t3_s"] or r["period_before_s"] != r["t3_s"] - r["t2_s"]:\n', "        if False:\n",
      ["test_ring.Predict.test_refused_period_not_t4_less_t3_each_tap"]),
     ("R17", "ring.py", "a tap's settling not checked",
      '        if not abs(r["period_s"] / r["period_before_s"] - 1) < SETTLED:\n', "        if False:\n",
-     ["test_ring.Predict.test_settled_bound_each_side"]),
+     ["test_ring.Predict.test_settled_bound_each_side", "test_ring.Predict.test_settled_nearest_each_side_each_tap",
+      "test_ring.Predict.test_settled_comparison_at_a_bound_met"]),
     ("R18", "ring.py", "the settling bound moved from 0.001 to 0.0012",
      "SETTLED = 0.001 ", "SETTLED = 0.0012",
-     ["test_ring.Predict.test_settled_bound_each_side"]),
+     ["test_ring.Predict.test_settled_bound_each_side", "test_ring.Predict.test_settled_nearest_each_side_each_tap"]),
+    ("R19", "ring.py", "only 0 < t2 checked of the crossings' order (the verifier WPX2's B1)",
+     '        if not 0 < r["t2_s"] < r["t3_s"] < r["t4_s"]:\n', '        if not 0 < r["t2_s"]:\n',
+     ["test_ring.Predict.test_refused_crossings_reversed_each_tap", "test_ring.Predict.test_refused_crossings_out_of_order_each_tap"]),
+    ("R20", "ring.py", "a ring settled at the bound itself taken: `<=` for `<` (the verifier WPX2's B3)",
+     '        if not abs(r["period_s"] / r["period_before_s"] - 1) < SETTLED:\n',
+     '        if not abs(r["period_s"] / r["period_before_s"] - 1) <= SETTLED:\n',
+     ["test_ring.Predict.test_settled_comparison_at_a_bound_met"]),
+    ("R21", "ring.py", "a crossing at t2 = 0 taken: `0 <=` for `0 <`",
+     '        if not 0 < r["t2_s"] < ', '        if not 0 <= r["t2_s"] < ',
+     ["test_ring.Predict.test_crossing_at_zero_each_tap"]),
+    ("R22", "ring.py", "a kept record that is not JSON ends in a ValueError, not RingFault",
+     "    except ValueError as exc:            # json.JSONDecodeError", "    except KeyError as exc:            # json.JSONDecodeError",
+     ["test_ring.Predict.test_refused_not_json"]),
+    ("R23", "ring.py", "a kept record missing a field ends in a KeyError, not RingFault",
+     "    except (KeyError, TypeError, AttributeError, ZeroDivisionError) as exc:",
+     "    except (TypeError, AttributeError, ZeroDivisionError) as exc:",
+     ["test_ring.Predict.test_refused_missing_field_each_tap"]),
+    ("R24", "ring.py", "an X card of a model not a transistor's read as a transistor",
+     "            if t[5] not in MODELS:\n", "            if False:\n",
+     ["test_ring.ReaderRefusals.test_netlist_refused_each"]),
+    ("R25", "ring.py", "a load whose body is on no supply kept",
+     "        if nets.find(tx[i][4]) not in supply:\n", "        if False:\n",
+     ["test_ring.ReaderRefusals.test_reduce_refused_each"]),
+    ("R26", "ring.py", "an input the cone reaches with no level set to 0 V, not refused",
+     '            raise RingFault("the cone reaches the input %s, for which this file sets no level" % p)',
+     '            level[p] = "DC 0"',
+     ["test_ring.ReaderRefusals.test_body_refuses_an_input_with_no_level"]),
     ("P1", "passed.json", "sky130A claimed 'passed' where the gate finds 'passed, coupling unchecked'",
      '   "result": "passed, coupling unchecked",', '   "result": "passed",',
      ["test_passed.Passed.test_records"]),
@@ -232,6 +309,44 @@ BREAKS = [
     ("C7", "compare.py", "two extractors' figures counted apart only beyond 11 %",
      "if k == 0 or abs(m / k - 1) > 0.10:", "if k == 0 or abs(m / k - 1) > 0.11:",
      ["test_compare.Summary.test_cases"]),
+    ("C8", "compare.py", "summary()'s guard without its first operand: a record with no figure counted",
+     'if "figure" not in r or not isinstance(m, float) or', "if not isinstance(m, float) or",
+     ["test_compare.Summary.test_cases"]),
+    ("C9", "compare.py", "summary()'s guard without its second operand: Magic's None counted (and divided)",
+     "or not isinstance(m, float) or not isinstance(k, float) or", "or not isinstance(k, float) or",
+     ["test_compare.Summary.test_cases"]),
+    ("C10", "compare.py", "summary()'s guard without its third operand: KLayout-PEX's None counted (and divided)",
+     "or not isinstance(k, float) or (m == 0 and k == 0):", "or (m == 0 and k == 0):",
+     ["test_compare.Summary.test_cases"]),
+    ("C11", "compare.py", "summary()'s guard without its fourth operand: a figure both give as 0 counted",
+     " or (m == 0 and k == 0):\n            continue", ":\n            continue",
+     ["test_compare.Summary.test_cases"]),
+    ("C12", "compare.py", "summary()'s fourth operand `or` for `and`: a figure one gives as 0 not counted",
+     "(m == 0 and k == 0)", "(m == 0 or k == 0)",
+     ["test_compare.Summary.test_cases"]),
+    ("C13", "compare.py", "effective_r's pivot floor met at the floor itself: `<=` for `<`",
+     "        if abs(g[piv][col]) < 1e-30:\n", "        if abs(g[piv][col]) <= 1e-30:\n",
+     ["test_compare.Resistance.test_pivot_floor"]),
+    ("P3", "passed.json", "the evidence names a section the README does not have (the lead's L1)",
+     "   \"kit\": \"sky130A\",\n   \"result\": \"passed, coupling unchecked\",\n   \"version\": \"magic 8.3.706\",\n"
+     "   \"evidence\": \"calib/README.md, 'The runs'",
+     "   \"kit\": \"sky130A\",\n   \"result\": \"passed, coupling unchecked\",\n   \"version\": \"magic 8.3.706\",\n"
+     "   \"evidence\": \"calib/README.md, 'The gate's runs'",
+     ["test_passed.Passed.test_evidence_names_a_section_there"]),
+]
+
+# (id, file, what, the text changed, what it becomes, [the tests aimed at it], the kind it must be counted): changes
+# that make the code under test crash, run with --probes (module docstring)
+PROBES = [
+    ("W1", "flow.py", "run_magic ends in an AttributeError (the verifier WPX2's W1)",
+     "        if not subs:\n", "        if not subs.lower():\n",
+     ["test_flow.InImage.test_netlist_passes_the_gate_reader"], "error"),
+    ("W6", "ring.py", "check_record ends in a ValueError at its start (the verifier WPX2's W6)",
+     '    if rec.get("netlist_sha256") != sha:\n', '    int("wpx2")\n    if rec.get("netlist_sha256") != sha:\n',
+     ["test_ring.Predict.test_refused_other_netlist"], "error"),
+    ("W7", "compare.py", "compare.main ends in a ValueError before its refusal (the verifier WPX2's W7)",
+     "    work = os.path.abspath(argv[0])\n", '    work = os.path.abspath(argv[0]); int("wpx2")\n',
+     ["test_compare.UsedDirectory.test_refused"], "error"),
 ]
 
 
@@ -298,7 +413,7 @@ def classify(calib, base, res, aimed):
 
 
 def try_break(calib, base, brk):
-    bid, name, what, old, new, aims = brk
+    bid, name, what, old, new, aims = brk[:6]
     aimed = ["px_" + a for a in aims]
     missing = [a for a in aimed if a not in base["passed"]]
     if missing:
@@ -329,14 +444,29 @@ def try_break(calib, base, brk):
     return classify(calib, base, res, aimed)
 
 
-def main(argv):
-    only = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else None
-    jobs = int(argv[argv.index("--jobs") + 1]) if "--jobs" in argv else 1
-    chosen = [b for b in BREAKS if not only or b[0] in only]
-    ids = [b[0] for b in BREAKS]
+def choose(argv):
+    """(the breaks or probes chosen, None) or (None, why the choice is refused)."""
+    probes = "--probes" in argv
+    pool = PROBES if probes else BREAKS
+    ids = [b[0] for b in BREAKS + PROBES]
     if len(set(ids)) != len(ids):
-        print("two breaks share an id: no break is tried")
-        return 1
+        return None, "two breaks share an id"
+    if "--only" not in argv:
+        return list(pool), None
+    i = argv.index("--only") + 1
+    only = [x for x in (argv[i] if i < len(argv) else "").split(",") if x]
+    unknown = [x for x in only if x not in [b[0] for b in pool]]
+    if not only or unknown:
+        return None, "--only names %s: no %s of that id" % (", ".join(unknown) or "nothing", "probe" if probes else "break")
+    return [b for b in pool if b[0] in only], None
+
+
+def main(argv):
+    chosen, why = choose(argv)
+    if chosen is None:
+        print("%s: no break is tried" % why)
+        return 2
+    jobs = int(argv[argv.index("--jobs") + 1]) if "--jobs" in argv else 1
     tops = [tempfile.mkdtemp(prefix="pxbreaks-") for _ in range(max(1, jobs))]
     rows, lock = {}, threading.Lock()
     try:
@@ -374,9 +504,14 @@ def main(argv):
         brk, kind, facts = rows[b[0]]
         counts[kind] = counts.get(kind, 0) + 1
         print("%s | %s | %s | %s" % (b[0], kind, ", ".join(a.split(".", 1)[1] for a in b[5]), b[2]))
+    by_kind = ", ".join("%s %d" % kv for kv in sorted(counts.items()))
+    if "--probes" in argv:
+        held = [b[0] for b in chosen if rows[b[0]][1] == b[6]]
+        print("PX probes: %d tried, %d counted as each must be (%s); by kind: %s"
+              % (len(chosen), len(held), ", ".join("%s %s" % (b[0], b[6]) for b in chosen), by_kind))
+        return 0 if len(held) == len(chosen) else 3
     caught = counts.get("assertion", 0)
-    print("PX breaks: %d tried, %d caught by an aimed test's assertion; by kind: %s"
-          % (len(chosen), caught, ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
+    print("PX breaks: %d tried, %d caught by an aimed test's assertion; by kind: %s" % (len(chosen), caught, by_kind))
     return 0 if caught == len(chosen) else 3
 
 

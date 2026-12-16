@@ -39,8 +39,12 @@ deck this file builds (each tap's deck and log stay under build/sim/, named by t
 (check_record()): the netlist's sha256; the kit and the corner (process section, supply, temperature) are this
 file's; and at every tap, the body's sha256 and clksel are those built now, the simulator is ngspice, 0 < t2 < t3
 < t4, the period is t4 - t3 and the one before t3 - t2 as kept() takes them, and the two are within SETTLED of
-each other. If any check fails it writes nothing and exits 2. It does not run ngspice, so it cannot know that the
-record's figures are what ngspice gives for those decks: that rests on `simulate`.
+each other. If any check fails, or the record is not JSON or lacks a field, it writes nothing and exits 2. It does
+not run ngspice, so it cannot know that the record's figures are what ngspice gives for those decks: that rests on
+`simulate`. Nor does it judge what the checks do not name: the body's sha256 does not cover what sim/spice.py adds
+to the deck (the models, .temp, .param vdd), the kit's model files or ngspice itself; a period of any size above
+zero passes (one of 1 us or more is written, and the gate's reader refuses it as no period); taps in the record
+beyond the 14 are not read; `made` and `deck_kept_in` must be there (they are printed) but are not judged.
 """
 import concurrent.futures
 import hashlib
@@ -372,8 +376,11 @@ def cmd_predict(out):
     sha, bs = bodies()
     if not os.path.isfile(RECORD):
         raise RingFault("no kept simulations (%s): run `calib/ring.py simulate`" % os.path.relpath(RECORD, ROOT))
-    with io.open(RECORD, encoding="utf-8") as f:
-        rec = json.load(f)
+    try:
+        with io.open(RECORD, encoding="utf-8") as f:
+            rec = json.load(f)
+    except ValueError as exc:            # json.JSONDecodeError, and a file that is not UTF-8
+        raise RingFault("the kept record %s is not JSON: %s" % (os.path.relpath(RECORD, ROOT), exc))
     try:
         periods = check_record(rec, sha, bs)
     except (KeyError, TypeError, AttributeError, ZeroDivisionError) as exc:

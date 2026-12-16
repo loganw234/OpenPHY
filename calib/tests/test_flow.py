@@ -3,10 +3,17 @@ elsewhere; Replace.test_good and Version.test_offers_give_the_magic_on_path need
 Run them with `python -I env/run -- python3 -I -B calib/tests/run.py`.
 
 Every case is written out, but for the in-image copier's lines (every defaultoverlap line of the kit's extraction
-file, its figure times 3), which are the kit file's. Who worked each expected value is said where it is typed: the
-first writer PX (round 1) or PX2 (round 2), from flow.py's docstring, the gate's contract (calib/gate/README.md,
-"What the parcel provides") and its reader (calib/gate/strict.py), or the kits' own files named there; none is read
-from calib/gate/authority.json."""
+file, its figure times 3), which are the kit file's. Where an expected value is typed, a comment names the writer
+whose commit typed it (PX: round 1, commit bac8302; PX2: round 2; PX3: round 3) and what it was worked from: flow.py's
+docstring, the gate's contract (calib/gate/README.md, "What the parcel provides") and its reader
+(calib/gate/strict.py), or the kits' own files named there; none is read from calib/gate/authority.json.
+
+A test that waits for a refusal takes it only as the refusal (FlowFault, exit 2 with no traceback, or the gate's
+Refused) with its words, and lets every other exception through as an error of the test: a crash of the code is
+never counted as the test's own failure. A test that runs the flow as a program raises Crashed (an error, not a
+failure) when the program's output holds a Python traceback. The two exceptions a test names and turns into its own
+failure are Timeout.test_stopped's subprocess.TimeoutExpired and Replace.test_refused_not_json_or_a_key_twice's
+ValueError, the cases those tests hold."""
 import contextlib
 import importlib.util
 import io
@@ -29,6 +36,12 @@ import flow  # noqa: E402
 IN_IMAGE = bool(os.environ.get("PDK_ROOT")) and shutil.which("magic") is not None
 SUB = {"sub", "sub!"}
 PASSED_ON = "passed on a card the allow-list refuses"
+DROPPED_SELF = "dropped a card joining a node to itself"
+RENAMED = "wrote a node name the allow-list does not take as a plain name as a new one"
+
+
+class Crashed(Exception):
+    """The flow, run as a program, ended in a Python traceback: an error of the test, never its failure."""
 
 
 def allowed(text, ports=("a", "b"), cell="cell", sub=SUB):
@@ -49,6 +62,15 @@ def gate_strict():
         spec.loader.exec_module(m)
         _STRICT.append(m)
     return _STRICT[0]
+
+
+def stand_in(bin_dir, name, script):
+    """A program `name` in bin_dir, written as a shell script, for a PATH that finds it first."""
+    path = os.path.join(bin_dir, name)
+    with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("#!/bin/sh\n" + script)
+    os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    return path
 
 
 # Cards the flow passes on as the extractor wrote them, for the gate to refuse by name, each one a row (PX2, from
@@ -81,10 +103,13 @@ class Allowed(unittest.TestCase):
     """to_allowed: what the flow does between the extractor's SPICE and the netlist, card by card."""
 
     def test_head_and_end(self):
+        # typed by PX (round 1) from to_allowed's docstring: the extractor's .subckt and .ends dropped, one of each
+        # written around the card, which is kept as written
         cards, _, _ = allowed(".subckt wire_r a b\nR0 b a 68.613\n.ends\n", cell="wire_r")
         self.assertEqual(cards, [".subckt wire_r a b", "R0 b a 68.613", ".ends"])
 
     def test_ports_are_the_labels_in_their_order(self):
+        # typed by PX (round 1) from to_allowed's docstring: the ports are the labels in the order given; `sub` is 0
         cards, _, _ = allowed("C0 top bot 1f\n", ports=("top", "bot"), cell="plate_large")
         self.assertEqual(cards[0], ".subckt plate_large top bot")
         cards, _, _ = allowed("C0 top bot 1f\n", ports=("bot", "top"), cell="plate_large")
@@ -93,6 +118,8 @@ class Allowed(unittest.TestCase):
         self.assertEqual(cards, [".subckt wire_c w", "C0 w 0 1f", ".ends"])
 
     def test_dot_cards_dropped_each(self):
+        # typed by PX (round 1) from to_allowed's docstring: every dot-card dropped, counted by its first word in
+        # lower case
         for card in (".option scale=10n", ".subckt x a b", ".ends x", ".ends", ".end", ".include foo.spice", ".param p=1",
                      ".OPTION scale=1u"):
             cards, done, _ = allowed(card + "\nC0 a b 1f\n")
@@ -100,6 +127,8 @@ class Allowed(unittest.TestCase):
             self.assertEqual(done, {"dropped the card %s" % card.split()[0].lower(): 1}, card)
 
     def test_semicolon_comment_cut(self):
+        # typed by PX (round 1) from to_allowed's docstring (';' starts a comment for ngspice); the first case is
+        # Magic's own '; **FLOATING'
         cases = [("C0 top sub 95.4543f ; **FLOATING", "C0 top 0 95.4543f"),
                  ("C0 a b 1f;x", "C0 a b 1f"),
                  ("C0 a b 1f ;", "C0 a b 1f")]
@@ -109,6 +138,15 @@ class Allowed(unittest.TestCase):
             self.assertEqual(done.get("cut a ';' comment"), 1, raw)
         cards, _, _ = allowed("; a line that is all comment\nC0 a b 1f\n")
         self.assertEqual(cards[1:-1], ["C0 a b 1f"])
+
+    def test_line_stripped_before_it_is_judged(self):
+        # every line is stripped of blanks at both ends first (flow.py's docstring, calib/README.md's card table):
+        # a card with blanks before it is shaped as one with none, a comment with blanks before it kept as a comment
+        # (PX3, for the verifier WPX2's finding 17: the gate's refusal of a leading blank is never met)
+        cards, done, net = allowed("   C0 a sub 1f\t\n\t* a comment\n  R1 a b 5  \n")
+        self.assertEqual(cards[1:-1], ["C0 a 0 1f", "R1 a b 5"])
+        self.assertEqual(net.split("\n")[0], "* a comment")
+        self.assertEqual(done, {})
 
     def test_substrate_is_node_0(self):
         # the substrate's names, compared with their case folded as the gate's reader and ngspice fold node names
@@ -124,9 +162,13 @@ class Allowed(unittest.TestCase):
             self.assertEqual(cards[1:-1], [want], raw)
 
     def test_letters_after_the_scale_cut(self):
+        # typed by PX (round 1; 68.613, 1q and 1megF by PX2) from to_allowed's docstring: the letters after a scale
+        # suffix are cut, a count of 1 when they were; `1mi` (PX3) is the edge of in_mils: 'm' with one letter
+        # after, not 'mil', so milli with its letter cut (what ngspice makes of 1mi is not run here)
         cases = [("C0 a b 1fF", "C0 a b 1f"), ("C0 a b 2.5pF", "C0 a b 2.5p"), ("R0 a b 3MEGohm", "R0 a b 3MEG"),
                  ("R0 a b 7ohm", "R0 a b 7"), ("C0 a b 1f", "C0 a b 1f"), ("C0 a b 1e-15F", "C0 a b 1e-15F"),
-                 ("R0 a b 68.613", "R0 a b 68.613"), ("C0 a b 1q", "C0 a b 1"), ("C0 a b 1megF", "C0 a b 1meg")]
+                 ("R0 a b 68.613", "R0 a b 68.613"), ("C0 a b 1q", "C0 a b 1"), ("C0 a b 1megF", "C0 a b 1meg"),
+                 ("C0 a b 1mi", "C0 a b 1m")]
         for raw, want in cases:
             cards, done, _ = allowed(raw + "\n")
             self.assertEqual(cards[1:-1], [want], raw)
@@ -134,11 +176,13 @@ class Allowed(unittest.TestCase):
 
     def test_zero_values(self):
         # a C card written as zero (no digit but 0 before the exponent) is dropped: ngspice takes it as no capacitor
+        # (the 9 spellings typed by PX2 from is_zero's docstring)
         for v in ("0", "0.0", "0e5", "0f", "0.000p", "-0", "+0.0", "00.00e3", "0e-400"):
             cards, done, _ = allowed("C0 a b %s\n" % v)
             self.assertEqual(cards, [".subckt cell a b", ".ends"], v)
             self.assertEqual(done, {"dropped a C card written as zero": 1}, v)
         # an R card written as zero is passed on: ngspice takes it as a short, and dropping it would open its net
+        # (the 3 spellings typed by PX2 from to_allowed's docstring)
         for v in ("0", "0.0", "0.000k"):
             cards, done, _ = allowed("R0 a b %s\n" % v)
             self.assertEqual(cards[1:-1], ["R0 a b %s" % v], v)
@@ -152,12 +196,18 @@ class Allowed(unittest.TestCase):
             self.assertEqual(done, {}, v)
 
     def test_self_join_dropped(self):
-        for raw in ("C0 sub sub! 1f", "C0 sub sub 1f", "R0 a A 5", "C0 a a 1f", "C0 SUB sub! 1f", "C0 x$1 X$1 1f"):
+        # each card joins a node to itself once shaped (names folded, the substrate 0): dropped, and nothing else
+        # done but, for x$1, the one rename (the list typed by PX2 from to_allowed's docstring; each whole `done`
+        # restored by PX3, for the verifier WPX2's finding 16)
+        cases = [("C0 sub sub! 1f", {DROPPED_SELF: 1}), ("C0 sub sub 1f", {DROPPED_SELF: 1}),
+                 ("R0 a A 5", {DROPPED_SELF: 1}), ("C0 a a 1f", {DROPPED_SELF: 1}), ("C0 SUB sub! 1f", {DROPPED_SELF: 1}),
+                 ("C0 x$1 X$1 1f", {RENAMED: 1, DROPPED_SELF: 1})]
+        for raw, want in cases:
             cards, done, _ = allowed(raw + "\n")
             self.assertEqual(cards, [".subckt cell a b", ".ends"], raw)
-            self.assertEqual(done.get("dropped a card joining a node to itself"), 1, raw)
-        cards, _, _ = allowed("R0 a b 5\n")
-        self.assertEqual(cards[1:-1], ["R0 a b 5"])
+            self.assertEqual(done, want, raw)
+        cards, done, _ = allowed("R0 a b 5\n")
+        self.assertEqual((cards[1:-1], done), (["R0 a b 5"], {}))
         cards, done, _ = allowed("R4 a a -3\n")           # negative: passed on, for the gate to refuse
         self.assertEqual((cards[1:-1], done), (["R4 a a -3"], {PASSED_ON: 1}))
 
@@ -167,7 +217,15 @@ class Allowed(unittest.TestCase):
             self.assertEqual(cards[1:-1], [raw], raw)
             self.assertEqual(done, {PASSED_ON: 1}, raw)
 
+    def test_element_names_as_written(self):
+        # two cards of one name are both written, as the extractor wrote them (flow.py's docstring; PX3, for the
+        # verifier WPX2's finding 17); GateReader.test_passed_on_refused holds that the gate refuses them
+        cards, done, _ = allowed("C0 a b 1f\nC0 a b 2f\n")
+        self.assertEqual((cards[1:-1], done), (["C0 a b 1f", "C0 a b 2f"], {}))
+
     def test_node_name_not_plain_renamed(self):
+        # typed by PX (round 1) from PLAIN (flow.py), the allow-list's plain name: one member for each character
+        # PLAIN takes beyond letters and digits, then names with a character it does not take
         cards, done, net = allowed("C0 \\$2 sub! 8.48971f\nC1 \\$2 a 1f\n")
         self.assertEqual(cards[1:-1], ["C0 pxn1 0 8.48971f", "C1 pxn1 a 1f"])
         self.assertIn("* calib/flow.py: node \\$2 is written pxn1", net)
@@ -193,6 +251,7 @@ class Allowed(unittest.TestCase):
         self.assertIn("* calib/flow.py: node Q$1, q$1 is written pxn2", net)
 
     def test_comments_kept_printable(self):
+        # typed by PX (round 1) from to_allowed's docstring: a comment kept with its unprintable character (BEL) out
         _, _, net = allowed("* NGSPICE file created from wire_r.ext\n* bell\x07here\nC0 a b 1f\n")
         self.assertEqual(net.split("\n")[:2], ["* NGSPICE file created from wire_r.ext", "* bellhere"])
 
@@ -213,14 +272,12 @@ class GateReader(unittest.TestCase):
             shutil.rmtree(d)
 
     def test_passed_on_refused(self):
+        # each card passed on, then the two values below a float's range, then two cards of one name (PX3): the
+        # gate's Refused for each; any other exception is an error of this test
         strict = gate_strict()
-        for raw in PASSED_ON_CASES + ["C0 a b 1e-400", "C0 a b 1e-320"]:
-            try:
+        for raw in PASSED_ON_CASES + ["C0 a b 1e-400", "C0 a b 1e-320", "C9 a b 2f"]:
+            with self.assertRaises(strict.Refused, msg=raw):
                 self.read(raw + "\nC9 a b 1f\n")
-                got = None
-            except Exception as exc:
-                got = exc
-            self.assertIsInstance(got, strict.Refused, raw)
 
     def test_shaped_read(self):
         cases = [("C0 a b 1fF", {("a", "b"): 1e-15}, []), ("C1 a SUB! 2f", {("0", "a"): 2e-15}, []),
@@ -233,15 +290,14 @@ class GateReader(unittest.TestCase):
 class Refusals(unittest.TestCase):
     """The commands refuse what the flow does not do: exit 2, a message, no file written. Each case is classed by
     what it holds: an extractor the flow does not take, a kit it does not take, a kit and an extractor given in each
-    other's place, or a command it does not know (PX2, for the lead's L2)."""
+    other's place, a command it does not know or a known command with one argument too few or too many, a cell name
+    or a GDS path holding a character Tcl acts on, or a GDS that is not a file (PX2, for the lead's L2; PX3, the
+    last four classes)."""
 
     def run_main(self, args):
         err = io.StringIO()
-        try:
-            with contextlib.redirect_stderr(err):
-                code = flow.main(args)
-        except Exception as exc:          # anything but exit 2 is a failure of this test, not an error
-            code = exc
+        with contextlib.redirect_stderr(err):          # an exception out of main() is an error of the test
+            code = flow.main(args)
         return code, err.getvalue()
 
     def test_each(self):
@@ -249,6 +305,7 @@ class Refusals(unittest.TestCase):
         try:
             out = os.path.join(d, "out")
             gds = os.path.join(d, "none.gds")
+            tcl = "holds a character Tcl acts on"
             cases = [  # (the class of the case, args, words of the message)
                 ("extractor", ["extract", "fastercap", "sky130A", gds, "c", out], "does not extract with fastercap on sky130A"),
                 ("extractor", ["extract", "fastercap", "ihp-sg13g2", gds, "c", out], "does not extract with fastercap on ihp-sg13g2"),
@@ -258,9 +315,23 @@ class Refusals(unittest.TestCase):
                 ("kit", ["files", "magic", "gf180mcuD", out], "does not extract with magic on gf180mcuD"),
                 ("swapped", ["extract", "sky130A", "magic", gds, "c", out], "does not extract with sky130A on magic"),
                 ("command", ["bogus"], "usage:"),
-                ("command", ["offers"], "usage:"),
-                ("command", ["extract", "magic", "ihp-sg13g2", gds, "c"], "usage:"),
-                ("command", ["files", "magic", "ihp-sg13g2"], "usage:"),
+                ("command one short", ["offers"], "usage:"),
+                ("command one short", ["extract", "magic", "ihp-sg13g2", gds, "c"], "usage:"),
+                ("command one short", ["files", "magic", "ihp-sg13g2"], "usage:"),
+                ("command one over", ["offers", out, "x"], "usage:"),
+                ("command one over", ["files", "magic", "ihp-sg13g2", out, "x"], "usage:"),
+                ("command one over", ["extract", "magic", "ihp-sg13g2", gds, "c", out, "r.json", "x"], "usage:"),
+                ("Tcl in the cell", ["extract", "magic", "ihp-sg13g2", gds, "c[puts PXINJECTED]", out], tcl),
+                ("Tcl in the cell", ["extract", "magic", "ihp-sg13g2", gds, "a b", out], tcl),
+                ("Tcl in the cell", ["extract", "magic", "sky130A", gds, "x$y", out], tcl),
+                ("Tcl in the cell", ["extract", "magic", "ihp-sg13g2", gds, "{c}", out], tcl),
+                ("Tcl in the cell", ["extract", "magic", "ihp-sg13g2", gds, "c;d", out], tcl),
+                ("Tcl in the cell", ["extract", "magic", "ihp-sg13g2", gds, 'c"d', out], tcl),
+                ("Tcl in the cell", ["extract", "magic", "ihp-sg13g2", gds, "-c", out], tcl),
+                ("Tcl in the path", ["extract", "magic", "ihp-sg13g2", os.path.join(d, "a b", "x.gds"), "c", out], tcl),
+                ("Tcl in the path", ["extract", "magic", "ihp-sg13g2", os.path.join(d, "a[b].gds"), "c", out], tcl),
+                ("no GDS", ["extract", "magic", "ihp-sg13g2", gds, "c", out], "is not a file"),
+                ("no GDS", ["extract", "kpex", "ihp-sg13g2", gds, "c", out], "is not a file"),
             ]
             for kind, args, words in cases:
                 code, msg = self.run_main(args)
@@ -284,12 +355,65 @@ class Timeout(unittest.TestCase):
                 try:
                     call()
                     got = None
-                except Exception as exc:          # a TimeoutExpired here is a failure of this test, not an error
+                except subprocess.TimeoutExpired as exc:   # the case this test holds: never let it escape the flow
+                    self.fail("a TimeoutExpired escaped the flow: %s" % exc)
+                except flow.FlowFault as exc:              # any other exception is an error of this test
                     got = exc
                 self.assertIsInstance(got, flow.FlowFault)
                 self.assertIn("within 1 s", str(got))
         finally:
             flow.TIMEOUT_S = saved
+            shutil.rmtree(d)
+
+
+class Programs(unittest.TestCase):
+    """program(), run_program(), last_line_out() and magic_files() refusing, each on a case made here (PX3, for the
+    verifier WPX2's finding 20; each case and its words worked from the function's own lines)."""
+
+    def test_program_not_on_path(self):
+        with self.assertRaises(flow.FlowFault) as cm:
+            flow.program("pxtest-no-such-program")
+        self.assertIn("the program 'pxtest-no-such-program' is not on PATH", str(cm.exception))
+
+    def test_program_exit_not_0(self):
+        d = tempfile.mkdtemp(prefix="pxtest-prog-")
+        try:
+            with self.assertRaises(flow.FlowFault) as cm:
+                flow.run_program([sys.executable, "-c", "import sys; sys.exit(3)"], d)
+            self.assertIn("exited 3", str(cm.exception))
+        finally:
+            shutil.rmtree(d)
+
+    def test_no_version_line(self):
+        for code, words in (("pass", "gave no version (exit 0)"), ("print('8.3.706'); import sys; sys.exit(3)", "gave no version (exit 3)")):
+            with self.assertRaises(flow.FlowFault, msg=code) as cm:
+                flow.last_line_out([sys.executable, "-c", code], 60)
+            self.assertIn(words, str(cm.exception), code)
+
+    def test_kit_file_missing(self):
+        d = tempfile.mkdtemp(prefix="pxtest-pdk-")
+        saved = os.environ.get("PDK_ROOT")
+        try:
+            magic = os.path.join(d, "ihp-sg13g2", "libs.tech", "magic")
+            os.makedirs(magic)
+            os.environ["PDK_ROOT"] = d
+            with self.assertRaises(flow.FlowFault) as cm:
+                flow.magic_files("ihp-sg13g2")
+            self.assertIn("ihp-sg13g2.tech is not in the kit", str(cm.exception))
+            with io.open(os.path.join(magic, "ihp-sg13g2.tech"), "w", encoding="utf-8") as f:
+                f.write("tech\ninclude pxtest-missing\nend\n")
+            with self.assertRaises(flow.FlowFault) as cm:
+                flow.magic_files("ihp-sg13g2")
+            self.assertIn("pxtest-missing.tech is not in the kit", str(cm.exception))
+            os.environ["PDK_ROOT"] = os.path.join(d, "nothing")
+            with self.assertRaises(flow.FlowFault) as cm:
+                flow.magic_files("ihp-sg13g2")
+            self.assertIn("PDK_ROOT is not set to a directory", str(cm.exception))
+        finally:
+            if saved is None:
+                os.environ.pop("PDK_ROOT", None)
+            else:
+                os.environ["PDK_ROOT"] = saved
             shutil.rmtree(d)
 
 
@@ -309,23 +433,51 @@ class Replace(unittest.TestCase):
             json.dump(data, f)
         return p
 
+    def write_bytes(self, data):
+        p = os.path.join(self.d, "r.json")
+        with open(p, "wb") as f:
+            f.write(data)
+        return p
+
     def test_none_is_empty(self):
         self.assertEqual(flow.read_replace(None), {})
 
     @unittest.skipUnless(os.name == "posix", "the image's paths")
     def test_good(self):
+        # typed by PX (round 1) from read_replace(): a key compared after os.path.normpath, the copy's absolute path
         self.assertEqual(flow.read_replace(self.write({"replace": {"/pdk/a//k.tech": self.copy}})), {"/pdk/a/k.tech": self.copy})
 
     def test_refused_each(self):
+        # typed by PX (round 1) from read_replace(): six shapes, each refused by FlowFault
         for data in ({"replacement": {"/pdk/k.tech": self.copy}}, {"replace": {}, "x": 1}, {"replace": ["/pdk/k.tech"]},
                      {"replace": {"/pdk/k.tech": os.path.join(self.d, "nothing.tech")}},
                      {"replace": {"/pdk/other.tech": self.copy}}, [1]):
             with self.assertRaises(flow.FlowFault, msg=repr(data)):
                 flow.read_replace(self.write(data))
 
+    def test_refused_not_json_or_a_key_twice(self):
+        # a key given twice (json.load alone keeps the last), a file cut short, a byte that is not UTF-8, and no
+        # file: each FlowFault with its words (PX3, for the verifier WPX2's finding 17). A ValueError out of
+        # read_replace (json's own) is this test's failure, as the case it holds; any other exception an error
+        k, c = json.dumps("/pdk/k.tech"), json.dumps(self.copy)
+        cases = [(('{"replace": {%s: %s, %s: %s}}' % (k, c, k, c)).encode("utf-8"), "gives the key '/pdk/k.tech' twice"),
+                 (b'{"replace": ', "is not JSON"),
+                 (b'{"replace": {"\xff": "x"}}', "is not JSON")]
+        for data, words in cases:
+            try:
+                with self.assertRaises(flow.FlowFault, msg=data) as cm:
+                    flow.read_replace(self.write_bytes(data))
+            except ValueError as exc:
+                self.fail("%r: read_replace ended in %s, not a refusal: %s" % (data, type(exc).__name__, exc))
+            self.assertIn(words, str(cm.exception), data)
+        with self.assertRaises(flow.FlowFault) as cm:
+            flow.read_replace(os.path.join(self.d, "absent.json"))
+        self.assertIn("cannot be read", str(cm.exception))
+
 
 class Offers(unittest.TestCase):
     def test_pairs(self):
+        # typed by PX (round 1) from flow.py's OFFERED and NOT_OFFERED and calib/README.md's table of pairs
         pairs = [(e, k) for e, k in flow.OFFERED] + [(e, k) for e, k, _ in flow.NOT_OFFERED]
         self.assertEqual(sorted(pairs), [("kpex", "ihp-sg13g2"), ("kpex", "sky130A"), ("magic", "ihp-sg13g2"), ("magic", "sky130A")])
         self.assertIn(("magic", "ihp-sg13g2"), flow.OFFERED)         # the pair the gate must find offered
@@ -333,7 +485,7 @@ class Offers(unittest.TestCase):
 
     def test_reasons(self):
         # the gate's check (calib/gate/check.py) takes a reason of 1 to 300 printable characters; the words are the
-        # flow's own (the gate judges nothing of a reason)
+        # flow's own (the gate judges nothing of a reason). The one text is 271 characters: no case at 0 or 300
         for e, k, r in flow.NOT_OFFERED:
             self.assertTrue(r.isprintable() and 0 < len(r) <= 300, r)
             self.assertIn("no resistor", r)
@@ -350,15 +502,9 @@ class Version(unittest.TestCase):
         d = tempfile.mkdtemp(prefix="pxtest-ver-")
         saved = os.environ.get("PATH", "")
         try:
-            fake = os.path.join(d, "magic")
-            with io.open(fake, "w", encoding="utf-8", newline="\n") as f:
-                f.write("#!/bin/sh\necho 'a line before'\necho 9.9.999\n")
-            os.chmod(fake, os.stat(fake).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+            stand_in(d, "magic", "echo 'a line before'\necho 9.9.999\n")
             os.environ["PATH"] = d + os.pathsep + saved
-            try:
-                got = [o["version"] for o in flow.offers()["offers"]]
-            except Exception as exc:
-                got = exc
+            got = [o["version"] for o in flow.offers()["offers"]]      # an exception here is an error of the test
             self.assertEqual(got, ["magic 9.9.999"] * 2)
         finally:
             os.environ["PATH"] = saved
@@ -367,16 +513,20 @@ class Version(unittest.TestCase):
 
 @unittest.skipUnless(IN_IMAGE, "needs the tool image")
 class InImage(unittest.TestCase):
-    """The flow run as the gate runs it (a separate process, `python3 -I -B`, in a fresh directory), on structures
-    drawn here (the gate's layout is not read)."""
+    """The flow on structures drawn here (the gate's layout is not read). Every test but test_extraction_files and
+    test_labels runs it as a program (a separate process, `python3 -I -B`, in a fresh working directory, stdin
+    closed), as the gate does, but not in a session of its own as the gate starts it; those two call it in this
+    process. A program's output that holds a Python traceback raises Crashed, an error of the test."""
 
     @classmethod
     def setUpClass(cls):
         import gdstk
         cls.d = tempfile.mkdtemp(prefix="pxtest-img-")
         lib = gdstk.Library(name="pxtest", unit=1e-6, precision=1e-9)
-        # SG13G2's GDS layers, from its Magic GDS-input rules (ihp-sg13g2-cifin: 'calma MET1 8 0', 'calma MET1TXT 8 25',
-        # 'calma MET1PIN 8 2', 'calma MET2 10 0', 'calma MET2TXT 10 25')
+        # SG13G2's GDS layers, from calib/compare.py's KITS table (layer and datatype, and the line of the kit's Magic
+        # GDS-input rules that compare.check_layers() looks for: 'calma MET1 8 0', 'calma MET1TXT 8 25',
+        # 'calma MET1PIN 8 2', 'calma MET2 10 0', 'calma MET2TXT 10 25'; test_compare.py's KitLayers holds that each
+        # line stands in the kit's Magic files); this test does not open the kit's files itself
         for name, side in (("plate_a", 50.0), ("plate_b", 25.0)):
             c = lib.new_cell(name)
             c.add(gdstk.rectangle((-5, -5), (side + 5, side + 5), layer=8, datatype=0))
@@ -391,10 +541,25 @@ class InImage(unittest.TestCase):
         c.add(gdstk.Label("b", (99.75, 0.25), layer=8, texttype=2))
         c = lib.new_cell("nolabel")
         c.add(gdstk.rectangle((0, 0), (10, 10), layer=8, datatype=0))
+        # a net labelled as the substrate (`sub`) beside one labelled x (PX3, for the verifier WPX2's finding 14, the
+        # shapes as its probe r4 drew them)
+        c = lib.new_cell("subnet")
+        c.add(gdstk.rectangle((0, 0), (20, 20), layer=8, datatype=0))
+        c.add(gdstk.Label("sub", (10, 10), layer=8, texttype=25))
+        c.add(gdstk.rectangle((40, 0), (60, 20), layer=8, datatype=0))
+        c.add(gdstk.Label("x", (50, 10), layer=8, texttype=25))
         cls.gds = os.path.join(cls.d, "t.gds")
         lib.write_gds(cls.gds)
-        # sky130A's met1, from its Magic GDS-input rules (the same layers calib/compare.py checks: 'calma MET1 68 20',
-        # 'calma MET1TXT 68 5'): a plate with one text label
+        # a cell whose name Tcl would run, in a GDS of its own, so that no other test's Magic reads it (PX3, for the
+        # verifier WPX2's finding 10)
+        lib = gdstk.Library(name="pxtest_tcl", unit=1e-6, precision=1e-9)
+        c = lib.new_cell("c[puts PXINJECTED]")
+        c.add(gdstk.rectangle((0, 0), (20, 20), layer=8, datatype=0))
+        c.add(gdstk.Label("y", (10, 10), layer=8, texttype=25))
+        cls.gds_tcl = os.path.join(cls.d, "tcl.gds")
+        lib.write_gds(cls.gds_tcl)
+        # sky130A's met1, from calib/compare.py's KITS table ('calma MET1 68 20', 'calma MET1TXT 68 5', held the same
+        # way): a plate with one text label
         lib = gdstk.Library(name="pxtest_sky", unit=1e-6, precision=1e-9)
         c = lib.new_cell("sky_plate")
         c.add(gdstk.rectangle((0, 0), (20, 20), layer=68, datatype=20))
@@ -416,6 +581,8 @@ class InImage(unittest.TestCase):
         io.open(cls.copy, "w", encoding="utf-8", errors="surrogateescape", newline="\n").write("\n".join(out))
         cls.rj = os.path.join(cls.d, "replace.json")
         json.dump({"replace": {cls.extract_file: cls.copy}}, io.open(cls.rj, "w"))
+        cls.real_magic = shutil.which("magic")
+        cls.real_version = flow.magic_version()[len("magic "):]
 
     @classmethod
     def tearDownClass(cls):
@@ -426,13 +593,30 @@ class InImage(unittest.TestCase):
         p = subprocess.run([sys.executable, "-I", "-B", os.path.join(CALIB, "flow.py")] + list(args), cwd=wd,
                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600,
                            env=dict(os.environ, **(env or {})))
-        return p.returncode, p.stdout.decode("utf-8", "replace"), wd
+        log = p.stdout.decode("utf-8", "replace")
+        if "Traceback (most recent call last)" in log:
+            raise Crashed("flow.py %s ended in a traceback, exit %d:\n%s" % (" ".join(args), p.returncode, log[-2000:]))
+        return p.returncode, log, wd
+
+    def refused(self, args, words, wd=None, env=None):
+        """The flow as a program on args: exit 2, the words in its output, no out.spice. Returns (log, wd)."""
+        code, log, wd = self.run_flow(*args, wd=wd, env=env)
+        self.assertEqual(code, 2, log[-2000:])
+        self.assertIn(words, log)
+        self.assertFalse(os.path.exists(os.path.join(wd, "out.spice")))
+        return log, wd
 
     def extract(self, cell, replace=None, wd=None, env=None, kit="ihp-sg13g2", gds=None, ext="magic"):
         args = ["extract", ext, kit, gds or self.gds, cell, "out.spice"] + ([replace] if replace else [])
         code, log, wd = self.run_flow(*args, wd=wd, env=env)
         self.assertEqual(code, 0, log[-2000:])
         return os.path.join(wd, "out.spice"), log, wd
+
+    def path_with(self, script):
+        """An env whose PATH finds first a stand-in `magic` running script (the image's Magic is $REAL in it)."""
+        bin_dir = tempfile.mkdtemp(dir=self.d)
+        stand_in(bin_dir, "magic", "REAL=%s\n%s" % (self.real_magic, script))
+        return {"PATH": bin_dir + os.pathsep + os.environ.get("PATH", "")}
 
     def per_area(self, replace=None):
         st = gate_strict()
@@ -448,6 +632,8 @@ class InImage(unittest.TestCase):
         return [l for l in io.open(path, encoding="utf-8").read().split("\n") if l and not l.startswith("*")]
 
     def test_extraction_files(self):
+        # typed by PX (round 1) from the gate's contract (calib/gate/README.md, "What the parcel provides": the
+        # kits' extraction files) and calib/README.md's KLayout-PEX section (its catalog, a .json file)
         pdk = os.environ["PDK_ROOT"]
         self.assertEqual(flow.extraction_files("magic", "ihp-sg13g2"), [os.path.join(pdk, "ihp-sg13g2", "libs.tech", "magic", "ihp-sg13g2-extract.tech")])
         self.assertEqual(flow.extraction_files("magic", "sky130A"), [os.path.join(pdk, "sky130A", "libs.tech", "magic", "sky130A.tech")])
@@ -477,17 +663,44 @@ class InImage(unittest.TestCase):
     def test_version_held_against_the_extracting_magic(self):
         # a `magic` first on PATH that gives another version for --version and runs the image's Magic otherwise:
         # the version would not be the extracting Magic's, so the flow refuses (PX2, for finding 7)
-        real = shutil.which("magic")
-        bin_dir = tempfile.mkdtemp(dir=self.d)
-        fake = os.path.join(bin_dir, "magic")
-        with io.open(fake, "w", encoding="utf-8", newline="\n") as f:
-            f.write('#!/bin/sh\nif [ "$1" = "--version" ]; then echo 0.0.1; exit 0; fi\nexec %s "$@"\n' % real)
-        os.chmod(fake, os.stat(fake).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-        code, log, wd = self.run_flow("extract", "magic", "ihp-sg13g2", self.gds, "plate_b", "out.spice",
-                                      env={"PATH": bin_dir + os.pathsep + os.environ.get("PATH", "")})
-        self.assertEqual(code, 2, log[-2000:])
-        self.assertIn("`magic --version` gives magic 0.0.1", log)
-        self.assertFalse(os.path.exists(os.path.join(wd, "out.spice")))
+        env = self.path_with('if [ "$1" = "--version" ]; then echo 0.0.1; exit 0; fi\nexec "$REAL" "$@"\n')
+        self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "plate_b", "out.spice"),
+                     "`magic --version` gives magic 0.0.1", env=env)
+
+    def test_version_one_digit_short_refused(self):
+        # --version gives the image's version with its revision one digit short (8.3.706 -> 8.3.70), the image's
+        # Magic extracting: refused (PX3, for the verifier WPX2's finding 5 and the lead's key T4)
+        short = self.real_version[:-1]
+        env = self.path_with('if [ "$1" = "--version" ]; then echo %s; exit 0; fi\nexec "$REAL" "$@"\n' % short)
+        self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "plate_b", "out.spice"),
+                     "`magic --version` gives magic %s" % short, env=env)
+
+    def test_version_with_digits_after_refused(self):
+        # --version gives the image's version with a digit after it (8.3.706 -> 8.3.7061), so the banner's version
+        # is a part of it: refused, the two are compared whole (PX3, the same)
+        longer = self.real_version + "1"
+        env = self.path_with('if [ "$1" = "--version" ]; then echo %s; exit 0; fi\nexec "$REAL" "$@"\n' % longer)
+        self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "plate_b", "out.spice"),
+                     "`magic --version` gives magic %s" % longer, env=env)
+
+    def test_no_banner_refused(self):
+        # the image's Magic extracting with its banner line taken out of its output: refused, exit 2 (PX3, the same)
+        env = self.path_with('if [ "$1" = "--version" ]; then exec "$REAL" "$@"; fi\n'
+                             '"$REAL" "$@" 2>&1 | grep -v "^Magic [0-9.]* revision"\n')
+        self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "plate_b", "out.spice"),
+                     "the Magic that extracted gave no version in its banner", env=env)
+
+    def test_magic_wrote_nothing_refused(self):
+        # a `magic` that prints a banner and writes no file: refused by name (PX3, for finding 20)
+        env = self.path_with('if [ "$1" = "--version" ]; then exec "$REAL" "$@"; fi\necho "Magic 8.3 revision 706 - a stand-in"\n')
+        self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "plate_b", "out.spice"), "Magic wrote no plate_b.ext", env=env)
+
+    def test_no_substrate_refused(self):
+        # a `magic` that writes a .ext with no substrate line and an empty SPICE: refused by name (PX3, finding 20)
+        env = self.path_with('if [ "$1" = "--version" ]; then exec "$REAL" "$@"; fi\n'
+                             'printf "timestamp 0\\n" > plate_b.ext\nprintf "* empty\\n" > plate_b.magic.spice\n')
+        self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "plate_b", "out.spice"),
+                     "Magic's plate_b.ext names no substrate node", env=env)
 
     def test_plate_per_area_against_the_itf(self):
         # SG13G2's ITF (sg13g2_typ.itf): Metal1 0.420 thick in ox1 of 0.960, er 4.1: 8.8541878 x 4.1 / 0.54 aF/um^2
@@ -521,8 +734,44 @@ class InImage(unittest.TestCase):
         self.assertEqual(flow.sha256(planted), before)
 
     def test_magic_files_kept_beside_the_output(self):
+        # typed by PX2 (round 2) from run_magic(): run.tcl, <cell>.ext and <cell>.magic.spice copied beside out.spice
         _, _, wd = self.extract("plate_b")
         self.assertEqual(sorted(os.listdir(wd)), ["out.spice", "plate_b.ext", "plate_b.magic.spice", "run.tcl"])
+
+    def test_copy_out_over_a_file_or_link_refused(self):
+        # an output directory that already holds run.tcl (a file), or plate_b.ext (a link to a file elsewhere):
+        # refused before Magic starts, the file and the link's target as they were (PX3, for the verifier WPX2's
+        # finding 8: round 2 replaced the one and wrote through the other)
+        wd = tempfile.mkdtemp(dir=self.d)
+        mine = os.path.join(wd, "run.tcl")
+        with io.open(mine, "w", encoding="utf-8") as f:
+            f.write("mine\n")
+        self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "plate_b", "out.spice"), "already holds run.tcl", wd=wd)
+        self.assertEqual(io.open(mine, encoding="utf-8").read(), "mine\n")
+        self.assertEqual(os.listdir(wd), ["run.tcl"])
+        wd = tempfile.mkdtemp(dir=self.d)
+        victim = os.path.join(self.d, "victim.txt")
+        with io.open(victim, "w", encoding="utf-8") as f:
+            f.write("a file of mine\n")
+        os.symlink(victim, os.path.join(wd, "plate_b.ext"))
+        self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "plate_b", "out.spice"), "already holds plate_b.ext", wd=wd)
+        self.assertEqual(io.open(victim, encoding="utf-8").read(), "a file of mine\n")
+        self.assertEqual(os.readlink(os.path.join(wd, "plate_b.ext")), victim)
+
+    def test_tcl_in_the_cell_name_refused(self):
+        # a cell the GDS holds, named `c[puts PXINJECTED]`: refused before Magic starts, so Tcl never runs the
+        # bracket (the verifier WPX2's run of round 2 printed its own such word and then crashed; PX3, for its
+        # finding 10)
+        log, wd = self.refused(("extract", "magic", "ihp-sg13g2", self.gds_tcl, "c[puts PXINJECTED]", "out.spice"),
+                               "holds a character Tcl acts on")
+        self.assertNotIn("\nPXINJECTED", log)
+        self.assertEqual(os.listdir(wd), [])
+
+    def test_label_spelled_as_the_substrate_refused(self):
+        # the cell `subnet`: a net labelled `sub`, SG13G2's substrate's name without its '!': refused (round 2 wrote
+        # a netlist whose port `sub` had no card; PX3, for the verifier WPX2's finding 14)
+        self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "subnet", "out.spice"),
+                     "the label 'sub' is the substrate's name on ihp-sg13g2")
 
     def test_wire_resistance(self):
         # SG13G2's ITF: Metal1 RPSQ 0.110 ohm/sq; from the centre of pin a to that of pin b, 99.5 um at 0.5 um: 199
@@ -534,6 +783,8 @@ class InImage(unittest.TestCase):
         self.assertLess(abs(r / (0.110 * 199) - 1), 0.01, "%.3f" % r)
 
     def test_netlist_passes_the_gate_reader(self):
+        # typed by PX (round 1) from the gate's contract: a plate's netlist holds C cards between bot, top and the
+        # substrate 0 only
         path, _, _ = self.extract("plate_a")
         net = gate_strict().read_rc_netlist(path, "plate_a", ["top", "bot"])
         self.assertIn(("bot", "top"), net["C"])
@@ -555,32 +806,53 @@ class InImage(unittest.TestCase):
         self.assertEqual([c for c in cards if c[0] in "Rr"], [])
         self.assertTrue([c for c in cards if c[0] in "Cc"], cards)
 
+    def test_kpex_refuses_a_copy(self):
+        # `extract kpex` with replace.json: refused by run_kpex() before KLayout-PEX starts (PX3, finding 20)
+        self.refused(("extract", "kpex", "ihp-sg13g2", self.gds, "plate_b", "out.spice", self.rj),
+                     "this flow cannot hand KLayout-PEX a changed copy")
+
     def test_unread_replacement_refused(self):
+        # typed by PX (round 1) from run_magic(): a copy of the kit's .magicrc, a file Magic does not read here
         kit_file = os.path.join(os.environ["PDK_ROOT"], "ihp-sg13g2", "libs.tech", "magic", "ihp-sg13g2.magicrc")
         copy = os.path.join(self.d, "copy2", "ihp-sg13g2.magicrc")
         os.makedirs(os.path.dirname(copy), exist_ok=True)
         shutil.copyfile(kit_file, copy)
         rj = os.path.join(self.d, "replace2.json")
         json.dump({"replace": {kit_file: copy}}, io.open(rj, "w"))
-        code, log, wd = self.run_flow("extract", "magic", "ihp-sg13g2", self.gds, "plate_b", "out.spice", rj)
-        self.assertEqual(code, 2, log)
-        self.assertIn("which Magic does not read", log)
-        self.assertFalse(os.path.exists(os.path.join(wd, "out.spice")))
+        self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "plate_b", "out.spice", rj), "which Magic does not read")
+
+    def test_replacement_by_another_spelling_refused(self):
+        # the kit's extraction file named through a link to its directory, and by a relative path: each refused as a
+        # file Magic does not read (calib/README.md, "replace.json"; PX3, for the verifier WPX2's finding 11 (b))
+        link = os.path.join(self.d, "kitlink")
+        if not os.path.lexists(link):
+            os.symlink(os.path.dirname(self.extract_file), link)
+        wd = tempfile.mkdtemp(dir=self.d)
+        for n, key in enumerate((os.path.join(link, "ihp-sg13g2-extract.tech"), os.path.relpath(self.extract_file, wd))):
+            rj = os.path.join(self.d, "replace_spelling%d.json" % n)
+            json.dump({"replace": {key: self.copy}}, io.open(rj, "w"))
+            self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "plate_b", "out.spice", rj), "which Magic does not read",
+                         wd=tempfile.mkdtemp(dir=self.d) if n == 0 else wd)
 
     def test_no_label_refused(self):
-        code, log, _ = self.run_flow("extract", "magic", "ihp-sg13g2", self.gds, "nolabel", "out.spice")
-        self.assertEqual(code, 2, log)
-        self.assertIn("has no label", log)
+        self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "nolabel", "out.spice"), "has no label")
 
     def test_not_extracted_pairs_refused(self):
-        for args in (("extract", "magic", "gf180mcuD", self.gds, "plate_b", "out.spice"),
-                     ("extract", "fastercap", "sky130A", self.gds, "plate_b", "out.spice"),
-                     ("files", "magic", "gf180mcuD", "f.json"), ("files", "fastercap", "sky130A", "f.json"), ("bogus",)):
+        # two pairs the flow does not take (magic on gf180mcuD, fastercap on sky130A), each by `extract` and by
+        # `files`, and a command it does not know (PX2; the words added by PX3): exit 2, nothing left in the work
+        # directory
+        for args, words in ((("extract", "magic", "gf180mcuD", self.gds, "plate_b", "out.spice"), "does not extract with magic on gf180mcuD"),
+                            (("extract", "fastercap", "sky130A", self.gds, "plate_b", "out.spice"), "does not extract with fastercap on sky130A"),
+                            (("files", "magic", "gf180mcuD", "f.json"), "does not extract with magic on gf180mcuD"),
+                            (("files", "fastercap", "sky130A", "f.json"), "does not extract with fastercap on sky130A"),
+                            (("bogus",), "usage:")):
             code, log, wd = self.run_flow(*args)
             self.assertEqual(code, 2, args)
+            self.assertIn(words, log, args)
             self.assertEqual(os.listdir(wd), [], args)
 
     def test_labels(self):
+        # typed by PX (round 1) from the labels drawn above, in the order first met; a cell the GDS does not hold
         self.assertEqual(flow.labels_of(self.gds, "plate_a"), ["bot", "top"])
         self.assertEqual(flow.labels_of(self.gds, "wire"), ["a", "b"])
         with self.assertRaises(flow.FlowFault):
