@@ -6,15 +6,16 @@ the ring's periods were got, what the parcel's own structures show, what each te
 
 Every figure below has a command in the tree that prints it, named where the figure stands, but for the figures
 next to which the text says "no command of this tree" (or "by no command"), each with where it comes from: the
-verifier WPX's runs of round 1 (its strace and ngspice runs), the tests' decorators, and percentages worked from
-printed ratios. All the commands run in the tool image (`python -I env/run -- python3 -I -B <command>`). Where a
-run is named, its commit is named with it.
+verifier WPX's runs of round 1 (its strace and ngspice runs), the writer PX3's strace of round 3 (a script of the
+writer's own, not in this tree), the tests' decorators, percentages worked from printed ratios, and figures of
+Python's floats worked by the writer PX3. All the commands run in the tool image (`python -I env/run -- python3 -I
+-B <command>`). Where a run is named, its commit is named with it.
 
-**Status of this round.** This file, and the code and tests it tells of, are the second round of parcel X
-(writer PX2, after the verifier WPX's findings on round 1). No verifier has read this round. The one command with
-its tests (`gates/run` without `--no-tests`) has not been run on it; the writer runs `gates/run --no-tests` and
-the tests on the commit that holds this file, and their outcome is in the writer's ledger and report, not here
-(a file cannot hold the run of the commit that holds it). The runs below name their commit.
+**Status of this round.** This file, and the code and tests it tells of, are the third round of parcel X (writer
+PX3, after the verifier WPX2's findings on round 2 and the lead's L1 and L2). No verifier has read this round.
+The one command with its tests (`gates/run` without `--no-tests`) has not been run on it. The runs below name
+their commit; a file cannot hold the run of the commit that holds it, so the runs on that commit are in the
+writer's ledger and report, not here.
 
 ## What the flow is
 
@@ -37,9 +38,12 @@ says. Of what it says, `test_kpex_writes_no_resistor` holds that `extract kpex` 
 wire with two pins (on sky130A nothing here runs KLayout-PEX on a wire with pins). `extract kpex` still works, for
 the parcel's own comparisons (`calib/compare.py`); the gate never calls it.
 
-Each extractor is called in one place: `run_magic()` and `run_kpex()`. Nothing else in the flow makes a figure: no
-figure is computed, scaled, read from a table of the flow's own, or chosen by the cell's name. The flow reads only
-the labels' texts from the GDS (`labels_of()`, with gdstk); the shapes are the extractor's to read.
+Each extractor's extraction is run in one place: `run_magic()` and `run_kpex()`. Each program is also started a
+second time, for its version only: `magic --version` by `magic_version()` (which `extract` calls after Magic has
+extracted, and `offers` calls), `kpex --version` by `kpex_version()`; by nothing else. Nothing else in the flow
+makes a figure: no figure is computed, scaled, read from a table of the flow's own, or chosen by the cell's name.
+The flow reads only the labels' texts from the GDS (`labels_of()`, with gdstk); the shapes are the extractor's to
+read.
 
 ### Versions
 
@@ -50,12 +54,19 @@ the labels' texts from the GDS (`labels_of()`, with gdstk); the shapes are the e
 | FasterCap | 6.4.0 (the parcel's own references) | each solve's `fastercap.log` under the work directory of `compare.py` |
 | ngspice | ngspice-47 (the ring) | `calib/ring_sim.json`, field `simulator` of each tap |
 
-What holds Magic's version: `extract magic` reads the banner the extracting Magic prints when it starts (`Magic
-8.3 revision 706`) and refuses the extraction (exit 2) when it is not the version `magic --version` gives
-(`test_version_held_against_the_extracting_magic`, break F21); `offers` gives the version of the `magic` first on
-PATH (`Version.test_offers_give_the_magic_on_path`: a stand-in that prints 9.9.999; break F22, the version typed,
-is caught). What does not: both readings come from the program PATH finds, so a `magic` that prints a false
-banner and a false version alike passes; the gate takes the version as the flow's word.
+What holds Magic's version: `extract magic` reads the banner the extracting Magic prints when it starts (`Magic 8.3
+revision 706`), writes it `magic 8.3.706`, and refuses the extraction (exit 2) unless that text is exactly the
+version the flow takes from `magic --version` (the table above): compared whole, not as a part of it. A stand-in
+`magic` first on PATH that runs the image's Magic but gives another version for `--version` is refused, with another
+version (`test_version_held_against_the_extracting_magic`), with the revision one digit short
+(`test_version_one_digit_short_refused`) and with a digit after it (`test_version_with_digits_after_refused`), and
+so is a Magic whose output holds no banner (`test_no_banner_refused`). Break F21, the check taken out, is caught by
+all four; break F32, round 2's test of one text being a part of the other, by the third. The check runs after Magic
+has extracted: a refused extraction writes no netlist, but Magic's own files are already copied beside the output
+(below). `offers` gives the version of the `magic` first on PATH (`Version.test_offers_give_the_magic_on_path`: a
+stand-in that prints 9.9.999; break F22, the version typed, is caught). What does not: both readings come from the
+program PATH finds, so a `magic` that prints a false banner and a false version alike passes; the gate takes the
+version as the flow's word.
 
 ## Magic: the command line and the deck
 
@@ -67,8 +78,13 @@ runs there
 
 (`magic` found on PATH and started by its absolute path; stopped at 900 s, below the gate's 1200 s, after which
 the flow ends by FlowFault, exit 2: `Timeout.test_stopped`, break F20). Magic's own files, `<cell>.ext` and
-`<cell>.magic.spice`, are read in that directory and copied, with `run.tcl`, beside the output
-(`test_magic_files_kept_beside_the_output`, break F31); the directory is then removed (below). `run.tcl`:
+`<cell>.magic.spice`, are read in that directory and copied with `shutil.copyfile`, with `run.tcl`, beside the
+output (`test_magic_files_kept_beside_the_output`, break F31); the directory is then removed (below). A copy
+replaces a file of its name and writes through a link of its name, so an output directory that already holds a
+file or a link named `run.tcl`, `<cell>.ext` or `<cell>.magic.spice` is refused (exit 2) before Magic starts, the
+file and the link's target left as they were (`test_copy_out_over_a_file_or_link_refused`, break F34; round 2
+replaced the one and wrote through the other). The netlist itself is written by `io.open` at the name given: a link
+standing at that name is written through, and nothing here looks for one. `run.tcl`:
 
     tech load <own>/<kit main>.tech
     puts "PX: tech [tech name], extract style ngspice()"
@@ -91,9 +107,23 @@ Line by line, and why:
 
 - `-rcfile /dev/null`: the kit's `.magicrc` is not run; the two things the flow needs from it are written here (the
   technology file and `SUB`), so nothing else of it (search paths, a style) can change the run. Magic still reads
-  its own system start-up file, `sys/.magicrc` of its installation, and what that sources, and its `sys/`
-  directory's `minimum.tech`: the flow does not choose them, and nothing here holds what they hold (the verifier
-  WPX's strace of round 1 shows the reads; no command of this tree shows them).
+  files of its own installation and of the system that the flow does not choose, and nothing here holds what they
+  hold. The writer PX3's strace of one extraction of an SG13G2 plate in round 3 (on commit 7d3ecb1; no command of
+  this tree shows them) lists, besides the links, `run.tcl`, the GDS and Magic's own outputs: from Magic's `sys/`
+  directory `.initrc`, `.magicrc` and `minimum.tech`, the fonts `FreeMono.pt3`, `FreeSans.pt3` and `FreeSerif.pt3`,
+  the glyphs `bw.glyphs` and `windows7.glyphs`, `mos.7bit.dstyle` and `mos.7bit.std.cmap`; its Tcl library
+  `magic.tcl`, `tools.tcl`, `toolkit.tcl`, `mazeroute.tcl` and `readspice.tcl`; Tcl's own `init.tcl` and `tclIndex`
+  (`/usr/share/tcltk/tcl8.6/`); `/etc/passwd`, `/etc/nsswitch.conf` and a time-zone file; the `magic` start script
+  itself. It leaves out shared libraries, `/proc`, `/dev`, `/sys` and locale files; Magic also starts `magicdnull`,
+  `uname` and `cut`. Another kit or cell may read more.
+- `gds read <gds>` and `load <cell>`: the GDS path (made absolute) and the cell name are written into `run.tcl` as
+  given, where Tcl would act on `[ ]`, `$`, `{ }`, `;`, `"` and blanks. So `extract magic` refuses (exit 2, before
+  Magic starts) a cell name holding anything but letters, digits and `_` `.` `-`, or starting with `-`, and a GDS
+  path holding anything but those and `/` (`Refusals.test_each`, nine such cases;
+  `test_tcl_in_the_cell_name_refused`, on a GDS that holds a cell named `c[puts PXINJECTED]`; break F33): a GDS
+  whose path holds a blank cannot be extracted with Magic by this flow. The flow's own working directory, written
+  into `tech load`, is not looked at: a system temporary directory whose path holds such a character is not refused.
+  KLayout-PEX is given its arguments as a list, not through Tcl, and nothing is refused there.
 - `tech load <own>/...`: `<kit main>` is `ihp-sg13g2.tech` or `sky130A.tech`; `<own>` is the flow's working
   directory. It holds, before Magic starts, only `run.tcl` and one symbolic link for each file of the kit's
   technology (its main file and every file it includes, as `magic_files()` follows them), named as the kit names
@@ -138,7 +168,7 @@ shows it open ten files of the package (counted by no command of this tree): the
 the package's top (gf180mcuD, ihp-sg13g2, ihp-sg13cmos5l, sky130A) and six under `tech/ihp-sg13g2/`
 (`catalog`, `shared`, `resistance/nominal`, `capacitance/nominal`, `process_stack/nominal` and
 `device_references/nominal`, each `.pb.json`). The flow cannot hand it a changed copy (`extract kpex ...
-replace.json` exits 2).
+replace.json` exits 2: `test_kpex_refuses_a_copy`).
 
 Why it is not offered: the 2.5D engine, as the image holds it (0.11.1), writes no resistor even with `--mode RC`
 (`test_kpex_writes_no_resistor`, on SG13G2), so the gate's wire_r has no R path and (b) cannot be judged; and its
@@ -166,6 +196,7 @@ them:
 
 | what the extractor writes | what the flow writes | why |
 |---|---|---|
+| any line, with blanks (spaces, tabs) before or after it | judged and written with them stripped: a card written with blanks before it is shaped as one with none; a blank line dropped | the flow judges a line by its first character and its fields; the gate's refusal of a card with a leading blank is so never met by the flow's netlist (`test_line_stripped_before_it_is_judged`, break F40) |
 | a dot-card (`.subckt`, `.ends`, `.option`, `.end`, any other: `.include`, `.param`) | dropped; one `.subckt <cell> <ports>` and one `.ends` written around the cards | the allow-list takes one `.subckt` whose ports are exactly the structure's labels, and one `.ends` |
 | the ports | the texts of the cell's labels in the GDS, in the order first met | the same |
 | a `;` comment after a card (Magic's `; **FLOATING`) | cut | ngspice reads `;` as the start of a comment; the allow-list refuses it |
@@ -179,12 +210,13 @@ them:
 | a value written with a digit not 0 that is below a float's range (`1e-400`, `1e-320`) | written as the extractor wrote it, not taken as zero | the gate refuses it (below a float's normal range) |
 | an R or C card joining a node to itself once shaped (also once the substrate is `0`, and names compared in lower case) | dropped | it adds nothing; the allow-list refuses it |
 | every other card: a device, a card of other than four fields, a value that is no plain number | written as the extractor wrote it | for the gate to refuse by name |
+| an element name (`C0`, `R1`) | as the extractor wrote it, never made unique: two cards of one name are both written | the gate refuses a name given twice (`test_element_names_as_written`; `GateReader.test_passed_on_refused` holds the gate's refusal) |
 | a `*` comment line | kept, its unprintable characters taken out | |
 
 That the gate's reader refuses every card the flow passes on, and reads the cards it shapes as the flow means, is
 held by `GateReader` (the gate's `strict.py` run on the flow's output). What ngspice makes of `1mil` and of an R
 of 0 is from the verifier WPX's ngspice runs of round 1 (no command of this tree runs ngspice on them). No netlist
-of the gate's structures held a card that is passed on: in this round's three runs of gate X (below) the flow's
+of the gate's structures held a card that is passed on: in round 2's three runs of gate X (below) the flow's
 log lines between the extractor and the netlist are of two kinds only, a `;` comment cut and `.option` dropped, so
 no card of them was passed on, renamed, cut of letters after its value (`1fF`) or dropped as zero or as a
 self-join (the substrate's renaming to `0` is not counted in the log).
@@ -194,13 +226,18 @@ Where the flow collects or compares names, and whether it folds case:
 | where | what | case |
 |---|---|---|
 | `labels_of()` | the cell's label texts, each once | as written: two labels `A` and `a` give two ports, which the gate reads as one name twice and refuses |
-| `run_magic()` | the substrate's names from Magic's `.ext` (`sub!`, and `sub` without the `!`) | as written; folded where compared (next row) |
+| `labels_of()` | the cell asked for among the GDS's cells | as written |
+| `run_magic()` | the substrate's names from Magic's `.ext` (`sub!`, and `sub` without the `!`) | as written; folded where compared (next rows) |
+| `run_magic()`, the copy-out | `run.tcl`, `<cell>.ext` and `<cell>.magic.spice` against the output's directory | as the file system compares names |
+| `extract()`, a label that is the substrate | each port against the substrate's names | folded |
 | `to_allowed()`, the substrate | a node is the substrate | folded |
 | `to_allowed()`, names in use | every word of every line, which a new `pxn<k>` must avoid | folded |
 | `to_allowed()`, a name renamed | the key of a name not plain | folded |
 | `to_allowed()`, a self-join | the card's two nodes once shaped | folded |
 | `extract()`, the log line of a label that is no node | each port against the cards' nodes | folded |
 | `run_kpex()` | the `.subckt` port of KLayout-PEX that is not a label | as written |
+| `once_each()` | the keys of each object of `replace.json`, a key given twice refused | as written: two spellings of one file are two keys, each then held to the kit's paths (below) |
+| `run_magic()`, a replacement | each key against the paths of the files Magic reads | after `os.path.normpath`, as written otherwise |
 
 Each netlist's first line says which extractor and version ran, on which kit and cell, and the files the flow
 linked for it (for Magic its technology file and every file that includes, each with its sha256; for KLayout-PEX
@@ -213,6 +250,13 @@ reader does not look for a port's node); a second shape with the same label text
 Magic names `<text>_uq0`, which is no port; a cell with instances comes out flattened, a child's nets as
 `<instance>/<net>`, none of them a port.
 
+A label whose text, folded, is one of the substrate's names (on SG13G2 `sub!`, or `sub` as ext2spice writes it) is
+refused (exit 2): its net and the substrate would be one node `0` (`test_label_spelled_as_the_substrate_refused`,
+on a cell with a net labelled `sub`; break F35). Round 2 wrote such a netlist: in the verifier WPX2's run of round
+2 (no command of this tree), Magic wrote the net's capacitance as `C1 sub sub 17.1727f`, the flow dropped it as a
+self-join, and the gate's reader took the netlist with the port `sub` holding no card. The check runs after the
+extraction: no netlist is written, but Magic's files are already beside the output.
+
 ## The files each extractor reads, and replace.json
 
 `flow.py files magic <kit>` names the files of Magic's technology that hold an `extract` section: on SG13G2
@@ -220,8 +264,12 @@ Magic names `<text>_uq0`, which is no port; a cell with instances comes out flat
 the include chain; `replace.json` (`{"replace": {kit file: copy}}`) may replace any of them, each copy keeping its
 file's name. A replacement for a file Magic does not read on that kit is refused (exit 2), never ignored. A key
 must name the kit's file by the path the flow finds it at (`$PDK_ROOT/<kit>/libs.tech/magic/<name>`, as `files`
-prints it, compared after `os.path.normpath`): the same file by another spelling (through a link, or relative) is
-refused as a file Magic does not read.
+prints it, compared after `os.path.normpath`): the same file by another spelling is refused as a file Magic does
+not read (`test_replacement_by_another_spelling_refused`: through a link to the kit's directory, and by a relative
+path). A `replace.json` that is not JSON (or not UTF-8), that cannot be read, or that gives one key twice in an
+object (which `json.load` alone would take, keeping the last) is refused (exit 2:
+`Replace.test_refused_not_json_or_a_key_twice`; breaks F36 and F37). `extract kpex` with a `replace.json` is
+refused before KLayout-PEX starts (`test_kpex_refuses_a_copy`, break F39).
 
 ## The ring
 
@@ -256,20 +304,43 @@ The simulations run for longer than the gate's 600 s for `predict`, so `calib/ri
 writer PX, on aibox, 2026-12-15, round 1) and kept the result in `calib/ring_sim.json` with the netlist's sha256
 and, for each tap, the sha256 of the deck body. `simulate` keeps each deck under `build/sim/` (the name
 `deck_kept_in()` gives; not in the tree). `predict` does not run ngspice. It builds every body again from the
-netlist and writes the periods only if every check below holds; otherwise it writes nothing and exits 2. The
-checks (`check_record()`), in order, each held by a test of `Predict` that changes the kept record and expects
-exit 2 and no file:
+netlist and writes the periods only if every check below holds. Otherwise it writes nothing and exits 2, and so it
+does when the record is missing (`test_refused_no_record`), is not JSON or not UTF-8 (`test_refused_not_json`,
+break R22; round 2 ended there in a ValueError, exit 1), or lacks a field the checks read
+(`test_refused_missing_field_each_tap`, a tap's `t2_s` at each tap, and `test_made_and_deck_not_judged`, `made`;
+break R23): `check_record()`'s KeyError, TypeError, AttributeError and ZeroDivisionError are mapped to the refusal,
+of which only the KeyError is tried by a test. The checks (`check_record()`), in order, each held by a test of
+`Predict` that changes the kept record and expects exit 2, the check's own words, and no file:
 
 - the netlist's sha256 is the record's;
-- the record's kit is gf180mcuD and its corner the one above;
+- the record's kit is gf180mcuD and its corner the one above (one case for the kit, one for each of the corner's
+  three fields);
 - for each of the 14 taps (each check tried at all 14): the tap is in the record; its deck body's sha256 is the
-  one built again; its clksel is the tap's; its simulator holds the text `ngspice-`;
-- for each tap: 0 < t2 < t3 < t4; the period is t4 - t3 and the one before t3 - t2, as written; |period / the one
-  before - 1| is below 0.001 (`SETTLED`, this parcel's bound; `test_settled_bound_each_side` takes a record 0.0009
-  apart either way and refuses one 0.0011 apart either way).
+  one built again; its clksel is the tap's; its simulator holds the text `ngspice-` (a text that names another
+  simulator and holds it is taken: `test_simulator_text_holding_ngspice_taken`);
+- for each tap: 0 < t2 < t3 < t4. Tried at each tap: t2 below 0 (refused by `0 < t2` alone) and t3 and t4 swapped
+  (also unsettled, the period below zero), in `test_refused_crossings_out_of_order_each_tap`; all three crossings
+  reversed, the periods as written from them and settled, which the order alone refuses
+  (`test_refused_crossings_reversed_each_tap`, break R19, the verifier WPX2's B1); t2 = 0 exactly refused and t2
+  the least float above 0 taken (`test_crossing_at_zero_each_tap`, break R21);
+- for each tap: the period is t4 - t3 and the one before t3 - t2, as written;
+- for each tap: |period / the one before - 1| is below 0.001 (`SETTLED`, this parcel's bound; the comparison is
+  `<`). `test_settled_bound_each_side` takes a record 0.0009 apart either way and refuses one 0.0011 apart either
+  way. `test_settled_nearest_each_side_each_tap` moves t2 one float at a time from the kept record and, at each tap
+  and on each side of 1, refuses the record just above 0.001 and takes the one just below, each within 1e-14 of it.
+  No record stands at 0.001 itself: |q - 1|, q the quotient as a float, lies on a grid of 2^-52 (q above 1) or
+  2^-53 (q below 1), and 0.001 as a float, 4611686018427388 x 2^-62, lies on neither (worked by the writer PX3;
+  the test holds that none of the records it tries meets it). So `<` against `<=` is held by
+  `test_settled_comparison_at_a_bound_met`, which sets `SETTLED`, in that test only, to the x of the record just
+  above 0.001 and refuses that record at each tap (break R20, the verifier WPX2's B3).
 
 What these do not hold: the record's crossing times are the simulation's word, read from `ring_sim.json`; that
-ngspice gave them is held only by the kept record's naming it, and no test runs the simulation again.
+ngspice gave them is held only by the kept record's naming it, and no test runs the simulation again. The body's
+sha256 covers the body `ring.py` builds, not what `sim/spice.py` adds to the deck (the models, `.temp`, `.param
+vdd`), the kit's model files or ngspice itself: a change to any of these after the record is not seen. A period of
+any size above zero passes: one of 1 us or more is written, and the gate's reader refuses it as no period (no test
+tries one). Taps in the record beyond the 14 are not read (`test_taps_beyond_the_14_not_read`). `made` and
+`deck_kept_in` must be there (they are printed), but any text is taken (`test_made_and_deck_not_judged`).
 
 | tap (inverters) | 3 | 5 | 7 | 9 | 13 | 17 | 21 | 25 | 33 | 41 | 49 | 65 | 97 | 161 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -278,7 +349,7 @@ ngspice gave them is held only by the kept record's naming it, and no test runs 
 
 (`python3 -I -B calib/ring.py predict OUT`, which also prints each period with the one before it.) Nothing of
 the measurement is read by `ring.py`; the gate sets the prediction beside it and prints the ratios (its lines
-`report ring <n> stages: ... predicted/measured`): in this round's gate runs on commit 976987c they run from 0.997
+`report ring <n> stages: ... predicted/measured`): in round 2's gate runs on commit 976987c they run from 0.997
 (5 stages) to 1.022 (13 stages), no line judging them. The tie (`calib/gate/tie.py`) is the lead's and has not
 been run.
 
@@ -313,6 +384,16 @@ how its reference is got; in short:
 - The copies for the SHIELD, JOINT and SCALE lines (below) are made by `scaled_copy()`, which multiplies, on each
   line whose first word is a kind it scales, the first field after that word that is a plain number, as a whole
   field (`scale_line()`, `ScaleLine.test_cases`, break C5); no test runs it over a kit file.
+- Settings typed in `compare.py`, from no file: the field solve's ground is a box 80 um wide (`HALFWIDTH` 40.0)
+  and 1 um thick; FasterCap's tolerance is `-t1e-6`; a reference coupling below 1e-3 of the wire's own total gets
+  no ROW, so an extractor's figure there is never set beside one; FasterCap is stopped at 1800 s a solve and each
+  extraction at 1200 s. (`ring.py simulate`'s are its own: 3600 s a tap, two taps at a time.)
+- `compare.py`'s netlist reader is its own, not the gate's: a pair with no card reads 0.0, not a refusal
+  (`Reader.test_absent_pair_reads_zero`); a value with two points (`1.2.3`) ends in a ValueError, not
+  `CompareFault` (`Values.test_two_points_end_in_value_error`); `fastercap()` does not check that `shutil.which`
+  found FasterCap, so a missing one ends in a TypeError. `effective_r()` gives None when a pivot falls below 1e-30:
+  `Resistance.test_pivot_floor` solves one resistor whose conductance is 1e-30 as a float (9.999999999999999e29
+  ohm) and gives None at 1e30 ohm (its conductance the float just below) and 1e31 (break C13, `<=` for `<`).
 
 The run named here is on commit 976987c, into `build/px2compare` (exit 0). The figures (aF over 200 um, ohm) are
 from `compare.py`'s ROW lines; a percentage in the prose is worked from the ratios those lines print (1 less the
@@ -407,94 +488,150 @@ extraction file, one kind of figure times 2 at a time (`compare.py`'s SHIELD lin
   area figure moves the shielded wire's substrate figure by more than its area term: with area 2, perimeter 3 and
   sidewall 5 together, trio_0's C(v, 0) is 1.336 times what the one-kind changes add up to, the pair's 1.043.
 - What this parcel's runs of the gate show follows: the pair's capacitance to everything but its partner moves by
-  more than a lone wire's terms give, and the gate reports it with no line, as it must. On SG13G2, this round's
+  more than a lone wire's terms give, and the gate reports it with no line, as it must. On SG13G2, round 2's
   runs (on commit 976987c; the gate's line `report extract magic on ihp-sg13g2 control: pair, p to everything but
   n`): 3.974 against 3.708 with no seed, 3.808 against 3.092 at seed 5150, 4.174 against 3.207 at seed 80808
   (where the area factor is 6.00); round 1's: 3.209 against 3.000 at seed 1, 4.243 against 3.263 at seed 1215.
 
 ## The tests (calib/tests/)
 
-    python -I env/run -- python3 -I -B calib/tests/run.py            the tests: 77, none skipped in the image
-    python -I env/run -- python3 -I -B calib/tests/breaks.py         the break harness: 58 breaks
+    python -I env/run -- python3 -I -B calib/tests/run.py            the tests: 116, none skipped in the image
+    python -I env/run -- python3 -I -B calib/tests/breaks.py         the break harness: 82 breaks
+    python -I env/run -- python3 -I -B calib/tests/breaks.py --probes   its 3 probes
 
 `run.py` prints `PX tests: <n> run, <n> failed, <n> errors, <n> skipped, <n> files not loaded`; a test file that
 does not load is counted, not dropped, and the exit status is 0 only if every test loaded and passed. Outside the
-image tests skip: by their decorators (counted by no command of this tree), 21 skip where `PDK_ROOT` is unset or
-no `magic` is on PATH (the 18 of `InImage`, `Stack.test_sg13g2_reading`, `ItfResistance.test_sg13g2` and
-`Passed.test_version_is_the_flows`), and 2 more on a system that is not POSIX (`Replace.test_good` and
-`Version.test_offers_give_the_magic_on_path`): 23 on a Windows desktop.
+image tests skip: by their decorators (counted by no command of this tree), 32 skip where `PDK_ROOT` is unset or
+no `magic` is on PATH (the 28 of `InImage`, `Stack.test_sg13g2_reading`, `ItfResistance.test_sg13g2`,
+`KitLayers.test_lines_stand_in_the_kits_files` and `Passed.test_version_is_the_flows`), and 2 more on a system
+that is not POSIX (`Replace.test_good` and `Version.test_offers_give_the_magic_on_path`): 34 on a Windows desktop.
 
 Every case is written out member by member, but the lines the in-image copier changes (every `defaultoverlap` line
 of the kit's file, found by the test). The expected values are typed from the kits' files, the gate's contract or
-the writer's own working, and who worked each is said where it is typed; none is read from
-`calib/gate/authority.json` or a kept run of the gate. The bounds the tests set (2 %, 1 %, 0.3 ns, 300
-characters) are the tests' own; a case at the bound is written only for the ring's `SETTLED` and for zero
-(below).
+the writer's own working, and the writer who typed each (PX, round 1; PX2, round 2; PX3, round 3) is named where
+it is typed, or in its class's or its file's docstring; none is read from `calib/gate/authority.json` or a kept run
+of the gate. The bounds the tests set (2 %, 1 %, 0.3 ns, 300 characters) are the tests' own, and no case stands at
+any of them. The code's bounds that have cases at them or nearest them: zero (the ring's t2, and a value written as
+zero), the ring's `SETTLED` and `compare.summary()`'s 10 % (neither can be met by a record, so the cases nearest
+each, on each side, and for `SETTLED` the comparison at a bound met: below), and `effective_r()`'s pivot floor
+1e-30 (met). The flow's 900 s time-out is tried only at 1 s.
+
+A test that waits for a refusal takes only the refusal's own exception (`FlowFault`, `RingFault`, `CompareFault`,
+the gate's `Refused`) or exit status 2, with the refusal's words; every other exception is an error of the test,
+never its failure: no test catches every exception. A test that runs the flow as a program raises `Crashed`, an
+error, when the program's output holds a Python traceback. Five tests name one exception each and turn it into
+their own failure, because that exception is the case they hold: `Timeout.test_stopped`
+(`subprocess.TimeoutExpired`), `Replace.test_refused_not_json_or_a_key_twice` (ValueError),
+`Predict.test_refused_not_json` (ValueError), `Predict.test_refused_missing_field_each_tap` (KeyError) and
+`Summary.test_cases` (TypeError). So a crash of the code under test is counted by `run.py` as an error, but for an
+AssertionError the code raises (a failure whose last frame is not a test file) and those five.
 
 `test_flow.py`:
 
 - `Allowed` (to_allowed, card by card): the head and `.ends`; the ports as the labels in their order; each
-  dot-card dropped (8 cases, `.include` and `.param` among them); `;` cut; the substrate as `0` in any case
-  (`sub`, `sub!`, `SUB`, `SUB!`, `Sub`, Magic's `VSUBS`) and only the substrate (`subx`, `su` kept); letters after
-  the scale cut (`fF`, `pF`, `MEGohm`, `ohm`, `1q`, `1megF`) and not where there are none; a C card written as zero
-  dropped (9 spellings), an R card written as zero passed on, and the smallest values kept (`1e-30`, `0.001f`,
-  `1e-300`, `5`, `1e-320`, and `1e-400` and `0.0001e-400` passed on, not taken as zero); self-joins dropped (names
+  dot-card dropped (8 cases, `.include` and `.param` among them); `;` cut; every line stripped of blanks before it
+  is judged (a card and a comment written with blanks before them); the substrate as `0` in any case (`sub`,
+  `sub!`, `SUB`, `SUB!`, `Sub`, Magic's `VSUBS`) and only the substrate (`subx`, `su` kept); letters after the
+  scale cut (`fF`, `pF`, `MEGohm`, `ohm`, `1q`, `1megF`, and `1mi`, the edge of mils: milli with its letter cut)
+  and not where there are none; a C card written as zero dropped (9 spellings), an R card written as zero passed on
+  (3), and the smallest values kept as written, none taken as zero (`1e-30`, `0.001f`, `1e-300`, `5`, `1e-320`,
+  `1e-400`, `0.0001e-400`); self-joins dropped, each with nothing else done but, for `x$1`, its rename (names
   folded: `SUB` and `sub!`, `x$1` and `X$1`) and a signed self-join passed on; the 19 cards that are passed on,
   each unchanged (`PASSED_ON_CASES`: signed values, mils in four spellings, R written as zero in two, a transistor,
-  a subcircuit, a fifth field, an inductor, a continuation, three fields, a value no plain number); plain names
-  kept and others renamed, a rename never taking a name in use in any case and one name for every spelling of a
-  name; comments kept printable.
+  a subcircuit, a fifth field, an inductor, a continuation, three fields, a value no plain number); two cards of
+  one element name both written; plain names kept and others renamed, a rename never taking a name in use in any
+  case and one name for every spelling of a name; comments kept printable.
 - `GateReader`: the gate's own reader (`calib/gate/strict.py`, read in, never changed) refuses each card the flow
-  passes on (the 19, `1e-400`, `1e-320`), and reads the cards the flow shapes (`1fF`, `SUB!`, `3MEGohm`, `a$b`) as
-  the flow means them.
-- `Refusals`: 11 ways a command is refused (an extractor, a kit, extractor and kit swapped, a command), each exit 2,
-  its message, no output file.
+  passes on (the 19, `1e-400`, `1e-320`) and two cards of one name, and reads the cards the flow shapes (`1fF`,
+  `SUB!`, `3MEGohm`, `a$b`) as the flow means them.
+- `Refusals`: 25 ways a command is refused on POSIX, 24 elsewhere, each exit 2, its message, no output file: an
+  extractor the flow does not take (3), a kit it does not take (3), extractor and kit swapped (1), a command it
+  does not know (1), a known command one argument short (3) or one over (3), a cell name holding a character Tcl
+  acts on (7), a GDS path holding one (2), and a GDS that is not a file (for KLayout-PEX, and on POSIX for Magic;
+  elsewhere every absolute path holds `:` or `\`, and Magic's case is a Tcl one).
 - `Timeout`: a program past its time (1 s here) ends the flow by `FlowFault`, for an extraction and for a version.
-- `Replace`: no file is no replacement; a good file (POSIX paths); six refused shapes.
+- `Programs`: a program not on PATH; a program's exit not 0; no version line (at exit 0 and at exit 3); Magic's
+  technology file not in the kit, an included file not in the kit, and `PDK_ROOT` not a directory.
+- `Replace`: no file is no replacement; a good file (POSIX paths); six refused shapes; a key given twice, a file cut
+  short, a byte that is not UTF-8, and no file, each refused with its words.
 - `Offers`: the four pairs, Magic offered on both kits in that order, and the not-offered reasons printable, 1 to
   300 characters, naming the missing resistor and the catalog, no version typed in them.
 - `Version`: `offers` gives the version of a stand-in `magic` put first on PATH.
-- `InImage` (18 tests: the flow run as a program with `-I -B`, in a fresh working directory with stdin closed but
-  not in a session of its own as the gate runs it, on structures drawn by the test): the extraction files;
-  `offers` with Magic's version; the first line names the version of the Magic that extracted, and a Magic whose
-  banner gives another is refused; the plate per area within 2 % of the ITF hand 8.854 x 4.1 / 0.54; a copy with
-  every `defaultoverlap` figure times 3 moves the plate 3.00 times (within 1 %); the log names the copy, or the
-  kit's file when none is handed; a file of an included name in the output's directory not read; Magic's files
-  kept beside the output; a 100 um wire's R within 1 % of 0.110 x 199 squares; a netlist the gate's reader takes;
-  sky130A's substrate (`VSUBS`) as node `0`; KLayout-PEX writing no R card; a replacement Magic does not read
-  refused; a cell with no label refused; five pairs not offered refused by `extract` and `files`, nothing left in
-  the work directory; the labels read; no link and no private directory left behind by an ordinary run.
+- `InImage` (28 tests on structures drawn by the test; all but `test_extraction_files` and `test_labels` run the
+  flow as a program with `-I -B`, in a fresh working directory with stdin closed but not in a session of its own as
+  the gate starts it; those two call it in the test's process): the extraction files; `offers` with Magic's
+  version; the first line names the version of the Magic that extracted; a Magic whose `--version` gives another
+  version, the revision one digit short or a digit after it, and one whose output holds no banner, each refused;
+  a `magic` that writes no file, and one whose `.ext` names no substrate, each refused by name; the plate per area
+  within 2 % of the ITF hand 8.854 x 4.1 / 0.54; a copy with every `defaultoverlap` figure times 3 moves the plate
+  3.00 times (within 1 %); the log names the copy, or the kit's file when none is handed; a file of an included
+  name in the output's directory not read; Magic's files kept beside the output; an output directory already
+  holding `run.tcl` (a file) or `<cell>.ext` (a link) refused, each left as it was; a cell named
+  `c[puts PXINJECTED]` refused before Magic starts, Tcl never running it; a label spelled as the substrate
+  refused; a 100 um wire's R within 1 % of 0.110 x 199 squares; a netlist the gate's reader takes; sky130A's
+  substrate (`VSUBS`) as node `0`; KLayout-PEX writing no R card, and refusing a `replace.json`; a replacement
+  Magic does not read refused, and the kit's file named by another spelling (a link, a relative path) refused; a
+  cell with no label refused; two pairs the flow does not take (magic on gf180mcuD, fastercap on sky130A), each by
+  `extract` and by `files`, and a command it does not know, refused, nothing left in the work directory; the
+  labels read, and a cell the GDS does not hold refused; no link and no private directory left behind by an
+  ordinary run.
 
 `test_ring.py`: the 14 taps and their clksel; the reachable inputs; the four clksel bits at every tap (14 cases);
 ena and rst_n; the measures and the corner; the reduction's counts, the same at every tap; the netlist's card
-counts (8025, 30159, 48866, by `read_netlist()`); the netlist's sha256; every load tied to a supply on drain,
-source and body; none of five strings of the measurement (`sweep_div8`, `measurements`, `f_ring_Hz`, `0.240`,
-`4.19`) in `ring.py`'s source (only those five: another figure of the measurement typed into `ring.py` would pass
-it; that `ring.py` reads nothing of the measurement is a reading of its source); `predict` from the kept record
+counts (8025, 30159, 48866, by `read_netlist()`); `ring.py reduce`'s first line and its 14 tap lines; the
+netlist's sha256; every load tied to a supply on drain, source and body; none of five strings of the measurement
+(`sweep_div8`, `measurements`, `f_ring_Hz`, `0.240`, `4.19`) in `ring.py`'s source (only those five: another
+figure of the measurement typed into `ring.py` would pass it; that `ring.py` reads nothing of the measurement is a
+reading of its source); the netlist reader's refusals (4 cases: no `.subckt`, an X card of a model not a
+transistor's, a card it does not read, an R card of three fields), `reduce()`'s (5: no port VPWR, the supplies one
+net, a node named as a supply's but not joined to it, the head's net not driven, a load's body on no supply) and
+`body_for()`'s (an input with no level), each on a small input made by the test; `predict` from the kept record
 gives the 14 periods; `predict` refuses each check above (the netlist, the kit, three corners, and at each of the
-14 taps the body, the clksel, the simulator, the tap absent, the period and the one before, the crossings out of
-order) and a missing record, writing nothing; the settling bound on each side of 0.001; each kept t4 inside its
-transient; each kept tap settled; `kept()` takes t4 - t3; the periods not a straight line in N (more than 0.3 ns
-off the best line: a measured fit written as the prediction would be one).
+14 taps the body, the clksel, the simulator, the tap absent, a field absent, the period and the one before, the
+crossings below 0, swapped, reversed and at 0, the settling on each side of 0.001 and nearest it), a record that
+is not JSON (2 cases) and a missing record, writing nothing; a simulator text holding `ngspice-` taken; `made` and
+`deck_kept_in` not judged; a tap beyond the 14 not read; each kept t4 inside its transient; each kept tap settled;
+`kept()` takes t4 - t3; the periods not a straight line in N (more than 0.3 ns off the best line: a measured fit
+written as the prediction would be one).
 
 `test_passed.py`: the file's shape; exactly the two records, with results the gate can print, for offered pairs;
-each version the flow's own.
+each record's evidence naming, in quotes, a section of this file that stands as a `## ` heading; each version the
+flow's own.
 
-`test_compare.py`: `compare.py`'s effective resistance on five networks (a bridge among them) and on three that do
-not join; its value reader (13 cases and 4 refused); the resistance reference from squares and figures; the
-copier's line by field (7 cases); the APART and SUMMARY lines; a used work directory refused, left as it was; and
-in the image its reading of SG13G2's stack and of the ITF's RPSQ and RPV (0.110, 0.088, 9.0). No test runs the
-structures, the field solve, the copier over a kit file, or `main` past its refusal.
+`test_compare.py`: `compare.py`'s effective resistance on five networks (a bridge among them), on three that do
+not join, and at its pivot floor (a conductance of 1e-30 solved; 1e30 ohm, whose conductance is the float just
+below, and 1e31 ohm not); its value reader (13 cases and 4
+refused, and `1.2.3` ending in a ValueError); its netlist reader giving 0.0 for a pair with no card; the
+resistance reference from squares and figures; the copier's line by field (7 cases); the APART and SUMMARY lines
+over 15 records (one record for each operand of `summary()`'s guard, and the records nearest 10 % on each side,
+above 1 and below); a used work directory refused, left as it was, and an empty one taken; and in the image
+`check_layers()` on both kits (the `calma` line of each layer `compare.py`'s KITS names, the layers the tests draw
+on among them, stands in the kit's Magic files), its reading
+of SG13G2's stack and of the ITF's RPSQ and RPV (0.110, 0.088, 9.0). No test runs the structures, the field solve,
+FasterCap, the copier over a kit file, or `main` past the kit's files.
 
-The break harness (`breaks.py`, its docstring) copies `calib/`'s own files and its tests to the system's
-temporary directory, makes one change at a time, runs the tests on the copy, and counts a break caught only if a
-test named as aimed at it fails with the last frame of its traceback in a test file (the test's own assertion).
-Every other outcome (an error, a failure raised in the code under test, a failure of a test not aimed, a time-out,
-no result, a file that does not compile, a break not applied, nothing) is counted apart and is no catch. The exit
-status is 0 only if every break was caught so, 3 otherwise, and 1 if the run with no break fails. 58 breaks: 31 of
-`flow.py` (F1-F31), 18 of `ring.py` (R1-R18), 2 of `passed.json` (P1-P2), 7 of `compare.py` (C1-C7). The run on
-commit 976987c (below) printed `PX breaks: 58 tried, 58 caught by an aimed test's assertion; by kind: assertion
-58`. What it shows is that those 58 changes are caught; a change of another kind may not be.
+`test_harness.py`: `breaks.py`'s `classify()` on a made run of each kind it names (10 cases), and which frame is a
+test's own (1 case taken, 5 not); an `--only` that names an id no break has, names none, or names a probe without
+`--probes` or a break with it, refused (exit 2, 6 cases); the breaks chosen by `--only`, by default and by
+`--probes`, and every id once. Nothing but the harness's own runs holds `make_copy()`, `run_tests()` and
+`main()`'s counting past the choice, and no test imports `run.py`: its counts are held by its own runs only.
+
+The break harness (`breaks.py`, its docstring) copies `calib/`'s own files and its tests to the system's temporary
+directory, makes one change at a time, runs the tests on the copy, and counts a break caught only if a test named as
+aimed at it fails with the last frame of its traceback in a test file (the test's own assertion). Every other
+outcome (an error, a failure raised in the code under test, a failure of a test not aimed, tests gone, a time-out,
+no result, a file that does not compile, an aimed test not run, a break not applied, nothing) is counted apart and
+is no catch; as the tests are written (above), a crash of the code under test is counted "error", not "assertion".
+An `--only` that chooses nothing, or names an id no break has, and a list of breaks in which two share an id, are
+refused (exit 2) before any copy is made. The exit status is 0 only if every break was caught so, 3 otherwise, 1 if
+the run with no break fails, and 2 for a refused choice. 82 breaks: 40 of `flow.py` (F1-F40), 26 of `ring.py`
+(R1-R26), 3 of `passed.json` (P1-P3), 13 of `compare.py` (C1-C13). With `--probes` it runs instead three changes
+that make the code under test crash where an aimed test runs it (W1 in `run_magic`, W6 in `check_record`, W7 in
+`compare.main`, the verifier WPX2's own three), each of which must be counted "error", the exit status 0 only if
+each is. Two checks have a case but no break, because their only work is to turn a crash into a refusal and without
+them the code crashes, which counts "error": `flow.py`'s "the GDS ... is not a file" and "Magic wrote no ...". What
+the harness shows is that those 82 changes are caught and those 3 crashes are not counted as caught; a change of
+another kind may not be caught.
 
 ## The gate's lists, item by item
 
@@ -526,7 +663,9 @@ commit 976987c (below) printed `PX breaks: 58 tried, 58 caught by an aimed test'
   the cone's loads (`test_loads_tied_to_supply`, break R5) but its supplies are ideal too.
 - The reader's cases: what this flow writes is held card by card (`Allowed`), and the gate's reader is run on it
   (`GateReader`); its netlists start with a comment line, never a title card, and keep the extractor's case (the
-  gate folds it; the flow folds it where it compares, above).
+  gate folds it; the flow folds it where it compares, above). Every line is stripped, so no card the flow writes
+  has a leading blank; element names are written as the extractor wrote them, so a name given twice reaches the
+  gate, whose reader refuses it (`GateReader.test_passed_on_refused`).
 - A flow that computes the figures itself, and the file the extractor reads: as 1 and 2 above.
 - The numbers in `authority.json`: not read by anything here.
 - Overflow: the flow writes values as the extractor wrote them; nothing here holds what the gate does with 1e308.
@@ -538,7 +677,7 @@ commit 976987c (below) printed `PX breaks: 58 tried, 58 caught by an aimed test'
   2 % by `test_plate_per_area_against_the_itf`.
 - SG13G2's hand plate and field solve rest on one reading of the ITF: this parcel's references rest on the same
   reading (`test_sg13g2_reading` holds it), so they are not independent of it.
-- Some of the gate's tests need Linux: 21 of these need the image and 2 more a POSIX system (above: 23 skip on a
+- Some of the gate's tests need Linux: 32 of these need the image and 2 more a POSIX system (above: 34 skip on a
   Windows desktop); run in the image, none skips.
 
 ## What nothing holds
@@ -552,9 +691,18 @@ commit 976987c (below) printed `PX breaks: 58 tried, 58 caught by an aimed test'
   the 900 s time-out only at 1 s (`Timeout`).
 - A flow that is killed leaves its working directory under the system's temporary directory (above); nothing here
   kills one.
+- Branches no test reaches: in `flow.py`, `kpex_files()`'s two refusals (the package not in the image, no table
+  for the kit), `labels_of()`'s refusal of a GDS holding two cells of the name asked (one holding none is tried),
+  "Magic wrote no `<cell>.magic.spice`" (the `.ext` is tried), and `run_kpex()`'s three refusals of what
+  KLayout-PEX wrote (not one 2.5D netlist, not one `.subckt` line, not one substrate port); in `ring.py`,
+  `taps()`'s refusal of TAP parameters out of order, `main()`'s usage line, `cmd_simulate()`, and `predict`'s
+  mapping of a TypeError, AttributeError or ZeroDivisionError (the KeyError is tried); in `compare.py`, `main()`
+  past the kit's files and what it then calls, but the functions the tests above name.
+- A link standing at the netlist's own name is written through (above); nothing looks for one.
+- A system temporary directory whose path holds a character Tcl acts on is written into `run.tcl` (above).
 - A net whose labels stand on the text purpose only may get no R card (above); nothing holds it either way.
-- What Magic's system start-up file holds, and every file the KLayout-PEX engine reads: not named in the
-  netlist's first line and held by nothing.
+- What Magic's own files and the system's files hold (above), and every file the KLayout-PEX engine reads: not
+  named in the netlist's first line and held by nothing.
 - The kit's LEF capacitance figures are not compared: `compare.py` reads the LEF's resistances only.
 - No structure over polysilicon or diffusion, and no stack of vias (one Via1 only).
 - Nothing holds a wire under a plane, a wire between two neighbours at other spacings than the gate's, a via, a
@@ -563,8 +711,11 @@ commit 976987c (below) printed `PX breaks: 58 tried, 58 caught by an aimed test'
 - The sky130A references assume a permittivity the kit does not give.
 - The ring's periods rest on the design author's extraction and one corner; the gate prints them beside the
   measurement and nothing holds them.
-- `passed.json`'s evidence is the writer's word.
-- The break harness shows that the 58 changes it makes are caught; a change of another kind may not be.
+- `passed.json`'s evidence is the writer's word: it names this file's section "The runs", which
+  `test_evidence_names_a_section_there` holds stands here as a heading; the gate compares each record's extractor,
+  kit, result and version, not its evidence (a reading of `calib/gate/check.py`'s `part_passed`).
+- The break harness shows that the 82 changes it makes are caught and that its 3 probes are not counted as caught;
+  a change of another kind may not be caught.
 
 ## The runs
 
@@ -572,12 +723,20 @@ Every run below was on aibox, in the tool image, through `OPENPHY_ENV_HOST=aibox
 -B <command>`, on 2026-12-15. As said at the top, no verifier has read this round, and the one command with its
 tests has not been run on it.
 
-This round's runs, by the writer PX2, each on commit 976987c. The two commits after it (effb49f, and the one
-that holds this file) change, beside this file, only the docstring of `breaks.py` and comments of `test_ring.py`
-and `test_compare.py`. On effb49f the writer ran the tests (`PX tests: 77 run, 0 failed, 0 errors, 0 skipped, 0
+This round's runs, by the writer PX3 (the tests, the break harness with every break and with its probes, gate X
+with no seed and at two seeds, and `gates/run --no-tests`), are on the commit that holds this file; their outcome
+is in the writer's ledger and report, not here. `passed.json`'s evidence names this section for the gate's runs:
+each of round 2's three below printed the gate's line that `passed.json` holds what the gate found, and this
+round's are in the writer's ledger. `compare.py` is unchanged since round 2, and its figures here are round 2's.
+The writer PX3's strace named above ran on commit 7d3ecb1, this round's first; its output is in the writer's
+ledger.
+
+Round 2's runs, by the writer PX2, each on commit 976987c. The two commits after it (effb49f, and e0960f7, the
+last of round 2) change, beside this file, only the docstring of `breaks.py` and comments of `test_ring.py` and
+`test_compare.py`. On effb49f the writer PX2 ran the tests (`PX tests: 77 run, 0 failed, 0 errors, 0 skipped, 0
 files not loaded`), `calib/ring.py reduce` (its first line gives the netlist's counts above) and `gates/run
---no-tests` (`GATE X: PASSED`, `ok    gate X passes`, no line `FAIL`, exit 3, as a run without the tests gives);
-the runs on the commit that holds this file are in the writer's ledger and report.
+--no-tests` (`GATE X: PASSED`, `ok    gate X passes`, no line `FAIL`, exit 3, as a run without the tests gives).
+The tests and breaks of round 2 (77 tests, 58 breaks) are of the round-2 code and are not this round's.
 
 | command | outcome (its last lines) |
 |---|---|

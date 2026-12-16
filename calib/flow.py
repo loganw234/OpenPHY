@@ -53,10 +53,10 @@ them). Magic's files (<cell>.ext, <cell>.magic.spice) are read there and copied,
 directory is then removed (in a 'finally', so a flow that is killed leaves it behind). An output directory that
 already holds a file or link of one of those three names is refused (exit 2) before Magic starts, so that nothing of
 the caller's is replaced or written through. The GDS path and the cell name are written into run.tcl, so a path or
-name holding a character Tcl acts on (anything but letters, digits and '_' '.' '-', and '/' in the path) is refused
-(exit 2). The log (the gate's process.log) gives each link's target and its sha256. A replacement for a file this
-flow does not read is refused (exit 2): it is never ignored; so is a replace.json that is not JSON or names a key
-twice. A label whose text, folded, is the substrate's name is refused (exit 2): its net and the substrate would be
+name holding a character Tcl acts on (anything but letters, digits and '_' '.' '-', and '/' in the path), or a cell
+name starting with '-', is refused (exit 2). The log (the gate's process.log) gives each link's target and its
+sha256. A replacement for a file this flow does not read is refused (exit 2): it is never ignored; so is a
+replace.json that is not JSON or names a key twice. A label whose text, folded, is the substrate's name is refused (exit 2): its net and the substrate would be
 one node. The version the flow gives is `magic --version`'s, and an extraction whose Magic prints another version in
 its banner, or no banner, is refused (exit 2).
 """

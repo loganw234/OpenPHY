@@ -205,7 +205,8 @@ class KitLayers(unittest.TestCase):
 class ItfResistance(unittest.TestCase):
     def test_sg13g2(self):
         # sg13g2_typ.itf: 'CONDUCTOR Metal1 { ... RPSQ=0.110 }', 'CONDUCTOR Metal2 { ... RPSQ=0.088 }',
-        # 'VIA Via1 { FROM=Metal1 TO=Metal2 AREA=0.0361 RPV=9 }' (quoted by the verifier WPX's run H from the file)
+        # 'VIA Via1 { FROM=Metal1 TO=Metal2 AREA=0.0361 RPV=9 }' (quoted by the verifier WPX's run H from the file;
+        # typed here by PX2, round 2)
         got = compare.itf_resistance("ihp-sg13g2")
         self.assertEqual((got["Metal1"], got["Metal2"], got["Via1"]), (0.110, 0.088, 9.0))
 

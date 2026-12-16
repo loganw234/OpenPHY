@@ -212,6 +212,8 @@ class Allowed(unittest.TestCase):
         self.assertEqual((cards[1:-1], done), (["R4 a a -3"], {PASSED_ON: 1}))
 
     def test_refused_cards_passed_on(self):
+        # PX (round 1), the list and the whole `done` PX2 (round 2): each of PASSED_ON_CASES unchanged, `done` one
+        # passed-on card
         for raw in PASSED_ON_CASES:
             cards, done, _ = allowed(raw + "\n")
             self.assertEqual(cards[1:-1], [raw], raw)
@@ -330,9 +332,10 @@ class Refusals(unittest.TestCase):
                 ("Tcl in the cell", ["extract", "magic", "ihp-sg13g2", gds, "-c", out], tcl),
                 ("Tcl in the path", ["extract", "magic", "ihp-sg13g2", os.path.join(d, "a b", "x.gds"), "c", out], tcl),
                 ("Tcl in the path", ["extract", "magic", "ihp-sg13g2", os.path.join(d, "a[b].gds"), "c", out], tcl),
-                ("no GDS", ["extract", "magic", "ihp-sg13g2", gds, "c", out], "is not a file"),
                 ("no GDS", ["extract", "kpex", "ihp-sg13g2", gds, "c", out], "is not a file"),
             ]
+            if os.name == "posix":     # elsewhere every absolute path holds ':' or '\', and Magic's case is the Tcl one
+                cases.append(("no GDS", ["extract", "magic", "ihp-sg13g2", gds, "c", out], "is not a file"))
             for kind, args, words in cases:
                 code, msg = self.run_main(args)
                 self.assertEqual(code, 2, (kind, args))
@@ -346,6 +349,8 @@ class Timeout(unittest.TestCase):
     """A program that does not end within the flow's time is stopped, and the flow ends by FlowFault (exit 2)."""
 
     def test_stopped(self):
+        # typed by PX2 (round 2) from run_program() and last_line_out(): each stopped at 1 s, its message 'within 1 s';
+        # the two except lines PX3 (round 3)
         d = tempfile.mkdtemp(prefix="pxtest-time-")
         saved = flow.TIMEOUT_S
         sleeper = [sys.executable, "-c", "import time; time.sleep(30)"]
@@ -440,6 +445,7 @@ class Replace(unittest.TestCase):
         return p
 
     def test_none_is_empty(self):
+        # typed by PX (round 1) from read_replace(): no file is no replacement
         self.assertEqual(flow.read_replace(None), {})
 
     @unittest.skipUnless(os.name == "posix", "the image's paths")
@@ -484,8 +490,9 @@ class Offers(unittest.TestCase):
         self.assertEqual(flow.OFFERED, [("magic", "ihp-sg13g2"), ("magic", "sky130A")])
 
     def test_reasons(self):
-        # the gate's check (calib/gate/check.py) takes a reason of 1 to 300 printable characters; the words are the
-        # flow's own (the gate judges nothing of a reason). The one text is 271 characters: no case at 0 or 300
+        # typed by PX (round 1) and PX2 (round 2): the gate's check (calib/gate/check.py) takes a reason of 1 to 300
+        # printable characters; the words are the flow's own (the gate judges nothing of a reason). The one text is
+        # 271 characters: no case at 0 or 300
         for e, k, r in flow.NOT_OFFERED:
             self.assertTrue(r.isprintable() and 0 < len(r) <= 300, r)
             self.assertIn("no resistor", r)
@@ -644,6 +651,8 @@ class InImage(unittest.TestCase):
             self.assertTrue(files[0].endswith(".json"))
 
     def test_offers_command(self):
+        # typed by PX (round 1) from offers(): the two keys, OFFERED's pairs, Magic's version; the version's pattern by
+        # PX2 (round 2)
         code, log, wd = self.run_flow("offers", "o.json")
         self.assertEqual(code, 0, log)
         data = json.load(io.open(os.path.join(wd, "o.json")))
@@ -653,7 +662,8 @@ class InImage(unittest.TestCase):
         self.assertRegex(flow.magic_version(), r"^magic [0-9]+\.[0-9]+\.[0-9]+$")
 
     def test_first_line_names_the_extracting_magic(self):
-        # Magic's banner, 'Magic <major.minor> revision <n>', read here by the test's own pattern from the log
+        # Magic's banner, 'Magic <major.minor> revision <n>', read here by the test's own pattern from the log; the
+        # first line's words typed by PX2 (round 2) from extract()
         path, log, _ = self.extract("plate_b")
         m = re.search(r"^Magic ([0-9]+)\.([0-9]+) revision ([0-9]+) ", log, re.M)
         self.assertIsNotNone(m, log[-2000:])
@@ -716,6 +726,7 @@ class InImage(unittest.TestCase):
         self.assertLess(abs(a3 / a0 - 3.0), 0.03, "%.4f" % (a3 / a0))
 
     def test_log_names_the_copy(self):
+        # typed by PX (round 1) from run_magic()'s log line 'PX: Magic reads <name> as <target>'
         _, log, _ = self.extract("plate_b", self.rj)
         self.assertIn("Magic reads ihp-sg13g2-extract.tech as %s" % self.copy, log)
         _, log, _ = self.extract("plate_b")
@@ -835,6 +846,7 @@ class InImage(unittest.TestCase):
                          wd=tempfile.mkdtemp(dir=self.d) if n == 0 else wd)
 
     def test_no_label_refused(self):
+        # typed by PX (round 1) from labels_of()'s refusal; the words looked for PX3 (round 3)
         self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "nolabel", "out.spice"), "has no label")
 
     def test_not_extracted_pairs_refused(self):
@@ -860,7 +872,8 @@ class InImage(unittest.TestCase):
 
     def test_nothing_left_behind(self):
         # an ordinary run, its temporary directory a private one: no link in the output's directory and no
-        # pxflow- directory left (a flow that is killed does leave one: calib/README.md)
+        # pxflow- directory left (a flow that is killed does leave one: calib/README.md); PX (round 1), the private
+        # directory PX2 (round 2)
         tmp = tempfile.mkdtemp(dir=self.d)
         _, _, wd = self.extract("plate_b", self.rj, env={"TMPDIR": tmp})
         for top, dirs, files in os.walk(wd):
