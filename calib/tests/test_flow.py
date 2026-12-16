@@ -10,9 +10,9 @@ version it expects, read from flow.OFFERED and flow.magic_version(), the banner'
 files' paths under PDK_ROOT, and what a case compares with the image's own run (a clean extraction's cards, a
 file's sha256 before, the plate per area before the copy). Where an expected value is typed, a comment
 names the writer whose commit typed it (PX: round 1, commit bac8302; PX2: round 2; PX3: round 3; PX4: round 4; PX5:
-round 5) and what it was worked from: flow.py's docstring, the gate's contract (calib/gate/README.md, "What the
-parcel provides") and its reader (calib/gate/strict.py), the kits' own files named there, or a run of a verifier's
-or of the writer's own named beside it; none is read from calib/gate/authority.json.
+round 5; PX6: round 6) and what it was worked from: flow.py's docstring, the gate's contract (calib/gate/README.md,
+"What the parcel provides") and its reader (calib/gate/strict.py), the kits' own files named there, or a run of a
+verifier's or of the writer's own named beside it; none is read from calib/gate/authority.json.
 
 A test that waits for a refusal takes it only as the refusal (FlowFault, exit 2 with no traceback, or the gate's
 Refused) with its words (but Replace.test_refused_each, GateReader.test_passed_on_refused and InImage.test_labels's
@@ -53,10 +53,11 @@ GROUND = ("flow.py: %s the substrate's name on %s or 0, the node this flow write
           "ngspice reads as its ground: its net and the substrate would be one node")
 NO_NODE = "flow.py: %s no node of the extractor's cards as this flow shapes them: its port would hold no card"
 # The cells of InImage's labels.gds, each with its labels in the order drawn, one a square (InImage.setUpClass): the
-# first three PX4's (round 4), the others PX5's (round 5). Which test takes each: zeronet
-# test_label_spelled_as_node_0_refused; gnd_lower and gnd_upper test_label_gnd_refused; subbb, zero_blank, gnd_bang
-# and zero_bang test_label_no_node_refused; vsubs_kpex test_label_no_node_refused_kpex; sub_after, two_refused and
-# two_no_node test_label_refusal_names_each_label.
+# first three PX4's (round 4), the next eight PX5's (round 5), the last three PX6's (round 6). Which test takes each:
+# zeronet test_label_spelled_as_node_0_refused; gnd_lower and gnd_upper test_label_gnd_refused; subbb, zero_blank,
+# gnd_bang and zero_bang test_label_no_node_refused; vsubs_kpex test_label_no_node_refused_kpex; sub_after,
+# two_refused, two_no_node, three_refused and three_no_node test_label_refusal_names_each_label; fold_x
+# test_labels_folding_to_one_name_taken.
 LABEL_CELLS = [
     ("zeronet", ("0", "x")),                # 0, the node the flow writes the substrate as
     ("gnd_lower", ("gnd", "x")),            # ngspice's ground
@@ -69,6 +70,9 @@ LABEL_CELLS = [
     ("sub_after", ("sub", "a")),            # the refused label sorts after the other
     ("two_refused", ("sub", "0", "a")),     # two refused by the first refusal, beside a third that sorts between
     ("two_no_node", ("gnd!", "0!", "x")),   # two refused by the second refusal, beside x
+    ("three_refused", ("sub", "0", "gnd", "a")),      # three refused by the first refusal, `a` sorting between
+    ("three_no_node", ("gnd!", "0!", "sub!!", "x")),  # three refused by the second refusal, beside x
+    ("fold_x", ("x", "X")),                 # two labels that fold to one name, each on a net of its own
 ]
 
 
@@ -955,16 +959,44 @@ class InImage(unittest.TestCase):
 
     def test_label_refusal_names_each_label(self):
         # each refusal names every label it refuses, sorted, and no other (PX5, round 5, for the lead's key T1 of
-        # WPX4's reading): three cells at Magic on SG13G2, each refused, exit 2, no out.spice, Magic's three files left
+        # WPX4's reading; the two cells of three refused labels PX6, round 6, for the lead's key T1 of WPX5's
+        # reading): five cells at Magic on SG13G2, each refused, exit 2, no out.spice, Magic's three files left
         cases = [  # (cell, the refusal's whole line)
             ("sub_after", GROUND % ("the label 'sub' is", "ihp-sg13g2")),           # `a` sorts before `sub`
             ("two_refused", GROUND % ("each of the labels '0', 'sub' is", "ihp-sg13g2")),   # not `a`
             ("two_no_node", NO_NODE % "each of the labels '0!', 'gnd!' is"),          # not x
+            ("three_refused", GROUND % ("each of the labels '0', 'gnd', 'sub' is", "ihp-sg13g2")),   # not `a`
+            ("three_no_node", NO_NODE % "each of the labels '0!', 'gnd!', 'sub!!' is"),          # not x
         ]
         for cell, line in cases:
             log, wd = self.refused(("extract", "magic", "ihp-sg13g2", self.gds_labels, cell, "out.spice"), "flow.py: ")
             self.assertEqual(self.refusal(log), line, cell)
             self.assertEqual(sorted(os.listdir(wd)), self.magic_left(cell), cell)
+
+    def test_labels_folding_to_one_name_taken(self):
+        # the label check's second refusal compares folded (flow.py's docstring), so a label whose text, folded, is
+        # another label's node is taken: the cell `fold_x`, labels `x` and `X`, each on a net of its own, on SG13G2,
+        # at Magic and at KLayout-PEX (PX6, round 6, for the verifier WPX5's finding 9 and its T8 rows 3 and 20).
+        # Each case: exit 0 (self.extract), the netlist's `.subckt` line, and the nodes of its cards but 0, as
+        # written, so which port holds a card: at Magic both `x` and `X`; at KLayout-PEX `x` only, and a card stands
+        # on `pxn1`, KLayout-PEX's `X$1` renamed, the flow's comment line saying so. Then the gate's reader, given
+        # the cell's labels as drawn, refuses the netlist: it folds the ports and reads `x` twice
+        cases = [  # (extractor, the .subckt line, the nodes of the cards but 0, a line the netlist holds or None)
+            ("magic", ".subckt fold_x x X", ["X", "x"], None),
+            ("kpex", ".subckt fold_x x X", ["pxn1", "x"], "* calib/flow.py: node X$1 is written pxn1"),
+        ]
+        strict = gate_strict()
+        for ext, head, nodes, line in cases:
+            path, log, wd = self.extract("fold_x", gds=self.gds_labels, ext=ext)
+            cards = self.cards(path)
+            self.assertEqual(cards[0], head, (ext, cards))
+            self.assertEqual(sorted({n for c in cards[1:-1] for n in c.split()[1:3]} - {"0"}), nodes, (ext, cards))
+            if line is not None:
+                self.assertIn(line, io.open(path, encoding="utf-8").read().split("\n"), ext)
+            with self.assertRaises(strict.Refused, msg=ext) as caught:
+                strict.read_rc_netlist(path, "fold_x", ["x", "X"])
+            self.assertIn("the ports must be exactly ['X', 'x'], each once; the card gives ['x', 'x']",
+                          str(caught.exception), ext)
 
     def test_ngspice_ground_names(self):
         # ngspice in the image, on calib/tests/ngspice_ground.py's two decks a name (PX5, round 5; the names are the
