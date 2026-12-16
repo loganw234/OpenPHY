@@ -9,9 +9,10 @@ versions it makes from the image's Magic (its revision one digit short, a digit 
 version it expects, read from flow.OFFERED and flow.magic_version(), the banner's version read from the log, the kit
 files' paths under PDK_ROOT, and what a case compares with the image's own run (a clean extraction's cards, a
 file's sha256 before, the plate per area before the copy). Where an expected value is typed, a comment
-names the writer whose commit typed it (PX: round 1, commit bac8302; PX2: round 2; PX3: round 3) and what it was
-worked from: flow.py's docstring, the gate's contract (calib/gate/README.md, "What the parcel provides") and its
-reader (calib/gate/strict.py), or the kits' own files named there; none is read from calib/gate/authority.json.
+names the writer whose commit typed it (PX: round 1, commit bac8302; PX2: round 2; PX3: round 3; PX4: round 4) and
+what it was worked from: flow.py's docstring, the gate's contract (calib/gate/README.md, "What the parcel
+provides") and its reader (calib/gate/strict.py), or the kits' own files named there; none is read from
+calib/gate/authority.json.
 
 A test that waits for a refusal takes it only as the refusal (FlowFault, exit 2 with no traceback, or the gate's
 Refused) with its words (but Replace.test_refused_each, GateReader.test_passed_on_refused and InImage.test_labels's
@@ -589,6 +590,18 @@ class InImage(unittest.TestCase):
         c.add(gdstk.Label("y", (10, 10), layer=8, texttype=25))
         cls.gds_tcl = os.path.join(cls.d, "tcl.gds")
         lib.write_gds(cls.gds_tcl)
+        # three cells, a net labelled `0` (the node the flow writes the substrate as), `gnd` or `GND`, each beside one
+        # labelled x, the shapes as subnet's, in a GDS of their own so that the GDS the other tests read is as it was
+        # (PX4, for the verifier WPX3's finding 3 and its runs P2b, P2c and P2d)
+        lib = gdstk.Library(name="pxtest_labels", unit=1e-6, precision=1e-9)
+        for name, text in (("zeronet", "0"), ("gnd_lower", "gnd"), ("gnd_upper", "GND")):
+            c = lib.new_cell(name)
+            c.add(gdstk.rectangle((0, 0), (20, 20), layer=8, datatype=0))
+            c.add(gdstk.Label(text, (10, 10), layer=8, texttype=25))
+            c.add(gdstk.rectangle((40, 0), (60, 20), layer=8, datatype=0))
+            c.add(gdstk.Label("x", (50, 10), layer=8, texttype=25))
+        cls.gds_labels = os.path.join(cls.d, "labels.gds")
+        lib.write_gds(cls.gds_labels)
         # sky130A's met1 (PX2), from calib/compare.py's KITS table ('calma MET1 68 20', 'calma MET1TXT 68 5', held the
         # same way): a plate with one text label
         lib = gdstk.Library(name="pxtest_sky", unit=1e-6, precision=1e-9)
@@ -808,6 +821,27 @@ class InImage(unittest.TestCase):
         # a netlist whose port `sub` had no card; PX3, for the verifier WPX2's finding 14)
         self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "subnet", "out.spice"),
                      "the label 'sub' is the substrate's name on ihp-sg13g2")
+
+    def test_label_spelled_as_node_0_refused(self):
+        # the cell `zeronet`: a net labelled `0`, the node the flow writes the substrate as: refused, exit 2, no
+        # out.spice; the check runs after the extraction, so the output's directory holds Magic's three files (round 3
+        # took the label, its net and the substrate one node; PX4, for the verifier WPX3's finding 3)
+        log, wd = self.refused(("extract", "magic", "ihp-sg13g2", self.gds_labels, "zeronet", "out.spice"),
+                               "the label '0' is the substrate's name on ihp-sg13g2 or 0, the node this flow writes "
+                               "the substrate as")
+        self.assertEqual(sorted(os.listdir(wd)), ["run.tcl", "zeronet.ext", "zeronet.magic.spice"])
+
+    def test_label_gnd_kept_apart_from_0(self):
+        # two cases, the cell `gnd_lower` (a net labelled `gnd`) and `gnd_upper` (`GND`), each beside a net labelled
+        # x: taken, exit 0; the .subckt line and a card of Magic's give the label as written; the gate's reader folds
+        # it to `gnd`, a node of its own with a card to the substrate 0 (PX4, for the verifier WPX3's runs P2c, P2d)
+        for cell, label in (("gnd_lower", "gnd"), ("gnd_upper", "GND")):
+            path, _, _ = self.extract(cell, gds=self.gds_labels)
+            cards = self.cards(path)
+            self.assertEqual(cards[0], ".subckt %s %s x" % (cell, label), cell)
+            self.assertTrue([c for c in cards[1:-1] if label in c.split()[1:3]], cards)
+            net = gate_strict().read_rc_netlist(path, cell, ["gnd", "x"])
+            self.assertGreater(net["C"].get(("0", "gnd"), 0.0), 0.0, (cell, net))
 
     def test_wire_resistance(self):
         # SG13G2's ITF: Metal1 RPSQ 0.110 ohm/sq; from the centre of pin a to that of pin b, 99.5 um at 0.5 um: 199

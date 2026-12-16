@@ -56,9 +56,10 @@ the caller's is replaced or written through. The GDS path and the cell name are 
 name holding a character Tcl acts on (anything but letters, digits and '_' '.' '-', and '/' in the path), or a cell
 name starting with '-', is refused (exit 2). The log (the gate's process.log) gives each link's target and its
 sha256. A replacement for a file this flow does not read is refused (exit 2): it is never ignored; so is a
-replace.json that is not JSON or names a key twice. A label whose text, folded, is the substrate's name is refused (exit 2): its net and the substrate would be
-one node. The version the flow gives is `magic --version`'s, and an extraction whose Magic prints another version in
-its banner, or no banner, is refused (exit 2).
+replace.json that is not JSON or names a key twice. A label whose text, folded, is one of the substrate's names or is
+'0', the node this flow writes the substrate as, is refused (exit 2): its net and the substrate would be one node. A
+label 'gnd' or 'GND' is not refused. The version the flow gives is `magic --version`'s, and an extraction whose Magic
+prints another version in its banner, or no banner, is refused (exit 2).
 """
 import hashlib
 import importlib.util
@@ -475,10 +476,10 @@ def extract(ext, kit, gds, cell, out, replace_path):
     else:
         text, subs, read = run_kpex(kit, gds, cell, replace, work, ports)
         who = kpex_version()
-    same = sorted(p for p in ports if p.lower() in {s.lower() for s in subs})
+    same = sorted(p for p in ports if p.lower() in {s.lower() for s in subs} | {"0"})  # "0": node()'s substrate
     if same:
-        raise FlowFault("the label %s is the substrate's name on %s: its net and the substrate would be one node"
-                        % (", ".join("'%s'" % p for p in same), kit))
+        raise FlowFault("the label %s is the substrate's name on %s or 0, the node this flow writes the substrate as: "
+                        "its net and the substrate would be one node" % (", ".join("'%s'" % p for p in same), kit))
     net, done, nodes = to_allowed(text, cell, ports, subs)
     for what, n in sorted(done.items()):
         say("PX: between the extractor and the netlist: %s (%d)" % (what, n))
