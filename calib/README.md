@@ -11,11 +11,12 @@ writer's own, not in this tree), the tests' decorators, percentages worked from 
 Python's floats worked by the writer PX3. All the commands run in the tool image (`python -I env/run -- python3 -I
 -B <command>`). Where a run is named, its commit is named with it.
 
-**Status of this round.** This file, and the code and tests it tells of, are the third round of parcel X (writer
-PX3, after the verifier WPX2's findings on round 2 and the lead's L1 and L2). No verifier has read this round.
-The one command with its tests (`gates/run` without `--no-tests`) has not been run on it. The runs below name
-their commit; a file cannot hold the run of the commit that holds it, so the runs on that commit are in the
-writer's ledger and report, not here.
+**Status of this round.** This file, and the code and tests it tells of, are the fourth round of parcel X (writer
+PX4, after the verifier WPX3's finding 3 on round 3, as the lead ruled it; round 3 was the writer PX3's). Round 4
+changes only the label check of `flow.py` (a label `0` refused), its tests and breaks, and this file. No verifier
+has read this round. The one command with its tests (`gates/run` without `--no-tests`) has not been run on it. The
+runs below name their commit; a file cannot hold the run of the commit that holds it, so the runs on that commit
+are in the writer's ledger and report, not here.
 
 ## What the flow is
 
@@ -231,7 +232,7 @@ Where the flow collects or compares names, and whether it folds case:
 | `labels_of()` | the cell asked for among the GDS's cells | as written |
 | `run_magic()` | the substrate's names from Magic's `.ext` (`sub!`, and `sub` without the `!`) | as written; folded where compared (next rows) |
 | `run_magic()`, the copy-out | `run.tcl`, `<cell>.ext` and `<cell>.magic.spice` against the output's directory | as the file system compares names |
-| `extract()`, a label that is the substrate | each port against the substrate's names | folded |
+| `extract()`, a label that is the substrate | each port against the substrate's names and `0` | folded |
 | `to_allowed()`, the substrate | a node is the substrate | folded |
 | `to_allowed()`, names in use | every word of every line, which a new `pxn<k>` must avoid | folded |
 | `to_allowed()`, a name renamed | the key of a name not plain | folded |
@@ -252,12 +253,20 @@ reader does not look for a port's node); a second shape with the same label text
 Magic names `<text>_uq0`, which is no port; a cell with instances comes out flattened, a child's nets as
 `<instance>/<net>`, none of them a port.
 
-A label whose text, folded, is one of the substrate's names (on SG13G2 `sub!`, or `sub` as ext2spice writes it) is
-refused (exit 2): its net and the substrate would be one node `0` (`test_label_spelled_as_the_substrate_refused`,
-on a cell with a net labelled `sub`; break F35). Round 2 wrote such a netlist: in the verifier WPX2's run of round
-2 (no command of this tree), Magic wrote the net's capacitance as `C1 sub sub 17.1727f`, the flow dropped it as a
-self-join, and the gate's reader took the netlist with the port `sub` holding no card. The check runs after the
-extraction: no netlist is written, but Magic's files are already beside the output.
+A label whose text, folded, is one of the substrate's names (on SG13G2 `sub!`, or `sub` as ext2spice writes it) or
+is `0`, the node the flow writes the substrate as, is refused (exit 2): its net and the substrate would be one node
+`0` (`test_label_spelled_as_the_substrate_refused`, on a cell with a net labelled `sub`, break F35;
+`test_label_spelled_as_node_0_refused`, on a cell with a net labelled `0`, break F45). Round 2 wrote such a
+netlist for `sub`: in the verifier WPX2's run of round 2 (no command of this tree), Magic wrote the net's
+capacitance as `C1 sub sub 17.1727f`, the flow dropped it as a self-join, and the gate's reader took the netlist
+with the port `sub` holding no card. Round 3 refused the substrate's names and took a label `0` (the verifier
+WPX3's finding 3); break F45 puts round 3's check back. The check runs after the extraction: no netlist is
+written, but Magic's three files are already beside the output (`test_label_spelled_as_node_0_refused` holds that
+the output's directory then holds `run.tcl`, `<cell>.ext` and `<cell>.magic.spice` and nothing else). A label
+`gnd` or `GND` is not refused: the flow writes it as written in the `.subckt` line and in the cards, where Magic
+names the net so, and the gate's reader folds it to `gnd`, a node of its own with a card of its own to the
+substrate `0` (`test_label_gnd_kept_apart_from_0`, one case for `gnd` and one for `GND`; breaks F46 and F47). What
+ngspice makes of a node `gnd` is not run or read here.
 
 ## The files each extractor reads, and replace.json
 
@@ -497,23 +506,24 @@ extraction file, one kind of figure times 2 at a time (`compare.py`'s SHIELD lin
 
 ## The tests (calib/tests/)
 
-    python -I env/run -- python3 -I -B calib/tests/run.py            the tests: 116, none skipped in the image
-    python -I env/run -- python3 -I -B calib/tests/breaks.py         the break harness: 86 breaks
+    python -I env/run -- python3 -I -B calib/tests/run.py            the tests: 118, none skipped in the image
+    python -I env/run -- python3 -I -B calib/tests/breaks.py         the break harness: 89 breaks
     python -I env/run -- python3 -I -B calib/tests/breaks.py --probes   its 3 probes
 
 `run.py` prints `PX tests: <n> run, <n> failed, <n> errors, <n> skipped, <n> files not loaded`; a test file that
 does not load is counted, not dropped, and the exit status is 0 only if every test loaded and passed. Outside the
-image tests skip: by their decorators (counted by no command of this tree), 32 skip where `PDK_ROOT` is unset or
-no `magic` is on PATH (the 28 of `InImage`, `Stack.test_sg13g2_reading`, `ItfResistance.test_sg13g2`,
+image tests skip: by their decorators (counted by no command of this tree), 34 skip where `PDK_ROOT` is unset or
+no `magic` is on PATH (the 30 of `InImage`, `Stack.test_sg13g2_reading`, `ItfResistance.test_sg13g2`,
 `KitLayers.test_lines_stand_in_the_kits_files` and `Passed.test_version_is_the_flows`), and 2 more on a system
-that is not POSIX (`Replace.test_good` and `Version.test_offers_give_the_magic_on_path`): 34 on a Windows desktop.
+that is not POSIX (`Replace.test_good` and `Version.test_offers_give_the_magic_on_path`): 36 on a Windows desktop.
 
 Every case is written out member by member, but the lines the in-image copier changes (every `defaultoverlap` line
 of the kit's file, found by the test). The expected values are typed from the kits' files, the gate's contract or
-the writer's own working, and the writer who typed each (PX, round 1; PX2, round 2; PX3, round 3) is named where
-it is typed, or in its class's or its file's docstring; none is read from `calib/gate/authority.json` or a kept run
-of the gate. The bounds the tests set (2 %, 1 %, 0.3 ns, 300 characters) are the tests' own, and no case stands at
-any of them. The code's bounds that have cases at them or nearest them: zero (the ring's t2, and a value written as
+the writer's own working, and the writer who typed each (PX, round 1; PX2, round 2; PX3, round 3; PX4, round 4) is
+named where it is typed, or in its class's or its file's docstring; none is read from `calib/gate/authority.json`
+or a kept run of the gate. The bounds the tests set (2 %, 1 %, 0.3 ns, 300 characters) are the tests' own, and
+no case stands at any of them. The code's bounds that have cases at them or nearest them: zero (the ring's t2,
+and a value written as
 zero), the ring's `SETTLED` and `compare.summary()`'s 10 % (neither can be met by a record, so the cases nearest
 each, on each side, and for `SETTLED` the comparison at a bound met: below), and `effective_r()`'s pivot floor
 1e-30 (met). The flow's 900 s time-out is tried only at 1 s.
@@ -567,7 +577,7 @@ and those six.
 - `Offers`: the four pairs, Magic offered on both kits in that order, and the not-offered reasons printable, 1 to
   300 characters, naming the missing resistor and the catalog, no version typed in them.
 - `Version`: `offers` gives the version of a stand-in `magic` put first on PATH.
-- `InImage` (28 tests on structures drawn by the test; all but `test_extraction_files` and `test_labels` run the
+- `InImage` (30 tests on structures drawn by the test; all but `test_extraction_files` and `test_labels` run the
   flow as a program with `-I -B`, in a fresh working directory with stdin closed but not in a session of its own as
   the gate starts it; those two call it in the test's process): the extraction files; `offers` with Magic's
   version; the first line names the version of the Magic that extracted; a Magic whose `--version` gives another
@@ -577,9 +587,12 @@ and those six.
   3.00 times (within 1 %); the log names the copy, or the kit's file when none is handed; a file of an included
   name in the output's directory not read; Magic's files kept beside the output; an output directory already
   holding `run.tcl` (a file) or `<cell>.ext` (a link) refused, each left as it was; a cell named
-  `c[puts PXINJECTED]` refused before Magic starts, Tcl never running it; a label spelled as the substrate
-  refused; a 100 um wire's R within 1 % of 0.110 x 199 squares; a netlist the gate's reader takes; sky130A's
-  substrate (`VSUBS`) as node `0`; KLayout-PEX writing no R card, and refusing a `replace.json`; a replacement
+  `c[puts PXINJECTED]` refused before Magic starts, Tcl never running it; a label spelled as the substrate (`sub`)
+  refused; a label `0` refused, the output's directory then holding Magic's three files and no netlist; a label
+  `gnd` and one `GND` (two cases) each taken, the `.subckt` line and a card giving it as written, and the gate's
+  reader reading it as a node `gnd` with a card to `0`; a 100 um wire's R within 1 % of 0.110 x 199 squares; a
+  netlist the gate's reader takes; sky130A's substrate (`VSUBS`) as node `0`; KLayout-PEX writing no R card, and
+  refusing a `replace.json`; a replacement
   Magic does not read refused, and the kit's file named by another spelling (a link, a relative path) refused; a
   cell with no label refused; two pairs the flow does not take (magic on gf180mcuD, fastercap on sky130A), each by
   `extract` and by `files`, and a command it does not know, refused, nothing left in the work directory; the
@@ -634,7 +647,7 @@ no result, a file that does not compile, an aimed test not run, a break not appl
 is no catch; as the tests are written (above), a crash of the code under test is counted "error", not "assertion".
 An `--only` that chooses nothing, or names an id no break has, and a list of breaks in which two share an id, are
 refused (exit 2) before any copy is made. The exit status is 0 only if every break was caught so, 3 otherwise, 1 if
-the run with no break fails, and 2 for a refused choice. 86 breaks: 44 of `flow.py` (F1-F44), 26 of `ring.py`
+the run with no break fails, and 2 for a refused choice. 89 breaks: 47 of `flow.py` (F1-F47), 26 of `ring.py`
 (R1-R26), 3 of `passed.json` (P1-P3), 13 of `compare.py` (C1-C13). With `--probes` it runs instead three changes
 that make the code under test crash where an aimed test runs it (W1 in `run_magic`, W6 in `check_record`, W7 in
 `compare.main`, the verifier WPX2's own three), each of which must be counted "error", the exit status 0 only if
@@ -646,7 +659,7 @@ usage line; in `ring.py`, `read_netlist()`'s "is not one .subckt" and "a card th
 `compare.py`, `value()`'s "not a number" (a list by the writer PX3's own script, which set each refusal's lines
 beside the text each break changes; no command of this tree). Taking one of these checks out was never tried: what
 a test would count then is not shown (where the code would then crash, the harness would count "error"). What
-the harness shows is that those 86 changes are caught and those 3 crashes are not counted as caught; a change of
+the harness shows is that those 89 changes are caught and those 3 crashes are not counted as caught; a change of
 another kind may not be caught.
 
 ## The gate's lists, item by item
@@ -694,7 +707,7 @@ another kind may not be caught.
   2 % by `test_plate_per_area_against_the_itf`.
 - SG13G2's hand plate and field solve rest on one reading of the ITF: this parcel's references rest on the same
   reading (`test_sg13g2_reading` holds it), so they are not independent of it.
-- Some of the gate's tests need Linux: 32 of these need the image and 2 more a POSIX system (above: 34 skip on a
+- Some of the gate's tests need Linux: 34 of these need the image and 2 more a POSIX system (above: 36 skip on a
   Windows desktop); run in the image, none skips.
 
 ## What nothing holds
@@ -731,29 +744,46 @@ another kind may not be caught.
 - `passed.json`'s evidence is the writer's word: it names this file's section "The runs", which
   `test_evidence_names_a_section_there` holds stands here as a heading; the gate compares each record's extractor,
   kit, result and version, not its evidence (a reading of `calib/gate/check.py`'s `part_passed`).
-- The break harness shows that the 86 changes it makes are caught and that its 3 probes are not counted as caught;
+- The break harness shows that the 89 changes it makes are caught and that its 3 probes are not counted as caught;
   a change of another kind may not be caught.
 
 ## The runs
 
 Every run below was on aibox, in the tool image, through `OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I
--B <command>`, on 2026-12-15. As said at the top, no verifier has read this round, and the one command with its
-tests has not been run on it.
+-B <command>`: round 4's on 2026-12-16, round 3's on 2026-12-15. As said at the top, no verifier has read round 4,
+and the one command with its tests has not been run on it.
+
+Round 4's runs, by the writer PX4, each on commit 18fb3dc, round 4's first, which changes `flow.py`'s label check,
+its message and the docstring's sentence on it, adds two tests and their three cells to `test_flow.py`, and adds
+breaks F45 to F47 to `breaks.py`. The last commit, which holds this file, changes only this file; on it the
+writer ran the tests and `gates/run --no-tests`, and their outcome is in the writer's ledger and report, not here.
+`ring.py`, `compare.py`, `passed.json` and `ring_sim.json` are as round 3 left them.
+
+| commit | command | outcome (its last lines) |
+|---|---|---|
+| 18fb3dc | `calib/tests/run.py` | `PX tests: 118 run, 0 failed, 0 errors, 0 skipped, 0 files not loaded` |
+| 18fb3dc | `calib/tests/breaks.py --jobs 2` | `PX breaks: 89 tried, 89 caught by an aimed test's assertion; by kind: assertion 89` |
+| 18fb3dc | `calib/tests/breaks.py --probes --jobs 2` | `PX probes: 3 tried, 3 counted as each must be (W1 error, W6 error, W7 error); by kind: error 3` |
+| 18fb3dc | `calib/gate/check.py` (no seed: seed 6578192109217868648 drawn from os.urandom) | area 3.03, overlap 4.80, perimeter 3.83, sideoverlap 2.37, sidewall 6.00; 30 passed, 0 failed, 53 reported; in 75 s / GATE X: PASSED |
+| 18fb3dc | `calib/gate/check.py --seed 41414` | area 3.07, overlap 2.31, perimeter 6.00, sideoverlap 4.80, sidewall 3.84; 30 passed, 0 failed, 53 reported; in 78 s / GATE X: PASSED |
+
+Each of these two gate runs printed `PASS    passed   calib/passed.json holds exactly what the gate found`: magic
+on ihp-sg13g2 `passed`, magic on sky130A `passed, coupling unchecked`.
 
 Round 3's runs, by the writer PX3, on the commits the table names. `flow.py`, `ring.py`, `compare.py`,
-`passed.json` and `ring_sim.json` are the same in every commit from c62c2b8 to the last, which holds this
-file: 398a3ee changes only this file; 6527d99 adds breaks F41 to F44 and mends comments and docstrings of the
-tests, and this file; 8506b37 changes only this file (it gives 6527d99's runs here); 3ad8e7a changes only this
+`passed.json` and `ring_sim.json` are the same in every commit from c62c2b8 to 5311ffa, round 3's last: 398a3ee
+changes only this file; 6527d99 adds breaks F41 to F44 and mends comments and docstrings of the tests, and this
+file; 8506b37 changes only this file (it gives 6527d99's runs here); 3ad8e7a changes only this
 file (three sentences on values below a float's normal range and on round 3's gate runs, and 8506b37's runs here);
 80b2f87 adds one card, `R0 a b 0.0`, to `GateReader.test_passed_on_refused`, mends comments and docstrings of the
 tests and `breaks.py`'s docstring, and changes this file (3ad8e7a's runs here, and `GateReader`'s cards); 12e9156
 changes only comments and docstrings of the tests, `breaks.py`'s docstring and this file (80b2f87's runs here, and
-which tests take a refusal with no words); and the last commit changes only comments of `test_flow.py` and
+which tests take a refusal with no words); and 5311ffa changes only comments of `test_flow.py` and
 `test_compare.py`, `breaks.py`'s docstring (each file's line count kept) and this file (12e9156's runs here). On
-the last commit the writer ran the tests and `gates/run --no-tests` again (the breaks last ran on 80b2f87, the
-probes on 12e9156); their outcome is in the writer's ledger and report, not here. `compare.py` is unchanged since
-round 2, and its figures here are round 2's. The writer PX3's strace named above ran on commit 7d3ecb1, this
-round's first; its output is in the writer's ledger.
+5311ffa the writer PX3 ran the tests and `gates/run --no-tests` again (the breaks last ran on 80b2f87, the
+probes on 12e9156); their outcome is in that writer's ledger and report, not here. `compare.py` is unchanged since
+round 2, and its figures here are round 2's. The writer PX3's strace named above ran on commit 7d3ecb1, round 3's
+first; its output is in that writer's ledger.
 
 | commit | command | outcome (its last lines) |
 |---|---|---|
@@ -778,7 +808,7 @@ round's first; its output is in the writer's ledger.
 
 Each of these nine gate runs printed `PASS    passed   calib/passed.json holds exactly what the gate found`: magic
 on ihp-sg13g2 `passed`, magic on sky130A `passed, coupling unchecked`. `passed.json`'s evidence names this section
-for the gate's runs: the seeds are those of this table and of round 2's below.
+for the gate's runs: the seeds are those of round 4's table above, of this table and of round 2's below.
 
 Round 2's runs, by the writer PX2, each on commit 976987c. The two commits after it (effb49f, and e0960f7, the
 last of round 2) change, beside this file, only the docstring of `breaks.py` and comments of `test_ring.py` and
