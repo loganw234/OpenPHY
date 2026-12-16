@@ -33,7 +33,7 @@ DECKS = {
 }
 # (the node read, its voltage when the name is the ground, its voltage when it is not, what the second is called)
 READ = {"top": ("a", 1.0, 0.0, "a node of its own"), "port": ("n1", 0.0, 0.5, "a port of its own")}
-LINE = re.compile(r"^\s*(\S+)\s+([-+]?[0-9.]+e[-+][0-9]+)\s*$")
+LINE = re.compile(r"^\s*(\S+)\s+([-+]?[0-9]+\.[0-9]+e[-+][0-9]+)\s*$")    # as `.op` prints a value: 1.000000e+00
 
 
 def ngspice():

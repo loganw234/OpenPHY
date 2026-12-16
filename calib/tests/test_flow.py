@@ -867,8 +867,8 @@ class InImage(unittest.TestCase):
 
     @staticmethod
     def magic_left(cell):
-        """What the output's directory holds after a refusal that comes after Magic: Magic's three files (PX4)."""
-        return ["run.tcl", cell + ".ext", cell + ".magic.spice"]
+        """What the output's directory holds after a refusal that comes after Magic: Magic's three files, sorted (PX4)."""
+        return sorted(["run.tcl", cell + ".ext", cell + ".magic.spice"])
 
     def test_label_spelled_as_the_substrate_refused(self):
         # the cell `subnet`: a net labelled `sub`, SG13G2's substrate's name without its '!': refused (round 2 wrote
