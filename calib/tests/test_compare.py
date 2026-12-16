@@ -7,8 +7,9 @@ compare.py's structures, its field solve, FasterCap, scaled_copy over a kit's fi
 Where an expected value is typed, a comment names the writer whose commit typed it (PX: round 1, commit bac8302;
 PX2: round 2; PX3: round 3) and what it was worked from. A test that waits for a refusal takes it only as the
 exception it names (CompareFault, or flow's FlowFault where main() reaches the flow) with its words; any other
-exception is an error of the test. The one exception a test names and turns into its own failure is
-Summary.test_cases's TypeError, the case that test holds (summary() must never divide a figure that is None)."""
+exception is an error of the test. The two exceptions a test names and turns into its own failure are
+Summary.test_cases's TypeError, the case that test holds (summary() must never divide a figure that is None), and
+UsedDirectory.test_refused's FlowFault, which main() raises past a used work directory (PDK_ROOT cleared)."""
 import io
 import os
 import shutil
@@ -51,7 +52,9 @@ class Resistance(unittest.TestCase):
         at = 9.999999999999999e29
         self.assertEqual(1.0 / at, 1e-30)
         self.assertLess(1.0 / 1e30, 1e-30)
-        self.assertAlmostEqual(compare.effective_r([("a", "b", at)], "a", "b") / at, 1.0, places=12)
+        r = compare.effective_r([("a", "b", at)], "a", "b")
+        self.assertIsNotNone(r, "a conductance of 1e-30, at the floor, not solved")
+        self.assertAlmostEqual(r / at, 1.0, places=12)
         self.assertIsNone(compare.effective_r([("a", "b", 1e30)], "a", "b"))
         self.assertIsNone(compare.effective_r([("a", "b", 1e31)], "a", "b"))
 
@@ -168,13 +171,18 @@ class UsedDirectory(unittest.TestCase):
         d = tempfile.mkdtemp(prefix="pxtest-cmp-")
         saved = os.environ.get("PDK_ROOT")
         try:
-            # PDK_ROOT is cleared so that, were the refusal gone, main() would stop at once (FlowFault), not run
+            # PDK_ROOT is cleared so that, were the refusal gone, main() would stop at once (the flow's FlowFault
+            # 'PDK_ROOT is not set'), not run: that FlowFault is the case this test holds, and is turned into its
+            # failure; any other exception is an error of the test
             os.environ["PDK_ROOT"] = ""
             with open(os.path.join(d, "old.ext"), "w") as f:
                 f.write("x\n")
             for path in (d, os.path.join(d, "old.ext")):
-                with self.assertRaises(compare.CompareFault, msg=path) as cm:     # any other exception: an error
-                    compare.main([path])
+                try:
+                    with self.assertRaises(compare.CompareFault, msg=path) as cm:
+                        compare.main([path])
+                except compare.flow.FlowFault as exc:
+                    self.fail("%s: a used work directory was taken, main() going on to the kit's files: %s" % (path, exc))
                 self.assertIn("is not a new or empty directory", str(cm.exception), path)
             self.assertEqual(os.listdir(d), ["old.ext"])
             empty = os.path.join(d, "empty")

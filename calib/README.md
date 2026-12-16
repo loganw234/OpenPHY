@@ -519,12 +519,14 @@ each, on each side, and for `SETTLED` the comparison at a bound met: below), and
 A test that waits for a refusal takes only the refusal's own exception (`FlowFault`, `RingFault`, `CompareFault`,
 the gate's `Refused`) or exit status 2, with the refusal's words; every other exception is an error of the test,
 never its failure: no test catches every exception. A test that runs the flow as a program raises `Crashed`, an
-error, when the program's output holds a Python traceback. Five tests name one exception each and turn it into
+error, when the program's output holds a Python traceback. Six tests name one exception each and turn it into
 their own failure, because that exception is the case they hold: `Timeout.test_stopped`
 (`subprocess.TimeoutExpired`), `Replace.test_refused_not_json_or_a_key_twice` (ValueError),
-`Predict.test_refused_not_json` (ValueError), `Predict.test_refused_missing_field_each_tap` (KeyError) and
-`Summary.test_cases` (TypeError). So a crash of the code under test is counted by `run.py` as an error, but for an
-AssertionError the code raises (a failure whose last frame is not a test file) and those five.
+`Predict.test_refused_not_json` (ValueError), `Predict.test_refused_missing_field_each_tap` (KeyError),
+`Summary.test_cases` (TypeError) and `UsedDirectory.test_refused` (the flow's `FlowFault`, which `compare.main()`
+raises past a used work directory, `PDK_ROOT` cleared). So a crash of the code under test is counted by `run.py`
+as an error, but for an AssertionError the code raises (a failure whose last frame is not a test file) and those
+six.
 
 `test_flow.py`:
 

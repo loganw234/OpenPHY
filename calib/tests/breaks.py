@@ -16,26 +16,27 @@ What it counts, break by break, from what calib/tests/run.py writes (its --json)
     break), "not applied" (the text to change is not found exactly once), and "nothing" (every test passed).
 Each break's line gives its kind and, beside it, every failure, error and test gone of its run.
 
-A crash of the code under test is counted "error", not "assertion" (but for the five exceptions named below),
+A crash of the code under test is counted "error", not "assertion" (but for the six exceptions named below),
 because the tests are written so: no test catches every exception. A test that waits for a refusal takes only the
 refusal's own exception (FlowFault, RingFault, CompareFault, the gate's Refused) or its exit status 2, with the
 refusal's words; InImage's run_flow raises Crashed, an error, when the flow run as a program prints a Python
-traceback. Five tests name one exception each and turn it into their own failure, because that exception is the
+traceback. Six tests name one exception each and turn it into their own failure, because that exception is the
 case they hold: test_flow's Timeout.test_stopped (subprocess.TimeoutExpired) and
 Replace.test_refused_not_json_or_a_key_twice (ValueError), test_ring's Predict.test_refused_not_json (ValueError)
-and Predict.test_refused_missing_field_each_tap (KeyError), and test_compare's Summary.test_cases (TypeError); a
-break that makes the code raise that exception there is counted "assertion". A check whose only work is to turn a
-crash into a refusal (flow.py's "the GDS ... is not a file" and "Magic wrote no ...") has a case but no break:
-without it the code crashes, which counts "error".
+and Predict.test_refused_missing_field_each_tap (KeyError), and test_compare's Summary.test_cases (TypeError) and
+UsedDirectory.test_refused (the flow's FlowFault, which compare.main() raises past a used work directory, PDK_ROOT
+cleared); a break that makes the code raise that exception there is counted "assertion". A check whose only work
+is to turn a crash into a refusal (flow.py's "the GDS ... is not a file" and "Magic wrote no ...") has a case but
+no break: without it the code crashes, which counts "error".
 
 PROBES (--probes) are three changes that make the code under test crash (the verifier WPX2's W1, W6 and W7, each
 raising an exception in code an aimed test runs); each must be counted "error", and the exit status is 0 only if
 every probe is. They hold the rule above: a crash is not counted as caught.
 
-The copy is made under the system's temporary directory (never in the tree): calib/'s own files (OWN,
-README.md among them) and its tests' .py files copied, and links to the tree's calib/gate, sim and third_party beside them,
-removed at the end in a 'finally' (a harness that is killed leaves its copies behind); with
---jobs N, N copies, the breaks run N at a time, one a copy. An --only that names an id no break has (no probe,
+The copy is made under the system's temporary directory (never in the tree): calib/'s own files (OWN, README.md
+among them) and its tests' .py files copied, and links to the tree's calib/gate, sim and third_party beside them,
+removed at the end in a 'finally' (a harness that is killed leaves its copies behind); with --jobs N, N copies,
+the breaks run N at a time, one a copy. An --only that names an id no break has (no probe,
 with --probes), or names none, and a list in which two breaks share an id, are refused (exit 2) before any copy is
 made. The run with no break must pass first (no failure, no error, no file that does not load), or no break is
 tried and the exit status is 1. The exit status is 0 only if every break
