@@ -503,7 +503,7 @@ def extract(ext, kit, gds, cell, out, replace_path):
     if no_node:
         raise FlowFault("%s no node of the extractor's cards as this flow shapes them: its port would hold no card"
                         % the_labels(no_node))
-    prov ="* calib/flow.py: %s on %s, cell %s; read %s\n" % (who, kit, cell, "; ".join(
+    prov = "* calib/flow.py: %s on %s, cell %s; read %s\n" % (who, kit, cell, "; ".join(
         "%s %s (sha256 %s)" % (n, p, h) for n, p, h in read))
     with io.open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(prov + net)
