@@ -219,7 +219,8 @@ BREAKS = [
      "    for p in no_node:\n        say(\"PX: the label '%s' is no node of the extractor's cards\" % p)\n"
      "    if False:\n        raise FlowFault(",
      ["test_flow.InImage.test_label_no_node_refused", "test_flow.InImage.test_label_no_node_refused_sky130a",
-      "test_flow.InImage.test_label_no_node_refused_kpex", "test_flow.InImage.test_label_refusal_names_each_label"]),
+      "test_flow.InImage.test_label_no_node_refused_kpex", "test_flow.InImage.test_label_refusal_names_each_label",
+      "test_flow.InImage.test_kpex_wire_one_net_no_r_card_refused"]),
     ("F50", "flow.py", "the first refusal names the cell's first label in sorted order, not the labels refused (WPX4-1)",
      "% (the_labels(same), kit)", "% (the_labels(sorted(ports)[:1]), kit)",
      ["test_flow.InImage.test_label_refusal_names_each_label"]),

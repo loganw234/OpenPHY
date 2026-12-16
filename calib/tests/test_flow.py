@@ -581,8 +581,9 @@ class InImage(unittest.TestCase):
     working directory, stdin closed), as the gate does, but not in a session of its own as the gate starts it; the
     first two call it in this process, and test_ngspice_ground_names runs ngspice alone, not the flow (PX5). Some
     expected values are also got by calling the flow's functions in this process: magic_version() (the
-    set-up, test_offers_command), OFFERED (test_offers_command) and sha256() (test_planted_include_not_read). A
-    program's output that holds a Python traceback raises Crashed, an error of the test."""
+    set-up, test_offers_command), OFFERED (test_offers_command) and sha256() (test_planted_include_not_read); and
+    test_kpex_wire_one_net_no_r_card_refused calls run_kpex() in this process, beside its run of the flow as a
+    program (PX5). A program's output that holds a Python traceback raises Crashed, an error of the test."""
 
     @classmethod
     def setUpClass(cls):
@@ -867,7 +868,8 @@ class InImage(unittest.TestCase):
 
     @staticmethod
     def magic_left(cell):
-        """What the output's directory holds after a refusal that comes after Magic: Magic's three files, sorted (PX4)."""
+        """What the output's directory holds after a refusal that comes after Magic: Magic's three files, sorted
+        (PX4's list; PX5)."""
         return sorted(["run.tcl", cell + ".ext", cell + ".magic.spice"])
 
     def test_label_spelled_as_the_substrate_refused(self):
@@ -1002,13 +1004,26 @@ class InImage(unittest.TestCase):
         self.assertIn(("0", "w"), net["C"])
         self.assertEqual([c for c in self.cards(path) if "vsubs" in c.lower()], [])
 
-    def test_kpex_writes_no_resistor(self):
-        # KLayout-PEX's 2.5D engine on the wire with two pins: no R card, one or more C cards: the reason the flow
-        # gives for not offering it (PX2, for 13o)
-        path, _, _ = self.extract("wire", ext="kpex")
-        cards = self.cards(path)
-        self.assertEqual([c for c in cards if c[0] in "Rr"], [])
-        self.assertTrue([c for c in cards if c[0] in "Cc"], cards)
+    def test_kpex_wire_one_net_no_r_card_refused(self):
+        # KLayout-PEX's 2.5D engine on SG13G2 on the wire with two pins (pin labels a and b). First, KLayout-PEX's own
+        # SPICE as run_kpex() returns it, before the flow shapes it (run_kpex() called in this process, its output
+        # kept from the test's): no R card, the reason the flow gives for not offering it (PX2, for 13o: round 4
+        # held it on the flow's netlist, of which there is none now); one or more C cards; and the nodes of its
+        # cards, but for the substrate, one net, neither a nor b. Then `extract kpex` on the wire: neither label is
+        # a node of the cards, so refused, exit 2, the refusal's whole line naming a and b and no other, no
+        # out.spice, nothing left in the output's directory (PX5, round 5, for the lead's word on its question of
+        # 2026-12-16 07:31; this test was round 4's test_kpex_writes_no_resistor)
+        with contextlib.redirect_stdout(io.StringIO()):
+            text, subs, _ = flow.run_kpex("ihp-sg13g2", self.gds, "wire", {}, self.d, ["a", "b"])
+        cards = [l.strip() for l in text.split("\n") if l.strip() and l.strip()[0] not in "*."]
+        self.assertEqual([c for c in cards if c[0] in "Rr"], [], text)
+        self.assertTrue([c for c in cards if c[0] in "Cc"], text)
+        nodes = {n.lower() for c in cards if c[0] in "RrCc" for n in c.split()[1:3]} - {s.lower() for s in subs}
+        self.assertEqual(len(nodes), 1, (nodes, subs, text))
+        self.assertFalse(nodes & {"a", "b"}, (nodes, text))
+        log, wd = self.refused(("extract", "kpex", "ihp-sg13g2", self.gds, "wire", "out.spice"), "the labels 'a', 'b'")
+        self.assertEqual(self.refusal(log), NO_NODE % "each of the labels 'a', 'b' is")
+        self.assertEqual(os.listdir(wd), [])
 
     def test_kpex_refuses_a_copy(self):
         # `extract kpex` with replace.json: refused by run_kpex() before KLayout-PEX starts (PX3, finding 20)
