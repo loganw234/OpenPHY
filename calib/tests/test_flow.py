@@ -5,8 +5,10 @@ Run them with `python -I env/run -- python3 -I -B calib/tests/run.py`.
 
 Every case is written out, but for the in-image copier's lines (every defaultoverlap line of the kit's extraction
 file, its figure times 3), which are the kit file's, and for what InImage takes from the image itself: the two
-versions it makes from the image's Magic (its revision one digit short, a digit after it), and the offers and the
-version it expects, read from flow.OFFERED and flow.magic_version(). Where an expected value is typed, a comment
+versions it makes from the image's Magic (its revision one digit short, a digit after it), the offers and the
+version it expects, read from flow.OFFERED and flow.magic_version(), the banner's version read from the log, the kit
+files' paths under PDK_ROOT, and what a case compares with the image's own run (a clean extraction's cards, a
+file's sha256 before, the plate per area before the copy). Where an expected value is typed, a comment
 names the writer whose commit typed it (PX: round 1, commit bac8302; PX2: round 2; PX3: round 3) and what it was
 worked from: flow.py's docstring, the gate's contract (calib/gate/README.md, "What the parcel provides") and its
 reader (calib/gate/strict.py), or the kits' own files named there; none is read from calib/gate/authority.json.
@@ -76,9 +78,12 @@ def stand_in(bin_dir, name, script):
     return path
 
 
-# Cards the flow passes on as the extractor wrote them, for the gate to refuse by name, each one a row (PX2, from
-# flow.py's docstring); beside each, what it is, and beside the mils and the R written as zero, what ngspice makes
-# of them (from ngspice's scale letters and the verifier WPX's runs of ngspice in the image):
+# Cards the flow passes on as the extractor wrote them, for the gate to refuse by name, each one a row (PX typed
+# eight in round 1: -0.5f, R4 a b -3, the device, the instance, five fields, the inductor, the continuation, three
+# fields; PX2 the other eleven and the comments, from flow.py's docstring); beside each, what it is, and beside the
+# first mils card, the mils with a letter after and the first R written as zero, what ngspice makes of it (from
+# ngspice's scale letters and the verifier WPX's runs of ngspice in the image). R0 a b 0.0, which the flow also
+# passes on (test_zero_values), is not among them (GateReader tries it beside them):
 PASSED_ON_CASES = [
     "C4 a b -0.5f",            # a sign: negative
     "R4 a b -3",               # a sign: negative
@@ -179,7 +184,8 @@ class Allowed(unittest.TestCase):
 
     def test_zero_values(self):
         # a C card written as zero (no digit but 0 before the exponent) is dropped: ngspice takes it as no capacitor
-        # (the 9 spellings typed by PX2 from is_zero's docstring)
+        # (the 9 spellings: the first seven typed by PX in round 1, 00.00e3 and 0e-400 by PX2, from is_zero's
+        # docstring)
         for v in ("0", "0.0", "0e5", "0f", "0.000p", "-0", "+0.0", "00.00e3", "0e-400"):
             cards, done, _ = allowed("C0 a b %s\n" % v)
             self.assertEqual(cards, [".subckt cell a b", ".ends"], v)
@@ -193,7 +199,8 @@ class Allowed(unittest.TestCase):
         # written with a digit not 0, so not zero, whatever float() makes of it: kept as written (1e-320, 1e-400 and
         # 0.0001e-400 are below a float's normal range; GateReader below holds the gate's reader refusing 1e-400 and
         # 1e-320, and tries no 0.0001e-400); the bound is the first digit not 0 of the number before its exponent
-        # (PX2, from is_zero's docstring)
+        # (1e-30, 0.001f, 1e-300 and 5 typed by PX in round 1; the other three and the bound by PX2, from is_zero's
+        # docstring)
         for v in ("1e-30", "0.001f", "1e-300", "5", "1e-320", "1e-400", "0.0001e-400"):
             cards, done, _ = allowed("C0 a b %s\n" % v)
             self.assertEqual(cards[1:-1], ["C0 a b %s" % v], v)
@@ -201,8 +208,8 @@ class Allowed(unittest.TestCase):
 
     def test_self_join_dropped(self):
         # each card joins a node to itself once shaped (names folded, the substrate 0): dropped, and nothing else
-        # done but, for x$1, the one rename (the list typed by PX2 from to_allowed's docstring; each whole `done`
-        # restored by PX3, for the verifier WPX2's finding 16)
+        # done but, for x$1, the one rename (the first four typed by PX in round 1, SUB sub! and x$1 X$1 by PX2,
+        # from to_allowed's docstring; each whole `done` restored by PX3, for the verifier WPX2's finding 16)
         cases = [("C0 sub sub! 1f", {DROPPED_SELF: 1}), ("C0 sub sub 1f", {DROPPED_SELF: 1}),
                  ("R0 a A 5", {DROPPED_SELF: 1}), ("C0 a a 1f", {DROPPED_SELF: 1}), ("C0 SUB sub! 1f", {DROPPED_SELF: 1}),
                  ("C0 x$1 X$1 1f", {RENAMED: 1, DROPPED_SELF: 1})]
@@ -266,8 +273,9 @@ class Allowed(unittest.TestCase):
 
 class GateReader(unittest.TestCase):
     """What the gate's reader (calib/gate/strict.py, read_rc_netlist) makes of the flow's netlist: every card the
-    flow passes on is refused, and so are two values the flow keeps as written below a float's normal range and two
-    cards of one name; the cards it shapes are read as written out here (PX2; the last two refusals PX3)."""
+    flow passes on in these tests is refused (PASSED_ON_CASES and test_zero_values' R0 a b 0.0), and so are two values
+    the flow keeps as written below a float's normal range and two cards of one name; the cards it shapes are read
+    as written out here (PX2; R0 a b 0.0 and the two cards of one name PX3)."""
 
     def read(self, text):
         net, _, _ = flow.to_allowed(text, "cell", ["a", "b"], set(SUB))
@@ -281,10 +289,11 @@ class GateReader(unittest.TestCase):
             shutil.rmtree(d)
 
     def test_passed_on_refused(self):
-        # each card passed on, then the two values below a float's normal range, then two cards of one name (PX3): the
-        # gate's Refused for each; any other exception is an error of this test
+        # each card of PASSED_ON_CASES, then R0 a b 0.0 (passed on in test_zero_values; PX3), then the two values
+        # below a float's normal range (PX2), then two cards of one name (PX3): the gate's Refused for each; any other
+        # exception is an error of this test
         strict = gate_strict()
-        for raw in PASSED_ON_CASES + ["C0 a b 1e-400", "C0 a b 1e-320", "C9 a b 2f"]:
+        for raw in PASSED_ON_CASES + ["R0 a b 0.0", "C0 a b 1e-400", "C0 a b 1e-320", "C9 a b 2f"]:
             with self.assertRaises(strict.Refused, msg=raw):
                 self.read(raw + "\nC9 a b 1f\n")
 
@@ -737,7 +746,8 @@ class InImage(unittest.TestCase):
         self.assertLess(abs(a3 / a0 - 3.0), 0.03, "%.4f" % (a3 / a0))
 
     def test_log_names_the_copy(self):
-        # typed by PX (round 1) from run_magic()'s log line 'PX: Magic reads <name> as <target>'
+        # typed by PX (round 1) from run_magic()'s log line 'PX: Magic reads <name> as <target>' (the test looks for
+        # the words after 'PX: ')
         _, log, _ = self.extract("plate_b", self.rj)
         self.assertIn("Magic reads ihp-sg13g2-extract.tech as %s" % self.copy, log)
         _, log, _ = self.extract("plate_b")

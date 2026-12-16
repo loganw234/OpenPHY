@@ -487,7 +487,8 @@ class Predict(unittest.TestCase):
             self.assertAlmostEqual(r["period_s"], r["t4_s"] - r["t3_s"], delta=1e-15)
 
     def test_t4_inside_the_transient(self):
-        # PX2 (round 2): each tap's deck runs `.tran 10p <6 x (0.4 x tap + 10)>n` (ring.py, body_for); its kept t4 lies inside that
+        # PX2 (round 2): each tap's deck holds one `.tran` line, whose stop time is <6 x (0.4 x tap + 10)>n (ring.py,
+        # body_for; its step, 10p, is not looked at); its kept t4 lies inside that
         for tap in TAPS:
             tran = [l.split() for l in BODIES[int(tap)]["body"].split("\n") if l.startswith(".tran ")]
             self.assertEqual(len(tran), 1, tap)

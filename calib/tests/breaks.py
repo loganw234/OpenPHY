@@ -14,7 +14,8 @@ What it counts, break by break, from what calib/tests/run.py writes (its --json)
     (the run did not end within TIMEOUT_S), "no result" (run.py wrote nothing), "does not compile" (the changed
     Python file is not valid Python), "aimed test not run" (an aimed test was skipped or absent in the run with no
     break), "not applied" (the text to change is not found exactly once), and "nothing" (every test passed).
-Each break's line gives its kind and, beside it, every failure, error, test gone and file not loaded of its run.
+Each break's line gives its kind and, beside it, every failure, error, test gone and file not loaded of its run
+(those its run has).
 
 A crash of the code under test is counted "error", not "assertion" (but for the six exceptions named below),
 because the tests are written so: no test catches every exception. A test that waits for a refusal takes only the
@@ -41,8 +42,9 @@ with --probes), or names none, and a list in which two breaks share an id, are r
 made. The run with no break must pass first (no failure, no error, no file that does not load), or no break is
 tried and the exit status is 1. The exit status is 0 only if every break
 tried was caught by an assertion (with --probes, only if every probe was counted as it must be); otherwise 3.
-calib/tests/test_harness.py holds classify() on a made run of each kind, own_frame(), the refusal of such an --only
-and the breaks a choice gives; nothing but its own runs holds make_copy(), run_tests() and main()'s counting.
+calib/tests/test_harness.py holds classify() on a made run of each kind, own_frame(), the refusal of such an --only,
+the breaks a choice gives and every id once; nothing but its own runs holds make_copy(), run_tests() and main()'s
+counting.
 """
 import concurrent.futures
 import io

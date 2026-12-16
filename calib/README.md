@@ -214,14 +214,14 @@ them:
 | an element name (`C0`, `R1`) | as the extractor wrote it, never made unique: two cards of one name are both written | the gate refuses a name given twice (`test_element_names_as_written`; `GateReader.test_passed_on_refused` holds the gate's refusal) |
 | a `*` comment line | kept, its unprintable characters taken out | |
 
-That the gate's reader refuses every card the flow passes on, and reads the cards it shapes as the flow means, is
-held by `GateReader` (the gate's `strict.py` run on the flow's output). What ngspice makes of `1mil` and of an R
-of 0 is from the verifier WPX's ngspice runs of round 1 (no command of this tree runs ngspice on them). No netlist
-of the gate's structures held a card that is passed on: in round 2's three runs of gate X and in round 3's six
-(below; each run's `build/gateX`, as the writers read them) the flow's log lines between the extractor and the
-netlist are of two kinds only, a `;` comment cut and `.option` dropped, so
-no card of them was passed on, renamed, cut of letters after its value (`1fF`) or dropped as zero or as a
-self-join (the substrate's renaming to `0` is not counted in the log).
+That the gate's reader refuses every card the flow passes on in the tests (the 19 of `PASSED_ON_CASES` and
+`R0 a b 0.0`), and reads the cards it shapes as the flow means, is held by `GateReader` (the gate's `strict.py`
+run on the flow's output). What ngspice makes of `1mil` and of an R of 0 is from the verifier WPX's ngspice runs
+of round 1 (no command of this tree runs ngspice on them). No netlist of the gate's structures held a card that is
+passed on: in round 2's three runs of gate X and in round 3's seven (below; each run's `build/gateX`, as the
+writers read them) the flow's log lines between the extractor and the netlist are of two kinds only, a `;`
+comment cut and `.option` dropped, so no card of them was passed on, renamed, cut of letters after its value
+(`1fF`) or dropped as zero or as a self-join (the substrate's renaming to `0` is not counted in the log).
 
 Where the flow collects or compares names, and whether it folds case:
 
@@ -546,9 +546,9 @@ six.
   one element name both written; plain names kept and others renamed, a rename never taking a name in use in any
   case and one name for every spelling of a name; comments kept printable.
 - `GateReader`: the gate's own reader (`calib/gate/strict.py`, read in, never changed) refuses each card the flow
-  passes on (the 19), two values the flow keeps as written below a float's normal range (`1e-400`, `1e-320`; the
-  flow does not count them as passed on) and two cards of one name, and reads the cards the flow shapes (`1fF`,
-  `SUB!`, `3MEGohm`, `a$b`) as the flow means them.
+  passes on in the tests (the 19 of `PASSED_ON_CASES` and `R0 a b 0.0`), two values the flow keeps as written
+  below a float's normal range (`1e-400`, `1e-320`; the flow does not count them as passed on) and two cards of
+  one name, and reads the cards the flow shapes (`1fF`, `SUB!`, `3MEGohm`, `a$b`) as the flow means them.
 - `Refusals`: 25 ways a command is refused on POSIX, 24 elsewhere, each exit 2, its message, no output file: an
   extractor the flow does not take (3), a kit it does not take (3), extractor and kit swapped (1), a command it
   does not know (1), a known command one argument short (3) or one over (3), a cell name holding a character Tcl
@@ -740,10 +740,12 @@ tests has not been run on it.
 Round 3's runs, by the writer PX3, on the commits the table names. `flow.py`, `ring.py`, `compare.py`,
 `passed.json` and `ring_sim.json` are the same in c62c2b8, 398a3ee and 6527d99 and in the last commit, which holds
 this file: 398a3ee changes only this file; 6527d99 adds breaks F41 to F44 and mends comments and docstrings of the
-tests, and this file; 8506b37 changes only this file (it gives 6527d99's runs here); and the last commit changes
-only this file (three sentences on values below a float's normal range and on round 3's gate runs, and 8506b37's
-runs here). On the last commit the writer ran the tests and `gates/run --no-tests` again; their outcome is in the
-writer's ledger and report, not here. `compare.py` is unchanged since round 2, and its figures here are round
+tests, and this file; 8506b37 changes only this file (it gives 6527d99's runs here); 3ad8e7a changes only this
+file (three sentences on values below a float's normal range and on round 3's gate runs, and 8506b37's runs here);
+and the last commit adds one card, `R0 a b 0.0`, to `GateReader.test_passed_on_refused`, mends comments and
+docstrings of the tests and `breaks.py`'s docstring, and changes this file (3ad8e7a's runs here, and `GateReader`'s
+cards). On the last commit the writer ran the tests, the breaks and `gates/run --no-tests` again; their outcome is
+in the writer's ledger and report, not here. `compare.py` is unchanged since round 2, and its figures here are round
 2's. The writer PX3's strace named above ran on commit 7d3ecb1, this round's first; its output is in the writer's
 ledger.
 
@@ -759,8 +761,10 @@ ledger.
 | 398a3ee | `gates/run --no-tests` (gate X with no seed: seed 12860383837471324092 drawn from os.urandom) | area 3.04, overlap 2.40, perimeter 5.99, sideoverlap 3.80, sidewall 4.77; 30 passed, 0 failed, 53 reported; in 75 s / GATE X: PASSED / `ok    gate X passes`, no line `FAIL`, `part run (the tests were not run): no pass given (5 notes)`, exit 3 |
 | 8506b37 | `calib/tests/run.py` | `PX tests: 116 run, 0 failed, 0 errors, 0 skipped, 0 files not loaded` |
 | 8506b37 | `gates/run --no-tests` (gate X with no seed: seed 3426061710374756523 drawn from os.urandom) | area 4.80, overlap 2.45, perimeter 3.07, sideoverlap 3.84, sidewall 6.00; 30 passed, 0 failed, 53 reported; in 78 s / GATE X: PASSED / `ok    gate X passes`, no line `FAIL`, `part run (the tests were not run): no pass given (5 notes)`, exit 3 |
+| 3ad8e7a | `calib/tests/run.py` | `PX tests: 116 run, 0 failed, 0 errors, 0 skipped, 0 files not loaded` |
+| 3ad8e7a | `gates/run --no-tests` (gate X with no seed: seed 14958694646235824634 drawn from os.urandom) | area 6.00, overlap 3.84, perimeter 2.34, sideoverlap 2.96, sidewall 4.80; 30 passed, 0 failed, 53 reported; in 78 s / GATE X: PASSED / `ok    gate X passes`, no line `FAIL`, `part run (the tests were not run): no pass given (5 notes)`, exit 3 |
 
-Each of these six gate runs printed `PASS    passed   calib/passed.json holds exactly what the gate found`: magic
+Each of these seven gate runs printed `PASS    passed   calib/passed.json holds exactly what the gate found`: magic
 on ihp-sg13g2 `passed`, magic on sky130A `passed, coupling unchecked`. `passed.json`'s evidence names this section
 for the gate's runs: the seeds are those of this table and of round 2's below.
 
