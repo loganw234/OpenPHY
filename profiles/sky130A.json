@@ -1,0 +1,350 @@
+{
+  "schema_version": 1,
+  "kit": "sky130A",
+  "written_by": "tools/profile/write_profile.py (parcel A)",
+  "files": [
+    {
+      "path": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_100C_1v60.lib.gz",
+      "sha256": "40e98fdd29b29d3330a4900b170ce8ddfe65cf2c9adbd19da285a71804687d17",
+      "role": "Liberty timing file, slow corner"
+    },
+    {
+      "path": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib.gz",
+      "sha256": "52e82b0f86db0a3eeb9cfc72e965f3cbda1b8de351d9b546e705c32bc360d275",
+      "role": "Liberty timing file, typical corner"
+    },
+    {
+      "path": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_n40C_1v95.lib.gz",
+      "sha256": "e85f202b0afe64a22fada39396fd050246d3bbf6834ee8a60443b7bcbf19a20b",
+      "role": "Liberty timing file, fast corner"
+    },
+    {
+      "path": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef",
+      "sha256": "5de46c6f7c2cf82599b93d30a6459465f770f63c85b36182c672782219938519",
+      "role": "technology LEF: the metals"
+    },
+    {
+      "path": "libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+      "sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+      "role": "the cells' SPICE netlist: the chain's cell and the devices"
+    }
+  ],
+  "corners": {
+    "slow": {
+      "process_section": "ss",
+      "supply_v": 1.6,
+      "temperature_c": 100.0,
+      "source": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_100C_1v60.lib.gz: nom_voltage and nom_temperature of its header; process section ss of sim/kits.py, as gate A's README names it"
+    },
+    "typical": {
+      "process_section": "tt",
+      "supply_v": 1.8,
+      "temperature_c": 25.0,
+      "source": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib.gz: nom_voltage and nom_temperature of its header; process section tt of sim/kits.py, as gate A's README names it"
+    },
+    "fast": {
+      "process_section": "ff",
+      "supply_v": 1.95,
+      "temperature_c": -40.0,
+      "source": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_n40C_1v95.lib.gz: nom_voltage and nom_temperature of its header; process section ff of sim/kits.py, as gate A's README names it"
+    }
+  },
+  "supplies": {
+    "core_v": {
+      "value": 1.8,
+      "unit": "V",
+      "standing": "read once",
+      "source": "the typical corner's file, libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib.gz: nom_voltage"
+    }
+  },
+  "reference_inverter": {
+    "library": "sky130_fd_sc_hd",
+    "cell": "sky130_fd_sc_hd__inv_1",
+    "input_cap_ff": {
+      "value": 2.24,
+      "unit": "fF",
+      "standing": "confirmed",
+      "source": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_100C_1v60.lib.gz: the capacitance of pin A of sky130_fd_sc_hd__inv_1, read by tools/profile/liberty.py",
+      "corner": "slow",
+      "note": "confirmed in the sense of spec/standings.json's second clause: gate A's check 1d holds this reader's pin capacitances in this file to the lead's hand reading; the word stands only where that check has passed"
+    }
+  },
+  "gate_delay_ps": {
+    "slow": {
+      "value": 137.50584130018487,
+      "unit": "ps",
+      "standing": "computed",
+      "source": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_100C_1v60.lib.gz: the fixed point of sky130_fd_sc_hd__inv_1's tables at four times its input pin's 2.24 fF, read by tools/profile/liberty.py",
+      "corner": "slow",
+      "note": "the mean of cell_rise 141.36 ps and cell_fall 133.652 ps at the steady slews 127.991 ps (rising output) and 93.7087 ps (falling output)"
+    },
+    "typical": {
+      "value": 80.2929008483856,
+      "unit": "ps",
+      "standing": "computed",
+      "source": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib.gz: the fixed point of sky130_fd_sc_hd__inv_1's tables at four times its input pin's 2.302 fF, read by tools/profile/liberty.py",
+      "corner": "typical",
+      "note": "the mean of cell_rise 88.3649 ps and cell_fall 72.2209 ps at the steady slews 85.3551 ps (rising output) and 52.676 ps (falling output)"
+    },
+    "fast": {
+      "value": 54.34791046048207,
+      "unit": "ps",
+      "standing": "computed",
+      "source": "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ff_n40C_1v95.lib.gz: the fixed point of sky130_fd_sc_hd__inv_1's tables at four times its input pin's 2.303 fF, read by tools/profile/liberty.py",
+      "corner": "fast",
+      "note": "the mean of cell_rise 64.5718 ps and cell_fall 44.124 ps at the steady slews 64.2592 ps (rising output) and 38.8129 ps (falling output)"
+    }
+  },
+  "metals": [
+    {
+      "name": "li1",
+      "min_width_um": {
+        "value": 0.17,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 71: WIDTH 0.17 ;"
+      },
+      "thickness_um": {
+        "value": 0.1,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 77: THICKNESS 0.1 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 12.8,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 80: RESISTANCE RPERSQ 12.8 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 36.9866,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 79: CAPACITANCE CPERSQDIST 36.9866E-6 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      },
+      "edge_cap_af_um": {
+        "value": 40.697,
+        "unit": "aF/um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 78: EDGECAPACITANCE 40.697E-6 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "met1",
+      "min_width_um": {
+        "value": 0.14,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 107: WIDTH 0.14 ;"
+      },
+      "thickness_um": {
+        "value": 0.35,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 115: THICKNESS 0.35 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.125,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 129: RESISTANCE RPERSQ 0.125 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 25.7784,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 122: CAPACITANCE CPERSQDIST 25.7784E-6 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      },
+      "edge_cap_af_um": {
+        "value": 40.567,
+        "unit": "aF/um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 121: EDGECAPACITANCE 40.567E-6 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "met2",
+      "min_width_um": {
+        "value": 0.14,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 151: WIDTH 0.14 ;"
+      },
+      "thickness_um": {
+        "value": 0.35,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 159: THICKNESS 0.35 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.125,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 164: RESISTANCE RPERSQ 0.125 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 16.9423,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 163: CAPACITANCE CPERSQDIST 16.9423E-6 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      },
+      "edge_cap_af_um": {
+        "value": 37.759,
+        "unit": "aF/um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 162: EDGECAPACITANCE 37.759E-6 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "met3",
+      "min_width_um": {
+        "value": 0.3,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 195: WIDTH 0.3 ;"
+      },
+      "thickness_um": {
+        "value": 0.8,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 202: THICKNESS 0.8 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.047,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 206: RESISTANCE RPERSQ 0.047 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 12.3729,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 205: CAPACITANCE CPERSQDIST 12.3729E-6 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      },
+      "edge_cap_af_um": {
+        "value": 40.989,
+        "unit": "aF/um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 204: EDGECAPACITANCE 40.989E-6 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "met4",
+      "min_width_um": {
+        "value": 0.3,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 236: WIDTH 0.3 ;"
+      },
+      "thickness_um": {
+        "value": 0.8,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 244: THICKNESS 0.8 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.047,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 248: RESISTANCE RPERSQ 0.047 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 8.41537,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 247: CAPACITANCE CPERSQDIST 8.41537E-6 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      },
+      "edge_cap_af_um": {
+        "value": 36.676,
+        "unit": "aF/um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 246: EDGECAPACITANCE 36.676E-6 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    },
+    {
+      "name": "met5",
+      "min_width_um": {
+        "value": 1.6,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 279: WIDTH 1.6 ;"
+      },
+      "thickness_um": {
+        "value": 1.2,
+        "unit": "um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 286: THICKNESS 1.2 ;"
+      },
+      "sheet_resistance_ohm_sq": {
+        "value": 0.0285,
+        "unit": "ohm/sq",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 290: RESISTANCE RPERSQ 0.0285 ;"
+      },
+      "area_cap_af_um2": {
+        "value": 6.32063,
+        "unit": "aF/um2",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 289: CAPACITANCE CPERSQDIST 6.32063E-6 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      },
+      "edge_cap_af_um": {
+        "value": 38.851,
+        "unit": "aF/um",
+        "standing": "read once",
+        "source": "libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef line 288: EDGECAPACITANCE 38.851E-6 ;",
+        "note": "the LEF's figure in pF times 1e6"
+      }
+    }
+  ],
+  "devices": {
+    "inverter_nmos": {
+      "model": "sky130_fd_pr__nfet_01v8",
+      "note": "the model of the reference inverter's n-channel transistor in its own netlist"
+    },
+    "inverter_pmos": {
+      "model": "sky130_fd_pr__pfet_01v8_hvt",
+      "note": "the model of the reference inverter's p-channel transistor in its own netlist"
+    }
+  },
+  "notes": [
+    "Written by tools/profile/write_profile.py from the kit's own files; tools/profile/README.md says how each figure is read and what checks it.",
+    "gate_delay_ps is the contract's Liberty figure (the fixed point of the inverter's tables at four times its input capacitance); chain_delay_ps is the same inverter in gate A's SPICE chain, on the kit's own cell netlist and models."
+  ],
+  "chain_delay_ps": {
+    "slow": {
+      "value": 142.5395,
+      "unit": "ps",
+      "standing": "simulated",
+      "source": "the chain of gate A's README (\"The chain, defined\"), a deck of tools/profile/write_profile.py run by sim/spice.py at the corner's process section, supply and temperature, the edge scaled by gate_delay_ps",
+      "corner": "slow",
+      "note": "the mean of stage 5 (output rising, 160.953 ps) and stage 6 (output falling, 124.126 ps) of nine; stages 3, 4 and 7 within 0.06 percent of them; +3.7 percent from gate_delay_ps at this corner"
+    },
+    "typical": {
+      "value": 73.21615,
+      "unit": "ps",
+      "standing": "simulated",
+      "source": "the chain of gate A's README (\"The chain, defined\"), a deck of tools/profile/write_profile.py run by sim/spice.py at the corner's process section, supply and temperature, the edge scaled by gate_delay_ps",
+      "corner": "typical",
+      "note": "the mean of stage 5 (output rising, 88.9216 ps) and stage 6 (output falling, 57.5107 ps) of nine; stages 3, 4 and 7 within 0.01 percent of them; -8.8 percent from gate_delay_ps at this corner"
+    },
+    "fast": {
+      "value": 47.055099999999996,
+      "unit": "ps",
+      "standing": "simulated",
+      "source": "the chain of gate A's README (\"The chain, defined\"), a deck of tools/profile/write_profile.py run by sim/spice.py at the corner's process section, supply and temperature, the edge scaled by gate_delay_ps",
+      "corner": "fast",
+      "note": "the mean of stage 5 (output rising, 62.278 ps) and stage 6 (output falling, 31.8322 ps) of nine; stages 3, 4 and 7 within 0.11 percent of them; -13.4 percent from gate_delay_ps at this corner"
+    }
+  }
+}

@@ -22,7 +22,7 @@ import sys
 import tempfile
 import unittest
 
-from tests.test_run import Copy, bounded, last_line
+from tests.test_run import NOTES_OF_A_COPY, Copy, bounded, last_line, notes_of
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -196,13 +196,14 @@ def block_at(said, unit):
 
 
 class PartsAndTheirJoin(unittest.TestCase):
-    """--part and --join on the made tree: three parts that cover its units, run one after another in one copy, set
-    beside a serial whole run of the same copy (--controls, the tests included); then each requirement of the join
-    broken in a copy of a part's output, one at a time."""
+    """--part and --join on the made tree with no kit's profile in it (Copy.drop_profiles, MADM): three parts that cover
+    its units, run one after another in one copy, set beside a serial whole run of the same copy (--controls, the tests
+    included); then each requirement of the join broken in a copy of a part's output, one at a time."""
 
     @classmethod
     def setUpClass(cls):
         cls.c = made_tree()
+        cls.c.drop_profiles()           # MADM: the five notes the serial run is held to are made in the copy
         cls.base = tempfile.mkdtemp(prefix="openphy-parts-")
         cls.serial_code, cls.serial = cls.c.run("--controls", with_tests=True)
         cls.good = []
@@ -247,6 +248,7 @@ class PartsAndTheirJoin(unittest.TestCase):
 
     def test_the_serial_run_passes_and_asks_the_environment_once_so_the_tests_below_mean_what_they_say(self):
         self.assertEqual((self.serial_code, last_line(self.serial)), (0, "all checks passed (5 notes)"), self.serial)
+        self.assertEqual(notes_of(self.serial), NOTES_OF_A_COPY, self.serial)
         lines = self.serial.split("\n")
         self.assertEqual(lines.count("ok    environment: as pinned (env/run --check)"), 1, self.serial)
         self.assertIn("ok    the lead's tests (tests/) pass: 3 tests (1 skipped)", lines)
@@ -1360,11 +1362,13 @@ class TheTimes(unittest.TestCase):
 
 
 class TheStart(unittest.TestCase):
-    """gates/parts on the made tree, its env/run the stand-in, its host a name the stand-in never looks at."""
+    """gates/parts on the made tree with no kit's profile in it (Copy.drop_profiles, MADM), its env/run the stand-in, its
+    host a name the stand-in never looks at."""
 
     @classmethod
     def setUpClass(cls):
         cls.c = made_tree()
+        cls.c.drop_profiles()           # MADM: the five notes a serial run here is held to are made in the copy
         cls.serial_code, cls.serial = cls.c.run("--controls", with_tests=True)
 
     @classmethod
@@ -1518,6 +1522,7 @@ class TheStart(unittest.TestCase):
                 finally:
                     os.remove(self.c.path(rel))
                 self.assertEqual((code, last_line(serial)), (0, "all checks passed (5 notes)"), serial)
+                self.assertEqual(notes_of(serial), NOTES_OF_A_COPY, serial)
                 self.assertEqual((got, out), (0, serial))
                 self.assertTrue(os.path.isfile(os.path.join(where, "part-02", "tree", *rel.split("/"))))
 

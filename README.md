@@ -9,17 +9,25 @@ in their PDK information to generate a compatible design".
 
 The plan of record is [PLAN.md](PLAN.md). Read it first; nothing here outranks it.
 
-![The aim: a row of six adapters, one for each protocol name in spec/rates.json, above the lane's written interface, above one shared lane; a process kit goes into a process profile and a generator, which gives back a lane. Solid outlines exist today; dashed outlines are the aim and are not built.](docs/figures/fig-aim.svg)
+![The aim: a row of six adapters, one for each protocol name in spec/rates.json, above the lane's written interface, above one shared lane; a process kit goes into a process profile, of which each kit has one, and a generator, which gives back a lane. Solid outlines exist today: the interface, the kits and their profiles. Dashed outlines are the aim and are not built: the adapters, the lane and the generator.](docs/figures/fig-aim.svg)
 
-*The aim, drawn. Solid outlines exist today; dashed outlines are not built. This file's four figures are
+*The aim, drawn. Solid outlines exist today; dashed outlines are not built: no adapter, no lane and no
+generator exists yet (parcel D's Verilog is the adapter skeleton, State below). This file's four figures are
 drawn by a program from the tree's data; what each rests on and what it does not show is in
 [docs/figures/README.md](docs/figures/README.md).*
 
-## State, 2026-12-11
+## State, 2026-12-15
 
-**No circuit of the PHY exists yet.** No parcel's work is in the tree: the one command reports each registered
-gate as not run because its parcel's work does not exist, and the four cell parcels (`cells/`) are only reserved
-in `gates/parcels.json`.
+**The lane, its cells and the adapters do not exist yet.** Of the lane's parts, the four cell parcels (`cells/`:
+the ring oscillator, the sampler, the output stage, the phase rotator and dividers) are only reserved in
+`gates/parcels.json`, and no adapter for a protocol is written. The work of three parcels is in the tree, each
+marked merged in that registry and each described in its own README: parcel M's time-step model of the lane's
+receive clock recovery, with the pieces around the loop (`model/`); parcel A's process profile tool, which writes
+a kit's profile from the kit's own files, and the profile it wrote for each of the three kits (`tools/profile/`,
+`profiles/`); and parcel D's adapter skeleton, 8b/10b coding, comma alignment and a pattern generator and checker
+in plain Verilog (`rtl/`, `tb/`), of which PLAN.md (D3) says that it "tests the first coding layer only; the full
+test is each adapter as it is written". By its code, the one command runs the gates of M, A and D on that work,
+and reports the gates of X and R as not run because their parcels' work does not exist.
 
 What exists:
 
@@ -39,7 +47,7 @@ What exists:
 - **The one command**, `gates/run`, and its registry, `gates/parcels.json` (below).
 - **A frozen copy of the working ledger**, `ledger/`: the record of how the work was done, every file of it as
   it stood at 2026-12-11 20:35:08 -0700, changed only where it held what stays out ("How the work is done", below).
-- **The gates that will judge the first parcels**, each written before the work it judges:
+- **The gates that judge the first parcels**, each written before the work it judges:
   - *M*, `model/gate/`: drives the parcel's time-step model of the receiver's clock-recovery loop with a
     published loop's parameters, and holds it to that paper's calculated peaking and bandwidth and to two
     readings of its measured jitter tolerance.
@@ -60,7 +68,7 @@ What exists:
   gate, the plan or the budget, and what was found, is recorded in PLAN.md section 12 ("What has and has not
   been checked") and in each gate's README; this file does not summarise it.
 
-![The parcels and their gates: M, A, X, D and R each have a gate that is written and registered and work that is not there yet; the four cell parcels and the two parcels of the second wave are only reserved.](docs/figures/fig-parcels.svg)
+![The parcels and their gates: M, A, X, D and R each have a gate that is written and registered; the work of M, A and D is in the tree and marked merged, and the work of X and R is not there yet; the four cell parcels and the two parcels of the second wave are only reserved.](docs/figures/fig-parcels.svg)
 
 What is decided. The owner's two answers of 2026-12-10, quoted under O2 in PLAN.md section 5, with the lead's
 question and the lead's reading of each beside them. On the first rate:
@@ -76,12 +84,16 @@ section 12, A10; the ledger's copy has a licence of its own, A15).
 
 ![The rates of spec/rates.json: ten line rates, each from one of five oscillator frequencies and a divider of 4, 2 or 1, with the protocols each rate serves. No oscillator is built yet.](docs/figures/fig-rates.svg)
 
-What comes next is the plan's order (PLAN.md section 6, "Order"): parcels M, A, D and X build what must pass
-their gates; the four cell parcels (the ring oscillator, the sampler, the output stage, the phase rotator and
-dividers) start when A's SG13G2 profile has passed its seam test; then a second wave, the layout route and the
-planner. Section 7 gives the later rounds, as intent only. Six amendments of 2026-12-12 stand beside that order
+The plan's order (PLAN.md section 6, "Order") is this: parcels M, A, D and X build what must pass their gates;
+the four cell parcels (the ring oscillator, the sampler, the output stage, the phase rotator and dividers) start
+when A's SG13G2 profile has passed its seam test; then a second wave, the layout route and the planner. Of the
+first four, the work of M, A and D is in the tree (above) and X's is not. Section 7 gives the later rounds, as
+intent only. Six amendments of 2026-12-12 stand beside that order
 (PLAN.md section 12): by A16 the one command is to be made faster before A, D and X go on (a whole run can now be
-made in parts and joined, below; whether such a run may decide a seam is not decided), and by A17 each kit is to
+made in parts and joined, below; A16 leaves open whether such a run may decide a seam, and the lead decided on
+2026-12-13, in its working ledger, that a joined run of a seam's last commit decides the merge while the one
+command's own files stay as they are on `main` and the seam adds no test module or gate, and that every push
+waits for a whole run made one step after another), and by A17 each kit is to
 get a set of reference circuits, simple circuits and devices with published figures, to be run through the
 generator before a cell made on that kit is trusted. By A18 the first sets are named: nineteen members over the
 three kits, each with its published figure, and with its line or the words that it has none, written before any
@@ -137,10 +149,10 @@ Read this before anything else here is judged.
 | `spec/` | The owning files. Each shared fact lives in one of them: the rates, the interface, the shape of a process profile and its one loader, the budget and the targets it writes, and the answer to whether a layout extractor may be used. |
 | `env/` | The tool image, pinned by digest, the three kits with a hash of each kit file this project reads (`env/manifests/`), and `env/run`, which runs a command inside that image with the network off and never pulls. It holds each program there to one OpenMP thread (ngspice otherwise takes about seven cores a run, for the same figures). `python -I env/run --check` says whether the environment is as pinned. With `OPENPHY_ENV_HOST=NAME` in front, the same command runs on another machine that has the image (the tree is copied there over ssh, what the command wrote comes back, nothing is left there). |
 | `sim/` | The one SPICE runner, what each kit's models need to be read, the ideal eight-phase clock source, and a smoke test: `python -I env/run -- python3 sim/smoke.py`. |
-| `model/` | Parcel M's gate (`model/gate/`), its authority, its stubs and the kept runs of its controls. |
-| `tools/` | Parcel A's gate (`tools/profile/gate/`), the same. |
+| `model/` | Parcel M's work, a time-step model of the lane's receive clock recovery and the pieces around the loop (`model/README.md`); and parcel M's gate (`model/gate/`), its authority, its stubs and the kept runs of its controls. |
+| `tools/`, `profiles/` | Parcel A's work, the process profile tool (`tools/profile/README.md`), and in `profiles/` the profile it wrote for each kit; and parcel A's gate (`tools/profile/gate/`), the same. |
 | `calib/` | Parcel X's gate (`calib/gate/`), the same. |
-| `rtl/` | Parcel D's gate (`rtl/gate/`), the same. |
+| `rtl/`, `tb/` | Parcel D's work, the adapter skeleton in plain Verilog (`rtl/README.md`), and its tests in `tb/`; and parcel D's gate (`rtl/gate/`), the same. |
 | `reference/` | Parcel R's gate (`reference/gate/`), the same, and three probes of that gate with their kept outputs. |
 | `third_party/` | Files fetched from others and kept byte for byte, each listed in `third_party/MANIFEST.json` with its source, licence and hash; the manifest's own hash is in the registry. |
 | `ledger/` | A frozen copy of the working ledger: the plan's record, the two surveys and the rounds, every file as it stood at 2026-12-11 20:35:08 -0700, changed only as `ledger/README.md` says. It is a record, not a part of the design: no program of the tree takes anything from it, and the one command reads it only to hold it (each file's bytes against the manifest, each file under an owner, no file changed by a step of a run). Its files are kept byte for byte and listed with their hashes in `ledger/MANIFEST.json`, whose own hash is in the registry: the one command holds this directory as it holds `third_party/`, and where this file says "the fetched files" or "the fetched directories" of what the one command does, `ledger/` is among them. It alone is licensed under the MIT License (Licence, below). |
@@ -168,17 +180,18 @@ OPENPHY_ENV_HOST=NAME python -I -B gates/parts gates/parts.json OUTDIR
 
 A first run prints the Python version, then one line for each check: `ok` for a check that holds (line
 endings, the fetched files, the rates, the targets file against its script, the standings, the interface, the
-registry), `FAIL` and the reason for one that does not, and `note` for what was not run and why. Today every
-gate is noted as not run, because no parcel's work exists yet; a run with `--no-tests` on 2026-12-10 printed,
-among its lines,
+registry), `FAIL` and the reason for one that does not, and `note` for what was not run and why. Today, by the
+command's code, the gates of X and R are noted as not run, because their parcels' work does not exist yet, and
+the gates of M, A and D are run on their parcels' work. Before any parcel's work was in the tree, a run with
+`--no-tests` on 2026-12-10 printed, among its lines,
 
 ```
 note  gate M not run: the parcel's work (model/loop.py) does not exist yet
 ```
 
 and the same for gates A, X and D, and ended with a line beginning `part run (the tests were not run): no pass
-given`, exit code 3. A run without `--no-tests` also runs the lead's tests under `tests/` and each gate's own
-tests, and gives a pass only if nothing failed.
+given`, exit code 3: a record of that day's tree. A run without `--no-tests` also runs the lead's tests under
+`tests/` and each gate's own tests, and gives a pass only if nothing failed.
 
 It has been run only on the owner's machines; the tree records no run anywhere else.
 

@@ -55,5 +55,5 @@
 <text x="280" y="471" font-size="14" fill="#1b2733" text-anchor="middle">DisplayPort</text>
 <text x="30" y="514" font-size="14" fill="#1b2733">Oscillator band 1.25 to 1.62 GHz; dividers 1, 2, 4 (spec/targets.json).</text>
 <text x="30" y="536" font-size="14" fill="#1b2733">Reported, not adopted: 2.5 Gb/s from 0.625 GHz with divider 1, below the band.</text>
-<text x="30" y="558" font-size="14" fill="#4a5866">No circuit of the PHY exists yet.</text>
+<text x="30" y="558" font-size="14" fill="#4a5866">No oscillator, divider or other cell of the lane is built yet.</text>
 </svg>

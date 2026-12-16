@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 900" width="760" height="900" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
 <title id="t">Parcels and their gates</title>
-<desc id="d">Cards for the parcels of gates/parcels.json. Five registered parcels, M, A, X, D and R, each have a gate written and registered; the work of each is not there yet. Four cell parcels and two second-wave parcels are only reserved: a name and a directory, nothing more.</desc>
+<desc id="d">Cards for the parcels of gates/parcels.json. Five registered parcels, M, A, X, D and R, each have a gate written and registered; the work of M, A and D is in the tree and marked merged, and the work of X and R is not there yet. Four cell parcels and two second-wave parcels are only reserved: a name and a directory, nothing more.</desc>
 <rect x="0" y="0" width="760" height="900" fill="#ffffff"/>
 <text x="30" y="44" font-size="22" fill="#1b2733" font-weight="bold">Parcels and their gates</text>
-<text x="30" y="70" font-size="14" fill="#4a5866">Every registered gate is written; no parcel's work is in the tree yet.</text>
+<text x="30" y="70" font-size="14" fill="#4a5866">Every registered gate is written. Work merged: M, A and D; not there yet: X and R.</text>
 <rect x="30" y="87" width="26" height="16" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
 <text x="66" y="100" font-size="14" fill="#1b2733">written, in the tree</text>
 <rect x="268" y="87" width="26" height="16" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
@@ -15,18 +15,18 @@
 <rect x="300" y="175" width="14" height="14" rx="2" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
 <text x="322" y="188" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">model/gate</text>
 <text x="535" y="188" font-size="14" fill="#1b2733">written, registered</text>
-<rect x="300" y="204" width="14" height="14" rx="2" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
+<rect x="300" y="204" width="14" height="14" rx="2" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
 <text x="322" y="217" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">model/loop.py</text>
-<text x="535" y="217" font-size="14" fill="#1b2733">not there yet</text>
+<text x="535" y="217" font-size="14" fill="#1b2733">in the tree, merged</text>
 <rect x="30" y="242" width="700" height="74" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
 <text x="48" y="289" font-size="22" fill="#0b5cad" font-weight="bold">A</text>
 <text x="84" y="286" font-size="14" fill="#1b2733" font-weight="bold">Process profile</text>
 <rect x="300" y="259" width="14" height="14" rx="2" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
 <text x="322" y="272" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">tools/profile/gate</text>
 <text x="535" y="272" font-size="14" fill="#1b2733">written, registered</text>
-<rect x="300" y="288" width="14" height="14" rx="2" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
+<rect x="300" y="288" width="14" height="14" rx="2" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
 <text x="322" y="301" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">tools/profile/liberty.py</text>
-<text x="535" y="301" font-size="14" fill="#1b2733">not there yet</text>
+<text x="535" y="301" font-size="14" fill="#1b2733">in the tree, merged</text>
 <rect x="30" y="326" width="700" height="74" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
 <text x="48" y="373" font-size="22" fill="#0b5cad" font-weight="bold">X</text>
 <text x="84" y="356" font-size="14" fill="#1b2733" font-weight="bold">Extraction and one</text>
@@ -43,9 +43,9 @@
 <rect x="300" y="427" width="14" height="14" rx="2" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
 <text x="322" y="440" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">rtl/gate</text>
 <text x="535" y="440" font-size="14" fill="#1b2733">written, registered</text>
-<rect x="300" y="456" width="14" height="14" rx="2" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
+<rect x="300" y="456" width="14" height="14" rx="2" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
 <text x="322" y="469" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">rtl/enc8b10b.v</text>
-<text x="535" y="469" font-size="14" fill="#1b2733">not there yet</text>
+<text x="535" y="469" font-size="14" fill="#1b2733">in the tree, merged</text>
 <rect x="30" y="494" width="700" height="74" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
 <text x="48" y="541" font-size="22" fill="#0b5cad" font-weight="bold">R</text>
 <text x="84" y="538" font-size="14" fill="#1b2733" font-weight="bold">Reference circuits</text>

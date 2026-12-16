@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 746" width="760" height="746" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 790" width="760" height="790" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
 <title id="t">The aim: one lane under many protocols</title>
-<desc id="d">Diagram of OpenPHY's aim. A row of six protocol adapters sits on a written-down interface, which sits on one shared lane. A process kit goes into a process profile and then a generator, which gives back the lane. Solid outlines mark what exists today (the interface and the three kits); dashed outlines mark the aim, which is not built.</desc>
-<rect x="0" y="0" width="760" height="746" fill="#ffffff"/>
+<desc id="d">Diagram of OpenPHY's aim. A row of six protocol adapters sits on a written-down interface, which sits on one shared lane. A process kit goes into a process profile and then a generator, which gives back the lane. Solid outlines mark what exists today (the interface, the three kits and a process profile for each); dashed outlines mark the aim, which is not built. Parcel A's tool that writes a kit's process profile is in the tree. No adapter is built: parcel D's Verilog is the adapter skeleton.</desc>
+<rect x="0" y="0" width="760" height="790" fill="#ffffff"/>
 <text x="30" y="44" font-size="22" fill="#1b2733" font-weight="bold">The aim: one lane under many protocols</text>
 <text x="30" y="70" font-size="14" fill="#4a5866">A designer gives it a process kit; it gives back a lane.</text>
 <rect x="30" y="87" width="26" height="16" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
@@ -47,9 +47,10 @@
 <text x="115" y="616" font-size="14" fill="#1b2733" text-anchor="middle">gf180mcuD</text>
 <line x1="210" y1="569" x2="252" y2="569" stroke="#4a5866" stroke-width="1.5"/>
 <polygon points="262,569 252,564 252,574" fill="#4a5866"/>
-<rect x="262" y="531" width="190" height="76" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
-<text x="357" y="563" font-size="14" fill="#1b2733" text-anchor="middle" font-weight="bold">Process profile</text>
-<text x="357" y="585" font-size="14" fill="#4a5866" text-anchor="middle">a profile of numbers</text>
+<rect x="262" y="531" width="190" height="76" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="357" y="557" font-size="14" fill="#0b5cad" text-anchor="middle" font-weight="bold">Process profile</text>
+<text x="357" y="577" font-size="14" fill="#4a5866" text-anchor="middle">a profile of numbers</text>
+<text x="357" y="597" font-size="14" fill="#1b2733" text-anchor="middle">one for each kit</text>
 <line x1="452" y1="569" x2="494" y2="569" stroke="#4a5866" stroke-width="1.5"/>
 <polygon points="504,569 494,564 494,574" fill="#4a5866"/>
 <rect x="504" y="531" width="150" height="76" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
@@ -60,6 +61,8 @@
 <text x="591" y="480" font-size="14" fill="#4a5866">gives back a lane</text>
 <text x="30" y="658" font-size="14" fill="#1b2733">First aim: PCI Express Gen2 (5 Gb/s) on open process kits.</text>
 <text x="30" y="680" font-size="14" fill="#1b2733">The first kit for silicon is not decided.</text>
-<text x="30" y="702" font-size="14" fill="#4a5866">No circuit of the PHY exists yet.</text>
-<text x="30" y="724" font-size="14" fill="#4a5866">The protocols are those of spec/rates.json.</text>
+<text x="30" y="702" font-size="14" fill="#1b2733">The tool that writes a kit's process profile is in the tree: tools/profile/ (parcel A).</text>
+<text x="30" y="724" font-size="14" fill="#4a5866">No adapter is built: parcel D's Verilog (rtl/) is the adapter skeleton,</text>
+<text x="30" y="746" font-size="14" fill="#4a5866">8b/10b coding, comma alignment, a pattern generator and checker.</text>
+<text x="30" y="768" font-size="14" fill="#4a5866">The protocols are those of spec/rates.json.</text>
 </svg>

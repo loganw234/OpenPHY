@@ -139,6 +139,24 @@ class Copy(object):
     def put_json(self, rel, data):
         self.write(rel, json.dumps(data, indent=2) + "\n")
 
+    def drop_profiles(self):
+        """MADM: makes the state 'no kit has a profile' in this copy. Copy itself leaves each kit's profile in place
+        (they are parcel A's, in the tree since A was merged), so a test whose case is a kit with no profile, or that
+        counts the notes of a run, calls this before it runs the command. Each kit's profile that the copy's
+        env/kits.json names is removed where it is a file, and the directory each is named in is removed if it is
+        then empty (the tree before A was merged had no profiles/ directory). Returns the profiles removed, in the
+        order env/kits.json lists the kits: none on a tree where no kit has a profile."""
+        kits = self.json("env/kits.json")["kits"]
+        gone = []
+        for k in kits:
+            if os.path.isfile(self.path(k["profile"])):
+                os.remove(self.path(k["profile"]))
+                gone.append(k["profile"])
+        for d in sorted(set(os.path.dirname(self.path(k["profile"])) for k in kits)):
+            if os.path.isdir(d) and not os.listdir(d):
+                os.rmdir(d)
+        return gone
+
     keep = False
 
     def keep_registered(self):
@@ -314,6 +332,7 @@ class TheOneCommand(unittest.TestCase):
         self.fails_with("parcel M is marked merged and its work (model/loop.py) does not exist")
 
     def test_a_kit_with_no_profile_once_its_parcel_is_merged(self):
+        self.c.drop_profiles()          # MADM: the case is made in the copy, not taken from the tree
         reg = self.c.json("gates/parcels.json")
         reg["kit_profiles"]["due_with"] = "M"
         reg["registered"][0]["merged"] = True
@@ -1359,6 +1378,24 @@ def lines_of(out):
     return out.replace("\r\n", "\n").split("\n")
 
 
+# MADM: the notes a whole run of a copy prints once Copy.drop_profiles has been called and no stand-in for a parcel's
+# work is written, word for word and in the order the command prints them: the registry's note on the kits first
+# (gates/run, check_registry), then each registered gate's note in the registry's order (run_gates). Five notes. A
+# test that asserts a count of notes holds the notes it counts by these words.
+NOTES_OF_A_COPY = [
+    "note  kits without a profile yet (due with parcel A): ihp-sg13g2, sky130A, gf180mcuD",
+    "note  gate M not run: the parcel's work (model/loop.py) does not exist yet",
+    "note  gate A not run: the parcel's work (tools/profile/liberty.py) does not exist yet",
+    "note  gate X not run: the parcel's work (calib/flow.py) does not exist yet",
+    "note  gate D not run: the parcel's work (rtl/enc8b10b.v) does not exist yet",
+]
+
+
+def notes_of(out):
+    """The command's own note lines in out, in order (every line that begins 'note  ')."""
+    return [l for l in lines_of(out) if l.startswith("note  ")]
+
+
 def named(ids):
     """Gates named as the one command names them."""
     return "no gate" if not ids else ("gate " if len(ids) == 1 else "gates ") + ", ".join(ids)
@@ -1417,12 +1454,15 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         not depend on two controls running at the same time, and does not show that they did: whether a run is a
         part run is worked out from the one reading of the registry and from which gates' whole sets were run,
         after every thread has ended, so the answer is the same whether the threads overlapped or not."""
+        self.c.drop_profiles()          # MADM: the five notes counted below are made in the copy
         TheOneCommand.these_are_the_leads_tests(self, TheOneCommand.A_TEST % 1)
         self.fake_controls()
         code, out = self.c.run("--controls", with_tests=True)
         self.assertEqual((code, last_line(out)), (0, "all checks passed (5 notes)"), out)
+        self.assertEqual(notes_of(out), NOTES_OF_A_COPY, out)
         code, out = self.c.run("--controls=X,D,M,A", with_tests=True)
         self.assertEqual((code, last_line(out)), (0, "all checks passed (5 notes)"), out)
+        self.assertEqual(notes_of(out), NOTES_OF_A_COPY, out)
         self.assertNotIn("PART RUN", out)
         for args in (("--controls=M",), ("--controls=M,A", "--jobs", "2")):
             code, out = self.c.run(*args, with_tests=True)
@@ -1431,6 +1471,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             self.assertNotIn("all checks passed", out)
             self.assertIn("no pass given", last_line(out))
         self.assertEqual(last_line(out), "part run (the controls of gates X, D were not run): no pass given (5 notes)")
+        self.assertEqual(notes_of(out), NOTES_OF_A_COPY, out)
         self.assertIn("ok    the lead's tests (tests/) pass: 1 tests", out)
 
     GONE = ("import os\nimport unittest\nROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n\n\n"
@@ -1458,6 +1499,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             self.assertEqual(code, 1, (args, out))
 
     def test_a_part_run_says_on_a_line_of_its_own_which_gates_controls_were_run_and_which_were_not(self):
+        self.c.drop_profiles()          # MADM: the five notes counted below are made in the copy
         TheOneCommand.these_are_the_leads_tests(self, TheOneCommand.A_TEST % 1)
         self.fake_controls()
         code, out = self.c.run("--controls=M", with_tests=True)
@@ -1466,9 +1508,11 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             "PART RUN: the controls of gate M were run; the controls of gates A, X, D were not run: their kept runs were "
             "not checked in this run",
             "part run (the controls of gates A, X, D were not run): no pass given (5 notes)"], out)
+        self.assertEqual(notes_of(out), NOTES_OF_A_COPY, out)
         self.assertEqual(code, 3, out)
 
     def test_a_selection_runs_the_named_gates_controls_only_and_everything_else_as_before(self):
+        self.c.drop_profiles()          # MADM: the five notes counted below are made in the copy
         self.fake_controls()
         code, out = self.c.run("--controls=A")
         self.assertIn("ok    gate A, control 'fail 0': not passed, as it must", out)
@@ -1479,11 +1523,13 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         self.assertIn("note  gate M not run: the parcel's work (model/loop.py) does not exist yet", out)
         self.assertEqual(last_line(out), "part run (the tests were not run; the controls of gates M, X, D were not run): "
                                          "no pass given (5 notes)")
+        self.assertEqual(notes_of(out), NOTES_OF_A_COPY, out)
         self.assertIn("PART RUN: the controls of gate A were run; the controls of gates M, X, D were not run: their kept "
                       "runs were not checked in this run", out)
         self.assertEqual(code, 3, out)
         code, out = self.c.run()
         self.assertEqual(last_line(out), "part run (the tests were not run): no pass given (5 notes)")
+        self.assertEqual(notes_of(out), NOTES_OF_A_COPY, out)
         self.assertNotIn("PART RUN", out)
 
     def test_a_part_run_with_a_failure_still_says_what_was_not_run(self):
@@ -2531,6 +2577,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
     # --- OC4 D4, WOC3's E3, WOC4's findings 5 and 8, OC5 R3: a whole run in which a script or a kept run is elsewhere
 
     def test_a_script_or_kept_run_outside_its_gate_is_refused_before_anything_runs(self):
+        self.c.drop_profiles()          # MADM: the four notes counted below are made in the copy
         TheOneCommand.these_are_the_leads_tests(self, TheOneCommand.A_TEST % 1)
         self.fake_controls()
         shutil.copy(self.c.path("model/gate/fake_M_0.py"), os.path.join(self.c.base, "fake_M_0.py"))
@@ -2550,6 +2597,11 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
         code, out = self.c.run("--controls", with_tests=True)
         self.assertIn("ok    gate X passes", out)
         self.assertEqual((code, last_line(out)), (0, "all checks passed (4 notes)"), out)     # the other side
+        self.assertEqual(notes_of(out), [               # MADM: the four, each by its words (X's work stands in)
+            "note  kits without a profile yet (due with parcel A): ihp-sg13g2, sky130A, gf180mcuD",
+            "note  gate M not run: the parcel's work (model/loop.py) does not exist yet",
+            "note  gate A not run: the parcel's work (tools/profile/liberty.py) does not exist yet",
+            "note  gate D not run: the parcel's work (rtl/enc8b10b.v) does not exist yet"], out)
         early = "FAIL  before anything was run: registry: parcel "
         for at, key, value, words in (
                 (0, "command", ["../fake_M_0.py"], "M, control 'fail 0': its command's script ../fake_M_0.py is not a "
@@ -2875,6 +2927,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
     def test_a_run_of_the_one_command_leaves_no_compiled_file_in_the_tree(self):
         """python -I -B gates/run --no-tests on a copy (which holds no __pycache__ when made): none afterwards."""
         self.assertEqual(self.pycache_in(self.c.root), [])
+        self.c.drop_profiles()          # MADM: the five notes counted below are made in the copy
         env = dict(os.environ)
         env.pop("OPENPHY_IN_IMAGE", None)
         env.pop("OPENPHY_ENV_HOST", None)
@@ -2883,6 +2936,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         out = p.stdout.decode("utf-8", "replace")
         self.assertEqual(last_line(out), "part run (the tests were not run): no pass given (5 notes)", out)
+        self.assertEqual(notes_of(out), NOTES_OF_A_COPY, out)
         self.assertEqual(p.returncode, 3, out)
         self.assertEqual(self.pycache_in(self.c.root), [], out)
 
