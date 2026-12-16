@@ -821,12 +821,16 @@ Round 5's runs, by the writer PX5, on the commits the table names:
   `ngspice_ground.py` read only the values `.op` prints;
 - f719f90 rewrites the KLayout-PEX wire's test as `test_kpex_wire_one_net_no_r_card_refused`, by the lead's word,
   and aims F49 at it;
-- f0f5380 adds break F52.
+- f0f5380 adds break F52;
+- 28ffc5b changes only this file;
+- fa6ae3b gives back to one line of `flow.py`, the netlist's first line (`prov = ...`), the blank before its `"`
+  that c48c810 took out, so that `flow.py` differs from round 4's only in the label check and the docstring. It
+  changes nothing else.
 
-The last commit, which holds this file, changes only this file; on it the writer ran the tests and `gates/run
---no-tests`, and their outcome is in the writer's ledger and report, not here. `ring.py`, `compare.py`,
-`passed.json` and `ring_sim.json` are as round 4 left them. The tests failed on c48c810 and 55063d0, as the table
-says; the writer stopped after 55063d0 and asked the lead, whose word is f719f90.
+The last commit, which holds this file, changes only this file. On it, and on 28ffc5b, the writer ran the tests and
+`gates/run --no-tests`: 28ffc5b's runs are below, and the last commit's are in the writer's ledger and report, not
+here. `ring.py`, `compare.py`, `passed.json` and `ring_sim.json` are as round 4 left them. The tests failed on
+c48c810 and 55063d0, as the table says; the writer stopped after 55063d0 and asked the lead, whose word is f719f90.
 
 | commit | command | outcome (its last lines) |
 |---|---|---|
@@ -842,6 +846,8 @@ says; the writer stopped after 55063d0 and asked the lead, whose word is f719f90
 | f0f5380 | `calib/gate/check.py` (no seed: seed 13534652112656607554 drawn from os.urandom) | area 3.74, overlap 5.99, perimeter 2.29, sideoverlap 4.79, sidewall 2.96; 30 passed, 0 failed, 53 reported; in 75 s / GATE X: PASSED |
 | f0f5380 | `calib/gate/check.py --seed 2027` | area 2.99, overlap 2.28, perimeter 5.97, sideoverlap 4.69, sidewall 3.75; 30 passed, 0 failed, 53 reported; in 75 s / GATE X: PASSED |
 | f0f5380 | `calib/tests/ngspice_ground.py` | `ground names: read as the ground in both decks: 0, gnd, GND; the others: 00, 0.0, ground` |
+| 28ffc5b | `calib/tests/run.py` | `PX tests: 123 run, 0 failed, 0 errors, 0 skipped, 0 files not loaded` |
+| 28ffc5b | `gates/run --no-tests` (gate X with no seed: seed 2589610270296670450 drawn from os.urandom) | area 2.27, overlap 3.61, perimeter 4.63, sideoverlap 5.95, sidewall 2.86; 30 passed, 0 failed, 53 reported; in 72 s / GATE X: PASSED / `ok    gate X passes`, no line `FAIL`, `part run (the tests were not run): no pass given (5 notes)`, exit 3 |
 
 Each gate run of round 5 printed `PASS    passed   calib/passed.json holds exactly what the gate found`: magic on
 ihp-sg13g2 `passed`, magic on sky130A `passed, coupling unchecked`.
