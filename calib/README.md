@@ -725,13 +725,25 @@ Every run below was on aibox, in the tool image, through `OPENPHY_ENV_HOST=aibox
 -B <command>`, on 2026-12-15. As said at the top, no verifier has read this round, and the one command with its
 tests has not been run on it.
 
-This round's runs, by the writer PX3 (the tests, the break harness with every break and with its probes, gate X
-with no seed and at two seeds, and `gates/run --no-tests`), are on the commit that holds this file; their outcome
-is in the writer's ledger and report, not here. `passed.json`'s evidence names this section for the gate's runs:
-each of round 2's three below printed the gate's line that `passed.json` holds what the gate found, and this
-round's are in the writer's ledger. `compare.py` is unchanged since round 2, and its figures here are round 2's.
-The writer PX3's strace named above ran on commit 7d3ecb1, this round's first; its output is in the writer's
-ledger.
+Round 3's runs, by the writer PX3, each on commit c62c2b8. The one commit after it, the last of round 3, changes
+only this file (it adds this table and its two paragraphs); on that commit the writer ran the tests and `gates/run
+--no-tests` again, and their outcome is in the writer's ledger and report, not here. `compare.py` is unchanged
+since round 2, and its figures here are round 2's. The writer PX3's strace named above ran on commit 7d3ecb1, this
+round's first; its output is in the writer's ledger.
+
+| command | outcome (its last lines) |
+|---|---|
+| `calib/tests/run.py` | `PX tests: 116 run, 0 failed, 0 errors, 0 skipped, 0 files not loaded` |
+| `calib/tests/breaks.py --jobs 2` | `PX breaks: 82 tried, 82 caught by an aimed test's assertion; by kind: assertion 82` |
+| `calib/tests/breaks.py --probes` | `PX probes: 3 tried, 3 counted as each must be (W1 error, W6 error, W7 error); by kind: error 3` |
+| `calib/gate/check.py` (no seed: seed 10309346904038396823 drawn from os.urandom) | area 4.80, overlap 6.00, perimeter 3.84, sideoverlap 2.45, sidewall 3.07; 30 passed, 0 failed, 53 reported; in 75 s / GATE X: PASSED |
+| `calib/gate/check.py --seed 2718` | area 3.72, overlap 4.73, perimeter 5.95, sideoverlap 2.31, sidewall 2.89; 30 passed, 0 failed, 53 reported; in 75 s / GATE X: PASSED |
+| `calib/gate/check.py --seed 60606` | area 6.00, overlap 3.06, perimeter 2.39, sideoverlap 3.84, sidewall 4.80; 30 passed, 0 failed, 53 reported; in 76 s / GATE X: PASSED |
+| `gates/run --no-tests` (gate X with no seed: seed 14849051235403618749 drawn from os.urandom) | area 4.80, overlap 2.42, perimeter 3.84, sideoverlap 3.06, sidewall 6.00; 30 passed, 0 failed, 53 reported; in 74 s / GATE X: PASSED / `ok    gate X passes`, no line `FAIL`, `part run (the tests were not run): no pass given (5 notes)`, exit 3 |
+
+Each of these four gate runs printed `PASS    passed   calib/passed.json holds exactly what the gate found`: magic
+on ihp-sg13g2 `passed`, magic on sky130A `passed, coupling unchecked`. `passed.json`'s evidence names this section
+for the gate's runs: the seeds are those of this table and of round 2's below.
 
 Round 2's runs, by the writer PX2, each on commit 976987c. The two commits after it (effb49f, and e0960f7, the
 last of round 2) change, beside this file, only the docstring of `breaks.py` and comments of `test_ring.py` and
