@@ -56,10 +56,16 @@ the caller's is replaced or written through. The GDS path and the cell name are 
 name holding a character Tcl acts on (anything but letters, digits and '_' '.' '-', and '/' in the path), or a cell
 name starting with '-', is refused (exit 2). The log (the gate's process.log) gives each link's target and its
 sha256. A replacement for a file this flow does not read is refused (exit 2): it is never ignored; so is a
-replace.json that is not JSON or names a key twice. A label whose text, folded, is one of the substrate's names or is
-'0', the node this flow writes the substrate as, is refused (exit 2): its net and the substrate would be one node. A
-label 'gnd' or 'GND' is not refused. The version the flow gives is `magic --version`'s, and an extraction whose Magic
-prints another version in its banner, or no banner, is refused (exit 2).
+replace.json that is not JSON or names a key twice. The version the flow gives is `magic --version`'s, and an
+extraction whose Magic prints another version in its banner, or no banner, is refused (exit 2).
+
+The labels are checked twice after the extraction, each check refusing (exit 2) with no netlist written. First, a
+label whose text, folded, is one of the substrate's names, or is '0', the node this flow writes the substrate as, or
+is 'gnd', which ngspice reads as its ground, node 0 (calib/tests/ngspice_ground.py), is refused: its net and the
+substrate would be one node. Then, after to_allowed(), a label that is no node, folded, of the cards to_allowed()
+shaped (a card passed on for the gate to refuse is not among them) is refused: its port would hold no card. Each
+refusal names every label it refuses, sorted, and no other. At Magic both come after Magic's three files are copied
+beside the output; at KLayout-PEX nothing is left beside it.
 """
 import hashlib
 import importlib.util
@@ -269,6 +275,13 @@ def printable(x):
     return "".join(ch for ch in x if ch.isprintable())
 
 
+def the_labels(labels):
+    """The words that start a refusal of labels: "the label 'a' is" for one, "each of the labels 'a', 'b' is" for
+    more, every label of the list quoted in the list's order, and no other."""
+    named = ", ".join("'%s'" % p for p in labels)
+    return ("the label %s is" if len(labels) == 1 else "each of the labels %s is") % named
+
+
 def to_allowed(text, cell, ports, substrate):
     """The extractor's SPICE as the gate's allow-list takes it (module docstring). substrate is the set of names the
     extractor gives the substrate node. Node names are compared with their case folded, as the gate's reader and
@@ -476,17 +489,21 @@ def extract(ext, kit, gds, cell, out, replace_path):
     else:
         text, subs, read = run_kpex(kit, gds, cell, replace, work, ports)
         who = kpex_version()
-    same = sorted(p for p in ports if p.lower() in {s.lower() for s in subs} | {"0"})  # "0": node()'s substrate
+    # "0": node()'s substrate; "gnd": ngspice's own name for its ground, node 0 (calib/tests/ngspice_ground.py)
+    ground = {s.lower() for s in subs} | {"0", "gnd"}
+    same = sorted(p for p in ports if p.lower() in ground)
     if same:
-        raise FlowFault("the label %s is the substrate's name on %s or 0, the node this flow writes the substrate as: "
-                        "its net and the substrate would be one node" % (", ".join("'%s'" % p for p in same), kit))
+        raise FlowFault("%s the substrate's name on %s or 0, the node this flow writes the substrate as, or gnd, which "
+                        "ngspice reads as its ground: its net and the substrate would be one node"
+                        % (the_labels(same), kit))
     net, done, nodes = to_allowed(text, cell, ports, subs)
     for what, n in sorted(done.items()):
         say("PX: between the extractor and the netlist: %s (%d)" % (what, n))
-    for p in ports:
-        if p.lower() not in [x.lower() for x in nodes]:
-            say("PX: the label '%s' is no node of the extractor's cards" % p)
-    prov = "* calib/flow.py: %s on %s, cell %s; read %s\n" % (who, kit, cell, "; ".join(
+    no_node = sorted(p for p in ports if p.lower() not in {x.lower() for x in nodes})
+    if no_node:
+        raise FlowFault("%s no node of the extractor's cards as this flow shapes them: its port would hold no card"
+                        % the_labels(no_node))
+    prov ="* calib/flow.py: %s on %s, cell %s; read %s\n" % (who, kit, cell, "; ".join(
         "%s %s (sha256 %s)" % (n, p, h) for n, p, h in read))
     with io.open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(prov + net)

@@ -9,10 +9,10 @@ versions it makes from the image's Magic (its revision one digit short, a digit 
 version it expects, read from flow.OFFERED and flow.magic_version(), the banner's version read from the log, the kit
 files' paths under PDK_ROOT, and what a case compares with the image's own run (a clean extraction's cards, a
 file's sha256 before, the plate per area before the copy). Where an expected value is typed, a comment
-names the writer whose commit typed it (PX: round 1, commit bac8302; PX2: round 2; PX3: round 3; PX4: round 4) and
-what it was worked from: flow.py's docstring, the gate's contract (calib/gate/README.md, "What the parcel
-provides") and its reader (calib/gate/strict.py), or the kits' own files named there; none is read from
-calib/gate/authority.json.
+names the writer whose commit typed it (PX: round 1, commit bac8302; PX2: round 2; PX3: round 3; PX4: round 4; PX5:
+round 5) and what it was worked from: flow.py's docstring, the gate's contract (calib/gate/README.md, "What the
+parcel provides") and its reader (calib/gate/strict.py), the kits' own files named there, or a run of a verifier's
+or of the writer's own named beside it; none is read from calib/gate/authority.json.
 
 A test that waits for a refusal takes it only as the refusal (FlowFault, exit 2 with no traceback, or the gate's
 Refused) with its words (but Replace.test_refused_each, GateReader.test_passed_on_refused and InImage.test_labels's
@@ -45,6 +45,31 @@ SUB = {"sub", "sub!"}
 PASSED_ON = "passed on a card the allow-list refuses"
 DROPPED_SELF = "dropped a card joining a node to itself"
 RENAMED = "wrote a node name the allow-list does not take as a plain name as a new one"
+# The label check's two refusals, each as the flow prints it, its one line (typed by PX5, round 5, from extract()):
+# the first for a label that is the substrate's name, 0 or gnd (%s: the labels named, then the kit), the second for a
+# label that is no node of the cards the flow shapes (%s: the labels named). The labels named are "the label 'a' is"
+# for one label and "each of the labels 'a', 'b' is" for more, in sorted order (flow.the_labels()).
+GROUND = ("flow.py: %s the substrate's name on %s or 0, the node this flow writes the substrate as, or gnd, which "
+          "ngspice reads as its ground: its net and the substrate would be one node")
+NO_NODE = "flow.py: %s no node of the extractor's cards as this flow shapes them: its port would hold no card"
+# The cells of InImage's labels.gds, each with its labels in the order drawn, one a square (InImage.setUpClass): the
+# first three PX4's (round 4), the others PX5's (round 5). Which test takes each: zeronet
+# test_label_spelled_as_node_0_refused; gnd_lower and gnd_upper test_label_gnd_refused; subbb, zero_blank, gnd_bang
+# and zero_bang test_label_no_node_refused; vsubs_kpex test_label_no_node_refused_kpex; sub_after, two_refused and
+# two_no_node test_label_refusal_names_each_label.
+LABEL_CELLS = [
+    ("zeronet", ("0", "x")),                # 0, the node the flow writes the substrate as
+    ("gnd_lower", ("gnd", "x")),            # ngspice's ground
+    ("gnd_upper", ("GND", "x")),            # the same in upper case
+    ("subbb", ("sub!!", "x")),              # SG13G2's substrate name sub! with one more '!'
+    ("zero_blank", ("0 ", "x")),            # 0 with a blank after it
+    ("gnd_bang", ("gnd!", "x")),            # a global label of Magic's (a '!' at its end)
+    ("zero_bang", ("0!", "x")),             # 0 as a global label of Magic's
+    ("vsubs_kpex", ("VSUBS", "x")),         # for KLayout-PEX on SG13G2
+    ("sub_after", ("sub", "a")),            # the refused label sorts after the other
+    ("two_refused", ("sub", "0", "a")),     # two refused by the first refusal, beside a third that sorts between
+    ("two_no_node", ("gnd!", "0!", "x")),   # two refused by the second refusal, beside x
+]
 
 
 class Crashed(Exception):
@@ -69,6 +94,14 @@ def gate_strict():
         spec.loader.exec_module(m)
         _STRICT.append(m)
     return _STRICT[0]
+
+
+def ngspice_ground():
+    """calib/tests/ngspice_ground.py, loaded by its path (PX5)."""
+    spec = importlib.util.spec_from_file_location("px_ngspice_ground", os.path.join(HERE, "ngspice_ground.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
 
 
 def stand_in(bin_dir, name, script):
@@ -543,10 +576,11 @@ class Version(unittest.TestCase):
 
 @unittest.skipUnless(IN_IMAGE, "needs the tool image")
 class InImage(unittest.TestCase):
-    """The flow on structures drawn here (the gate's layout is not read). Every test but test_extraction_files and
-    test_labels runs it as a program (a separate process, `python3 -I -B`, in a fresh working directory, stdin
-    closed), as the gate does, but not in a session of its own as the gate starts it; those two call it in this
-    process. Some expected values are also got by calling the flow's functions in this process: magic_version() (the
+    """The flow on structures drawn here (the gate's layout is not read). Every test but test_extraction_files,
+    test_labels and test_ngspice_ground_names runs it as a program (a separate process, `python3 -I -B`, in a fresh
+    working directory, stdin closed), as the gate does, but not in a session of its own as the gate starts it; the
+    first two call it in this process, and test_ngspice_ground_names runs ngspice alone, not the flow (PX5). Some
+    expected values are also got by calling the flow's functions in this process: magic_version() (the
     set-up, test_offers_command), OFFERED (test_offers_command) and sha256() (test_planted_include_not_read). A
     program's output that holds a Python traceback raises Crashed, an error of the test."""
 
@@ -590,16 +624,16 @@ class InImage(unittest.TestCase):
         c.add(gdstk.Label("y", (10, 10), layer=8, texttype=25))
         cls.gds_tcl = os.path.join(cls.d, "tcl.gds")
         lib.write_gds(cls.gds_tcl)
-        # three cells, a net labelled `0` (the node the flow writes the substrate as), `gnd` or `GND`, each beside one
-        # labelled x, the shapes as subnet's, in a GDS of their own so that the GDS the other tests read is as it was
-        # (PX4, for the verifier WPX3's finding 3 and its runs P2b, P2c and P2d)
+        # the label check's cells (LABEL_CELLS), in a GDS of their own so that the GDS the other tests read is as it
+        # was: each label on a square of Metal1 of its own, 20 um a side, the squares 40 um apart, the label at the
+        # square's centre on Metal1's text purpose; the first three cells' shapes are subnet's (PX4; the other cells
+        # PX5)
         lib = gdstk.Library(name="pxtest_labels", unit=1e-6, precision=1e-9)
-        for name, text in (("zeronet", "0"), ("gnd_lower", "gnd"), ("gnd_upper", "GND")):
+        for name, texts in LABEL_CELLS:
             c = lib.new_cell(name)
-            c.add(gdstk.rectangle((0, 0), (20, 20), layer=8, datatype=0))
-            c.add(gdstk.Label(text, (10, 10), layer=8, texttype=25))
-            c.add(gdstk.rectangle((40, 0), (60, 20), layer=8, datatype=0))
-            c.add(gdstk.Label("x", (50, 10), layer=8, texttype=25))
+            for i, text in enumerate(texts):
+                c.add(gdstk.rectangle((40 * i, 0), (40 * i + 20, 20), layer=8, datatype=0))
+                c.add(gdstk.Label(text, (40 * i + 10, 10), layer=8, texttype=25))
         cls.gds_labels = os.path.join(cls.d, "labels.gds")
         lib.write_gds(cls.gds_labels)
         # sky130A's met1 (PX2), from calib/compare.py's KITS table ('calma MET1 68 20', 'calma MET1TXT 68 5', held the
@@ -610,6 +644,15 @@ class InImage(unittest.TestCase):
         c.add(gdstk.Label("w", (10, 10), layer=68, texttype=5))
         cls.gds_sky = os.path.join(cls.d, "sky.gds")
         lib.write_gds(cls.gds_sky)
+        # the label check's cell on sky130A (PX5), drawn as LABEL_CELLS' on sky130A's met1, in a GDS of its own:
+        # `vsubs_bang`, a net labelled `VSUBS!` beside one labelled x
+        lib = gdstk.Library(name="pxtest_sky_labels", unit=1e-6, precision=1e-9)
+        c = lib.new_cell("vsubs_bang")
+        for i, text in enumerate(("VSUBS!", "x")):
+            c.add(gdstk.rectangle((40 * i, 0), (40 * i + 20, 20), layer=68, datatype=20))
+            c.add(gdstk.Label(text, (40 * i + 10, 10), layer=68, texttype=5))
+        cls.gds_sky_labels = os.path.join(cls.d, "sky_labels.gds")
+        lib.write_gds(cls.gds_sky_labels)
         cls.extract_file = os.path.join(os.environ["PDK_ROOT"], "ihp-sg13g2", "libs.tech", "magic", "ihp-sg13g2-extract.tech")
         # a copy of the kit's extraction file with every defaultoverlap figure times 3 (the test's own scaler)
         cls.copy = os.path.join(cls.d, "copy", "ihp-sg13g2-extract.tech")
@@ -816,32 +859,123 @@ class InImage(unittest.TestCase):
         self.assertNotIn("\nPXINJECTED", log)
         self.assertEqual(os.listdir(wd), [])
 
+    def refusal(self, log):
+        """The flow's one line of refusal in its output, 'flow.py: ...' (main() writes FlowFault's message so)."""
+        lines = [l for l in log.split("\n") if l.startswith("flow.py: ")]
+        self.assertEqual(len(lines), 1, log[-2000:])
+        return lines[0]
+
+    @staticmethod
+    def magic_left(cell):
+        """What the output's directory holds after a refusal that comes after Magic: Magic's three files (PX4)."""
+        return ["run.tcl", cell + ".ext", cell + ".magic.spice"]
+
     def test_label_spelled_as_the_substrate_refused(self):
         # the cell `subnet`: a net labelled `sub`, SG13G2's substrate's name without its '!': refused (round 2 wrote
-        # a netlist whose port `sub` had no card; PX3, for the verifier WPX2's finding 14)
-        self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "subnet", "out.spice"),
-                     "the label 'sub' is the substrate's name on ihp-sg13g2")
+        # a netlist whose port `sub` had no card; PX3, for the verifier WPX2's finding 14); the whole line of the
+        # refusal, naming `sub` and no other label, and what is left, PX5 (round 5)
+        log, wd = self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "subnet", "out.spice"),
+                               "the label 'sub' is the substrate's name on ihp-sg13g2")
+        self.assertEqual(self.refusal(log), GROUND % ("the label 'sub' is", "ihp-sg13g2"))
+        self.assertEqual(sorted(os.listdir(wd)), self.magic_left("subnet"))
 
     def test_label_spelled_as_node_0_refused(self):
         # the cell `zeronet`: a net labelled `0`, the node the flow writes the substrate as: refused, exit 2, no
         # out.spice; the check runs after the extraction, so the output's directory holds Magic's three files (round 3
-        # took the label, its net and the substrate one node; PX4, for the verifier WPX3's finding 3)
+        # took the label, its net and the substrate one node; PX4, for the verifier WPX3's finding 3); the whole line
+        # of the refusal, naming `0` and no other label, PX5 (round 5)
         log, wd = self.refused(("extract", "magic", "ihp-sg13g2", self.gds_labels, "zeronet", "out.spice"),
                                "the label '0' is the substrate's name on ihp-sg13g2 or 0, the node this flow writes "
                                "the substrate as")
+        self.assertEqual(self.refusal(log), GROUND % ("the label '0' is", "ihp-sg13g2"))
         self.assertEqual(sorted(os.listdir(wd)), ["run.tcl", "zeronet.ext", "zeronet.magic.spice"])
 
-    def test_label_gnd_kept_apart_from_0(self):
+    def test_label_gnd_refused(self):
         # two cases, the cell `gnd_lower` (a net labelled `gnd`) and `gnd_upper` (`GND`), each beside a net labelled
-        # x: taken, exit 0; the .subckt line and a card of Magic's give the label as written; the gate's reader folds
-        # it to `gnd`, a node of its own with a card to the substrate 0 (PX4, for the verifier WPX3's runs P2c, P2d)
+        # x: refused, exit 2, the refusal's whole line naming the label as written and no other, no out.spice, and
+        # Magic's three files left. ngspice reads gnd, in either case, as its ground (test_ngspice_ground_names), so
+        # the net and the substrate would be one node there (PX5, round 5, for the verifier WPX4's run r4, rows 8 and
+        # 9, and the lead's run of 2026-12-16 04:20; round 4 took both, test_label_gnd_kept_apart_from_0)
         for cell, label in (("gnd_lower", "gnd"), ("gnd_upper", "GND")):
-            path, _, _ = self.extract(cell, gds=self.gds_labels)
-            cards = self.cards(path)
-            self.assertEqual(cards[0], ".subckt %s %s x" % (cell, label), cell)
-            self.assertTrue([c for c in cards[1:-1] if label in c.split()[1:3]], cards)
-            net = gate_strict().read_rc_netlist(path, cell, ["gnd", "x"])
-            self.assertGreater(net["C"].get(("0", "gnd"), 0.0), 0.0, (cell, net))
+            log, wd = self.refused(("extract", "magic", "ihp-sg13g2", self.gds_labels, cell, "out.spice"),
+                                   "the label '%s' is" % label)
+            self.assertEqual(self.refusal(log), GROUND % ("the label '%s' is" % label, "ihp-sg13g2"), cell)
+            self.assertEqual(sorted(os.listdir(wd)), self.magic_left(cell), cell)
+
+    def test_label_no_node_refused(self):
+        # four cells at Magic on SG13G2, each a net labelled as below beside one labelled x: refused, exit 2, the
+        # refusal's whole line naming that label and no other, no out.spice, and Magic's three files left (PX5, round
+        # 5, for the verifier WPX4's run r4, rows 7, 11 and 10, where round 4 logged each and wrote the netlist, and
+        # the lead's key T3, `0!`, which no run had tried). Beside each, what the case also holds of why the label is
+        # no node: Magic wrote the net as the substrate or as 0, so the log counts one card dropped as a self-join;
+        # or Magic's own SPICE, kept beside the output, gives the net's card on `gnd`, the label without its '!'
+        cases = [  # (cell, label, why)
+            ("subbb", "sub!!", "self-join"),
+            ("zero_blank", "0 ", "self-join"),
+            ("gnd_bang", "gnd!", "card on gnd"),
+            ("zero_bang", "0!", "self-join"),
+        ]
+        for cell, label, why in cases:
+            log, wd = self.refused(("extract", "magic", "ihp-sg13g2", self.gds_labels, cell, "out.spice"),
+                                   "the label '%s' is" % label)
+            self.assertEqual(self.refusal(log), NO_NODE % ("the label '%s' is" % label), cell)
+            self.assertEqual(sorted(os.listdir(wd)), self.magic_left(cell), cell)
+            if why == "self-join":
+                self.assertIn("PX: between the extractor and the netlist: %s (1)" % DROPPED_SELF, log,
+                              (cell, log[-2000:]))
+            else:
+                spice = self.cards(os.path.join(wd, cell + ".magic.spice"))
+                nodes = [n.lower() for c in spice if c[0] in "RrCc" for n in c.split()[1:3]]
+                self.assertIn("gnd", nodes, (cell, spice))
+                self.assertNotIn("gnd!", nodes, (cell, spice))
+
+    def test_label_no_node_refused_sky130a(self):
+        # Magic on sky130A, the cell `vsubs_bang`: a net labelled `VSUBS!` (sky130A's substrate name with a '!')
+        # beside one labelled x: refused, exit 2, the refusal's whole line naming `VSUBS!` and no other, no
+        # out.spice, Magic's three files left, and one card dropped as a self-join counted in the log (Magic wrote
+        # the net as the substrate) (PX5, round 5, for the verifier WPX4's run r4, row 29)
+        log, wd = self.refused(("extract", "magic", "sky130A", self.gds_sky_labels, "vsubs_bang", "out.spice"),
+                               "the label 'VSUBS!' is")
+        self.assertEqual(self.refusal(log), NO_NODE % "the label 'VSUBS!' is")
+        self.assertEqual(sorted(os.listdir(wd)), self.magic_left("vsubs_bang"))
+        self.assertIn("PX: between the extractor and the netlist: %s (1)" % DROPPED_SELF, log, log[-2000:])
+
+    def test_label_no_node_refused_kpex(self):
+        # KLayout-PEX on SG13G2, the cell `vsubs_kpex`: a net labelled `VSUBS` (text purpose) beside one labelled x:
+        # refused, exit 2, the refusal's whole line naming `VSUBS` and no other, no out.spice, and nothing left in the
+        # output's directory (KLayout-PEX ran in a directory of the flow's own, removed). KLayout-PEX wrote no card on
+        # that net (PX5, round 5, for the verifier WPX4's run r4, row 47, where round 4 logged it and wrote the
+        # netlist)
+        log, wd = self.refused(("extract", "kpex", "ihp-sg13g2", self.gds_labels, "vsubs_kpex", "out.spice"),
+                               "the label 'VSUBS' is")
+        self.assertEqual(self.refusal(log), NO_NODE % "the label 'VSUBS' is")
+        self.assertEqual(os.listdir(wd), [])
+
+    def test_label_refusal_names_each_label(self):
+        # each refusal names every label it refuses, sorted, and no other (PX5, round 5, for the lead's key T1 of
+        # WPX4's reading): three cells at Magic on SG13G2, each refused, exit 2, no out.spice, Magic's three files left
+        cases = [  # (cell, the refusal's whole line)
+            ("sub_after", GROUND % ("the label 'sub' is", "ihp-sg13g2")),           # `a` sorts before `sub`
+            ("two_refused", GROUND % ("each of the labels '0', 'sub' is", "ihp-sg13g2")),   # not `a`
+            ("two_no_node", NO_NODE % "each of the labels '0!', 'gnd!' is"),          # not x
+        ]
+        for cell, line in cases:
+            log, wd = self.refused(("extract", "magic", "ihp-sg13g2", self.gds_labels, cell, "out.spice"), "flow.py: ")
+            self.assertEqual(self.refusal(log), line, cell)
+            self.assertEqual(sorted(os.listdir(wd)), self.magic_left(cell), cell)
+
+    def test_ngspice_ground_names(self):
+        # ngspice in the image, on calib/tests/ngspice_ground.py's two decks a name (PX5, round 5; the names are the
+        # lead's brief of round 5's): 0, gnd and GND read as its ground at the top and as a subcircuit's port; 00, 0.0
+        # and ground nodes and ports of their own. The reason the label check refuses gnd beside 0
+        got = ngspice_ground().read_names(["0", "gnd", "GND", "00", "0.0", "ground"])
+        want = {"0": ("ground", "ground"), "gnd": ("ground", "ground"), "GND": ("ground", "ground"),
+                "00": ("a node of its own", "a port of its own"), "0.0": ("a node of its own", "a port of its own"),
+                "ground": ("a node of its own", "a port of its own")}
+        self.assertEqual({n: (k["top"][0], k["port"][0]) for n, k in got.items()}, want, got)
+        for name, kinds in got.items():
+            for kind, (_, code, _, _) in kinds.items():
+                self.assertEqual(code, 0, (name, kind, kinds))
 
     def test_wire_resistance(self):
         # SG13G2's ITF: Metal1 RPSQ 0.110 ohm/sq; from the centre of pin a to that of pin b, 99.5 um at 0.5 um: 199
