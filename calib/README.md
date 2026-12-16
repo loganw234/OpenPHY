@@ -77,9 +77,10 @@ runs there
     magic -dnull -noconsole -rcfile /dev/null run.tcl
 
 (`magic` found on PATH and started by its absolute path; stopped at 900 s, below the gate's 1200 s, after which
-the flow ends by FlowFault, exit 2: `Timeout.test_stopped`, break F20). Magic's own files, `<cell>.ext` and
-`<cell>.magic.spice`, are read in that directory and copied with `shutil.copyfile`, with `run.tcl`, beside the
-output (`test_magic_files_kept_beside_the_output`, break F31); the directory is then removed (below). A copy
+the flow ends by FlowFault, exit 2: `Timeout.test_stopped`, break F20; `magic --version` is stopped at 60 s the
+same way, break F44). Magic's own files, `<cell>.ext` and `<cell>.magic.spice`, are read in that directory and
+copied with `shutil.copyfile`, with `run.tcl`, beside the output (`test_magic_files_kept_beside_the_output`, break
+F31); the directory is then removed (below). A copy
 replaces a file of its name and writes through a link of its name, so an output directory that already holds a
 file or a link named `run.tcl`, `<cell>.ext` or `<cell>.magic.spice` is refused (exit 2) before Magic starts, the
 file and the link's target left as they were (`test_copy_out_over_a_file_or_link_refused`, break F34; round 2
@@ -496,7 +497,7 @@ extraction file, one kind of figure times 2 at a time (`compare.py`'s SHIELD lin
 ## The tests (calib/tests/)
 
     python -I env/run -- python3 -I -B calib/tests/run.py            the tests: 116, none skipped in the image
-    python -I env/run -- python3 -I -B calib/tests/breaks.py         the break harness: 82 breaks
+    python -I env/run -- python3 -I -B calib/tests/breaks.py         the break harness: 86 breaks
     python -I env/run -- python3 -I -B calib/tests/breaks.py --probes   its 3 probes
 
 `run.py` prints `PX tests: <n> run, <n> failed, <n> errors, <n> skipped, <n> files not loaded`; a test file that
@@ -551,9 +552,11 @@ six.
   does not know (1), a known command one argument short (3) or one over (3), a cell name holding a character Tcl
   acts on (7), a GDS path holding one (2), and a GDS that is not a file (for KLayout-PEX, and on POSIX for Magic;
   elsewhere every absolute path holds `:` or `\`, and Magic's case is a Tcl one).
-- `Timeout`: a program past its time (1 s here) ends the flow by `FlowFault`, for an extraction and for a version.
-- `Programs`: a program not on PATH; a program's exit not 0; no version line (at exit 0 and at exit 3); Magic's
-  technology file not in the kit, an included file not in the kit, and `PDK_ROOT` not a directory.
+- `Timeout`: a program past its time (1 s here) ends the flow by `FlowFault`, for an extraction and for a version
+  (breaks F20 and F44).
+- `Programs`: a program not on PATH; a program's exit not 0 (break F41); no version line (at exit 0 and at exit 3,
+  break F42); Magic's technology file not in the kit, an included file not in the kit, and `PDK_ROOT` not a
+  directory (break F43).
 - `Replace`: no file is no replacement; a good file (POSIX paths); six refused shapes; a key given twice, a file cut
   short, a byte that is not UTF-8, and no file, each refused with its words.
 - `Offers`: the four pairs, Magic offered on both kits in that order, and the not-offered reasons printable, 1 to
@@ -626,13 +629,19 @@ no result, a file that does not compile, an aimed test not run, a break not appl
 is no catch; as the tests are written (above), a crash of the code under test is counted "error", not "assertion".
 An `--only` that chooses nothing, or names an id no break has, and a list of breaks in which two share an id, are
 refused (exit 2) before any copy is made. The exit status is 0 only if every break was caught so, 3 otherwise, 1 if
-the run with no break fails, and 2 for a refused choice. 82 breaks: 40 of `flow.py` (F1-F40), 26 of `ring.py`
+the run with no break fails, and 2 for a refused choice. 86 breaks: 44 of `flow.py` (F1-F44), 26 of `ring.py`
 (R1-R26), 3 of `passed.json` (P1-P3), 13 of `compare.py` (C1-C13). With `--probes` it runs instead three changes
 that make the code under test crash where an aimed test runs it (W1 in `run_magic`, W6 in `check_record`, W7 in
 `compare.main`, the verifier WPX2's own three), each of which must be counted "error", the exit status 0 only if
-each is. Two checks have a case but no break, because their only work is to turn a crash into a refusal and without
-them the code crashes, which counts "error": `flow.py`'s "the GDS ... is not a file" and "Magic wrote no ...". What
-the harness shows is that those 82 changes are caught and those 3 crashes are not counted as caught; a change of
+each is. Not every refusal a test reaches has a break. These have a case and no break: in `flow.py`, `program()`'s
+"is not on PATH", `magic_files()`'s "is not in the kit", `labels_of()`'s "is not a file" and "holds 0 cells named",
+`read_replace()`'s "cannot be read", "must hold exactly" and "is not a file", "Magic wrote no `<cell>.ext`", and the
+usage line; in `ring.py`, `read_netlist()`'s "is not one .subckt" and "a card this file does not read", `reduce()`'s
+"has no port", "are one net", "not joined to it" and "is not driven", and `predict`'s "no kept simulations"; in
+`compare.py`, `value()`'s "not a number" (a list by the writer PX3's own script, which set each refusal's lines
+beside the text each break changes; no command of this tree). Taking one of these checks out was never tried: what
+a test would count then is not shown (where the code would then crash, the harness would count "error"). What
+the harness shows is that those 86 changes are caught and those 3 crashes are not counted as caught; a change of
 another kind may not be caught.
 
 ## The gate's lists, item by item
@@ -716,7 +725,7 @@ another kind may not be caught.
 - `passed.json`'s evidence is the writer's word: it names this file's section "The runs", which
   `test_evidence_names_a_section_there` holds stands here as a heading; the gate compares each record's extractor,
   kit, result and version, not its evidence (a reading of `calib/gate/check.py`'s `part_passed`).
-- The break harness shows that the 82 changes it makes are caught and that its 3 probes are not counted as caught;
+- The break harness shows that the 86 changes it makes are caught and that its 3 probes are not counted as caught;
   a change of another kind may not be caught.
 
 ## The runs
@@ -725,9 +734,9 @@ Every run below was on aibox, in the tool image, through `OPENPHY_ENV_HOST=aibox
 -B <command>`, on 2026-12-15. As said at the top, no verifier has read this round, and the one command with its
 tests has not been run on it.
 
-Round 3's runs, by the writer PX3, each on commit c62c2b8. The one commit after it, the last of round 3, changes
-only this file (it adds this table and its two paragraphs); on that commit the writer ran the tests and `gates/run
---no-tests` again, and their outcome is in the writer's ledger and report, not here. `compare.py` is unchanged
+Round 3's runs, by the writer PX3, each on commit c62c2b8. The commit that holds this file adds breaks F41 to F44
+and mends comments and docstrings of the tests, nothing of `flow.py`, `ring.py`, `compare.py` or `passed.json`;
+the tests, the break harness and its probes run on it are in the writer's ledger and report, not here. `compare.py` is unchanged
 since round 2, and its figures here are round 2's. The writer PX3's strace named above ran on commit 7d3ecb1, this
 round's first; its output is in the writer's ledger.
 

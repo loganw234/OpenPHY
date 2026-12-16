@@ -214,7 +214,7 @@ class ItfResistance(unittest.TestCase):
     def test_sg13g2(self):
         # sg13g2_typ.itf: 'CONDUCTOR Metal1 { ... RPSQ=0.110 }', 'CONDUCTOR Metal2 { ... RPSQ=0.088 }',
         # 'VIA Via1 { FROM=Metal1 TO=Metal2 AREA=0.0361 RPV=9 }' (quoted by the verifier WPX's run H from the file;
-        # typed here by PX2, round 2)
+        # typed here by PX2, round 2); of these, the two RPSQ and the RPV are held here, AREA is not read
         got = compare.itf_resistance("ihp-sg13g2")
         self.assertEqual((got["Metal1"], got["Metal2"], got["Via1"]), (0.110, 0.088, 9.0))
 
@@ -225,6 +225,7 @@ class Stack(unittest.TestCase):
         interfaces, cond, ground_er, _ = compare.itf_stack("ihp-sg13g2")
         # typed by PX (round 1) from sg13g2_typ.itf, from its foot: fox 0.4 (er 3.95), nitride 0.05 (6.5), dummyOx
         # 0.59 (4.1), ox1 0.96, ox2 1.03, ox3 1.03; each metal at the foot of the dielectric just above it in the file
+        # (so ox3's own thickness stands in no figure below: only its foot, 3.03, Metal3's)
         for name, (y0, y1, er) in (("Metal1", (1.04, 1.46, 4.1)), ("Metal2", (2.00, 2.49, 4.1)), ("Metal3", (3.03, 3.52, 4.1))):
             self.assertAlmostEqual(cond[name][0], y0, places=9, msg=name)
             self.assertAlmostEqual(cond[name][1], y1, places=9, msg=name)

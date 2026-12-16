@@ -1,8 +1,9 @@
-"""Tests of the break harness, calib/tests/breaks.py: classify() on a made run of each kind it names, and the
-refusal of an --only that chooses nothing. Pure Python (no copy is made, no test run). What these do not hold:
+"""Tests of the break harness, calib/tests/breaks.py: classify() on a made run of each kind it names, own_frame() on
+one frame it takes and five it does not, the refusal of an --only that chooses nothing, the breaks an --only, the
+default and --probes choose, and every id once. Pure Python (no copy is made, no test run). What these do not hold:
 make_copy(), run_tests() and main()'s counting past the choice, which only the harness's own runs show
-(calib/README.md says so). Every case was worked by PX3 (round 3) from classify()'s and choose()'s own lines, for the
-verifier WPX2's finding 15."""
+(calib/README.md says so). Every case was worked by PX3 (round 3) from classify()'s, own_frame()'s and choose()'s
+own lines, for the verifier WPX2's finding 15."""
 import contextlib
 import io
 import os
@@ -46,7 +47,8 @@ class Classify(unittest.TestCase):
             self.assertEqual(kind, want, res)
 
     def test_own_frame(self):
-        # a test file of the copy's calib/tests/ only: not another file there, not the code under test, not none
+        # a test file of the copy's calib/tests/ only: not the code under test, not another file there (run.py), not
+        # a test file outside calib/tests/, not none, not an empty name
         self.assertTrue(breaks.own_frame(CALIB, OWN))
         for frame in (CODE, os.path.join(CALIB, "tests", "run.py"), os.path.join(CALIB, "test_x.py"), None, ""):
             self.assertFalse(breaks.own_frame(CALIB, frame), frame)

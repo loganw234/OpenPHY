@@ -1,6 +1,7 @@
-"""Tests of calib/ring.py: the taps, the inputs each deck sets, the reduction, the refusals of the netlist reader,
-reduce() and body_for(), and what `predict` refuses. Pure Python (the published netlist and calib/ring_sim.json are
-read; nothing is simulated).
+"""Tests of calib/ring.py: the taps, the inputs, measures and corner each deck sets, the reduction (and that ring.py's
+source holds none of five strings of the measurement), the refusals of the netlist reader, reduce() and body_for(),
+what `predict` takes and what it refuses, the kept record's own figures, and kept(). Pure Python (the published
+netlist and calib/ring_sim.json are read; nothing is simulated).
 
 Where an expected value is typed, a comment names the writer whose commit typed it (PX: round 1, commit bac8302;
 PX2: round 2; PX3: round 3) and what it was worked from. Each refusal of `predict` that is a check of a tap is tried
@@ -98,7 +99,7 @@ class Reduction(unittest.TestCase):
 
     def test_reduce_command(self):
         # `calib/ring.py reduce`: its first line gives the counts above (worked by PX3 from cmd_reduce()'s format),
-        # then one line for each of the 14 taps with its clksel
+        # then one line for each of the 14 taps, of which the tap is read here (the clksel on the line is not)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             ring.cmd_reduce()
@@ -404,8 +405,9 @@ class Predict(unittest.TestCase):
             self.assertEqual(self.predict_with(rec)["periods_s"][tap], t4 - t3, tap)
 
     def test_settled_bound_each_side(self):
-        # the bound is ring.SETTLED, 0.001: a record whose period and the one before differ by 0.0009 is taken, by
-        # 0.0011 (either way) refused; t2 set so that the record stays t4 - t3 and t3 - t2 (worked here, by PX2)
+        # the bound is ring.SETTLED, 0.001: a record whose period and the one before differ by 0.0009 (either way) is
+        # taken, by 0.0011 (either way) refused; t2 set so that the record stays t4 - t3 and t3 - t2 (worked here,
+        # by PX2)
         self.assertEqual(ring.SETTLED, 0.001)
         for tap in TAPS:
             r = self.rec["taps"][tap]

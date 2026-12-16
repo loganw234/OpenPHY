@@ -42,7 +42,8 @@ def suite(load_errors):
 
 
 class Result(unittest.TextTestResult):
-    """unittest's result, keeping every test run and, for each failure, the file of its last frame."""
+    """unittest's result, keeping every test run, every test passed and, for each failure, the file of its last
+    frame."""
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)

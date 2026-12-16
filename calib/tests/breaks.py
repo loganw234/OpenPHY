@@ -14,7 +14,7 @@ What it counts, break by break, from what calib/tests/run.py writes (its --json)
     (the run did not end within TIMEOUT_S), "no result" (run.py wrote nothing), "does not compile" (the changed
     Python file is not valid Python), "aimed test not run" (an aimed test was skipped or absent in the run with no
     break), "not applied" (the text to change is not found exactly once), and "nothing" (every test passed).
-Each break's line gives its kind and, beside it, every failure, error and test gone of its run.
+Each break's line gives its kind and, beside it, every failure, error, test gone and file not loaded of its run.
 
 A crash of the code under test is counted "error", not "assertion" (but for the six exceptions named below),
 because the tests are written so: no test catches every exception. A test that waits for a refusal takes only the
@@ -25,9 +25,9 @@ case they hold: test_flow's Timeout.test_stopped (subprocess.TimeoutExpired) and
 Replace.test_refused_not_json_or_a_key_twice (ValueError), test_ring's Predict.test_refused_not_json (ValueError)
 and Predict.test_refused_missing_field_each_tap (KeyError), and test_compare's Summary.test_cases (TypeError) and
 UsedDirectory.test_refused (the flow's FlowFault, which compare.main() raises past a used work directory, PDK_ROOT
-cleared); a break that makes the code raise that exception there is counted "assertion". A check whose only work
-is to turn a crash into a refusal (flow.py's "the GDS ... is not a file" and "Magic wrote no ...") has a case but
-no break: without it the code crashes, which counts "error".
+cleared); a break that makes the code raise that exception there is counted "assertion". Not every refusal a test
+reaches has a break here: calib/README.md ("The tests", the break harness) names those that have none, and taking
+one of them out is not tried.
 
 PROBES (--probes) are three changes that make the code under test crash (the verifier WPX2's W1, W6 and W7, each
 raising an exception in code an aimed test runs); each must be counted "error", and the exit status is 0 only if
@@ -41,8 +41,8 @@ with --probes), or names none, and a list in which two breaks share an id, are r
 made. The run with no break must pass first (no failure, no error, no file that does not load), or no break is
 tried and the exit status is 1. The exit status is 0 only if every break
 tried was caught by an assertion (with --probes, only if every probe was counted as it must be); otherwise 3.
-calib/tests/test_harness.py holds classify() on a made run of each kind and the refusal of such an --only; nothing
-but its own runs holds make_copy(), run_tests() and main()'s counting.
+calib/tests/test_harness.py holds classify() on a made run of each kind, own_frame(), the refusal of such an --only
+and the breaks a choice gives; nothing but its own runs holds make_copy(), run_tests() and main()'s counting.
 """
 import concurrent.futures
 import io
@@ -194,6 +194,18 @@ BREAKS = [
     ("F40", "flow.py", "a line stripped only at its end (a card or comment with blanks before it not shaped as one with none)",
      "        s = raw.strip()\n", "        s = raw.rstrip()\n",
      ["test_flow.Allowed.test_line_stripped_before_it_is_judged"]),
+    ("F41", "flow.py", "a program's exit status not looked at (run_program goes on after an exit not 0)",
+     "    if p.returncode != 0:\n", "    if False:\n",
+     ["test_flow.Programs.test_program_exit_not_0"]),
+    ("F42", "flow.py", "a version's exit status not looked at (last_line_out takes the last line of an exit not 0)",
+     "    if p.returncode != 0 or not lines:\n", "    if not lines:\n",
+     ["test_flow.Programs.test_no_version_line"]),
+    ("F43", "flow.py", "PDK_ROOT taken when it is set but not a directory",
+     "    if not root or not os.path.isdir(root):\n", "    if not root:\n",
+     ["test_flow.Programs.test_kit_file_missing"]),
+    ("F44", "flow.py", "a version past its time ends the flow by TimeoutExpired, not FlowFault",
+     '        raise FlowFault("%s gave no version within %d s" % (" ".join(args), timeout))', "        raise",
+     ["test_flow.Timeout.test_stopped"]),
     ("R1", "ring.py", "clksel one less than the design's (tap = clksel - 1)",
      "        out.append((n, k + 2))", "        out.append((n, k + 1))",
      ["test_ring.Taps.test_taps_and_clksel", "test_ring.Levels.test_clksel_bits_each_tap"]),

@@ -1,12 +1,15 @@
-"""Tests of calib/flow.py. The classes marked "in the image" need the tool image (PDK_ROOT, Magic, gdstk) and skip
-elsewhere; Replace.test_good and Version.test_offers_give_the_magic_on_path need a POSIX system and skip elsewhere.
+"""Tests of calib/flow.py. The one class marked "in the image", InImage, needs the tool image and skips elsewhere
+(IN_IMAGE: PDK_ROOT set and a `magic` on PATH; its set-up imports gdstk); Replace.test_good and
+Version.test_offers_give_the_magic_on_path need a POSIX system and skip elsewhere.
 Run them with `python -I env/run -- python3 -I -B calib/tests/run.py`.
 
 Every case is written out, but for the in-image copier's lines (every defaultoverlap line of the kit's extraction
-file, its figure times 3), which are the kit file's. Where an expected value is typed, a comment names the writer
-whose commit typed it (PX: round 1, commit bac8302; PX2: round 2; PX3: round 3) and what it was worked from: flow.py's
-docstring, the gate's contract (calib/gate/README.md, "What the parcel provides") and its reader
-(calib/gate/strict.py), or the kits' own files named there; none is read from calib/gate/authority.json.
+file, its figure times 3), which are the kit file's, and for what InImage takes from the image itself: the two
+versions it makes from the image's Magic (its revision one digit short, a digit after it), and the offers and the
+version it expects, read from flow.OFFERED and flow.magic_version(). Where an expected value is typed, a comment
+names the writer whose commit typed it (PX: round 1, commit bac8302; PX2: round 2; PX3: round 3) and what it was
+worked from: flow.py's docstring, the gate's contract (calib/gate/README.md, "What the parcel provides") and its
+reader (calib/gate/strict.py), or the kits' own files named there; none is read from calib/gate/authority.json.
 
 A test that waits for a refusal takes it only as the refusal (FlowFault, exit 2 with no traceback, or the gate's
 Refused) with its words, and lets every other exception through as an error of the test: a crash of the code is
@@ -74,8 +77,8 @@ def stand_in(bin_dir, name, script):
 
 
 # Cards the flow passes on as the extractor wrote them, for the gate to refuse by name, each one a row (PX2, from
-# flow.py's docstring; what ngspice makes of each is said beside it, from ngspice's scale letters and the verifier
-# WPX's runs of ngspice in the image):
+# flow.py's docstring); beside each, what it is, and beside the mils and the R written as zero, what ngspice makes
+# of them (from ngspice's scale letters and the verifier WPX's runs of ngspice in the image):
 PASSED_ON_CASES = [
     "C4 a b -0.5f",            # a sign: negative
     "R4 a b -3",               # a sign: negative
@@ -162,7 +165,7 @@ class Allowed(unittest.TestCase):
             self.assertEqual(cards[1:-1], [want], raw)
 
     def test_letters_after_the_scale_cut(self):
-        # typed by PX (round 1; 68.613, 1q and 1megF by PX2) from to_allowed's docstring: the letters after a scale
+        # typed by PX (round 1; 1q and 1megF by PX2) from to_allowed's docstring: the letters after a scale
         # suffix are cut, a count of 1 when they were; `1mi` (PX3) is the edge of in_mils: 'm' with one letter
         # after, not 'mil', so milli with its letter cut (what ngspice makes of 1mi is not run here)
         cases = [("C0 a b 1fF", "C0 a b 1f"), ("C0 a b 2.5pF", "C0 a b 2.5p"), ("R0 a b 3MEGohm", "R0 a b 3MEG"),
@@ -187,9 +190,10 @@ class Allowed(unittest.TestCase):
             cards, done, _ = allowed("R0 a b %s\n" % v)
             self.assertEqual(cards[1:-1], ["R0 a b %s" % v], v)
             self.assertEqual(done, {PASSED_ON: 1}, v)
-        # written with a digit not 0, so not zero, whatever float() makes of it: kept as written (1e-400 and 1e-320,
-        # below a float's normal range, the gate's reader refuses: GateReader below); the bound is the first digit
-        # not 0 of the number before its exponent (PX2, from is_zero's docstring)
+        # written with a digit not 0, so not zero, whatever float() makes of it: kept as written (1e-320, 1e-400 and
+        # 0.0001e-400 are below a float's normal range; GateReader below holds the gate's reader refusing 1e-400 and
+        # 1e-320, and tries no 0.0001e-400); the bound is the first digit not 0 of the number before its exponent
+        # (PX2, from is_zero's docstring)
         for v in ("1e-30", "0.001f", "1e-300", "5", "1e-320", "1e-400", "0.0001e-400"):
             cards, done, _ = allowed("C0 a b %s\n" % v)
             self.assertEqual(cards[1:-1], ["C0 a b %s" % v], v)
@@ -221,13 +225,15 @@ class Allowed(unittest.TestCase):
 
     def test_element_names_as_written(self):
         # two cards of one name are both written, as the extractor wrote them (flow.py's docstring; PX3, for the
-        # verifier WPX2's finding 17); GateReader.test_passed_on_refused holds that the gate refuses them
+        # verifier WPX2's finding 17); GateReader.test_passed_on_refused holds that the gate refuses two cards of one
+        # name (its own pair, two named C9)
         cards, done, _ = allowed("C0 a b 1f\nC0 a b 2f\n")
         self.assertEqual((cards[1:-1], done), (["C0 a b 1f", "C0 a b 2f"], {}))
 
     def test_node_name_not_plain_renamed(self):
-        # typed by PX (round 1) from PLAIN (flow.py), the allow-list's plain name: one member for each character
-        # PLAIN takes beyond letters and digits, then names with a character it does not take
+        # typed by PX (round 1) from PLAIN (flow.py), the allow-list's plain name: ten names that hold, between them,
+        # each of the 12 characters PLAIN takes beyond letters and digits (_ . [ ] # \ / : < > | -; some two to a
+        # name), then names with a character it does not take
         cards, done, net = allowed("C0 \\$2 sub! 8.48971f\nC1 \\$2 a 1f\n")
         self.assertEqual(cards[1:-1], ["C0 pxn1 0 8.48971f", "C1 pxn1 a 1f"])
         self.assertIn("* calib/flow.py: node \\$2 is written pxn1", net)
@@ -260,7 +266,8 @@ class Allowed(unittest.TestCase):
 
 class GateReader(unittest.TestCase):
     """What the gate's reader (calib/gate/strict.py, read_rc_netlist) makes of the flow's netlist: every card the
-    flow passes on is refused; the cards it shapes are read as written out here (PX2)."""
+    flow passes on is refused, and so are two values the flow keeps as written below a float's normal range and two
+    cards of one name; the cards it shapes are read as written out here (PX2; the last two refusals PX3)."""
 
     def read(self, text):
         net, _, _ = flow.to_allowed(text, "cell", ["a", "b"], set(SUB))
@@ -274,7 +281,7 @@ class GateReader(unittest.TestCase):
             shutil.rmtree(d)
 
     def test_passed_on_refused(self):
-        # each card passed on, then the two values below a float's range, then two cards of one name (PX3): the
+        # each card passed on, then the two values below a float's normal range, then two cards of one name (PX3): the
         # gate's Refused for each; any other exception is an error of this test
         strict = gate_strict()
         for raw in PASSED_ON_CASES + ["C0 a b 1e-400", "C0 a b 1e-320", "C9 a b 2f"]:
@@ -362,7 +369,7 @@ class Timeout(unittest.TestCase):
                     got = None
                 except subprocess.TimeoutExpired as exc:   # the case this test holds: never let it escape the flow
                     self.fail("a TimeoutExpired escaped the flow: %s" % exc)
-                except flow.FlowFault as exc:              # any other exception is an error of this test
+                except flow.FlowFault as exc:              # the refusal; any other exception is an error of this test
                     got = exc
                 self.assertIsInstance(got, flow.FlowFault)
                 self.assertIn("within 1 s", str(got))
@@ -372,8 +379,10 @@ class Timeout(unittest.TestCase):
 
 
 class Programs(unittest.TestCase):
-    """program(), run_program(), last_line_out() and magic_files() refusing, each on a case made here (PX3, for the
-    verifier WPX2's finding 20; each case and its words worked from the function's own lines)."""
+    """program(), run_program(), last_line_out() and magic_files() refusing, on cases made here: one for program(),
+    one for run_program(), two for last_line_out() (no line at exit 0, a line at exit 3) and three for magic_files()
+    (the main file missing, an included file missing, PDK_ROOT not a directory) (PX3, for the verifier WPX2's finding
+    20; each case and its words worked from the function's own lines)."""
 
     def test_program_not_on_path(self):
         with self.assertRaises(flow.FlowFault) as cm:
@@ -502,8 +511,8 @@ class Offers(unittest.TestCase):
 
 @unittest.skipUnless(os.name == "posix", "a program on PATH written as a shell script")
 class Version(unittest.TestCase):
-    """The version the flow gives is the one the Magic on PATH gives: a stand-in `magic` that prints 9.9.999 for
-    --version is put first on PATH (PX2, for finding 7)."""
+    """The version the flow gives is the one the Magic on PATH gives: a stand-in `magic` that prints 9.9.999 as its
+    last line (whatever its arguments, --version among them) is put first on PATH (PX2, for finding 7)."""
 
     def test_offers_give_the_magic_on_path(self):
         d = tempfile.mkdtemp(prefix="pxtest-ver-")
@@ -523,7 +532,9 @@ class InImage(unittest.TestCase):
     """The flow on structures drawn here (the gate's layout is not read). Every test but test_extraction_files and
     test_labels runs it as a program (a separate process, `python3 -I -B`, in a fresh working directory, stdin
     closed), as the gate does, but not in a session of its own as the gate starts it; those two call it in this
-    process. A program's output that holds a Python traceback raises Crashed, an error of the test."""
+    process. Some expected values are also got by calling the flow's functions in this process: magic_version() (the
+    set-up, test_offers_command), OFFERED (test_offers_command) and sha256() (test_planted_include_not_read). A
+    program's output that holds a Python traceback raises Crashed, an error of the test."""
 
     @classmethod
     def setUpClass(cls):
