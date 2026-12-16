@@ -20,9 +20,9 @@ Each break's line gives its kind and, beside it, every failure, error, test gone
 A crash of the code under test is counted "error", not "assertion" (but for the six exceptions named below),
 because the tests are written so: no test catches every exception. A test that waits for a refusal takes only the
 refusal's own exception (FlowFault, RingFault, CompareFault, the gate's Refused) or its exit status 2, with the
-refusal's words; InImage's run_flow raises Crashed, an error, when the flow run as a program prints a Python
-traceback. Six tests name one exception each and turn it into their own failure, because that exception is the
-case they hold: test_flow's Timeout.test_stopped (subprocess.TimeoutExpired) and
+refusal's words (five take it alone, named in calib/README.md); InImage's run_flow raises Crashed, an error, when
+the flow run as a program prints a Python traceback. Six tests name one exception each and turn it into their own
+failure, because that exception is the case they hold: test_flow's Timeout.test_stopped (subprocess.TimeoutExpired) and
 Replace.test_refused_not_json_or_a_key_twice (ValueError), test_ring's Predict.test_refused_not_json (ValueError)
 and Predict.test_refused_missing_field_each_tap (KeyError), and test_compare's Summary.test_cases (TypeError) and
 UsedDirectory.test_refused (the flow's FlowFault, which compare.main() raises past a used work directory, PDK_ROOT

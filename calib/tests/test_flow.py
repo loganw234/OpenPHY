@@ -159,7 +159,7 @@ class Allowed(unittest.TestCase):
 
     def test_substrate_is_node_0(self):
         # the substrate's names, compared with their case folded as the gate's reader and ngspice fold node names
-        # (C1 to C6 typed by PX, round 1, C6's SUB then kept case-sensitively; C6's 0, C7 and C8 by PX2)
+        # (the first six, R3 among them, by PX, round 1, C6's SUB then kept; C6's 0, C7, C8 and VSUBS's three by PX2)
         cases = [("C1 a sub 1f", "C1 a 0 1f"), ("C2 sub! a 1f", "C2 0 a 1f"), ("R3 sub a 5", "R3 0 a 5"),
                  ("C4 a subx 1f", "C4 a subx 1f"), ("C5 a su 1f", "C5 a su 1f"), ("C6 a SUB 1f", "C6 a 0 1f"),
                  ("C7 a SUB! 1f", "C7 a 0 1f"), ("C8 a Sub 1f", "C8 a 0 1f")]
@@ -219,14 +219,14 @@ class Allowed(unittest.TestCase):
             cards, done, _ = allowed(raw + "\n")
             self.assertEqual(cards, [".subckt cell a b", ".ends"], raw)
             self.assertEqual(done, want, raw)
-        cards, done, _ = allowed("R0 a b 5\n")
+        cards, done, _ = allowed("R0 a b 5\n")            # PX (round 1); its whole `done` PX3
         self.assertEqual((cards[1:-1], done), (["R0 a b 5"], {}))
-        cards, done, _ = allowed("R4 a a -3\n")           # negative: passed on, for the gate to refuse
+        cards, done, _ = allowed("R4 a a -3\n")           # negative: passed on, for the gate to refuse (PX2)
         self.assertEqual((cards[1:-1], done), (["R4 a a -3"], {PASSED_ON: 1}))
 
     def test_refused_cards_passed_on(self):
-        # PX (round 1), with the first eight cards; the named list, its other eleven cards and the whole `done` PX2
-        # (round 2): each of PASSED_ON_CASES unchanged, `done` one passed-on card
+        # PX (round 1), with eight of the cards (named above PASSED_ON_CASES); the named list, the other eleven and
+        # the whole `done` PX2 (round 2): each of PASSED_ON_CASES unchanged, `done` one passed-on card
         for raw in PASSED_ON_CASES:
             cards, done, _ = allowed(raw + "\n")
             self.assertEqual(cards[1:-1], [raw], raw)
@@ -262,7 +262,7 @@ class Allowed(unittest.TestCase):
             cards, done, net = allowed("C0 a$b %s 1f\nC1 a$b x 2f\nC2 %s y 3f\n" % (used, used))
             self.assertEqual(cards[1:-1], ["C0 pxn2 %s 1f" % used, "C1 pxn2 x 2f", "C2 %s y 3f" % used], used)
             self.assertIn("* calib/flow.py: node a$b is written pxn2", net, used)
-        # two spellings of one name that is not plain, in two cases: one node, as ngspice reads them
+        # two spellings of one name that is not plain, in two cases: one node, as ngspice reads them (PX2)
         cards, _, net = allowed("C0 pxn1 a 1f\nC1 Q$1 b 1f\nC2 q$1 a 1f\n")
         self.assertEqual(cards[1:-1], ["C0 pxn1 a 1f", "C1 pxn2 b 1f", "C2 pxn2 a 1f"])
         self.assertIn("* calib/flow.py: node Q$1, q$1 is written pxn2", net)
@@ -554,10 +554,10 @@ class InImage(unittest.TestCase):
         import gdstk
         cls.d = tempfile.mkdtemp(prefix="pxtest-img-")
         lib = gdstk.Library(name="pxtest", unit=1e-6, precision=1e-9)
-        # SG13G2's GDS layers, from calib/compare.py's KITS table (layer and datatype, and the line of the kit's Magic
-        # GDS-input rules that compare.check_layers() looks for: 'calma MET1 8 0', 'calma MET1TXT 8 25',
-        # 'calma MET1PIN 8 2', 'calma MET2 10 0', 'calma MET2TXT 10 25'; test_compare.py's KitLayers holds that each
-        # line stands in the kit's Magic files); this test does not open the kit's files itself
+        # SG13G2's GDS layers and the shapes drawn below (PX, round 1), from calib/compare.py's KITS table (layer and
+        # datatype, and the line of the kit's Magic GDS-input rules that compare.check_layers() looks for: 'calma MET1
+        # 8 0', 'calma MET1TXT 8 25', 'calma MET1PIN 8 2', 'calma MET2 10 0', 'calma MET2TXT 10 25'; KitLayers in
+        # test_compare.py holds that each line stands in the kit's Magic files); this test does not open them itself
         for name, side in (("plate_a", 50.0), ("plate_b", 25.0)):
             c = lib.new_cell(name)
             c.add(gdstk.rectangle((-5, -5), (side + 5, side + 5), layer=8, datatype=0))
@@ -589,8 +589,8 @@ class InImage(unittest.TestCase):
         c.add(gdstk.Label("y", (10, 10), layer=8, texttype=25))
         cls.gds_tcl = os.path.join(cls.d, "tcl.gds")
         lib.write_gds(cls.gds_tcl)
-        # sky130A's met1, from calib/compare.py's KITS table ('calma MET1 68 20', 'calma MET1TXT 68 5', held the same
-        # way): a plate with one text label
+        # sky130A's met1 (PX2), from calib/compare.py's KITS table ('calma MET1 68 20', 'calma MET1TXT 68 5', held the
+        # same way): a plate with one text label
         lib = gdstk.Library(name="pxtest_sky", unit=1e-6, precision=1e-9)
         c = lib.new_cell("sky_plate")
         c.add(gdstk.rectangle((0, 0), (20, 20), layer=68, datatype=20))

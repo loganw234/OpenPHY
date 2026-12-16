@@ -101,7 +101,7 @@ class Resistances(unittest.TestCase):
         info = {"squares_m1": 2.0, "squares_m2": 3.0, "vias": 1}
         self.assertAlmostEqual(compare.r_reference(info, {"Metal1": 0.110, "Metal2": 0.088, "Via1": 9.0}), 9.484, places=12)
         self.assertAlmostEqual(compare.r_reference(info, {"Metal1": 0.135, "Metal2": 0.103, "Via1": 20.0}), 20.579, places=12)
-        # r_straight's 200 squares of Metal1 alone: 200 x 0.110 = 22.0
+        # r_straight's 200 squares of Metal1 alone: 200 x 0.110 = 22.0 (PX2)
         self.assertAlmostEqual(compare.r_reference({"squares_m1": 200.0}, {"Metal1": 0.110, "Metal2": 0.088, "Via1": 9.0}), 22.0, places=12)
 
 
