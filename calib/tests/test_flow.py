@@ -631,8 +631,8 @@ class InImage(unittest.TestCase):
         lib.write_gds(cls.gds_tcl)
         # the label check's cells (LABEL_CELLS), in a GDS of their own so that the GDS the other tests read is as it
         # was: each label on a square of Metal1 of its own, 20 um a side, the squares 40 um apart, the label at the
-        # square's centre on Metal1's text purpose; the first three cells' shapes are subnet's (PX4; the other cells
-        # PX5)
+        # square's centre on Metal1's text purpose; the first three cells' shapes are subnet's (PX4; the next eight
+        # cells PX5, the last three PX6)
         lib = gdstk.Library(name="pxtest_labels", unit=1e-6, precision=1e-9)
         for name, texts in LABEL_CELLS:
             c = lib.new_cell(name)

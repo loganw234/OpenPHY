@@ -861,9 +861,11 @@ verifier has read round 6, and the one command with its tests has not been run o
 Round 6's runs, by the writer PX6, each on commit 75d80d6, round 6's first, which changes only `test_flow.py` (three
 cells of `LABEL_CELLS` and their comment, two cases of `test_label_refusal_names_each_label`, the new test
 `test_labels_folding_to_one_name_taken`, the writers named in the module's docstring) and `breaks.py` (break F53).
-Round 6's last commit, which holds this file, changes only this file; on it the writer PX6 ran the tests and
-`gates/run --no-tests`, and their outcome is in that writer's ledger and report, not here. `flow.py`, `ring.py`,
-`compare.py`, `passed.json` and `ring_sim.json` are as round 5 left them.
+32b7fad changes only this file. Round 6's last commit, which holds this file, changes this file and one comment of
+`test_flow.py` (`InImage.setUpClass`'s on the label cells' shapes, which named PX5 for every cell after the first
+three); on it the writer PX6 ran the tests, `gates/run --no-tests` and `compare.py`, and their outcome is in that
+writer's ledger and report, not here. `flow.py`, `ring.py`, `compare.py`, `passed.json` and `ring_sim.json` are as
+round 5 left them.
 
 | commit | command | outcome (its last lines) |
 |---|---|---|
