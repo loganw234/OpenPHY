@@ -32,8 +32,8 @@ PROBES (--probes) are three changes that make the code under test crash (the ver
 raising an exception in code an aimed test runs); each must be counted "error", and the exit status is 0 only if
 every probe is. They hold the rule above: a crash is not counted as caught.
 
-The copy is made under the system's temporary directory (never in the tree): calib/'s own files (OWN: not
-README.md) and its tests' .py files copied, and links to the tree's calib/gate, sim and third_party beside them,
+The copy is made under the system's temporary directory (never in the tree): calib/'s own files (OWN,
+README.md among them) and its tests' .py files copied, and links to the tree's calib/gate, sim and third_party beside them,
 removed at the end in a 'finally' (a harness that is killed leaves its copies behind); with
 --jobs N, N copies, the breaks run N at a time, one a copy. An --only that names an id no break has (no probe,
 with --probes), or names none, and a list in which two breaks share an id, are refused (exit 2) before any copy is
@@ -56,7 +56,7 @@ import threading
 HERE = os.path.dirname(os.path.abspath(__file__))
 CALIB = os.path.dirname(HERE)
 ROOT = os.path.dirname(CALIB)
-OWN = ["flow.py", "ring.py", "compare.py", "passed.json", "ring_sim.json"]
+OWN = ["flow.py", "ring.py", "compare.py", "passed.json", "ring_sim.json", "README.md"]   # README.md: test_passed reads it
 TIMEOUT_S = 1200
 
 # (id, file, what the break does, the text changed, what it becomes, [the tests aimed at it])
