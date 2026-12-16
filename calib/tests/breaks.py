@@ -43,8 +43,8 @@ made. The run with no break must pass first (no failure, no error, no file that 
 tried and the exit status is 1. The exit status is 0 only if every break
 tried was caught by an assertion (with --probes, only if every probe was counted as it must be); otherwise 3.
 calib/tests/test_harness.py holds classify() on a made run of each kind, own_frame(), the refusal of such an --only,
-the breaks a choice gives and every id once; nothing but its own runs holds make_copy(), run_tests() and main()'s
-counting.
+the breaks a choice gives and every id once; nothing but its own runs holds make_copy(), try_break(), run_tests()
+and main()'s counting.
 """
 import concurrent.futures
 import io

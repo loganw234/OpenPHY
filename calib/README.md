@@ -218,7 +218,7 @@ That the gate's reader refuses every card the flow passes on in the tests (the 1
 `R0 a b 0.0`), and reads the cards it shapes as the flow means, is held by `GateReader` (the gate's `strict.py`
 run on the flow's output). What ngspice makes of `1mil` and of an R of 0 is from the verifier WPX's ngspice runs
 of round 1 (no command of this tree runs ngspice on them). No netlist of the gate's structures held a card that is
-passed on: in round 2's three runs of gate X and in round 3's seven (below; each run's `build/gateX`, as the
+passed on: in round 2's three runs of gate X and in round 3's eight (below; each run's `build/gateX`, as the
 writers read them) the flow's log lines between the extractor and the netlist are of two kinds only, a `;`
 comment cut and `.option` dropped, so no card of them was passed on, renamed, cut of letters after its value
 (`1fF`) or dropped as zero or as a self-join (the substrate's renaming to `0` is not counted in the log).
@@ -519,16 +519,19 @@ each, on each side, and for `SETTLED` the comparison at a bound met: below), and
 1e-30 (met). The flow's 900 s time-out is tried only at 1 s.
 
 A test that waits for a refusal takes only the refusal's own exception (`FlowFault`, `RingFault`, `CompareFault`,
-the gate's `Refused`) or exit status 2, with the refusal's words; every other exception is an error of the test,
-never its failure: no test catches every exception. A test that runs the flow as a program raises `Crashed`, an
-error, when the program's output holds a Python traceback. Six tests name one exception each and turn it into
-their own failure, because that exception is the case they hold: `Timeout.test_stopped`
+the gate's `Refused`) or exit status 2, with the refusal's words (five take the exception alone:
+`Replace.test_refused_each`, `GateReader.test_passed_on_refused`, `InImage.test_labels`'s cell not held,
+`Predict.test_refused_no_record` and `Values.test_values`'s four tokens refused); every other exception is an
+error of the test, never its failure: no test catches every exception. A test that runs the flow as a program
+raises `Crashed`, an error, when the program's output holds a Python traceback. Six tests name one exception each
+and turn it into their own failure, because that exception is the case they hold: `Timeout.test_stopped`
 (`subprocess.TimeoutExpired`), `Replace.test_refused_not_json_or_a_key_twice` (ValueError),
 `Predict.test_refused_not_json` (ValueError), `Predict.test_refused_missing_field_each_tap` (KeyError),
 `Summary.test_cases` (TypeError) and `UsedDirectory.test_refused` (the flow's `FlowFault`, which `compare.main()`
-raises past a used work directory, `PDK_ROOT` cleared). So a crash of the code under test is counted by `run.py`
-as an error, but for an AssertionError the code raises (a failure whose last frame is not a test file) and those
-six.
+raises past a used work directory, `PDK_ROOT` cleared); and `Values.test_two_points_end_in_value_error` waits for
+`value()`'s ValueError, which is no refusal (`compare.py` above). So a crash of the code under test is counted
+by `run.py` as an error, but for an AssertionError the code raises (a failure whose last frame is not a test file)
+and those six.
 
 `test_flow.py`:
 
@@ -620,7 +623,7 @@ FasterCap, the copier over a kit file, or `main` past the kit's files.
 `test_harness.py`: `breaks.py`'s `classify()` on a made run of each kind it names (10 cases), and which frame is a
 test's own (1 case taken, 5 not); an `--only` that names an id no break has, names none, or names a probe without
 `--probes` or a break with it, refused (exit 2, 6 cases); the breaks chosen by `--only`, by default and by
-`--probes`, and every id once. Nothing but the harness's own runs holds `make_copy()`, `run_tests()` and
+`--probes`, and every id once. Nothing but the harness's own runs holds `make_copy()`, `try_break()`, `run_tests()` and
 `main()`'s counting past the choice, and no test imports `run.py`: its counts are held by its own runs only.
 
 The break harness (`breaks.py`, its docstring) copies `calib/`'s own files and its tests to the system's temporary
@@ -742,10 +745,12 @@ Round 3's runs, by the writer PX3, on the commits the table names. `flow.py`, `r
 this file: 398a3ee changes only this file; 6527d99 adds breaks F41 to F44 and mends comments and docstrings of the
 tests, and this file; 8506b37 changes only this file (it gives 6527d99's runs here); 3ad8e7a changes only this
 file (three sentences on values below a float's normal range and on round 3's gate runs, and 8506b37's runs here);
-and the last commit adds one card, `R0 a b 0.0`, to `GateReader.test_passed_on_refused`, mends comments and
-docstrings of the tests and `breaks.py`'s docstring, and changes this file (3ad8e7a's runs here, and `GateReader`'s
-cards). On the last commit the writer ran the tests, the breaks and `gates/run --no-tests` again; their outcome is
-in the writer's ledger and report, not here. `compare.py` is unchanged since round 2, and its figures here are round
+80b2f87 adds one card, `R0 a b 0.0`, to `GateReader.test_passed_on_refused`, mends comments and docstrings of the
+tests and `breaks.py`'s docstring, and changes this file (3ad8e7a's runs here, and `GateReader`'s cards); and the
+last commit changes only comments and docstrings of the tests, `breaks.py`'s docstring and this file (80b2f87's
+runs here, and which tests take a refusal with no words). On the last commit the writer ran the tests, the probes
+and `gates/run --no-tests` again (the breaks last ran on 80b2f87); their outcome is in the writer's ledger and
+report, not here. `compare.py` is unchanged since round 2, and its figures here are round
 2's. The writer PX3's strace named above ran on commit 7d3ecb1, this round's first; its output is in the writer's
 ledger.
 
@@ -763,8 +768,11 @@ ledger.
 | 8506b37 | `gates/run --no-tests` (gate X with no seed: seed 3426061710374756523 drawn from os.urandom) | area 4.80, overlap 2.45, perimeter 3.07, sideoverlap 3.84, sidewall 6.00; 30 passed, 0 failed, 53 reported; in 78 s / GATE X: PASSED / `ok    gate X passes`, no line `FAIL`, `part run (the tests were not run): no pass given (5 notes)`, exit 3 |
 | 3ad8e7a | `calib/tests/run.py` | `PX tests: 116 run, 0 failed, 0 errors, 0 skipped, 0 files not loaded` |
 | 3ad8e7a | `gates/run --no-tests` (gate X with no seed: seed 14958694646235824634 drawn from os.urandom) | area 6.00, overlap 3.84, perimeter 2.34, sideoverlap 2.96, sidewall 4.80; 30 passed, 0 failed, 53 reported; in 78 s / GATE X: PASSED / `ok    gate X passes`, no line `FAIL`, `part run (the tests were not run): no pass given (5 notes)`, exit 3 |
+| 80b2f87 | `calib/tests/run.py` | `PX tests: 116 run, 0 failed, 0 errors, 0 skipped, 0 files not loaded` |
+| 80b2f87 | `calib/tests/breaks.py` | `PX breaks: 86 tried, 86 caught by an aimed test's assertion; by kind: assertion 86` |
+| 80b2f87 | `gates/run --no-tests` (gate X with no seed: seed 6868579225401501168 drawn from os.urandom) | area 2.34, overlap 4.79, perimeter 3.71, sideoverlap 6.00, sidewall 2.96; 30 passed, 0 failed, 53 reported; in 79 s / GATE X: PASSED / `ok    gate X passes`, no line `FAIL`, `part run (the tests were not run): no pass given (5 notes)`, exit 3 |
 
-Each of these seven gate runs printed `PASS    passed   calib/passed.json holds exactly what the gate found`: magic
+Each of these eight gate runs printed `PASS    passed   calib/passed.json holds exactly what the gate found`: magic
 on ihp-sg13g2 `passed`, magic on sky130A `passed, coupling unchecked`. `passed.json`'s evidence names this section
 for the gate's runs: the seeds are those of this table and of round 2's below.
 

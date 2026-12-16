@@ -6,10 +6,12 @@ compare.py's structures, its field solve, FasterCap, scaled_copy over a kit's fi
 
 Where an expected value is typed, a comment names the writer whose commit typed it (PX: round 1, commit bac8302;
 PX2: round 2; PX3: round 3) and what it was worked from. A test that waits for a refusal takes it only as the
-exception it names (CompareFault, or flow's FlowFault where main() reaches the flow) with its words; any other
-exception is an error of the test. The two exceptions a test names and turns into its own failure are
-Summary.test_cases's TypeError, the case that test holds (summary() must never divide a figure that is None), and
-UsedDirectory.test_refused's FlowFault, which main() raises past a used work directory (PDK_ROOT cleared)."""
+exception it names (CompareFault, or flow's FlowFault where main() reaches the flow) with its words (but
+Values.test_values's four tokens refused, which take CompareFault alone); any other exception is an error of the
+test. Values.test_two_points_end_in_value_error waits for value()'s ValueError, which is no refusal. The two
+exceptions a test names and turns into its own failure are Summary.test_cases's TypeError, the case that test holds
+(summary() must never divide a figure that is None), and UsedDirectory.test_refused's FlowFault, which main() raises
+past a used work directory (PDK_ROOT cleared)."""
 import io
 import os
 import shutil
@@ -61,7 +63,8 @@ class Resistance(unittest.TestCase):
 
 class Values(unittest.TestCase):
     def test_values(self):
-        # typed by PX (round 1) from SUFFIX and value()'s pattern: 13 read, each with its scale; 4 refused
+        # typed by PX (round 1) from SUFFIX and value()'s pattern: 13 read, each with its scale (68.613 and 1e-15
+        # with none); 4 refused
         cases = [("1f", 1e-15), ("0.17704p", 0.17704e-12), ("68.613", 68.613), ("2meg", 2e6), ("3MEG", 3e6), ("1e-15", 1e-15),
                  ("4.5n", 4.5e-9), ("7u", 7e-6), ("2m", 2e-3), ("1k", 1e3), ("1a", 1e-18), ("1g", 1e9), ("1t", 1e12)]
         for tok, want in cases:

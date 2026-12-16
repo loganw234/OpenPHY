@@ -1,7 +1,7 @@
 """Tests of the break harness, calib/tests/breaks.py: classify() on a made run of each kind it names, own_frame() on
 one frame it takes and five it does not, the refusal of an --only that chooses nothing, the breaks an --only, the
 default and --probes choose, and every id once. Pure Python (no copy is made, no test run). What these do not hold:
-make_copy(), run_tests() and main()'s counting past the choice, which only the harness's own runs show
+make_copy(), try_break(), run_tests() and main()'s counting past the choice, which only the harness's own runs show
 (calib/README.md says so). Every case was worked by PX3 (round 3) from classify()'s, own_frame()'s and choose()'s
 own lines, for the verifier WPX2's finding 15."""
 import contextlib

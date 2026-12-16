@@ -6,7 +6,8 @@ netlist and calib/ring_sim.json are read; nothing is simulated).
 Where an expected value is typed, a comment names the writer whose commit typed it (PX: round 1, commit bac8302;
 PX2: round 2; PX3: round 3) and what it was worked from. Each refusal of `predict` that is a check of a tap is tried
 at every one of the 14 taps, and each looks for the file predict must not write. A test that waits for a refusal
-takes the refusal (RingFault, exit 2 through main()) only with the words of the check it is aimed at, and lets
+takes the refusal (RingFault, exit 2 through main()) only with the words of the check it is aimed at (but
+test_refused_no_record, which takes RingFault alone, and calls cmd_predict, not main()), and lets
 every other exception through as an error of the test, so that a crash of the code is never counted as the test's
 own failure; the two exceptions named, test_refused_not_json's ValueError and
 test_refused_missing_field_each_tap's KeyError, are the cases those tests hold."""
@@ -363,7 +364,8 @@ class Predict(unittest.TestCase):
             self.refused(self.changed(tap, period_before_s=r["period_before_s"] * (1 + 1e-6)), "period before at tap " + tap, words)
 
     def test_refused_crossings_out_of_order_each_tap(self):
-        # PX2 (round 2): two records at each tap, as the comments below say (the second comment PX3, round 3)
+        # PX2 (round 2): two records at each tap, as the comments below say (PX3, round 3: the words of the check
+        # looked for, and the second comment's 'refused by the order ...')
         for tap in TAPS:
             r = self.rec["taps"][tap]
             words = "tap %s: the kept crossings are not 0 < t2 < t3 < t4" % tap

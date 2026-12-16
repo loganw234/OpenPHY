@@ -14,11 +14,12 @@ worked from: flow.py's docstring, the gate's contract (calib/gate/README.md, "Wh
 reader (calib/gate/strict.py), or the kits' own files named there; none is read from calib/gate/authority.json.
 
 A test that waits for a refusal takes it only as the refusal (FlowFault, exit 2 with no traceback, or the gate's
-Refused) with its words, and lets every other exception through as an error of the test: a crash of the code is
-never counted as the test's own failure. A test that runs the flow as a program raises Crashed (an error, not a
-failure) when the program's output holds a Python traceback. The two exceptions a test names and turns into its own
-failure are Timeout.test_stopped's subprocess.TimeoutExpired and Replace.test_refused_not_json_or_a_key_twice's
-ValueError, the cases those tests hold."""
+Refused) with its words (but Replace.test_refused_each, GateReader.test_passed_on_refused and InImage.test_labels's
+cell not held, which take the exception alone), and lets every other exception through as an error of the test: a
+crash of the code is never counted as the test's own failure. A test that runs the flow as a program raises Crashed
+(an error, not a failure) when the program's output holds a Python traceback. The two exceptions a test names and
+turns into its own failure are Timeout.test_stopped's subprocess.TimeoutExpired and
+Replace.test_refused_not_json_or_a_key_twice's ValueError, the cases those tests hold."""
 import contextlib
 import importlib.util
 import io
@@ -158,7 +159,7 @@ class Allowed(unittest.TestCase):
 
     def test_substrate_is_node_0(self):
         # the substrate's names, compared with their case folded as the gate's reader and ngspice fold node names
-        # (PX2; round 1 had C6's SUB kept, case-sensitively)
+        # (C1 to C6 typed by PX, round 1, C6's SUB then kept case-sensitively; C6's 0, C7 and C8 by PX2)
         cases = [("C1 a sub 1f", "C1 a 0 1f"), ("C2 sub! a 1f", "C2 0 a 1f"), ("R3 sub a 5", "R3 0 a 5"),
                  ("C4 a subx 1f", "C4 a subx 1f"), ("C5 a su 1f", "C5 a su 1f"), ("C6 a SUB 1f", "C6 a 0 1f"),
                  ("C7 a SUB! 1f", "C7 a 0 1f"), ("C8 a Sub 1f", "C8 a 0 1f")]
@@ -170,9 +171,10 @@ class Allowed(unittest.TestCase):
             self.assertEqual(cards[1:-1], [want], raw)
 
     def test_letters_after_the_scale_cut(self):
-        # typed by PX (round 1; 1q and 1megF by PX2) from to_allowed's docstring: the letters after a scale
-        # suffix are cut, a count of 1 when they were; `1mi` (PX3) is the edge of in_mils: 'm' with one letter
-        # after, not 'mil', so milli with its letter cut (what ngspice makes of 1mi is not run here)
+        # typed by PX (round 1; 1q and 1megF by PX2) from to_allowed's docstring: the letters after a value's
+        # number or its scale suffix are cut (`7ohm`, `1q`: no scale), a count of 1 when they were; `1mi` (PX3) is
+        # the edge of in_mils: 'm' with one letter after, not 'mil', so milli with its letter cut (what ngspice makes
+        # of 1mi is not run here)
         cases = [("C0 a b 1fF", "C0 a b 1f"), ("C0 a b 2.5pF", "C0 a b 2.5p"), ("R0 a b 3MEGohm", "R0 a b 3MEG"),
                  ("R0 a b 7ohm", "R0 a b 7"), ("C0 a b 1f", "C0 a b 1f"), ("C0 a b 1e-15F", "C0 a b 1e-15F"),
                  ("R0 a b 68.613", "R0 a b 68.613"), ("C0 a b 1q", "C0 a b 1"), ("C0 a b 1megF", "C0 a b 1meg"),
@@ -223,8 +225,8 @@ class Allowed(unittest.TestCase):
         self.assertEqual((cards[1:-1], done), (["R4 a a -3"], {PASSED_ON: 1}))
 
     def test_refused_cards_passed_on(self):
-        # PX (round 1), the list and the whole `done` PX2 (round 2): each of PASSED_ON_CASES unchanged, `done` one
-        # passed-on card
+        # PX (round 1), with the first eight cards; the named list, its other eleven cards and the whole `done` PX2
+        # (round 2): each of PASSED_ON_CASES unchanged, `done` one passed-on card
         for raw in PASSED_ON_CASES:
             cards, done, _ = allowed(raw + "\n")
             self.assertEqual(cards[1:-1], [raw], raw)
@@ -309,8 +311,9 @@ class Refusals(unittest.TestCase):
     """The commands refuse what the flow does not do: exit 2, a message, no file written. Each case is classed by
     what it holds: an extractor the flow does not take, a kit it does not take, a kit and an extractor given in each
     other's place, a command it does not know or a known command with one argument too few or too many, a cell name
-    or a GDS path holding a character Tcl acts on, or a GDS that is not a file (PX2, for the lead's L2; PX3, the
-    last four classes)."""
+    or a GDS path holding a character Tcl acts on, or a GDS that is not a file (PX2, for the lead's L2, with the
+    three commands one argument short; PX3 the three one argument over, the Tcl characters and the GDS not a
+    file)."""
 
     def run_main(self, args):
         err = io.StringIO()
@@ -521,7 +524,8 @@ class Offers(unittest.TestCase):
 @unittest.skipUnless(os.name == "posix", "a program on PATH written as a shell script")
 class Version(unittest.TestCase):
     """The version the flow gives is the one the Magic on PATH gives: a stand-in `magic` that prints 9.9.999 as its
-    last line (whatever its arguments, --version among them) is put first on PATH (PX2, for finding 7)."""
+    last line (whatever its arguments, among them the --version flow.magic_version() gives it) is put first on
+    PATH (PX2, for finding 7)."""
 
     def test_offers_give_the_magic_on_path(self):
         d = tempfile.mkdtemp(prefix="pxtest-ver-")
@@ -867,13 +871,13 @@ class InImage(unittest.TestCase):
                          wd=tempfile.mkdtemp(dir=self.d) if n == 0 else wd)
 
     def test_no_label_refused(self):
-        # typed by PX (round 1) from labels_of()'s refusal; the words looked for PX3 (round 3)
+        # typed by PX (round 1) from labels_of()'s refusal, the words looked for too
         self.refused(("extract", "magic", "ihp-sg13g2", self.gds, "nolabel", "out.spice"), "has no label")
 
     def test_not_extracted_pairs_refused(self):
         # two pairs the flow does not take (magic on gf180mcuD, fastercap on sky130A), each by `extract` and by
-        # `files`, and a command it does not know (PX2; the words added by PX3): exit 2, nothing left in the work
-        # directory
+        # `files`, and a command it does not know (PX, round 1, but fastercap's `extract` and the empty work
+        # directory, PX2; the words added by PX3): exit 2, nothing left in the work directory
         for args, words in ((("extract", "magic", "gf180mcuD", self.gds, "plate_b", "out.spice"), "does not extract with magic on gf180mcuD"),
                             (("extract", "fastercap", "sky130A", self.gds, "plate_b", "out.spice"), "does not extract with fastercap on sky130A"),
                             (("files", "magic", "gf180mcuD", "f.json"), "does not extract with magic on gf180mcuD"),
