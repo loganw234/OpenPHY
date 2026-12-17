@@ -44,6 +44,6 @@
 <text x="104" y="584" font-size="14" fill="#1b2733">It fails by name if the tree and the registry disagree,</text>
 <text x="104" y="604" font-size="14" fill="#1b2733">if a gate's file has changed without the registry changing,</text>
 <text x="104" y="624" font-size="14" fill="#1b2733">or if a registered parcel's gate does not pass.</text>
-<text x="30" y="658" font-size="14" fill="#4a5866">Today gates X and R are reported as not run: their parcels' work does not exist yet.</text>
-<text x="30" y="680" font-size="14" fill="#4a5866">The gates of M, A and D are run on their parcels' work, which is in the tree.</text>
+<text x="30" y="658" font-size="14" fill="#4a5866">Today gate R is reported as not run: its parcel's work does not exist yet.</text>
+<text x="30" y="680" font-size="14" fill="#4a5866">The gates of M, A, X and D are run on their parcels' work, which is in the tree.</text>
 </svg>

@@ -16,18 +16,23 @@ generator exists yet (parcel D's Verilog is the adapter skeleton, State below). 
 drawn by a program from the tree's data; what each rests on and what it does not show is in
 [docs/figures/README.md](docs/figures/README.md).*
 
-## State, 2026-12-15
+## State, 2026-12-16
 
 **The lane, its cells and the adapters do not exist yet.** Of the lane's parts, the four cell parcels (`cells/`:
 the ring oscillator, the sampler, the output stage, the phase rotator and dividers) are only reserved in
-`gates/parcels.json`, and no adapter for a protocol is written. The work of three parcels is in the tree, each
+`gates/parcels.json`, and no adapter for a protocol is written. The work of four parcels is in the tree, each
 marked merged in that registry and each described in its own README: parcel M's time-step model of the lane's
 receive clock recovery, with the pieces around the loop (`model/`); parcel A's process profile tool, which writes
 a kit's profile from the kit's own files, and the profile it wrote for each of the three kits (`tools/profile/`,
-`profiles/`); and parcel D's adapter skeleton, 8b/10b coding, comma alignment and a pattern generator and checker
-in plain Verilog (`rtl/`, `tb/`), of which PLAN.md (D3) says that it "tests the first coding layer only; the full
-test is each adapter as it is written". By its code, the one command runs the gates of M, A and D on that work,
-and reports the gates of X and R as not run because their parcels' work does not exist.
+`profiles/`); parcel X's extraction flow, which runs a layout extractor on a structure of a GDS file it is given
+(gate X's simple structures, which the gate draws, and the parcel's own in `calib/compare.py`), writes its netlist
+and offers gate X one extractor, Magic, on SG13G2 and sky130A, with the ring's prediction, the periods of another
+design's ring oscillator on gf180mcu predicted from that design's published extraction, which the parcel did not
+extract itself and which is no oscillator of this PHY (`calib/`); and parcel D's adapter skeleton, 8b/10b coding,
+comma alignment and a pattern generator and checker in plain Verilog (`rtl/`, `tb/`), of which PLAN.md (D3) says
+that it "tests the first coding layer only; the full test is each adapter as it is written". By its code, the one
+command runs the gates of M, A, X and D on that work, and reports the gate of R as not run because its parcel's
+work does not exist.
 
 What exists:
 
@@ -68,7 +73,7 @@ What exists:
   gate, the plan or the budget, and what was found, is recorded in PLAN.md section 12 ("What has and has not
   been checked") and in each gate's README; this file does not summarise it.
 
-![The parcels and their gates: M, A, X, D and R each have a gate that is written and registered; the work of M, A and D is in the tree and marked merged, and the work of X and R is not there yet; the four cell parcels and the two parcels of the second wave are only reserved.](docs/figures/fig-parcels.svg)
+![The parcels and their gates: M, A, X, D and R each have a gate that is written and registered; the work of M, A, X and D is in the tree and marked merged, and the work of R is not there yet; a note says that X's ring is another design's ring oscillator, on gf180mcu, whose periods are predicted from that design's published extraction, and no oscillator of this PHY; the four cell parcels and the two parcels of the second wave are only reserved.](docs/figures/fig-parcels.svg)
 
 What is decided. The owner's two answers of 2026-12-10, quoted under O2 in PLAN.md section 5, with the lead's
 question and the lead's reading of each beside them. On the first rate:
@@ -87,9 +92,8 @@ section 12, A10; the ledger's copy has a licence of its own, A15).
 The plan's order (PLAN.md section 6, "Order") is this: parcels M, A, D and X build what must pass their gates;
 the four cell parcels (the ring oscillator, the sampler, the output stage, the phase rotator and dividers) start
 when A's SG13G2 profile has passed its seam test; then a second wave, the layout route and the planner. Of the
-first four, the work of M, A and D is in the tree (above) and X's is not. Section 7 gives the later rounds, as
-intent only. Six amendments of 2026-12-12 stand beside that order
-(PLAN.md section 12): by A16 the one command is to be made faster before A, D and X go on (a whole run can now be
+first four, the work of each is in the tree (above). Section 7 gives the later rounds, as intent only. Six
+amendments of 2026-12-12 stand beside that order (PLAN.md section 12): by A16 the one command is to be made faster before A, D and X go on (a whole run can now be
 made in parts and joined, below; A16 leaves open whether such a run may decide a seam, and the lead decided on
 2026-12-13, in its working ledger, that a joined run of a seam's last commit decides the merge while the one
 command's own files stay as they are on `main` and the seam adds no test module or gate, and that every push
@@ -151,7 +155,7 @@ Read this before anything else here is judged.
 | `sim/` | The one SPICE runner, what each kit's models need to be read, the ideal eight-phase clock source, and a smoke test: `python -I env/run -- python3 sim/smoke.py`. |
 | `model/` | Parcel M's work, a time-step model of the lane's receive clock recovery and the pieces around the loop (`model/README.md`); and parcel M's gate (`model/gate/`), its authority, its stubs and the kept runs of its controls. |
 | `tools/`, `profiles/` | Parcel A's work, the process profile tool (`tools/profile/README.md`), and in `profiles/` the profile it wrote for each kit; and parcel A's gate (`tools/profile/gate/`), the same. |
-| `calib/` | Parcel X's gate (`calib/gate/`), the same. |
+| `calib/` | Parcel X's work, the extraction flow and the ring's prediction (`calib/README.md`), with the parcel's own structures (`compare.py`), its results (`passed.json`) and its tests in `calib/tests/`; and parcel X's gate (`calib/gate/`), the same. |
 | `rtl/`, `tb/` | Parcel D's work, the adapter skeleton in plain Verilog (`rtl/README.md`), and its tests in `tb/`; and parcel D's gate (`rtl/gate/`), the same. |
 | `reference/` | Parcel R's gate (`reference/gate/`), the same, and three probes of that gate with their kept outputs. |
 | `third_party/` | Files fetched from others and kept byte for byte, each listed in `third_party/MANIFEST.json` with its source, licence and hash; the manifest's own hash is in the registry. |
@@ -181,8 +185,8 @@ OPENPHY_ENV_HOST=NAME python -I -B gates/parts gates/parts.json OUTDIR
 A first run prints the Python version, then one line for each check: `ok` for a check that holds (line
 endings, the fetched files, the rates, the targets file against its script, the standings, the interface, the
 registry), `FAIL` and the reason for one that does not, and `note` for what was not run and why. Today, by the
-command's code, the gates of X and R are noted as not run, because their parcels' work does not exist yet, and
-the gates of M, A and D are run on their parcels' work. Before any parcel's work was in the tree, a run with
+command's code, the gate of R is noted as not run, because its parcel's work does not exist yet, and the gates of
+M, A, X and D are run on their parcels' work. Before any parcel's work was in the tree, a run with
 `--no-tests` on 2026-12-10 printed, among its lines,
 
 ```
@@ -900,7 +904,9 @@ it (an owner can change the mode). As root everything can be written, so as root
   use them. A tool's start-up file in its working directory, when that is the tree (Magic reads `./.magicrc`), is
   not held either. The only Magic a gate starts itself is `magic --version` (in `calib/gate/check.py` and
   `env/inside.py check`); whether that reads a start-up file in its working directory was not checked. The Magic of
-  an extraction is started by the parcel's flow (the stub `calib/gate/stubs/pass_flow.py`, with `-rcfile`). A login or
+  an extraction is started by the parcel's flow (`calib/flow.py`, with `-rcfile /dev/null`, in a working directory of
+  its own outside the tree), and in the gate's controls by its stub `calib/gate/stubs/pass_flow.py` (with
+  `-rcfile`). A login or
   interactive shell started after a parcel's process would read the home's `.bashrc` (mode 666) or a `.profile`
   the process made; no command of `env/run`, `env/inside.py` or `sim/spice.py` starts one then (`env/run`'s login
   shell is the container's first process and runs before the command exists, then becomes Python; `env/inside.py`
