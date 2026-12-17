@@ -266,6 +266,7 @@
       "gate_sha256": "9175471ab1550d4b16176baf07d838b2259a48d1ba2651672fa77579ad8c14a3",
       "pass_lines_sha256": "0cdc07c7c7ef705b25bf92aa94cc6a2936cbb89a9e6211d37e84ba3d7b28cbc2",
       "work": "calib/flow.py",
+      "merged": true,
       "in_image": true,
       "command": [
         "calib/gate/check.py"

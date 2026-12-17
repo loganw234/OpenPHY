@@ -1,0 +1,392 @@
+{
+ "netlist": "third_party/ttgf0p2-vga-ring-osc/sim/spice/tt_um_algofoogle_vgaringosc.from_gds.sim.spice",
+ "netlist_sha256": "375a0075825b4bc3af53bae0c090d2af17eb632adb1fcb61fe938eab8e47a909",
+ "kit": "gf180mcuD",
+ "corner": {
+  "process_section": "typical",
+  "supply_v": 3.3,
+  "temperature_c": 25.0
+ },
+ "method": "calib/ring.py's docstring: the cone of the head's output net in the published extraction, its loads, its R and C cards; sim/spice.py, gf180mcuD typical, 3.3 V, 25 C; period t4 - t3 at the head's output",
+ "made": "2026-12-15 15:08:55 +0100",
+ "taps": {
+  "3": {
+   "clksel": 2,
+   "body_sha256": "b43f8c5a750daa209981c5a0efd24e3206231e194c1d6ef695f806f25953305d",
+   "period_s": 4.553400000000001e-09,
+   "period_before_s": 4.55461e-09,
+   "t2_s": 9.56939e-09,
+   "t3_s": 1.4124e-08,
+   "t4_s": 1.86774e-08,
+   "wall_s": 17.9,
+   "deck_kept_in": "build/sim/px_ring_3-26830b2cad",
+   "simulator": "** ngspice-47 : Circuit level simulation program",
+   "counts": {
+    "transistors_in_cone": 878,
+    "loads": 36,
+    "r_cards": 270,
+    "c_cards": 3759,
+    "c_cards_other_node_outside": 1428,
+    "inputs": [
+     "ena",
+     "rst_n",
+     "ui_in[0]",
+     "ui_in[1]",
+     "ui_in[2]",
+     "ui_in[3]"
+    ]
+   }
+  },
+  "5": {
+   "clksel": 3,
+   "body_sha256": "5bd4aa3a35d40c2c11664a772e787fb5eb479b0c4324be75d0262d08d8b1eef1",
+   "period_s": 5.083400000000002e-09,
+   "period_before_s": 5.0835000000000005e-09,
+   "t2_s": 1.03569e-08,
+   "t3_s": 1.54404e-08,
+   "t4_s": 2.05238e-08,
+   "wall_s": 20.0,
+   "deck_kept_in": "build/sim/px_ring_5-eb0fc398c8",
+   "simulator": "** ngspice-47 : Circuit level simulation program",
+   "counts": {
+    "transistors_in_cone": 878,
+    "loads": 36,
+    "r_cards": 270,
+    "c_cards": 3759,
+    "c_cards_other_node_outside": 1428,
+    "inputs": [
+     "ena",
+     "rst_n",
+     "ui_in[0]",
+     "ui_in[1]",
+     "ui_in[2]",
+     "ui_in[3]"
+    ]
+   }
+  },
+  "7": {
+   "clksel": 4,
+   "body_sha256": "5d020720f30c0d8683328613ae2c3cbea55cf3b426ece0d8281131b853da9860",
+   "period_s": 5.763199999999998e-09,
+   "period_before_s": 5.763000000000002e-09,
+   "t2_s": 1.14521e-08,
+   "t3_s": 1.72151e-08,
+   "t4_s": 2.29783e-08,
+   "wall_s": 22.6,
+   "deck_kept_in": "build/sim/px_ring_7-8e49fe0263",
+   "simulator": "** ngspice-47 : Circuit level simulation program",
+   "counts": {
+    "transistors_in_cone": 878,
+    "loads": 36,
+    "r_cards": 270,
+    "c_cards": 3759,
+    "c_cards_other_node_outside": 1428,
+    "inputs": [
+     "ena",
+     "rst_n",
+     "ui_in[0]",
+     "ui_in[1]",
+     "ui_in[2]",
+     "ui_in[3]"
+    ]
+   }
+  },
+  "9": {
+   "clksel": 5,
+   "body_sha256": "22e8f9bcc9fb42a7f9e4a2d3afd16819df99a8863926c910a7d238f022b7d797",
+   "period_s": 6.272600000000001e-09,
+   "period_before_s": 6.272499999999999e-09,
+   "t2_s": 1.22093e-08,
+   "t3_s": 1.84818e-08,
+   "t4_s": 2.47544e-08,
+   "wall_s": 26.3,
+   "deck_kept_in": "build/sim/px_ring_9-4192e1a149",
+   "simulator": "** ngspice-47 : Circuit level simulation program",
+   "counts": {
+    "transistors_in_cone": 878,
+    "loads": 36,
+    "r_cards": 270,
+    "c_cards": 3759,
+    "c_cards_other_node_outside": 1428,
+    "inputs": [
+     "ena",
+     "rst_n",
+     "ui_in[0]",
+     "ui_in[1]",
+     "ui_in[2]",
+     "ui_in[3]"
+    ]
+   }
+  },
+  "13": {
+   "clksel": 6,
+   "body_sha256": "daf9bd71718a30b996c92d758db14d73b2c0e77e2bdff68778f8e39686976dd3",
+   "period_s": 7.120200000000001e-09,
+   "period_before_s": 7.1218e-09,
+   "t2_s": 1.34461e-08,
+   "t3_s": 2.05679e-08,
+   "t4_s": 2.76881e-08,
+   "wall_s": 26.6,
+   "deck_kept_in": "build/sim/px_ring_13-02ae163f9c",
+   "simulator": "** ngspice-47 : Circuit level simulation program",
+   "counts": {
+    "transistors_in_cone": 878,
+    "loads": 36,
+    "r_cards": 270,
+    "c_cards": 3759,
+    "c_cards_other_node_outside": 1428,
+    "inputs": [
+     "ena",
+     "rst_n",
+     "ui_in[0]",
+     "ui_in[1]",
+     "ui_in[2]",
+     "ui_in[3]"
+    ]
+   }
+  },
+  "17": {
+   "clksel": 7,
+   "body_sha256": "d468875ba9bcda5f9b83baa4a4bad459258b5a1db33ec3a112b3612d57659dbe",
+   "period_s": 8.1311e-09,
+   "period_before_s": 8.131499999999999e-09,
+   "t2_s": 1.49621e-08,
+   "t3_s": 2.30936e-08,
+   "t4_s": 3.12247e-08,
+   "wall_s": 30.6,
+   "deck_kept_in": "build/sim/px_ring_17-a04bd008a1",
+   "simulator": "** ngspice-47 : Circuit level simulation program",
+   "counts": {
+    "transistors_in_cone": 878,
+    "loads": 36,
+    "r_cards": 270,
+    "c_cards": 3759,
+    "c_cards_other_node_outside": 1428,
+    "inputs": [
+     "ena",
+     "rst_n",
+     "ui_in[0]",
+     "ui_in[1]",
+     "ui_in[2]",
+     "ui_in[3]"
+    ]
+   }
+  },
+  "21": {
+   "clksel": 8,
+   "body_sha256": "a016ef4299f29a6b5ec91c362b3c5f770d81786c4a75f59433843d78293b67ed",
+   "period_s": 9.340800000000003e-09,
+   "period_before_s": 9.340899999999999e-09,
+   "t2_s": 1.68104e-08,
+   "t3_s": 2.61513e-08,
+   "t4_s": 3.54921e-08,
+   "wall_s": 33.1,
+   "deck_kept_in": "build/sim/px_ring_21-bd061059ce",
+   "simulator": "** ngspice-47 : Circuit level simulation program",
+   "counts": {
+    "transistors_in_cone": 878,
+    "loads": 36,
+    "r_cards": 270,
+    "c_cards": 3759,
+    "c_cards_other_node_outside": 1428,
+    "inputs": [
+     "ena",
+     "rst_n",
+     "ui_in[0]",
+     "ui_in[1]",
+     "ui_in[2]",
+     "ui_in[3]"
+    ]
+   }
+  },
+  "25": {
+   "clksel": 9,
+   "body_sha256": "14330b37acda16ef9e9ced4ecfde40ec10c17c9a5daf8234418c66f73d027030",
+   "period_s": 1.0350100000000002e-08,
+   "period_before_s": 1.0350099999999999e-08,
+   "t2_s": 1.83225e-08,
+   "t3_s": 2.86726e-08,
+   "t4_s": 3.90227e-08,
+   "wall_s": 37.0,
+   "deck_kept_in": "build/sim/px_ring_25-0c19e6eceb",
+   "simulator": "** ngspice-47 : Circuit level simulation program",
+   "counts": {
+    "transistors_in_cone": 878,
+    "loads": 36,
+    "r_cards": 270,
+    "c_cards": 3759,
+    "c_cards_other_node_outside": 1428,
+    "inputs": [
+     "ena",
+     "rst_n",
+     "ui_in[0]",
+     "ui_in[1]",
+     "ui_in[2]",
+     "ui_in[3]"
+    ]
+   }
+  },
+  "33": {
+   "clksel": 10,
+   "body_sha256": "c8834f6f0a22b3d1947f06f509ce7f7aa684ec2c0928bc6a819b1f7184c2e597",
+   "period_s": 1.3145700000000001e-08,
+   "period_before_s": 1.3145599999999999e-08,
+   "t2_s": 2.25831e-08,
+   "t3_s": 3.57287e-08,
+   "t4_s": 4.88744e-08,
+   "wall_s": 43.1,
+   "deck_kept_in": "build/sim/px_ring_33-172386b2a3",
+   "simulator": "** ngspice-47 : Circuit level simulation program",
+   "counts": {
+    "transistors_in_cone": 878,
+    "loads": 36,
+    "r_cards": 270,
+    "c_cards": 3759,
+    "c_cards_other_node_outside": 1428,
+    "inputs": [
+     "ena",
+     "rst_n",
+     "ui_in[0]",
+     "ui_in[1]",
+     "ui_in[2]",
+     "ui_in[3]"
+    ]
+   }
+  },
+  "41": {
+   "clksel": 11,
+   "body_sha256": "4b60a849f8d71424b4ddee8569b961c80177d902970efaedfc848f175500631e",
+   "period_s": 1.4482399999999999e-08,
+   "period_before_s": 1.4482400000000002e-08,
+   "t2_s": 2.4425e-08,
+   "t3_s": 3.89074e-08,
+   "t4_s": 5.33898e-08,
+   "wall_s": 47.1,
+   "deck_kept_in": "build/sim/px_ring_41-a8c6417301",
+   "simulator": "** ngspice-47 : Circuit level simulation program",
+   "counts": {
+    "transistors_in_cone": 878,
+    "loads": 36,
+    "r_cards": 270,
+    "c_cards": 3759,
+    "c_cards_other_node_outside": 1428,
+    "inputs": [
+     "ena",
+     "rst_n",
+     "ui_in[0]",
+     "ui_in[1]",
+     "ui_in[2]",
+     "ui_in[3]"
+    ]
+   }
+  },
+  "49": {
+   "clksel": 12,
+   "body_sha256": "e554711e735183442147112ec329650c24d89e29b63dac41fe84c757366bd63a",
+   "period_s": 1.6912099999999998e-08,
+   "period_before_s": 1.69121e-08,
+   "t2_s": 2.81518e-08,
+   "t3_s": 4.50639e-08,
+   "t4_s": 6.1976e-08,
+   "wall_s": 50.7,
+   "deck_kept_in": "build/sim/px_ring_49-7d91e349b9",
+   "simulator": "** ngspice-47 : Circuit level simulation program",
+   "counts": {
+    "transistors_in_cone": 878,
+    "loads": 36,
+    "r_cards": 270,
+    "c_cards": 3759,
+    "c_cards_other_node_outside": 1428,
+    "inputs": [
+     "ena",
+     "rst_n",
+     "ui_in[0]",
+     "ui_in[1]",
+     "ui_in[2]",
+     "ui_in[3]"
+    ]
+   }
+  },
+  "65": {
+   "clksel": 13,
+   "body_sha256": "2f7065a87a3e357eeb59a7afdcf8d5ee9c1f2aa104f2bdad059dead53a174822",
+   "period_s": 2.0175799999999997e-08,
+   "period_before_s": 2.01756e-08,
+   "t2_s": 3.29292e-08,
+   "t3_s": 5.31048e-08,
+   "t4_s": 7.32806e-08,
+   "wall_s": 59.2,
+   "deck_kept_in": "build/sim/px_ring_65-8d0c4c3e40",
+   "simulator": "** ngspice-47 : Circuit level simulation program",
+   "counts": {
+    "transistors_in_cone": 878,
+    "loads": 36,
+    "r_cards": 270,
+    "c_cards": 3759,
+    "c_cards_other_node_outside": 1428,
+    "inputs": [
+     "ena",
+     "rst_n",
+     "ui_in[0]",
+     "ui_in[1]",
+     "ui_in[2]",
+     "ui_in[3]"
+    ]
+   }
+  },
+  "97": {
+   "clksel": 14,
+   "body_sha256": "56a50785bcb4c4a74986d77fa9c1eaaa1210408731795a9f8c90263f06e3f1fe",
+   "period_s": 2.7939199999999994e-08,
+   "period_before_s": 2.7939500000000003e-08,
+   "t2_s": 4.46033e-08,
+   "t3_s": 7.25428e-08,
+   "t4_s": 1.00482e-07,
+   "wall_s": 77.8,
+   "deck_kept_in": "build/sim/px_ring_97-8b4e0b49c2",
+   "simulator": "** ngspice-47 : Circuit level simulation program",
+   "counts": {
+    "transistors_in_cone": 878,
+    "loads": 36,
+    "r_cards": 270,
+    "c_cards": 3759,
+    "c_cards_other_node_outside": 1428,
+    "inputs": [
+     "ena",
+     "rst_n",
+     "ui_in[0]",
+     "ui_in[1]",
+     "ui_in[2]",
+     "ui_in[3]"
+    ]
+   }
+  },
+  "161": {
+   "clksel": 15,
+   "body_sha256": "e20167eec15956a0fe3f90fa1de368bc248ca829218689cd137ad5480e333d33",
+   "period_s": 4.2117000000000006e-08,
+   "period_before_s": 4.2116799999999995e-08,
+   "t2_s": 6.57952e-08,
+   "t3_s": 1.07912e-07,
+   "t4_s": 1.50029e-07,
+   "wall_s": 110.0,
+   "deck_kept_in": "build/sim/px_ring_161-87a4488b26",
+   "simulator": "** ngspice-47 : Circuit level simulation program",
+   "counts": {
+    "transistors_in_cone": 878,
+    "loads": 36,
+    "r_cards": 270,
+    "c_cards": 3759,
+    "c_cards_other_node_outside": 1428,
+    "inputs": [
+     "ena",
+     "rst_n",
+     "ui_in[0]",
+     "ui_in[1]",
+     "ui_in[2]",
+     "ui_in[3]"
+    ]
+   }
+  }
+ }
+}
