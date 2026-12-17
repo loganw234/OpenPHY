@@ -906,11 +906,10 @@ it (an owner can change the mode). As root everything can be written, so as root
   `env/inside.py check`); whether that reads a start-up file in its working directory was not checked. The Magic of
   an extraction is started by the parcel's flow (`calib/flow.py`, with `-rcfile /dev/null`, in a working directory of
   its own outside the tree), and in the gate's controls by its stub `calib/gate/stubs/pass_flow.py` (with
-  `-rcfile`). A login or
-  interactive shell started after a parcel's process would read the home's `.bashrc` (mode 666) or a `.profile`
-  the process made; no command of `env/run`, `env/inside.py` or `sim/spice.py` starts one then (`env/run`'s login
-  shell is the container's first process and runs before the command exists, then becomes Python; `env/inside.py`
-  no longer asks `bash` where a tool is).
+  `-rcfile`). A login or interactive shell started after a parcel's process would read the home's `.bashrc` (mode
+  666) or a `.profile` the process made; no command of `env/run`, `env/inside.py` or `sim/spice.py` starts one then
+  (`env/run`'s login shell is the container's first process and runs before the command exists, then becomes
+  Python; `env/inside.py` no longer asks `bash` where a tool is).
 - What the image's login files start by name, before the pinned `PATH` is set. They run with the login shell's own
   `PATH`, whose first entry is `/headless/.local/bin`; the user can make it. In a trace under a near-empty
   environment (`env -i HOME=/headless bash -lc true`), with a planted program of each name there, they started
@@ -932,8 +931,12 @@ it (an owner can change the mode). As root everything can be written, so as root
   `/foss/tools/*/*/*/bin`.
 - KLayout's own Python. In a run (`klayout -b -r`) its search path held the image's relative name before the mask
   (not with it, in two runs), and two directories under the home, `/headless/.klayout/salt/KLayoutPluginUtils/python` and
-  `/headless/.klayout/salt/klayout_em_export/python`, which the user can write. The only KLayout the tree starts is
-  `klayout -v` in `env/inside.py check`.
+  `/headless/.klayout/salt/klayout_em_export/python`, which the user can write. Beside `klayout -v` in
+  `env/inside.py check`, the tree starts KLayout through KLayout-PEX: `calib/flow.py` gives `kpex extract` a GDS
+  file and no LVS database (for the parcel's own comparisons; the gate never calls it), and KLayout-PEX's code in
+  the image (`klayout_pex/kpex_cli.py`, `klayout_pex/klayout/lvs_runner.py`) then starts KLayout's program for its
+  LVS run (`klayout -b -r`), by the name `klayout` unless `KPEX_KLAYOUT_EXE` names another; its cache of such runs
+  is under the flow's new output directory, so none is reused.
 - A container not started by `env/run` (a caller that sets `OPENPHY_IN_IMAGE=1` on a machine of its own): no mask
   and no first process of `env/run`'s there.
 - Other places the image's environment names that the user can write: `KLAYOUT_HOME` and the first entry of

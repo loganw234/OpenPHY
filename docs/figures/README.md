@@ -101,8 +101,10 @@ Limits of the checks, stated plainly:
   none and all three merged; and the tree itself) and the eight stops it made are recorded in the lead's working
   ledger, not in the tree (the copy of that ledger in `ledger/` ends on 2026-12-11). The verifier WVIS2 ran 122
   states in copies the same day, recorded there too. The states VIS3 drew in copies on 2026-12-16 (the sixteen
-  mixes of M, A, X and D merged or not, among them main before X's merge, byte for byte as e5b0dc6 drew its
-  figures, and the tree itself) and the stops it made are recorded in the lead's working ledger too.
+  mixes of M, A, X and D merged or not, and in each of the eight without X the four figures byte for byte as
+  e5b0dc6's program drew them in the same copy; among them main before X's merge, whose four figures are byte for
+  byte e5b0dc6's committed ones and whose `SOURCES.md` is not, as it names X's words; and the tree itself) and the
+  nine stops it made are recorded in the lead's working ledger too.
 - A parcel that is registered later, or R, has no sentence for its work: when its work file comes into the tree,
   marked or not, the program stops, and its words go into `BUILT` (and any text its work makes untrue into `TX`
   and `STATES`) before the figures are drawn again. So `tests/test_figures.py` fails on a seam that brings R's work
@@ -114,8 +116,9 @@ Limits of the checks, stated plainly:
   or `mailto:a` would pass it.
 - A figure's meaning in a browser is not seen: the first figures were rendered with cairosvg only, with room left
   around every text; the figures of the merged tree were rendered with cairosvg by the verifier WVIS2, 700 and
-  1400 pixels wide, which found no text out of its box or over another; no browser's rendering has been looked
-  at.
+  1400 pixels wide, which found no text out of its box or over another; those of the tree with X merged were
+  rendered the same way by VIS3 on 2026-12-16 and looked at by eye, with nothing measured; no browser's rendering
+  has been looked at.
 - The colour pairs are the program's declared pairs; colour is never the only carrier of a meaning (a state is also a
   word or a dashed against a solid outline), but a dashed outline is explained by the legend of the figure that uses
   it (aim and parcels), not by a word inside each box. While A is not merged, the Process profile box has no word

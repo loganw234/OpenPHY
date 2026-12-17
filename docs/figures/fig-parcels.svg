@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 938" width="760" height="938" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 948" width="760" height="948" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
 <title id="t">Parcels and their gates</title>
 <desc id="d">Cards for the parcels of gates/parcels.json. Five registered parcels, M, A, X, D and R, each have a gate written and registered; the work of M, A, X and D is in the tree and marked merged, and the work of R is not there yet. Four cell parcels and two second-wave parcels are only reserved: a name and a directory, nothing more. Parcel X's ring is another design's ring oscillator, on gf180mcu, and no oscillator of this PHY: its periods are predicted from that design's published extraction, which X did not extract.</desc>
-<rect x="0" y="0" width="760" height="938" fill="#ffffff"/>
+<rect x="0" y="0" width="760" height="948" fill="#ffffff"/>
 <text x="30" y="44" font-size="22" fill="#1b2733" font-weight="bold">Parcels and their gates</text>
 <text x="30" y="70" font-size="14" fill="#4a5866">Every registered gate is written. Work merged: M, A, X and D; not there yet: R.</text>
 <rect x="30" y="87" width="26" height="16" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
@@ -57,37 +57,37 @@
 <text x="535" y="553" font-size="14" fill="#1b2733">not there yet</text>
 <text x="30" y="596" font-size="14" fill="#4a5866">X's ring is another design's ring oscillator, on gf180mcu; no oscillator of this PHY.</text>
 <text x="30" y="616" font-size="14" fill="#4a5866">Its periods are predicted from that design's published extraction; X did not extract it.</text>
-<text x="30" y="642" font-size="16" fill="#8a4b00" font-weight="bold">Reserved, the cell parcels: a name and a directory only</text>
-<text x="30" y="664" font-size="14" fill="#4a5866">They start when A's SG13G2 profile has passed its seam test.</text>
-<rect x="30" y="678" width="165" height="96" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
-<text x="44" y="708" font-size="22" fill="#8a4b00" font-weight="bold">F1</text>
-<text x="82" y="702" font-size="14" fill="#1b2733" font-weight="bold">Ring</text>
-<text x="44" y="762" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">cells/ring/</text>
-<rect x="208.3" y="678" width="165" height="96" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
-<text x="222.3" y="708" font-size="22" fill="#8a4b00" font-weight="bold">F2</text>
-<text x="260.3" y="702" font-size="14" fill="#1b2733" font-weight="bold">Sampler</text>
-<text x="222.3" y="762" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">cells/sampler/</text>
-<rect x="386.7" y="678" width="165" height="96" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
-<text x="400.7" y="708" font-size="22" fill="#8a4b00" font-weight="bold">F3</text>
-<text x="438.7" y="702" font-size="14" fill="#1b2733" font-weight="bold">Output</text>
-<text x="438.7" y="720" font-size="14" fill="#1b2733" font-weight="bold">stage</text>
-<text x="400.7" y="762" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">cells/txstage/</text>
-<rect x="565" y="678" width="165" height="96" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
-<text x="579" y="708" font-size="22" fill="#8a4b00" font-weight="bold">F4</text>
-<text x="617" y="702" font-size="14" fill="#1b2733" font-weight="bold">Rotator</text>
-<text x="617" y="720" font-size="14" fill="#1b2733" font-weight="bold">and</text>
-<text x="617" y="738" font-size="14" fill="#1b2733" font-weight="bold">dividers</text>
-<text x="579" y="762" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">cells/rotator/</text>
-<text x="30" y="800" font-size="16" fill="#8a4b00" font-weight="bold">Reserved, the second wave</text>
-<rect x="30" y="814" width="165" height="96" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
-<text x="44" y="844" font-size="22" fill="#8a4b00" font-weight="bold">L</text>
-<text x="82" y="838" font-size="14" fill="#1b2733" font-weight="bold">Layout</text>
-<text x="82" y="856" font-size="14" fill="#1b2733" font-weight="bold">route</text>
-<text x="44" y="898" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">layout/</text>
-<rect x="208.3" y="814" width="165" height="96" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
-<text x="222.3" y="844" font-size="22" fill="#8a4b00" font-weight="bold">C</text>
-<text x="260.3" y="838" font-size="14" fill="#1b2733" font-weight="bold">Planner</text>
-<text x="222.3" y="898" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">tools/planner/</text>
-<text x="392.7" y="854" font-size="14" fill="#4a5866">A reserved parcel has no gate yet:</text>
-<text x="392.7" y="876" font-size="14" fill="#4a5866">its directories are only reserved.</text>
+<text x="30" y="652" font-size="16" fill="#8a4b00" font-weight="bold">Reserved, the cell parcels: a name and a directory only</text>
+<text x="30" y="674" font-size="14" fill="#4a5866">They start when A's SG13G2 profile has passed its seam test.</text>
+<rect x="30" y="688" width="165" height="96" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="44" y="718" font-size="22" fill="#8a4b00" font-weight="bold">F1</text>
+<text x="82" y="712" font-size="14" fill="#1b2733" font-weight="bold">Ring</text>
+<text x="44" y="772" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">cells/ring/</text>
+<rect x="208.3" y="688" width="165" height="96" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="222.3" y="718" font-size="22" fill="#8a4b00" font-weight="bold">F2</text>
+<text x="260.3" y="712" font-size="14" fill="#1b2733" font-weight="bold">Sampler</text>
+<text x="222.3" y="772" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">cells/sampler/</text>
+<rect x="386.7" y="688" width="165" height="96" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="400.7" y="718" font-size="22" fill="#8a4b00" font-weight="bold">F3</text>
+<text x="438.7" y="712" font-size="14" fill="#1b2733" font-weight="bold">Output</text>
+<text x="438.7" y="730" font-size="14" fill="#1b2733" font-weight="bold">stage</text>
+<text x="400.7" y="772" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">cells/txstage/</text>
+<rect x="565" y="688" width="165" height="96" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="579" y="718" font-size="22" fill="#8a4b00" font-weight="bold">F4</text>
+<text x="617" y="712" font-size="14" fill="#1b2733" font-weight="bold">Rotator</text>
+<text x="617" y="730" font-size="14" fill="#1b2733" font-weight="bold">and</text>
+<text x="617" y="748" font-size="14" fill="#1b2733" font-weight="bold">dividers</text>
+<text x="579" y="772" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">cells/rotator/</text>
+<text x="30" y="810" font-size="16" fill="#8a4b00" font-weight="bold">Reserved, the second wave</text>
+<rect x="30" y="824" width="165" height="96" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="44" y="854" font-size="22" fill="#8a4b00" font-weight="bold">L</text>
+<text x="82" y="848" font-size="14" fill="#1b2733" font-weight="bold">Layout</text>
+<text x="82" y="866" font-size="14" fill="#1b2733" font-weight="bold">route</text>
+<text x="44" y="908" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">layout/</text>
+<rect x="208.3" y="824" width="165" height="96" rx="8" fill="#ffffff" stroke="#8a4b00" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="222.3" y="854" font-size="22" fill="#8a4b00" font-weight="bold">C</text>
+<text x="260.3" y="848" font-size="14" fill="#1b2733" font-weight="bold">Planner</text>
+<text x="222.3" y="908" font-size="14" fill="#1b2733" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">tools/planner/</text>
+<text x="392.7" y="864" font-size="14" fill="#4a5866">A reserved parcel has no gate yet:</text>
+<text x="392.7" y="886" font-size="14" fill="#4a5866">its directories are only reserved.</text>
 </svg>

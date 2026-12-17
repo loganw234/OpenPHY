@@ -924,7 +924,7 @@ def fig_parcels():
         y += 18
         f.text(MARGIN, y, TX["par_x_ring_1"], x_src, fill=MUTED, maxw=W - 2 * MARGIN)
         f.text(MARGIN, y + 20, TX["par_x_ring_2"], x_src, fill=MUTED, maxw=W - 2 * MARGIN)
-        y += 20
+        y += 30
     y += 26
     f.text(MARGIN, y, TX["par_reserved_head"], [W_("par_reserved"), dirs_t], size=SZ_HEAD, weight="bold", fill=AMBER)
     f.text(MARGIN, y + 22, "They start when A's SG13G2 profile has passed its seam test.", W_("par_start"), fill=MUTED,
