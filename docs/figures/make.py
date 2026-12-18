@@ -27,14 +27,28 @@ What the check holds, and what it does not.
 - The texts that say what is or is not built are CHOSEN from the tree: a registered parcel is "not there yet"
   (its work file absent, no "merged" mark) or "merged" (its work file a file of the tree, the mark set, and
   words for it in BUILT); the kits' profiles are all absent while the parcel they are due with is not merged
-  and all present once it is.  Any other state (a reserved parcel's directory present; a work file present
-  and not marked, or marked and absent; a merged parcel BUILT has no words for; some profiles present) has
-  no sentence: the program stops with ONE FAIL line that names the state and the texts that depend on it (it
-  does not write sentences of its own).
+  and all present once it is.  The reserved parcels are sorted into the two groups the figures name, each
+  parcel by its own entry, never by its place in the list: a cell parcel has every directory under the
+  directory the README's words on the cell parcels give (cells/), a parcel of the second wave enters it; and
+  each group is held to the README's words (four cell parcels; the second wave named).  Any other state (a
+  reserved parcel's directory, or anything at its name, present; a work file present and not marked, or
+  marked and absent; a merged parcel BUILT has no words for, or whose README no longer holds them; some
+  profiles present; a work file, a profile or a reserved directory present in another letter case; a reserved
+  parcel in neither group, or a group other than the words say; a gate's directory, a kit's manifest or a
+  file of the interface missing; a gate with no control that must fail or none that must pass; the profiles
+  due with another parcel; every parcel merged) has no sentence: the program stops with ONE FAIL line that
+  names the state and the texts that depend on it (it does not write sentences of its own).
+- Each such text names its row of the STATES table, and every test of the tree it rests on has a kind (work,
+  reserved, profile, groups, gates, exists, controls); on every run the program holds that each text resting
+  on a test names a row of its own figure and that the row's facts take in every such kind, so that a FAIL
+  line for a state of that kind names the text.  It holds this in the state it draws, and in no other.
+- A text given a width (maxw) is held to it by an estimate (its characters times its size times a mean width
+  for its kind, CHAR below): a text over it stops the program.  Where a text lies is not checked.
 - --check also: compares each figure and docs/figures/SOURCES.md with what the program would write; holds
   every figure to a list of element names and attribute names (the two lists below, which are what the
   program writes) and to the namespace as its only address; refuses a file in docs/figures/ that the program
-  neither writes nor names.
+  neither writes nor names, passing over a directory named __pycache__ (what Python writes when this file is
+  imported without -B).
 """
 import html
 import json
@@ -72,6 +86,8 @@ ATTRIBUTES = {"xmlns", "viewBox", "width", "height", "role", "aria-labelledby", 
 NAMESPACE = "http://www.w3.org/2000/svg"
 FIGURE_FILES = ["fig-aim.svg", "fig-rates.svg", "fig-parcels.svg", "fig-method.svg"]
 OTHER_FILES = ["SOURCES.md", "README.md", "make.py"]  # the program writes SOURCES.md; it names the other two
+PASSED_OVER = "__pycache__"  # a directory of this name in docs/figures/ is not a stray file (Python writes it)
+SECOND = "second wave"       # the registry's `enters` of the parcels the parcels figure draws as the second wave
 
 # ---------------------------------------------------------------------------------------------------
 # The words the figures use that no data file gives: (file, the words as they stand in that file).  Each is
@@ -103,7 +119,7 @@ WORDS = {
     "par_reserved": ("README.md", "the four cell parcels (`cells/`: the ring oscillator, the sampler, the output stage, "
                                   "the phase rotator and dividers) are only reserved"),
     "par_start": ("README.md", "start when A's SG13G2 profile has passed its seam test"),
-    "par_second": ("README.md", "then a second wave, the layout route and the"),
+    "par_second": ("README.md", "then a second wave, the layout route and the planner"),
     "par_dirs": ("gates/parcels.json", "A parcel is 'registered' once its gate exists; before that its directories "
                                        "are only reserved"),
     "par_x_gate": ("README.md", "reports a gf180mcu ring oscillator predicted from its public extracted netlist"),
@@ -111,7 +127,8 @@ WORDS = {
     "me_say": ("PLAN.md", "No claim rests on an agent's say-so."),
     "me_sec8": ("PLAN.md", "## 8. How a round is held"),
     "me_gate1": ("README.md", "Each parcel's gate is the lead's"),
-    "me_stub": ("README.md", "is run against a stub that must fail and one that must pass before the parcel starts"),
+    "me_stub": ("README.md", "is run against stubs, one or more that must fail and one or more that must pass, before the "
+                             "parcel starts"),
     "me_writer": ("PLAN.md", "The parcel builds what must pass the gate; it may add tests and may not change the gate"),
     "me_brief": ("PLAN.md", "the briefs list the files"),
     "me_ver_head": ("README.md", "Verifiers told to refute, on copies with planted errors."),
@@ -183,78 +200,108 @@ TX = {
     "me_run_some": "The gates of {merged} are run on their parcels' work, which is in the tree.",
 }
 
-# Every text whose truth depends on what is in the tree: (figure, the text, the sentences it can take and in
+# Every text whose truth depends on what is in the tree: (key, figure, the text, the sentences it can take and in
 # which state, the test that chooses or holds it, the facts it depends on).  Written into SOURCES.md; the facts
 # name the texts a FAIL line lists.  {merged} and {not yet} are the registered parcels in that state, in the
-# registry's order.  A state with no sentence is any state the third column does not name: the program stops.
+# registry's order.  A state with no sentence is any state the fourth column does not name: the program stops.
+# Each text drawn names its row by the key (Fig.text's `row`), and on every run each text that rests on a test of
+# the tree must name a row of its own figure whose facts take in the kind of every such test (states_hold).
+# The kinds: work (a registered parcel's work file and mark), reserved (a reserved parcel's directories), profile
+# (the kits' profile files), groups (the reserved parcels' two groups), gates (a registered gate's directory),
+# exists (the interface's two files and the kits' manifests), controls (each gate's controls in the registry).
 STATES = [
-    ("fig-aim.svg", "description: what the solid outlines mark",
+    ("aim-desc", "fig-aim.svg", "description: what the solid outlines mark",
      "A not merged: 'Solid outlines mark what exists today (the interface and the three kits)'. A merged: '(the "
      "interface, the three kits and a process profile for each)', and the sentence 'Parcel A's tool that writes a "
      "kit's process profile is in the tree.'. D merged: the sentence 'No adapter is built: parcel D's Verilog is the "
      "adapter skeleton.'. M's and X's states add nothing (the figure draws neither parcel's work)",
-     "A merged, D merged (as in the rows below)", {"work", "profile"}),
-    ("fig-aim.svg", "legend `%s`" % TX["aim_legend_aim"], "one sentence in every state",
+     "the interface's two files and each kit's manifest exist; A merged, D merged (as in the rows below)",
+     {"work", "profile", "exists"}),
+    ("aim-today", "fig-aim.svg", "legend `exists today`", "one sentence in every state",
+     "held by: the interface's two files and each kit's manifest exist; A merged: also as for the process profile "
+     "box", {"exists", "work", "profile"}),
+    ("aim-legend-aim", "fig-aim.svg", "legend `%s`" % TX["aim_legend_aim"], "one sentence in every state",
      "held by: no reserved parcel's directory in the tree, and the work file of each registered parcel that is not "
-     "merged absent", {"work", "reserved"}),
-    ("fig-aim.svg", "`%s`" % TX["aim_adapters"], "one sentence in every state",
+     "merged absent; none merged: the one test that no work file, no reserved directory, no kit profile file and "
+     "no mark is in the tree", {"work", "reserved", "profile"}),
+    ("aim-adapters", "fig-aim.svg", "`%s`" % TX["aim_adapters"], "one sentence in every state",
      "D merged: held by PLAN.md D3's words on the adapter skeleton and rtl/README.md's heading, not by a test (no file "
      "of the tree is named for an adapter); D not merged: also by the test that D's work file is absent", {"work"}),
-    ("fig-aim.svg", "`%s`" % TX["aim_lane_head"], "one sentence in every state",
+    ("aim-iface", "fig-aim.svg", "`The lane's interface, written down`", "one sentence in every state",
+     "spec/interface.json and docs/interface.md exist", {"exists"}),
+    ("aim-lane", "fig-aim.svg", "`%s`" % TX["aim_lane_head"], "one sentence in every state",
      "not tested: no file of the tree is named for the lane", set()),
-    ("fig-aim.svg", "the process profile box: its outline and texts",
+    ("aim-kits", "fig-aim.svg", "each kit's box (solid: it exists today)", "one sentence each in every state",
+     "the kit's manifest of env/kits.json exists", {"exists"}),
+    ("aim-profile", "fig-aim.svg", "the process profile box: its outline and texts",
      "A not merged: dashed, 'Process profile', 'a profile of numbers'. A merged: solid, the same two and '%s'"
      % TX["aim_profile_each"],
      "A merged: A's work file is a file of the tree, A is marked merged, and every kit's profile file of env/kits.json "
      "is a file of the tree; A not merged: A's work file absent, no mark, no kit's profile file", {"work", "profile"}),
-    ("fig-aim.svg", "the generator's `%s`" % TX["aim_gen_note"], "one sentence in every state",
+    ("aim-gen", "fig-aim.svg", "the generator's `%s`" % TX["aim_gen_note"], "one sentence in every state",
      "not tested: no file of the tree is named for the lane's generator (parcel R's work file, "
      "reference/generator.py, would stop the program: R is not in BUILT)", {"work"}),
-    ("fig-aim.svg", "the note on the tool", "A merged: '%s'; A not merged: no such text" % TX["aim_tool"],
+    ("aim-tool", "fig-aim.svg", "the note on the tool", "A merged: '%s'; A not merged: no such text" % TX["aim_tool"],
      "A merged, as above", {"work", "profile"}),
-    ("fig-aim.svg", "the note on circuits and adapters",
+    ("aim-note", "fig-aim.svg", "the note on circuits and adapters",
      "D not merged: '%s'. D merged: '%s' and '%s'" % (TX["aim_nocircuit"], TX["aim_skeleton_1"], TX["aim_skeleton_2"]),
-     "D merged: D's work file is a file of the tree and D is marked merged; D not merged: its work file absent and no "
-     "mark (with no reserved directory, and no work file of a parcel that is not merged); X merged: also X's work file "
-     "and mark, and calib/README.md's words that the ring is another design's published extraction, which the parcel "
-     "did not extract (BUILT)", {"work", "reserved"}),
-    ("fig-rates.svg", "description's 'no oscillator or divider is built yet', and the subtitle `%s`"
+     "D merged: D's work file is a file of the tree and D is marked merged (X's state adds nothing: the note is on "
+     "adapters, not on circuits); D not merged: its work file absent and no mark (with no reserved directory, and no "
+     "work file of a parcel that is not merged; none merged: and no kit profile file), and, X merged, X's work file "
+     "and mark too, and calib/README.md's words that the ring is another design's published extraction, which the "
+     "parcel did not extract (BUILT)", {"work", "reserved", "profile"}),
+    ("rates-desc", "fig-rates.svg", "description's 'no oscillator or divider is built yet', and the subtitle `%s`"
      % TX["rates_sub_plan"], "one sentence each in every state",
      "held by: no reserved parcel's directory in the tree (cells/ring/ and cells/rotator/ among them), and the work "
      "file of each registered parcel that is not merged absent; X merged: also X's work file and mark, and "
      "calib/README.md's words on the ring (BUILT): another design's published extraction, which the parcel did not "
      "extract", {"work", "reserved"}),
-    ("fig-rates.svg", "the note under the grid",
+    ("rates-note", "fig-rates.svg", "the note under the grid",
      "D not merged: '%s'. D merged: '%s'" % (TX["rates_nocircuit"], TX["rates_nocell"]),
      "D merged, as for the aim figure's note; either sentence also held by no reserved directory; X merged: also by "
      "calib/README.md's words on the ring, as above", {"work", "reserved"}),
-    ("fig-parcels.svg", "description: the parcels' work",
+    ("par-desc", "fig-parcels.svg", "description: the parcels, their gates and their work, and the reserved groups",
      "none merged: 'the work of each is not there yet'. Some merged: 'the work of {merged} is in the tree and marked "
-     "merged, and the work of {not yet} is not there yet'. X merged: and the sentence '%s'" % TX["par_x_desc"],
-     "each registered parcel's state (merged or not there yet); X's sentence as for the note on X's ring, below",
-     {"work"}),
-    ("fig-parcels.svg", "the note on parcel X's ring, under the registered cards",
+     "merged, and the work of {not yet} is not there yet'. X merged: and the sentence '%s'. The counts of the two "
+     "reserved groups as the registry sorts them" % TX["par_x_desc"],
+     "each registered parcel's state (merged or not there yet); every registered gate's directory present; no "
+     "reserved parcel's directory in the tree; the reserved parcels' two groups; X's sentence as for the note on X's "
+     "ring, below", {"work", "gates", "reserved", "groups"}),
+    ("par-x", "fig-parcels.svg", "the note on parcel X's ring, under the registered cards",
      "X merged: '%s' and '%s'. X not merged: no such text" % (TX["par_x_ring_1"], TX["par_x_ring_2"]),
      "X merged: X's work file is a file of the tree and X is marked merged; held by calib/README.md's words on the "
      "ring (BUILT: the design's published extraction, its author's, on gf180mcuD, which the parcel did not extract), "
      "README.md's on gate X's ring (a gf180mcu ring oscillator) and on the cell parcels (the ring oscillator's among "
      "them only reserved), and the test that no reserved parcel's directory is in the tree", {"work", "reserved"}),
-    ("fig-parcels.svg", "subtitle", "none merged: '%s'. Some merged: '%s'" % (TX["par_sub"], TX["par_sub_some"]),
-     "each registered parcel's state, and every registered gate's directory present", {"work"}),
-    ("fig-parcels.svg", "legend `%s`" % TX["par_legend_notyet"], "one sentence in every state",
+    ("par-sub", "fig-parcels.svg", "subtitle", "none merged: '%s'. Some merged: '%s'" % (TX["par_sub"], TX["par_sub_some"]),
+     "each registered parcel's state, and every registered gate's directory present", {"work", "gates"}),
+    ("par-written", "fig-parcels.svg", "legend `written, in the tree`, the heading `Registered: the gate is written "
+     "and registered` and each card's `written, registered`", "one sentence each in every state",
+     "every registered gate's directory present", {"gates"}),
+    ("par-legend-notyet", "fig-parcels.svg", "legend `%s`" % TX["par_legend_notyet"], "one sentence in every state",
      "the work file of each registered parcel that is not merged absent", {"work"}),
-    ("fig-parcels.svg", "each registered parcel's card: the square and the words beside its work file",
+    ("par-card", "fig-parcels.svg", "each registered parcel's card: the square and the words beside its work file",
      "not there yet: dashed square, '%s'. Merged: solid square, '%s'" % (TX["par_status_notyet"],
                                                                          TX["par_status_merged"]),
      "that parcel's state", {"work"}),
-    ("fig-parcels.svg", "`%s`, `%s` `%s`" % (TX["par_reserved_head"], TX["par_noreserved_gate"],
-                                             TX["par_noreserved_dirs"]),
-     "one sentence each in every state", "no reserved parcel's directory in the tree", {"reserved"}),
-    ("fig-method.svg", "the line under the steps",
+    ("par-reserved", "fig-parcels.svg", "`%s`, `%s` `%s`" % (TX["par_reserved_head"], TX["par_noreserved_gate"],
+                                                             TX["par_noreserved_dirs"]),
+     "one sentence each in every state", "no reserved parcel's directory in the tree; the heading: the reserved "
+     "parcels' two groups", {"reserved", "groups"}),
+    ("par-start", "fig-parcels.svg", "`They start when A's SG13G2 profile has passed its seam test.`",
+     "one sentence in every state", "the reserved parcels' two groups (the README's four cell parcels reserved)",
+     {"groups"}),
+    ("par-second", "fig-parcels.svg", "`Reserved, the second wave`", "one sentence in every state",
+     "the reserved parcels' two groups (the second wave the README names)", {"groups"}),
+    ("me-stubs", "fig-method.svg", "`and run against stubs: one or more must fail, one or more must pass.`",
+     "one sentence in every state", "each registered gate of gates/parcels.json has one or more controls that must "
+     "fail and one or more that must pass", {"controls"}),
+    ("me-today", "fig-method.svg", "the line under the steps",
      "none merged: '%s'. Some merged: '%s' (or, for one, '%s'), and '%s' (or, for one, '%s')"
      % (TX["me_today"], TX["me_today_some"], TX["me_today_one"], TX["me_run_some"], TX["me_run_one"]),
      "each registered parcel's state", {"work"}),
 ]
+KINDS = {"work", "reserved", "profile", "groups", "gates", "exists", "controls"}
 
 _files = {}
 
@@ -302,10 +349,17 @@ def S(path, words):
     return (path, words)
 
 
-def T(what, ok):
-    """A source that is a test of the tree itself: what was tested; the program stops if the test fails."""
+TKINDS = {}   # what a test tested -> the kinds of fact it is (STATES' facts); read by states_hold
+
+
+def T(what, ok, kinds):
+    """A source that is a test of the tree itself: what was tested, and the kinds of fact it is (KINDS); the program
+    stops if the test fails."""
     if not ok:
         fail("a test of the tree that a figure rests on fails: %s" % what)
+    if not kinds or not set(kinds) <= KINDS:
+        fail("make.py gives a test of the tree no kind, or one that is not in KINDS: %s %r" % (what, kinds))
+    TKINDS.setdefault(what, set()).update(kinds)
     return ("(tested)", what)
 
 
@@ -381,8 +435,35 @@ def exists(path):
 
 
 def anything_at(path):
-    """Whether anything at all (a file, a directory, a link, even a broken one) stands at the path."""
-    return os.path.lexists(os.path.join(ROOT, path))
+    """Whether anything at all (a file, a directory, a link, even a broken one) stands at the path.  A directory's
+    name is written with its slash (cells/ring/); the slash is taken off before the look, since with it the system
+    follows a link (a broken one is then nothing) and sees a regular file as nothing."""
+    return os.path.lexists(os.path.join(ROOT, path.rstrip("/")))
+
+
+def other_case(path):
+    """The names in the tree that are the path in another letter case (each part compared case-folded), the path
+    itself left out: where the file system tells case apart, what the looks above do not see."""
+    parts = [p for p in path.rstrip("/").split("/") if p]
+    found = [""]
+    for part in parts:
+        nxt = []
+        for base in found:
+            try:
+                names = sorted(os.listdir(os.path.join(ROOT, *base.split("/")) if base else ROOT))
+            except OSError:
+                continue
+            nxt += [base + "/" + n if base else n for n in names if n.casefold() == part.casefold()]
+        found = nxt
+    return [f for f in found if f != "/".join(parts)]
+
+
+def bears(path, words):
+    """None if the words stand in the file as S looks for them, else why not; it never stops the program."""
+    try:
+        return None if norm(words) in normed(path)[0] else "%s does not hold %r" % (path, norm(words))
+    except SystemExit as e:
+        return str(e.code)[len("FAIL  "):]
 
 
 def is_file(path):
@@ -395,12 +476,20 @@ def num(x):
 
 
 NUMWORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
+WORDNUMS = {v: k for k, v in NUMWORDS.items()}
 
 
-def nw(n):
+def nw(n, what):
+    """The number word for n, a count of `what` (the text it is drawn in, named if the program stops)."""
     if n not in NUMWORDS:
-        fail("a count of %d has no number word in the program" % n)
+        fail("a count of %d has no number word in the program (1 to 10): %s. A count of none has no sentence; make.py "
+             "must be given one for that state before the figures are drawn again" % (n, what))
     return NUMWORDS[n]
+
+
+def count(n, one, many, what):
+    """The count in words with its noun, singular for one: 'one kit', 'three kits'."""
+    return "%s %s" % (nw(n, what), one if n == 1 else many)
 
 
 def join_and(items):
@@ -433,9 +522,10 @@ def contrast(a, b):
 
 
 class Fig:
-    def __init__(self, name, title, title_src, desc, desc_src):
+    def __init__(self, name, title, title_src, desc, desc_src, desc_row=None):
         self.name, self.title, self.desc = name, title, desc
         self.title_src, self.desc_src = srcs(title_src), srcs(desc_src)
+        self.desc_row = desc_row
         self.parts, self.texts, self.pairs, self.sizes = [], [], set(), set()
         self.H = 0
 
@@ -464,7 +554,7 @@ class Fig:
         self.parts.append('<polygon points="%s" fill="%s"/>' % (pts, stroke))
 
     def text(self, x, y, s, src, size=SZ_BODY, weight="normal", fill=INK, anchor="start", bg=GROUND, font="sans",
-             maxw=None):
+             maxw=None, row=None):
         kind = "mono" if font == "mono" else ("bold" if weight == "bold" else "sans")
         est = len(s) * size * CHAR[kind]
         if maxw is not None and est > maxw:
@@ -476,20 +566,20 @@ class Fig:
         an = "" if anchor == "start" else ' text-anchor="%s"' % anchor
         self.parts.append('<text x="%s" y="%s" font-size="%s" fill="%s"%s%s%s>%s</text>'
                           % (fmt(x), fmt(y), size, fill, an, wt, fam, esc(s)))
-        self.texts.append((s, srcs(src)))
+        self.texts.append((s, srcs(src), row))
         self.pairs.add((fill, bg, size))
         self.sizes.add(size)
 
-    def header(self, title_src, sub, sub_src):
+    def header(self, title_src, sub, sub_src, sub_row=None):
         self.text(MARGIN, 44, self.title, title_src, size=SZ_TITLE, weight="bold", maxw=W - 2 * MARGIN)
-        self.text(MARGIN, 70, sub, sub_src, fill=MUTED, maxw=W - 2 * MARGIN)
+        self.text(MARGIN, 70, sub, sub_src, fill=MUTED, maxw=W - 2 * MARGIN, row=sub_row)
 
-    def legend(self, y, solid_word, solid_src, dashed_word, dashed_src):
+    def legend(self, y, solid_word, solid_src, dashed_word, dashed_src, solid_row=None, dashed_row=None):
         self.rect(MARGIN, y - 13, 26, 16, fill=BLUE_TINT, stroke=BLUE)
-        self.text(MARGIN + 36, y, solid_word, solid_src, fill=INK)
+        self.text(MARGIN + 36, y, solid_word, solid_src, fill=INK, row=solid_row)
         x2 = MARGIN + 36 + int(len(solid_word) * SZ_BODY * 0.58) + 40
         self.rect(x2, y - 13, 26, 16, fill=GROUND, stroke=AMBER, dashed=True)
-        self.text(x2 + 36, y, dashed_word, dashed_src, fill=INK)
+        self.text(x2 + 36, y, dashed_word, dashed_src, fill=INK, row=dashed_row)
 
     def svg(self):
         h = self.H
@@ -517,20 +607,67 @@ def wrap(s, size, maxw, kind="sans"):
 ST = {}
 
 
+def cell_words():
+    """What the README's words on the cell parcels (WORDS par_reserved) give: their count and their directory."""
+    m = re.match(r"the (\w+) cell parcels \(`([^`]+/)`:", WORDS["par_reserved"][1])
+    if not m or m.group(1) not in WORDNUMS:
+        fail("make.py's words on the cell parcels (WORDS par_reserved) no longer give their count and directory: %r"
+             % WORDS["par_reserved"][1])
+    return WORDNUMS[m.group(1)], m.group(2)
+
+
+def second_names():
+    """The parcels the README's words on the second wave (WORDS par_second) name, in lower case, sorted."""
+    m = re.match(r"then a %s, (.+)\Z" % SECOND, WORDS["par_second"][1])
+    if not m:
+        fail("make.py's words on the second wave (WORDS par_second) no longer name its parcels: %r" % WORDS["par_second"][1])
+    return sorted(re.sub(r"\Athe ", "", n) for n in re.split(r", | and ", m.group(1)))
+
+
+def second_words(second):
+    """Whether the registry's second wave is the parcels the README names, by their names, in any order."""
+    return sorted(r["name"].lower() for r in second) == second_names()
+
+
+def groups(reserved, cell_dir):
+    """The reserved parcels in the two groups the parcels figure draws, each parcel sorted by its own entry and never
+    by its place in the list: a cell parcel has every directory under cell_dir and does not enter the second wave;
+    a parcel of the second wave enters it and has no directory under cell_dir.  Returns (cells, second, neither)."""
+    cells, second, neither = [], [], []
+    for r in reserved:
+        under = [d.startswith(cell_dir) for d in r["directories"]]
+        if under and all(under) and r["enters"] != SECOND:
+            cells.append(r)
+        elif r["enters"] == SECOND and not any(under):
+            second.append(r)
+        else:
+            neither.append(r)
+    return cells, second, neither
+
+
+def controls_of(p):
+    """A registered parcel's controls that must fail and that must pass, by name."""
+    cs = list(p["controls"])
+    return [c["name"] for c in cs if c["must"] == "fail"], [c["name"] for c in cs if c["must"] == "pass"]
+
+
 def state():
     """What the tree holds now that the figures' texts of what is or is not built depend on."""
     reg = load("gates/parcels.json")
     kits = load("env/kits.json")["kits"]
     registered = list(reg["registered"])
+    reserved = list(reg["reserved"])
     parcels = []          # (id, work file, what stands there: "file", "other" or None, marked merged)
     for p in registered:
         w = p["work"]
         kind = "file" if is_file(w) else ("other" if anything_at(w) else None)
         parcels.append((p["id"], w, kind, bool(p.v.get("merged"))))
-    dirs = [d for p in reg["reserved"] for d in p["directories"]]
+    dirs = [d for p in reserved for d in p["directories"]]
     profiles = [k["profile"] for k in kits]
     manifests = [k["manifest"] for k in kits]
     gates = [p["gate"] for p in registered]
+    n_cells, cell_dir = cell_words()
+    cells, second, neither = groups(reserved, cell_dir)
     st = {
         "parcels": parcels, "ids": [i for i, _, _, _ in parcels],
         "works": [w for _, w, _, _ in parcels], "gates": gates, "dirs": dirs, "profiles": profiles,
@@ -545,23 +682,60 @@ def state():
         "gate_missing": [g for g in gates if not os.path.isdir(os.path.join(ROOT, g))],
         "manifest_missing": [m for m in manifests if not exists(m)],
         "interface_missing": [p for p in ("spec/interface.json", "docs/interface.md") if not exists(p)],
+        "cells": cells, "second": second, "neither": neither, "n_cells": n_cells, "cell_dir": cell_dir,
+        "controls": [(p["id"],) + tuple(controls_of(p)) for p in registered],
     }
+    # what the looks above do not see where the file system tells case apart (checked only where they see nothing)
+    st["case"] = ([(d, other_case(d), "reserved") for d in dirs if not anything_at(d)]
+                  + [(w, other_case(w), "work") for _, w, k, _ in parcels if k is None]
+                  + [(p, other_case(p), "profile") for p in profiles if not anything_at(p)])
+    st["case"] = [c for c in st["case"] if c[1]]
     return st
 
 
 def check_state(st):
     """Stops, with one FAIL line, on a state of the tree that no sentence of the figures is written for."""
-    for key, what in (("gate_missing", "a registered gate's directory is missing"),
-                      ("manifest_missing", "a kit's manifest file is missing"),
-                      ("interface_missing", "a file of the lane's interface is missing")):
-        if st[key]:
-            fail("%s: %s; a figure shows it as existing" % (what, ", ".join(st[key])))
+    found = []            # (what, the kinds of fact it is)
+    for key, what, kind in (("gate_missing", "a registered gate's directory is missing", "gates"),
+                            ("manifest_missing", "a kit's manifest file is missing", "exists"),
+                            ("interface_missing", "a file of the lane's interface is missing", "exists")):
+        for x in st[key]:
+            found.append(("%s: %s, which a figure shows as existing" % (what, x), {kind}))
     for pid in BUILT:
         if pid not in st["ids"]:
-            fail("the program names parcel %s's work (BUILT), and gates/parcels.json registers no parcel %s" % (pid, pid))
-    found = []            # (what, the kinds of fact it is)
+            found.append(("the program names parcel %s's work (BUILT), and gates/parcels.json registers no parcel %s"
+                          % (pid, pid), {"work"}))
+    for pid in st["merged"]:
+        whys = []
+        for path, words in BUILT[pid]:
+            why = bears(path, words)
+            if why and why not in whys:
+                whys.append(why)
+        if whys:
+            found.append(("parcel %s is merged, and the words of its README that the figures cite for its work "
+                          "(BUILT) do not stand: %s" % (pid, "; ".join(whys)), {"work"}))
     for d in st["dir_present"]:
-        found.append(("reserved directory %s is in the tree" % d, {"reserved"}))
+        found.append(("reserved directory %s is in the tree (something stands at its name)" % d, {"reserved"}))
+    for path, others, kind in st["case"]:
+        found.append(("%s stands in the tree in another letter case (%s), which the figures' tests do not see as "
+                      "it" % (path, ", ".join(others)), {kind}))
+    for r in st["neither"]:
+        found.append(("reserved parcel %s (directories %s; enters %r) is neither a cell parcel (every directory under "
+                      "%s, not of the %s) nor of the %s (enters %r, no directory under %s)"
+                      % (r["id"], ", ".join(r["directories"]), r["enters"], st["cell_dir"], SECOND, SECOND, SECOND,
+                         st["cell_dir"]), {"groups"}))
+    if len(st["cells"]) != st["n_cells"]:
+        found.append(("gates/parcels.json reserves %d cell parcels (%s), and the README's words that the figure cites "
+                      "say %s (%s)" % (len(st["cells"]), ", ".join(r["id"] for r in st["cells"]) or "none",
+                                       NUMWORDS[st["n_cells"]], WORDS["par_reserved"][1]), {"groups"}))
+    if not second_words(st["second"]):
+        found.append(("the %s of gates/parcels.json is %s, and the README's words that the figure cites are %r"
+                      % (SECOND, ", ".join("%s (%s)" % (r["id"], r["name"]) for r in st["second"]) or "no parcel",
+                         WORDS["par_second"][1]), {"groups"}))
+    for pid, must_fail, must_pass in st["controls"]:
+        if not must_fail or not must_pass:
+            found.append(("gate %s has %d controls that must fail and %d that must pass in gates/parcels.json"
+                          % (pid, len(must_fail), len(must_pass)), {"controls"}))
     for pid, work, kind, marked in st["parcels"]:
         if kind == "other":
             found.append(("parcel %s's work (%s) is in the tree and is not a regular file" % (pid, work), {"work"}))
@@ -589,7 +763,7 @@ def check_state(st):
                       {"work"}))
     if found:
         kinds = set().union(*[k for _, k in found])
-        names = "; ".join("%s: %s" % (fig, what) for fig, what, _, _, facts in STATES if facts & kinds)
+        names = "; ".join("%s: %s" % (fig, what) for _, fig, what, _, _, facts in STATES if facts & kinds)
         fail("the tree holds a state the figures have no sentence for: %s. These texts of the figures depend on it, "
              "and make.py must be given a sentence for that state before the figures are drawn again: %s"
              % ("; ".join(w for w, _ in found), names))
@@ -598,22 +772,47 @@ def check_state(st):
 def merged_t(pid):
     """The test that parcel pid is merged (the state check has made sure it is)."""
     return T("parcel %s's work file %s is a file of the tree and gates/parcels.json marks %s merged"
-             % (pid, ST["work_of"][pid], pid), pid in ST["merged"])
+             % (pid, ST["work_of"][pid], pid), pid in ST["merged"], {"work"})
 
 
 def notyet_t(pid):
     return T("parcel %s's work file %s is absent and gates/parcels.json does not mark %s merged"
-             % (pid, ST["work_of"][pid], pid), pid in ST["notyet"])
+             % (pid, ST["work_of"][pid], pid), pid in ST["notyet"], {"work"})
 
 
 def nothing_reserved_t():
-    return T("no reserved parcel's directory is in the tree (%s)" % ", ".join(ST["dirs"]), not ST["dir_present"])
+    return T("no reserved parcel's directory is in the tree (%s)" % ", ".join(ST["dirs"]), not ST["dir_present"],
+             {"reserved"})
 
 
 def notyet_all_t():
     return T("the work file of every registered parcel not merged is absent (%s)"
              % ", ".join(ST["work_of"][i] for i in ST["notyet"]),
-             all(i in ST["notyet"] for i in ST["ids"] if i not in ST["merged"]))
+             all(i in ST["notyet"] for i in ST["ids"] if i not in ST["merged"]), {"work"})
+
+
+def exist_t():
+    return T("spec/interface.json and docs/interface.md exist, and the manifest of each kit of env/kits.json exists",
+             not (ST["interface_missing"] or ST["manifest_missing"]), {"exists"})
+
+
+def gate_t():
+    return T("the gate directory of every registered parcel exists (%s)" % ", ".join(ST["gates"]),
+             not ST["gate_missing"], {"gates"})
+
+
+def groups_t():
+    return T("gates/parcels.json's reserved parcels sort, each by its own entry, into the %s cell parcels the README "
+             "names, every directory under %s (%s), and the %s it names, entering '%s' (%s)"
+             % (nw(len(ST["cells"]), "the cell parcels"), ST["cell_dir"], ", ".join(r["id"] for r in ST["cells"]),
+                SECOND, SECOND, ", ".join(r["id"] for r in ST["second"])),
+             not ST["neither"] and len(ST["cells"]) == ST["n_cells"] and second_words(ST["second"]), {"groups"})
+
+
+def controls_t():
+    return T("each registered gate has one or more controls that must fail and one or more that must pass in "
+             "gates/parcels.json (%s)" % ", ".join("%s %d and %d" % (i, len(f), len(p)) for i, f, p in ST["controls"]),
+             all(f and p for _, f, p in ST["controls"]), {"controls"})
 
 
 def x_ring():
@@ -633,8 +832,10 @@ def fig_aim():
                 protos.append(p)
     order = ["PCI Express", "USB", "SATA", "DisplayPort", "1000BASE-X", "XAUI"]
     if sorted(order) != sorted(protos):
-        fail("spec/rates.json no longer names the six protocols the aim figure draws (%s): it names %s"
-             % (", ".join(order), ", ".join(protos)))
+        fail("spec/rates.json no longer names the six protocols the aim figure draws (%s): it names %s. The aim "
+             "figure's row of adapters, its description's count and the rates figure's cells are drawn for those six, "
+             "in an order of the figure's own and a row with room for six; make.py must be given the new list before "
+             "the figures are drawn again" % (", ".join(order), ", ".join(protos)))
     protos = order
     bits = iface["word_widths_bits"]
     bits_s = ", ".join(str(b) for b in list(bits)[:-1]) + " or " + str(list(bits)[-1])
@@ -647,24 +848,25 @@ def fig_aim():
     if not ST["merged"]:
         no_built = T("no registered parcel's work file, no reserved parcel's directory, no kit profile file and no "
                      "merged mark is in the tree", not (ST["dir_present"] or ST["profile_any"] or ST["merged"]
-                                                        or len(ST["notyet"]) != len(ST["ids"])))
+                                                        or len(ST["notyet"]) != len(ST["ids"])),
+                     {"work", "reserved", "profile"})
         aim_held = [W_("aim_nocircuit"), no_built]
     else:
         aim_held = [W_("aim_lane"), W_("aim_skeleton"), nothing_reserved_t(), notyet_all_t()]
-    exist = srcs(T("spec/interface.json and docs/interface.md exist, and the manifest of each kit of env/kits.json "
-                   "exists", not (ST["interface_missing"] or ST["manifest_missing"])),
-                 J("env/kits.json", '"manifest": "%s"' % ST["manifests"][0]))
+    exist = srcs(exist_t(), J("env/kits.json", '"manifest": "%s"' % ST["manifests"][0]))
     if a_built:
         prof_t = T("each kit's profile file of env/kits.json is a file of the tree (%s), and parcel %s is merged"
                    % (", ".join(ST["profiles"]), PROFILE_PARCEL),
-                   len(ST["profile_file"]) == len(ST["profiles"]) and a_built)
+                   len(ST["profile_file"]) == len(ST["profiles"]) and a_built, {"profile", "work"})
         prof_src = [prof_t, merged_t(PROFILE_PARCEL)] + B_(PROFILE_PARCEL) + [
             J("env/kits.json", '"profile": "%s"' % p) for p in ST["profiles"]]
-    desc = ("Diagram of OpenPHY's aim. A row of %s protocol adapters sits on a written-down interface, which sits on "
+    kits_said = count(len(kit_ids), "kit", "kits", "the aim figure's description: the kits")
+    desc = ("Diagram of OpenPHY's aim. A row of %s sits on a written-down interface, which sits on "
             "one shared lane. A process kit goes into a process profile and then a generator, which gives back the "
             "lane. Solid outlines mark what exists today (%s); dashed outlines mark the aim, which is not built."
-            % (nw(len(protos)), ("the interface, the %s kits and a process profile for each" if a_built else
-                                 "the interface and the %s kits") % nw(len(kit_ids))))
+            % (count(len(protos), "protocol adapter", "protocol adapters", "the aim figure's description: the adapters"),
+               ("the interface, the %s and a process profile for each" if a_built else "the interface and the %s")
+               % kits_said))
     desc_src = [W_("aim_above"), W_("aim_gen"), OWN("the figure's own description of its drawing"), exist[0]]
     if a_built:
         desc += " Parcel %s's tool that writes a kit's process profile is in the tree." % PROFILE_PARCEL
@@ -672,12 +874,13 @@ def fig_aim():
     if d_built:
         desc += " No adapter is built: parcel D's Verilog is the adapter skeleton."
         desc_src += [merged_t("D"), W_("aim_skeleton")] + B_("D")
-    f = Fig("aim", "The aim: one lane under many protocols", W_("aim_above"), desc, desc_src)
+    f = Fig("aim", "The aim: one lane under many protocols", W_("aim_above"), desc, desc_src, desc_row="aim-desc")
     f.header(W_("aim_above"), "A designer gives it a process kit; it gives back a lane.", W_("aim_gen"))
-    f.legend(100, "exists today", exist[:1] + (prof_src[:1] if a_built else []), TX["aim_legend_aim"], aim_held)
+    f.legend(100, "exists today", exist[:1] + (prof_src[:1] if a_built else []), TX["aim_legend_aim"], aim_held,
+             solid_row="aim-today", dashed_row="aim-legend-aim")
     # Row A: adapters
     adapters_src = [W_("aim_one_per"), W_("aim_skeleton")] + ([merged_t("D")] + B_("D") if d_built else [notyet_t("D")])
-    f.text(MARGIN, 144, TX["aim_adapters"], adapters_src, size=SZ_HEAD, weight="bold", fill=AMBER)
+    f.text(MARGIN, 144, TX["aim_adapters"], adapters_src, size=SZ_HEAD, weight="bold", fill=AMBER, row="aim-adapters")
     f.text(MARGIN, 166, "An adapter owns: " + owns + ".",
            J("spec/interface.json", '"adapter_owns": [%s]' % ", ".join('"%s"' % o for o in owns_list)), fill=MUTED,
            maxw=W - 2 * MARGIN)
@@ -696,14 +899,15 @@ def fig_aim():
     f.rect(MARGIN, by, W - 2 * MARGIN, bh, fill=BLUE_TINT, stroke=BLUE)
     cx = W / 2
     f.text(cx, by + 28, "The lane's interface, written down", [W_("aim_iface"), exist[0]], size=SZ_HEAD, weight="bold",
-           fill=BLUE, anchor="middle", bg=BLUE_TINT)
+           fill=BLUE, anchor="middle", bg=BLUE_TINT, row="aim-iface")
     f.text(cx, by + 52, "a raw parallel word of %s bits, transmit and receive" % bits_s,
            S("docs/interface.md", "A lane carries a raw parallel word with its clock, in each direction: transmit and "
                                   "receive. The word is %s bits wide." % bits_s), anchor="middle", bg=BLUE_TINT, maxw=640)
     sv1 = services[:3]
     sv2 = services[3:]
     svc_key = J("spec/interface.json", '"services": [')
-    f.text(cx, by + 72, "and %s services: %s," % (nw(len(services)), ", ".join(sv1)),
+    f.text(cx, by + 72, "and %s: %s," % (count(len(services), "service", "services", "the aim figure's line of the "
+                                               "interface's services"), ", ".join(sv1)),
            [svc_key] + [J("spec/interface.json", '"id": "%s"' % s) for s in sv1], anchor="middle", bg=BLUE_TINT, maxw=640)
     f.text(cx, by + 90, ", ".join(sv2), [J("spec/interface.json", '"id": "%s"' % s) for s in sv2], anchor="middle",
            bg=BLUE_TINT, maxw=640)
@@ -711,36 +915,40 @@ def fig_aim():
     # Row C: the lane
     ly, lh = 388, 64
     f.rect(MARGIN, ly, W - 2 * MARGIN, lh, fill=GROUND, stroke=AMBER, dashed=True)
-    f.text(cx, ly + 28, TX["aim_lane_head"], W_("aim_lane"), size=SZ_HEAD, weight="bold", fill=AMBER, anchor="middle")
+    f.text(cx, ly + 28, TX["aim_lane_head"], W_("aim_lane"), size=SZ_HEAD, weight="bold", fill=AMBER, anchor="middle",
+           row="aim-lane")
     f.text(cx, ly + 50, "The lane does not know what the bits mean.", W_("aim_bits"), anchor="middle", fill=INK)
     # Row D: kit -> profile -> generator
-    f.text(MARGIN, 496, "The %s open kits" % nw(len(kit_ids)), [W_("aim_kits_in"), J("env/kits.json", '"kits": [')],
-           size=SZ_HEAD, weight="bold", fill=BLUE)
+    f.text(MARGIN, 496, "The %s" % count(len(kit_ids), "open kit", "open kits", "the aim figure's heading of the kits"),
+           [W_("aim_kits_in"), J("env/kits.json", '"kits": [')], size=SZ_HEAD, weight="bold", fill=BLUE)
     ky = 510
     for i, k in enumerate(kits):
         y = ky + i * 42
         f.rect(MARGIN, y, 170, 34, fill=BLUE_TINT, stroke=BLUE)
-        f.text(MARGIN + 85, y + 22, k["id"], J("env/kits.json", '"id": "%s"' % k["id"]), anchor="middle", bg=BLUE_TINT,
-               maxw=160)
+        f.text(MARGIN + 85, y + 22, k["id"], [J("env/kits.json", '"id": "%s"' % k["id"]), exist[0]], anchor="middle",
+               bg=BLUE_TINT, maxw=160, row="aim-kits")
     my = ky + 17 + 42  # mid of the stack
     f.arrow(210, my, 262, my)
     if a_built:
         f.rect(262, my - 38, 190, 76, fill=BLUE_TINT, stroke=BLUE)
         f.text(357, my - 12, "Process profile", [W_("aim_profile_tool")] + prof_src, weight="bold", fill=BLUE,
-               anchor="middle", bg=BLUE_TINT, maxw=180)
-        f.text(357, my + 8, "a profile of numbers", W_("aim_profile"), anchor="middle", fill=MUTED, bg=BLUE_TINT, maxw=180)
-        f.text(357, my + 28, TX["aim_profile_each"], prof_src, anchor="middle", fill=INK, bg=BLUE_TINT, maxw=180)
+               anchor="middle", bg=BLUE_TINT, maxw=180, row="aim-profile")
+        f.text(357, my + 8, "a profile of numbers", W_("aim_profile"), anchor="middle", fill=MUTED, bg=BLUE_TINT, maxw=180,
+               row="aim-profile")
+        f.text(357, my + 28, TX["aim_profile_each"], prof_src, anchor="middle", fill=INK, bg=BLUE_TINT, maxw=180,
+               row="aim-profile")
     else:
         f.rect(262, my - 38, 190, 76, fill=GROUND, stroke=AMBER, dashed=True)
         f.text(357, my - 6, "Process profile", [W_("aim_profile_tool"), notyet_t(PROFILE_PARCEL),
                                                 T("no kit's profile file of env/kits.json is in the tree (%s)"
-                                                  % ", ".join(ST["profiles"]), not ST["profile_any"])],
-               weight="bold", anchor="middle", maxw=180)
-        f.text(357, my + 16, "a profile of numbers", W_("aim_profile"), anchor="middle", fill=MUTED, maxw=180)
+                                                  % ", ".join(ST["profiles"]), not ST["profile_any"], {"profile"})],
+               weight="bold", anchor="middle", maxw=180, row="aim-profile")
+        f.text(357, my + 16, "a profile of numbers", W_("aim_profile"), anchor="middle", fill=MUTED, maxw=180,
+               row="aim-profile")
     f.arrow(452, my, 504, my)
     f.rect(504, my - 38, 150, 76, fill=GROUND, stroke=AMBER, dashed=True)
     f.text(579, my - 6, "Generator", W_("aim_gen"), weight="bold", anchor="middle", maxw=140)
-    f.text(579, my + 16, TX["aim_gen_note"], W_("aim_gen"), anchor="middle", fill=MUTED, maxw=140)
+    f.text(579, my + 16, TX["aim_gen_note"], W_("aim_gen"), anchor="middle", fill=MUTED, maxw=140, row="aim-gen")
     f.arrow(579, my - 38, 579, ly + lh + 2)
     f.text(591, 480, "gives back a lane", W_("aim_gen"), fill=MUTED, maxw=150)
     # notes
@@ -750,18 +958,18 @@ def fig_aim():
     f.text(MARGIN, y, "The first kit for silicon is not decided.", W_("aim_kit_open"), maxw=W - 2 * MARGIN)
     y += 22
     if a_built:
-        f.text(MARGIN, y, TX["aim_tool"], prof_src, maxw=W - 2 * MARGIN)
+        f.text(MARGIN, y, TX["aim_tool"], prof_src, maxw=W - 2 * MARGIN, row="aim-tool")
         y += 22
     if d_built:
         sk = [merged_t("D"), W_("aim_skeleton")] + B_("D")
-        f.text(MARGIN, y, TX["aim_skeleton_1"], sk, fill=MUTED, maxw=W - 2 * MARGIN)
+        f.text(MARGIN, y, TX["aim_skeleton_1"], sk, fill=MUTED, maxw=W - 2 * MARGIN, row="aim-note")
         y += 22
-        f.text(MARGIN, y, TX["aim_skeleton_2"], sk, fill=MUTED, maxw=W - 2 * MARGIN)
+        f.text(MARGIN, y, TX["aim_skeleton_2"], sk, fill=MUTED, maxw=W - 2 * MARGIN, row="aim-note")
         y += 22
     else:
         nc = ([W_("aim_nocircuit"), notyet_t("D"), nothing_reserved_t(), notyet_all_t()] + x_ring() if ST["merged"]
               else aim_held)
-        f.text(MARGIN, y, TX["aim_nocircuit"], nc, fill=MUTED, maxw=W - 2 * MARGIN)
+        f.text(MARGIN, y, TX["aim_nocircuit"], nc, fill=MUTED, maxw=W - 2 * MARGIN, row="aim-note")
         y += 22
     f.text(MARGIN, y, "The protocols are those of spec/rates.json.", J("spec/rates.json", '"protocols"'),
            fill=MUTED, maxw=W - 2 * MARGIN)
@@ -788,20 +996,26 @@ def fig_rates():
     d_built = "D" in ST["merged"]
     if not ST["merged"]:
         plan_t = [W_("aim_nocircuit"), T("no reserved parcel's directory and no registered parcel's work file is in "
-                                         "the tree", not (ST["dir_present"] or len(ST["notyet"]) != len(ST["ids"])))]
+                                         "the tree", not (ST["dir_present"] or len(ST["notyet"]) != len(ST["ids"])),
+                                         {"reserved", "work"})]
     else:
         plan_t = [W_("par_reserved"), nothing_reserved_t(), notyet_all_t()] + x_ring()
     row_of = lambda r: J("spec/rates.json", json.dumps(r.v))
-    f = Fig("rates", "%s line rates from %s oscillator frequencies" % (nw(len(rates)).capitalize(), nw(len(freqs))),
+    rates_said = count(len(rates), "line rate", "line rates", "the rates figure's title and description: the rates")
+    oscs_said = count(len(freqs), "oscillator", "oscillators", "the rates figure's description: the oscillators")
+    f = Fig("rates", "%s from %s" % (rates_said.capitalize(), count(len(freqs), "oscillator frequency",
+                                                                    "oscillator frequencies",
+                                                                    "the rates figure's title: the frequencies")),
             [W_("rate_plan")] + [J("spec/rates.json", '"f_osc_ghz": %s,' % num(fr)) for fr in freqs],
-            "Grid of the %s line rates of the plan's first range. Each row is one oscillator frequency and each column "
-            "one divider; a cell shows the line rate and the protocols that use it. %s oscillators between %s and %s "
-            "gigahertz give all %s rates, with N = %s. It is the plan; no oscillator or divider is built yet."
-            % (nw(len(rates)), nw(len(freqs)).capitalize(), num(band[0]), num(band[1]), nw(len(rates)), num(n)),
+            "Grid of the %s of the plan's first range. Each row is one oscillator frequency and each column "
+            "one divider; a cell shows the line rate and the protocols that use it. %s between %s and %s "
+            "gigahertz give all %s, with N = %s. It is the plan; no oscillator or divider is built yet."
+            % (rates_said, oscs_said.capitalize(), num(band[0]), num(band[1]),
+               count(len(rates), "rate", "rates", "the rates figure's description: the rates"), num(n)),
             [W_("rate_plan"), J("spec/targets.json", '"band_ghz": [ %s, %s ]' % (num(band[0]), num(band[1]))),
-             J("spec/targets.json", '"n_interleave": %s' % num(n))] + plan_t)
+             J("spec/targets.json", '"n_interleave": %s' % num(n))] + plan_t, desc_row="rates-desc")
     f.header(W_("rate_plan"), "Line rate = N x f_osc / divider, with N = %s. %s" % (num(n), TX["rates_sub_plan"]),
-             [W_("rate_formula"), J("spec/targets.json", '"n_interleave": %s' % num(n))] + plan_t)
+             [W_("rate_formula"), J("spec/targets.json", '"n_interleave": %s' % num(n))] + plan_t, sub_row="rates-desc")
     x0, cw, cg = 200, 160, 10
     hy = 118
     f.text(MARGIN, hy + 4, "oscillator", J("spec/rates.json", '"f_osc_ghz"'), fill=MUTED, maxw=150)
@@ -842,27 +1056,27 @@ def fig_rates():
            fill=INK, maxw=W - 2 * MARGIN)
     if d_built:
         f.text(MARGIN, ny + 44, TX["rates_nocell"], [W_("par_reserved"), nothing_reserved_t(), merged_t("D")] + x_ring(),
-               fill=MUTED, maxw=W - 2 * MARGIN)
+               fill=MUTED, maxw=W - 2 * MARGIN, row="rates-note")
     else:
         f.text(MARGIN, ny + 44, TX["rates_nocircuit"],
                plan_t if not ST["merged"] else [W_("aim_nocircuit"), notyet_t("D"), nothing_reserved_t(),
-                                                 notyet_all_t()] + x_ring(), fill=MUTED, maxw=W - 2 * MARGIN)
+                                                 notyet_all_t()] + x_ring(), fill=MUTED, maxw=W - 2 * MARGIN,
+               row="rates-note")
     f.H = ny + 66
     return f
 
 
 def fig_parcels():
     reg = load("gates/parcels.json")
-    registered, reserved = reg["registered"], reg["reserved"]
+    registered = reg["registered"]
     reg_ids = [p["id"] for p in registered]
-    res_cells = [r for r in reserved if r["enters"] == reserved[0]["enters"]]
-    later = [r for r in reserved if r["enters"] != reserved[0]["enters"]]
+    res_cells, later = ST["cells"], ST["second"]   # each reserved parcel sorted by its own entry (groups)
+    grp_t = groups_t()
     merged, notyet = ST["merged"], ST["notyet"]
-    gate_t = T("the gate directory of every registered parcel exists (%s)" % ", ".join(ST["gates"]),
-               not ST["gate_missing"])
+    gate_src = gate_t()
     if not merged:
         work_t = T("the work file of every registered parcel is absent (%s)" % ", ".join(ST["works"]),
-                   len(notyet) == len(reg_ids))
+                   len(notyet) == len(reg_ids), {"work"})
         notyet_src = [W_("par_notrun"), work_t]
         state_src = notyet_src
         works_said = "the work of each is not there yet"
@@ -873,23 +1087,28 @@ def fig_parcels():
         works_said = ("the work of %s is in the tree and marked merged, and the work of %s is not there yet"
                       % (join_and(merged), join_and(notyet)))
         sub = TX["par_sub_some"].format(**{"merged": join_and(merged), "not yet": join_and(notyet)})
-    dirs_t = T("no reserved parcel's directory exists (%s)" % ", ".join(ST["dirs"]), not ST["dir_present"])
+    dirs_t = T("no reserved parcel's directory exists (%s)" % ", ".join(ST["dirs"]), not ST["dir_present"], {"reserved"})
     x_merged = "X" in merged
     x_src = x_ring() + [W_("par_x_gate"), W_("par_reserved"), dirs_t] if x_merged else []
+    n_reg = len(registered)
     f = Fig("parcels", "Parcels and their gates", J("gates/parcels.json", '"registered"'),
-            "Cards for the parcels of gates/parcels.json. %s registered parcels, %s, each have a gate written and "
-            "registered; %s. %s cell parcels and %s second-wave parcels are only "
+            "Cards for the parcels of gates/parcels.json. %s, %s, %s a gate written and "
+            "registered; %s. %s and %s are only "
             "reserved: a name and a directory, nothing more."
-            % (nw(len(registered)).capitalize(), join_and(reg_ids), works_said, nw(len(res_cells)).capitalize(),
-               nw(len(later))) + (" " + TX["par_x_desc"] if x_merged else ""),
+            % (count(n_reg, "registered parcel", "registered parcels", "the parcels figure's description: the "
+                     "registered parcels").capitalize(), join_and(reg_ids), "has" if n_reg == 1 else "each have",
+               works_said, count(len(res_cells), "cell parcel", "cell parcels", "the parcels figure's description: the "
+                                 "cell parcels").capitalize(),
+               count(len(later), "second-wave parcel", "second-wave parcels", "the parcels figure's description: the "
+                     "second wave")) + (" " + TX["par_x_desc"] if x_merged else ""),
             [J("gates/parcels.json", '"registered"'), J("gates/parcels.json", '"reserved"'), W_("par_reg")]
-            + state_src + [W_("par_reserved"), gate_t, dirs_t] + x_src)
-    f.header(J("gates/parcels.json", '"registered"'), sub, [W_("par_reg"), gate_t] + state_src)
-    f.legend(100, "written, in the tree", [W_("par_reg"), gate_t] + ([W_("par_mark")] if merged else []),
-             TX["par_legend_notyet"], notyet_src)
+            + state_src + [W_("par_reserved"), gate_src, dirs_t, grp_t] + x_src, desc_row="par-desc")
+    f.header(J("gates/parcels.json", '"registered"'), sub, [W_("par_reg"), gate_src] + state_src, sub_row="par-sub")
+    f.legend(100, "written, in the tree", [W_("par_reg"), gate_src] + ([W_("par_mark")] if merged else []),
+             TX["par_legend_notyet"], notyet_src, solid_row="par-written", dashed_row="par-legend-notyet")
     f.text(MARGIN, 144, "Registered: the gate is written and registered", [J("gates/parcels.json", '"registered"'),
-                                                                           W_("par_reg"), gate_t],
-           size=SZ_HEAD, weight="bold", fill=BLUE)
+                                                                           W_("par_reg"), gate_src],
+           size=SZ_HEAD, weight="bold", fill=BLUE, row="par-written")
     y = 158
     ch, cg = 74, 10
     for p in registered:
@@ -908,27 +1127,30 @@ def fig_parcels():
         mx, px, sx = MARGIN + 270, MARGIN + 292, MARGIN + 505
         f.rect(mx, y + 17, 14, 14, fill=BLUE, stroke=BLUE, rx=2)
         f.text(px, y + 30, gate_dir, gl, font="mono", bg=BLUE_TINT, maxw=210)
-        f.text(sx, y + 30, "written, registered", [W_("par_reg"), gl, gate_t], bg=BLUE_TINT, maxw=190)
+        f.text(sx, y + 30, "written, registered", [W_("par_reg"), gl, gate_src], bg=BLUE_TINT, maxw=190,
+               row="par-written")
         if p["id"] in merged:
             f.rect(mx, y + 46, 14, 14, fill=BLUE, stroke=BLUE, rx=2)
             f.text(px, y + 59, work, wl, font="mono", bg=BLUE_TINT, maxw=210)
             f.text(sx, y + 59, TX["par_status_merged"], [W_("par_mark"), wl, merged_t(p["id"])] + B_(p["id"]),
-                   bg=BLUE_TINT, maxw=190)
+                   bg=BLUE_TINT, maxw=190, row="par-card")
         else:
             f.rect(mx, y + 46, 14, 14, fill=GROUND, stroke=AMBER, dashed=True, rx=2)
             f.text(px, y + 59, work, wl, font="mono", bg=BLUE_TINT, maxw=210)
             f.text(sx, y + 59, TX["par_status_notyet"],
-                   [W_("par_notrun"), wl, work_t if not merged else notyet_t(p["id"])], bg=BLUE_TINT, maxw=190)
+                   [W_("par_notrun"), wl, work_t if not merged else notyet_t(p["id"])], bg=BLUE_TINT, maxw=190,
+                   row="par-card")
         y += ch + cg
     if x_merged:
         y += 18
-        f.text(MARGIN, y, TX["par_x_ring_1"], x_src, fill=MUTED, maxw=W - 2 * MARGIN)
-        f.text(MARGIN, y + 20, TX["par_x_ring_2"], x_src, fill=MUTED, maxw=W - 2 * MARGIN)
+        f.text(MARGIN, y, TX["par_x_ring_1"], x_src, fill=MUTED, maxw=W - 2 * MARGIN, row="par-x")
+        f.text(MARGIN, y + 20, TX["par_x_ring_2"], x_src, fill=MUTED, maxw=W - 2 * MARGIN, row="par-x")
         y += 30
     y += 26
-    f.text(MARGIN, y, TX["par_reserved_head"], [W_("par_reserved"), dirs_t], size=SZ_HEAD, weight="bold", fill=AMBER)
-    f.text(MARGIN, y + 22, "They start when A's SG13G2 profile has passed its seam test.", W_("par_start"), fill=MUTED,
-           maxw=W - 2 * MARGIN)
+    f.text(MARGIN, y, TX["par_reserved_head"], [W_("par_reserved"), dirs_t, grp_t], size=SZ_HEAD, weight="bold",
+           fill=AMBER, row="par-reserved")
+    f.text(MARGIN, y + 22, "They start when A's SG13G2 profile has passed its seam test.", [W_("par_start"), grp_t],
+           fill=MUTED, maxw=W - 2 * MARGIN, row="par-start")
     y += 36
 
     def reserved_card(x, y, w, h, p):
@@ -945,15 +1167,15 @@ def fig_parcels():
     for i, p in enumerate(res_cells):
         reserved_card(MARGIN + i * (cw4 + g4), y, cw4, 96, p)
     y += 96 + 26
-    f.text(MARGIN, y, "Reserved, the second wave", [W_("par_second"), J("gates/parcels.json", '"enters": "second wave"')],
-           size=SZ_HEAD, weight="bold", fill=AMBER)
+    f.text(MARGIN, y, "Reserved, the second wave", [W_("par_second"), J("gates/parcels.json", '"enters": "%s"' % SECOND),
+                                                    grp_t], size=SZ_HEAD, weight="bold", fill=AMBER, row="par-second")
     y += 14
     for i, p in enumerate(later):
         reserved_card(MARGIN + i * (cw4 + g4), y, cw4, 96, p)
     f.text(MARGIN + 2 * (cw4 + g4) + 6, y + 40, TX["par_noreserved_gate"], [W_("par_dirs"), dirs_t], fill=MUTED,
-           maxw=330)
+           maxw=330, row="par-reserved")
     f.text(MARGIN + 2 * (cw4 + g4) + 6, y + 62, TX["par_noreserved_dirs"], [W_("par_dirs"), dirs_t], fill=MUTED,
-           maxw=330)
+           maxw=330, row="par-reserved")
     f.H = y + 96 + 28
     return f
 
@@ -965,7 +1187,8 @@ def fig_method():
     steps = [
         ("1", "The lead writes the gate first", [W_("me_gate1"), W_("par_reg")],
          [("Each parcel's gate is the lead's, written before the work it judges,", [W_("me_gate1"), W_("par_reg")]),
-          ("and run against a stub that must fail and one that must pass.", W_("me_stub"))]),
+          ("and run against stubs: one or more must fail, one or more must pass.", [W_("me_stub"), controls_t()],
+           "me-stubs")]),
         ("2", "The parcel builds what must pass the gate", W_("me_writer"),
          [("A brief lists the parcel's files.", W_("me_brief")),
           ("It may add tests and may not change the gate.", W_("me_writer"))]),
@@ -978,10 +1201,10 @@ def fig_method():
           ("A later change to spec/ or a gate is a seam commit and goes past a verifier.", W_("me_seam"))]),
     ]
     f = Fig("method", "How the work is done", W_("me_title"),
-            "%s steps: the lead writes a gate before the work; the parcel builds what must pass it and may not "
+            "%s: the lead writes a gate before the work; the parcel builds what must pass it and may not "
             "change it; a verifier told to refute checks copies with planted errors; the work is merged through a "
             "staging branch; the one command, python -I gates/run, checks the tree against its registry and every "
-            "registered gate." % nw(len(steps) + 1).capitalize(),
+            "registered gate." % count(len(steps) + 1, "step", "steps", "the method figure's description").capitalize(),
             [W_("me_gate1"), W_("me_writer"), W_("me_ver_plan"), W_("me_merge"), W_("me_one"), W_("me_one1"),
              W_("me_one3"), OWN("the figure's own description of its drawing")])
     f.header(W_("me_title"), "\"No claim rests on an agent's say-so.\" (PLAN.md section 8)", [W_("me_say"), W_("me_sec8")])
@@ -991,14 +1214,15 @@ def fig_method():
         f.rect(MARGIN + 16, y + 20, 38, 38, fill=BLUE, stroke=BLUE, rx=19)
         f.text(MARGIN + 35, y + 46, no, own, size=SZ_HEAD, weight="bold", fill=GROUND, anchor="middle", bg=BLUE)
         f.text(MARGIN + 74, y + 28, head, hsrc, size=SZ_HEAD, weight="bold", bg=PANEL, maxw=W - 2 * MARGIN - 80)
-        for q, (ln, src) in enumerate(body):
-            f.text(MARGIN + 74, y + 50 + 20 * q, ln, src, fill=INK, bg=PANEL, maxw=W - 2 * MARGIN - 80)
+        for q, (ln, src, *row) in enumerate(body):
+            f.text(MARGIN + 74, y + 50 + 20 * q, ln, src, fill=INK, bg=PANEL, maxw=W - 2 * MARGIN - 80,
+                   row=row[0] if row else None)
         f.arrow(W / 2, y + bh, W / 2, y + bh + gap - 2)
         y += bh + gap
     f.rect(MARGIN, y, W - 2 * MARGIN, 102, fill=BLUE_TINT, stroke=BLUE)
     f.rect(MARGIN + 16, y + 20, 38, 38, fill=BLUE, stroke=BLUE, rx=19)
-    f.text(MARGIN + 35, y + 46, nw(len(steps) + 1) and str(len(steps) + 1), own, size=SZ_HEAD, weight="bold", fill=GROUND,
-           anchor="middle", bg=BLUE)
+    f.text(MARGIN + 35, y + 46, str(len(steps) + 1), own, size=SZ_HEAD, weight="bold", fill=GROUND, anchor="middle",
+           bg=BLUE)
     f.text(MARGIN + 74, y + 28, "The one command:", W_("me_one"), size=SZ_HEAD, weight="bold", bg=BLUE_TINT)
     f.text(MARGIN + 74 + 190, y + 28, "python -I gates/run", W_("me_one"), size=SZ_HEAD, weight="bold", font="mono",
            fill=BLUE, bg=BLUE_TINT)
@@ -1011,16 +1235,17 @@ def fig_method():
     y += 102 + 24
     if not merged:
         f.text(MARGIN, y, TX["me_today"], [W_("par_notrun"), T("the work file of every registered parcel is absent",
-                                                               len(notyet) == len(ST["ids"]))],
-               fill=MUTED, maxw=W - 2 * MARGIN)
+                                                               len(notyet) == len(ST["ids"]), {"work"})],
+               fill=MUTED, maxw=W - 2 * MARGIN, row="me-today")
         f.H = y + 26
     else:
         ids = {"merged": join_and(merged), "not yet": join_and(notyet)}
         today = TX["me_today_one" if len(notyet) == 1 else "me_today_some"].format(**ids)
-        f.text(MARGIN, y, today, [W_("par_notrun")] + [notyet_t(i) for i in notyet], fill=MUTED, maxw=W - 2 * MARGIN)
+        f.text(MARGIN, y, today, [W_("par_notrun")] + [notyet_t(i) for i in notyet], fill=MUTED, maxw=W - 2 * MARGIN,
+               row="me-today")
         run = TX["me_run_one" if len(merged) == 1 else "me_run_some"].format(**ids)
         f.text(MARGIN, y + 22, run, [W_("par_runon"), W_("me_one3")] + [merged_t(i) for i in merged], fill=MUTED,
-               maxw=W - 2 * MARGIN)
+               maxw=W - 2 * MARGIN, row="me-today")
         f.H = y + 48
     return f
 
@@ -1032,14 +1257,44 @@ FIGURES = [("fig-aim.svg", fig_aim), ("fig-rates.svg", fig_rates), ("fig-parcels
 def build():
     for name, c in COLOURS.items():
         lum(c)
+    keys = [row[0] for row in STATES]
+    if len(set(keys)) != len(keys) or any(not row[5] <= KINDS for row in STATES):
+        fail("make.py's STATES table has a key twice, or a fact that is not in KINDS")
     ST.clear()
+    TKINDS.clear()
     ST.update(state())
     check_state(ST)
     out = []
     for name, fn in FIGURES:
         fg = fn()
         out.append((name, fg, fg.svg()))
+    states_hold(out)
     return out
+
+
+def states_hold(figs):
+    """Each text that rests on a test of the tree names a row of STATES of its own figure, and that row's facts take
+    in the kind of every test the text rests on, so that the one FAIL line of a state of that kind names the text.
+    Held in the state drawn, and in no other: a text rests on other tests in another state."""
+    rows = {row[0]: row for row in STATES}
+    for name, texts, _ in rows_of(figs):
+        for i, (what, t, pairs, row) in enumerate(texts, 1):
+            kinds = set()
+            for p, w in pairs:
+                if p == "(tested)":
+                    kinds |= TKINDS[w]
+            where_ = "%s #%d (%s %r)" % (name, i, what, t[:50])
+            if row is None:
+                if kinds:
+                    fail("%s rests on a test of the tree (%s) and names no row of make.py's STATES table, so no FAIL line "
+                         "would name it" % (where_, ", ".join(sorted(kinds))))
+                continue
+            if row not in rows or rows[row][1] != name:
+                fail("%s names the row %r, which make.py's STATES table does not have for %s" % (where_, row, name))
+            if kinds - rows[row][5]:
+                fail("%s rests on a test of the tree of kind %s, and its row %r of make.py's STATES table lacks it, so a "
+                     "FAIL line for a state of that kind would not name it"
+                     % (where_, ", ".join(sorted(kinds - rows[row][5])), row))
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -1112,7 +1367,9 @@ def stray_files():
         names = sorted(os.listdir(os.path.join(ROOT, OUT)))
     except OSError:
         return []
-    return [n for n in names if n not in allowed]
+    full = lambda n: os.path.join(ROOT, OUT, n)
+    return [n for n in names if n not in allowed
+            and not (n == PASSED_OVER and os.path.isdir(full(n)) and not os.path.islink(full(n)))]
 
 
 def parse_found(svg):
@@ -1124,13 +1381,14 @@ def parse_found(svg):
 
 
 def rows_of(figs):
-    """For every figure, its title, description and texts, each with the pairs it was drawn with."""
+    """For every figure, its title, description and texts, each with the pairs it was drawn with and its row of
+    STATES (None if it names none)."""
     out = []
     for name, fg, s in figs:
-        rows = [("title", fg.title, fg.title_src), ("description", fg.desc, fg.desc_src)]
-        rows += [("text", t, p) for t, p in fg.texts]
+        rows = [("title", fg.title, fg.title_src, None), ("description", fg.desc, fg.desc_src, fg.desc_row)]
+        rows += [("text", t, p, r) for t, p, r in fg.texts]
         found = parse_found(s)
-        if found != [t for _, t, _ in rows]:
+        if found != [t for _, t, _, _ in rows]:
             fail("the texts of %s found in its written SVG are not the texts the program drew" % name)
         out.append((name, rows, len(found)))
     return out
@@ -1153,24 +1411,33 @@ def sources_md(figs):
         o += ["## %s" % name, "", "Rows written by the program: %d. Titles, descriptions and texts found by parsing the "
               "written SVG: %d." % (len(rows), found), "",
               "| # | What | Text in the figure | Source: file, and the words there |", "|---|---|---|---|"]
-        for i, (kind, t, pairs) in enumerate(rows, 1):
+        for i, (kind, t, pairs, row) in enumerate(rows, 1):
             cell = "<br>".join('%s: "%s"' % (p, w.replace("|", "&#124;")) for p, w in pairs)
-            o.append("| %d | %s | `%s` | %s |" % (i, kind, t.replace("|", "&#124;"), cell))
+            o.append("| %d | %s | `%s` | %s |" % (i, kind if row is None else "%s; row %s" % (kind, row),
+                                                  t.replace("|", "&#124;"), cell))
         o.append("")
     o += ["## Texts that depend on the tree", "",
           "Each sentence stands once in the program (the TX table) and is drawn from there; this table is the program's "
           "STATES table. A registered parcel is merged when its work file is a file of the tree, gates/parcels.json "
           "marks it merged and the program has words for its work (BUILT: %s); it is not there yet when its work file "
-          "is absent and it is not marked. In any other state (a reserved parcel's directory in the tree; a work file "
-          "present and not marked, marked and absent, or not a regular file; a merged parcel BUILT has no words for; "
-          "some kit profile files present, or one missing once parcel %s is merged; every parcel merged), the program "
-          "draws nothing and stops with one FAIL line naming the state and the texts of this table that depend on it."
-          % (join_and(sorted(BUILT, key=lambda i: ST["ids"].index(i))), PROFILE_PARCEL), "",
-          "| Figure | Text | The sentences it can take, and when | The test that chooses or holds it |",
-          "|---|---|---|---|"]
-    for fig, what, says, test, _ in STATES:
-        o.append("| %s | %s | %s | %s |" % (fig, what.replace("|", "&#124;"), says.replace("|", "&#124;"),
-                                            test.replace("|", "&#124;")))
+          "is absent and it is not marked. The reserved parcels are sorted, each by its own entry, into the %s cell "
+          "parcels (every directory under %s) and the %s (entering it). In any other state (a reserved parcel's "
+          "directory, or anything at its name, in the tree; a work file present and not marked, marked and absent, or "
+          "not a regular file; a merged parcel BUILT has no words for, or whose README no longer holds them; some kit "
+          "profile files present, or one missing once parcel %s is merged; a work file, a kit profile file or a "
+          "reserved directory in another letter case; a reserved parcel in neither group, or a group other than the "
+          "README's words; a registered gate's directory, a kit's manifest or a file of the interface missing; a gate "
+          "with no control that must fail or none that must pass; every parcel merged), the program draws nothing and "
+          "stops with one FAIL line naming the state and the texts of this table whose facts are of its kind. Each "
+          "text of the figures above that rests on a test of the tree names its row here (\"row\" in its What), and the "
+          "program holds, in the state drawn, that the row's facts take in the kind of every such test."
+          % (join_and(sorted(BUILT, key=lambda i: ST["ids"].index(i))), NUMWORDS[ST["n_cells"]], ST["cell_dir"],
+             SECOND, PROFILE_PARCEL), "",
+          "| Row | Figure | Text | The sentences it can take, and when | The test that chooses or holds it | Facts |",
+          "|---|---|---|---|---|---|"]
+    for key, fig, what, says, test, facts in STATES:
+        o.append("| %s | %s | %s | %s | %s | %s |" % (key, fig, what.replace("|", "&#124;"), says.replace("|", "&#124;"),
+                                                      test.replace("|", "&#124;"), ", ".join(sorted(facts)) or "none"))
     o.append("")
     return "\n".join(o)
 
@@ -1178,7 +1445,7 @@ def sources_md(figs):
 def print_sources(figs):
     n = pairs_n = 0
     for name, rows, _ in rows_of(figs):
-        for i, (kind, t, pairs) in enumerate(rows, 1):
+        for i, (kind, t, pairs, _) in enumerate(rows, 1):
             n += 1
             for path, words in pairs:
                 pairs_n += 1
