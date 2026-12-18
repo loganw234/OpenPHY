@@ -16,7 +16,9 @@ generator exists yet (parcel D's Verilog is the adapter skeleton, State below). 
 drawn by a program from the tree's data; what each rests on and what it does not show is in
 [docs/figures/README.md](docs/figures/README.md).*
 
-## State, 2026-12-16
+## State
+
+This section tells the state of the tree it stands in; a fact of a given day says its date.
 
 **The lane, its cells and the adapters do not exist yet.** Of the lane's parts, the four cell parcels (`cells/`:
 the ring oscillator, the sampler, the output stage, the phase rotator and dividers) are only reserved in
@@ -39,7 +41,8 @@ What exists:
 - **The plan**, `PLAN.md`, approved by the owner on 2026-12-09. Its section 12 records what has changed since
   his approval. On 2026-12-11, after this repository was first published, he wrote that he had reviewed that
   section and that there was nothing to do there (his words are in its A13). The lead reads them as said
-  of the section as it was then published; what it has gained since then he has not read.
+  of the section as it was then published; on 2026-12-16 he had not read what it had gained since then (this
+  README's word of that day).
 - **The surveys' findings**, `research/FINDINGS.md`: what two surveys of the field, the protocols, the open
   kits and the routes to silicon established, each item with its standing.
 - **The budget and the targets.** `spec/budget.py` writes `spec/targets.json`, which holds every pass line of
@@ -937,10 +940,13 @@ it (an owner can change the mode). As root everything can be written, so as root
   directory of its own outside the tree), in the gate's controls by its stub `calib/gate/stubs/pass_flow.py` (with
   `-rcfile`), and by `tools/profile/gate/pex.py`, an experiment of gate A's writer ("Experiment, not part of the
   verdict", its docstring), run by hand (`python -I env/run -- python3 -I -B tools/profile/gate/pex.py`): no gate's
-  command, no control and no entry of `gates/parcels.json` names it, and gate A's README says it is not part of
-  the gate. It starts Magic with the gf180mcuD kit's own start-up file (`-rcfile`) on the kit's layout of one
-  standard cell, in the working directory it was started in, which under `env/run` is the tree's top; whether
-  Magic then reads a `.magicrc` there as well was not checked. A login or interactive shell started after a
+  command, no control and no entry of `gates/parcels.json` names it. It stands in gate A's directory, and gate A's
+  README says of it and of two programs beside it "`loads.py`, `pex.py`, `diagnose.py`, none part of the verdict"
+  and "`diagnose.py`, `loads.py` and `pex.py` are not part of the gate. They are kept so the figures in the
+  finding can be read from a command."; what it printed is kept there as `controls/pex.txt`. It starts Magic
+  with the gf180mcuD kit's own start-up file (`-rcfile`) on the kit's layout of one standard cell, in the working
+  directory it was started in, which under `env/run` is the tree's top; whether Magic then reads a `.magicrc`
+  there as well was not checked. A login or interactive shell started after a
   parcel's process would read the home's `.bashrc` (mode 666) or a `.profile` the process made; no command of `env/run`, `env/inside.py` or `sim/spice.py` starts one then
   (`env/run`'s login shell is the container's first process and runs before the command exists, then becomes
   Python; `env/inside.py` no longer asks `bash` where a tool is).
@@ -964,7 +970,9 @@ it (an owner can change the mode). As root everything can be written, so as root
   container's first process does not read). Two were found by the verifier WSP3 in the image
   (`ledger/round-1/WSP3-report.md`, G2-1): `/foss/tools/charlib/bin/` and `/foss/tools/vlsirtools/bin/` each hold
   `python`, `python3` and `python3.12`, each a virtual environment with its own `pyvenv.cfg`. Neither directory is
-  on the pinned `PATH` (`env/kits.json`), and no file of the tree names either (VIS4's search, 2026-12-17).
+  on the pinned `PATH` (`env/kits.json`). Of the tree's files, only this README and three of the ledger's copy
+  (`ledger/round-1/WSP3-report.md`, `WFT1-report.md` and `lead.md`) name either (VIS5's search of every file of
+  the tree, `ledger/` and `third_party/` among them, 2026-12-18).
 - KLayout's own Python. In a run (`klayout -b -r`) its search path held the image's relative name before the mask
   (not with it, in two runs), and two directories under the home, `/headless/.klayout/salt/KLayoutPluginUtils/python` and
   `/headless/.klayout/salt/klayout_em_export/python`, which the user can write. Beside `klayout -v` in

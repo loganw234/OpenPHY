@@ -14,9 +14,13 @@ dropped from the rates ends in one `FAIL` line naming it. The words the data fil
 (`WORDS`), each with a file and the words as they stand there; none of them says which parcel's work is in the
 tree. The words that name a merged parcel's work stand in a second table (`BUILT`), each from that parcel's own
 README: for M, `model/README.md`; for A, `tools/profile/README.md`; for X, `calib/README.md`; for D,
-`rtl/README.md`. They are cited only when that parcel is merged. The sentences that say what is or is not built stand once in a third (`TX`), and a
-fourth (`STATES`) says which texts depend on the tree, what each can say, what chooses it, and the kinds of fact
-it rests on.
+`rtl/README.md`. They are cited only when that parcel is merged. Each figure's description, and every text that
+names a row of the fourth table (below), is made of the words of a third (`TX`), the cited words, the data and
+the counts the program writes in words, and of no words written elsewhere in the program; no other text a
+figure draws repeats a sentence of `TX`'s. The fourth (`STATES`) says which texts depend on the tree, what each
+can say, what chooses it, and the kinds of fact it rests on, and quotes those texts from `TX`. A script of
+VIS5's held this over the whole program on 2026-12-18 (recorded in the lead's working ledger, below); the
+program itself does not hold it, so a later edit can break it unseen.
 
 Held on every run (all by the program's code; nothing here is held by a reader's say-so):
 
@@ -29,7 +33,8 @@ Held on every run (all by the program's code; nothing here is held by a reader's
   `SOURCES.md`. Each test is given the kinds of fact it is (work, reserved, profile, groups, gates, exists,
   controls).
 - **Own texts.** The numbers 1 to 5 in the method figure are the figure's own; their source is shown as
-  "(own to the figure)".
+  "(own to the figure)". So is one of the sources of the aim figure's description and of the method figure's
+  (`SOURCES.md`, #2 of each): "the figure's own description of its drawing", beside the words it rests on.
 - **What the SVG may hold.** Element names: `svg`, `title`, `desc`, `rect`, `line`, `polygon`, `text` (so no picture,
   script, `foreignObject`, style sheet, link or animation can be in a figure: none is in the list). Attribute names:
   `xmlns`, `viewBox`, `width`, `height`, `role`, `aria-labelledby`, `font-family`, `id`, `x`, `y`, `rx`, `fill`, `stroke`,
@@ -54,8 +59,9 @@ Held on every run (all by the program's code; nothing here is held by a reader's
   and no directory under `cells/`. The cell parcels must be as many as those words say ("the four cell parcels"),
   and the second wave must be the parcels the README names ("then a second wave, the layout route and the
   planner"), by the registry's names, in any order. A parcel in neither group, or a group other than the words,
-  stops the program with one `FAIL` line naming the parcel or the group. Within a group the cards are drawn in the
-  registry's order.
+  stops the program with one `FAIL` line naming the parcel or the group. A reserved parcel whose entry lists
+  other than one directory stops it too, naming the parcel and its directories: its card has room for one, under
+  a heading that says "a name and a directory only". Within a group the cards are drawn in the registry's order.
 - **Each text names its row.** Every text that rests on a test of the tree names its row of the `STATES` table (the
   What column of `SOURCES.md` gives it as "row ..."), and the program holds, on every run, that the row is of the
   text's own figure and that its facts take in the kind of every test the text rests on; so a `FAIL` line for a
@@ -78,22 +84,26 @@ Held on every run (all by the program's code; nothing here is held by a reader's
   "No circuit of the PHY exists yet.", which is drawn only while D is not merged) are drawn the same whether X is
   merged or not; once it is, each is held by X's state and by `calib/README.md`'s words on the ring as well. Once
   D is merged the aim figure's note is on adapters ("No adapter is built: ..."), not on circuits, and X's state
-  holds nothing of it. Every other state has no sentence: anything at a reserved parcel's directory's name in the
-  tree (a directory, a file, a link, a broken link); a work file present and not marked, marked and absent, or
-  not a regular file; R's work merged (`BUILT` has no words for it); a merged parcel whose README no longer holds
-  the words `BUILT` cites (its README gone among them); some kit profile files present, or one missing once A is
-  merged; the profiles due with another parcel than A; a work file, a kit profile file or a reserved directory
-  present only in another letter case (where the file system tells case apart); a reserved parcel in neither
-  group, or groups other than the README's words; a registered gate's directory, a kit's manifest or a file of
-  the interface missing; a gate with no control that must fail, or none that must pass; every parcel merged. In
-  such a state the program draws nothing and stops with one `FAIL` line that names the state and the texts of the
-  `STATES` table whose facts are of its kind. That table is the last of `SOURCES.md`.
+  holds nothing of it. Every other state has no sentence. These are all such states, in the order the program
+  looks for them: a registered gate's directory, a kit's manifest or a file of the interface missing; a parcel
+  `BUILT` names that the registry does not register; a merged parcel whose README no longer holds the words
+  `BUILT` cites (its README gone among them); a reserved parcel's directory, or anything at its name, in the tree
+  (a directory, a file, a link, a broken link); a work file, a kit profile file or a reserved directory present in
+  another letter case (only where the file system tells case apart); a reserved parcel in neither group; a
+  reserved parcel with other than one directory; cell parcels other in number than the README's words; a second
+  wave other than the parcels the README names; a gate with no control that must fail or none that must pass; a
+  work file present that is not a regular file, present and not marked, or marked and absent; a parcel merged
+  that `BUILT` has no words for (R's among them); the kits' profiles due with another parcel than A; some kit
+  profile files present while A is not merged, or one missing once it is; every parcel merged. In such a state
+  the program draws nothing and stops with one `FAIL` line that names the state and the texts of the `STATES`
+  table whose facts are of its kind. That table is the last of `SOURCES.md`.
 
 Limits of the checks, stated plainly:
 
 - The contrast check (4.5 to 1 or more, the WCAG formula) takes the ground a text stands on from what the program
   declares for that text (its `bg`), not from the drawing, and applies 4.5 to every text size. A text drawn on a
-  ground the program does not declare for it would not be seen.
+  ground the program does not declare for it would not be seen. The check is of texts only: the colours of lines,
+  outlines and shapes on their ground are not checked.
 - Not tested, because no file of the tree is named for it: that the lane or the generator does not exist (the aim
   figure's "(aim)" boxes for them), and that no adapter exists. Once D is merged, "No adapter is built" and the
   adapters' "(aim)" rest on words, not on a test: PLAN.md D3's "Round 1's adapter skeleton tests the first coding
@@ -118,7 +128,28 @@ Limits of the checks, stated plainly:
   name itself has nothing, so that where the file system tells case apart it stops the program, and where it does
   not the name is seen as itself. Two still pass: a `"merged"` mark of any value Python takes as true, the string
   `"false"` among them, counts as the mark (run by WVIS2), as `gates/run` reads it too; and a kit's manifest file
-  that is a directory counts as there (run by WVIS2).
+  that is a directory counts as there (run by WVIS2). Only those three kinds of name are looked for in another
+  case: a registered gate's directory, a kit's manifest, the interface's two files, the cited files and the files
+  of `docs/figures/` are not, so where the file system does not tell case apart a name in another case
+  (`model/Gate/`) is seen as the name.
+- A directory is under `cells/` by the first characters of its name as the registry writes it: a name such as
+  `cells/../layout/` counts as under it. `gates/run`'s check of the registry refuses a directory that does not end
+  in a slash, and two that overlap (so `cells/` itself beside `cells/ring/`); by VIS5's reading of it, not run,
+  it does not refuse a `..` part in a reserved parcel's directory.
+- A pair of a data file is words found anywhere in the file: `"id": "M"`, `"enters": "second wave"`,
+  `"PCI Express"` or `"profile": "..."` is found whatever entry holds it. What a figure draws from a data file is
+  read from it by key; the pair is only its citation.
+- The method figure's "run against stubs" is held to the registry: each registered gate has one or more controls
+  that must fail and one or more that must pass in `gates/parcels.json`. Whether they were ever run is not looked
+  at.
+- The kinds a test of the tree is given, and the facts of each row of `STATES`, are the program's word: nothing
+  checks that a test reads only facts of its kinds. The table's prose (what each text can say, the test that
+  chooses or holds it) is the program's word too: its quotations of the drawn texts are made from `TX` (the
+  script above), and nothing compares the rest with what the code does. A row that no text names in the state
+  drawn is not refused: some rows are named only in some states (aim-tool while A is merged, par-x while X is
+  merged), and a row named in no state would pass as well.
+- The top `README.md`'s images (each figure shown once, as an image with an alternative text) are held by
+  `tests/test_figures.py`, its test 4, not by the program.
 - The layout is made for the tree's counts: three kits, three dividers, six protocols, four cell parcels and two of
   the second wave. A fourth kit's box is drawn over the aim figure's note on the first aim, and a fourth divider's
   column past the rates figure's right edge, with `--check` passing (WVIS2's runs, in cairosvg's drawing). Nothing
@@ -128,10 +159,16 @@ Limits of the checks, stated plainly:
   program until the words and the drawing are changed; a group's place in the drawing is the program's.
 - A protocol added to or dropped from `spec/rates.json` stops the program with one `FAIL` line that names the six
   the aim figure draws and the texts drawn for them (the row of adapters, the description's count, the rates
-  figure's cells): a stop on data, not on a parcel's work, until `make.py` is given the new list. A key or a file
-  of the data files that is gone stops it naming the file and the key, not a text. A count the figures write in
-  words has a word from one to ten; a count of none, or over ten, stops the program naming the text it is
-  drawn in, since no sentence is written for none.
+  figure's cells): a stop on data, not on a parcel's work, until `make.py` is given the new list. A data file that
+  is gone, or is not valid JSON, stops it with one `FAIL` line naming the file alone; a key of a data file that is
+  gone, naming the file and the key; neither names a text. One file is not so: `spec/interface.json` is also one
+  of the interface's two files (with `docs/interface.md`), which the aim figure shows as existing, so its absence
+  is a state of the tree, looked for before the file is read: the `FAIL` line names the file and the texts that
+  rest on it (the list of states above). Two rates of `spec/rates.json` with one oscillator frequency and
+  one divider stop it naming the rates (the grid has one cell for them, with room for one rate), and so does a
+  committed alternative whose oscillator frequency is not below the band of `spec/targets.json` (the footnote
+  says "below the band"). A count the figures write in words has a word from one to ten; a count of none, or
+  over ten, stops the program naming the text it is drawn in, since no sentence is written for none.
 - "Merged" in a figure is the registry's mark and the work file's presence: it says nothing of whether the parcel's
   gate passes, nor of whether its work is what its README says. No figure says that a gate passes.
 - `BUILT`'s words are each parcel's own README's; "No adapter is built" rests on PLAN.md D3's words as well (in
@@ -151,6 +188,15 @@ Limits of the checks, stated plainly:
   reserved parcels other than the registry's (two on the tree, one with no parcel merged), where 6045f88's program
   writes two cell parcels and four of the second wave; twenty-six stops, each one `FAIL` line; five states of this
   directory; and six breaks of the program, each ending as it should (four stopped by its check of its rows).
+  The states VIS5 drew in copies on 2026-12-18, in the image on aibox, are recorded there as well: the sixteen
+  mixes, each drawn by 4fb0f61's program too in the same copy, whose four figures are byte for byte this
+  program's and whose `SOURCES.md` differs from this program's in one line, its paragraph on the program's words;
+  twenty-two stops, each one `FAIL` line (sixteen of the data files: each of the five gone, a key of each gone,
+  each not valid JSON, and `docs/interface.md` gone; three of a reserved parcel's directories, two or none; three
+  of the rates: two in one cell, the alternative above the band or in it), 4fb0f61's program, run in the last six,
+  drawing the figures in five and stopping in the one with no directory; and four breaks of
+  the program's check of its rows, each ending as it should. VIS5's scripts that hold the sentences of `TX`
+  (above) and the lists of the stops to the program ran on the desktop on the same day, and are recorded there.
 - A parcel that is registered later, or R, has no sentence for its work: when its work file comes into the tree,
   marked or not, the program stops, and its words go into `BUILT` (and any text its work makes untrue into `TX`
   and `STATES`) before the figures are drawn again. So `tests/test_figures.py` fails on a seam that brings R's work
@@ -219,7 +265,7 @@ f_osc / divider, N = 4). Five oscillators serve all ten rates.
 columns, divider 4, 2 and 1. Each filled cell gives a line rate and its protocols, for example 1.25 GHz with divider
 2 gives 2.5 Gb/s for PCI Express. Ten cells are filled.
 
-**Where.** After the paragraph that begins "The first kit for silicon is not decided" in "State, 2026-12-16".
+**Where.** After the paragraph that begins "The first kit for silicon is not decided" in "State".
 
 **What it does not show.** It is the plan: no oscillator, divider or lane exists (README: "The lane, its cells and
 the adapters do not exist yet."). "No oscillator is built yet", and the note "No oscillator, divider or other cell
@@ -234,7 +280,8 @@ oscillator is built yet" and the note are held by X's state and those words as w
 open question of the first cell parcels. It shows the one route per rate that `spec/rates.json` holds, and the one
 alternative route (2.5 Gb/s from 0.625 GHz) only as a footnote. The first aim is 5 Gb/s (2.5 accepted if unable),
 which the grid does not mark. The figure computes N x f / divider for every cell from the data and stops if one
-does not equal the file's rate. Each "serves N rates" count is held to the rows it counts.
+does not equal the file's rate; it stops too if two rates fall in one cell, or if the alternative is not below
+the band (above). Each "serves N rates" count is held to the rows it counts.
 
 ## fig-parcels.svg: the parcels and their gates
 
@@ -248,7 +295,7 @@ them that X's ring is another design's ring oscillator, on gf180mcu, no oscillat
 predicted from that design's published extraction, which X did not extract; below, four reserved cell parcels (F1
 to F4) and two reserved second-wave parcels (L and C), each with only its name and directory.
 
-**Where.** In "State, 2026-12-16", after the paragraph that ends "this file does not summarise it."
+**Where.** In "State", after the paragraph that ends "this file does not summarise it."
 
 **What it does not show.** What each gate checks (the README gives that), which gate has been verified or what a
 verifier found (PLAN.md section 12 and each gate's README record that), whether a gate passes on this tree, the

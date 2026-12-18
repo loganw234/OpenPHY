@@ -22,9 +22,11 @@ a refusal of three labels held by a test. Round 5 was the writer PX5's. Round 6 
 `flow.py`, `ring.py`, `compare.py`, `passed.json`, `ring_sim.json` and `calib/tests/ngspice_ground.py` are as
 round 5 left them.
 
-No verifier has read this round. The one command with its tests (`gates/run` without `--no-tests`) has not been
-run on it. The runs below name their commit; a file cannot hold the run of the commit that holds it, so the runs on
-that commit are in the writer's ledger and report, not here.
+The verifier WPX6 has read this round (on its tree, 7dc3370; the lead's working ledger, not in the tree). The one
+command with its tests was run on a tree whose `calib/` is this round's: the lead's serial `gates/run --controls
+--jobs 1` of 508e5c3, which 6045f88 merged into `main` on 2026-12-17, its message saying that the run passed. The
+runs below name their commit; a file cannot hold the run of the commit that holds it, so the runs on that commit
+are in the writer's ledger and report, not here.
 
 ## What the flow is
 
@@ -62,8 +64,13 @@ those of the lead's run. One test has `extract kpex` write a netlist: `test_labe
 
 Each extractor's extraction is run in one place: `run_magic()` and `run_kpex()`. Each program is also started a
 second time, for its version only: `magic --version` by `magic_version()` (which `extract` calls after Magic has
-extracted, and `offers` calls), `kpex --version` by `kpex_version()`; by nothing else. Nothing else in the flow
-makes a figure: no figure is computed, scaled, read from a table of the flow's own, or chosen by the cell's name.
+extracted, and `offers` calls), `kpex --version` by `kpex_version()`; by nothing else in `calib/flow.py`. Outside
+that file the image's programs are started by others as well: KLayout-PEX's own code, which `run_kpex()` starts,
+starts KLayout for its LVS run and again for KLayout's version; Magic is started for its version by gate X's
+`calib/gate/check.py` and by `env/inside.py check`, and on one cell of gf180mcuD by `tools/profile/gate/pex.py`,
+an experiment in gate A's directory and no part of the flow (the top README, on KLayout's own Python and on the
+files a tool reads at start). Nothing else in the flow makes a figure: no figure is computed, scaled, read from a
+table of the flow's own, or chosen by the cell's name.
 The flow reads only the labels' texts from the GDS (`labels_of()`, with gdstk); the shapes are the extractor's to
 read.
 
@@ -855,8 +862,10 @@ another kind may not be caught.
 ## The runs
 
 Every run below was on aibox, in the tool image, through `OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I
--B <command>`: round 6's, round 5's and round 4's on 2026-12-16, round 3's on 2026-12-15. As said at the top, no
-verifier has read round 6, and the one command with its tests has not been run on it.
+-B <command>`: round 6's, round 5's and round 4's on 2026-12-16, round 3's on 2026-12-15. As said at the top, the
+verifier WPX6 has read round 6 (on its tree, 7dc3370), and the one command with its tests was run on a tree whose
+`calib/` is round 6's: the lead's serial `gates/run --controls --jobs 1` of 508e5c3, which 6045f88 merged into
+`main` on 2026-12-17, its message saying that the run passed.
 
 Round 6's runs, by the writer PX6, each on commit 75d80d6, round 6's first, which changes only `test_flow.py` (three
 cells of `LABEL_CELLS` and their comment, two cases of `test_label_refusal_names_each_label`, the new test

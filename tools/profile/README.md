@@ -560,8 +560,11 @@ break (the first round's r08; again WPA2's r02, "test_every_table missed").
   in PA2's report and ledger entries, not here, because they come after it. Neither writer ran the whole one command
   (`gates/run` with its tests), which is the lead's at the seam. The verifier WPA read the first round's tree
   (b37a622, as a copy with the lead's planted errors), and the verifier WPA2 the second round's (7919516, the same
-  way). The lead's seam, the commit after it, mends this README and two docstrings of the tests from WPA2's findings;
-  no verifier has read the seam.
+  way). The lead's seam, the commit after it (0923370), mends this README and two docstrings of the tests from
+  WPA2's findings; no verifier has read the seam (the verifiers' briefs, in the lead's working ledger, not in the
+  tree). The parcel was merged into `main`, with parcels M and D, by e5b0dc6 (2026-12-16), with `tools/profile/`
+  and `profiles/` as the seam left them; its message says that the serial whole run of its tree (`gates/run
+  --controls --jobs 1`, in the image on aibox) passed.
 - **Time.** A lookup reads its file afresh: the gate's checks start one process for each, and gf180mcuD's files take
   about two seconds a reading on aibox (above); a caller making many lookups should keep a `Library`. Why the command
   takes about 75 s on sky130A against about 10 to 13 s on the others (PA's r05, above) has not been measured, and nothing

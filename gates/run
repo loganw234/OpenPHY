@@ -10,9 +10,10 @@ own tests and each registered gate's own tests, and runs the gate of every
 registered parcel whose work exists.
 Every failure is printed by name; the exit code is 0 only if nothing failed.
 
-  --controls   also run each gate's controls: the stub that must fail and the
-               stub that must pass. A control counts only if the gate reached
-               its own verdict, and its output must be the kept run.
+  --controls   also run each gate's controls: its stubs that must fail and its
+               stubs that must pass (one or more of each). A control counts
+               only if the gate reached its own verdict, and its output must
+               be the kept run.
   --hash       print each registered gate's current hash and stop (given
                alone: with any other option it is refused)
   --no-tests   skip tests/ and the gates' own tests (the tests use this to run
