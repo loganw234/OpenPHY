@@ -9,7 +9,7 @@
 <text x="65" y="146" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">1</text>
 <text x="104" y="128" font-size="16" fill="#1b2733" font-weight="bold">The lead writes the gate first</text>
 <text x="104" y="150" font-size="14" fill="#1b2733">Each parcel's gate is the lead's, written before the work it judges,</text>
-<text x="104" y="170" font-size="14" fill="#1b2733">and run against a stub that must fail and one that must pass.</text>
+<text x="104" y="170" font-size="14" fill="#1b2733">and run against stubs: one or more must fail, one or more must pass.</text>
 <line x1="380" y1="182" x2="380" y2="196" stroke="#4a5866" stroke-width="1.5"/>
 <polygon points="380,206 375,196 385,196" fill="#4a5866"/>
 <rect x="30" y="208" width="700" height="82" rx="8" fill="#f3f5f8" stroke="#7b8794" stroke-width="1.5"/>

@@ -51,7 +51,7 @@ What exists:
   eight-phase clock source, and a smoke test (Layout, below).
 - **The one command**, `gates/run`, and its registry, `gates/parcels.json` (below).
 - **A frozen copy of the working ledger**, `ledger/`: the record of how the work was done, every file of it as
-  it stood at 2026-12-11 20:35:08 -0700, changed only where it held what stays out ("How the work is done", below).
+  it stood at 2026-12-11 20:35:08 -0700, changed only as its own README says ("How the work is done", below).
 - **The gates that judge the first parcels**, each written before the work it judges:
   - *M*, `model/gate/`: drives the parcel's time-step model of the receiver's clock-recovery loop with a
     published loop's parameters, and holds it to that paper's calculated peaking and bandwidth and to two
@@ -93,7 +93,7 @@ The plan's order (PLAN.md section 6, "Order") is this: parcels M, A, D and X bui
 the four cell parcels (the ring oscillator, the sampler, the output stage, the phase rotator and dividers) start
 when A's SG13G2 profile has passed its seam test; then a second wave, the layout route and the planner. Of the
 first four, the work of each is in the tree (above). Section 7 gives the later rounds, as intent only. Six
-amendments of 2026-12-12 stand beside that order (PLAN.md section 12): by A16 the one command is to be made faster before A, D and X go on (a whole run can now be
+amendments of 2026-12-12 stand beside that order (PLAN.md section 12): by A16 the one command was to be made faster before A, D and X went on (a whole run can now be
 made in parts and joined, below; A16 leaves open whether such a run may decide a seam, and the lead decided on
 2026-12-13, in its working ledger, that a joined run of a seam's last commit decides the merge while the one
 command's own files stay as they are on `main` and the seam adds no test module or gate, and that every push
@@ -105,7 +105,15 @@ is simulated. By A19 a twentieth is named, a ring measured on SG13G2 whose repor
 with the words that it has no line. By A20 a fuller report of that measurement was read as well, also on his
 word; it leaves the ring with no line. By A21, after a sixth survey, SG13G2's two members for a device's
 threshold have a line each, and two members are added on gf180mcuD, its maker's own measured currents of two
-devices: twenty-two in all. None is built yet. By the surveyors' one reading no measured figure was found for
+devices: twenty-two in all. Twenty-one are not made: the nineteen that `spec/reference.json` gives to parcel R
+wait for its generator, which is not in the tree, and gf180mcuD's wire and plate are gate X's kind of check, "the
+wire and the plate only if an extractor is run on that kit", where X's flow offers no gf180mcu extraction
+(`calib/README.md`). The twenty-second, gf-s-ring, is "the ring of section 6's row for parcel X, predicted from
+its public extracted netlist": X's merged work predicts that ring's periods from its author's published
+extraction, which X did not make, and gate X sets them beside the ring's measured fit with no line
+(`calib/README.md`, "The ring"); no file of `calib/` names it as a member. That ring is another design's. No
+circuit, oscillator or lane of this PHY exists, and this project has drawn or extracted no member's layout.
+By the surveyors' one reading no measured figure was found for
 jitter, noise, a comparator's offset, a line driver, a pad's capacitance or any circuit at 1 GHz or above, and no
 set has a member for them; A18 lists places that the surveyors saw and did not read, where such a figure may
 stand, and A21 says which of them the sixth survey read. What a pass of a set does not show is listed in A17 to
@@ -126,20 +134,24 @@ Read this before anything else here is judged.
 - **A plan of record.** PLAN.md was read draft by draft by reviewers told to refute it, and the owner approved
   its seventh draft, whose last changes no reviewer read (section 11). It changes only through its section 12,
   which says what changed, whose each decision is, and what nobody has checked; a test,
-  `tests/test_plan_amendments.py`, holds that section to the targets file and holds every approved line still in
-  the plan word for word.
-- **Gates written before the work they judge.** Each parcel's gate is the lead's, is run against a stub that
-  must fail and one that must pass before the parcel starts, and may not be changed by the parcel (section 6,
-  "The gates").
+  `tests/test_plan_amendments.py`, holds that section to the targets file and holds every non-blank line of the
+  approved plan outside its header's first paragraph still in the plan word for word (the lead's notes taken out,
+  every run of white space made one space), though not the lines' order or place.
+- **Gates written before the work they judge.** Each parcel's gate is the lead's, is run against stubs, one or
+  more that must fail and one or more that must pass, before the parcel starts, and may not be changed by the
+  parcel (section 6, "The gates"; each gate's controls are listed in `gates/parcels.json`).
 - **Verifiers told to refute, on copies with planted errors.** A verifier is given claims and files, not
   conclusions; the lead alters lines in what it hands over, writes the key first, and discloses it after the
   verifier reports (section 8).
 - **A working record, and a frozen copy of it here.** The ledger is append-only, one file per author, stamped
   from the clock (section 8). It lives in `.ledger/`, which `.gitignore` keeps out of version control. By the
   owner's word of 2026-12-11 a copy of it is in this repository, under `ledger/`: every file as it stood when the
-  copy was frozen, changed only where it held a private name, a string shaped like a key, or something that is
-  not ours to publish. [ledger/README.md](ledger/README.md) says what was changed and counts it; PLAN.md
-  section 12, A14, says how the copy was made and checked, and what nobody has checked of it.
+  copy was frozen, changed only as [ledger/README.md](ledger/README.md) says and counts: passages cut that were
+  not ours to publish or were private; the owner's private names and anything shaped like a key, written as
+  stand-ins; words that held nothing private but would stop the checks run before anything is published; the
+  SHA-256 of files that are not published; and, since a name is replaced wherever its words stand, some longer
+  words that held one. PLAN.md section 12, A14, says how the copy was made and checked, and what nobody has
+  checked of it.
 
 ## Layout
 
@@ -210,8 +222,8 @@ without the registry changing, if a parcel's pass lines or the manifest of fetch
 the registry changing, if a file under `third_party/` or `ledger/` (whatever its name) is not the listed file, if a file sits
 under no owner, if a text file outside the fetched directories has a carriage return in it, if an owning file is not what its script writes or
 uses a standing word outside `spec/standings.json`, or if a registered parcel's gate does not pass.
-`python -I gates/run --controls` also runs each gate against its stubs: those that must fail and one that must
-pass. A control counts only if the gate reached its verdict, and its output must be its kept run, a file under
+`python -I gates/run --controls` also runs each gate against its stubs: those that must fail and those that must
+pass, one or more of each (gate D has two that must pass). A control counts only if the gate reached its verdict, and its output must be its kept run, a file under
 the gate. `--controls=M,X` runs the controls of the named gates only (ids as in `gates/parcels.json`; an id that
 is no registered parcel is refused before anything runs). A run that leaves out any registered gate's controls
 is a part run: it gives no pass (exit code 3 if nothing failed), and a line beginning `PART RUN:` says whose
@@ -272,8 +284,9 @@ white space, or naming no directory, is a failure too), before anything runs, an
 every check and the walk use that reading, and a change to it during the run is a failure at its end. The script a
 command names is worked out once, and R2 judges the file Python is then started on; an absolute one is refused.
 With `-I` Python does not put the script's own directory on its path (measured on 2026-12-10 in Python 3.12.15 on
-the desktop: `json.py` beside a script is not imported in its place), so a module of the tree shadows a standard
-one only in a process that puts the tree on its own path (below); a gate's process that does is the gate's. A
+the desktop, and on 2026-12-17 in the image's Python 3.12.3 on aibox, the script named from another directory and
+from its own: `json.py` beside a script is not imported in its place; with `-E` in place of `-I` it is), so a
+module of the tree shadows a standard one only in a process that puts the tree on its own path (below); a gate's process that does is the gate's. A
 file a control's other arguments name need only be inside the tree: one outside the gate's directory is under no
 hash of that gate. An argument names a file when its value (the whole argument;
 for one beginning with `-`, what follows its first `=`; a `-` argument with no `=` names nothing) holds a `/` or a
@@ -285,7 +298,9 @@ registry: a registered gate whose directory is not there when its turn comes (it
 gate itself), whatever was printed about it before, is a failure by name each time, never dropped. A hash taken
 earlier is not trusted later: just before a gate's own tests, each of its controls, and its run on the parcel's
 work, the tree is cleared and then its hash and the hash of its pass lines are taken again and compared with the
-registry, then its script is read (R2), then its process is started (R5); at the end of the run the tree is
+registry; before a control and the gate's run, its script is then read (R2) and its process started (R5). A gate's
+own tests have no script of their own for R2 to read (`python -m unittest discover` finds and loads them) and are
+started without R5's lock (`gates/run`, `run_gate_tests`); at the end of the run the tree is
 cleared once more and every registered gate's hashes are taken again. A difference is a failure naming the gate
 and the step, and that step is not run. A gate with no tests of its own (and its hash unchanged) gets a line
 saying so.
@@ -296,14 +311,17 @@ Python process the one command starts (the frame's, the budget's check, the lead
 gate, a control, the environment check, and on the far side of `env/run` the Python it starts in the image) runs
 with `-I -B -X pycache_prefix=<dir>`, `<dir>` a fresh empty directory outside the tree made for that one process
 and removed when it ends (in the image, a new name under the container's `/tmp`, which nothing has made); `env/run`
-runs its own Python processes, on either side of `ssh`, so too, and `env/inside.py` starts its one Python child
-(the version check) so too. With the prefix, Python reads a module's compiled file only under that directory,
-never from a `__pycache__` beside the source, so a compiled file under the tree is not read by those processes,
-however often and by whatever process it is written there (measured in the image's Python 3.12.3 on 2026-12-10,
-and held by a test there). Third, at the start of a run and at every clearing (before every run of a gate, each
-control included, before each gate's own tests, before the lead's tests, and at the end), what Python would load in
-place of a source is refused by name: found by experiment in the image's Python, a compiled file (`.pyc`) outside
-a `__pycache__` (loaded where no source of its name is; refused whether one is or not), an extension module (a name
+runs its own Python processes, on either side of `ssh`, so too, and `env/inside.py` starts its version check's
+Python so too. Its two other Python children are the probes of what the image's Python says of itself
+(`python_faults`): started on purpose as a process of a gate might start one, the first without `-I` and the
+second with it, neither with `-B` nor with the prefix, each running only the probe's own `-c` text, in the
+environment `env/run` gives (which they hold to `PYTHONDONTWRITEBYTECODE=1`). With the prefix, Python reads a
+module's compiled file only under that directory, never from a `__pycache__` beside the source, so a compiled
+file under the tree is not read by the processes started with it, however often and by whatever process it is
+written there (measured in the image's Python 3.12.3 on 2026-12-10, and held by a test there). Third, at the
+start of a run and at every clearing (before every run of a gate, each control included, before each gate's own
+tests, before the lead's tests, and at the end), what Python would load in place of a source is refused by name:
+found by experiment in the image's Python, a compiled file (`.pyc`) outside a `__pycache__` (loaded where no source of its name is; refused whether one is or not), an extension module (a name
 ending `.so`, as `.cpython-312-x86_64-linux-gnu.so`, `.abi3.so` and `.so`, or `.pyd`; loaded before a source of the
 same name), and a package directory (with an `__init__` of any of those kinds) beside a module of the same name
 (the package is loaded). Measured as not loaded in place of a source: a `.pyc` beside its source, a `.pyo`, an
@@ -348,8 +366,9 @@ and the manifests) open files of the tree with plain opens, guarded only by the 
 clearing, by a process still running, can make one of them wait. `env/run` reads two files of the tree itself
 (`env/kits.json` and the command it carries) the same way; it copies the tree to another machine with `tar`, which stores a FIFO
 or a link as what it is without opening it: the far side's unpacking (its `data` filter) refuses a FIFO or a
-device, and a link that stays inside the tree arrives as a link, which the run there names (R1). What stays open
-there: `tar` looks at a file and then opens it, so a FIFO that takes a regular file's place in between makes that
+device, and a link to a file, or a broken link, that stays inside the tree arrives as a link, which the run there
+names (R1). A link to a directory is not sent at all (`env/run`'s `tree_members` walks the tree without following
+links and lists only what the walk gives as files), so the run there does not see it. What stays open there: `tar` looks at a file and then opens it, so a FIFO that takes a regular file's place in between makes that
 copy wait. After the last step, what
 was checked at the start is checked again: the registry is still the reading the run was judged by, and the tree is
 listed again and its owners, its line endings, its fetched files and the registry's checks are taken again; a
@@ -655,7 +674,16 @@ load. Put in the last part's sum above in place of its 167 s, the 289 s give 4,4
 times were measured on different days under different loads, so this is no measured run either.
 Since gate R was registered (2026-12-13) the last part also holds that gate's three units, which have not been measured
 in a part run: by the figures of that gate's README they add some 630 s, which makes that part about 5,000 s
-(the 4,408 s and those 630 s), over the 4,500 s and under gate A's own tests.
+(the 4,408 s and those 630 s), over the 4,500 s and under gate A's own tests. That sum leaves out the runs of
+gates M, A, X and D on their parcels' work, which the last part also holds (`gate:M`, `gate:A`, `gate:X` and
+`gate:D` in `gates/parts.json`) and which, since those parcels were merged (2026-12-16 and 2026-12-17), run on
+work that is there. None of the four has been measured in a part run. In the lead's one serial whole run of a
+tree with all four merged (508e5c3, the tree of 6045f88, `gates/run --controls --jobs 1` in the image on aibox;
+the lead's working ledger, 2026-12-17), which ended "all checks passed (1 notes)" and took 6 h 27 min by its
+container's clock at its start and end, the four gates printed at the end of their runs on the work 248 s (M),
+567 s (A), 75 s (X) and 171 s (D), 1,061 s in all. Added to the 5,000 s above they make that part about 6,100 s,
+still under gate A's own tests; but the four were timed one after another in a serial run, not beside the other
+parts, and by what each gate prints of itself, so the last part's time on the tree as it stands is not known.
 
 What a joined pass rests on that a serial pass does not, and what it does not show:
 
@@ -903,11 +931,17 @@ it (an owner can change the mode). As root everything can be written, so as root
   home's other files (`.magicrc`, `.klayout/`, `.xschem/` and the like, all writable) are read by the tools that
   use them. A tool's start-up file in its working directory, when that is the tree (Magic reads `./.magicrc`), is
   not held either. The only Magic a gate starts itself is `magic --version` (in `calib/gate/check.py` and
-  `env/inside.py check`); whether that reads a start-up file in its working directory was not checked. The Magic of
-  an extraction is started by the parcel's flow (`calib/flow.py`, with `-rcfile /dev/null`, in a working directory of
-  its own outside the tree), and in the gate's controls by its stub `calib/gate/stubs/pass_flow.py` (with
-  `-rcfile`). A login or interactive shell started after a parcel's process would read the home's `.bashrc` (mode
-  666) or a `.profile` the process made; no command of `env/run`, `env/inside.py` or `sim/spice.py` starts one then
+  `env/inside.py check`); that it reads no start-up file was checked by the verifier WSP3 in the image ("`magic
+  --version` reads no rc; `magic -dnull -noconsole` reads both rc files", `ledger/round-1/WSP3-report.md`). The
+  Magic of an extraction is started by the parcel's flow (`calib/flow.py`, with `-rcfile /dev/null`, in a working
+  directory of its own outside the tree), in the gate's controls by its stub `calib/gate/stubs/pass_flow.py` (with
+  `-rcfile`), and by `tools/profile/gate/pex.py`, an experiment of gate A's writer ("Experiment, not part of the
+  verdict", its docstring), run by hand (`python -I env/run -- python3 -I -B tools/profile/gate/pex.py`): no gate's
+  command, no control and no entry of `gates/parcels.json` names it, and gate A's README says it is not part of
+  the gate. It starts Magic with the gf180mcuD kit's own start-up file (`-rcfile`) on the kit's layout of one
+  standard cell, in the working directory it was started in, which under `env/run` is the tree's top; whether
+  Magic then reads a `.magicrc` there as well was not checked. A login or interactive shell started after a
+  parcel's process would read the home's `.bashrc` (mode 666) or a `.profile` the process made; no command of `env/run`, `env/inside.py` or `sim/spice.py` starts one then
   (`env/run`'s login shell is the container's first process and runs before the command exists, then becomes
   Python; `env/inside.py` no longer asks `bash` where a tool is).
 - What the image's login files start by name, before the pinned `PATH` is set. They run with the login shell's own
@@ -927,8 +961,10 @@ it (an owner can change the mode). As root everything can be written, so as root
   (`-E` drops `PYTHONNOUSERSITE` and turns the user site directory in the home back on): it is the gate's to start
   its children with `-I`.
 - A Python of another prefix than the image's `/usr/bin/python3` (another site directory, whose `.pth` files the
-  container's first process does not read); none was found under `/foss/tools/*/bin`, `/foss/tools/*/*/bin` or
-  `/foss/tools/*/*/*/bin`.
+  container's first process does not read). Two were found by the verifier WSP3 in the image
+  (`ledger/round-1/WSP3-report.md`, G2-1): `/foss/tools/charlib/bin/` and `/foss/tools/vlsirtools/bin/` each hold
+  `python`, `python3` and `python3.12`, each a virtual environment with its own `pyvenv.cfg`. Neither directory is
+  on the pinned `PATH` (`env/kits.json`), and no file of the tree names either (VIS4's search, 2026-12-17).
 - KLayout's own Python. In a run (`klayout -b -r`) its search path held the image's relative name before the mask
   (not with it, in two runs), and two directories under the home, `/headless/.klayout/salt/KLayoutPluginUtils/python` and
   `/headless/.klayout/salt/klayout_em_export/python`, which the user can write. Beside `klayout -v` in
@@ -936,7 +972,10 @@ it (an owner can change the mode). As root everything can be written, so as root
   file and no LVS database (for the parcel's own comparisons; the gate never calls it), and KLayout-PEX's code in
   the image (`klayout_pex/kpex_cli.py`, `klayout_pex/klayout/lvs_runner.py`) then starts KLayout's program for its
   LVS run (`klayout -b -r`), by the name `klayout` unless `KPEX_KLAYOUT_EXE` names another; its cache of such runs
-  is under the flow's new output directory, so none is reused.
+  is under the flow's new output directory, so none is reused. That code also starts the same program for its
+  version: `kpex_cli.py`'s `lvs_input_fingerprint` calls `detect_version` (`klayout_pex/tool_version_constraints.py`),
+  which runs it with its version argument by `subprocess.run` (VIS4's reading of the image's files on 2026-12-17;
+  at which point of the flow's run that call is made was not traced).
 - A container not started by `env/run` (a caller that sets `OPENPHY_IN_IMAGE=1` on a machine of its own): no mask
   and no first process of `env/run`'s there.
 - Other places the image's environment names that the user can write: `KLAYOUT_HOME` and the first entry of
@@ -979,8 +1018,10 @@ it (an owner can change the mode). As root everything can be written, so as root
   hold such a file. What holds it is its writer: the gate's code, under the gate's hash in `gates/run`. The file
   itself is under `build/`, which no hash takes in.
 - What the log is read for. A line of the log of a measurement's form (`name = number`) counts as that
-  measurement, whoever printed it: an `echo` in the deck or in a file it includes can print one. A measurement
-  printed twice is refused by name; one printed by `echo` where the `.meas` printed none is taken. A run is taken
+  measurement, whoever printed it: an `echo` in the deck or in a file it includes can print one. A measurement the
+  caller names as needed (`need`) that is missing or printed twice is refused by name; one printed by `echo` where
+  the `.meas` printed none is taken; and of any other name printed twice, the last is kept without a word
+  (`sim/spice.py`, `measures_of`). A run is taken
   as failed when the simulator's exit code is not 0 or its log holds `fatal`, `simulation interrupted` or
   `could not find include`; a deck can print those words, or fail without them.
 - What the checks walk, and what they leave. The first process reads the `.pth` files of `python3`'s site
@@ -1008,7 +1049,7 @@ it (an owner can change the mode). As root everything can be written, so as root
 ## What is not in this repository, and why
 
 - **The working ledger itself** (`.ledger/`): the record of how the work was done is kept out of version control
-  by the method (PLAN.md section 8, O3). What is here is a frozen copy of it, `ledger/` (PLAN.md section 12,
+  by the method (PLAN.md section 5, O3). What is here is a frozen copy of it, `ledger/` (PLAN.md section 12,
   A14): what the ledger has gained since 2026-12-11 20:35:08 -0700 is not in it, and neither is what the copy's own
   [README](ledger/README.md) says was taken out.
 - **The reports behind `research/FINDINGS.md`** (the surveyors' and verifiers' reports) and **the reviews of the
