@@ -3370,8 +3370,10 @@ class ThePieces(unittest.TestCase):
             self.assertEqual(r.summary_counts(said), want, said)
 
     def test_env_inside_starts_its_python_child_with_dash_i_dash_b_and_a_prefix_of_its_own(self):
-        """WOC4's finding 14: the environment check's one Python child (the version check) runs with -I, -B and a
-        pycache prefix, a new name under /tmp each time env/inside.py is loaded."""
+        """WOC4's finding 14: the environment check's Python child for the version check runs with -I, -B and a
+        pycache prefix, a new name under /tmp each time env/inside.py is loaded. The check starts two other Python
+        children, python_faults' two probes of the search path (one without -I, one with it), which this test does
+        not look at."""
         import importlib.machinery
         import importlib.util
         made = []
