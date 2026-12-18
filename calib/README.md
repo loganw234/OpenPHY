@@ -862,8 +862,10 @@ another kind may not be caught.
 ## The runs
 
 Every run below was on aibox, in the tool image, through `OPENPHY_ENV_HOST=aibox python -I env/run -- python3 -I
--B <command>`: round 6's, round 5's and round 4's on 2026-12-16, round 3's on 2026-12-15. As said at the top, no
-verifier has read round 6, and the one command with its tests has not been run on it.
+-B <command>`: round 6's, round 5's and round 4's on 2026-12-16, round 3's on 2026-12-15. As said at the top, the
+verifier WPX6 has read round 6 (on its tree, 7dc3370), and the one command with its tests was run on a tree whose
+`calib/` is round 6's: the lead's serial `gates/run --controls --jobs 1` of 508e5c3, which 6045f88 merged into
+`main` on 2026-12-17, its message saying that the run passed.
 
 Round 6's runs, by the writer PX6, each on commit 75d80d6, round 6's first, which changes only `test_flow.py` (three
 cells of `LABEL_CELLS` and their comment, two cases of `test_label_refusal_names_each_label`, the new test
