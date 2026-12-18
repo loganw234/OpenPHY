@@ -145,7 +145,12 @@ Limits of the checks, stated plainly:
   mixes of M, A, X and D merged or not, and in each of the eight without X the four figures byte for byte as
   e5b0dc6's program drew them in the same copy; among them main before X's merge, whose four figures are byte for
   byte e5b0dc6's committed ones and whose `SOURCES.md` is not, as it names X's words; and the tree itself) and the
-  nine stops it made are recorded in the lead's working ledger too.
+  nine stops it made are recorded in the lead's working ledger too. The states VIS4 drew in copies on 2026-12-17,
+  in the image on aibox, are recorded there as well: the sixteen mixes, each drawn by 6045f88's program too in the
+  same copy, whose figures differ from this program's only by the method figure's first step; three orders of the
+  reserved parcels other than the registry's (two on the tree, one with no parcel merged), where 6045f88's program
+  writes two cell parcels and four of the second wave; twenty-six stops, each one `FAIL` line; five states of this
+  directory; and six breaks of the program, each ending as it should (four stopped by its check of its rows).
 - A parcel that is registered later, or R, has no sentence for its work: when its work file comes into the tree,
   marked or not, the program stops, and its words go into `BUILT` (and any text its work makes untrue into `TX`
   and `STATES`) before the figures are drawn again. So `tests/test_figures.py` fails on a seam that brings R's work
