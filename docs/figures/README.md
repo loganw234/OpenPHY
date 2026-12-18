@@ -188,6 +188,15 @@ Limits of the checks, stated plainly:
   reserved parcels other than the registry's (two on the tree, one with no parcel merged), where 6045f88's program
   writes two cell parcels and four of the second wave; twenty-six stops, each one `FAIL` line; five states of this
   directory; and six breaks of the program, each ending as it should (four stopped by its check of its rows).
+  The states VIS5 drew in copies on 2026-12-18, in the image on aibox, are recorded there as well: the sixteen
+  mixes, each drawn by 4fb0f61's program too in the same copy, whose four figures are byte for byte this
+  program's and whose `SOURCES.md` differs from this program's in one line, its paragraph on the program's words;
+  twenty-two stops, each one `FAIL` line (sixteen of the data files: each of the five gone, a key of each gone,
+  each not valid JSON, and `docs/interface.md` gone; three of a reserved parcel's directories, two or none; three
+  of the rates: two in one cell, the alternative above the band or in it), 4fb0f61's program, run in the last six,
+  drawing the figures in five and stopping in the one with no directory; and four breaks of
+  the program's check of its rows, each ending as it should. VIS5's scripts that hold the sentences of `TX`
+  (above) and the lists of the stops to the program ran on the desktop on the same day, and are recorded there.
 - A parcel that is registered later, or R, has no sentence for its work: when its work file comes into the tree,
   marked or not, the program stops, and its words go into `BUILT` (and any text its work makes untrue into `TX`
   and `STATES`) before the figures are drawn again. So `tests/test_figures.py` fails on a seam that brings R's work
