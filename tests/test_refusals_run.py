@@ -887,8 +887,8 @@ class Refusals(unittest.TestCase):
         self.refuses("FAIL  registry: parcel M is marked merged and its work (model/loop.py) does not exist", absent="ok    registry")
 
     def test_a_reserved_place_that_holds_files_is_not_followed_by_an_ok_for_the_registry(self):
-        self.c.write("cells/ring/a.txt", "x\n")
-        self.refuses("but parcel F1 is not registered, so it has no gate", absent="ok    registry")
+        self.c.write("layout/a.txt", "x\n")
+        self.refuses("but parcel L is not registered, so it has no gate", absent="ok    registry")
 
     def test_a_file_under_no_owner_is_not_followed_by_an_ok_for_the_registry(self):
         self.c.write("zzz/a.txt", "x\n")

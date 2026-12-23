@@ -721,7 +721,14 @@ Where the plan's prose and one of these files differ, the file wins.
   the authority's data. Before the brief goes out the lead runs it against a stub that must fail and a stub
   that must pass. The failing run is the negative control, and its output is kept; the passing run shows the
   gate can be passed. For F2 to F4 the passing stub is a hand-made circuit that meets the line. [R: PV3 pass 3,
-  4.1] F1's line may have no passing circuit (D12). For F1 only, the gate takes its pass line as a parameter, and
+  4.1] *[The lead's note, 2026-12-21: this sentence is kept as it was approved. By the owner's two answers of
+  that day, quoted in section 12, it no longer binds F3 and F4 while each one's control that must pass is
+  announced as it is now: gate F3's is a circuit of transistors judged at a looser line (2.5 Gb/s only, and
+  0.08 UI of uncorrelated jitter where the line is 0.01 UI), and gate F4's an interpolator of ideal elements
+  judged at a phase spacing of 0.15 UI where the pass line is 0.02; the gate's own run of it, its entry in the
+  registry and every run of the one command say so. Gate F2's passing control meets the gate's lines and F1's
+  its row's, by their kept runs. (Section 12: A22.)]*
+  F1's line may have no passing circuit (D12). For F1 only, the gate takes its pass line as a parameter, and
   the passing run is a hand-made ring against a lower line, stated in the gate's record, so that a real
   circuit still shows the pass branch. F1 itself is held to the line in its row. [R: PV4's re-check, finding 5
   and section 3; PV5 5] The parcel builds what must pass
@@ -1151,13 +1158,19 @@ between neighbouring edges, which is assumed and which nobody has measured (`adj
 limit leaves the stage 0.0124 UI at 5 Gb/s; at the ring's line of 0.569 ps it leaves the stage its allotment
 of 0.010 UI and no more; at 0.853 ps it leaves nothing; at 1 ps the stage's line would be negative (-0.0052
 UI; `tx_stage_uncorrelated_sensitivity_ui_pp`). The band and the number of cycles it is measured over (10 kHz
-to 2.5 GHz and at least 1e5 cycles in the targets file) are assumed, and the gate's writer is asked to argue
-them (`ring_measurement`). *Open:* D15 says the open simulators cannot yet give a loop's jitter directly, and
-F1's row reports the ring's phase noise as experimental. So whether this line can be held as a pass line in
-round 1, or only reported, is not settled. The gate's first draft held no jitter check: its writer lists
-jitter among what it did not check (GF1-report, line 90). In the revision round now running, its writer has
-added a check 8 that injects noise sources into a transient, and lists what that cannot see (GF1's ledger,
-lines 457 and 465 to 476); that round has not reported and no verifier has read it.
+to 2.5 GHz and at least 1e5 cycles in the targets file) are assumed, the lead's (`ring_measurement`). Gate F1's
+README (its check 8) argues against both and proposes another, which the targets file has not taken: for edges
+one bit apart and a phase spectrum falling as 1/f^2, the band's upper edge leaves out about 12 percent of the
+rms; the lower edge and the count do nothing for white noise, the count setting only the uncertainty; its
+proposal is the band "edge to edge, sources white to at least 20 GHz" and a count set by the uncertainty
+wanted. *Open:* D15 says the open simulators cannot yet give a loop's jitter directly, and F1's row reports the
+ring's phase noise as experimental. The gate's first draft held no jitter check: its writer lists jitter among
+what it did not check (GF1-report, line 90). Its revision of 2026-12-10 added a check 8 that injects noise
+sources into a transient, and lists what that cannot see (GF1's ledger, lines 457 and 465 to 476). Gate F1 as
+it stands in the tree holds this line as a pass line by that check, judged by the lead's ruling of 2026-12-10
+that its README gives: a pass only when the upper bound of the measured rms is at or under half the line, a
+failure when its lower bound is above twice it, and between, not decided, which is a failure. Its README lists
+what the measurement cannot see, the ring's own noise while it switches and flicker noise among them.
 
 **A4. The sampler under PCI Express's common-mode tone.** *Adds one condition to the pass text of F2's row.*
 The sampler meets its lines (the smallest input, the resolve time, the offset and the metastability line)
@@ -1188,18 +1201,19 @@ for the eye, as the approved row has them; they are not PCI Express cases.
 *Where A5 differs from the words the budget's writer proposed.* Those words listed the swing and the AC
 common mode as reported and left the de-emphasis window out. The targets file holds the swing's window, the
 de-emphasis windows and the AC common mode's maximum among the output stage's lines, by the lead's decisions
-5, 6 and 7 of the budget's third round, and A5 follows the file. The output stage's gate has a first draft,
+5, 6 and 7 of the budget's third round, and A5 follows the file. The output stage's gate had a first draft,
 committed and run by its first writer (its report: GF3's ledger, lines 195 to 209); those lines give its
-commit, its runs and its open question, and do not say which of these lines it held. Its revision round is running: its
-writer records the swing, the de-emphasis and the AC common mode as lines in the rewritten gate (GF3's
-ledger, lines 227 and 230 to 233); that round has not reported and no verifier has read it. That the gate holds each
-of them as a line is for its brief and its verifier.
+commit, its runs and its open question, and do not say which of these lines it held. In its revision of
+2026-12-10 its writer recorded the swing, the de-emphasis and the AC common mode as lines in the rewritten gate
+(GF3's ledger, lines 227 and 230 to 233). Gate F3 as it stands in the tree holds each of them as a line at
+every case it judges, but for the de-emphasis at 6 dB and 2.5 Gb/s, which has no window and is reported
+(`cells/txstage/gate/README.md`, "The lines, and where each lives").
 
 *What the swing and the edge band rest on that A5 does not show.* The full swing is measured into the
 compliance test load, which the text does not define; the specification gives other swing figures in other
 places, for what may be other quantities, and the file lists them and does not choose between them
-(`swing_note`). The clock's duty range is 0.020 UI peak to peak (0.010 either way); no gate yet holds it, and
-the output stage's gate draft applied twice it (`edge_band_note`).
+(`swing_note`). The clock's duty range is 0.020 UI peak to peak (0.010 either way); gate F3 applies it, each of
+its four clocks' high time at either end of it, and no other gate applies a duty range (`edge_band_note`).
 
 *The lead's decisions in A5, each the owner's to overrule:* the supply tones (2 percent of the supply peak to
 peak at 1, 10 and 100 MHz and at half the bit rate, with no supply network modelled; assumed); the way the
@@ -2141,11 +2155,14 @@ pages its brief allowed. Two made more calls to a code host's interface than the
 rows of one report were read from a copy that carries a licensed-download stamp; the lead set them aside. The
 reports were not verified when this was written: no second reader had read a figure of theirs at its source, and
 nothing of them is in the tree. As they then stood, read once, the reports contradict parts of items 36, 38 and
-40 of `research/FINDINGS.md`; nothing is changed there by this amendment. Not written yet: the members of any
-kit's set, their figures, bands and lines; where they are held; which parcel builds what (the lead expects the
-kit's own numbers to extend parcel A and measured silicon to extend parcel X, and has not decided it); and where
-this stands in the order after A16's parcel. A further amendment names them, before any reference circuit is
-simulated. This amendment changes no pass line and no gate. The plan's test holds that the note at D15 is in
+40 of `research/FINDINGS.md`; nothing is changed there by this amendment. Not written when this was written: the
+members of any kit's set, their figures, bands and lines; where they are held; which parcel builds what (the lead
+then expected the kit's own numbers to extend parcel A and measured silicon to extend parcel X, and had not decided
+it); and where this stands in the order after A16's parcel. A18 named them the same day, before any reference
+circuit was simulated (A21's head says that none had been when A21 was written): the members, with their figures,
+bands and lines, held in `spec/reference.json`; a parcel of their own, R, to build most of them, and gate X's kind
+of check for gf180mcu's wire, plate and ring; and R after A16's parcel, beside A, D and X. A19 and A21 have added
+members since. This amendment changes no pass line and no gate. The plan's test holds that the note at D15 is in
 form and points to an amendment that exists (its check 5). Its check 6 reads a section's names in backticks and
 passes over a name that holds a slash; every such name in this amendment holds one, so that check holds nothing
 here. The test holds no sentence of this amendment.
@@ -2188,8 +2205,13 @@ condition that the surveyor's row carried over to a second chip is not that chip
 tells. The lead's ledger had ruled that such a row goes back to its source by the lead before it is named
 anywhere. That was not done: the lead opened no source, and the explanation beside the row stands in the
 ruling's place. The same holds for one row that stands beside members as what was known of a simulation (K17 of
-SG13G2's, where the reader's difference is in other cells of the row). Two readings are two readings: nobody has
-read a source a third time, and no member has been simulated.
+SG13G2's, where the reader's difference is in other cells of the row). Two readings are two readings: nobody had
+read a source a third time when this was written, and this plan records no such reading since. Members have been
+simulated since: gate R, registered on 2026-12-13, simulates the netlists that a work gives for the members it
+judges, and the kept runs of its controls give the results for the members as its stubs make them
+(`reference/gate/README.md`, "Stubs and kept controls" and "The kept passing run"); with the merge that brings A22
+parcel R's work, `reference/generator.py`, is in the tree, and its README gives the gate's measurement of each
+member it makes (`reference/README.md`, "The members").
 
 *Where the sets are held.* In `spec/reference.json`, a file beside the budget's. For each member it gives its
 kit, its tier, what is made, the published figure, the conditions its source states and does not state and what
@@ -2200,8 +2222,9 @@ file's own words, and hold the sentences under what was not found and what was n
 stand in a class of their own and are not counted among the fourteen checks of that file's first class, which
 the lead's note near the head of this section counts; they hold this amendment's tables and its lists of what
 was not found and of what was not named to the file, and nothing else of the plan: not its list of what was seen
-and not read, and not its own wording of the sentence on a ring's stage, where the file holds A19's. No gate
-reads the file yet. They do not hold that a figure is its source's.
+and not read, and not its own wording of the sentence on a ring's stage, where the file holds A19's. No gate read
+the file when this was written; gate R, registered on 2026-12-13, reads it now (`reference/gate/check.py`; the
+README's "A whole run in parts"). They do not hold that a figure is its source's.
 
 *The lines.*
 - Inside, for the kit's own numbers and for the matching member: the result at the kit's typical corner lies
@@ -2378,12 +2401,15 @@ file, and it uses the lead's simulation harness under `sim/`, which gate A uses.
 wire, plate and ring, are gate X's kind of check. The ring is X's already. The wire and the plate are built only
 if an extractor is run on gf180mcu: section 6 asks that of SG13G2 and sky130 alone, and this amendment does not
 widen that row. R stands after A16's parcel, beside A, D and X; the lead knows of nothing in them that it needs.
-The registry reserves no letter for it; that change goes with its gate. For an inverter's delay nothing is
-added: by the recorded output of gate A's own control tool, its chain of inverters is already set against each
-kit's timing file at three corners. sky130A's chain is held there to a line of 15 percent; SG13G2's chain is
-reported, and that kit is held to the same line at the points of its timing table instead; gf180mcuD's is
-reported with no line. That is the gate's tool and its recorded output: parcel A's own work does not exist yet,
-and the one command says so.
+The registry reserved no letter for it when this was written; parcel R has stood in it since its gate was registered
+on 2026-12-13 (the README's "A whole run in parts"), and its entry in `gates/parcels.json` names the gate
+`reference/gate/` and the work `reference/generator.py`. For an inverter's delay nothing is added: by the recorded
+output of gate A's own control tool, its chain of inverters is already set against each kit's timing file at three
+corners. sky130A's chain is held there to a line of 15 percent; SG13G2's chain is reported, and that kit is held to
+the same line at the points of its timing table instead; gf180mcuD's is reported with no line. That is the gate's
+tool and its recorded output, not parcel A's own work. That work, `tools/profile/liberty.py`, did not exist when
+this was written; it has stood in the tree since parcels M, A and D were merged on 2026-12-16 (commit e5b0dc6), and
+the one command runs gate A on it (the README's "A whole run in parts").
 
 *What a pass of these sets will not show.* What A17 lists. And: that the lead's assumed conditions are the
 source's, where the source states none (among them sky130's bias and temperature, gf180mcu's temperature, and
@@ -2397,7 +2423,10 @@ corners back: for each of the four, the lead knew before the line was written th
 between the published corners. Nothing on this text's way out holds a figure to its source: the one command runs
 the checks named above, the tools that rewrite the history for the public repository look for names, and the
 host only renders. The file gives a source by its place; only SG13G2's specification page is given with a
-revision, and no source with a licence. Parcel R's gate fixes the revision it reads before it is built.
+revision, and no source with a licence. Parcel R's gate, registered on 2026-12-13, holds by their hashes the kits'
+model files that its simulations read, and gives for each member the revision of its source as the lead's table
+records it, with notes where that is not known (no reader recorded a commit); nothing compares a source today with
+what was read (`reference/gate/README.md`, "Revisions (property 12)").
 
 *Mended with it.* A17 said of the repository that one surveyor fetched that no figure of it stands in the tree.
 Item 38 of `research/FINDINGS.md` has held figures of that ring since the earlier surveys. A17's sentence now
@@ -2936,6 +2965,133 @@ changed. The file's item under what was not found on a ring's stage, and A18's m
 rewritten. The rows that went to no second reader are listed under what this amendment rests on, and no member
 rests on one. A member may come of the places still unread only by a later amendment.
 
+**A22. The four cell gates registered, and the owner's two answers on the controls that must pass of gates F3
+and F4.** *Adds nothing to a row of section 6. Enters gates F1 to F4 in the plan's record. Keeps section 6's
+sentence on the passing stub of F2 to F4 word for word, and records that by the owner's two answers it no longer
+binds F3 and F4 while each one's control that must pass is announced as it is now. Changes no figure of a pass line
+and no gate's code. It changes the words of one note among gate F3's pass lines, `edge_band_note`, and so the hash
+of those pass lines in the registry; and the last paragraph of gate R's README, and so that gate's hash in the
+registry. The merge that brings it adds to the one command (`gates/run`) the warnings told below, and these checks:
+before anything runs, that a control's "stand_in" or "looser_line", where it has one, is a sentence on one line;
+where the registry's check reaches a control's entry, that its kept run holds a kind's words if and only if the
+entry has that kind's key, and, when the control is run, the same of what its gate prints now; on a parcel's own
+work, that a gate which passes and prints either kind's words there is a failure in place of its pass; and, in the
+join of a run in parts, that each part warns as a run of the tree warns, and that no part says a gate passes on its
+parcel's work where the gate printed either kind's words there. Mends in place the sentences of this section that
+the merge made untrue, which are listed below.* This amendment was written on 2026-12-21 by a writer under the
+lead's brief (SH1). No verifier had read it when it was written, and no whole run of the one command had been made
+on a tree that holds it. The owner has read none of it and has decided only the two answers it quotes; what is made
+of them here is the lead's, and his to overrule.
+
+*The gates entered.* With the merge that brings this amendment the gates of F1 to F4 stand in the tree, at
+`cells/ring/gate/`, `cells/sampler/gate/`, `cells/txstage/gate/` and `cells/rotator/gate/`, each registered in
+`gates/parcels.json` with its command, its controls and their kept runs, its gate's hash and the hash of its pass
+lines. The parcels' own work is not in the tree, and the one command notes each of the four gates as not run. Each
+gate's README says what it holds, what it cannot see, and how it was written and revised. Their controls that must
+pass, by their kept runs and the registry: gate F1's is a hand-made ring that passes at its row's line; gate F2's a
+sampler of the gate's own stubs, a StrongARM latch, that passes at the gate's lines; gate F3's a hand-made stage of
+transistors judged at a looser line; gate F4's an interpolator of ideal elements, judged at a looser line too. The
+last two are not the passing stub section 6 asks for: the same stage does not pass gate F3 at its own lines (its
+kept run `cells/txstage/gate/controls/pass_sst_5gbps.txt`), and no stub passes gate F4 at its pass lines (its
+README).
+
+*The owner's two answers.* On gate F4, asked on 2026-12-21 at about 06:47 "May the rotator gate use its
+ideal-element stand-in as the control that must pass?", he answered:
+
+> Yes accept it, but ensure it notifies loudly that it is using a stand-in
+
+On gate F3, asked first at about 12:27 the same day "May the output stage gate use a circuit at looser limits as
+its must-pass control?", with two answers offered, "Accept, loudly" and "Don't accept", he answered, at about
+15:48:
+
+> Accept, loudly
+
+*What each changes.* Section 6's sentence "For F2 to F4 the passing stub is a hand-made circuit that meets the
+line" is kept word for word. By the first answer it no longer binds F4, and by the second it no longer binds F3,
+in each case only while that gate's control that must pass is announced as it is now (below); a lead's note
+beside the sentence says so. If either control ceased to be announced so, the sentence would bind its gate
+again. Gate F4's control that must pass is an interpolator of ideal elements
+(`cells/rotator/gate/ideal_interp.cir`) in place of transistors, judged at a phase spacing of 0.15 UI where the
+pass line is 0.02 (`phase_spacing_ui_pp_at_each_divider`). Gate F3's is a circuit of transistors
+(`cells/txstage/gate/stubs/pass_sst.py`) judged at 2.5 Gb/s only, where the gate also judges 5 Gb/s, and at
+0.08 UI of uncorrelated jitter, where the line is 0.01 UI (`tx_stage_uncorrelated_ui_pp_allotted`). For F2 the
+sentence binds as before, and gate F2's control that must pass meets it.
+
+*How each is announced, as read from the tree.*
+- *The gate's own block.* Gate F3, given either option of its lower line, prints a block as its first lines and
+  again directly above its last line: a row of 120 asterisks; lines that each begin "WARNING: LOOSER LINE, NOT THE
+  PASS LINE:" and say which line is loosened, to what and beside what, and that a pass there is no pass of gate F3;
+  and a second row. Every line it prints but the block's and the last carries "LOWER: ". Gate F4, given its option
+  for the stand-in, prints a block in the same two places, whose lines each begin "WARNING: STAND-IN, NOT A CIRCUIT"
+  and say that the interpolator is made of ideal elements and not of transistors, a looser line beside the pass line
+  where one is given, and that the run shows nothing about any circuit; above the last line of the control that must
+  pass the block also names the results that passed at the looser line and would fail at the pass line. Each gate's
+  kept run of that control has the block at its head and above its last line, which is the gate's passing line
+  (`cells/txstage/gate/README.md`, "The lower line"; `cells/rotator/gate/README.md`, "The control that must pass"
+  and "The stand-in's warning").
+- *The registry's keys.* In `gates/parcels.json` the entry of gate F3's control that must pass has the key
+  "looser_line", a sentence of the lines it is judged at, and the entry of gate F4's has the key "stand_in", a
+  sentence of what stands in for what and of the line it is judged at. Gate F3's four failing controls whose runs
+  print its block have a "looser_line" too, and gate F4's two failing controls that use the stand-in a "stand_in".
+  The one command fails by name a control whose gate prints a kind's words and whose entry has not its key, or the
+  other way about: in its kept run, wherever the registry's check reaches the control's entry (a check that stops,
+  as on an entry that is missing or of the wrong shape, holds no kept run's words that it had not reached, and the
+  run fails all the same), and in what the gate prints when the control is run.
+- *The one command's warnings.* After the line of a control that did as it must, a line for each key its entry
+  has, the stand-in's first: "WARNING: STAND-IN, NOT A CIRCUIT: gate F4, control '...', which must pass:" or
+  "WARNING: LOOSER LINE, NOT THE PASS LINE: gate F3, control '...', which must pass:", then the entry's
+  sentence. In every run that reaches its last line, the same line for each such control that must pass, in a
+  block directly above the last line between two rows of "!", each with a line under it: "This control is there
+  to show that the gate can pass. Whatever it gives, it shows nothing about any circuit." for the stand-in, and
+  "This control is judged at a looser line than the pass line. A pass there says nothing of the pass line." for
+  the control at a looser line; and the same lines among the start's, after the registry's check, where the run
+  comes so far.
+- *The words of its last line.* Beside the count of notes, or after the count of failures, the last line names
+  the gates: on this tree "IN 1 GATE EVERY CONTROL THAT MUST PASS IS A STAND-IN, NOT A CIRCUIT: F4; IN 1 GATE
+  EVERY CONTROL THAT MUST PASS IS JUDGED AT A LOOSER LINE, NOT THE PASS LINE: F3".
+- *On a parcel's own work.* A gate that prints either kind's words while it judges its parcel's work, and passes
+  there, is a FAIL by name in place of its ok line, which says that the gate does not pass because what passed
+  is no circuit, or was judged at a looser line, not the pass line; the join holds each part to the same.
+
+These rules are the one command's (`gates/run`), and the README tells them, with what the command does not find,
+under "A control that is a stand-in" and "A control judged at a looser line".
+
+*Changed with it.* Mended in place, as the merge made them untrue: in A3, the sentence on the band and count of the
+ring's line, and the sentences after "Open:" on whether that line is held and on gate F1's jitter check; in A5, the
+sentences on the output stage's gate draft and its revision round, and the sentence on the clock's duty range; under
+"The budget's other limits", the words on `ring_measurement`; under "What has and has not been checked", the bullet
+on the F gates. Outside this section: the lead's note in section 6; in `spec/budget.py`, and so in the targets file,
+the words of `edge_band_note` among gate F3's pass lines, whose hash in `gates/parcels.json` changes with them, and
+of `ring_measurement`, whose new words the budget's test holds; in `reference/gate/README.md`, its last paragraph,
+which said that the work did not exist yet and that the gate had not been run on it, and so gate R's hash in
+`gates/parcels.json`; and in `gates/parts.json` and the README's "A whole run in parts", the twelve units of the
+four gates, as a part of their own. Mended in place with it, apart from those, as sentences already untrue before
+the merge: in A17, the sentences on what was not yet written and on the amendment that would name it; in A18, the
+sentence that no gate reads the reference file, the sentence that the registry reserves no letter for parcel R, the
+words that parcel A's own work does not exist yet, the words that no member has been simulated, and the sentence
+that parcel R's gate fixes the revision it reads before it is built. Brought by the merge and not written for this
+amendment (SI1's and SI2's commits): in `gates/run`, the checks and warnings named in the head; in
+`tests/test_run.py`, their tests; and in the refusal harness, `tests/fixtures/refusals/mutate.py` and
+`tests/fixtures/refusals/tr9-plan-names-for.json`, its removals of that code, new and changed, each of which the
+tests must catch, and one removal's signature. Brought by the merge too, by SH1's mends of 2026-12-21: gate F3's
+looser line said in the README's figures as gate F4's stand-in is, in `docs/figures/make.py`, which reads each
+control's "looser_line", and so in the two figures it draws again, `docs/figures/fig-parcels.svg` and
+`docs/figures/fig-method.svg`, and in `docs/figures/SOURCES.md`; in `docs/figures/README.md`, which says what the
+figures do and do not show of it; in `tests/test_figures.py`, a test that the figures see that key or its words
+taken away; and in the README, the alternative texts of those two figures and its sentence on which controls must
+pass. Brought by the merge too, by SH1's mends of 2026-12-22: in `docs/figures/make.py`, each string of a data file
+that a figure cites by its value found as JSON spells it in the file, the four figures and `docs/figures/SOURCES.md`
+unchanged; in `tests/test_figures.py`, a test that a looser line holding a quotation mark and a letter outside
+ASCII, written as JSON writes them, is drawn; and in `docs/figures/README.md`, what that search finds and what it
+does not, and which tests of that file draw a state other than the tree's.
+
+*Not done by this amendment.* No gate's code and no figure of a pass line or of a target is changed, nor anything of
+the pass lines but the words of gate F3's note, nor anything under a gate's directory but the paragraph of gate R's
+README, both named above, and no control is run. Nothing here shows that a circuit can pass gate F3 at its own lines
+or gate F4 at all: the owner's answers accept the two controls as they are announced, not as circuits that meet the
+line. The ring's line in A3, its band and its count stand as the targets file has them; gate F1's proposal for the
+band and the count is its README's, and is not in the file.
+
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the
 file's order, and each keeps the part that says what is or is not tried. Those an amendment above already
@@ -2975,8 +3131,9 @@ states are named there too.
 - `pins_or_pad`: whether PCI Express's transmit figures are at the pins or the die pad is not chosen.
 - `random_independent`: root-sum-square of the random parts assumes they are independent.
 - `return_loss`: return loss has no figure (A5).
-- `ring_measurement`: the ring line's band and cycle count are assumed, the lead's, and not argued; gate F1's
-  writer is to argue them (A3).
+- `ring_measurement`: the ring line's band and cycle count are assumed, the lead's; gate F1's README argues that
+  the band's upper edge leaves out part of the rms and that the lower edge and the count do nothing for white
+  noise, and proposes another, which the file has not taken (A3).
 - `separate_clock`: common clock only; the separate-reference limits are read and not held (A2).
 - `ssc_residual`: whether the 75 ps residual at 33 kHz is inside the stressed eye is not stated.
 - `stressed_eye_2g5`: at 2.5 GT/s the error ratio, the clock and the 33 kHz tone's amplitude are not stated;
@@ -3048,11 +3205,14 @@ other notes, 61 by a verifier's count (WL2-report, line 81), are held by a phras
   and its verifier checked the count against the kept run (WA6-report, line 130); the spread of about 5 is the
   verifier's (WA6-report, line 133). A7 quotes no measured figure of gate X.
 - *The F gates.* Each of the four first writers reports its draft committed on its own branch (GF1-report,
-  line 5; GF2's ledger, line 147; GF3's ledger, line 197; GF4's ledger, line 280). No F gate is on the seam
-  branch; that is read from the seam's tree. That no first draft has been verified is the lead's word; no
-  report. All four gates are now being revised, in rounds the lead says began on 2026-12-10 between 09:58 and
-  10:29, none reported: the lead's word; no report. A3 and A5 cite what the revision ledgers of F1 and F3
-  record so far.
+  line 5; GF2's ledger, line 147; GF3's ledger, line 197; GF4's ledger, line 280). That no first draft has been
+  verified is the lead's word; no report. With the merge that brings A22 the four gates stand in the tree, each
+  registered in `gates/parcels.json` with its gate's hash and its pass lines' hash; that is read from the
+  tree. Each gate's README tells of its writers' rounds and names verifiers whose readings it cites: gate
+  F1's WF1, WF1b, WF1c, WF1d and WF1e; gate F2's WF2, WF2b, WF2c and WF2d; gate F3's WF3, WF3b, WF3c and WF3d;
+  gate F4's WF4, WF4b, WF4c and WF4d. That the lead ran gate F3's six controls on the seam's draft of the merge
+  (c2de3cb) on aibox, and that each did as it must, is the lead's word; no report. A3 and A5 say what gates F1
+  and F3 hold of the lines those amendments add.
 - *The owner's later answers.* The lead's ledger, entry of 10:04:39, records the lead's measurement of them
   against the session's transcript by a script (see "What happened after approval"). No verifier has.
 - *The notes.* The lead's notes in sections 1 to 11 that this fourth mend adds or changes, and this section as

@@ -1,0 +1,25 @@
+gate F1: the ring (cells/ring/gate/check.py)
+  profile   profiles/ihp-sg13g2.json  sha256 50857817cb9a563b
+  generator cells/ring/gate/stubs/fail_slow.py  sha256 cb6fefafb6484ea5
+  reach line 1.919 GHz: the row's line (spec/targets.json pass_lines.F1.schematic_line_ghz)
+  supply option core_regulated  ring supply 0.9 V at the slow corner, 1 V at the fast (assumed)
+  supply option io_regulated    ring supply 1.2 V at the slow corner, 1.2 V at the fast (assumed)
+       PR_SET_DUMPABLE set to 0: no other process can open /proc/<gate>/fd or attach to the gate
+PASS   5a  the generator ran as its own process and wrote prediction.json, well formed (sha256 e1b383e2344899cb), before any simulation
+report 5a  predicted from the profile before any simulation, option core_regulated: 48.34 ps a stage, 2.586 GHz (0.5 of the profile's slow-corner fan-out-of-four delay (96.68 ps), the stub's guess)
+report 5a  predicted from the profile before any simulation, option io_regulated: 48.34 ps a stage, 2.586 GHz (0.5 of the profile's slow-corner fan-out-of-four delay (96.68 ps), the stub's guess)
+       the parcel claims the option 'io_regulated'; reach, cover, the controls, jitter and spacing are held there, the other is reported
+PASS   5b  option core_regulated: the stage netlist holds only subcircuits of the kit's devices (54 devices a stage, every one given mm_ok=1 by the gate)
+PASS   5b  option io_regulated: the stage netlist holds only subcircuits of the kit's devices (54 devices a stage, every one given mm_ok=1 by the gate)
+PASS   5c  with every gate delay and chain delay of the profile times 1.5 the generator writes different device sizes, for every option
+       option io_regulated, slow corner, 1.2 V: one stage input is 98.192 fF (measured in the unloaded ring at vctl 1.2 V); the load on each phase is 4 of them, 392.769 fF
+       option core_regulated, slow corner, 0.9 V: one stage input is 95.101 fF (measured in the unloaded ring at vctl 0.9 V); the load on each phase is 4 of them, 380.403 fF
+       sweep, option io_regulated, slow corner: 0 V -; 0.1 V -; 0.2 V -; 0.3 V -; 0.4 V -; 0.5 V 0.6285 GHz; 0.6 V 1.152 GHz; 0.7 V 1.485 GHz; 0.8 V 1.607 GHz; 0.9 V 1.664 GHz; 1 V 1.696 GHz; 1.1 V 1.717 GHz; 1.2 V 1.731 GHz
+       sweep, option core_regulated, slow corner: 0 V -; 0.075 V -; 0.15 V -; 0.225 V -; 0.3 V -; 0.375 V -; 0.45 V -; 0.525 V 0.5714 GHz; 0.6 V 0.7406 GHz; 0.675 V 0.8123 GHz; 0.75 V 0.848 GHz; 0.825 V 0.869 GHz; 0.9 V 0.8825 GHz
+       slow corner: input capacitance and sweep in 130 s
+report 1   option core_regulated (0.9 V), slow corner, schematic, 4 interpolator loads, each 1 stage input, on every phase: highest frequency 0.8825 GHz against the line 1.919 GHz; predicted 2.586 GHz (not the claimed option: reported)
+FAIL   1   option io_regulated (1.2 V), slow corner, schematic, 4 interpolator loads, each 1 stage input, on every phase: highest frequency 1.731 GHz against the line 1.919 GHz; predicted 2.586 GHz
+       the gate stops at its first failed check; --all runs the rest (the verdict is the same)
+5 checks: 4 passed, 1 failed; 3 reported
+time taken in 131 s
+GATE F1: NOT PASSED

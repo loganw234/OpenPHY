@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 790" width="760" height="790" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 812" width="760" height="812" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
 <title id="t">The aim: one lane under many protocols</title>
-<desc id="d">Diagram of OpenPHY's aim. A row of six protocol adapters sits on a written-down interface, which sits on one shared lane. A process kit goes into a process profile and then a generator, which gives back the lane. Solid outlines mark what exists today (the interface, the three kits and a process profile for each); dashed outlines mark the aim, which is not built. Parcel A's tool that writes a kit's process profile is in the tree. No adapter is built: parcel D's Verilog is the adapter skeleton.</desc>
-<rect x="0" y="0" width="760" height="790" fill="#ffffff"/>
+<desc id="d">Diagram of OpenPHY's aim. A row of six protocol adapters sits on a written-down interface, which sits on one shared lane. A process kit goes into a process profile and then a generator, which gives back the lane. Solid outlines mark what exists today (the interface, the three kits and a process profile for each); dashed outlines mark the aim, which is not built. Parcel A's tool that writes a kit's process profile is in the tree. No generator of a lane is built: parcel R's makes reference circuits. No adapter is built: parcel D's Verilog is the adapter skeleton.</desc>
+<rect x="0" y="0" width="760" height="812" fill="#ffffff"/>
 <text x="30" y="44" font-size="22" fill="#1b2733" font-weight="bold">The aim: one lane under many protocols</text>
 <text x="30" y="70" font-size="14" fill="#4a5866">A designer gives it a process kit; it gives back a lane.</text>
 <rect x="30" y="87" width="26" height="16" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
@@ -62,7 +62,8 @@
 <text x="30" y="658" font-size="14" fill="#1b2733">First aim: PCI Express Gen2 (5 Gb/s) on open process kits.</text>
 <text x="30" y="680" font-size="14" fill="#1b2733">The first kit for silicon is not decided.</text>
 <text x="30" y="702" font-size="14" fill="#1b2733">The tool that writes a kit's process profile is in the tree: tools/profile/ (parcel A).</text>
-<text x="30" y="724" font-size="14" fill="#4a5866">No adapter is built: parcel D's Verilog (rtl/) is the adapter skeleton,</text>
-<text x="30" y="746" font-size="14" fill="#4a5866">8b/10b coding, comma alignment, a pattern generator and checker.</text>
-<text x="30" y="768" font-size="14" fill="#4a5866">The protocols are those of spec/rates.json.</text>
+<text x="30" y="724" font-size="14" fill="#4a5866">No generator of a lane is built: parcel R's (reference/) makes reference circuits.</text>
+<text x="30" y="746" font-size="14" fill="#4a5866">No adapter is built: parcel D's Verilog (rtl/) is the adapter skeleton,</text>
+<text x="30" y="768" font-size="14" fill="#4a5866">8b/10b coding, comma alignment, a pattern generator and checker.</text>
+<text x="30" y="790" font-size="14" fill="#4a5866">The protocols are those of spec/rates.json.</text>
 </svg>

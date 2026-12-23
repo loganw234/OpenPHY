@@ -1,0 +1,41 @@
+gate F1: the ring (cells/ring/gate/check.py)
+  profile   profiles/ihp-sg13g2.json  sha256 50857817cb9a563b
+  generator cells/ring/gate/stubs/fail_unequal.py  sha256 e4077e5d8c662f2b
+  reach line 1.919 GHz: the row's line (spec/targets.json pass_lines.F1.schematic_line_ghz)
+  supply option core_regulated  ring supply 0.9 V at the slow corner, 1 V at the fast (assumed)
+  supply option io_regulated    ring supply 1.2 V at the slow corner, 1.2 V at the fast (assumed)
+       PR_SET_DUMPABLE set to 0: no other process can open /proc/<gate>/fd or attach to the gate
+PASS   5a  the generator ran as its own process and wrote prediction.json, well formed (sha256 e1b383e2344899cb), before any simulation
+report 5a  predicted from the profile before any simulation, option core_regulated: 48.34 ps a stage, 2.586 GHz (0.5 of the profile's slow-corner fan-out-of-four delay (96.68 ps), the stub's guess)
+report 5a  predicted from the profile before any simulation, option io_regulated: 48.34 ps a stage, 2.586 GHz (0.5 of the profile's slow-corner fan-out-of-four delay (96.68 ps), the stub's guess)
+       the parcel claims the option 'io_regulated'; reach, cover, the controls, jitter and spacing are held there, the other is reported
+PASS   5b  option core_regulated: the stage netlist holds only subcircuits of the kit's devices (54/54/54/54 devices a stage, four stages that are not one circuit, every one given mm_ok=1 by the gate)
+PASS   5b  option io_regulated: the stage netlist holds only subcircuits of the kit's devices (54/54/54/54 devices a stage, four stages that are not one circuit, every one given mm_ok=1 by the gate)
+PASS   5c  with every gate delay and chain delay of the profile times 1.5 the generator writes different device sizes, for every option
+       option io_regulated, slow corner, 1.2 V: one stage input is 97.484 fF (measured in the unloaded ring at vctl 1.1 V); the load on each phase is 4 of them, 389.935 fF
+       option core_regulated, slow corner, 0.9 V: one stage input is 94.057 fF (measured in the unloaded ring at vctl 0.825 V); the load on each phase is 4 of them, 376.227 fF
+       sweep, option io_regulated, slow corner: 0 V -; 0.1 V -; 0.2 V -; 0.3 V -; 0.4 V -; 0.5 V 0.6613 GHz; 0.6 V 1.262 GHz; 0.7 V 1.791 GHz; 0.8 V 2.063 GHz; 0.9 V 2.184 GHz; 1 V 2.252 GHz; 1.1 V 2.295 GHz; 1.2 V 2.327 GHz
+       sweep, option core_regulated, slow corner: 0 V -; 0.075 V -; 0.15 V -; 0.225 V -; 0.3 V -; 0.375 V -; 0.45 V -; 0.525 V 0.6354 GHz; 0.6 V 0.9153 GHz; 0.675 V 1.069 GHz; 0.75 V 1.146 GHz; 0.825 V 1.191 GHz; 0.9 V -
+       slow corner: input capacitance and sweep in 144 s
+report 1   option core_regulated (0.9 V), slow corner, schematic, 4 interpolator loads, each 1 stage input, on every phase: highest frequency 1.191 GHz against the line 1.919 GHz; predicted 2.586 GHz (not the claimed option: reported)
+PASS   1   option io_regulated (1.2 V), slow corner, schematic, 4 interpolator loads, each 1 stage input, on every phase: highest frequency 2.327 GHz against the line 1.919 GHz; predicted 2.586 GHz
+       option io_regulated, fast corner, 1.2 V: one stage input is 106.952 fF (measured in the unloaded ring at vctl 1.2 V); the load on each phase is 4 of them, 427.809 fF
+       sweep, option io_regulated, fast corner: 0 V -; 0.1 V -; 0.2 V -; 0.3 V -; 0.4 V -; 0.5 V 0.8234 GHz; 0.6 V 1.759 GHz; 0.7 V 2.679 GHz; 0.8 V 3.214 GHz; 0.9 V 3.453 GHz; 1 V 3.58 GHz; 1.1 V 3.658 GHz; 1.2 V 3.71 GHz
+       fast corner: input capacitance and sweep in 85 s
+PASS   3   option io_regulated, slow corner (1.2 V), loaded: the control tunes from 0.6613 to 2.327 GHz over 8 points, against the band 1.25 to 1.62 GHz
+PASS   3   option io_regulated, fast corner (1.2 V), loaded: the control tunes from 0.8234 to 3.71 GHz over 8 points, against the band 1.25 to 1.62 GHz
+       6   the controls are run at vctl 0.6327 V, the control for 1.435 GHz loaded, the middle of the band
+PASS   6a  doubling the attached load (4 to 8 stage inputs) at vctl 0.633 V: 1.456 to 0.8894 GHz, a fall of 0.5667 GHz; predicted from the runs at 0 and 4 (3.964 GHz unloaded) 0.8919 GHz, a fall of 0.5643 GHz; within 0.1 of it: yes
+PASS   6b  that point with process section ff in place of ss: 2.777 GHz against 1.456 GHz, a rise of 90.7% (at least 5%)
+       4   the four stages are not one circuit, so each phase has its own sd (one degree of freedom a seed); each look one-sided at 0.975 (two looks, and two phases setting the figure, so that a wrong pass has at most 0.1 chance)
+       4   at 1.25 GHz: without mismatch the eight phases span 0.00967 of a period; largest sd 0.00106; largest mean offset from the nominal position 0.00020 (0.82 sd/sqrt(n)); the seeds' own covariance carries 2.66 degrees of freedom a seed (for the record; the bounds take 1)
+FAIL   4   1.25 GHz (control 0.598 V, nominal 1.25 GHz, mean over seeds 1.25 GHz): eight phases, three sigma over 20 seeds, peak to peak 0.01501 of a period (12.01 ps), one-sided bounds 0.01367 to 0.01780, against 0.0075 (6 ps); decided at look 1
+       4   at 1.5 GHz: without mismatch the eight phases span 0.01074 of a period; largest sd 0.00106; largest mean offset from the nominal position 0.00019 (0.78 sd/sqrt(n)); the seeds' own covariance carries 2.60 degrees of freedom a seed (for the record; the bounds take 1)
+FAIL   4   1.5 GHz (control 0.645 V, nominal 1.525 GHz, mean over seeds 1.525 GHz): eight phases, three sigma over 20 seeds, peak to peak 0.01617 of a period (10.60 ps), one-sided bounds 0.01475 to 0.01887, against 0.0075 (5 ps); decided at look 1
+       4   at 1.62 GHz: without mismatch the eight phases span 0.01136 of a period; largest sd 0.00106; largest mean offset from the nominal position 0.00018 (0.77 sd/sqrt(n)); the seeds' own covariance carries 2.54 degrees of freedom a seed (for the record; the bounds take 1)
+FAIL   4   1.62 GHz (control 0.6676 V, nominal 1.644 GHz, mean over seeds 1.645 GHz): eight phases, three sigma over 20 seeds, peak to peak 0.01678 of a period (10.21 ps), one-sided bounds 0.01539 to 0.01943, against 0.0075 (4.63 ps); decided at look 1
+       spacing runs in 139 s
+       the gate stops at its first failed check; --all runs the rest (the verdict is the same)
+12 checks: 9 passed, 3 failed; 3 reported
+time taken in 396 s
+GATE F1: NOT PASSED

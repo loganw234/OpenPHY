@@ -1,0 +1,48 @@
+# Where each kept run was made. The kept files are the gate's output exactly, as gates/run compares them.
+# All on aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox), by GF4R5 on 2026-12-22, each start
+# behind the lead's start gate, from a throwaway copy of the merged tree made on the desktop: `git archive 4456db1` (the
+# merge branch shared-1 at 4456db1) unpacked, its cells/rotator/gate/ taken out, and `git archive 4402010
+# cells/rotator/gate` (the gate after its second round of mends, on branch cell-F4) unpacked in its place; `git diff
+# 338aa31 4456db1 -- cells/rotator/` printed nothing first. Two such copies, alike: one for the control that must pass,
+# one for the other three, run one after another. The commit that holds these files, on cell-F4, changes nothing the
+# gate runs. Times are the desktop's, from the image's clock, which reads eight hours ahead; load is the first figure of
+# /proc/loadavg at the start and at the end; aibox was shared, and beside the control's own four simulator runs there
+# ran at most two busy processes (the other three controls, and GF4R5's tests/breaks.py --only 198,199,200 to 00:22:44).
+# The command of each is in the README ("The stubs").
+# Against the runs kept before (of b03bab2, 2026-12-21) no figure differs. What does: the times, and the first 16 hex
+# digits of spec/targets.json's sha256, which the gate prints (3fb982575ba966ef before, a3ea3c2f1ea7a7be in the merged
+# tree, whose targets.json differs in pass_lines.F3 and limits_of_this_budget.ring_measurement; pass_lines.F4 is the
+# same).
+fail_voice.txt          00:15:46, exit 1, 0 s, load 2.37 and 2.37. It fails at 0a on the netlist's .meas card, before
+                        any simulation
+fail_late_divider.txt   00:15:47 to 00:19:33, exit 1, 225 s, load 2.37 and 8.15 (--only 0,4a: one simulator run)
+fail_edge_jumps.txt     00:19:33 to 00:29:50, exit 1, 616 s, load 8.15 and 8.31 (--only 0,2b: one simulator run)
+pass_ideal_standin.txt  00:16:06 to 00:31:32, exit 0, 925 s, load 2.75 and 5.82 (--jobs 4: five simulator runs, four at
+                        a time). A STAND-IN, NOT A CIRCUIT, at a looser line (README, "The control that must pass"). Five
+                        whole runs before it gave the same figures: four on 2026-12-21 (1023, 1256, 958 and 1178 s; the
+                        first at the lower line 0.1, where it fails 3b at D=1; no file kept here holds their times; the
+                        first's were given here as 04:17:20 to 04:34:36, 1036 s apart: the desktop's command, with the
+                        copy to aibox, the container's start and the copy back (13 s) round the gate's own 1023 s), and
+                        the run kept before this one, on b03bab2 (12:46:51 to 13:03:19, 2026-12-21, 987 s).
+                        --jobs does not change what is printed: a part run of the same stub (--only 0,1,2a,3a,4a, two
+                        simulator runs) printed the same 34 lines under gates/run's steady() with --jobs 1 (639 s) and
+                        with --jobs 4 (395 s), at 4105714
+breaks.txt              2026-12-10 20:02:47 to 20:42:16: GF4R2's breaks.py, 60 breaks on 49d8a4e (not a control);
+                        exit 0. Not made again: the whole harness (204 breaks now) takes over an hour and is the
+                        lead's. GF4R5 ran 43 of them with --only on 4105714 (28, 29, 57, 58, 68, 69, 74, 82, 89, 99 and
+                        110 to 142), in three starts from 04:40:00 to 05:01:29: 43 of 43 caught by an assertion, the
+                        baseline 184 of 184 tests passing twice in each; for the stand-in's warning 35 (7, 8, 58, 74,
+                        98, 141, 142 and 144 to 171), in two starts from 07:16:00 to 07:44:02: 35 of 35 caught by an
+                        assertion, the baseline 198 of 198 twice in each; and for the round of mends 31 on ffc087f (31,
+                        44, 45, 79, 156 and 172 to 197), in two starts from 12:12:13 to 12:45:42: 31 of 31 caught by an
+                        assertion, the baseline 224 of 224 twice in each (all 2026-12-21). The lead ran the other 166
+                        of the 197 on 338aa31 on aibox, 2026-12-21: 166 of 166 caught by an assertion, each share's
+                        baseline 224 of 224 twice; 338aa31 holds ffc087f's code and tests unchanged (after ffc087f only
+                        the README, a sentence of authority.json and controls/ changed), so all 197 were caught on that
+                        code. For its second round of mends GF4R5 ran, on 4402010, 2026-12-22: the 3 new ones (198 to
+                        200), 00:14:32 to 00:22:44, 3 of 3 caught by an assertion; and 6 on the path of o after a
+                        release, whose test changed (33, 34, 69, 173, 174, 175), 00:32:53 to 00:45:45, 6 of 6 caught by
+                        an assertion; the baseline 228 of 228 twice in each. For its third round GF4R5 ran, on bde88f4,
+                        2026-12-22, 06:30:34 to 06:46:06: the 4 new ones (201 to 204) and 3 beside the changed lines or
+                        caught by a test that changed (20, 34, 175), 7 of 7 caught by an assertion, the baseline 232 of
+                        232 twice

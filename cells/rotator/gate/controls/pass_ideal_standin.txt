@@ -1,0 +1,64 @@
+************************************************************************************************************************
+WARNING: STAND-IN, NOT A CIRCUIT: with --ideal-standin the interpolator is made of ideal elements (resistors, capacitors and behavioural sources, ideal_interp.cir), not of transistors.
+WARNING: STAND-IN, NOT A CIRCUIT: judged at a LOOSER LINE: phase_spacing_ui_pp_at_each_divider is 0.15 in this run; the pass line is 0.02.
+WARNING: STAND-IN, NOT A CIRCUIT: this run shows nothing about any circuit.
+************************************************************************************************************************
+LOWER gate F4, IDEAL STAND-IN (ideal elements, not a circuit): the rotator and the dividers (mode: the verdict run, at 5 Gb/s; LOWER LINES, no verdict: phase_spacing_ui_pp_at_each_divider=0.15 (the line is 0.02))
+LOWER IDEAL STAND-IN: the interpolator is ideal; the dividers, reset and lane pick are transistors. It does not show that a circuit can pass: not 1, 2a, 2b, 3a, 3b or 4 on real interpolators (PLAN section 6 asks for one: 'For F2 to F4 the passing stub is a hand-made circuit that meets the line').
+LOWER        profile: profiles/ihp-sg13g2.json
+LOWER        pass lines: spec/targets.json pass_lines.F4, read whole (9 keys), sha256 of the file a3ea3c2f1ea7a7be
+LOWER IDEAL STAND-IN: the subcircuit f4_ideal_interp (ideal_interp.cir, sha256 307f7167ddb33a6d) is offered to the netlist.
+LOWER        kit files hashed before the parcel's generator runs: 5
+LOWER        the gate's process is not dumpable (prctl PR_SET_DUMPABLE 0): /proc/<gate>/fd is closed to the parcel
+LOWER        slow corner: section ss, 1.08 V, 125 C; mismatch runs use section ss_mismatch
+LOWER PASS   0a  generator ran as its own process; rotator.spice accepted (1 subcircuits, 852 transistors, allow-list of deck.py); rotator.json accepted
+LOWER report 0e  drawn: 852 devices (each m counted), 1400.6 um of gate width in all (w x m); area is not judged
+LOWER report 0c  declared: an update every 1 oscillator period(s), steps of up to 2 codes, settled 1.5 periods after the strobe, designed for 20 fF (the gate loads every output with 20 fF)
+LOWER PASS   0b  the sizes change with the profile: with the slow gate delay at 145.023 ps instead of 96.6817, 840 of 852 transistors differ in w, l, ng or m (as numbers, in either direction)
+LOWER        the simulator: /foss/tools/ngspice/bin/ngspice, found by sim/spice.py when the gate loaded it, before the generator ran
+LOWER        seed 1: it draws the codes, boundaries, release and strobe places and the mismatch seeds; --seed 1 draws them again
+LOWER        drawn: turn codes 8 36 80 103 159 188 222 248; the walk across boundary 3; the steps at code 48, across boundary 7, reset released 0.028 of a period on, the strobe's first place 0.836 of a step on; the lanes at code 221, released 0.607 of a period on; mismatch seeds 823729239, 2261354, 747144855 at D = 1, 2, 4
+LOWER        at 1.25 GHz (T = 800.000 ps): a code is 3.1250 ps; each code held 3 periods
+LOWER        5 simulator run(s) planned
+LOWER        run turn_1.25              done in 364 s
+LOWER        run steps_1.25             done in 560 s
+LOWER        run lanes_1.25_mm_D1       done in 794 s
+LOWER        run lanes_1.25_mm_D2       done in 793 s
+LOWER        run lanes_1.25_mm_D4       done in 854 s
+LOWER PASS   1a  1.25 GHz: the 8 +1 steps of the walk across boundary 3 (codes 92 to 100), on o0..o7: all 64 rise (smallest 3.035 ps, largest 3.152 ps; a code is 3.125 ps)
+LOWER PASS   1b  1.25 GHz: o0..o7 and q0..q7 (D=1) settled 1.5 periods after the strobe wherever two edges fall between then and the next strobe: at 135 of 272 pairs of an output and a code (17 codes; the last two edges agree within 0.25 of a code); at the others one edge falls there and nothing is compared
+LOWER PASS   1c  1.25 GHz: nonlinearity over the 17 codes measured (one drawn in each of 8 bins, and the walk) 0.768 ps pp at o1 = 0.00096 of a turn (line 0.0075 turn = 6.000 ps); a sample of the turn: --long measures every code
+LOWER PASS   2a  1.25 GHz, the +1 walk at D=1, o0..o7 and q0..q7: no runt, no partial swing, no missing or extra edge
+LOWER PASS   3a  1.25 GHz, D=1, o0..o7, no mismatch, at all 17 codes of the turn's run: worst 0.024 ps pp at code 103 = 0.0001 UI (line 0.15 UI = 30.000 ps)
+LOWER PASS   3a  1.25 GHz, D=1, q0..q7, no mismatch, at all 17 codes of the turn's run: worst 0.054 ps pp at code 99 = 0.0003 UI (line 0.15 UI = 30.000 ps)
+LOWER report 6b  power at 1.25 GHz, D=1: 3.562 mW from the supply over the turn's run (one instance)
+LOWER PASS   2b  1.25 GHz: 14 updates watched at D=2 and 4, steps of 1 and 2 codes back and forth across boundary 7 (0 is the wrap 255 to 0), the strobe at 3 places across the period: no runt, no partial swing, no missing or extra edge on any o or q
+LOWER PASS   3a  1.25 GHz, D=2, q0..q7, no mismatch, at code 48 after the reset: 6.540 ps pp = 0.0163 UI (line 0.15 UI = 60.000 ps)
+LOWER PASS   3a  1.25 GHz, D=4, q0..q7, no mismatch, at code 48 after the reset: 10.351 ps pp = 0.0129 UI (line 0.15 UI = 120.000 ps)
+LOWER PASS   4a  1.25 GHz, no mismatch: reset released 0.028 of a period on, D=2 and D=4: all lane clocks low in reset; q0 rises first, 2.57 to 2.57 periods after the release; every edge in its place (k D T/8 after q0), none missing on any o or q
+LOWER report 6b  power at 1.25 GHz, D=2: 3.156 mW from the supply over the steps' run (one instance)
+LOWER report 6b  power at 1.25 GHz, D=4: 2.939 mW from the supply over the steps' run (one instance)
+LOWER report 3b  1.25 GHz, D=1, q0..q7 under mismatch, each instance's pp: m1a 9.116 m1b 12.450 m1c 16.586 m1d 9.903 m1e 11.639 m1f 15.513 ps; supply power each: 3.589 3.590 3.590 3.593 3.590 3.590 mW
+LOWER PASS   3b  1.25 GHz, D=1, q0..q7 under mismatch (every transistor mm_ok=1, section ss_mismatch, seed 823729239), 6 instances: pp mean 12.534 ps, sd 2.990 ps, largest 16.586 ps; mean + 3 sd = 21.505 ps = 0.1075 UI (line 0.15 UI = 30.000 ps); instances over the line: none
+LOWER report 3b  1.25 GHz, D=1, o0..o7 under mismatch, each instance's pp: m1a 0.000 m1b 0.000 m1c 0.000 m1d 0.000 m1e 0.000 m1f 0.000 m2a 0.000 m2b 0.000 m2c 0.000 m2d 0.000 m2e 0.000 m2f 0.000 m4a 0.000 m4b 0.000 m4c 0.000 m4d 0.000 m4e 0.000 m4f 0.000 ps; supply power each: 3.589 3.590 3.590 3.593 3.590 3.590 3.026 3.024 3.028 3.029 3.029 3.027 2.844 2.844 2.844 2.841 2.843 2.842 mW
+LOWER PASS   3b  1.25 GHz, D=1, o0..o7 under mismatch (every transistor mm_ok=1, section ss_mismatch, seeds 823729239, 2261354, 747144855), 18 instances: pp mean 0.000 ps, sd 0.000 ps, largest 0.000 ps; mean + 3 sd = 0.000 ps = 0.0000 UI (line 0.15 UI = 30.000 ps); instances over the line: none
+LOWER report 3b  1.25 GHz, D=2, q0..q7 under mismatch, each instance's pp: m2a 20.476 m2b 17.526 m2c 19.610 m2d 20.778 m2e 13.870 m2f 23.681 ps; supply power each: 3.026 3.024 3.028 3.029 3.029 3.027 mW
+LOWER PASS   3b  1.25 GHz, D=2, q0..q7 under mismatch (every transistor mm_ok=1, section ss_mismatch, seed 2261354), 6 instances: pp mean 19.323 ps, sd 3.331 ps, largest 23.681 ps; mean + 3 sd = 29.317 ps = 0.0733 UI (line 0.15 UI = 60.000 ps); instances over the line: none
+LOWER report 3b  1.25 GHz, D=4, q0..q7 under mismatch, each instance's pp: m4a 22.233 m4b 36.170 m4c 21.417 m4d 17.039 m4e 23.301 m4f 33.479 ps; supply power each: 2.844 2.844 2.844 2.841 2.843 2.842 mW
+LOWER PASS   3b  1.25 GHz, D=4, q0..q7 under mismatch (every transistor mm_ok=1, section ss_mismatch, seed 747144855), 6 instances: pp mean 25.606 ps, sd 7.499 ps, largest 36.170 ps; mean + 3 sd = 48.105 ps = 0.0601 UI (line 0.15 UI = 120.000 ps); instances over the line: none
+LOWER PASS   4a  1.25 GHz, under mismatch: reset released 0.607 of a period on, 6 instances at D=1 and 6 instances at D=2 and 6 instances at D=4: all lane clocks low in reset at D=2 and 4; q0 first, 2.66 to 2.69 periods after the release; every edge in its place, none missing on any o or q
+LOWER PASS   4b  1.25 GHz, under mismatch: 9 pairs of lanes (D=1, 2, 4) on one reset, the second 2 codes later: every edge of the second lane lies at the first's plus the code offset, within 0.25 of a spacing
+LOWER        the 5 kit files have the hashes they had before the parcel's generator ran
+LOWER 18 PASS, 0 FAIL, 9 report in 925 s
+LOWER (at LOWER lines, not the pass lines: phase_spacing_ui_pp_at_each_divider=0.15 (the line is 0.02); every check judged passed at them)
+************************************************************************************************************************
+WARNING: STAND-IN, NOT A CIRCUIT: with --ideal-standin the interpolator is made of ideal elements (resistors, capacitors and behavioural sources, ideal_interp.cir), not of transistors.
+WARNING: STAND-IN, NOT A CIRCUIT: judged at a LOOSER LINE: phase_spacing_ui_pp_at_each_divider is 0.15 in this run; the pass line is 0.02.
+WARNING: STAND-IN, NOT A CIRCUIT: of the results judged against a line --lower can replace, 9 passed in this run; at the pass lines 3 of them would FAIL:
+WARNING: STAND-IN, NOT A CIRCUIT: would FAIL at the pass line: 3b spacing at D=1, q0..q7 under mismatch: mean + 3 sd 21.505 ps, largest instance 16.586 ps; the looser line is 30.000 ps, the pass line 4.000 ps.
+WARNING: STAND-IN, NOT A CIRCUIT: would FAIL at the pass line: 3b spacing at D=2, q0..q7 under mismatch: mean + 3 sd 29.317 ps, largest instance 23.681 ps; the looser line is 60.000 ps, the pass line 8.000 ps.
+WARNING: STAND-IN, NOT A CIRCUIT: would FAIL at the pass line: 3b spacing at D=4, q0..q7 under mismatch: mean + 3 sd 48.105 ps, largest instance 36.170 ps; the looser line is 120.000 ps, the pass line 16.000 ps.
+WARNING: STAND-IN, NOT A CIRCUIT: the last line, below, only tells gates/run whether this gate can end on its passing line. It is no verdict on any circuit.
+WARNING: STAND-IN, NOT A CIRCUIT: this run shows nothing about any circuit.
+************************************************************************************************************************
+GATE F4: PASSED

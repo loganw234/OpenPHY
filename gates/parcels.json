@@ -793,9 +793,10 @@
         "reference/"
       ],
       "gate": "reference/gate",
-      "gate_sha256": "1a39abbd5d824b938a2eb12891f66a17db29cd897be510d10f8a9556cb174a42",
+      "gate_sha256": "224037b70a290e0af429fffd0f5e8614ac49b3e3ab023caf9019ac5397d96990",
       "pass_lines_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
       "work": "reference/generator.py",
+      "merged": true,
       "in_image": true,
       "command": [
         "reference/gate/check.py"
@@ -867,16 +868,83 @@
         "passed": "GATE R: PASSED",
         "not_passed": "GATE R: NOT PASSED"
       }
-    }
-  ],
-  "reserved": [
+    },
     {
       "id": "F1",
       "name": "Ring",
       "directories": [
         "cells/ring/"
       ],
-      "enters": "P0b"
+      "gate": "cells/ring/gate",
+      "gate_sha256": "f96e5daca55e37d918ecd06d3e685cac6db0f82c8dc5ed9af237e4cdd79909d6",
+      "pass_lines_sha256": "6c9baaf0c6fd15e659e333a8680b29853ab31ffa51716f83dcd970e6c40dba02",
+      "work": "cells/ring/generate.py",
+      "in_image": true,
+      "command": [
+        "cells/ring/gate/check.py",
+        "--more-reports",
+        "--jobs",
+        "4"
+      ],
+      "controls": [
+        {
+          "name": "passing stub: a hand-made ring at the row's line",
+          "command": [
+            "cells/ring/gate/check.py",
+            "--generator",
+            "cells/ring/gate/stubs/pass_ring.py",
+            "--more-reports",
+            "--jobs",
+            "4"
+          ],
+          "must": "pass",
+          "kept": "cells/ring/gate/controls/pass_ring.txt"
+        },
+        {
+          "name": "failing stub: too slow at the slow corner",
+          "command": [
+            "cells/ring/gate/check.py",
+            "--generator",
+            "cells/ring/gate/stubs/fail_slow.py",
+            "--more-reports",
+            "--jobs",
+            "4"
+          ],
+          "must": "fail",
+          "kept": "cells/ring/gate/controls/fail_slow.txt"
+        },
+        {
+          "name": "failing stub: phases unequal in one stage",
+          "command": [
+            "cells/ring/gate/check.py",
+            "--generator",
+            "cells/ring/gate/stubs/fail_unequal.py",
+            "--more-reports",
+            "--jobs",
+            "4"
+          ],
+          "must": "fail",
+          "kept": "cells/ring/gate/controls/fail_unequal.txt"
+        },
+        {
+          "name": "failing stub: a netlist that speaks in the gate's voice",
+          "command": [
+            "cells/ring/gate/check.py",
+            "--generator",
+            "cells/ring/gate/stubs/fail_speaks.py",
+            "--more-reports",
+            "--jobs",
+            "4"
+          ],
+          "must": "fail",
+          "kept": "cells/ring/gate/controls/fail_speaks.txt"
+        }
+      ],
+      "entered": "P0b",
+      "verdicts": {
+        "passed": "GATE F1: PASSED",
+        "not_passed": "GATE F1: NOT PASSED"
+      }
     },
     {
       "id": "F2",
@@ -884,7 +952,89 @@
       "directories": [
         "cells/sampler/"
       ],
-      "enters": "P0b"
+      "gate": "cells/sampler/gate",
+      "gate_sha256": "83367463a33b29f6dd6ba2b719e0e30d77c1968dfa937bc45974f919ce56a7f9",
+      "pass_lines_sha256": "ea01c0c8245120c576376fc2e73e87ecbaf77dce09f21c604f79d54d22246788",
+      "work": "cells/sampler/generate.py",
+      "in_image": true,
+      "command": [
+        "cells/sampler/gate/check.py",
+        "--profile",
+        "profiles/ihp-sg13g2.json",
+        "--jobs",
+        "4"
+      ],
+      "controls": [
+        {
+          "name": "failing stub: half the regeneration gain (latch pairs at half width, 5 fF on each latch node)",
+          "command": [
+            "cells/sampler/gate/check.py",
+            "--work",
+            "cells/sampler/gate/stubs/fail_half_gain",
+            "--profile",
+            "profiles/ihp-sg13g2.json",
+            "--draw",
+            "1",
+            "--jobs",
+            "4"
+          ],
+          "must": "fail",
+          "kept": "cells/sampler/gate/controls/fail_half_gain.txt"
+        },
+        {
+          "name": "failing stub: the input pair at an eighth of the passing stub's width",
+          "command": [
+            "cells/sampler/gate/check.py",
+            "--work",
+            "cells/sampler/gate/stubs/fail_small_pair",
+            "--profile",
+            "profiles/ihp-sg13g2.json",
+            "--draw",
+            "1",
+            "--jobs",
+            "4"
+          ],
+          "must": "fail",
+          "kept": "cells/sampler/gate/controls/fail_small_pair.txt"
+        },
+        {
+          "name": "failing stub: a subcircuit that holds .meas and .print lines",
+          "command": [
+            "cells/sampler/gate/check.py",
+            "--work",
+            "cells/sampler/gate/stubs/fail_speaks",
+            "--profile",
+            "profiles/ihp-sg13g2.json",
+            "--draw",
+            "1",
+            "--jobs",
+            "4"
+          ],
+          "must": "fail",
+          "kept": "cells/sampler/gate/controls/fail_speaks.txt"
+        },
+        {
+          "name": "passing stub: a StrongARM latch, two inverters a side and an output latch",
+          "command": [
+            "cells/sampler/gate/check.py",
+            "--work",
+            "cells/sampler/gate/stubs/pass",
+            "--profile",
+            "profiles/ihp-sg13g2.json",
+            "--draw",
+            "1",
+            "--jobs",
+            "4"
+          ],
+          "must": "pass",
+          "kept": "cells/sampler/gate/controls/pass.txt"
+        }
+      ],
+      "entered": "P0b",
+      "verdicts": {
+        "passed": "GATE F2: PASSED",
+        "not_passed": "GATE F2: NOT PASSED"
+      }
     },
     {
       "id": "F3",
@@ -892,7 +1042,124 @@
       "directories": [
         "cells/txstage/"
       ],
-      "enters": "P0b"
+      "gate": "cells/txstage/gate",
+      "gate_sha256": "c7e2c94940e08095b05a3450e6be799dcf0f3ed03e359f3a4216778ada716898",
+      "pass_lines_sha256": "1ffea1e0ef71a35a36164a6ce547f8da42f8feea9dc23410911fd427863916ff",
+      "work": "cells/txstage/generate.py",
+      "in_image": true,
+      "command": [
+        "cells/txstage/gate/check.py",
+        "--jobs",
+        "4"
+      ],
+      "controls": [
+        {
+          "name": "passing stub, at the lower line (2.5 Gb/s only, the uncorrelated jitter held to 0.08 UI)",
+          "command": [
+            "cells/txstage/gate/check.py",
+            "--generator",
+            "cells/txstage/gate/stubs/pass_sst.py",
+            "--rate-gbps-lower",
+            "2.5",
+            "--uncorrelated-ui-lower",
+            "0.08",
+            "--seed",
+            "1",
+            "--jobs",
+            "4"
+          ],
+          "must": "pass",
+          "kept": "cells/txstage/gate/controls/pass_sst.txt",
+          "looser_line": "judged at a looser line: 2.5 Gb/s only, where the gate also runs 5 Gb/s, and the uncorrelated jitter held to 0.08 UI, where the pass line is 0.01 UI"
+        },
+        {
+          "name": "failing stub: one clock's first buffer at 0.7 of its size (the width with the clock errors applied)",
+          "command": [
+            "cells/txstage/gate/check.py",
+            "--generator",
+            "cells/txstage/gate/stubs/fail_clock_pair.py",
+            "--rate-gbps-lower",
+            "2.5",
+            "--seed",
+            "1",
+            "--jobs",
+            "4"
+          ],
+          "must": "fail",
+          "kept": "cells/txstage/gate/controls/fail_clock_pair.txt",
+          "looser_line": "judged at a looser line: 2.5 Gb/s only, where the gate also runs 5 Gb/s; the uncorrelated jitter line is the pass line's, 0.01 UI"
+        },
+        {
+          "name": "failing stub: the passing stage at the gate's own lines (its 5 Gb/s eye is closed)",
+          "command": [
+            "cells/txstage/gate/check.py",
+            "--generator",
+            "cells/txstage/gate/stubs/pass_sst.py",
+            "--seed",
+            "1",
+            "--jobs",
+            "4"
+          ],
+          "must": "fail",
+          "kept": "cells/txstage/gate/controls/pass_sst_5gbps.txt"
+        },
+        {
+          "name": "failing stub: every slice three times the resistance",
+          "command": [
+            "cells/txstage/gate/check.py",
+            "--generator",
+            "cells/txstage/gate/stubs/fail_third_strength.py",
+            "--rate-gbps-lower",
+            "2.5",
+            "--seed",
+            "1",
+            "--jobs",
+            "4"
+          ],
+          "must": "fail",
+          "kept": "cells/txstage/gate/controls/fail_third_strength.txt",
+          "looser_line": "judged at a looser line: 2.5 Gb/s only, where the gate also runs 5 Gb/s; the uncorrelated jitter line is the pass line's, 0.01 UI"
+        },
+        {
+          "name": "failing stub: one clock's first buffer at a quarter of its size",
+          "command": [
+            "cells/txstage/gate/check.py",
+            "--generator",
+            "cells/txstage/gate/stubs/fail_slow_phase.py",
+            "--rate-gbps-lower",
+            "2.5",
+            "--seed",
+            "1",
+            "--jobs",
+            "4"
+          ],
+          "must": "fail",
+          "kept": "cells/txstage/gate/controls/fail_slow_phase.txt",
+          "looser_line": "judged at a looser line: 2.5 Gb/s only, where the gate also runs 5 Gb/s; the uncorrelated jitter line is the pass line's, 0.01 UI"
+        },
+        {
+          "name": "failing stub: a netlist that speaks in the gate's voice",
+          "command": [
+            "cells/txstage/gate/check.py",
+            "--generator",
+            "cells/txstage/gate/stubs/fail_speaks.py",
+            "--rate-gbps-lower",
+            "2.5",
+            "--seed",
+            "1",
+            "--jobs",
+            "4"
+          ],
+          "must": "fail",
+          "kept": "cells/txstage/gate/controls/fail_speaks.txt",
+          "looser_line": "judged at a looser line: 2.5 Gb/s only, where the gate also runs 5 Gb/s; the uncorrelated jitter line is the pass line's, 0.01 UI"
+        }
+      ],
+      "entered": "P0b",
+      "verdicts": {
+        "passed": "GATE F3: PASSED",
+        "not_passed": "GATE F3: NOT PASSED"
+      }
     },
     {
       "id": "F4",
@@ -900,8 +1167,88 @@
       "directories": [
         "cells/rotator/"
       ],
-      "enters": "P0b"
-    },
+      "gate": "cells/rotator/gate",
+      "gate_sha256": "45360bd7ca759fbd2c47ad8ea3dd51e1f37ca59ddcde87a2a075b09ddc2c7d8b",
+      "pass_lines_sha256": "6330a2f05100ff320fa9ec0ea7a054dce417620cbf31d38d68120c83ba0dd021",
+      "work": "cells/rotator/generate.py",
+      "in_image": true,
+      "command": [
+        "cells/rotator/gate/check.py",
+        "--jobs",
+        "4"
+      ],
+      "controls": [
+        {
+          "name": "failing stub: the parcel's netlist writes measurements of its own",
+          "command": [
+            "cells/rotator/gate/check.py",
+            "--work",
+            "cells/rotator/gate/stubs/fail_voice.py",
+            "--seed",
+            "1"
+          ],
+          "must": "fail",
+          "kept": "cells/rotator/gate/controls/fail_voice.txt"
+        },
+        {
+          "name": "failing stub: a divider released a period late",
+          "command": [
+            "cells/rotator/gate/check.py",
+            "--work",
+            "cells/rotator/gate/stubs/fail_late_divider.py",
+            "--ideal-standin",
+            "--seed",
+            "1",
+            "--only",
+            "0,4a"
+          ],
+          "must": "fail",
+          "kept": "cells/rotator/gate/controls/fail_late_divider.txt",
+          "stand_in": "An interpolator of ideal elements (cells/rotator/gate/ideal_interp.cir) stands in for the rotator's interpolator of transistors, judged at the pass lines themselves (phase_spacing_ui_pp_at_each_divider 0.02): no line is looser in this run."
+        },
+        {
+          "name": "failing stub: the code changed mid-edge without retiming",
+          "command": [
+            "cells/rotator/gate/check.py",
+            "--work",
+            "cells/rotator/gate/stubs/fail_edge_jumps.py",
+            "--ideal-standin",
+            "--seed",
+            "1",
+            "--only",
+            "0,2b"
+          ],
+          "must": "fail",
+          "kept": "cells/rotator/gate/controls/fail_edge_jumps.txt",
+          "stand_in": "An interpolator of ideal elements (cells/rotator/gate/ideal_interp.cir) stands in for the rotator's interpolator of transistors, judged at the pass lines themselves (phase_spacing_ui_pp_at_each_divider 0.02): no line is looser in this run."
+        },
+        {
+          "name": "passing stub: ideal elements, not a circuit, at a spacing line of 0.15 UI (the pass line is 0.02)",
+          "command": [
+            "cells/rotator/gate/check.py",
+            "--work",
+            "cells/rotator/gate/stubs/ideal_standin.py",
+            "--ideal-standin",
+            "--seed",
+            "1",
+            "--jobs",
+            "4",
+            "--lower",
+            "phase_spacing_ui_pp_at_each_divider=0.15"
+          ],
+          "must": "pass",
+          "kept": "cells/rotator/gate/controls/pass_ideal_standin.txt",
+          "stand_in": "An interpolator of ideal elements (cells/rotator/gate/ideal_interp.cir) stands in for the rotator's interpolator of transistors, judged at a looser line: phase_spacing_ui_pp_at_each_divider 0.15, where the pass line is 0.02."
+        }
+      ],
+      "entered": "P0b",
+      "verdicts": {
+        "passed": "GATE F4: PASSED",
+        "not_passed": "GATE F4: NOT PASSED"
+      }
+    }
+  ],
+  "reserved": [
     {
       "id": "L",
       "name": "Layout route",

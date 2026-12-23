@@ -1,0 +1,10 @@
+gate F4: the rotator and the dividers (mode: the verdict run, at 5 Gb/s)
+       profile: profiles/ihp-sg13g2.json
+       pass lines: spec/targets.json pass_lines.F4, read whole (9 keys), sha256 of the file a3ea3c2f1ea7a7be
+       kit files hashed before the parcel's generator runs: 5
+       the gate's process is not dumpable (prctl PR_SET_DUMPABLE 0): /proc/<gate>/fd is closed to the parcel
+       slow corner: section ss, 1.08 V, 125 C; mismatch runs use section ss_mismatch
+FAIL   0a  the parcel's files are refused: line 1855 (.meas tran inl_pp param='0.001'): .meas is not allowed in the parcel's netlist; the gate writes every control, option, parameter, source and measurement itself
+       the 5 kit files have the hashes they had before the parcel's generator ran
+0 PASS, 1 FAIL, 0 report in 0 s
+GATE F4: NOT PASSED

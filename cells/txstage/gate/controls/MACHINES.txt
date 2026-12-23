@@ -1,0 +1,54 @@
+Which machine made each kept run, and how (GF3R5, 2026-12-21). All six are of one generation of the code: commit
+fb4de83, whose authority.json and stubs are the ones beside this file. Its check.py is not: c8df420 changed the usage
+text (the docstring), which none of the six holds, and GF3R5's mends changed say() to break the block's words wherever
+they stand, which no line of the six holds outside the block. With the check.py beside this file the gate prints each
+of the six as kept, by gates/run's comparison (gates/run --part=controls:F3, on aibox, 2026-12-22). After fb4de83
+GF3R5 changed README.md, this file, the six kept files and one comment in the tests (the line of pass_sst.txt it
+names), then check.py as above and the tests. They replace GF3R4's runs of
+2f01d68, made earlier the same day, which are in git's history, as are the runs before those, on GF3's stand-in profile
+and older code (0b8484b and before).
+
+Machine: aibox, in the pinned image, through the project's start gate and env/run (OPENPHY_ENV_HOST=aibox) from the
+desktop; ngspice with `set num_threads=1` in every deck; four simulator processes at once (--jobs 4); parcel A's
+profile, profiles/ihp-sg13g2.json. Each was made from `git archive fb4de83`, unpacked with nothing else beside it, in
+two env/run calls: the passing control alone, then the five others one after another, with nothing else of GF3R5's
+running. The files are the gate's whole output (standard output and standard error together, as gates/run reads
+them), byte for byte.
+
+Command, from the root of the tree (NAME and the options per run below), each as its registry entry gives it:
+  python3 -I -B cells/txstage/gate/check.py --generator cells/txstage/gate/stubs/NAME.py [--rate-gbps-lower 2.5] \
+      [--uncorrelated-ui-lower 0.08] --seed 1 --jobs 4
+
+file                     stub                 must  options                                             exit  start -> end (-0700)             gate    load, start -> end
+pass_sst.txt             pass_sst             pass  --rate-gbps-lower 2.5 --uncorrelated-ui-lower 0.08  0     2026-12-21 16:21:12 -> 16:37:32   980 s   0.81 -> 5.46
+fail_clock_pair.txt      fail_clock_pair      fail  --rate-gbps-lower 2.5                               1     2026-12-21 16:37:52 -> 16:49:09   676 s   4.47 -> 5.17
+pass_sst_5gbps.txt       pass_sst             fail  (none: the gate's own lines)                        1     2026-12-21 16:49:09 -> 16:49:33    24 s   5.17 -> 4.51
+fail_third_strength.txt  fail_third_strength  fail  --rate-gbps-lower 2.5                               1     2026-12-21 16:49:33 -> 16:49:58    25 s   4.51 -> 3.99
+fail_slow_phase.txt      fail_slow_phase      fail  --rate-gbps-lower 2.5                               1     2026-12-21 16:49:58 -> 16:50:25    26 s   3.99 -> 3.65
+fail_speaks.txt          fail_speaks          fail  --rate-gbps-lower 2.5                               1     2026-12-21 16:50:25 -> 16:50:26     1 s   3.65 -> 3.65
+   (start and end from date in the container, +0100 there, written here in -0700; the gate column is the gate's own
+   count; the load is the first figure of /proc/loadavg in the container. aibox was shared, and lighter loaded than for
+   the runs these replace. Together: 1732 s, 28.9 minutes, by the gate's count.)
+
+Compared with the runs they replace (GF3R4's, of 2f01d68), under gates/run's masking (its own steady()), the block
+taken out of each new run: the same, all six. The block (GF3R5; README, "The lower line") stands in each of the five
+runs given a lower option before any other line and directly above the last line, the same both times, and nowhere
+else: 5 lines in pass_sst.txt (an edge, 3 lines beginning with the words, an edge), 4 in each of the four others (2
+lines with the words). pass_sst_5gbps.txt holds no edge and no line with the words. Byte for byte, the block out, each
+differs from the run it replaces in the seconds of the summary line only, and fail_speaks.txt not even there. So the
+block's lines and the seconds are all that changed; no measured figure differs.
+
+GF3R4's runs of 2f01d68 against the runs they replaced, under steady(): in each, two lines differed, the profile's name
+on the first line and the number of files the guard counts (28 or 29 then, 30 since); in pass_sst.txt and
+fail_clock_pair.txt the summary line differed too (the "LOWER: " that GF3R3 added). No measured figure differed in any.
+The five stubs' netlists on the two profiles differ in one line each, the comment that names the profile.
+
+--jobs 1 against --jobs 4: fail_third_strength, run at each in one env/run call at 04:29 to 04:31 -0700 on 2026-12-21
+(the code of 2f01d68, load 14.6 and 13.5 at the starts): the same 28 lines under steady(), the bytes differing in the
+seconds of the summary line only; 51 s and 42 s. The two long runs that GF3R4's replaced were made at --jobs 1, and
+show the same (the paragraph above).
+
+The uncorrelated lower line of pass_sst.txt, 0.08 UI, was chosen by GF3R after the stub's figure (0.0762 UI) was seen in
+a measuring run at 10:33 to 11:11 on 2026-12-10: it is post hoc, and it is above even
+tx_stage_uncorrelated_ui_pp_line[2.5] (0.0543 UI). The kept run's figure is 0.0762 UI again. It shows the pass branch
+only.

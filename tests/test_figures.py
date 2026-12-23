@@ -18,12 +18,24 @@ Holds, and no more:
 4. README.md shows every .svg file of docs/figures/ exactly once, as a Markdown image with an alternative text
    of twenty characters or more, and shows no image that is not one of those files. The rule is a function of
    this file, tried here on texts made wrong in each of those four ways as well as on the README.
+5. The registry has one or more controls that must pass of a gate whose every such control has a looser_line in
+   gates/parcels.json (the gates the figures warn of at a looser line), and for each of them: in a copy of the
+   tree with that looser_line taken away, --check does not exit 0 and names the parcels figure and the method
+   figure as changed; in a copy with the words "judged at a looser line" taken out of it, --check does not exit 0
+   and a FAIL line names the gate. (So a looser line that the registry no longer says, or says in other words, is
+   seen.)
+6. In a copy of the tree whose first such looser_line has a quotation mark and a letter outside ASCII added to it,
+   written as JSON writes them (\\" and a \\u escape), the program draws the figures with exit 0 and no FAIL line;
+   the parcels and method figures hold the words added, SOURCES.md cites the looser_line as the file spells it, and
+   --check then exits 0. (So the program finds a value of the registry however JSON writes it, and does not stop on
+   it.)
 
 Does not hold: that a figure says what the tree says and no more (that is a reader's judgement, and a
 verifier's); that the words the program cites mean what the figure makes of them; how a figure looks in any
 program that draws it; that an alternative text or a caption in README.md is true of its figure. A copy is made
 without third_party/, build/ and what version control does not hold (.git, .ledger): the program reads none of them.
 """
+import json
 import os
 import re
 import shutil
@@ -38,11 +50,22 @@ PROGRAM = FIGURES + "/make.py"
 LEFT_OUT = (".git", ".ledger", ".claude", "build", "third_party", "__pycache__")
 IMAGE = re.compile(r"!\[([^\]\n]*)\]\(([^)\s]+)\)")
 ALT_AT_LEAST = 20
+REGISTRY = "gates/parcels.json"
+LOOSER = "looser_line"
+LOOSER_WORDS = "judged at a looser line"
+ESCAPED_TAIL = ", the \"lower line\" of the gate\u2019s README"   # a quotation mark, and a letter outside ASCII
 
 
 def check(root):
     """Start the program's comparison in the tree at root; its exit code and what it printed."""
     done = subprocess.run([sys.executable, "-I", "-B", os.path.join(root, *PROGRAM.split("/")), "--check"],
+                          cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+    return done.returncode, done.stdout.decode("utf-8", "replace")
+
+
+def draw(root):
+    """Start the program in the tree at root, to write the figures and SOURCES.md; its exit code and what it printed."""
+    done = subprocess.run([sys.executable, "-I", "-B", os.path.join(root, *PROGRAM.split("/"))],
                           cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
     return done.returncode, done.stdout.decode("utf-8", "replace")
 
@@ -68,6 +91,17 @@ def faults_of_showing(readme_text, figures):
             faults.append("README.md shows %s with an alternative text of %d characters, fewer than %d"
                           % (target, len(alt.strip()), ALT_AT_LEAST))
     return faults
+
+
+def warned_at_a_looser_line(registry):
+    """The controls the figures warn of as judged at a looser line, by the program's rule: each control that must pass
+    of a registered gate whose every such control has a looser_line; as (gate id, its looser_line)."""
+    out = []
+    for gate in registry["registered"]:
+        must_pass = [c for c in gate["controls"] if c["must"] == "pass"]
+        if must_pass and all(c.get(LOOSER) for c in must_pass):
+            out += [(gate["id"], c[LOOSER]) for c in must_pass]
+    return out
 
 
 class TheFigures(unittest.TestCase):
@@ -155,6 +189,66 @@ class TheFigures(unittest.TestCase):
                 self.assertIn(words, faults[0])
         at_bound = good.replace("![%s](docs/figures/b.svg)" % alt, "![%s](docs/figures/b.svg)" % ("x" * ALT_AT_LEAST))
         self.assertEqual(faults_of_showing(at_bound, figures), [], "an alternative text of exactly the least length fails")
+
+    def test_5_a_looser_line_taken_from_the_registry_is_seen(self):
+        text = self.read(ROOT, REGISTRY).decode("utf-8")
+        warned = warned_at_a_looser_line(json.loads(text))
+        self.assertTrue(warned, "no registered gate has a %s on every control that must pass: this test reads nothing"
+                        % LOOSER)
+        for gate, line in warned:
+            said = json.dumps(line, ensure_ascii=False)
+            entry = re.compile(r',\s*"%s":\s*%s' % (LOOSER, re.escape(said)))
+            self.assertEqual(len(entry.findall(text)), 1, "%s does not hold gate %s's %s once as this test looks for it: "
+                             "this test changes nothing" % (REGISTRY, gate, LOOSER))
+            self.assertIn(LOOSER_WORDS, line, "gate %s's %s does not say %r as this test looks for it"
+                          % (gate, LOOSER, LOOSER_WORDS))
+            with self.subTest(gate=gate, taken="the key"):
+                tree = self.copy()
+                self.write(tree, REGISTRY, entry.sub("", text, count=1).encode("utf-8"))
+                code, printed = check(tree)
+                self.assertNotEqual(code, 0, "gate %s's %s was taken away and --check exits 0:\n%s"
+                                    % (gate, LOOSER, printed))
+                for figure in (FIGURES + "/fig-parcels.svg", FIGURES + "/fig-method.svg"):
+                    self.assertIn("DIFF  " + figure, printed, "--check does not find %s changed:\n%s" % (figure, printed))
+            with self.subTest(gate=gate, taken="the words"):
+                tree = self.copy()
+                other = json.dumps(line.replace(LOOSER_WORDS, "held to another line"), ensure_ascii=False)
+                self.write(tree, REGISTRY, entry.sub(lambda m: m.group(0).replace(said, other), text, count=1)
+                           .encode("utf-8"))
+                code, printed = check(tree)
+                self.assertNotEqual(code, 0, "the words %r were taken out of gate %s's %s and --check exits 0:\n%s"
+                                    % (LOOSER_WORDS, gate, LOOSER, printed))
+                self.assertIn("FAIL", printed)
+                self.assertIn("gate %s is judged at a looser line, and its %s" % (gate, LOOSER), printed,
+                              "--check's FAIL line does not name the gate:\n" + printed)
+
+    def test_6_a_looser_line_that_json_writes_escaped_is_drawn(self):
+        text = self.read(ROOT, REGISTRY).decode("utf-8")
+        warned = warned_at_a_looser_line(json.loads(text))
+        self.assertTrue(warned, "no registered gate has a %s on every control that must pass: this test reads nothing"
+                        % LOOSER)
+        gate, line = warned[0]
+        said = json.dumps(line, ensure_ascii=False)
+        entry = re.compile(r',\s*"%s":\s*%s' % (LOOSER, re.escape(said)))
+        self.assertEqual(len(entry.findall(text)), 1, "%s does not hold gate %s's %s once as this test looks for it: "
+                         "this test changes nothing" % (REGISTRY, gate, LOOSER))
+        escaped = json.dumps(line + ESCAPED_TAIL)    # as JSON writes it: \" for the quotation mark, \u2019 for the letter
+        for mark in ('\\"', "\\u2019"):
+            self.assertIn(mark, escaped, "the sentence put in is not written with %s: this test shows nothing" % mark)
+        tree = self.copy()
+        self.write(tree, REGISTRY, entry.sub(lambda m: m.group(0).replace(said, escaped), text, count=1).encode("utf-8"))
+        code, printed = draw(tree)
+        self.assertEqual(code, 0, "gate %s's %s holds %s and the program does not exit 0:\n%s"
+                         % (gate, LOOSER, escaped, printed))
+        self.assertNotIn("FAIL", printed)
+        for figure in (FIGURES + "/fig-parcels.svg", FIGURES + "/fig-method.svg"):
+            drawn = self.read(tree, figure).decode("utf-8")
+            for word in ('"lower', 'line"', "gate\u2019s"):
+                self.assertIn(word, drawn, "%s does not hold %r of the sentence put in" % (figure, word))
+        self.assertIn('"%s": %s' % (LOOSER, escaped), self.read(tree, FIGURES + "/SOURCES.md").decode("utf-8"),
+                      "SOURCES.md does not cite the %s as the registry spells it" % LOOSER)
+        code, printed = check(tree)
+        self.assertEqual(code, 0, "--check does not exit 0 on what the program drew:\n" + printed)
 
 
 if __name__ == "__main__":

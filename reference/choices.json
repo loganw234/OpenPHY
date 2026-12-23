@@ -1,0 +1,13 @@
+{
+ "about": "The two figures of a resistor that its row in spec/reference.json leaves to the gate's writer, who fixed them before any simulation. They stand in the table 'The writer's choices, entry by entry' of reference/gate/README.md, which is the contract; the request does not carry them. reference/rows.py reads them here, and reference/tests/test_rows.py holds them to that table.",
+ "resistor_width_um": {
+  "value": 10,
+  "for": "a resistor whose row states no width, or only a least one (sky-k-rpoly, sg-k-rppd)",
+  "source": "reference/gate/README.md, the writer's choices: sky-k-rpoly w_um and sg-k-rppd w_um"
+ },
+ "resistor_squares": {
+  "value": 10,
+  "for": "every resistor: no row states a length (sky-k-rpoly, gf-k-rpoly, sg-k-rppd)",
+  "source": "reference/gate/README.md, the writer's choices: '10 drawn squares', at sky-k-rpoly l_um, gf-k-rpoly l_um and sg-k-rppd l_um"
+ }
+}

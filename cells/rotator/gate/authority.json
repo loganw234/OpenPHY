@@ -1,0 +1,210 @@
+{
+ "about": "What gate F4 holds the parcel's rotator and dividers to, and every choice the gate makes about how. Pass lines are read from spec/targets.json (pass_lines.F4) and are not repeated here as lines; this file shows the arithmetic that turns them into picoseconds, so a reader can redo it with a calculator, and checks it against the picosecond figures spec/targets.json itself prints. Standing words are those of spec/standings.json.",
+ "sources": {
+  "spec/targets.json": "sha256 3fb982575ba966ef479965b82498551239d1f2b3defc1359a831c7d6d2f998a7 at main b5a04b7, taken by GF4R5 on 2026-12-21; its pass_lines.F4 is the one of b62ef5d, from which the figures below were worked",
+  "sim/phases.py": "sha256 620409d7892c790300f20f02502d4dcaff6d17b1728f2fde644be2692ccc4223 at commit b95e4db, the same at main b5a04b7",
+  "profiles/ihp-sg13g2.json": "parcel A's profile, the one the gate takes by itself (profile_default). From it: the kit, the slow corner (process section ss, 1.08 V, 125 C) and the slow gate delay that 0b prints. Not in it, and taken from here or from sim/kits.py: the mismatch section, which is the slow corner's section with _mismatch after it (ss_mismatch, sim/kits.py), and the load of the outputs (least_load_ff below)"
+ },
+ "units": {
+  "standing": "computed",
+  "rule": "PLAN D6 and research/plan_numbers.txt block 14: the line rate is 4 f / D, so one bit time (UI) is D / (4 f) and one oscillator period T = 1 / f is 4 / D bit times. One turn of the 8-bit code is one oscillator period, at every D. A code step is T / 256.",
+  "period_ps": {
+   "0.625": "1000 / 0.625 = 1600.000",
+   "1.25": "1000 / 1.25 = 800.000",
+   "1.62": "1000 / 1.62 = 617.284"
+  },
+  "nonlinearity": {
+   "line": "pass_lines.F4.nonlinearity_turn_pp = 0.0075 of a turn, peak to peak, over a full turn",
+   "in_ps": {
+    "1.25": "0.0075 x 800.000 = 6.000 ps",
+    "1.62": "0.0075 x 617.284 = 4.630 ps",
+    "0.625 (reported)": "0.0075 x 1600 = 12.000 ps"
+   },
+   "in_ui": "0.0075 turn = 0.0075 x 4 / D UI: 0.030 UI at D=1, 0.015 at D=2, 0.0075 at D=4",
+   "checked_against": "spec/targets.json rates.*.receiver.rotator_nonlinearity_ui_pp prints 0.03 (5g0, 5g4, 6g0; D=1), 0.015 (2g5 .. 3g125; D=2), 0.0075 (1g25, 1g5, 1g62; D=4): the same. F1's phase_spacing_ps_pp_at_ghz, the same 0.0075 of a turn for the ring, prints 6.0 at 1.25 GHz and 4.63 at 1.62 GHz: the same figures."
+  },
+  "spacing": {
+   "line": "pass_lines.F4.phase_spacing_ui_pp_at_each_divider = 0.02 UI peak to peak, at D = 1, 2 and 4",
+   "gate_reading": "held in UI at the frequency simulated: line_ps = 0.02 x D x T / 4",
+   "in_ps": {
+    "D=1": {
+     "1.25": "0.02 x 1 x 800.000 / 4 = 4.000 ps",
+     "1.62": "0.02 x 617.284 / 4 = 3.086 ps"
+    },
+    "D=2": {
+     "1.25": "0.02 x 2 x 800.000 / 4 = 8.000 ps",
+     "1.62": "0.02 x 2 x 617.284 / 4 = 6.173 ps"
+    },
+    "D=4": {
+     "1.25": "0.02 x 4 x 800.000 / 4 = 16.000 ps",
+     "1.62": "0.02 x 617.284 = 12.346 ps"
+    }
+   },
+   "as_share_of_T": "0.02 x D / 4: 0.005 of a period at D=1, 0.010 at D=2, 0.020 at D=4",
+   "checked_against": "pass_lines.F4.phase_spacing_ps_pp_at_fastest_rate prints D=1 at 6.0 Gb/s 3.33 ps (0.02 x 166.667 = 3.333), D=2 at 3.125 Gb/s 6.4 ps (0.02 x 320.000 = 6.400), D=4 at 1.62 Gb/s 12.35 ps (0.02 x 617.284 = 12.346): the same arithmetic. rates.*.in_ps.phase_spacing_rotator_pp prints 4.0 (5g0: D=1 at 1.25 GHz), 8.0 (2g5: D=2 at 1.25 GHz), 16.0 (1g25: D=4 at 1.25 GHz): equal to the gate's figures at 1.25 GHz.",
+   "difference_to_report": "At 1.62 GHz with D=1 (6.48 Gb/s, which is no rate of spec/rates.json) the gate's reading gives 3.086 ps, tighter than the 3.33 ps printed for 6 Gb/s. The band's top is where sim/phases.py can run; the gate holds the line in UI there. The lead may instead want D=1 held at the 3.33 ps of the fastest rate; that is his choice (the report says so)."
+  },
+  "step": "one code = T / 256: 3.125 ps at 1.25 GHz, 2.411 ps at 1.62 GHz; at D=1 that is 1/64 UI (plan_numbers block 14), at D=2 1/128, at D=4 1/256"
+ },
+ "proposed_pass_lines": {
+  "about": "Lines the gate needs and spec/targets.json does not hold. Each is in gate_choices below, used as stated, and listed in the report for the lead to move into spec/budget.py by a seam commit, or to change.",
+  "update_rate_and_step": {
+   "value": "one update every oscillator period, steps of up to 2 codes",
+   "why": "PLAN D9 puts the phase accumulator at the rotator's clock; parcel M's brief and the lead's reference loop (brief-GF4, item 6) want an update every 4 UI and steps of up to 2 codes of 1/64 UI at 5 Gb/s, which at D=1 is once a period and 2 codes. The gate does not hold the parcel to it: it tests the rate and step the parcel declares and reports them. If the lead makes it a line, check 0c becomes a PASS/FAIL against it.",
+   "standing": "allotted"
+  },
+  "least_load_ff": {
+   "value": 20.0,
+   "why": "No figure exists for what a lane clock drives (four samplers of F2, not yet built). The gate loads every output with the larger of the declared load and this.",
+   "standing": "assumed"
+  }
+ },
+ "gate_choices": {
+  "about": "The lead's choices of stimulus and measurement (drafted by GF4). Each is a choice, not a finding.",
+  "revised": "Every value below marked 'revised' was set or changed by GF4R, 2026-12-10, for the revision round (brief-GF-rev point 5), before any run of the revised gate. The values that decide a verdict and were changed are listed in revised_values with what they were.",
+  "verdict_frequency_ghz": 1.25,
+  "verdict_why": "The owner's word (PLAN section 5): 'Try for 5Gb/s, accepting 2.5 if unable'; the cell parcels are judged at 5 Gb/s at the slow corner. 5 Gb/s is D=1 at 1.25 GHz (rates.5g0); its D=2 and D=4 rates (2g5, 1g25) run the rotator at the same 1.25 GHz. So the verdict run is at 1.25 GHz with D = 1, 2 and 4, the low end of pass_lines.F4.band_ghz. The high end, 1.62 GHz (rates above 5 Gb/s: 5g4, 6g0 at D=1 and their divided rates), is run only by --long, which gives no verdict: the verdict does not hold the band's upper end. revised",
+  "long_frequencies_ghz": [
+   1.25,
+   1.62
+  ],
+  "turn_bins": 8,
+  "walk_half_codes": 4,
+  "turn_lead_in_periods": 7,
+  "turn_release_periods": 1.37,
+  "turn_why": "revised. Run 1 of the verdict run (D=1, one instance): one code drawn in each of 8 bins of 32 codes, visited in rising order, each reached by one update and held H = max(declared update interval, ceil(settle + linearity_window_periods)) periods; then a +1 walk of 2 x 4 steps across a drawn octant boundary (0 = the wrap 255 to 0). 17 codes; with the stand-in's declaration (settle 1.5) H = 3, so 7 + 51 = 58 periods. The lead-in lets a cell that holds q low in reset at D=1 too, and starts it as late as the interface allows (4 periods after the release at 1.37, and one more for the last q), be running at the first code whatever settle time it declares: 1.37 + 4 + 1 = 6.37. What it cannot resolve: monotonicity is held on the 8 steps of the walk only (a falling step elsewhere is not seen); the nonlinearity is the peak to peak of the 17 codes measured, a sample of the turn (a deviation narrower than a 32-code bin can lie between the codes drawn); the codes and the boundary are drawn anew each run. The first writer's full walk of 256 codes at both ends of the band is --long.",
+  "steps_reset_hold_periods": 3,
+  "release_offset_periods": 2.37,
+  "mismatch_instances_per_divider": 6,
+  "mismatch_sigmas": 3.0,
+  "mismatch_sigmas_why": "3b judges mean + mismatch_sigmas sample sd (ddof 1) of the instances (and --long of the seeds): three sigma is the gate's reading. Row F4 asks for a phase spacing inside the budget and has no words on mismatch or sigma; PLAN takes three sigma under mismatch for the ring's spacing (section 12, F1's line phase_spacing_turn_pp), and the gate holds the rotator's to the same. Was 3.0 typed in check.py; moved here by GF4R2 (WF4 F12).",
+  "lanes_offset_codes": 2,
+  "steps_why": "revised. Run 2 (D=2 and D=4, nominal): reset high from time 0, released at (max(steps_reset_hold_periods, ceil(first_update_periods + settle_periods)) + u) periods, u drawn (3 + u for a cell that declares 1.5 or less; reset_why); the named state (4a) and the spacing (3a) at a drawn code in the last whole lane period before release + (reset_latency_periods_max + 4 (reset_all_up_by_lane_periods + 1) + 1) periods; then the declared steps (1 and the largest) back and forth across one drawn octant boundary, the strobe at runt_offsets places across the period, the first place drawn. What it cannot resolve: one boundary of eight per run (the wrap is drawn one run in eight), three strobe places (a runt between them is not seen), one release place, the spacing at D=2 and 4 at one code. Runs 3 to 5 (under mismatch), one at each of D = 1, 2, 4: mismatch_instances_per_divider (6) instances each, a drawn mismatch seed for each run (three different ones), one reset at a drawn place, the same in the three; the even instances at a drawn code, the odd ones lanes_offset_codes later (4b: two lanes); 3b passes only when every instance's peak to peak is within the line and the mean plus mismatch_sigmas sample standard deviations (ddof 1) of the instances is too (o: of all eighteen). With six samples the sample sd lies within about 0.48 and 1.49 times the true one at 90 percent confidence (chi-squared, 5 degrees of freedom: 1.145 and 11.07 over 5). How often a design passes, by its distance from the line: README ('Three sigma') and tests/mc_3b.py. The pairs of a divider sit at two codes (a and a + lanes_offset_codes): spacing that changes with the code between them is counted as mismatch. Two instances (GF4R) and three (the first choice) were taken before; six by GF4R2 (brief C.2). --long runs 30 seeds at both ends of the band.",
+  "reset_level_look_before_release_periods": 0.05,
+  "generator_timeout_s": 900,
+  "strobe_high_share": 0.25,
+  "code_setup_share": 0.25,
+  "code_hold_share": 0.5,
+  "first_update_periods": 1.5,
+  "bit_change_order": [
+   3,
+   7,
+   0,
+   5,
+   1,
+   6,
+   2,
+   4
+  ],
+  "bus_why": "The code bus's timing as code_bus says (shares of a period), moved here from constants in deck.py (revised; the values are the first writer's). The generator's timeout (900 s) was a constant in check.py: a generator that runs longer is stopped and is a FAIL of 0a, by name (GF4R2: before, it ended on the unexpected-error line, WF4's F12). revised",
+  "profile_default": "profiles/ihp-sg13g2.json",
+  "slower_profile_factor": 1.5,
+  "slower_profile_why": "0b runs the generator a second time on the profile under test with every figure of gate_delay_ps and of chain_delay_ps, at every corner, this many times as long, and nothing else changed (check.slower_profile, made in memory). Both tables, since a generator may take its sizes from either; every corner, so that slow stays above typical and typical above fast. The factor is the one the gate's own second profile file had (145.05 over 96.7 ps); that file is gone (GF4R5).",
+  "size_grid_pm": 1.0,
+  "size_grid_why": "0b compares w and l as whole steps of one picometre, worked out in decimal from what the netlist writes, so that one size written two ways (0.5u, 500n) or a figure's last digits (0.5000000000001u) are not a change, and a change of a picometre or more is. The grid is the gate's choice; it is no layout grid, and none is taken from any source here. Until GF4R5 the sizes were compared as floats, and 0.5u against 500n counted as a change (WF4d's finding 4).",
+  "report_frequencies_ghz": [
+   0.625
+  ],
+  "least_load_ff": {
+   "value": 20.0,
+   "standing": "assumed",
+   "why": "see proposed_pass_lines.least_load_ff"
+  },
+  "levels_of_supply": [
+   0.3,
+   0.5,
+   0.7
+  ],
+  "levels_why": "an edge is a complete swing from below 0.3 of the supply to above 0.7 (or back); its time is the last crossing of 0.5 inside it. A swing that crosses 0.3 (or 0.7) and turns back is a partial swing and counts as a runt, whether or not it crossed 0.5: a flop's threshold is not known to be 0.5.",
+  "runt_share_of_period": 0.25,
+  "runt_why": "a high or low time shorter than a quarter of the output's own period (T for o and for q at D=1; D T for q at D=2 and 4) is a runt. A correct output's high time is half a period, moved by at most a few code steps (each 1/256 of T) and its duty-cycle error.",
+  "interval_tolerance_share": 0.02,
+  "interval_why": "between two rising edges of one output the time must be its period, plus or minus what the code can move it in that time (step x T/256 per update, D updates in a lane clock's period at D) and 0.02 T. A missing edge (one more period), an extra edge (a fraction of one) and a jump of more than the step fail it. After a release (4a) the code stands still, and the time is the period plus or minus 0.02 T (GF4R5; reset_why).",
+  "stimulus_edge_ps": 10.0,
+  "code_bus": "the strobe upd rises at each update and is high for T/4 (deck.STROBE_HIGH). The gate holds the code steady from T/4 before the strobe's rise to T/2 after it (a quarter period after it falls); outside that window it changes the bits one at a time in the order 3,7,0,5,1,6,2,4 (deck.ORDER), so a rotator that does not register the code on the strobe sees the codes in between. First drafted with the strobe high T/8: 77 ps at 1.62 GHz, under one slow-corner fanout-of-four delay (111.6 ps by gate A's SPICE chain with loaded loads; 121.3 ps measured by this gate-writer with load copies driving nothing). The stub's latch could not close on it (2026-12-09, xp/dbg.py), and no fair register could be asked to; changed to T/4 with the hold moved out to T/2.",
+  "max_step_ps": 4.0,
+  "threads_per_run": 1,
+  "parallel_runs": 1,
+  "run_timeout_s": 43200,
+  "run_time_why": "The timeout of one simulator run is 12 h (43200 s), above --long's longest run. Measured cost (aibox, one thread, 4 ps step, 852 transistors, 2026-12-10): about 7.8 s an instance-period at 1.25 GHz without mismatch and 9.6 s with it. The verdict run is five simulator runs (GF4R5: the lanes were one run of 18 instances until then, and are three of 6), so --jobs 4 shortens it; what it takes is in the README ('The verdict run'). The first writer's default (now --long, at the first writer's 1242-transistor pass stub) was estimated at 85 runs, the longest 9.6 h, about 31 h with three runs at a time; never run whole.",
+  "lead_in_periods": 6,
+  "linearity_window_periods": 1.5,
+  "linearity_why": "each code is held H = max(declared update interval, ceil(settle + 1.5)) periods; the phase of code c is taken from the last rising edge of each output between settle x T after its strobe and the next strobe. If two edges fall there the last two must agree within settled_share_of_step of a code step. The window is linearity_window_periods (1.5) long at least and an output rises once a period, so at some codes one edge alone falls there: nothing is compared at them, and nothing is said of their settling. 1b's passing line counts the pairs of an output and a code that were compared (135 of 272 for the stand-in at seed 1), and an output compared at no code is a FAIL (GF4R5). A longer hold would compare more and was not asked for.",
+  "settled_share_of_step": 0.25,
+  "settled_share_of_step_why": "the gate-writer's choice, with no budget figure behind it (2026-12-10). Not moved after the stub's figures were seen (0.63 to 0.68 ps against 0.60 at 1.62 GHz); whether it should be 0.25 or 0.5 of a code is a question put to the lead and the owner.",
+  "linearity_parts": 4,
+  "report_why": "report_frequencies_ghz (625 MHz) is --long's only: a report, no pass line; --long runs every check there and reports each. The verdict run does not run it.",
+  "runt_lead_in_periods": 8,
+  "runt_tail_periods": 3,
+  "runt_offsets": 3,
+  "runt_pause_periods": 2,
+  "runt_offsets_long": 17,
+  "runt_stimulus_why": "for each octant boundary b (code 32 b; b = 0 is the wrap from 255 to 0) and each step s of 1 and the declared largest, the code goes back and forth across b 2M times, each update K T + T/M after the last (K the declared interval), so the strobe falls at M places across the period in each direction (M odd). The update interval is therefore T/M longer than declared: stated, not hidden. Before each boundary one update moves the code there (a jump larger than the declared step, not judged), then runt_pause_periods pass, or ceil(settle_periods) periods if that is more, so the jump is over by the declared settle before the window opens (check.after_jump; GF4R5's third round of mends: the wait was runt_pause_periods whatever the cell declared, and a cell that met a settle above 2 could fail 2b for a jump it was still making). The instances are D=2 and D=4 (o0..o7 are watched in both); q at D=1 is watched in the +1 walks of check 1. --long adds a D=1 instance and 17 places.",
+  "runt_boundary_groups": [
+   [
+    0,
+    1,
+    2,
+    3
+   ],
+   [
+    4,
+    5,
+    6,
+    7
+   ]
+  ],
+  "spacing_codes": [
+   0,
+   45,
+   128,
+   211
+  ],
+  "spacing_hold_periods": 9,
+  "spacing_lead_in_periods": 8,
+  "spacing_why": "after reset, four codes (spacing_codes: 0, 45, 128 and 211, one in each of four octants, codes 32 b to 32 b + 31 at b = 0, 1, 4 and 6; 0 and 128 are octant boundaries, code 32 b at b = 0 and 4 as in runt_stimulus_why, and 45 and 211 are not) held spacing_hold_periods (9) plus ceil(settle) periods each (GF4R5's third round of mends: 9 whatever the settle, which left the window at D=4 4 - ceil(settle) periods, less than q's period at any settle above 0); at each code the spacing is taken from one lane clock period after settle plus one period (D periods more for the divided clocks). Errors are each output's first rising edge against output 0's plus k P/8, P the output's period; peak to peak over the eight; the worst of the four codes.",
+  "mismatch_seeds_long": 30,
+  "mismatch_why": "--long only (the verdict run's 3b is in steps_why): at 1.62 GHz the line in ps is smallest; mismatch moves delays, which do not scale with frequency. Seeds 1 to mismatch_seeds_long (30), .option seed=N (sim/spice.py), section <slow>_mismatch, every transistor of the netlist given mm_ok=1 by the gate. The line is held on the mean plus mismatch_sigmas (3) sample standard deviations of each seed's worst-code peak to peak. With 30 seeds the sample sd is within about 0.781 and 1.211 times the true one at 90 percent confidence (chi-squared, 29 degrees of freedom: 17.71 and 42.56 over 29).",
+  "reset_positions": 6,
+  "reset_code": 0,
+  "reset_lane_offset_codes": 2,
+  "reset_hold_periods": 3,
+  "reset_run_periods": 12,
+  "reset_quiet_after_assert_periods": 2,
+  "reset_latency_periods_max": 4,
+  "reset_order_tolerance_share_of_spacing": 0.5,
+  "reset_all_up_by_lane_periods": 1,
+  "lanes_tolerance_share_of_spacing": 0.25,
+  "reset_why": "rst is held high at least 3 periods (and a run's first release comes after the settle the cell declares: from the strobe of the update at first_update_periods, which gives the first code again, so at max(3, ceil(first_update_periods + settle_periods)) whole periods; check.settled_by, in the steps and lanes runs and --long's reset run. GF4R5's second round of mends: the release came at 3 periods and a place whatever the cell declared, and a cell that declared up to 4 could still be moving its edges toward its first code after it, which 4a failed. A later release was chosen over 4a judged from the later of the release and the settle: 4a's rules stay counted from the release, and the edges just after it are still looked at), then released at (p + 0.5)/P of a period after ph0's crossing, p = 0..P-1, P = reset_positions (--long; the verdict run releases once, at a drawn place). Named state: while rst is high every lane clock q0..q7 is low (D=2 and 4), and none rises from reset_quiet_after_assert_periods (2) periods after the assertion to the release. After the release q0 rises first, within reset_latency_periods_max (4) periods; every rising edge of q_k from then on lies at q0's first rise + k D T/8 + n D T within reset_order_tolerance_share_of_spacing (half) of a spacing (D T/16); every q_k has risen within reset_all_up_by_lane_periods (1) lane period of q0; and every output (o, and q at each D) goes on to the window's end (no gap longer than its period plus interval_tolerance_share T at either end: GF4R2), each of its rising edges a period after the one before within interval_tolerance_share T, from its first after the release on (GF4R5: an edge missing or extra in every instance passed until then). The tolerance is room enough for an honest first period of a cell at its code by the release, as one that meets its declared settle now is: 2.33 ps at most off the period on a divided q, 0.07 on an o, of 16 (the stand-in, at its code from time zero, seed 1, 2026-12-21). At D=1 there is no divider and the state named is looser (GF4R5): an o is held from the release at every D; a q may follow its o through the reset, and is then held from the release too, or be low in reset, and is then held from its own first rise, if q0 rises within reset_latency_periods_max of the release and that q within reset_all_up_by_lane_periods of q0, before or after it. q at D=1 is not looked at while rst is high. A swap (an output half a lane period off) or a divider a period late (T off) is outside that. Two lanes: lane b at code + lanes_offset_codes shares lane a's reset; each edge of b lies at a's plus the code offset, and each edge of a at b's minus it, within lanes_tolerance_share_of_spacing (a quarter) of a spacing, and the two have the same count of edges over the compared span (both ways and the count: GF4R2). The run after a release is reset_latency_periods_max + 4 (reset_all_up_by_lane_periods + 1) + 1 periods (check.reset_run_periods): the latency allowed, the lane periods (of D=4, 4 periods each) by which every lane clock must be up and one more in which the spacing is taken, and one period.",
+  "ladder_steps": [
+   4,
+   8,
+   16,
+   32
+  ],
+  "ladder_boundaries": [
+   0
+  ],
+  "max_step_why": "measured on the pass stub, 1.62 GHz, an 8-code walk (14.8 ns), aibox, one thread: with a 1 ps max step 668 s, 4 ps 283 s, 10 ps 236 s. Code-to-code steps of o0..o7 at 4 ps differ from those at 1 ps by 0.02 ps at most; at 10 ps by up to 0.28 ps. 4 ps it is. The figure is the stub's; a parcel with faster edges is held to the same step.",
+  "phase_source": "the ideal eight-phase source of sim/phases.py, every figure taken from phases.netlist(); the gate writes it as PWL (check.phase_sources) because the PULSE lines' times, rounded to 1e-6 ps, put corners of two phases 1e-6 ps apart and ngspice stops there ('Timestep too small' at 740.74 ps and 895.06 ps at 1.62 GHz, 2026-12-09). Corners within 1e-3 ps are given one value; each crossing is checked against phases.crossing_ps().",
+  "revised_values": {
+   "parallel_runs": "was 3, now 1: one simulator run at a time, as the deciding run of a seam is made (--jobs 1). GF4R, 2026-12-10, for the revision round (brief-GF-rev point 5), before any run of the revised gate",
+   "runt_offsets": "was 5, now 3: time: three strobe places a boundary in the verdict run; --long keeps 17. GF4R, 2026-12-10, for the revision round (brief-GF-rev point 5), before any run of the revised gate",
+   "runt_pause_periods": "was 3, now 2: time. GF4R, 2026-12-10, for the revision round (brief-GF-rev point 5), before any run of the revised gate",
+   "runt_tail_periods": "was 6, now 3: time. GF4R, 2026-12-10, for the revision round (brief-GF-rev point 5), before any run of the revised gate",
+   "reset_latency_periods_max": "was 8, now 4: time: the run after a release is latency + 4 (up_by + 1) + 1 periods (check.reset_run_periods); the stub's dividers start in about 2 to 3 periods (relA is two flops on o0). GF4R, 2026-12-10, for the revision round (brief-GF-rev point 5), before any run of the revised gate",
+   "turn_lead_in_periods": "was 4, now 7: GF4R5, 2026-12-21. A q at D=1 held low in reset and started 4 periods after the release was not yet running at the turn's first code when the cell declares a settle time below 1, and an honest cell failed 1b and 3a (turn_why).",
+   "turn_bins": "was 16 (a value of this revision, never in a kept run), now 8: chosen after the trial run of 2026-12-10 11:00 was seen, for time: the verdict run took 2697 s (turn 576, steps 642, lanes 1478) against the 30-minute aim. GF4R",
+   "mismatch_instances_per_divider": "was 3 (a value of GF4R, never in a kept run), then 2 (GF4R, after the trial run of 2026-12-10 11:00, for time), now 6: GF4R2, 2026-12-10, brief C.2 (with two the sample sd is within 0.06 and 1.96 of the true one at 90 percent; see steps_why). The verdict run's lanes run was then one run of 18 instances, about three times longer than with 6; since GF4R5 it is three runs of 6 (run_time_why).",
+   "reset_all_up_by_lane_periods": "was 2, now 1: time, and the named state read as it is meant: each q_k's first rise lies within one lane period of q0's (q_k is k/8 of a lane period after q0); two lane periods let a lane clock start a whole lane period late unseen. GF4R, 2026-12-10, for the revision round (brief-GF-rev point 5), before any run of the revised gate",
+   "verdict_frequency_ghz": "was [1.25, 1.62] (the first writer's default ran both ends of the band), now 1.25: GF4R, 2026-12-10, the verdict run at 5 Gb/s (verdict_why); 1.62 GHz is --long's.",
+   "mismatch_seeds": "was 8 (the first writer's default run: 8 mismatch seeds), removed: GF4R, 2026-12-10; the verdict run takes mismatch_instances_per_divider instances of each divider under a drawn seed (one seed for all the instances until GF4R5, one for each divider's run since: mismatch_seed_of_the_lanes), and --long keeps mismatch_seeds_long.",
+   "mismatch_frequency": "was 1.62 GHz (the first writer's default took mismatch at the band's top), now 1.25 GHz in the verdict run: GF4R, 2026-12-10, with the verdict frequency; --long takes it at both ends.",
+   "mismatch_sigmas": "was 3.0 typed in check.py, now this choice (same value): GF4R2, 2026-12-10 (WF4's F12).",
+   "profile_default": "was profile_standin_sg13g2.json, a stand-in in the gate's folder, now parcel A's profiles/ihp-sg13g2.json: GF4R5, 2026-12-21. The slow corner is the same; the slow gate delay was 96.7 ps and is 96.6817.",
+   "slower_profile_factor": "new with GF4R5, 2026-12-21, in place of profile_for_sizes, which named a second profile file (the stand-in's slow gate delay times 1.5); the factor is the same.",
+   "mismatch_seed_of_the_lanes": "was one drawn seed for the 18 instances of one run, now one for each divider's run of 6: GF4R5, 2026-12-21, so that the three can run at once. The rule of 3b is the same.",
+   "report_linearity_codes": "was 64 and read by nothing (WF4's F12): removed by GF4R2, 2026-12-10."
+  }
+ }
+}

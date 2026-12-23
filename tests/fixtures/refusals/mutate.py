@@ -144,8 +144,8 @@ MANUAL = [
     # check's last line is read'), with last_line_shown's `return lines[-1] if lines else ''` (L1376). Held by
     # R.test_an_environment_check_that_says_nothing_and_exits_zero_is_not_as_pinned.
     # the exit codes of the command
-    ("main: a part run prints no pass", "gates/run", 'print("part run (the tests were not run): no pass given (%d notes)" % len(NOTES))', 'print("all checks passed (%d notes)" % len(NOTES))'),
-    ("main: --no-tests is a part run even when nothing failed", "gates/run", 'if "--no-tests" in argv:\n        print("part run', 'if False:\n        print("part run'),
+    ("main: a part run prints no pass", "gates/run", 'say_last("part run (the tests were not run): no pass given (%d notes)" % len(NOTES))', 'say_last("all checks passed (%d notes)" % len(NOTES))'),
+    ("main: --no-tests is a part run even when nothing failed", "gates/run", 'if "--no-tests" in argv:\n        say_last("part run', 'if False:\n        say_last("part run'),
     ("main: the tests are run unless --no-tests", "gates/run", 'if "--no-tests" not in argv:\n        run_tests()', 'if True:\n        pass'),
     # (TR3: was run_gates(None), a TypeError; now the gates are run on the registry as read, unchecked)
     ("main: gates are not run when the registry could not be read", "gates/run",
@@ -290,7 +290,7 @@ MANUAL = [
     ("run_gates: controls are run only for the gates asked for", "gates/run",
      'selected is ALL or (selected is not None and p["id"] in selected)', 'True'),
     ("check_controls: every control's entry is checked in every run", "gates/run",
-     'for i, c in enumerate(p.get("controls", [])):', 'for i, c in enumerate([]):'),
+     '    seen = set()\n    for i, c in enumerate(p.get("controls", [])):', '    seen = set()\n    for i, c in enumerate([]):'),
     # sim/spice.py: the four signs of a simulator that failed
     ("spice: a simulator that exits non-zero failed", "sim/spice.py", 'if p.returncode != 0 or "fatal" in low', 'if "fatal" in low'),
     ("spice: a log with fatal in it failed", "sim/spice.py", 'or "fatal" in low or "simulation interrupted"', 'or "simulation interrupted"'),
@@ -857,12 +857,12 @@ MANUAL = [
     # L1933, other. Caught by: S.test_a_selection_runs_the_named_gates_controls_only_and_everything_else_as_before
     # (its last line).
     ("main: a part run of some controls without the tests prints no pass", "gates/run",
-     'print("part run (the tests were not run; the controls of %s were not run): no pass given (%d notes)"',
-     'print("all checks passed (the controls of %s were not run) (%d notes)"'),
+     'say_last("part run (the tests were not run; the controls of %s were not run): no pass given (%d notes)"',
+     'say_last("all checks passed (the controls of %s were not run) (%d notes)"'),
     # L1940, other. Caught by: S.test_a_selection_of_gates_can_never_give_a_pass (assertNotIn "all checks passed").
     ("main: a part run of some controls prints no pass", "gates/run",
-     'print("part run (the controls of %s were not run): no pass given (%d notes)" % (shown(gates_named(not_run)), len(NOTES)))',
-     'print("all checks passed (%d notes)" % len(NOTES))'),
+     'say_last("part run (the controls of %s were not run): no pass given (%d notes)" % (shown(gates_named(not_run)), len(NOTES)))',
+     'say_last("all checks passed (%d notes)" % len(NOTES))'),
     # TR5, spec/budget.py: the widenings WTR4 found surviving (its M7, M10), the ceiling's own tolerance, and the
     # conditions within a raise (as for spec/profile.py: "a bool is not a number")
     ("spec/budget.py, by hand: twice the float's tolerance is too much for the smallest pulse", "spec/budget.py",
@@ -2298,6 +2298,487 @@ MANUAL = [
     ("measures_of: a line of a measurement's form that holds no number is passed over whole", "sim/spice.py",
      "                value = float(m.group(2))\n",
      "                found.setdefault(m.group(1).lower(), [])\n                value = float(m.group(2))\n"),
+
+    # SI1: a stand-in as a control: its entry's key, the marker in what its gate prints, the warnings of a run, of
+    # a part and of the join; since SI2 the same lines hold a control judged at a looser line. Each comment
+    # names the line where the quote starts and the tests that catch the removal (V, VP, VB: tests.test_run's
+    # StandIns, StandInsInParts, StandInsOfBothKinds); each removal was made once and those tests alone run, and
+    # each of them failed by an assertion.
+    # L242. Caught by: V.test_a_stand_in_that_is_no_sentence_on_one_line_is_refused_by_name_before_anything_runs.
+    ("said_of: a key's value that is no string is no sentence", "gates/run",
+     'return said if isinstance(said, str) and said.strip() and said.splitlines() == [said] else None',
+     'return said if not isinstance(said, str) or said.strip() and said.splitlines() == [said] else None'),
+    # L242. Caught by: V.test_a_stand_in_that_is_no_sentence_on_one_line_is_refused_by_name_before_anything_runs.
+    ("said_of: a key's value that is blank is no sentence", "gates/run",
+     'return said if isinstance(said, str) and said.strip() and said.splitlines() == [said] else None',
+     'return said if isinstance(said, str) and said.splitlines() == [said] else None'),
+    # L242. Caught by: V.test_a_stand_in_that_is_no_sentence_on_one_line_is_refused_by_name_before_anything_runs.
+    ("said_of: a key's value of more than one line is no sentence", "gates/run",
+     'return said if isinstance(said, str) and said.strip() and said.splitlines() == [said] else None',
+     'return said if isinstance(said, str) and said.strip() else None'),
+    # L996. Caught by: V.test_a_stand_in_that_is_no_sentence_on_one_line_is_refused_by_name_before_anything_runs.
+    ("registry_faults: a key whose value is no sentence is a fault", "gates/run",
+     '                if k.key in c and said_of(k, c) is None:\n',
+     '                if False:\n'),
+    # L248. Caught by: V.test_the_marker_is_these_words_in_this_spelling_and_an_entry_without_it_or_it_without_an_entry_is_a_fault
+    # and V.test_a_kept_run_with_the_marker_and_an_entry_without_a_stand_in_fail_in_every_run.
+    ("mark_fault: the marker with no key in the entry is a fault", "gates/run",
+     'if kind.mark in text and kind.key not in c:',
+     'if False:'),
+    # L251. Caught by: V.test_the_marker_is_these_words_in_this_spelling_and_an_entry_without_it_or_it_without_an_entry_is_a_fault
+    # and V.test_an_entry_with_a_stand_in_and_a_kept_run_without_the_marker_fail_in_every_run.
+    ("mark_fault: a key in the entry with no marker is a fault", "gates/run",
+     'if kind.key in c and kind.mark not in text:',
+     'if False:'),
+    # L1035. Caught by: V.test_a_kept_run_with_the_marker_and_an_entry_without_a_stand_in_fail_in_every_run
+    # and V.test_an_entry_with_a_stand_in_and_a_kept_run_without_the_marker_fail_in_every_run.
+    ("check_controls: every kept run is held to its entry for the markers", "gates/run",
+     '        bad += check_marks(p, what, c)\n',
+     ''),
+    # L1035. Caught by: V.test_a_kept_run_with_the_marker_and_an_entry_without_a_stand_in_fail_in_every_run
+    # and V.test_an_entry_with_a_stand_in_and_a_kept_run_without_the_marker_fail_in_every_run.
+    ("check_controls: a kept run and an entry that do not agree withhold the registry's ok", "gates/run",
+     '        bad += check_marks(p, what, c)\n',
+     '        check_marks(p, what, c)\n'),
+    # L1035. Caught by: V.test_a_control_that_must_fail_and_one_whose_must_is_neither_word_are_held_to_the_marker_too.
+    ("check_controls: a control whose must is neither word is held to the markers too", "gates/run",
+     '        bad += check_marks(p, what, c)\n',
+     '        bad += check_marks(p, what, c) if c.get("must") in ("pass", "fail") else 0\n'),
+    # L1035. Caught by: V.test_a_control_that_must_fail_and_one_whose_must_is_neither_word_are_held_to_the_marker_too.
+    ("check_controls: a control that must fail is held to the markers too", "gates/run",
+     '        bad += check_marks(p, what, c)\n',
+     '        bad += check_marks(p, what, c) if c.get("must") != "fail" else 0\n'),
+    # L1846. Caught by: V.test_what_the_gate_prints_now_is_held_to_its_entry_whatever_its_verdict.
+    ("controls_of: what the gate prints now is held to its entry for the markers", "gates/run",
+     'for why in mark_faults(c, text) if text else []:',
+     'for why in []:'),
+    # L1846. Caught by: V.test_what_the_gate_prints_now_is_held_to_its_entry_whatever_its_verdict.
+    ("controls_of: what a gate that reached no verdict printed is held to its entry too", "gates/run",
+     'for why in mark_faults(c, text) if text else []:',
+     'for why in mark_faults(c, text) if verdict in ("passed", "not passed") else []:'),
+    # L1846. Caught by: V.test_what_the_gate_prints_now_is_held_to_its_entry_whatever_its_verdict.
+    ("controls_of: a gate that printed nothing is not said to lack a marker", "gates/run",
+     'for why in mark_faults(c, text) if text else []:',
+     'for why in mark_faults(c, text):'),
+    # L1846. Caught by: V.test_a_control_that_was_refused_and_had_printed_is_held_to_its_entry_too.
+    ("controls_of: a control that was refused and had printed is held to its entry too", "gates/run",
+     'for why in mark_faults(c, text) if text else []:',
+     'for why in mark_faults(c, text) if text and verdict != "refused" else []:'),
+    # L248. Caught by: V.test_the_marker_is_these_words_in_this_spelling_and_an_entry_without_it_or_it_without_an_entry_is_a_fault.
+    ("mark_fault: the words in another case are no marker", "gates/run",
+     'if kind.mark in text and kind.key not in c:',
+     'if kind.mark.lower() in text.lower() and kind.key not in c:'),
+    # L1950. Caught by: V.test_a_gate_that_passes_on_its_parcels_work_and_prints_the_marker_there_is_a_failure_whatever_the_entries_say
+    # and VB.test_a_stand_in_that_passes_on_the_parcels_work_fails_the_whole_run_its_part_and_their_join.
+    ("run_gates: a gate that passes on its parcel's work and prints a marker there does not pass", "gates/run",
+     '        if verdict == "passed" and printed:\n',
+     '        if False:\n'),
+    # L1950. Caught by: V.test_a_gate_that_passes_on_its_parcels_work_and_prints_the_marker_there_is_a_failure_whatever_the_entries_say.
+    ("run_gates: a marker on the parcel's work adds nothing to a verdict of not passed", "gates/run",
+     '        if verdict == "passed" and printed:\n',
+     '        if printed:\n'),
+    # L2712. Caught by: VB.test_a_part_that_says_a_gate_passes_which_printed_the_marker_on_its_parcels_work_is_a_failure_by_name.
+    ("join: a part that says a gate passes which printed a marker on its parcel's work is a failure", "gates/run",
+     'for why in marks_passed(q):',
+     'for why in []:'),
+    # L2588. Caught by: VB.test_a_stand_in_that_passes_on_the_parcels_work_fails_the_whole_run_its_part_and_their_join.
+    ("marks_passed: a gate that a part says failed is not named again", "gates/run",
+     '        if lines and lines[-1] == "ok    %s passes" % u.replace(":", " ", 1):\n',
+     '        if lines:\n'),
+    # L1859. Caught by: V.test_the_line_of_a_control_that_did_as_it_must_is_followed_by_the_warning.
+    ("controls_of: a warned control is warned of after its control's line", "gates/run",
+     '        for line in warnings_after(p, i, c):\n            write(',
+     '        for line in []:\n            write('),
+    # L1859. Caught by: V.test_the_line_of_a_control_that_did_as_it_must_is_followed_by_the_warning.
+    ("controls_of: a warned control that must fail is warned of after its control's line too", "gates/run",
+     '        for line in warnings_after(p, i, c):\n            write(',
+     '        for line in warnings_after(p, i, c) if c["must"] == "pass" else []:\n            write('),
+    # L2891. Caught by: V.test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named.
+    ("main: a warned control is warned of where the registry is checked", "gates/run",
+     '    for s in warned():\n        write(',
+     '    for s in []:\n        write('),
+    # L2891. Caught by: V.test_a_registry_check_that_stopped_still_warns_at_the_start_and_at_the_end.
+    ("main: a warned control is warned of at the start also where the registry's check stopped", "gates/run",
+     '    for s in warned():\n        write(',
+     '    for s in warned() if reg is not None else []:\n        write('),
+    # L287. Caught by: V.test_a_gate_whose_only_stand_in_must_fail_is_in_no_block_and_no_last_line
+    # and V.test_the_line_of_a_control_that_did_as_it_must_is_followed_by_the_warning.
+    ("warned: only a control that must pass is said in every run", "gates/run",
+     'if said_of(k, c) is not None and c.get("must") in musts]',
+     'if said_of(k, c) is not None]'),
+    # L332. Caught by: V.test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named
+    # and V.test_a_run_that_stops_before_the_registry_is_checked_still_ends_with_the_block_and_the_gate_named.
+    ("last_lines: the block stands above the last line", "gates/run",
+     'return warning_block() + [line[:-1]',
+     'return [line[:-1]'),
+    # L332. Caught by: V.test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named.
+    ("last_lines: a last line with a count of notes names the gates", "gates/run",
+     'line[:-1] + "; " + said + ")" if line.endswith(" notes)") else "%s (%s)" % (line, said)',
+     'line if line.endswith(" notes)") else "%s (%s)" % (line, said)'),
+    # L332. Caught by: V.test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named
+    # and V.test_a_run_that_stops_before_the_registry_is_checked_still_ends_with_the_block_and_the_gate_named.
+    ("last_lines: a last line with a count of failures names the gates", "gates/run",
+     'line[:-1] + "; " + said + ")" if line.endswith(" notes)") else "%s (%s)" % (line, said)',
+     'line[:-1] + "; " + said + ")" if line.endswith(" notes)") else line'),
+    # L330. Caught by: V.test_no_word_of_a_stand_in_is_said_where_no_control_is_one.
+    ("last_lines: nothing is said where no gate passes a warned control", "gates/run",
+     '    if said is None:\n        return [line]\n',
+     ''),
+    # L306. Caught by: V.test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named.
+    ("warning_block: it says what such a control shows and does not", "gates/run",
+     'for l in (warning(k, p, i, c), k.shows)]',
+     'for l in (warning(k, p, i, c),)]'),
+    # L307. Caught by: V.test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named.
+    ("warning_block: it is set off by its edges", "gates/run",
+     'return [EDGE] + lines + [EDGE] if lines else []',
+     'return lines'),
+    # L320. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all
+    # and VB.test_the_run_and_each_part_name_the_gates_of_both_kinds_in_the_registrys_order.
+    ("warned_gates: a gate with another control that must pass is not said to have only controls of the kind", "gates/run",
+     '(every if all(k.key in c for c in passing) else some)',
+     'every'),
+    # L320. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all.
+    ("warned_gates: a control whose key is malformed is not said to have none", "gates/run",
+     'all(k.key in c for c in passing)',
+     'all(said_of(k, c) is not None for c in passing)'),
+    # L321. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all
+    # and VB.test_the_run_and_each_part_name_the_gates_of_both_kinds_in_the_registrys_order.
+    ("warned_gates: the gates are named in the registry's order", "gates/run",
+     '"S", what, ", ".join(ids))',
+     '"S", what, ", ".join(sorted(ids)))'),
+    # L320. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all.
+    ("warned_gates: a gate's name is said in ASCII", "gates/run",
+     '.append(in_ascii("%s" % (p.get("id"),)))',
+     '.append(shown("%s" % (p.get("id"),)))'),
+    # L318. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all
+    # and V.test_a_gate_whose_only_stand_in_must_fail_is_in_no_block_and_no_last_line.
+    ("warned_gates: a control that must fail does not count as passing", "gates/run",
+     'passing = [c for _, c in controls if c.get("must") == "pass"]',
+     'passing = [c for _, c in controls]'),
+    # L294. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all.
+    ("warning: a control with no name is named by its place", "gates/run",
+     'if isinstance(name, str) and name.strip() else "#%d" % (i + 1),',
+     'if True else "#%d" % (i + 1),'),
+    # L293. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all.
+    ("warning: a character that is not printable is written out", "gates/run",
+     'return in_ascii("%s: gate %s, control %s, which must %s: %s"',
+     'return ("%s: gate %s, control %s, which must %s: %s"'),
+    # L293. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all
+    # and VB.test_a_sentence_with_letters_outside_ascii_is_printed_the_same_on_a_stream_that_has_none.
+    ("warning: a letter outside ASCII is written out", "gates/run",
+     'return in_ascii("%s: gate %s, control %s, which must %s: %s"',
+     'return shown("%s: gate %s, control %s, which must %s: %s"'),
+    # L253. Caught by: V.test_the_marker_is_these_words_in_this_spelling_and_an_entry_without_it_or_it_without_an_entry_is_a_fault.
+    ("mark_fault: the sentence is quoted in ASCII", "gates/run",
+     'in_ascii("%s" % (c[kind.key],))',
+     '"%s" % (c[kind.key],)'),
+    # L997. Caught by: V.test_a_stand_in_that_is_no_sentence_on_one_line_is_refused_by_name_before_anything_runs.
+    ("registry_faults: a key refused is quoted in ASCII", "gates/run",
+     'its %s is %a; it is a sentence',
+     'its %s is %r; it is a sentence'),
+    # L272. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all.
+    ("registered_controls: no registry read is no warned control", "gates/run",
+     'reg = REGISTRY[0] if REGISTRY else None',
+     'reg = REGISTRY[0]'),
+    # L273. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all.
+    ("registered_controls: a registry that is no object is passed over", "gates/run",
+     'registered = reg.get("registered") if isinstance(reg, dict) else None\n    out = []',
+     'registered = reg.get("registered") if reg is not None else None\n    out = []'),
+    # L275. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all.
+    ("registered_controls: a list of parcels that is none is passed over", "gates/run",
+     'for p in registered if isinstance(registered, list) else []:\n        controls',
+     'for p in registered:\n        controls'),
+    # L276. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all.
+    ("registered_controls: a parcel that is no object is passed over", "gates/run",
+     'controls = p.get("controls") if isinstance(p, dict) else None',
+     'controls = p.get("controls")'),
+    # L277. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all.
+    ("registered_controls: controls that are no list are passed over", "gates/run",
+     '        if isinstance(controls, list):\n            out.append((p, ',
+     '        if True:\n            out.append((p, '),
+    # L278. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all.
+    ("registered_controls: a control that is no object is passed over", "gates/run",
+     'for i, c in enumerate(controls) if isinstance(c, dict)]))',
+     'for i, c in enumerate(controls)]))'),
+    # L278. Caught by: V.test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all.
+    ("registered_controls: an entry that is no object keeps its place in the count", "gates/run",
+     'for i, c in enumerate(controls) if isinstance(c, dict)]))',
+     'for i, c in enumerate([c for c in controls if isinstance(c, dict)])]))'),
+    # L2860. Caught by: V.test_a_run_that_stops_before_the_registry_is_checked_still_ends_with_the_block_and_the_gate_named
+    # and V.test_every_last_line_in_the_code_goes_through_the_one_place_that_names_stand_ins.
+    ("main: the last line after a clearing that failed names a warned control", "gates/run",
+     'fail("before anything was run: %s" % exc)\n        print("")\n        say_last(',
+     'fail("before anything was run: %s" % exc)\n        print("")\n        print('),
+    # L2870. Caught by: V.test_a_run_that_stops_before_the_registry_is_checked_still_ends_with_the_block_and_the_gate_named
+    # and V.test_every_last_line_in_the_code_goes_through_the_one_place_that_names_stand_ins.
+    ("main: the last line after a registry refused names a warned control", "gates/run",
+     'fail("before anything was run: %s" % f)\n        print("")\n        say_last(',
+     'fail("before anything was run: %s" % f)\n        print("")\n        print('),
+    # L2879. Caught by: V.test_a_run_that_stops_before_the_registry_is_checked_still_ends_with_the_block_and_the_gate_named
+    # and V.test_every_last_line_in_the_code_goes_through_the_one_place_that_names_stand_ins.
+    ("main: the last line after a tree that cannot be listed names a warned control", "gates/run",
+     '    if files is None:\n        print("")\n        say_last(',
+     '    if files is None:\n        print("")\n        print('),
+    # L2918. Caught by: V.test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named
+    # and V.test_every_last_line_in_the_code_goes_through_the_one_place_that_names_stand_ins.
+    ("main: a whole run's 'N FAILED' names a warned control", "gates/run",
+     'shown(gates_named(not_run))))\n    if FAILS:\n        say_last(',
+     'shown(gates_named(not_run))))\n    if FAILS:\n        print('),
+    # L2923. Caught by: V.test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named
+    # and V.test_every_last_line_in_the_code_goes_through_the_one_place_that_names_stand_ins.
+    ("main: the last line of a part run of some controls without the tests names a warned control", "gates/run",
+     'say_last("part run (the tests were not run; the',
+     'print("part run (the tests were not run; the'),
+    # L2927. Caught by: V.test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named
+    # and V.test_every_last_line_in_the_code_goes_through_the_one_place_that_names_stand_ins.
+    ("main: the last line of a part run without the tests names a warned control", "gates/run",
+     'say_last("part run (the tests were not run): ',
+     'print("part run (the tests were not run): '),
+    # L2930. Caught by: V.test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named
+    # and V.test_every_last_line_in_the_code_goes_through_the_one_place_that_names_stand_ins.
+    ("main: the last line of a part run of some controls names a warned control", "gates/run",
+     'say_last("part run (the controls of ',
+     'print("part run (the controls of '),
+    # L2932. Caught by: V.test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named
+    # and V.test_every_last_line_in_the_code_goes_through_the_one_place_that_names_stand_ins.
+    ("main: the last line of a pass names a warned control", "gates/run",
+     'say_last("all checks passed',
+     'print("all checks passed'),
+    # L2396. Caught by: VP.test_a_part_that_failed_ends_with_the_block_and_the_gate_named
+    # and V.test_every_last_line_in_the_code_goes_through_the_one_place_that_names_stand_ins.
+    ("end_of_part: a failed part's last line names a warned control", "gates/run",
+     '    print("")\n    if FAILS:\n        say_last(',
+     '    print("")\n    if FAILS:\n        print('),
+    # L2400. Caught by: VP.test_each_part_warns_at_its_start_and_ends_with_the_block_and_the_gate_named
+    # and V.test_every_last_line_in_the_code_goes_through_the_one_place_that_names_stand_ins.
+    ("end_of_part: a part's last line names a warned control", "gates/run",
+     'say_last("part run (a part of',
+     'print("part run (a part of'),
+    # L2784. Caught by: VP.test_the_joined_run_is_the_serial_run_with_the_same_warnings_and_the_same_last_line
+    # and VP.test_a_join_that_cannot_read_its_own_tree_ends_with_the_block_and_the_gate_named
+    # and V.test_every_last_line_in_the_code_goes_through_the_one_place_that_names_stand_ins.
+    ("join_ends: the join's last line names a warned control", "gates/run",
+     'out += last_lines("%d FAILED" % (len(named) + fails) if code else "all checks passed (%d notes)" % notes)',
+     'out += ["%d FAILED" % (len(named) + fails) if code else "all checks passed (%d notes)" % notes]'),
+    # L2665. Caught by: VP.test_the_joined_run_is_the_serial_run_with_the_same_warnings_and_the_same_last_line
+    # and VP.test_a_join_that_cannot_read_its_own_tree_ends_with_the_block_and_the_gate_named.
+    ("join: what its own tree's registry says of warned controls is what is owed", "gates/run",
+     '        REGISTRY[:] = [reg]  ',
+     '        pass  '),
+    # L2710. Caught by: VP.test_a_part_that_lacks_the_warning_of_the_start_is_a_failure_by_name
+    # and VP.test_a_part_that_lacks_the_warning_at_a_controls_line_is_a_failure_by_name
+    # and VP.test_a_part_that_lacks_the_block_or_a_line_of_it_is_a_failure_by_name
+    # and VP.test_a_part_whose_last_line_does_not_name_the_gate_or_names_another_is_a_failure_by_name.
+    ("join: each part is held to the warnings it owes", "gates/run",
+     'for why in warnings_not_said(q):',
+     'for why in []:'),
+    # L2568. Caught by: VP.test_a_part_that_lacks_the_warning_of_the_start_is_a_failure_by_name
+    # and VP.test_parts_that_warn_of_a_stand_in_the_joins_tree_does_not_have_fail_by_name.
+    ("warnings_not_said: a part owes the warnings among the start's lines", "gates/run",
+     '        if got != owed:\n',
+     '        if got != owed and "start" not in where:\n'),
+    # L2568. Caught by: VP.test_a_part_that_lacks_the_block_or_a_line_of_it_is_a_failure_by_name
+    # and VP.test_parts_that_warn_of_a_stand_in_the_joins_tree_does_not_have_fail_by_name.
+    ("warnings_not_said: a part owes the block above its last line", "gates/run",
+     '        if got != owed:\n',
+     '        if got != owed and "above" not in where:\n'),
+    # L2568. Caught by: VP.test_a_part_whose_last_line_does_not_name_the_gate_or_names_another_is_a_failure_by_name
+    # and VP.test_parts_that_warn_of_a_stand_in_the_joins_tree_does_not_have_fail_by_name.
+    ("warnings_not_said: a part owes the gates named in its last line", "gates/run",
+     '        if got != owed:\n',
+     '        if got != owed and "in its" not in where:\n'),
+    # L2568. Caught by: VP.test_parts_that_warn_of_a_stand_in_the_joins_tree_does_not_have_fail_by_name.
+    ("warnings_not_said: a part that says more than it owes is a failure", "gates/run",
+     '        if got != owed:\n',
+     '        if got != owed and owed:\n'),
+    # L2575. Caught by: VP.test_a_part_that_lacks_the_warning_at_a_controls_line_is_a_failure_by_name.
+    ("warnings_not_said: a part owes the warning after a control's line", "gates/run",
+     '        if mark in lines and upto not in',
+     '        if False and upto not in'),
+    # L2575. Caught by: VP.test_a_part_whose_warning_stands_elsewhere_in_its_controls_unit_is_a_failure_by_name.
+    ("warnings_not_said: the warning stands directly after its control's line", "gates/run",
+     'upto not in [lines[at:at + len(upto)] for at in range(len(lines))]',
+     'upto[-1] not in lines'),
+    # L2564. Caught by: VP.test_a_line_of_the_start_that_quotes_the_marker_is_no_warning.
+    ("warnings_not_said: a line of the start that quotes the marker is no warning", "gates/run",
+     'if l.startswith(MARKS)]',
+     'if any(m in l for m in MARKS)]'),
+    # L2571. Caught by: VP.test_a_part_that_lacks_the_warning_at_a_controls_line_is_a_failure_by_name.
+    ("warnings_not_said: a part owes it after the line of a control that must fail too", "gates/run",
+     'for k, p, i, c in warned(("pass", "fail")):',
+     'for k, p, i, c in warned():'),
+    # L2632. Caught by: VP.test_the_joined_run_is_the_serial_run_with_the_same_warnings_and_the_same_last_line.
+    ("passes_as: a warned control's warnings stand between its control's two ok lines", "gates/run",
+     'want = ([control_passed_line(i, c)] + warnings_after(p, n, c)',
+     'want = ([control_passed_line(i, c)] + []'),
+    # L2492. Caught by: VP.test_the_joined_run_is_the_serial_run_with_the_same_warnings_and_the_same_last_line.
+    ("whole_part: a block above a part's last line is read as one", "gates/run",
+     'return edges[-2] if len(edges) > 1 else j',
+     'return j'),
+    # L2492. Caught by: VB.test_the_join_is_the_serial_run_where_a_gate_prints_the_blocks_edge_itself.
+    ("block_begins: a line of a gate's own that is the block's edge does not begin the block", "gates/run",
+     'return edges[-2] if len(edges) > 1 else j',
+     'return edges[0] if len(edges) > 1 else j'),
+    # L2504. Caught by: VP.test_a_block_with_no_blank_line_above_it_is_no_whole_parts_output.
+    ("whole_part: a block stands under a blank line", "gates/run",
+     'if b > 2 and lines[b - 1] == ""',
+     'if b > 2'),
+    # L2370. Caught by: VP.test_the_joined_run_is_the_serial_run_with_the_same_warnings_and_the_same_last_line.
+    ("whole_part: a part's last line that names a warned control is read as one", "gates/run",
+     '([0-9]+) notes(?:; (.+))?\\)\\Z',
+     '([0-9]+) notes()\\)\\Z'),
+    # L2371. Caught by: VP.test_a_part_that_failed_is_read_whole_and_its_failure_named.
+    ("whole_part: a failed part's last line that names a warned control is read as one", "gates/run",
+     '([0-9]+) FAILED(?: \\((.+)\\))?\\Z',
+     '([0-9]+) FAILED()\\Z'),
+
+    # SI2: a control judged at a looser line: its kind's words, and the lines that hold every kind, each on its
+    # own and the stand-in's first. Each comment names the line where the quote starts and the tests that catch
+    # the removal (L, LB: tests.test_run's LooserLines, StandInsBesideLooserLines); each removal was made once
+    # and those tests alone run, and each of them failed by an assertion.
+    # L226. Caught by: L.test_a_looser_line_that_is_no_sentence_on_one_line_is_refused_by_name_before_anything_runs
+    # and L.test_the_words_are_matched_exactly_and_each_kind_is_held_on_its_own
+    # and L.test_the_line_of_a_control_that_did_as_it_must_is_followed_by_the_warning
+    # and LB.test_the_run_and_each_part_warn_of_both_kinds_the_stand_ins_first.
+    ("WARNED_KINDS: a control judged at a looser line is a kind a run warns of", "gates/run",
+     '         "what passed was judged at a looser line, not the pass line"))\n',
+     '         "what passed was judged at a looser line, not the pass line"))[:1]\n'),
+    # L222. Caught by: L.test_a_looser_line_that_is_no_sentence_on_one_line_is_refused_by_name_before_anything_runs
+    # and L.test_a_kept_run_and_an_entry_that_do_not_agree_fail_in_every_run.
+    ("WARNED_KINDS: the looser line's key is looser_line", "gates/run",
+     'Kind("looser_line", LOOSER_LINE, "at which lines it is judged", "judged at a looser line",',
+     'Kind("looser", LOOSER_LINE, "at which lines it is judged", "judged at a looser line",'),
+    # L215. Caught by: L.test_the_words_are_matched_exactly_and_each_kind_is_held_on_its_own.
+    ("WARNED_KINDS: the looser line's words are these, whole", "gates/run",
+     'LOOSER_LINE = "WARNING: LOOSER LINE, NOT THE PASS LINE"',
+     'LOOSER_LINE = "WARNING: LOOSER LINE"'),
+    # L222. Caught by: L.test_a_looser_line_that_is_no_sentence_on_one_line_is_refused_by_name_before_anything_runs
+    # and L.test_a_kept_run_and_an_entry_that_do_not_agree_fail_in_every_run.
+    ("WARNED_KINDS: a looser_line says at which lines the control is judged", "gates/run",
+     'Kind("looser_line", LOOSER_LINE, "at which lines it is judged", "judged at a looser line",',
+     'Kind("looser_line", LOOSER_LINE, "what stands in for what", "judged at a looser line",'),
+    # L222. Caught by: LB.test_a_part_whose_warnings_after_a_control_of_both_kinds_are_missing_or_out_of_order_is_a_failure_by_name.
+    ("WARNED_KINDS: a control at a looser line that is not said after its line is said to be judged at one", "gates/run",
+     'Kind("looser_line", LOOSER_LINE, "at which lines it is judged", "judged at a looser line",',
+     'Kind("looser_line", LOOSER_LINE, "at which lines it is judged", "a stand-in",'),
+    # L223. Caught by: L.test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named
+    # and L.test_the_block_and_the_last_line_say_each_kind_the_stand_ins_first
+    # and LB.test_the_run_and_each_part_warn_of_both_kinds_the_stand_ins_first.
+    ("WARNED_KINDS: the block says what a pass at a looser line does not show", "gates/run",
+     '"         This control is judged at a looser line than the pass line. A pass there says nothing of the pass line.",',
+     '"         This control is judged at a looser line than the pass line.",'),
+    # L224. Caught by: L.test_the_line_of_a_control_that_did_as_it_must_is_followed_by_the_warning
+    # and L.test_the_block_and_the_last_line_say_each_kind_the_stand_ins_first
+    # and LB.test_the_run_and_each_part_warn_of_both_kinds_the_stand_ins_first.
+    ("WARNED_KINDS: the last line names a gate whose every control that must pass is at a looser line in these words", "gates/run",
+     '"EVERY CONTROL THAT MUST PASS IS JUDGED AT A LOOSER LINE, NOT THE PASS LINE",',
+     '"EVERY CONTROL THAT MUST PASS IS JUDGED AT A LOOSER LINE",'),
+    # L225. Caught by: L.test_the_block_and_the_last_line_say_each_kind_the_stand_ins_first
+    # and LB.test_the_run_and_each_part_warn_of_both_kinds_the_stand_ins_first.
+    ("WARNED_KINDS: the last line names a gate some of whose controls that must pass are at a looser line in these words", "gates/run",
+     '"SOME BUT NOT ALL CONTROLS THAT MUST PASS ARE JUDGED AT A LOOSER LINE, NOT THE PASS LINE",',
+     '"SOME BUT NOT ALL CONTROLS THAT MUST PASS ARE JUDGED AT A LOOSER LINE",'),
+    # L226. Caught by: L.test_a_gate_that_passes_on_its_parcels_work_and_prints_the_words_there_is_a_failure_whatever_the_entries_say
+    # and LB.test_a_part_that_says_a_gate_passes_which_printed_the_words_on_its_parcels_work_is_a_failure_by_name
+    # and LB.test_a_looser_line_that_passes_on_the_parcels_work_fails_the_whole_run_its_part_and_their_join.
+    ("WARNED_KINDS: a pass on the parcel's work with the looser line's words is said to be at a looser line", "gates/run",
+     '"what passed was judged at a looser line, not the pass line"))',
+     '"what passed is no circuit"))'),
+    # L249. Caught by: L.test_the_words_are_matched_exactly_and_each_kind_is_held_on_its_own
+    # and L.test_a_kept_run_and_an_entry_that_do_not_agree_fail_in_every_run.
+    ("mark_fault: the FAIL names the key the entry lacks", "gates/run",
+     'has no %s, which must say %s"\n                % (kind.mark, kind.key, kind.says))',
+     'has no %s, which must say %s"\n                % (kind.mark, "stand_in", kind.says))'),
+    # L253. Caught by: L.test_the_words_are_matched_exactly_and_each_kind_is_held_on_its_own
+    # and L.test_a_kept_run_and_an_entry_that_do_not_agree_fail_in_every_run.
+    ("mark_fault: the FAIL names the key the entry has", "gates/run",
+     '% (kind.mark, kind.key, in_ascii(',
+     '% (kind.mark, "stand_in", in_ascii('),
+    # L294. Caught by: L.test_the_line_of_a_control_that_did_as_it_must_is_followed_by_the_warning
+    # and LB.test_the_run_and_each_part_warn_of_both_kinds_the_stand_ins_first.
+    ("warning: the warning begins with its kind's words", "gates/run",
+     '% (kind.mark, p.get("id"),',
+     '% (STAND_IN, p.get("id"),'),
+    # L995. Caught by: L.test_a_looser_line_that_is_no_sentence_on_one_line_is_refused_by_name_before_anything_runs.
+    ("registry_faults: every kind's key is held to its form", "gates/run",
+     '            for k in WARNED_KINDS:\n                if k.key in c and said_of(k, c) is None:',
+     '            for k in WARNED_KINDS[:1]:\n                if k.key in c and said_of(k, c) is None:'),
+    # L259. Caught by: L.test_the_words_are_matched_exactly_and_each_kind_is_held_on_its_own
+    # and L.test_a_kept_run_and_an_entry_that_do_not_agree_fail_in_every_run
+    # and L.test_what_the_gate_prints_now_is_held_to_its_entry_whatever_its_verdict.
+    ("mark_faults: every kind is held between the entry and what the gate printed", "gates/run",
+     '(mark_fault(k, c, text) for k in WARNED_KINDS)',
+     '(mark_fault(k, c, text) for k in WARNED_KINDS[:1])'),
+    # L259. Caught by: L.test_the_words_are_matched_exactly_and_each_kind_is_held_on_its_own.
+    ("mark_faults: the stand-in's fault is said first", "gates/run",
+     '(mark_fault(k, c, text) for k in WARNED_KINDS)',
+     '(mark_fault(k, c, text) for k in WARNED_KINDS[::-1])'),
+    # L1011. Caught by: L.test_a_kept_run_and_an_entry_that_do_not_agree_fail_in_every_run.
+    ("check_marks: a kept run is a FAIL for each kind it does not agree with its entry on", "gates/run",
+     '    for why in faults:\n        fail(',
+     '    for why in faults[:1]:\n        fail('),
+    # L286. Caught by: L.test_the_line_of_a_control_that_did_as_it_must_is_followed_by_the_warning
+    # and L.test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named
+    # and LB.test_the_run_and_each_part_warn_of_both_kinds_the_stand_ins_first.
+    ("warned: every kind is warned of", "gates/run",
+     '[(k, p, i, c) for k in WARNED_KINDS for p, controls in registered_controls()',
+     '[(k, p, i, c) for k in WARNED_KINDS[:1] for p, controls in registered_controls()'),
+    # L286. Caught by: L.test_the_block_and_the_last_line_say_each_kind_the_stand_ins_first
+    # and LB.test_the_run_and_each_part_warn_of_both_kinds_the_stand_ins_first.
+    ("warned: the stand-ins first, then the controls at a looser line", "gates/run",
+     '[(k, p, i, c) for k in WARNED_KINDS for p, controls in registered_controls() for i, c in controls\n',
+     '[(k, p, i, c) for p, controls in registered_controls() for i, c in controls for k in WARNED_KINDS\n'),
+    # L301. Caught by: L.test_the_line_of_a_control_that_did_as_it_must_is_followed_by_the_warning
+    # and LB.test_a_control_of_both_kinds_is_followed_by_both_warnings_the_stand_ins_first.
+    ("warnings_after: a control is warned of after its line for each kind it is", "gates/run",
+     'return [warning(k, p, i, c) for k in WARNED_KINDS if k.key in c]',
+     'return [warning(k, p, i, c) for k in WARNED_KINDS[:1] if k.key in c]'),
+    # L301. Caught by: LB.test_a_control_of_both_kinds_is_followed_by_both_warnings_the_stand_ins_first
+    # and LB.test_a_part_whose_warnings_after_a_control_of_both_kinds_are_missing_or_out_of_order_is_a_failure_by_name.
+    ("warnings_after: the stand-in's warning first", "gates/run",
+     'return [warning(k, p, i, c) for k in WARNED_KINDS if k.key in c]',
+     'return [warning(k, p, i, c) for k in WARNED_KINDS[::-1] if k.key in c]'),
+    # L315. Caught by: L.test_the_line_of_a_control_that_did_as_it_must_is_followed_by_the_warning
+    # and L.test_the_block_and_the_last_line_say_each_kind_the_stand_ins_first
+    # and LB.test_the_run_and_each_part_warn_of_both_kinds_the_stand_ins_first.
+    ("warned_gates: the last line names the gates of every kind", "gates/run",
+     '    for k in WARNED_KINDS:\n        every, some = [], []',
+     '    for k in WARNED_KINDS[:1]:\n        every, some = [], []'),
+    # L315. Caught by: L.test_the_block_and_the_last_line_say_each_kind_the_stand_ins_first
+    # and LB.test_the_run_and_each_part_warn_of_both_kinds_the_stand_ins_first.
+    ("warned_gates: the stand-ins' gates first", "gates/run",
+     '    for k in WARNED_KINDS:\n        every, some = [], []',
+     '    for k in WARNED_KINDS[::-1]:\n        every, some = [], []'),
+    # L1949. Caught by: L.test_a_gate_that_passes_on_its_parcels_work_and_prints_the_words_there_is_a_failure_whatever_the_entries_say
+    # and LB.test_a_looser_line_that_passes_on_the_parcels_work_fails_the_whole_run_its_part_and_their_join.
+    ("run_gates: every kind's words on the parcel's work are looked for", "gates/run",
+     'printed = [k for k in WARNED_KINDS if k.mark in text]',
+     'printed = [k for k in WARNED_KINDS[:1] if k.mark in text]'),
+    # L1951. Caught by: L.test_a_gate_that_passes_on_its_parcels_work_and_prints_the_words_there_is_a_failure_whatever_the_entries_say.
+    ("run_gates: a FAIL for each kind whose words a gate printed on its parcel's work", "gates/run",
+     '            for k in printed:\n                fail(',
+     '            for k in printed[:1]:\n                fail('),
+    # L2590. Caught by: LB.test_a_part_that_says_a_gate_passes_which_printed_the_words_on_its_parcels_work_is_a_failure_by_name.
+    ("marks_passed: every kind's words on the parcel's work are looked for", "gates/run",
+     'k.mark, k.passed) for k in WARNED_KINDS if any(k.mark in l for l in lines)]',
+     'k.mark, k.passed) for k in WARNED_KINDS[:1] if any(k.mark in l for l in lines)]'),
+    # L227. Caught by: LB.test_a_part_that_lacks_a_looser_lines_warning_at_the_start_in_the_block_or_in_the_last_line_is_a_failure_by_name.
+    ("warnings_not_said: every kind's warning among the start's lines is read as one", "gates/run",
+     'MARKS = tuple(k.mark for k in WARNED_KINDS)',
+     'MARKS = (STAND_IN,)'),
+    # L2574. Caught by: LB.test_the_joined_run_is_the_serial_run
+    # and LB.test_a_part_whose_warnings_after_a_control_of_both_kinds_are_missing_or_out_of_order_is_a_failure_by_name.
+    ("warnings_not_said: a warning after a control's line is owed after those of the kinds before it", "gates/run",
+     'upto = [mark] + owed[:owed.index(warning(k, p, i, c)) + 1]',
+     'upto = [mark, warning(k, p, i, c)]'),
+    # L2574. Caught by: LB.test_a_part_whose_warnings_after_a_control_of_both_kinds_are_missing_or_out_of_order_is_a_failure_by_name.
+    ("warnings_not_said: a warning after a control's line is not held to those of the kinds after it", "gates/run",
+     'upto = [mark] + owed[:owed.index(warning(k, p, i, c)) + 1]',
+     'upto = [mark] + owed'),
+    # L2632. Caught by: LB.test_the_joined_run_is_the_serial_run.
+    ("passes_as: every warning of a control of both kinds stands between its two ok lines", "gates/run",
+     'want = ([control_passed_line(i, c)] + warnings_after(p, n, c)',
+     'want = ([control_passed_line(i, c)] + warnings_after(p, n, c)[:1]'),
 ]
 
 # Places a reader may take for a refusal that are not in the list, and why (TR3, 2026-12-10). The verifier's seven

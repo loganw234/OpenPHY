@@ -1,0 +1,57 @@
+* gate F4: ideal elements, not a circuit (stubs/make_ideal.py writes this file; see its docstring)
+.subckt f4_ideal_interp vdd vss i0 i1 i2 i3 i4 i5 i6 i7 c0 c1 c2 c3 c4 c5 c6 c7 upd o0 o1 o2 o3 o4 o5 o6 o7
+ria0 i0 ia0 1k
+cia0 ia0 vss 0.1p
+rib0 ia0 s0 1k
+cib0 s0 vss 0.1p
+ria1 i1 ia1 1k
+cia1 ia1 vss 0.1p
+rib1 ia1 s1 1k
+cib1 s1 vss 0.1p
+ria2 i2 ia2 1k
+cia2 ia2 vss 0.1p
+rib2 ia2 s2 1k
+cib2 s2 vss 0.1p
+ria3 i3 ia3 1k
+cia3 ia3 vss 0.1p
+rib3 ia3 s3 1k
+cib3 s3 vss 0.1p
+ria4 i4 ia4 1k
+cia4 ia4 vss 0.1p
+rib4 ia4 s4 1k
+cib4 s4 vss 0.1p
+ria5 i5 ia5 1k
+cia5 ia5 vss 0.1p
+rib5 ia5 s5 1k
+cib5 s5 vss 0.1p
+ria6 i6 ia6 1k
+cia6 ia6 vss 0.1p
+rib6 ia6 s6 1k
+cib6 s6 vss 0.1p
+ria7 i7 ia7 1k
+cia7 ia7 vss 0.1p
+rib7 ia7 s7 1k
+cib7 s7 vss 0.1p
+bx x vss v = v(s0,vss)*(1.000000000) + v(s1,vss)*(0.707106781) + v(s2,vss)*(0.000000000) + v(s3,vss)*(-0.707106781) + v(s4,vss)*(-1.000000000) + v(s5,vss)*(-0.707106781) + v(s6,vss)*(-0.000000000) + v(s7,vss)*(0.707106781)
+by y vss v = v(s0,vss)*(0.000000000) + v(s1,vss)*(0.707106781) + v(s2,vss)*(1.000000000) + v(s3,vss)*(0.707106781) + v(s4,vss)*(0.000000000) + v(s5,vss)*(-0.707106781) + v(s6,vss)*(-1.000000000) + v(s7,vss)*(-0.707106781)
+brr rr vss v = sqrt(v(x,vss)*v(x,vss) + v(y,vss)*v(y,vss) + 1e-9)
+bcn cn vss v = (v(c0,vss)*1 + v(c1,vss)*2 + v(c2,vss)*4 + v(c3,vss)*8 + v(c4,vss)*16 + v(c5,vss)*32 + v(c6,vss)*64 + v(c7,vss)*128) / v(vdd,vss)
+bcu cu vss v = cos(6.283185307179586 * v(cn,vss) / 256)
+bcw cw vss v = sin(6.283185307179586 * v(cn,vss) / 256)
+bsw sw vss v = 0.5 * (1 + tanh(30 * (v(upd,vss) / v(vdd,vss) - 0.5)))
+bhu vss hu i = 0.05 * (v(cu,vss) - v(hu,vss)) * v(sw,vss)
+chu hu vss 1p
+rhu hu vss 1e12
+bhw vss hw i = 0.05 * (v(cw,vss) - v(hw,vss)) * v(sw,vss)
+chw hw vss 1p
+rhw hw vss 1e12
+bhn hn vss v = sqrt(v(hu,vss)*v(hu,vss) + v(hw,vss)*v(hw,vss) + 1e-9)
+bo0 o0 vss v = v(vdd,vss) * 0.5 * (1 + tanh(10 * ((v(y,vss)*(1.000000000) - v(x,vss)*(0.000000000))*v(hu,vss) - (v(x,vss)*(1.000000000) + v(y,vss)*(0.000000000))*v(hw,vss)) / (v(rr,vss)*v(hn,vss))))
+bo1 o1 vss v = v(vdd,vss) * 0.5 * (1 + tanh(10 * ((v(y,vss)*(0.707106781) - v(x,vss)*(0.707106781))*v(hu,vss) - (v(x,vss)*(0.707106781) + v(y,vss)*(0.707106781))*v(hw,vss)) / (v(rr,vss)*v(hn,vss))))
+bo2 o2 vss v = v(vdd,vss) * 0.5 * (1 + tanh(10 * ((v(y,vss)*(0.000000000) - v(x,vss)*(1.000000000))*v(hu,vss) - (v(x,vss)*(0.000000000) + v(y,vss)*(1.000000000))*v(hw,vss)) / (v(rr,vss)*v(hn,vss))))
+bo3 o3 vss v = v(vdd,vss) * 0.5 * (1 + tanh(10 * ((v(y,vss)*(-0.707106781) - v(x,vss)*(0.707106781))*v(hu,vss) - (v(x,vss)*(-0.707106781) + v(y,vss)*(0.707106781))*v(hw,vss)) / (v(rr,vss)*v(hn,vss))))
+bo4 o4 vss v = v(vdd,vss) * 0.5 * (1 + tanh(10 * ((v(y,vss)*(-1.000000000) - v(x,vss)*(0.000000000))*v(hu,vss) - (v(x,vss)*(-1.000000000) + v(y,vss)*(0.000000000))*v(hw,vss)) / (v(rr,vss)*v(hn,vss))))
+bo5 o5 vss v = v(vdd,vss) * 0.5 * (1 + tanh(10 * ((v(y,vss)*(-0.707106781) - v(x,vss)*(-0.707106781))*v(hu,vss) - (v(x,vss)*(-0.707106781) + v(y,vss)*(-0.707106781))*v(hw,vss)) / (v(rr,vss)*v(hn,vss))))
+bo6 o6 vss v = v(vdd,vss) * 0.5 * (1 + tanh(10 * ((v(y,vss)*(-0.000000000) - v(x,vss)*(-1.000000000))*v(hu,vss) - (v(x,vss)*(-0.000000000) + v(y,vss)*(-1.000000000))*v(hw,vss)) / (v(rr,vss)*v(hn,vss))))
+bo7 o7 vss v = v(vdd,vss) * 0.5 * (1 + tanh(10 * ((v(y,vss)*(0.707106781) - v(x,vss)*(-0.707106781))*v(hu,vss) - (v(x,vss)*(0.707106781) + v(y,vss)*(-0.707106781))*v(hw,vss)) / (v(rr,vss)*v(hn,vss))))
+.ends f4_ideal_interp

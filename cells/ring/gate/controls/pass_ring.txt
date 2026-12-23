@@ -1,0 +1,65 @@
+gate F1: the ring (cells/ring/gate/check.py)
+  profile   profiles/ihp-sg13g2.json  sha256 50857817cb9a563b
+  generator cells/ring/gate/stubs/pass_ring.py  sha256 30d002d6aa9efd15
+  reach line 1.919 GHz: the row's line (spec/targets.json pass_lines.F1.schematic_line_ghz)
+  supply option core_regulated  ring supply 0.9 V at the slow corner, 1 V at the fast (assumed)
+  supply option io_regulated    ring supply 1.2 V at the slow corner, 1.2 V at the fast (assumed)
+       PR_SET_DUMPABLE set to 0: no other process can open /proc/<gate>/fd or attach to the gate
+PASS   5a  the generator ran as its own process and wrote prediction.json, well formed (sha256 e1b383e2344899cb), before any simulation
+report 5a  predicted from the profile before any simulation, option core_regulated: 48.34 ps a stage, 2.586 GHz (0.5 of the profile's slow-corner fan-out-of-four delay (96.68 ps), the stub's guess)
+report 5a  predicted from the profile before any simulation, option io_regulated: 48.34 ps a stage, 2.586 GHz (0.5 of the profile's slow-corner fan-out-of-four delay (96.68 ps), the stub's guess)
+       the parcel claims the option 'io_regulated'; reach, cover, the controls, jitter and spacing are held there, the other is reported
+PASS   5b  option core_regulated: the stage netlist holds only subcircuits of the kit's devices (54 devices a stage, every one given mm_ok=1 by the gate)
+PASS   5b  option io_regulated: the stage netlist holds only subcircuits of the kit's devices (54 devices a stage, every one given mm_ok=1 by the gate)
+PASS   5c  with every gate delay and chain delay of the profile times 1.5 the generator writes different device sizes, for every option
+       option io_regulated, slow corner, 1.2 V: one stage input is 99.664 fF (measured in the unloaded ring at vctl 1.2 V); the load on each phase is 4 of them, 398.655 fF
+       option core_regulated, slow corner, 0.9 V: one stage input is 95.907 fF (measured in the unloaded ring at vctl 0.9 V); the load on each phase is 4 of them, 383.628 fF
+       sweep, option io_regulated, slow corner: 0 V -; 0.1 V -; 0.2 V -; 0.3 V -; 0.4 V -; 0.5 V 0.6538 GHz; 0.6 V 1.247 GHz; 0.7 V 1.77 GHz; 0.8 V 2.037 GHz; 0.9 V 2.156 GHz; 1 V 2.221 GHz; 1.1 V 2.261 GHz; 1.2 V 2.288 GHz
+       sweep, option core_regulated, slow corner: 0 V -; 0.075 V -; 0.15 V -; 0.225 V -; 0.3 V -; 0.375 V -; 0.45 V -; 0.525 V 0.6295 GHz; 0.6 V 0.9069 GHz; 0.675 V 1.059 GHz; 0.75 V 1.134 GHz; 0.825 V 1.178 GHz; 0.9 V 1.206 GHz
+       slow corner: input capacitance and sweep in 134 s
+report 1   option core_regulated (0.9 V), slow corner, schematic, 4 interpolator loads, each 1 stage input, on every phase: highest frequency 1.206 GHz against the line 1.919 GHz; predicted 2.586 GHz (not the claimed option: reported)
+PASS   1   option io_regulated (1.2 V), slow corner, schematic, 4 interpolator loads, each 1 stage input, on every phase: highest frequency 2.288 GHz against the line 1.919 GHz; predicted 2.586 GHz
+       option io_regulated, fast corner, 1.2 V: one stage input is 109.068 fF (measured in the unloaded ring at vctl 1.2 V); the load on each phase is 4 of them, 436.271 fF
+       sweep, option io_regulated, fast corner: 0 V -; 0.1 V -; 0.2 V -; 0.3 V -; 0.4 V -; 0.5 V 0.8153 GHz; 0.6 V 1.742 GHz; 0.7 V 2.651 GHz; 0.8 V 3.18 GHz; 0.9 V 3.416 GHz; 1 V 3.54 GHz; 1.1 V 3.615 GHz; 1.2 V 3.664 GHz
+       fast corner: input capacitance and sweep in 78 s
+PASS   3   option io_regulated, slow corner (1.2 V), loaded: the control tunes from 0.6538 to 2.288 GHz over 8 points, against the band 1.25 to 1.62 GHz
+PASS   3   option io_regulated, fast corner (1.2 V), loaded: the control tunes from 0.8153 to 3.664 GHz over 8 points, against the band 1.25 to 1.62 GHz
+       6   the controls are run at vctl 0.636 V, the control for 1.435 GHz loaded, the middle of the band
+PASS   6a  doubling the attached load (4 to 8 stage inputs) at vctl 0.636 V: 1.457 to 0.8856 GHz, a fall of 0.5715 GHz; predicted from the runs at 0 and 4 (4.059 GHz unloaded) 0.8879 GHz, a fall of 0.5692 GHz; within 0.1 of it: yes
+PASS   6b  that point with process section ff in place of ss: 2.763 GHz against 1.457 GHz, a rise of 89.6% (at least 5%)
+       4   the four stages are one circuit, so one sd is pooled over the eight phases, with one degree of freedom a seed (the least the eight correlated phases can carry); each look one-sided at 0.95 (two looks, so that a wrong pass has at most 0.1 chance)
+       4   at 1.25 GHz: without mismatch the eight phases span 0.00000 of a period; largest sd 0.00091; largest mean offset from the nominal position 0.00020 (0.98 sd/sqrt(n)); the seeds' own covariance carries 2.66 degrees of freedom a seed (for the record; the bounds take 1)
+PASS   4   1.25 GHz (control 0.6006 V, nominal 1.25 GHz, mean over seeds 1.25 GHz): eight phases, three sigma over 20 seeds, peak to peak 0.00548 of a period (4.38 ps), one-sided bounds 0.00437 to 0.00744, against 0.0075 (6 ps); decided at look 1
+       4   at 1.5 GHz: without mismatch the eight phases span 0.00001 of a period; largest sd 0.00089; largest mean offset from the nominal position 0.00019 (0.97 sd/sqrt(n)); the seeds' own covariance carries 2.60 degrees of freedom a seed (for the record; the bounds take 1)
+PASS   4   1.5 GHz (control 0.6484 V, nominal 1.525 GHz, mean over seeds 1.525 GHz): eight phases, three sigma over 20 seeds, peak to peak 0.00534 of a period (3.50 ps), one-sided bounds 0.00426 to 0.00724, against 0.0075 (5 ps); decided at look 1
+       4   at 1.62 GHz: without mismatch the eight phases span 0.00000 of a period; largest sd 0.00087; largest mean offset from the nominal position 0.00019 (0.97 sd/sqrt(n)); the seeds' own covariance carries 2.53 degrees of freedom a seed (for the record; the bounds take 1)
+PASS   4   1.62 GHz (control 0.6714 V, nominal 1.643 GHz, mean over seeds 1.643 GHz): eight phases, three sigma over 20 seeds, peak to peak 0.00525 of a period (3.19 ps), one-sided bounds 0.00419 to 0.00712, against 0.0075 (4.63 ps); decided at look 1
+       spacing runs in 144 s
+PASS   8n  the control of the noise analysis: the gate's reference stage (each output tied to the supply by 50 ohm, at 125 C) read by the gate's own .noise path gives 8.795e-22 A^2/Hz for the difference of its outputs' short-circuit currents; 2 x 4kT/R by hand is 8.795e-22; ratio 1.000, within a factor of 1.1 either way: yes
+       8   ring stage 0 at its balanced point (.noise, the kit's device models): the difference of its two outputs' short-circuit currents has 1.16e-21 A^2/Hz on average over 0.313 to 5 GHz (12 points); 4.68e-20 A^2/Hz at 1e+06 Hz; 1.14e-21 A^2/Hz at 1.26e+09 Hz; 1.25e-21 A^2/Hz at 1e+11 Hz
+       8   the four stages are one circuit, so that one analysis stands for all four: each of the eight phase nodes is given its own white current of 5.82e-22 A^2/Hz in the transient (half the difference's density), independent of the others
+       8   the hand model's inputs (noiseless runs): SR_d 0.006412 V/ps, V_se 0.7536 V, period 799.69 ps loaded and 281.81 ps unloaded, so C_self 216.9 fF and C 615.6 fF
+PASS   8a  the control: a known white current of 4.29e-20 A^2/Hz (73.8 times the stage's own, a node) added on every phase node (sized by the hand model to move the figure by 1 of the line) moves it by 0.7163 ps rms (0.7211 with it, 0.08368 without); the hand model, written first, gives 0.569 ps; ratio 1.259, within a factor of 2 either way: yes
+PASS   8b  the control: 4 times that density moves the figure by 1.456 ps rms, 2.032 times the first; sqrt(4) = 2.000 wanted, within 10% (this shows the measure is linear in the density, nothing more): yes
+PASS   8c  the floor: with no noise source the same measure gives 0.163 fs over 41 intervals, 0.0019 of the figure (at most 0.1)
+PASS   8   adjacent-edge random jitter at 5 Gb/s (ring at 1.25 GHz, vctl 0.6006 V, slow corner, loaded, no mismatch; clock edges one bit apart, 200 ps): the stage's own noise from the kit's models by a transient over 40 periods (161 intervals, 157 degrees of freedom, noise seed 1): 0.08368 ps rms, one-sided 95% bounds 0.07663 to 0.0923, against the line 0.569 ps rms, judged by the lead's ruling: a pass at or under 0.5 of it, a fail above 2 times it
+report 8   beside it (pass_lines.F1.ring_adjacent_edge_report): 0.5 ps rms assumed until F1 measured it; 0.853 ps rms leaves nothing for the output stage (set by PCI Express's pulse-width total)
+report 8   what this measures and what it does not: the transient resolves the injected noise (8a to 8c, 8b only its linearity); 8n holds the reading of the noise analysis against a known density; whether the injected noise is the ring's own is a model the simulator cannot check, which is why a pass needs half the line (README, check 8)
+       jitter runs in 160 s
+report 7   option core_regulated: reach 1.206 GHz against the line for 0.625 GHz, 0.959 GHz (reaches it)
+report 7   option core_regulated: reach 1.206 GHz against the line for 1.62 GHz, 2.487 GHz (does not reach it)
+report 7   option io_regulated: reach 2.288 GHz against the line for 0.625 GHz, 0.959 GHz (reaches it)
+report 7   option io_regulated: reach 2.288 GHz against the line for 1.62 GHz, 2.487 GHz (does not reach it)
+report 7   option core_regulated at 1 V (the top of D12's range), slow corner, loaded: highest 1.57 GHz against the line 1.919 GHz
+report 7   option io_regulated, slow corner, with the interpolator load at the bottom of its range (2 stage inputs a phase): 3.313 GHz
+report 7   option io_regulated, fast corner (1.2 V), loaded: lowest frequency 0.8153 GHz
+report 7   option io_regulated, slow corner: the control's gain at 0.625 GHz not measured: the sweep does not reach it
+report 7   option io_regulated, slow corner: the control's gain at 1.25 GHz 5.23 GHz per volt (at vctl 0.601 V, between sweep points)
+report 7   option io_regulated, fast corner: the control's gain at 0.625 GHz not measured: the sweep does not reach it
+report 7   option io_regulated, fast corner: the control's gain at 1.25 GHz 9.26 GHz per volt (at vctl 0.547 V, between sweep points)
+report 7   supply sensitivity, option io_regulated, slow corner, at 1.25 GHz (vctl 0.6006 V held): 1.207 to 1.289 GHz for 1.15 to 1.25 V, 6.6% per 100 mV
+report 7   phase noise, from a formula and not simulated: at 1.25 GHz the ring draws 38.2 mW; Abidi's floor for a ring at that power is -117.8 dBc/Hz at 1 MHz offset (ngspice-47 has no pnoise; see README)
+report 7   sky130A, the same generator, slow corner (ss, 1.6 V, 100 C), loaded as on SG13G2 (stage input 83.502 fF): 0.7166 to 1.593 GHz; predicted 1.818 GHz
+17 checks: 17 passed, 0 failed; 19 reported
+time taken in 857 s
+GATE F1: PASSED

@@ -1,0 +1,226 @@
+{
+ "about": "What gate F1 holds the ring to, besides its pass lines. The pass lines are read from spec/targets.json (pass_lines.F1, stand_ins.interpolator_load and rates) and none is copied here. What is here: the supply options as the gate applies them, the gate's own choices of stimulus and measurement (each marked as the gate-writer's), the netlist allow-list, and the lines this gate needs that spec/ does not hold (proposed_pass_lines), which the lead moves into spec/budget.py by a seam commit or strikes. Standings are words of spec/standings.json.",
+ "kit": "ihp-sg13g2",
+ "supply_options": {
+  "about": "PLAN D12's two ways of feeding the ring. The gate drives the ring's supply port with an ideal source at the voltage below; the regulator itself is not simulated and not judged. The gate applies the low figure at the slow corner (reach) and the high figure at the fast corner (cover), the worse case for each.",
+  "order": [
+   "core_regulated",
+   "io_regulated"
+  ],
+  "core_regulated": {
+   "slow_v": 0.9,
+   "fast_v": 1.0,
+   "standing": "assumed",
+   "source": "PLAN D12: 'Fed from the 1.2 V core, it leaves the ring perhaps 0.9 to 1.0 V.' The plan's 'perhaps' is the only source; no regulator has been designed. The low end at the slow corner and the high end at the fast is the gate-writer's reading.",
+   "also_reported_at_slow_v": 1.0
+  },
+  "io_regulated": {
+   "from_profile_supply": "core_v",
+   "standing": "assumed",
+   "source": "PLAN D12: 'Fed from the 3.3 V supply through a thick-oxide device'. With 3.0 V or more at its input (the I/O library's slow corner is 3.0 V) the regulator has headroom to hold the core transistors at their nominal supply, so the gate applies the profile's core_v (1.2 V for SG13G2) at every corner. That a regulator holds it is the gate-writer's assumption; nothing was simulated."
+  }
+ },
+ "control": {
+  "about": "The ring has one control: a voltage on its vctl port, from 0 V to the ring's own supply. The gate sweeps it.",
+  "sweep_points": 13,
+  "sweep_note": "Evenly from 0 V to the ring's supply, both ends included (13 points: 100 mV steps at 1.2 V). A gate-writer's choice. The draft took 25 (50 mV) because the passing stub's frequency moves 0.5 GHz in 50 mV near the bottom; 13 were taken in the revision to bring a whole run under 30 minutes (brief-GF-rev.md, point 5), with the setting of the ring to a frequency corrected by up to spacing.tune_corrections nominal runs instead of read off the sweep. What the cut costs: reach and cover are judged on 100 mV steps, so a ring whose top lies between two points is credited with the lower one (the cut can only make reach fail, never pass), and a hole in the tuning narrower than 100 mV is not seen (check 3's unbroken run). CHOSEN AFTER THE DRAFT'S RESULTS WERE SEEN: the draft's sweeps of the passing stub (25 points) are in controls/ of commit 9cd9f9e.",
+  "standing": "allotted"
+ },
+ "load": {
+  "about": "The interpolator stand-in (spec/targets.json stand_ins.interpolator_load), attached by the gate as a capacitor from each of the eight phase nodes to ground, of (pass_lines.F1.interpolators_per_phase x the top of stand_ins.interpolator_load.range) times one stage input's capacitance. That capacitance is measured by the gate: in the ring itself, unloaded, at the slow corner (or the fast, for the fast-corner runs) and the option's supply, at the highest of the sweep's points of the control at which the unloaded ring oscillates (the top, for a ring that oscillates there), as the charge into a stage input per transition (half the integral of the magnitude of its current over whole cycles) over the swing of the node that drives it, averaged over three inputs. It is the capacitance the previous stage sees, Miller effect included. A linear capacitor for a gate's input is the gate-writer's simplification.",
+  "standing": "assumed"
+ },
+ "oscillation": {
+  "about": "What the gate counts as oscillating at a point: every one of these. The gate-writer's choices.",
+  "run_ns": 16.0,
+  "settle_fraction": 0.4,
+  "min_cycles": 4,
+  "max_period_spread": 0.02,
+  "max_swing_growth": 0.05,
+  "time_step_ps": 1.0,
+  "standing": "allotted",
+  "spice_timeout_s": 600,
+  "timeout_note": "A simulator run that does not finish in spice_timeout_s counts as a run that failed (the point does not oscillate). The gate-writer's.",
+  "max_step_factor": 5.0,
+  "step_note": "time_step_ps is the ngspice transient's print step; max_step_factor times it is its largest internal step. Both were the draft's, unchanged (the draft wrote the factor 5 in the code; the revision moved it here)."
+ },
+ "spacing": {
+  "about": "Check 4. At the slow corner and the claimed option, the control is set for each frequency of pass_lines.F1.phase_spacing_ps_pp_at_ghz (from the sweep, then corrected by up to tune_corrections nominal runs until within tune_tolerance); then the ring is run once per seed in the mismatch section of the slow corner's process section, every device with mm_ok=1. Per run, each phase's position is the mean over the measured cycles of (its zero crossing of p_k - n_k, rising for phases 0 to 3, falling for 4 to 7, less the phase-0 rising crossing before it) as a share of that cycle's period, less k/8; then the run's eight positions are taken about their own mean. Each phase's centre is its position in the nominal run (no mismatch); its spread is the rms of the seeds' deviations from it, pooled over the eight phases when the parcel's four stages are one circuit (one subcircuit, or four with the same lines: bench.stage_circuit), each phase its own otherwise; either way with one degree of freedom a seed (pooled: the least eight correlated phases can carry, whatever their correlation; second revision, after WF1's finding 1). The figure is max(centre + 3 sd) - min(centre - 3 sd), in turns. It is judged in up to two looks: seeds_first_look seeds, then, if not decided, seeds_second_look more. At each look the sd's one-sided bounds at look confidence 1 - (1 - confidence)/2 when pooled, 1 - (1 - confidence)/4 with each phase's own sd (the figure is set by two phases, either of which can fall short) (chi-square, Wilson-Hilferty) give the figure's lower and upper bounds: PASS when the upper is within the line, FAIL when the lower is above it; undecided after the second look is a FAIL ('not decided').",
+  "first_seed": 1,
+  "run_ns": 8.0,
+  "settle_fraction": 0.5,
+  "time_step_ps": 1.0,
+  "tune_tolerance": 0.02,
+  "confidence": 0.9,
+  "standing": "allotted",
+  "seeds_first_look": 20,
+  "seeds_second_look": 30,
+  "tune_corrections": 2,
+  "mismatch_acting_min_sd_turn": 1e-06,
+  "seeds_note": "The draft judged 30 seeds on the estimate alone (passing stub: 0.0068, 0.0067, 0.0066 of a period against 0.0075). The first revision decided by bounds with 7 degrees of freedom a seed when pooled; WF1 (2026-12-10, 20 seeds of the passing stub at 1.25 GHz) measured the stub's opposite phases correlated at -0.46 to -0.72 and 2.66 degrees of freedom a seed by the sample covariance, at which the chance of a wrong pass at the line is about 0.18 to 0.23 against the 0.1 printed. The second revision takes one degree of freedom a seed, the least the eight phases can carry whatever their correlation, and holds each of the two phases that set the figure to half the chance when each phase has its own sd; tests/test_gate_f1.py Decisions.test_wrong_pass_chance draws seeds with independent, opposite-correlated and wholly correlated phases and counts wrong passes at the line. With look confidence 0.95 (pooled): 20 seeds give an upper bound of x1.358 on the sd (chi-square 10.851 at 0.05, 20 dof), 50 give x1.199 (34.764): a ring is passed at the first look if its estimate is within 0.736 of the line, at the second within 0.834. Four stages that are not one circuit, 0.975 a look: x1.444 and x1.243, so 0.692 and 0.804. The counts and the confidence are the gate-writer's, CHOSEN AFTER THE DRAFT'S RESULTS WERE SEEN, kept unchanged in the second revision; the passing stub's figures under the new rule are in its kept run. run_ns 8 (12 in the draft) after GF1's probe 2 of 2026-12-10: the centred positions of 8 ns and 12 ns runs (seeds 1 to 4, 1.25 GHz) differ by at most 4e-7 turn, against sds near 1e-3 turn.",
+  "max_step_factor": 5.0,
+  "step_note": "time_step_ps was 0.5 in the draft; 1.0 CHOSEN AFTER THESE FIGURES WERE SEEN, for time (GF1's probe 3, 2026-12-10, passing stub, ss_mismatch, 1.25 GHz, 8 ns runs, seeds 1 to 4): at 1 ps (largest step 5 ps) against 0.5 ps (2.5 ps) the centred positions differ by at most 2.1e-6 turn, against sds near 1e-3 turn; the frequency is 1.2e-4 lower at 1 ps, the same in every seed and in the nominal run, so the spacing does not see it. Each run took 9 to 11 s against 18 to 20 s."
+ },
+ "controls": {
+  "doubling": {
+   "about": "Check 6a. At the slow corner and the claimed option, at the control that puts the loaded ring at the middle of the band 1.25 to 1.62 GHz (from the slow sweep; the reach point's control if the sweep does not cross it), the frequency is measured with the interpolator load at 0, at its pass value L, and at 2L ('doubling each stage's load' read as doubling the load the gate attaches). Predicted: the period is linear in the attached load, so T(2L) = 2 T(L) - T(0). The measured fall from L to 2L must be within the tolerance of the predicted fall, as a share of the predicted fall.",
+   "tolerance": 0.1,
+   "standing": "allotted",
+   "note": "Proposed by the gate-writer before the first run of it (ledger GF1, entry 'design fixed'). Not in spec/targets.json."
+  },
+  "process_swap": {
+   "about": "Check 6b. The loaded run of check 6a repeated with the fast corner's process section in place of the slow one (supply, temperature, load and control unchanged). The frequency must rise by at least min_rise as a share.",
+   "min_rise": 0.05,
+   "standing": "allotted"
+  }
+ },
+ "supply_sensitivity": {
+  "about": "Reported. At the slow corner and the claimed option, with the control where the ring runs at 1.25 GHz, the ring's supply moved by plus and minus step_v; the slope as percent per 100 mV.",
+  "step_v": 0.05,
+  "standing": "allotted"
+ },
+ "phase_noise": {
+  "about": "Reported, experimental. ngspice-47 has no periodic steady-state noise analysis (no pnoise), and its transient noise is for sources only (trnoise), not for the noise of the kit's transistor models. So the gate does not simulate phase noise as such (check 8 measures the random jitter between neighbouring edges another way). It prints a floor: Abidi's minimum for a ring oscillator, L(df) = 10 log10(7.33 k T / P x (f0/df)^2), with P the ring's measured supply power and f0 its frequency at 1.25 GHz, at an offset of offset_hz. A real ring sits above this floor, by how much is not known here.",
+  "offset_hz": 1000000.0,
+  "source": "A. A. Abidi, 'Phase noise and jitter in CMOS ring oscillators', IEEE JSSC vol. 41 no. 8, 2006: the gate-writer's recollection of the 7.33 kT/P floor; not read in this round and not in research/FINDINGS.md",
+  "standing": "assumed"
+ },
+ "netlist": {
+  "about": "What the parcel's stage netlist may hold (bench.screen). Comment lines, .subckt and .ends, and X lines; nothing at the top level; X lines call a device below, with as many nodes as it has and with parameters below as plain numbers, or a subcircuit of the same file. mm_ok is the gate's: refused if set, written as mm_ok=1 on every device. Every other card and every other element letter is refused by name.",
+  "devices": [
+   "sg13_lv_nmos",
+   "sg13_lv_pmos",
+   "sg13_hv_nmos",
+   "sg13_hv_pmos",
+   "rppd",
+   "rsil",
+   "rhigh"
+  ],
+  "device_nodes": {
+   "sg13_lv_nmos": 4,
+   "sg13_lv_pmos": 4,
+   "sg13_hv_nmos": 4,
+   "sg13_hv_pmos": 4,
+   "rppd": 3,
+   "rsil": 3,
+   "rhigh": 3
+  },
+  "params": [
+   "w",
+   "l",
+   "ng",
+   "m",
+   "b"
+  ],
+  "sky130A_devices": [
+   "sky130_fd_pr__nfet_01v8",
+   "sky130_fd_pr__pfet_01v8",
+   "sky130_fd_pr__nfet_01v8_lvt",
+   "sky130_fd_pr__pfet_01v8_lvt",
+   "sky130_fd_pr__pfet_01v8_hvt",
+   "sky130_fd_pr__res_high_po_0p35",
+   "sky130_fd_pr__res_xhigh_po_0p35"
+  ],
+  "sky130A_device_nodes": {
+   "sky130_fd_pr__nfet_01v8": 4,
+   "sky130_fd_pr__pfet_01v8": 4,
+   "sky130_fd_pr__nfet_01v8_lvt": 4,
+   "sky130_fd_pr__pfet_01v8_lvt": 4,
+   "sky130_fd_pr__pfet_01v8_hvt": 4,
+   "sky130_fd_pr__res_high_po_0p35": 3,
+   "sky130_fd_pr__res_xhigh_po_0p35": 3
+  },
+  "device_nodes_note": "How many nodes each device has: the names on its own .subckt line in the kit's model files before the first parameter (d g s b for a transistor; 1 2 bn for SG13G2's resistors, r0 r1 b for sky130A's). Read by script in the image (GF1R5, 2026-12-21) in every file check.kit_files gives, where all the lines of one device agree; tests/test_mends.py (Nodes) reads them again. A call with another number is refused by name, before a simulator could stop on it.",
+  "sky130A_params": [
+   "w",
+   "l",
+   "nf",
+   "m",
+   "mult"
+  ],
+  "params_note": "as, ad, ps, pd and the other geometry overrides are refused: they would let a netlist shrink its own junctions. A ring that needs them is a question for the lead."
+ },
+ "generator": {
+  "about": "The generator is run as its own process with a bare environment (no PDK_ROOT, PATH holding only the directory of the Python that runs it) and its output is not read. Only the files it is named to write are read. A second run, on a copy of the profile whose gate delays the gate scales by profile_scale, must give different device sizes.",
+  "profile_scale": 1.5,
+  "timeout_s": 120,
+  "leftover_s": 30,
+  "leftover_note": "After each generator, before the first simulation, after the last that is judged, after the last and before the last line the gate kills every process that descends from it, until the kernel says that it has no child left; leftover_s is how long it goes on, in seconds, before the run is a FAIL (README, What the generator leaves). The gate-writer's.",
+  "prediction_tolerance": 0.01,
+  "prediction_note": "prediction.json's frequency must be 1 / (8 x its stage delay) within prediction_tolerance (a four-stage ring). The gate-writer's.",
+  "profile_scale_note": "5c scales every gate_delay_ps and every chain_delay_ps of the profile by profile_scale."
+ },
+ "stubs": {
+  "about": "What the stubs of stubs/ringstub.py need and the kits' profiles do not hold: a transistor's shortest length. No check of the gate reads it, and it is not for the parcel's generator to read: a generator holds its own figure and its source. The profiles (profiles/ihp-sg13g2.json, profiles/sky130A.json) give the core transistors' models (devices.inverter_nmos and inverter_pmos) and no length; the gate-writer's stand-in profiles held these two figures until GF1R5.",
+  "shortest_length_um": {
+   "ihp-sg13g2": {
+    "value": 0.13,
+    "standing": "read once",
+    "source": "libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice: no transistor is shorter; l=130.00n on 452 of the 462 lines of sg13_lv_nmos and on 452 of the 462 of sg13_lv_pmos (GF1R5's count by script in the image, 2026-12-21)"
+   },
+   "sky130A": {
+    "value": 0.15,
+    "standing": "read once",
+    "source": "libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice: no transistor is shorter; l=150000u (the kit's lengths are in units of 1e-6 um) on 3930 of the 3968 lines of sky130_fd_pr__nfet_01v8 and on 4128 of the 4160 of sky130_fd_pr__pfet_01v8_hvt (GF1R5's count by script in the image, 2026-12-21); the library holds no sky130_fd_pr__pfet_01v8, which the stub uses at the same length"
+   }
+  }
+ },
+ "proposed_pass_lines": {
+  "about": "Lines this gate applies that spec/targets.json does not hold. Each is the gate-writer's proposal; the lead moves it into spec/budget.py or strikes it.",
+  "min_swing_of_supply": {
+   "value": 0.4,
+   "what": "A point counts as oscillating only if every differential phase signal swings at least this share of the ring's supply, peak to peak. Without it a ring could reach the line with a swing no interpolator can use.",
+   "standing": "allotted"
+  },
+  "doubling_tolerance": "controls.doubling.tolerance above (0.1)",
+  "process_swap_min_rise": "controls.process_swap.min_rise above (0.05)",
+  "supply_options": "supply_options above: the voltages are the plan's 'perhaps' and the gate-writer's reading of the 3.3 V option",
+  "jitter_control": "jitter.control above: model_factor 2, scale 4 within 0.1, floor at most 0.1 of the figure",
+  "spacing_looks": "spacing above: 20 then 30 more seeds, one-sided, 0.9 over the two looks"
+ },
+ "jitter": {
+  "about": "Check 8, pass_lines.F1.ring_adjacent_edge_random_ps_rms_line at 5 Gb/s. At the slow corner, the claimed option, loaded, the ring set to the 5 Gb/s ring frequency (rates' line_rate_gbps 5 / (4 x divider)). (i) One stage at its balanced point (the operating point of the ring, found first) is given a .noise analysis with the kit's device models: the density of the difference of its two outputs' short-circuit currents, averaged over white_from_f_ring to white_to_f_ring times the ring frequency. (ii) A transient of the loaded ring with an independent white current of half that density on each of the eight phase nodes (ngspice-47 puts no device noise in a transient: measured 2026-12-10, two runs with different seeds identical). (iii) The figure: the rms of the difference between neighbouring clock edges' displacements, the clock edges being ring phases 0, 2, 4 and 6 (a quarter period, one bit at D=1, apart), each kind of interval less its own mean, over periods periods after settle_ns. Its one-sided bounds at confidence (chi-square on intervals less 4) are judged by the lead's ruling of 2026-12-10 (ruling_note): PASS only when the upper bound is at or under pass_share (a half) of the line; FAIL when the lower bound is above fail_multiple (twice) the line; between, FAIL 'NOT DECIDED'; a figure, a bound or a line not above 0, or pass_share not below fail_multiple, FAIL 'REFUSED'. (iv) The controls, run every time: 8n (noise_control below) holds the .noise analysis and its reading on the gate's own reference stage; 8a, 8b and 8c hold the transient on the parcel's ring: a known white current, sized by the hand model to move the figure by move_in_lines lines, added on every node must move it (sqrt(with^2 - without^2)) within model_factor of the model either way; scale times that density must move it sqrt(scale) times as far within scale_tolerance; and the same measure with no source (the simulator's floor) must be at most floor_share_max of the figure. If any of 8n, 8a, 8b or 8c fails, the figure is printed NOT JUDGED and check 8 fails.",
+  "periods": 40,
+  "quiet_periods": 10,
+  "settle_ns": 4.0,
+  "time_step_ps": 1.0,
+  "max_step_factor": 5.0,
+  "noise_step_ps": 10.0,
+  "seed": 1,
+  "confidence": 0.95,
+  "floor_share_max": 0.1,
+  "stage_noise": {
+   "about": "The .noise analysis of (i): from f_lo_hz to f_hi_hz at points_per_decade; its white level is the mean density between white_from_f_ring and white_to_f_ring times the ring frequency.",
+   "f_lo_hz": 1000000.0,
+   "f_hi_hz": 100000000000.0,
+   "points_per_decade": 10,
+   "white_from_f_ring": 0.25,
+   "white_to_f_ring": 4.0,
+   "standing": "allotted"
+  },
+  "control": {
+   "about": "The control of (iv). The hand model, written in GF1's ledger before any noisy figure was seen (entries of 2026-12-10, 'the hand model' and 'amended'): each node a capacitance C with an effective resistance R; the differential voltage's noise at a crossing has variance S_i R / (2 C); a crossing moves by it over the differential slope SR_d; edges one bit apart are two stage delays, so sigma_adj^2 = S_i R / (C SR_d^2); with R = tau / C and tau = V_se / SR_d (an exponential edge), sigma_adj^2 = S_i V_se / (C^2 SR_d^3). Inputs from the gate's own noiseless runs: SR_d (mean slope of p_k - n_k at its crossings), V_se (mean single-ended peak-to-peak swing), C = the attached load + C_self, with C_self = load x T0 / (T - T0) from the period unloaded (T0) and loaded (T) at the same control. Its known faults: a symmetric load is not a linear R; the window in which noise moves a crossing is not exactly one tau; the next stage's sensitivity to its input is left out.",
+   "move_in_lines": 1.0,
+   "model_factor": 2.0,
+   "scale": 4.0,
+   "scale_tolerance": 0.1,
+   "standing": "allotted",
+   "note": "model_factor and scale_tolerance were written in the ledger before any noisy figure was seen. The probe of 2026-12-10 on the passing stub then gave, for S_i = 1e-18 A^2/Hz, 3.07 ps rms measured against 2.75 ps from the model (ratio 1.12, 99 intervals). What 8a and 8b show and no more (second revision, after WF1's finding 6): 8b shows that the measure is linear in the density (a square-root scaling), which any linear measure passes whatever its conversion's error; 8a holds the conversion to model_factor, which at the passing stub's ratio of about 1.2 lets a density wrong by about 0.17 to 2.8 times through. Both run at the known source's density, about 74 times the stage's own a node on the passing stub (4.29e-20 against 5.82e-22 A^2/Hz), so they show the conversion there, not at the parcel's own density."
+  },
+  "standing": "allotted",
+  "count_note": "The line's note asks for 1e5 cycles and a band of 10 kHz to 2.5 GHz (both the lead's, assumed, to be argued). For edges one bit apart (tau = 200 ps) a phase spectrum falling as 1/f^2 puts 0.774 of the variance (0.880 of the rms) below 2.5 GHz, 0.975 below 20 GHz, and 4e-6 below 10 kHz; so the lower edge and the 1e5 cycles do nothing here, and the upper edge leaves out about 12 percent of the rms. A transient measured edge to edge has no band of its own; its sources are not white: a piecewise-linear current through independent values every noise_step_ps (D, 10 ps) has the density asked times sinc^4(f D), 0.996 of it at 2.5 GHz, 0.5 at about 32 GHz, 0.164 at 50 GHz and none at 100 GHz (WF1 and WF1b, by the formula; bench.noise_sources). The count: with white sources the intervals are independent, so the rms of 4 x periods - 4 degrees of freedom has a relative standard error of about 1/sqrt(2 dof): 40 periods give 157 (161 intervals less 4), 5.6 percent, a one-sided 95 percent bound of about x1.10. That is the sampling error only; the conversion's own doubt (a factor of 2 by 8a) is why a pass needs half the line (ruling_note). The gate-writer's choice, CHOSEN AFTER THE PROBE'S TIMES WERE SEEN (a 30 ns run at a 5 ps step took 29 s on aibox).",
+  "step_note": "time_step_ps 1 and max_step_factor 5 (a largest step of 5 ps) CHOSEN AFTER THESE FIGURES WERE SEEN (GF1's probe 2, 2026-12-10, passing stub, one seed, 1e-18 A^2/Hz a node, 157 intervals): largest step 5 ps 3.138 ps rms (65 s), 2 ps 3.276 (119 s), 1 ps 2.978 (174 s), 0.5 ps 3.216 (407 s). The interval deviations of each against 0.5 ps correlate at -0.03 to 0.01: each step is another draw of the noise, and the four lie within 5 percent of their mean, inside one standard error (5.7 percent). No bias of the step is seen at that resolution; 5 ps is the cheapest. The hand model gave 2.75 ps for these runs (ratio 1.15 to the mean).",
+  "pass_share": 0.5,
+  "fail_multiple": 2.0,
+  "ruling_note": "pass_share and fail_multiple are the lead's ruling of 2026-12-10 (brief-GF1R2.md section B), the owner's to overrule: check 8 stays a pass line, judged so that the measurement's own doubt cannot give a pass. PASS only when the upper bound of the rms is at or under half the line; FAIL when the lower bound is above twice the line; between, NOT DECIDED by name, which is not a pass. It rests on the README's own sentence that a pass within a factor of 2 of the line is not to be relied on: the conversion from one stage's .noise to the ring's jitter is a model nothing here checks, and 8a holds it only to a factor of 2.",
+  "noise_control": {
+   "about": "Check 8n, run every time before the stage's own noise: the gate's reference stage (bench.reference_stage: each output tied to the supply by an ideal resistor of r_ohm, nothing else) put through the same .noise deck and reading as the parcel's stage; the density it reads for the difference of the two outputs' short-circuit currents must be 2 x 4kT/r_ohm at the slow corner's temperature within factor either way. It holds the reading (density, not amplitude), the sensing of the difference of both outputs and the outputs' holding sources; it does not hold the operating point the stage is analysed at (an ideal resistor's noise does not depend on it), which tests of the deck's text hold (tests/test_revision.py, NoiseDeck).",
+   "r_ohm": 50.0,
+   "factor": 1.1,
+   "standing": "allotted",
+   "note": "r_ohm 50 puts the reference near the passing stub's own density (2 x 4kT/50 = 8.8e-22 A^2/Hz at 125 C against 1.16e-21). The factor was written before any run of the reference."
+  },
+  "seed_note": "seed chooses the values of check 8's noise sources, which the gate draws itself (bench.noise_values: Python's generator seeded by the seed, the source and the node) and writes as piecewise-linear currents of trnoise's form. Until the second revision they were ngspice's trnoise at .option seed=seed, whose values ngspice takes from its own process id and not from the seed (GF1R2's probes 1 to 3, 2026-12-10; README, finding 10).",
+  "noise_step_note": "noise_step_ps 10, guarded at most 10 (check.NOISE_STEP_MAX_PS): the noise sources' density falls as sinc^4(f x step), so a longer step leaves out more of the noise above the ring's frequency and lowers the figure (WF1b's script: 0.74 of the rms at 200 ps; not run by the gate-writer); 10 ps is the step every kept run used, and a shorter one only costs simulator time."
+ }
+}

@@ -118,7 +118,7 @@
   ]
  },
  "check_controls: every control's entry is checked in every run": {
-  "sha256": "4bcaed5fb21e3180529466dcaeb1e61989580d0740a007e1485752b0ed368873",
+  "sha256": "9b6702a3962b3abb5ac67a3e4d58e1121f199bf3047e57cb0decc78d858c5b7a",
   "tests": [
    "tests.test_run.TheOneCommand.test_a_controls_entry_is_checked_in_a_plain_run"
   ]

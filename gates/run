@@ -189,6 +189,154 @@ def note(msg):
     write("note  " + shown(msg) + "\n")
 
 
+# Two kinds of control that show less than the others, of which every run warns where nobody can miss it. A stand-in:
+# the control's gate is run on something that is no circuit (ideal elements, say), so that the gate is known able to
+# pass. A looser line: the control's gate judges a circuit at a looser line than the gate's pass line. For each kind the
+# gate prints the kind's mark in a line of its own output, and the control's entry in the registry has the kind's key, a
+# sentence (what stands in for what; at which lines it is judged). Neither may stand without the other (mark_fault),
+# for each kind apart: a control may be of both. Every run that reaches its last line warns of each such control that
+# must pass: in a block directly above that line, and in the line itself; and, if it comes so far, where the registry
+# is checked and after the line of the control that did as it must. But for the last of these it is said of the
+# registry's entries, whatever the run ran and however it ended. Everywhere the stand-in's is said first. The words are
+# here and nowhere else. It is no failure and no note. On a parcel's own work neither passes: a gate that prints a
+# kind's mark there and passes is a failure by name (mark_passed).
+class Kind(object):
+    """One kind of control that a run warns of: the key of its entry, the mark its gate prints, what the key's sentence
+    says, what the control is said to be where its warning is missing, the line under its warning in the block, what
+    the last line says of a gate whose every control that must pass is of the kind and of one some of whose are, and
+    what is said of a pass on a parcel's work that printed the mark."""
+
+    def __init__(self, key, mark, says, what, shows, every, some, passed):
+        self.key, self.mark, self.says, self.what, self.shows = key, mark, says, what, shows
+        self.every, self.some, self.passed = every, some, passed
+
+
+STAND_IN = "WARNING: STAND-IN, NOT A CIRCUIT"
+LOOSER_LINE = "WARNING: LOOSER LINE, NOT THE PASS LINE"
+WARNED_KINDS = (
+    Kind("stand_in", STAND_IN, "what stands in for what", "a stand-in",
+         "         This control is there to show that the gate can pass. Whatever it gives, it shows nothing about any circuit.",
+         "EVERY CONTROL THAT MUST PASS IS A STAND-IN, NOT A CIRCUIT",
+         "SOME BUT NOT ALL CONTROLS THAT MUST PASS ARE STAND-INS, NOT CIRCUITS",
+         "what passed is no circuit"),
+    Kind("looser_line", LOOSER_LINE, "at which lines it is judged", "judged at a looser line",
+         "         This control is judged at a looser line than the pass line. A pass there says nothing of the pass line.",
+         "EVERY CONTROL THAT MUST PASS IS JUDGED AT A LOOSER LINE, NOT THE PASS LINE",
+         "SOME BUT NOT ALL CONTROLS THAT MUST PASS ARE JUDGED AT A LOOSER LINE, NOT THE PASS LINE",
+         "what passed was judged at a looser line, not the pass line"))
+MARKS = tuple(k.mark for k in WARNED_KINDS)
+EDGE = "!" * 118
+
+
+def in_ascii(line):
+    """A line as shown gives it, with every letter outside ASCII written out as an escape too. The warnings, what the
+    last line says of the gates warned of and the kinds' sentences wherever they are quoted are printed so: a sentence
+    of the registry then ends no run whose output stream cannot hold its letters, and every part, a serial run and the
+    join print the same bytes for it. A control's name in its other lines is printed as every name is (shown)."""
+    return "".join(c if " " <= c <= "~" else c.encode("unicode_escape").decode("ascii") for c in line)
+
+
+def said_of(kind, c):
+    """What a control's entry says under the kind's key, or None: a string that is not blank and is one line."""
+    said = c.get(kind.key) if isinstance(c, dict) else None
+    return said if isinstance(said, str) and said.strip() and said.splitlines() == [said] else None
+
+
+def mark_fault(kind, c, text):
+    """What is wrong, for one kind, between a control's entry and what its gate printed (its kept run, or its output
+    now), or None: the gate prints the kind's mark and the entry has not its key, or the other way about."""
+    if kind.mark in text and kind.key not in c:
+        return ("holds '%s' and its entry in gates/parcels.json has no %s, which must say %s"
+                % (kind.mark, kind.key, kind.says))
+    if kind.key in c and kind.mark not in text:
+        return ("does not hold '%s' and its entry in gates/parcels.json has a %s (%s)"
+                % (kind.mark, kind.key, in_ascii("%s" % (c[kind.key],))))
+    return None
+
+
+def mark_faults(c, text):
+    """mark_fault of every kind, the stand-in's first: those that are faults."""
+    return [why for why in (mark_fault(k, c, text) for k in WARNED_KINDS) if why is not None]
+
+
+def mark_passed(kind, i):
+    """What is said, in a run's FAIL line, of gate i that printed the kind's mark on its parcel's work and passed there."""
+    return ("gate %s does not pass: on the parcel's work its verdict was passed and it printed '%s', so %s"
+            % (i, kind.mark, kind.passed))
+
+
+def registered_controls():
+    """[(parcel, [(a control's place, the control), ...]), ...] for each registered gate, from the run's one reading of
+    the registry (none before it is read). It is asked at every end a run has, also where the registry's shape was
+    never checked, so it takes any shape and passes over what is no object."""
+    reg = REGISTRY[0] if REGISTRY else None
+    registered = reg.get("registered") if isinstance(reg, dict) else None
+    out = []
+    for p in registered if isinstance(registered, list) else []:
+        controls = p.get("controls") if isinstance(p, dict) else None
+        if isinstance(controls, list):
+            out.append((p, [(i, c) for i, c in enumerate(controls) if isinstance(c, dict)]))
+    return out
+
+
+def warned(musts=("pass",)):
+    """[(kind, parcel, the control's place, the control)] for each control whose entry has a kind's sentence (said_of)
+    and whose must is one of musts: the stand-ins first, then the controls at a looser line, each in the registry's
+    order. A control of both kinds is in it twice."""
+    return [(k, p, i, c) for k in WARNED_KINDS for p, controls in registered_controls() for i, c in controls
+            if said_of(k, c) is not None and c.get("must") in musts]
+
+
+def warning(kind, p, i, c):
+    """The one line that warns of a control of a kind, wherever it is said."""
+    name = c.get("name")
+    return in_ascii("%s: gate %s, control %s, which must %s: %s"
+                    % (kind.mark, p.get("id"), "'%s'" % name if isinstance(name, str) and name.strip() else "#%d" % (i + 1),
+                       c.get("must"), c[kind.key]))
+
+
+def warnings_after(p, i, c):
+    """The lines said directly after the ok line of a control that did as it must: a warning for each kind whose key
+    its entry has, the stand-in's first."""
+    return [warning(k, p, i, c) for k in WARNED_KINDS if k.key in c]
+
+
+def warning_block():
+    """The lines directly above a run's last line: none where no control that must pass is of a kind."""
+    lines = [l for k, p, i, c in warned() for l in (warning(k, p, i, c), k.shows)]
+    return [EDGE] + lines + [EDGE] if lines else []
+
+
+def warned_gates():
+    """What a run's last line says of the kinds, or None. It is read from the registry's entries alone, and so is true
+    whatever the run ran and however it ended: for each kind, the stand-in first, the gates of which every control that
+    must pass has the kind's key, and apart from them the gates of which some has it and some has not."""
+    said = []
+    for k in WARNED_KINDS:
+        every, some = [], []
+        for p, controls in registered_controls():
+            passing = [c for _, c in controls if c.get("must") == "pass"]
+            if any(said_of(k, c) is not None for c in passing):
+                (every if all(k.key in c for c in passing) else some).append(in_ascii("%s" % (p.get("id"),)))
+        said += ["IN %d GATE%s %s: %s" % (len(ids), "" if len(ids) == 1 else "S", what, ", ".join(ids))
+                 for ids, what in ((every, k.every), (some, k.some)) if ids]
+    return "; ".join(said) or None
+
+
+def last_lines(line):
+    """A run's last line, as every run that reaches it ends: with the block of warnings above it and the gates warned
+    of named in it, beside the count of notes or behind the count of failures; the line alone where there is none."""
+    said = warned_gates()
+    if said is None:
+        return [line]
+    return warning_block() + [line[:-1] + "; " + said + ")" if line.endswith(" notes)") else "%s (%s)" % (line, said)]
+
+
+def say_last(line):
+    for l in last_lines(line):
+        print(l)
+
+
 def read_json(rel):
     """A JSON file of the tree, or a failure by name. OC8, A.5: a key given twice in one object is a failure by
     name (json would keep the last value, and the first would never be seen)."""
@@ -807,8 +955,9 @@ def command_faults(what, cmd, gate):
 
 
 def registry_faults(reg):
-    """R3, read before anything runs: for every registered gate, its own command and every control's command and
-    kept run held as command_faults and under_gate say. Returns the faults, each naming the gate and the entry."""
+    """R3, read before anything runs: for every registered gate whose directory is there, its own command and every
+    control's command and kept run held as command_faults and under_gate say, and a control's stand_in and
+    looser_line, each where it has one, as said_of says. Returns the faults, each naming the gate and the entry."""
     said = []
     if not isinstance(reg, dict) or not isinstance(reg.get("registered"), list):
         return ["registry: gates/parcels.json has no list of registered parcels"]
@@ -843,14 +992,33 @@ def registry_faults(reg):
             why = under_gate(c.get("kept"), gate)
             if why is not None:
                 said.append("%s: its kept run (%s) is not a regular file under the gate's directory: %s" % (what, c.get("kept"), why))
+            for k in WARNED_KINDS:
+                if k.key in c and said_of(k, c) is None:
+                    said.append("%s: its %s is %a; it is a sentence, on one line, that says %s"
+                                % (what, k.key, c[k.key], k.says))
     return said
+
+
+def check_marks(p, what, c):
+    """In every run that checks the registry, for a gate whose directory is there and whatever the control's must: its
+    kept run holds a kind's mark if and only if its entry has that kind's key, for each kind. One FAIL line for each kind
+    of which it does not (mark_faults). Returns the count. A kept run that cannot be read is check_controls' to name."""
+    try:
+        text = read_bytes(os.path.join(ROOT, *c["kept"].split("/"))).decode("utf-8", "replace")
+    except Named:
+        return 0
+    faults = mark_faults(c, text)
+    for why in faults:
+        fail("%s: the kept run %s of gate %s %s" % (what, c["kept"], p["id"], why))
+    return len(faults)
 
 
 def check_controls(p):
     """Each control's entry, checked in every run (not only under --controls), past what registry_faults has
     already held before anything ran: a name that is not blank once stripped and is not another control's of the
-    same gate; a must of 'pass' or 'fail'; a kept run that is UTF-8 and whose last line that is not blank is the
-    verdict the must calls for. One FAIL line each. Returns the count."""
+    same gate; each kind said by its kept run and by its entry both, or by neither (check_marks); a must of 'pass'
+    or 'fail'; a kept run that is UTF-8 and whose last line that is not blank is the verdict the must calls for. One
+    FAIL line each. Returns the count."""
     bad = 0
     seen = set()
     for i, c in enumerate(p.get("controls", [])):
@@ -864,6 +1032,7 @@ def check_controls(p):
             bad += 1
         else:
             seen.add(name.strip())
+        bad += check_marks(p, what, c)
         must = c.get("must")
         if must not in ("pass", "fail"):
             fail("%s: must is %r; it is 'pass' or 'fail'" % (what, must))
@@ -1665,7 +1834,7 @@ def controls_of(p):
     if not os.path.isdir(os.path.join(ROOT, p["gate"])):
         fail("gate %s: its directory %s is not there at its turn, so its controls were not run" % (p["id"], p["gate"]))
         return False
-    for c in p.get("controls", []):
+    for i, c in enumerate(p.get("controls", [])):
         if STOPPED.is_set():
             return False
         verdict, text = run_one(p, c["command"], "gate %s, control '%s'" % (p["id"], c["name"]),
@@ -1674,6 +1843,8 @@ def controls_of(p):
             return False
         if verdict == "unregistered":
             return False            # its directory or hashes (a FAIL line said so): that control and those after it were not run
+        for why in mark_faults(c, text) if text else []:    # whatever the verdict; no text: it printed nothing, or was not run
+            fail("gate %s, control '%s': what the gate prints now %s" % (p["id"], c["name"], why))
         if verdict == "refused":
             continue
         want = "passed" if c["must"] == "pass" else "not passed"
@@ -1685,6 +1856,8 @@ def controls_of(p):
             fail("gate %s, control '%s': it must %s and it did not" % (p["id"], c["name"], c["must"]))
             continue
         ok("gate %s, control '%s': %s, as it must" % (p["id"], c["name"], verdict))
+        for line in warnings_after(p, i, c):
+            write(line + "\n")
         kept = c.get("kept")
         if not kept or not os.path.lexists(os.path.join(ROOT, kept)):
             fail("gate %s, control '%s': there is no kept run (%s)" % (p["id"], c["name"], kept))
@@ -1770,10 +1943,14 @@ def run_gates(reg, selected, jobs=1):
         if not os.path.isfile(os.path.join(ROOT, p["work"])):
             note("gate %s not run: the parcel's work (%s) does not exist yet" % (p["id"], p["work"]))
             continue
-        verdict, _ = run_one(p, p["command"], "gate %s" % p["id"], "before it was run on the parcel's work", "it was not run")
+        verdict, text = run_one(p, p["command"], "gate %s" % p["id"], "before it was run on the parcel's work", "it was not run")
         if verdict in ("unregistered", "refused", "stopped"):
             continue                # a FAIL line has said why (none is said for 'stopped': the walk stopped before)
-        if verdict == "passed":
+        printed = [k for k in WARNED_KINDS if k.mark in text]
+        if verdict == "passed" and printed:
+            for k in printed:
+                fail(mark_passed(k, p["id"]))   # whatever the registry's entries say; any other verdict is a FAIL as it is
+        elif verdict == "passed":
             ok("gate %s passes" % p["id"])
         elif verdict is None:
             fail("gate %s reached no verdict (it stopped or crashed)" % p["id"])
@@ -2190,8 +2367,8 @@ def gates_named(ids):
 
 PART_UNITS = "PART UNITS: "
 PART_TREE = "PART TREE: "
-PART_LAST = re.compile(r"\Apart run \(a part of a whole run, to be joined: ([0-9]+) units?\): no pass given \(([0-9]+) notes\)\Z")
-FAILED_LAST = re.compile(r"\A([0-9]+) FAILED\Z")
+PART_LAST = re.compile(r"\Apart run \(a part of a whole run, to be joined: ([0-9]+) units?\): no pass given \(([0-9]+) notes(?:; (.+))?\)\Z")
+FAILED_LAST = re.compile(r"\A([0-9]+) FAILED(?: \((.+)\))?\Z")      # in both, the last group: what last_lines says of the kinds
 
 
 def end_of_part():
@@ -2218,10 +2395,10 @@ def end_of_part():
     print(PART_TREE + json.dumps({"tree": TREE_DIGEST[0] if TREE_DIGEST else None, "gates": hashes}, sort_keys=True))
     print("")
     if FAILS:
-        print("%d FAILED" % len(FAILS))
+        say_last("%d FAILED" % len(FAILS))
         return 1
-    print("part run (a part of a whole run, to be joined: %d unit%s): no pass given (%d notes)" % (len(PART), "" if len(PART) == 1 else "s",
-                                                                                          len(NOTES)))
+    say_last("part run (a part of a whole run, to be joined: %d unit%s): no pass given (%d notes)"
+             % (len(PART), "" if len(PART) == 1 else "s", len(NOTES)))
     return 3
 
 
@@ -2255,6 +2432,7 @@ class Part(object):
         self.whole, self.code, self.lines, self.told, self.ran = False, None, [], [], []
         self.start = self.end = self.env = self.tree = self.gates = None
         self.blocks, self.last = {}, None
+        self.warned = ([], None)            # the block above its last line, and what its last line says of the kinds
 
 
 def part_shape(said):
@@ -2308,18 +2486,26 @@ def read_part(part, bad):
         bad("%s: its exit code is %d, not 3 (%s)" % (part.label, part.code, EXIT_MEANS.get(part.code, "no code of a part's")))
 
 
+def block_begins(lines, j):
+    """Where the block of warnings directly above a last line (lines[j]) begins: j where there is none."""
+    edges = [k for k in range(j) if lines[k] == EDGE] if lines[j - 1] == EDGE else []
+    return edges[-2] if len(edges) > 1 else j
+
+
 def whole_part(part, lines, bad):
     """Why lines are not a whole part's output, or None, with part's fields set. A whole part's output ends with a line
-    feed, and its last four lines are PART UNITS, PART TREE, a blank line and a part's last line; its first is
-    'python <version>'. A line before that first line, or after that last line, is no line of a run: each is quoted."""
+    feed, and its last four lines are PART UNITS, PART TREE, a blank line and a part's last line (between the last two the
+    block of warnings, where it has one: warnings_not_said holds it to what is owed); its first is 'python <version>'.
+    A line before that first line, or after that last line, is no line of a run: each is quoted."""
     if not lines or lines[-1] != "":
         return "it does not end with a line feed (it was cut off)"
     lines = lines[:-1]
-    ends = [j for j in range(3, len(lines)) if (PART_LAST.match(lines[j]) or FAILED_LAST.match(lines[j])) and lines[j - 1] == ""
-            and lines[j - 2].startswith(PART_TREE) and lines[j - 3].startswith(PART_UNITS)]
+    ends = [(b, j) for j in range(3, len(lines)) if PART_LAST.match(lines[j]) or FAILED_LAST.match(lines[j])
+            for b in [block_begins(lines, j)] if b > 2 and lines[b - 1] == ""
+            and lines[b - 2].startswith(PART_TREE) and lines[b - 3].startswith(PART_UNITS)]
     if not ends:
         return "it has no part's last lines (PART UNITS, PART TREE, a blank line and a part's last line)"
-    j = ends[-1]
+    b, j = ends[-1]
     firsts = [i for i in range(j) if PYTHON_FIRST.match(lines[i])]
     if not firsts:
         return "it has no first line 'python <version>'"
@@ -2327,8 +2513,8 @@ def whole_part(part, lines, bad):
     for line in lines[:i] + lines[j + 1:]:
         bad("%s: a line that is no line of a run: %s" % (part.label, shown(line)))
     try:
-        said = json.loads(lines[j - 3][len(PART_UNITS):], object_pairs_hook=no_twice)
-        tree = json.loads(lines[j - 2][len(PART_TREE):], object_pairs_hook=no_twice)
+        said = json.loads(lines[b - 3][len(PART_UNITS):], object_pairs_hook=no_twice)
+        tree = json.loads(lines[b - 2][len(PART_TREE):], object_pairs_hook=no_twice)
     except ValueError as exc:
         return "its part lines are not JSON (%s)" % exc
     why = part_shape(said)
@@ -2336,7 +2522,7 @@ def whole_part(part, lines, bad):
         why = "PART TREE's object is not {tree, gates}"
     if why is not None:
         return why
-    body = lines[i:j - 3]
+    body = lines[i:b - 3]
     owed = said["start"][0] + sum(r[1] for r in said["ran"]) + said["end"][0]
     if owed != len(body):
         return ("its lines from its first to its part line are %d, and its own counts say %d, so they cannot be told to "
@@ -2350,6 +2536,7 @@ def whole_part(part, lines, bad):
     if f and int(f.group(1)) != fails:
         return "its last line (%s) is not what its own counts give (%d failures)" % (shown(last), fails)
     part.told, part.last, part.tree, part.gates = said["told"], last, tree["tree"], tree["gates"]
+    part.warned = (lines[b:j], m.group(3) if m else f.group(2))
     part.start = (body[:said["start"][0]], said["start"][1:])
     at = said["start"][0]
     for name, n, nn, nf in said["ran"]:
@@ -2359,6 +2546,54 @@ def whole_part(part, lines, bad):
     part.end = (body[at:], said["end"][1:])
     part.env = said["environment"]
     return None
+
+
+def warnings_not_said(part):
+    """What a part lacks, or has too many, of the warnings the registry of the tree the join stands in owes, each as what
+    follows the part's label in a FAIL line. Held whole: the warnings among the start's lines, in their order and
+    wherever among them they stand; the lines directly above its last line; what its last line says. Held as there, or
+    lacking: the warnings directly after the ok line of each control it ran, the stand-in's first. Not held here: where
+    among the start's lines a warning stands; one among the end's lines; one among the lines a gate printed itself. A
+    warning given twice after a control is passes_as's to fail, and a block without its two edges is no whole part's
+    output (whole_part)."""
+    def words(lines):
+        return " / ".join(shown(l) for l in lines if l != EDGE) or "no warning"
+
+    block, last = part.warned
+    out = []
+    for where, got, owed in (("among the start's lines", [l for l in part.start[0] if l.startswith(MARKS)],
+                              [warning(*s) for s in warned()]),
+                             ("directly above its last line", block, warning_block()),
+                             ("in its last line", [last] if last else [], [warned_gates()] if warned() else [])):
+        if got != owed:
+            out.append("does not warn %s as a run of this tree does there: it owes %s; it has %s"
+                       % (where, words(owed), words(got)))
+    for k, p, i, c in warned(("pass", "fail")):
+        lines = part.blocks.get("controls:%s" % p.get("id"), [[]])[0]
+        mark, owed = shown(control_passed_line(p.get("id"), c)), warnings_after(p, i, c)
+        upto = [mark] + owed[:owed.index(warning(k, p, i, c)) + 1]          # its warning and those said before it
+        if mark in lines and upto not in [lines[at:at + len(upto)] for at in range(len(lines))]:
+            out.append("does not say, after the line of gate %s's control '%s', that it is %s: it owes %s"
+                       % (p.get("id"), c.get("name"), k.what, upto[-1]))
+    return out
+
+
+def marks_passed(part):
+    """Each gate that a part says passes on its parcel's work, with a kind's mark among the lines of that unit, once for
+    each kind: a run of this command says of it that it does not pass (mark_passed). Each is what follows the part's
+    label in a FAIL line."""
+    out = []
+    for u in [u for u in part.blocks if u.startswith("gate:")]:
+        lines = part.blocks[u][0]
+        if lines and lines[-1] == "ok    %s passes" % u.replace(":", " ", 1):
+            out += ["says that %s passes, and the gate printed '%s' on the parcel's work, so %s"
+                    % (u.replace(":", " ", 1), k.mark, k.passed) for k in WARNED_KINDS if any(k.mark in l for l in lines)]
+    return out
+
+
+def control_passed_line(i, c):
+    """The ok line of a control of gate i that did as it must, as controls_of prints it."""
+    return "ok    gate %s, control '%s': %s, as it must" % (i, c.get("name"), "passed" if c["must"] == "pass" else "not passed")
 
 
 def gate_tests_there(rel):
@@ -2373,9 +2608,10 @@ def passes_as(unit, block, reg):
     when it passes: a module of the lead's tests, one ok line with its count; a gate's own tests, its one ok line,
     which is its pass line where its directory of tests is there in the tree the join stands in and the line that it
     has none where it is not (gate_tests_there, the test a serial run makes); a gate's controls, for each control in
-    the registry's order its two ok lines, after what the gate printed, the last control's last; a gate's run, the
-    note that its parcel's work is not there (when it is not, in the tree the join stands in) or, last, the line that
-    it passes."""
+    the registry's order its two ok lines (between them its warnings, warnings_after, where its entry has a kind's key),
+    after what the gate printed, the last control's last; a gate's run, the note that its parcel's work is not there
+    (when it is not, in the tree the join stands in) or, last, the line that it passes (marks_passed looks for a mark
+    there)."""
     if unit.startswith("tests/"):
         m = len(block) == 1 and LEAD_TESTS_OK.match(block[0])
         return bool(m) and m.group(1) == unit
@@ -2392,13 +2628,13 @@ def passes_as(unit, block, reg):
                         % (re.escape(i), re.escape(rel)), block[0]) is not None
     if kind == "controls":
         at = 0
-        for c in p.get("controls", []):
-            want = ["ok    gate %s, control '%s': %s, as it must" % (i, c["name"], "passed" if c["must"] == "pass" else "not passed"),
-                    "ok    gate %s, control '%s': the kept run %s is what the gate prints now" % (i, c["name"], c["kept"])]
-            found = [k for k in range(at, len(block) - 1) if block[k:k + 2] == [shown(w) for w in want]]
+        for n, c in enumerate(p.get("controls", [])):
+            want = ([control_passed_line(i, c)] + warnings_after(p, n, c)
+                    + ["ok    gate %s, control '%s': the kept run %s is what the gate prints now" % (i, c["name"], c["kept"])])
+            found = [k for k in range(at, len(block) - 1) if block[k:k + len(want)] == [shown(w) for w in want]]
             if not found:
                 return False
-            at = found[0] + 2
+            at = found[0] + len(want)
         return at == len(block)
     if os.path.isfile(os.path.join(ROOT, *p["work"].split("/"))):
         return bool(block) and block[-1] == "ok    gate %s passes" % i
@@ -2426,6 +2662,7 @@ def join(dirs):
     bad = own.append
     try:
         reg = read_json("gates/parcels.json")
+        REGISTRY[:] = [reg]             # what warned reads: the join warns as a run of this tree warns
         units = units_of(reg, test_modules())
         digest = tree_digest(sent_tree())       # OC9m, H1: what env/run would send of this tree, as each part's
         registered = dict((p["id"], p["gate_sha256"]) for p in reg["registered"])
@@ -2470,6 +2707,10 @@ def join(dirs):
         for u in q.ran:
             if u not in q.told:
                 bad("%s ran %s, which it was not told" % (q.label, shown(u)))
+        for why in warnings_not_said(q):
+            bad("%s %s" % (q.label, why))
+        for why in marks_passed(q):
+            bad("%s %s" % (q.label, why))
         known = [u for u in q.ran if u in order]
         if known != sorted(known, key=order.get) or len(set(q.ran)) != len(q.ran):
             bad("%s did not run its units once each in a serial run's order" % q.label)
@@ -2535,11 +2776,12 @@ def join(dirs):
 
 def join_ends(out, own, notes, fails):
     """The join's last lines: its own failures, a blank line, and 'N FAILED' (exit code 1) or 'all checks passed (N
-    notes)' (exit code 0); everything written at once, as UTF-8 with line feeds, whatever the system's own."""
+    notes)' (exit code 0), each as last_lines ends a run; everything written at once, as UTF-8 with line feeds,
+    whatever the system's own."""
     named = [m for m in own if not isinstance(m, tuple)]
     out = [shown(l) for l in out] + [("    | " + shown(m[1])) if isinstance(m, tuple) else "FAIL  " + shown(m) for m in own] + [""]
     code = 1 if named or fails else 0
-    out.append("%d FAILED" % (len(named) + fails) if code else "all checks passed (%d notes)" % notes)
+    out += last_lines("%d FAILED" % (len(named) + fails) if code else "all checks passed (%d notes)" % notes)
     stream = getattr(sys.stdout, "buffer", None)
     data = ("\n".join(out) + "\n").encode("utf-8")
     if stream is not None:
@@ -2617,16 +2859,17 @@ def main(argv):
     except Named as exc:
         fail("before anything was run: %s" % exc)
         print("")
-        print("%d FAILED" % len(FAILS))
+        say_last("%d FAILED" % len(FAILS))
         return 1
     # R3, before anything runs: every gate's own command, every control's command and every kept run held to the
-    # gate's own directory. A registry that does not meet it is refused, each fault by name.
+    # gate's own directory, and every stand_in and looser_line to its form. A registry that does not meet it is refused,
+    # each fault by name.
     faults = registry_faults(reg0) if reg0 else []
     if faults:
         for f in faults:
             fail("before anything was run: %s" % f)
         print("")
-        print("%d FAILED" % len(FAILS))
+        say_last("%d FAILED" % len(FAILS))
         return 1
     rules = guard("the tree's list", ignore_rules)    # OC8, A.4: the rules every listing of this run uses
     del RULES_AT_START[:]
@@ -2635,7 +2878,7 @@ def main(argv):
     files = guard("the tree's list", tree_files) if rules is not None else None     # after the clearing
     if files is None:
         print("")
-        print("%d FAILED" % len(FAILS))
+        say_last("%d FAILED" % len(FAILS))
         return 1
     guard("line endings", check_line_endings, files, fetched)
     guard("the tree's files", note_the_tree)      # OC6, I: compared after every step that runs a gate or tests
@@ -2645,6 +2888,8 @@ def main(argv):
     guard("standings", check_standings)
     guard("the interface", check_interface)
     reg = guard("registry", check_registry, files, rates)
+    for s in warned():
+        write(warning(*s) + "\n")
     # OC7 (TR7's second claim): the frame's child (check_rates) and the budget's (check_targets) run from the tree
     # after the bytes were taken; what they change is named here, after them, not after the next step
     tree_unchanged("after the start's checks (the frame's and the budget's children)")
@@ -2672,19 +2917,19 @@ def main(argv):
         print("PART RUN: the controls of %s were run; the controls of %s were not run: their kept runs were not "
               "checked in this run" % (shown(gates_named(CONTROLS_RUN)), shown(gates_named(not_run))))
     if FAILS:
-        print("%d FAILED" % len(FAILS))
+        say_last("%d FAILED" % len(FAILS))
         return 1
     if "--no-tests" in argv and not_run:
-        print("part run (the tests were not run; the controls of %s were not run): no pass given (%d notes)"
-              % (shown(gates_named(not_run)), len(NOTES)))
+        say_last("part run (the tests were not run; the controls of %s were not run): no pass given (%d notes)"
+                 % (shown(gates_named(not_run)), len(NOTES)))
         return 3
     if "--no-tests" in argv:
-        print("part run (the tests were not run): no pass given (%d notes)" % len(NOTES))
+        say_last("part run (the tests were not run): no pass given (%d notes)" % len(NOTES))
         return 3
     if not_run:
-        print("part run (the controls of %s were not run): no pass given (%d notes)" % (shown(gates_named(not_run)), len(NOTES)))
+        say_last("part run (the controls of %s were not run): no pass given (%d notes)" % (shown(gates_named(not_run)), len(NOTES)))
         return 3
-    print("all checks passed (%d notes)" % len(NOTES))
+    say_last("all checks passed (%d notes)" % len(NOTES))
     return 0
 
 

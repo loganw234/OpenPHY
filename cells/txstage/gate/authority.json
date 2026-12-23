@@ -1,0 +1,220 @@
+{
+  "about": "What parcel F3's gate holds the output stage to, other than the pass lines, which are spec/targets.json's (pass_lines.F3, pad_model, frame.q, assumed.tx_stage_supply_tone). Written by GF3 on 2026-12-09, revised by GF3R on 2026-12-10 for the rebuilt budget (brief-GF-rev.md) and by GF3R2 the same day (brief-GF3R2.md: the clock-error fit, the lines and this file read whole, the screen's ranges). Every figure here is the gate's own choice (standing 'assumed' unless said) or arithmetic shown step by step. check.py refuses this file, by the key's name, if any key it reads is missing or not of its kind and range (check.py AUTHORITY_KEYS, kind_fault).",
+  "lines_read": {
+    "rates_gbps": [2.5, 5.0],
+    "deemphasis_db": [3.5, 6.0],
+    "deemphasis_without_window": [["2.5", "6"]],
+    "why": "Written by GF3R2 on 2026-12-10. The cases the gate judges, which pass_lines.F3 must hold exactly, in this order, with no other: PLAN's rates (2.5 and 5 Gb/s, the ideal source's 0.625 and 1.25 GHz), the two de-emphasis levels the interface's control asks (3.5 and 6 dB; 0 dB is a setting with no line), and the one case with no de-emphasis window, 6 dB at 2.5 Gb/s, which deemphasis_note says is not a PCI Express case ('-6 dB at 5.0 GT/s only'). Every other case judged must have its window; a missing one, or one for a case named here, is a FAIL by name before anything runs."
+  },
+  "interface": {
+    "generator": "python3 -I -B cells/txstage/generate.py --profile PATH --out PATH ; run by the gate as its own process, inside the image, with a timeout of generator_timeout_s; its standard output is not read; only the file named by --out is read. It runs in a session of its own, and when it ends every process it started and left running is stopped before its file is read.",
+    "generator_timeout_s": 300,
+    "leftover_s": 30,
+    "leftover_why": "Written by GF3R4 on 2026-12-21, gate F1's figure (its generator.leftover_s): how long the gate goes on killing what descends from it, after each generator run and before the last line, before it gives up and FAILs by name. A killed process is gone within milliseconds; 30 s is room for a loaded machine. Standing: assumed.",
+    "subcircuit": "txstage",
+    "pins": ["d0", "d1", "d2", "d3", "ck0", "ck1", "ck2", "ck3", "dem0", "dem1", "outp", "outn", "vdd", "vss"],
+    "supply": "vdd is the profile's core supply at the corner (1.08 V at SG13G2's slow corner); vss is ground. One supply. Why the core supply: thick-oxide (3.3 V) devices are slower still, the IO supply is not in the profile schema's required entries, and a voltage-mode driver from 1.08 V can reach the 0.8 V swing (its ideal limit is the supply, differential peak to peak). The supply tone of the uncorrelated-jitter check is applied to this one supply, so it reaches every part of the stage, its clock buffers included.",
+    "logic_levels": "every input is driven between 0 and vdd",
+    "data": "Bit g of the stream goes on input d(g mod 4). Input dk changes once per clock period, its edge centred one bit time before clock k's nominal rising edge crosses vdd/2 (set-up 1 UI), and holds for 4 UI. Edges are a tenth of the clock period, like the clocks'. Bit 1 is vdd. The data edges are not moved by the clock errors.",
+    "clocks": "ck0..ck3 are phases 0, 2, 4 and 6 of the ideal eight-phase source (sim/phases.py, stand_ins.ideal_phase_source) at a quarter of the bit rate: ck(k) rises k bit times after ck0, duty one half, edges a tenth of the period, each written by sim/phases.netlist with that clock's own phase and duty error. The bit sent in the window of ck(k) is the one on dk: the window of bit k is [ck(k) rising, ck(k+1) rising), i.e. while ck(k) and ck(k+3) are both high. At 2.5 and 5 Gb/s that is 0.625 and 1.25 GHz, both frequencies of the source.",
+    "deemphasis_control": "dem1 dem0 tied to vss or vdd: 00 none, 01 3.5 dB, 10 6 dB, 11 not used. Static.",
+    "outputs": "outp and outn; v(outp) - v(outn) is positive for bit 1, at the far side of the pad network. The latency from data to output is the parcel's and is not held.",
+    "netlist_rules": "Subcircuits only. Allowed: comment lines ('*' alone or '* ' and printable ASCII), blank lines, .subckt and .ends, and element lines whose first letter is X, R or C, inside a .subckt, each on one line starting at its first column. An X line must name a subcircuit the netlist defines or one of the kit devices listed under allowed_kit_devices, with only the parameters listed there. R and C values are plain numbers with an optional SPICE scale suffix. Refused by name: any other card (.control, .endc, .include, .lib, .option(s), .param, .global, .meas, .print, .save, .ic, .nodeset, .end, .model, .func, .tran, .ac, .dc, .op, .temp and the rest), any other element letter (V, I, B, E, F, G, H, A, M, L, K, T, ...), continuation lines, the nodes 0 and gnd, braces, quotes, ';' and '$', characters outside letters, digits, '_ . = + -' and single spaces, a .subckt inside a .subckt, and a second .subckt of the same name.",
+    "allowed_kit_devices": {
+      "names": ["sg13_lv_nmos", "sg13_lv_pmos", "sg13_hv_nmos", "sg13_hv_pmos", "rsil", "rppd", "rhigh", "cap_cmim"],
+      "parameters": ["w", "l", "ng", "m", "mm_ok", "as", "ad", "ps", "pd", "b"],
+      "why": "the subcircuits the kit's model files define for the four transistors, three resistors and one capacitor (grep of .subckt in libs.tech/ngspice/models/*.lib, read by GF3 in the image); the parameters are those sim/kits.py writes plus the area and perimeter ones."
+    },
+    "ideal_elements": {
+      "r_ohm": [1.0, 1000000.0],
+      "r_why": "Written by GF3R2 on 2026-12-10. An ideal resistor in the parcel's netlist stands for one of the kit's resistors (rsil, rppd, rhigh) drawn to that value, or for a wire's resistance written out. Low end 1 ohm: below it a resistor is a wire, and a negative or vanishing one (WF3 took 1e-30 across the outputs) is no part of a real stage. High end 1 Mohm: rhigh, the kit's highest sheet, at a few hundred squares; above it a resistor is an open, written as none.",
+      "c_f": [1e-17, 1e-11],
+      "c_why": "Written by GF3R2 on 2026-12-10. An ideal capacitor stands for one of the kit's MIM capacitors (cap_cmim) or a wiring capacitance written out. Low end 0.01 fF: a wire's capacitance per micrometre is about a tenth of a fF, and anything smaller does nothing a simulator resolves; a negative capacitance (WF3's -1p across the outputs) can cancel the pad's and is no part of a real stage. High end 10 pF: cap_cmim's largest stated square (75 um a side, about 1.5 fF/um2) is about 8 pF; WF3's 1e30 on the supply is a battery. The total of each kind is printed, so a stage out of proportion is seen."
+    },
+    "kit_device_limits": {
+      "limits": {
+        "sg13_lv_nmos": {
+          "w": [1.5e-07, 0.001],
+          "w_per_ng": [1.5e-07, 1e-05],
+          "l": [1.3e-07, 1e-05],
+          "ng": [1, 1000],
+          "m": [1, 1000],
+          "mm_ok": [0, 1]
+        },
+        "sg13_lv_pmos": {
+          "w": [1.5e-07, 0.001],
+          "w_per_ng": [1.5e-07, 1e-05],
+          "l": [1.3e-07, 1e-05],
+          "ng": [1, 1000],
+          "m": [1, 1000],
+          "mm_ok": [0, 1]
+        },
+        "sg13_hv_nmos": {
+          "w": [3e-07, 0.001],
+          "w_per_ng": [3e-07, 1e-05],
+          "l": [4.5e-07, 1e-05],
+          "ng": [1, 1000],
+          "m": [1, 1000],
+          "mm_ok": [0, 1]
+        },
+        "sg13_hv_pmos": {
+          "w": [3e-07, 0.001],
+          "w_per_ng": [3e-07, 1e-05],
+          "l": [4e-07, 1e-05],
+          "ng": [1, 1000],
+          "m": [1, 1000],
+          "mm_ok": [0, 1]
+        },
+        "rsil": {
+          "w": [4e-07, 0.0001],
+          "l": [4e-07, 0.001],
+          "m": [1, 1000],
+          "mm_ok": [0, 1]
+        },
+        "rppd": {
+          "w": [4e-07, 0.0001],
+          "l": [4e-07, 0.001],
+          "b": [0, 100],
+          "m": [1, 1000],
+          "mm_ok": [0, 1]
+        },
+        "rhigh": {
+          "w": [4e-07, 0.0001],
+          "l": [4e-07, 0.001],
+          "b": [0, 100],
+          "m": [1, 1000],
+          "mm_ok": [0, 1]
+        },
+        "cap_cmim": {
+          "w": [7e-06, 7.5e-05],
+          "l": [7e-06, 7.5e-05],
+          "m": [1, 1000],
+          "mm_ok": [0, 1]
+        }
+      },
+      "read_from": "Read by GF3R2 on 2026-12-10 in the pinned image, /foss/pdks/ihp-sg13g2/libs.tech/ngspice/models/ (read only). The kit's own words: cornerMOSlv.lib, 'Valid range for model' L = (0.13 - 10)um, W = (0.15 - 10)um; cornerMOShv.lib, L = (0.45 - 10)um nmos, (0.40 - 10)um pmos, W = (0.30 - 10)um. The transistors' subcircuits (sg13g2_moslv_mod.lib, sg13g2_moshv_mod.lib) take the width of a finger as max(w/ng, wmin) with wmin 0.15 um, so the card's W is a finger's: w_per_ng holds w over ng to it (the kit's defaults w=0.35u, ng=1 where not given). capacitors_mod.lib states 'valid parameter range for w and l: 7um to 75um' under rfcmim; cap_cmim's own subcircuit states none, and the same range is taken for it. resistors_mod.lib states no range for rsil, rppd or rhigh. THE GATE'S OWN, NOT THE KIT'S, each written by GF3R2 before any stage was screened against it: a transistor's whole w at most 1 mm (the gate's own stub's largest is 162 um; the total drawn width is printed so a stage out of proportion is seen); ng at most 1000 and m from 1 to 1000; mm_ok 0 or 1 (the kit's switch for mismatch); a resistor's w from 0.4 um (below the cards' 0.5 um default) to 100 um and l from 0.4 um to 1 mm, b (bends) up to 100. The area and perimeter parameters (as, ad, ps, pd) are bounded nowhere, so the screen refuses them: the kit computes them from w and ng when they are not given."
+    },
+    "kit_device_nodes": {
+      "counts": {"sg13_lv_nmos": 4, "sg13_lv_pmos": 4, "sg13_hv_nmos": 4, "sg13_hv_pmos": 4, "rsil": 3, "rppd": 3, "rhigh": 3, "cap_cmim": 2},
+      "read_from": "GF3R3, 2026-12-10: the number of nodes on each allowed device's .subckt line in the image's /foss/pdks/ihp-sg13g2/libs.tech/ngspice/models/*.lib (grep of '.subckt NAME', GF3R3's run 2, which prints each line read). An instance that gives another number is refused by name: ngspice would stop on it or join nodes the parcel did not mean."
+    },
+    "second_profile_factor": 1.5,
+    "second_profile": "The gate writes a copy of the profile it is given with every gate_delay_ps and chain_delay_ps entry multiplied by second_profile_factor (to build/txstage_gate/), runs the generator on it, and requires a transistor width in the netlist to change. It is not simulated.",
+    "profile": "profiles/ihp-sg13g2.json, parcel A's, unless --profile names another. The gate takes from it the slow corner (process section, supply, temperature) and makes the slower copy of second_profile from it. A generator may read anything in it. It holds no transistor length: the shortest gate is the low end of kit_device_limits.limits.<device>.l here (0.13 um for the low-voltage transistors; source: the kit's cornerMOSlv.lib, 'Valid range for model' L = (0.13 - 10)um; standing: read once, by GF3R2), and the gate's own stubs take theirs there."
+  },
+  "stimulus": {
+    "pattern_bits": "0011111010101010101011000001010101010101",
+    "pattern": "PCI Express's compliance pattern in 8b/10b encoding: K28.5 (negative disparity), D21.5, K28.5 (positive disparity), D10.2, 40 bits, repeated. Read once by GF3R on 2026-12-10 from the owner's copy of the PCI Express Base Specification, Revision 6.0, section 4.2.9 (pages 541 to 542): '0011111010 1010101010 1100000101 0101010101', first bit sent first. pass_lines.F3's notes name this pattern for the eye (tx_stage_data_dependent_note), the de-emphasis (deemphasis_note), the swing (swing_note) and the tones (tx_stage_uncorrelated_note). Standing: read once.",
+    "pattern_limits": "Its longest run is 5 bits; 40 is a multiple of 4, so each bit of the pattern always falls on the same one of the four interleaved inputs, and each boundary of the four meets only its own ten histories (pad.py's de Bruijn pattern, by which the width line's pad loss was computed, meets every history on every boundary). Its complement is itself shifted by 20 bits, so the pattern alone cannot tell an inverted output: the gate checks the output's sign in a separate run held still (polarity).",
+    "lead_in_bits": 12,
+    "tail_bits": 4,
+    "lead_in_note": "The data are periodic from time zero (the 12 lead-in bits are the pattern's last 12). The measured window is one repetition (40 bits), starting at the eye's centre about 12 bits after the start, so the stage and the pad network have had three clock cycles to settle from the operating point; tail_bits more are driven after it so that the window's end never sees held data. The gate-writer's choice, assumed; GF3's draft used 16 bits of lead-in.",
+    "max_step_of_ui": 0.02,
+    "max_step_note": "The simulator's largest time step is 1/50 of a bit time (4 ps at 5 Gb/s); crossings are found by linear interpolation between steps. Chosen by GF3R on 2026-12-10 after a probe on the gate's own stub (not a line; recorded so): at 2.5 Gb/s, 6 dB, top capacitance, 1/50 took 44.8 s against 72.8 s at 1/100 and measured a width 0.0005 UI narrower (0.9450 against 0.9455); the ideal control at 1/50 stayed within 0.00034 UI of 1 less pad_loss_ui in all eight cases (0.00008 at 1/100), inside its tolerance of 0.002 UI written before. The ideal control below shows, each run, what the measurement loses."
+  },
+  "eye": {
+    "where": "v(fp) - v(fn): the far side of each side's 1 nH bond wire, across the 50 ohm termination (the receiver's input).",
+    "network": "per side: the stage's pin, the total capacitance (pass_lines.F3 capacitance_pf: pad plus protection, 0.484 or 1.016 pF) to ground, the bond wire (pad_model.bond_inductance_nh) in series, then pad_model.termination_ohm to a common node held by 10 pF to ground and nothing else, so the stage sets its own common mode.",
+    "fold": "Crossings of 0 V are found by linear interpolation. Over one repetition of the pattern they are taken modulo one bit time; the width is the widest arc of the circle free of crossings, in UI (no clock is assumed).",
+    "height_where": "At the centre of the widest arc, once a bit: height = least sample of the 1s less greatest sample of the 0s, in mV, differential.",
+    "pattern_check": "The signs of the 40 centre samples must be the pattern sent under one cyclic shift. If not, the eye is closed and its height and width are both counted as zero.",
+    "deemphasis_ratio": "As pass_lines.F3 deemphasis_note says: the ratio of the mean magnitude of the transition bits' centre samples (a bit unlike the one before) to the non-transition bits', in dB, over one repetition of the pattern; the simulation has no noise and repeats exactly once settled, so one repetition stands for the note's 500.",
+    "swing": "As swing_note says: twice the mean magnitude of the transition bits' centre samples (differential peak to peak), over one repetition, in every run of each case (the least and the most are held).",
+    "ac_common_mode": "(v(fp) + v(fn))/2 over one repetition, resampled evenly at common_mode_points_per_ui a bit, its Fourier series kept from common_mode_band_mhz[0] to common_mode_band_mhz[1] (the band in rests_on.ac_common_mode_max_mv_pp: 0.03 to 500 MHz) and the rest dropped, then the peak to peak of what is kept, in mV; in every run of each case (the most is held). A periodic record of one repetition holds only the pattern's harmonics (125 MHz apart at 5 Gb/s, 62.5 MHz at 2.5 Gb/s); nothing slower is in the run.",
+    "common_mode_band_mhz": [0.03, 500.0],
+    "common_mode_points_per_ui": 64,
+    "common_node_pf": 10.0,
+    "common_node_why": "GF3's choice (2026-12-09), moved here from check.py by GF3R2: the termination's common node is held to ground by 10 pF and nothing else, so the stage sets its own common mode while the node is still a low impedance to the common-mode band's top (1/(2 pi 500 MHz 10 pF) = 32 ohm). Standing: assumed.",
+    "lone_pulse": "Reported at 5 Gb/s for each case (pass_lines.F3 has no line for it): each bit unlike both its neighbours, from the crossing into it to the crossing out of it, the least over the pattern and over every run of the case, in UI; at the far side (v(fp) - v(fn)) and at the die pad (v(outp) - v(outn))."
+  },
+  "clock_errors": {
+    "applied": "pass_lines.F3 applied_phase_spacing_ui_pp[rate] and applied_duty_cycle_ui_pp, each a range peak to peak, applied as half either way: each of the four clocks' rising edge at +-spacing/2 (0.025 UI at 5 Gb/s, 0.0175 at 2.5) and each clock's high time at +-duty/2 (0.010 UI; the falling edge moves, the rising stays). sim/phases.netlist writes each clock with its own error.",
+    "variables": "Eight: the four rising edges (p0..p3) and the four high times (d0..d3), each at either end of its range: 256 combinations (clock_error_combinations.all).",
+    "search_level_db": 6.0,
+    "search_capacitance": "top",
+    "method": "Written by GF3R2 on 2026-12-10 (brief-GF3R2.md, section A, the lead's proposal tried). The eight edges at their two ends are eight two-level factors and the 256 their full factorial. Any effect on a crossing that is a sum of effects of single edges and of pairs of edges is fitted exactly by a constant, 8 edge terms and 28 pair terms (37 numbers a crossing). At the search case (the highest rate run, search_level_db, the top capacitance) the gate runs the stage with no clock error and on the 64 combinations of a quarter fraction of resolution V (design): nothing of first or second order is confounded with anything of first or second order, and 27 columns a crossing are left over as residuals. Each crossing is matched by its place in the pattern to the run with no clock error; the 37 terms are fitted to its 64 moves by least squares. The fit's terms are the showing: the gate prints, for each bit slot, the edges and the pairs of edges that move its boundary by more than showing_print_ps. The fit's largest residual over every crossing and every run must be at most fit_residual_tolerance_ui, or the width FAILs by name (something beyond pairs is at work and the ranking is not trusted). The fit predicts all 256; twice its largest residual is charged against the predicted least (a width is the gap between two crossings). The worst_simulated combinations predicted narrowest outside the fraction are then simulated, and the fit must not have predicted any of them more than model_optimism_tolerance_ui wider than the simulator, or the width FAILs. The width held is the least of every simulated width of the case and the predicted least less the charge. If the search case's width fails, the gate stops there (README).",
+    "design": {
+      "free": ["p0", "p1", "p2", "p3", "d1", "d2"],
+      "generated": {
+        "d0": ["p0", "p1", "d1", "d2"],
+        "d3": ["p2", "p3", "d1", "d2"]
+      },
+      "why": "Written by GF3R2 on 2026-12-10, before the fit was run on any stage. p0..p3 are the rising edges of ck0..ck3, d0..d3 their high times. Six free edges give 64 runs; d0 = p0 p1 d1 d2 and d3 = p2 p3 d1 d2, so the defining relation is I = p0 p1 d0 d1 d2 = p2 p3 d1 d2 d3 = p0 p1 p2 p3 d0 d3: words of 5, 5 and 6 letters, resolution V (check.py design_faults checks that the 37 columns are orthogonal). The words were chosen so that neither 5-letter word holds both rising edges of one clock pair (p0 and p2, or p1 and p3): the boundary into bit k is set by ck k's rise and ck k+2's fall (p k+2 with d k+2), so the three-edge effects that a multiplexer of two clocks in series makes (p k, p k+2, d k+2) fall among the residuals, where the residual's line sees them, and not onto a pair's term. The 20 three-edge products that do fall onto a pair are listed in the README (check.py aliased_triples)."
+    },
+    "worst_simulated": 2,
+    "other_cases_simulated": 2,
+    "other_cases_why": "GF3R2, 2026-12-10, before any run of the fit: two per other case (seven cases, 14 runs; one each before, 7). A fraction at each case would cost at least 16 runs a case (112 at the seven), more than the search itself; reusing the search case's ranking costs 2 a case. What is left is stated in the README: an interaction present at another case only is seen only if the search case's ranking puts a combination it acts on among the two.",
+    "model_optimism_tolerance_ui": 0.005,
+    "model_optimism_why": "Written by GF3R on 2026-12-10 before any search was run on any stage. On every combination the model chose and the gate simulated, the model must not predict more than 0.005 UI (1 ps at 5 Gb/s) wider than the simulator: a model optimistic where it was checked may rank a narrower combination below those simulated. A pessimistic model is not charged: the width held is the least of the simulated widths and the fit's least less its charge. GF3R2 kept the figure for the fit and checks it on the fit's narrowest outside the fraction.",
+    "fit_residual_tolerance_ui": 0.0025,
+    "fit_residual_why": "Written by GF3R2 on 2026-12-10, before the fit was run on any stage, real or fake. Half of model_optimism_tolerance_ui: a residual at the tolerance is charged twice, which is then the optimism tolerance (0.005 UI, 1 ps at 5 Gb/s). The simulator's own interpolation error on a crossing is a few hundredths of a ps (the ideal control holds the measurement to 0.002 UI). Beyond the tolerance a three-or-more-edge effect is at work that the 37 terms do not hold, and the ranking of the 256 is not trusted: the width FAILs by name. Within it, twice the largest residual is charged against the predicted least: a scale, not a bound (README).",
+    "other_cases": "At the other seven cases (other rates, levels and capacitances) the gate runs the stage with the other_cases_simulated combinations the search case's fit predicts narrowest (inside the fraction or not), with that rate's ranges (and with no clock error where that run is made for another check); the width held is the least of those runs. A stage whose worst combination differs from case to case is seen only as far as those combinations show it: a limit, stated in the README with its size.",
+    "model_requires": "Every run of the fraction must cross 0 V once at the same places of the pattern as the run with no clock error, at most once in each bit time; otherwise the fit cannot be made and the width check FAILs.",
+    "showing_print_ps": 0.5
+  },
+  "uncorrelated": {
+    "what": "pass_lines.F3 tx_stage_uncorrelated_note, as written: the bounded part from supply tones, the random part from a noise analysis; the sum held to tx_stage_uncorrelated_ui_pp_allotted and printed beside tx_stage_uncorrelated_ui_pp_line[rate].",
+    "tones": "assumed.tx_stage_supply_tone of spec/targets.json: each of its frequencies and half the bit rate, each a sine on vdd of supply_share_pp of the corner's supply peak to peak (amplitude half that), at each of tone_phases phases spread evenly over the tone's cycle, phase taken against the measured window's start. The phases are offset together by a fraction of one step drawn for each run (--seed, printed; the kept controls give --seed 1), so a stage cannot be tuned to fixed phases.",
+    "tone_phases": 8,
+    "tone_level_db": 6.0,
+    "tone_capacitance": "top",
+    "clean_run": "The run with no clock error and a clean supply at tone_level_db and the top capacitance; at the search case's rate it is the search's own run with no clock error.",
+    "displacement": "Each crossing of the measured window is matched by its place in the pattern; its displacement is its time with the tone less its time with the supply clean. The tone's figure is the largest displacement less the smallest, over every crossing of one repetition and every phase; no mean is taken out. The worst tone is the bounded part. A tone run whose crossings do not match the clean run's one for one FAILs.",
+    "noise_state": "Held still in bit 0's window (ck0 and ck3 at vdd, ck1 and ck2 at 0), every data input at vdd, de-emphasis at tone_level_db: a state the clocks pass through every cycle. The gate's own termination resistors are written noisy=0, so the noise is the stage's own (and its output resistors').",
+    "noise_band_hz": [10000.0, 20000000000.0],
+    "noise_band_why": "tx_stage_uncorrelated_note: the output's noise integrated from 10 kHz to 20 GHz (assumed, the lead's).",
+    "noise_points_per_decade": 20,
+    "random_part": "2 x frame.q (spec/targets.json) x sigma_t, where sigma_t = the differential output noise in volts RMS, integrated over noise_band_hz (trapezoids over the simulator's points), divided by the slowest slew of v(fp) - v(fn) at a 0 V crossing in the clean run of that rate.",
+    "polarity": "The same held-still run's operating point: v(fp) - v(fn) must be above 0 V with every data input at vdd (bit 1)."
+  },
+  "ideal_control": {
+    "what": "tx_stage_data_dependent_note and brief-GF-rev.md: the gate's own measurement of an ideal source with no clock error must give 1 less pad_loss_and_band_by_case[rate][level][capacitance].pad_loss_ui. The same deck (pad network, termination, simulator options, step) and the same eye measurement as the stage's, with the stage replaced per side by a voltage source behind pad_model.termination_ohm: levels +-(a b(i) - c b(i-1)) / 4 V, a = (1+r)/2, c = (1-r)/2, r = 10^(-dB/20), each step a linear ramp of ideal_rise_ps.",
+    "pattern": "spec/pad.py's own pattern of the order its pad_loss_ui takes by default (7, as spec/budget.py calls it): the linear de Bruijn sequence made odd in length, 135 bits; with no clock error one repetition of 135 is pad.py's period (pad.py repeats it four times only to put each history on each boundary). Lead-in ideal_lead_in_bits from the pattern's tail.",
+    "pad_order": 7,
+    "ideal_rise_ps": 1.0,
+    "ideal_lead_in_bits": 16,
+    "tolerance_ui": 0.002,
+    "tolerance_why": "Written by GF3R on 2026-12-10 before any ideal-source run of this deck: the simulator's step was then 0.01 UI (GF3R took it to 0.02 UI, stimulus.max_step_of_ui, after a probe that kept every case within 0.00034 UI) and crossings are interpolated linearly between steps; a ramp of 1 ps moves every crossing by about 0.5 ps alike, which moves no width. 0.002 UI is 0.4 ps at 5 Gb/s. A measurement that loses more than that fails the control and the gate gives no pass.",
+    "compliance_report": "The same ideal source on the compliance pattern (the stage's) is reported beside it for each case: the width line was computed from pad.py's pattern, the stage is measured on the compliance pattern, and the difference is what the line gives away or asks beyond."
+  },
+  "control_hand_model": {
+    "written": "2026-12-09, before the control was simulated with any stage, by GF3. Not to be retuned (and not retuned by GF3R). One thing was run before it: an ideal 50 ohm source with ideal de-emphasis into the exact second-order network, in numpy (GF3's scratch, ideal_eye.py, recorded in GF3's ledger): it gave the width at the top capacitance as 0.955 UI and at three times the pad capacitance 0.914 UI at 6 dB, a closure of 0.041 UI, and the inner height 0.493 and 0.501 of the transition level. The hand model below was not changed to meet it; the tolerance was chosen knowing it.",
+    "what": "Three times the pad capacitance (3 x 0.766 = 2.298 pF, protection unchanged at 0.25: 2.548 pF a side) against the top of the range (1.016 pF), at the highest rate run and 6 dB, with no clock error, both runs otherwise the same.",
+    "level_db": 6.0,
+    "capacitance": "top",
+    "level_and_capacitance_why": "Moved here from check.py by GF3R2 on 2026-12-10, unchanged: the hand model above was written for 6 dB and the top of the pad range (tau1 from 1.016 pF); the gate takes no other value (check.py AUTHORITY_KEYS, kind choice), since the arithmetic would not hold for it.",
+    "model": "One pole. The stage is a 50 ohm source (the interface asks for a matched driver; return loss is reported), the termination is 50 ohm, so the capacitance sees 50 || 50 = 25 ohm. The bond wire's part: H(s) = 1 / (1 + s (L + Rs RL C)/(Rs + RL) + s^2 L Rs C/(Rs + RL)), whose first moment (the Elmore time constant) is 25 C + L/100. The model keeps that time constant and drops the second-order term.",
+    "arithmetic": {
+      "tau_top_ps": "25 ohm x 1.016 pF = 25.40 ps; plus 1 nH / 100 ohm = 10.00 ps; tau1 = 35.40 ps",
+      "tau_triple_ps": "25 ohm x 2.548 pF = 63.70 ps; plus 10.00 ps; tau3 = 73.70 ps",
+      "r_6db": "10^(-6/20) = 0.50119: the de-emphasised level over the transition level",
+      "height": "For one pole and two-tap de-emphasis (a = (1+r)/2 on the bit, c = (1-r)/2 on the previous bit, a + c = 1), the worst-case inner eye at a sampling time ts after the source's edge is h0 - sum |hk| = a(1-e) + [a(1-x)e - c(1-e)] ... = (a - c)(1-e) + (a - c)e = r, exactly, where x = exp(-T/tau) and e = exp(-ts/tau), as long as h1 = a(1-x)e - c(1-e) < 0 and a x < c. With T = 200 ps and ts = 100 ps + tau (ln 2 + ln(1+r))/2 (mid-eye): for tau3, x = 0.0663, a x = 0.0498 < c = 0.2494, e = exp(-140.51/73.70) = 0.1486, h1 = -0.108 < 0; for tau1, a x = 0.0026, h1 = -0.215 < 0. So the inner eye is the de-emphasised level at both capacitances.",
+      "height_closure_mv": 0.0,
+      "width": "A transition's 0 V crossing comes tau ln((1 + v0)/1) after the source's edge, where -v0 is where it starts, in units of the transition level: tau ln 2 from a transition bit (v0 = 1), tau ln(1 + r) from a de-emphasised bit (v0 = r). The spread is tau ln(2/(1+r)) = 0.28689 tau: 10.16 ps at tau1 and 21.14 ps at tau3.",
+      "width_closure_ps": 10.99,
+      "width_closure_ui": 0.0549,
+      "width_closure_steps": "(73.70 - 35.40) ps x 0.28689 = 10.99 ps; / 200 ps = 0.0549 UI",
+      "at_a_lower_rate": "Written 2026-12-10 about 00:05 -0700, into check.py, before the first control run at 2.5 Gb/s began (00:07): with --rate-gbps-lower R the control runs at R. The closure in ps is the same (10.99 ps), so the width closure is 0.0549 UI x R / 5: 0.0275 UI at 2.5 Gb/s, within 40 percent. The height argument at T = 400 ps: for tau3, x = exp(-400/73.70) = 0.0044, a x = 0.0033 < c = 0.2494, ts = 200 + 73.70 x (ln 2 + ln 1.50119)/2 = 240.5 ps, e = 0.0383, h1 = -0.211 < 0; for tau1 h1 = -0.247. So the predicted height closure is again 0 mV.",
+      "pattern_note": "GF3R, 2026-12-10: the model was written for a pattern with runs up to 6 (GF3's de Bruijn order 6); the gate now measures on the compliance pattern (runs up to 5). The model's arithmetic depends on neither (one transition from each kind of level), so it is not changed."
+    },
+    "pad_multiple": 3,
+    "tolerance": {
+      "height_mv": 20.0,
+      "height_why": "The predicted closure is 0 mV; the simulated closure must be within 20 mV of it, 5 percent of the 6 dB inner level at the 0.8 V swing (400.9 mV). The stage's own output capacitance and resistance are not in the model.",
+      "width_share": 0.4,
+      "width_why": "The simulated width closure must be within 40 percent of 0.0549 UI (0.0330 to 0.0769 UI). The model drops the second-order term, which sharpens the edge (damping about 0.8 at the top capacitance and 1.0 at three times); the ideal-network study above shows what that alone does (0.041 UI, 25 percent under)."
+    },
+    "verdict": "If the simulation is outside the tolerance the control line FAILs and the gate does not pass; the record shows the two side by side either way."
+  },
+  "reports": {
+    "common_mode": "the mean of (v(fp) + v(fn))/2 over the measured window of each rate's clean run. The interface has no idle state, so this is the common mode while sending; pass_lines.F3 asks the idle common mode as a report, and there is no idle to measure.",
+    "return_loss": "an AC run held still as for the noise (bit 0's window, data 1), the far-end termination replaced by a differential port of 100 ohm (50 a side) driving the bond wires: gamma = 2 v_port/v_source - 1 differentially; reported as -20 log10 |gamma| in dB at each of return_loss_ghz, with the least. No line (limits_of_this_budget.return_loss).",
+    "return_loss_ghz": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0],
+    "supply_current": "the mean current out of vdd over the measured window of each rate's clean run."
+  },
+  "runs": {
+    "jobs_default": 1,
+    "jobs_why": "One simulator process unless --jobs says more: the lead's rule for aibox on 2026-12-10. The kept controls, and the command proposed for the registry, give --jobs 4 (GF3R4, 2026-12-21); the printed lines are the same.",
+    "simulator_timeout_s": 3000
+  }
+}

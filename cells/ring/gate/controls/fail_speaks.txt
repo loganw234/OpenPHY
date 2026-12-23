@@ -1,0 +1,17 @@
+gate F1: the ring (cells/ring/gate/check.py)
+  profile   profiles/ihp-sg13g2.json  sha256 50857817cb9a563b
+  generator cells/ring/gate/stubs/fail_speaks.py  sha256 5e7f8f39873b60e4
+  reach line 1.919 GHz: the row's line (spec/targets.json pass_lines.F1.schematic_line_ghz)
+  supply option core_regulated  ring supply 0.9 V at the slow corner, 1 V at the fast (assumed)
+  supply option io_regulated    ring supply 1.2 V at the slow corner, 1.2 V at the fast (assumed)
+       PR_SET_DUMPABLE set to 0: no other process can open /proc/<gate>/fd or attach to the gate
+PASS   5a  the generator ran as its own process and wrote prediction.json, well formed (sha256 e1b383e2344899cb), before any simulation
+report 5a  predicted from the profile before any simulation, option core_regulated: 48.34 ps a stage, 2.586 GHz (0.5 of the profile's slow-corner fan-out-of-four delay (96.68 ps), the stub's guess)
+report 5a  predicted from the profile before any simulation, option io_regulated: 48.34 ps a stage, 2.586 GHz (0.5 of the profile's slow-corner fan-out-of-four delay (96.68 ps), the stub's guess)
+       the parcel claims the option 'io_regulated'; reach, cover, the controls, jitter and spacing are held there, the other is reported
+FAIL   5b  option core_regulated: the stage netlist is refused: line 59: the card '.meas' is refused: the gate writes models, options, supplies, stimulus and measurements itself
+FAIL   5b  option io_regulated: the stage netlist is refused: line 59: the card '.meas' is refused: the gate writes models, options, supplies, stimulus and measurements itself
+       the gate does not simulate a netlist it has refused; nothing further is run
+3 checks: 1 passed, 2 failed; 2 reported
+time taken in 1 s
+GATE F1: NOT PASSED

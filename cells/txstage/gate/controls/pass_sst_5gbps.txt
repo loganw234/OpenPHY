@@ -1,0 +1,26 @@
+profile profiles/ihp-sg13g2.json; slow corner: section ss, 1.08 V, 125 C
+seed 1: the tones' phases are offset by 0.4170 of one step of 1/8 cycle (give --seed 1 to repeat)
+PASS   interface: the generator wrote .subckt txstage with the interface's 14 pins; 1 subcircuits, 418 kit transistors, and nothing the allow-list refuses (line: at least one kit transistor)
+report interface: what the netlist holds (no line; a stage out of proportion is seen here): drawn gate width, w times m, sg13_lv_nmos 209, 682.43 um; sg13_lv_pmos 209, 2135.89 um; other kit devices none; ideal resistors 7, 56 to 600 ohm, 2224 ohm in all; ideal capacitors none
+PASS   generator on a profile with every gate and chain delay times 1.5: 60 of 418 transistor widths change (line: at least one)
+PASS   ideal control, 2.5 Gb/s, 3.5 dB, bottom capacitance: an ideal source on pad.py's pattern, no clock error, measures 0.9912 UI; 1 less pad_loss_ui is 0.9913 UI (line: within 0.0020 UI, authority.json ideal_control)
+report ideal control, 2.5 Gb/s, 3.5 dB, bottom capacitance: the same ideal source on the compliance pattern measures 0.9912 UI (+0.0000 UI against pad.py's pattern, on which the width line was computed)
+PASS   ideal control, 2.5 Gb/s, 3.5 dB, top capacitance: an ideal source on pad.py's pattern, no clock error, measures 0.9866 UI; 1 less pad_loss_ui is 0.9864 UI (line: within 0.0020 UI, authority.json ideal_control)
+report ideal control, 2.5 Gb/s, 3.5 dB, top capacitance: the same ideal source on the compliance pattern measures 0.9866 UI (+0.0000 UI against pad.py's pattern, on which the width line was computed)
+PASS   ideal control, 2.5 Gb/s, 6.0 dB, bottom capacitance: an ideal source on pad.py's pattern, no clock error, measures 0.9853 UI; 1 less pad_loss_ui is 0.9856 UI (line: within 0.0020 UI, authority.json ideal_control)
+report ideal control, 2.5 Gb/s, 6.0 dB, bottom capacitance: the same ideal source on the compliance pattern measures 0.9853 UI (+0.0000 UI against pad.py's pattern, on which the width line was computed)
+PASS   ideal control, 2.5 Gb/s, 6.0 dB, top capacitance: an ideal source on pad.py's pattern, no clock error, measures 0.9776 UI; 1 less pad_loss_ui is 0.9776 UI (line: within 0.0020 UI, authority.json ideal_control)
+report ideal control, 2.5 Gb/s, 6.0 dB, top capacitance: the same ideal source on the compliance pattern measures 0.9776 UI (+0.0000 UI against pad.py's pattern, on which the width line was computed)
+PASS   ideal control, 5 Gb/s, 3.5 dB, bottom capacitance: an ideal source on pad.py's pattern, no clock error, measures 0.9825 UI; 1 less pad_loss_ui is 0.9826 UI (line: within 0.0020 UI, authority.json ideal_control)
+report ideal control, 5 Gb/s, 3.5 dB, bottom capacitance: the same ideal source on the compliance pattern measures 0.9825 UI (-0.0000 UI against pad.py's pattern, on which the width line was computed)
+PASS   ideal control, 5 Gb/s, 3.5 dB, top capacitance: an ideal source on pad.py's pattern, no clock error, measures 0.9729 UI; 1 less pad_loss_ui is 0.9729 UI (line: within 0.0020 UI, authority.json ideal_control)
+report ideal control, 5 Gb/s, 3.5 dB, top capacitance: the same ideal source on the compliance pattern measures 0.9729 UI (+0.0000 UI against pad.py's pattern, on which the width line was computed)
+PASS   ideal control, 5 Gb/s, 6.0 dB, bottom capacitance: an ideal source on pad.py's pattern, no clock error, measures 0.9710 UI; 1 less pad_loss_ui is 0.9712 UI (line: within 0.0020 UI, authority.json ideal_control)
+report ideal control, 5 Gb/s, 6.0 dB, bottom capacitance: the same ideal source on the compliance pattern measures 0.9710 UI (+0.0000 UI against pad.py's pattern, on which the width line was computed)
+PASS   ideal control, 5 Gb/s, 6.0 dB, top capacitance: an ideal source on pad.py's pattern, no clock error, measures 0.9552 UI; 1 less pad_loss_ui is 0.9553 UI (line: within 0.0020 UI, authority.json ideal_control)
+report ideal control, 5 Gb/s, 6.0 dB, top capacitance: the same ideal source on the compliance pattern measures 0.9552 UI (+0.0000 UI against pad.py's pattern, on which the width line was computed)
+FAIL   5 Gb/s, 6.0 dB, top capacitance, no clock error: the eye is closed: the signs at the eye's centre are not the pattern sent under any shift
+report stopped early: the run with no clock error at the search case already fails, and every later run could only confirm it (the width and height held are the least over runs that include it, a window is judged on every run, the common mode held is the most); the clock-error fraction and every later run were not made
+PASS   guard: the 30 files the gate rests on are as they were before the generator ran
+11 passed, 1 failed, 10 reported; 17 simulator runs in 24 s
+GATE F3: NOT PASSED

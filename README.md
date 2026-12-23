@@ -9,32 +9,35 @@ in their PDK information to generate a compatible design".
 
 The plan of record is [PLAN.md](PLAN.md). Read it first; nothing here outranks it.
 
-![The aim: a row of six adapters, one for each protocol name in spec/rates.json, above the lane's written interface, above one shared lane; a process kit goes into a process profile, of which each kit has one, and a generator, which gives back a lane. Solid outlines exist today: the interface, the kits and their profiles. Dashed outlines are the aim and are not built: the adapters, the lane and the generator.](docs/figures/fig-aim.svg)
+![The aim: a row of six adapters, one for each protocol name in spec/rates.json, above the lane's written interface, above one shared lane; a process kit goes into a process profile, of which each kit has one, and a generator, which gives back a lane. Solid outlines exist today: the interface, the kits and their profiles. Dashed outlines are the aim and are not built: the adapters, the lane and the generator. Two notes say that parcel R's generator makes reference circuits and not a lane, and that parcel D's Verilog is an adapter skeleton and no adapter.](docs/figures/fig-aim.svg)
 
 *The aim, drawn. Solid outlines exist today; dashed outlines are not built: no adapter, no lane and no
-generator exists yet (parcel D's Verilog is the adapter skeleton, State below). This file's four figures are
-drawn by a program from the tree's data; what each rests on and what it does not show is in
-[docs/figures/README.md](docs/figures/README.md).*
+generator of a lane exists yet (parcel D's Verilog is the adapter skeleton, and parcel R's generator makes
+reference circuits; State below). This file's four figures are drawn by a program from the tree's data; what each
+rests on and what it does not show is in [docs/figures/README.md](docs/figures/README.md).*
 
 ## State
 
 This section tells the state of the tree it stands in; a fact of a given day says its date.
 
-**The lane, its cells and the adapters do not exist yet.** Of the lane's parts, the four cell parcels (`cells/`:
-the ring oscillator, the sampler, the output stage, the phase rotator and dividers) are only reserved in
-`gates/parcels.json`, and no adapter for a protocol is written. The work of four parcels is in the tree, each
-marked merged in that registry and each described in its own README: parcel M's time-step model of the lane's
-receive clock recovery, with the pieces around the loop (`model/`); parcel A's process profile tool, which writes
-a kit's profile from the kit's own files, and the profile it wrote for each of the three kits (`tools/profile/`,
-`profiles/`); parcel X's extraction flow, which runs a layout extractor on a structure of a GDS file it is given
-(gate X's simple structures, which the gate draws, and the parcel's own in `calib/compare.py`), writes its netlist
-and offers gate X one extractor, Magic, on SG13G2 and sky130A, with the ring's prediction, the periods of another
-design's ring oscillator on gf180mcu predicted from that design's published extraction, which the parcel did not
-extract itself and which is no oscillator of this PHY (`calib/`); and parcel D's adapter skeleton, 8b/10b coding,
-comma alignment and a pattern generator and checker in plain Verilog (`rtl/`, `tb/`), of which PLAN.md (D3) says
-that it "tests the first coding layer only; the full test is each adapter as it is written". By its code, the one
-command runs the gates of M, A, X and D on that work, and reports the gate of R as not run because its parcel's
-work does not exist.
+**The lane, its cells and the adapters do not exist yet.** Of the lane's parts, the four cell parcels (`cells/`: the
+ring oscillator, the sampler, the output stage, the phase rotator and dividers) have their gates and nothing more: the
+gates of F1, F2, F3 and F4 are written and registered in `gates/parcels.json`, and the work of none is there. No
+adapter for a protocol is written, and the layout route and the planner are only reserved. The work of five parcels is
+in the tree, each marked merged in that registry and each described in its own README: parcel M's time-step model of
+the lane's receive clock recovery, with the pieces around the loop (`model/`); parcel A's process profile tool, which
+writes a kit's profile from the kit's own files, and the profile it wrote for each of the three kits
+(`tools/profile/`, `profiles/`); parcel X's extraction flow, which runs a layout extractor on a structure of a GDS
+file it is given (gate X's simple structures, which the gate draws, and the parcel's own in `calib/compare.py`),
+writes its netlist and offers gate X one extractor, Magic, on SG13G2 and sky130A, with the ring's prediction, the
+periods of another design's ring oscillator on gf180mcu predicted from that design's published extraction, which the
+parcel did not extract itself and which is no oscillator of this PHY (`calib/`); parcel D's adapter skeleton, 8b/10b
+coding, comma alignment and a pattern generator and checker in plain Verilog (`rtl/`, `tb/`), of which PLAN.md (D3)
+says that it "tests the first coding layer only; the full test is each adapter as it is written"; and parcel R's
+generator of the reference circuits, which writes the netlists gate R asks for, of devices, resistors, pairs of
+devices and one ring whose figures others have published, on the three kits, none of them a circuit of this PHY
+(`reference/`). By its code, the one command runs the gates of M, A, X, D and R on that work, and reports the gates of
+F1, F2, F3 and F4 as not run because their parcels' work does not exist.
 
 What exists:
 
@@ -71,12 +74,41 @@ What exists:
     the three kits (`spec/reference.json`; PLAN.md A17 to A21) to each row's device, size and bias, simulates
     and measures them itself, and judges each result by its row's line, written before any was simulated. One
     row has no line and is reported only.
+  - *F1*, `cells/ring/gate/`: runs the parcel's generator, closes the stage it writes into a ring of four with the
+    load assumed for four interpolators on each phase, and simulates that on SG13G2. It holds how fast the ring runs
+    at the slow corner, that it covers the band at the slow and the fast corner, the spacing of its eight phases under
+    mismatch, and the random jitter between neighbouring edges. It does not see the typical corner, layout, noise on
+    the supplies, the ring's own noise as it is (it injects sources of its own) or a start from rest.
+  - *F2*, `cells/sampler/gate/`: clocks the parcel's sampler at 1.5 GHz, the lane clock of 6 Gb/s, with a tone on the
+    common mode of its inputs, at SG13G2's slow corner. It holds that small inputs are resolved in the time allowed,
+    the offset under mismatch, and the response to a sine of 3 GHz. It does not see noise, another corner or kit,
+    layout, jitter on the clock or the sampler's load on it, or what stands between the pins and the sampler.
+  - *F3*, `cells/txstage/gate/`: drives the parcel's 4-to-1 stage and driver into the pad's model at 2.5 and 5 Gb/s
+    with two levels of de-emphasis and with errors on the clocks' phases and duty cycles, at SG13G2's slow corner. It
+    holds the eye's width and height, the swing, the de-emphasis, the common mode, and the jitter that the data do not
+    cause. It runs 64 of the 256 combinations of clock errors and predicts the rest from a fit, so what four or more
+    edges do together it can miss; and it does not see mismatch, another corner, layout or a channel. Its control that
+    must pass, a hand-made stage, is judged at a looser line than the gate's: at 2.5 Gb/s only, and at 0.08 UI of that
+    jitter where the gate's line is 0.01. At the gate's own lines the same stage does not pass.
+  - *F4*, `cells/rotator/gate/`: gives the parcel's rotator and dividers an ideal source of eight phases at 1.25 GHz
+    and turns the rotator through codes drawn for the run, at SG13G2's slow corner. It holds that each step up moves
+    the edges later, how far the phase strays from its code, that no pulse is cut short, the spacing of the phases
+    at each divider with and without mismatch, that the lane clocks leave reset in the state named, and two lanes on
+    one reset beside each other. It does not see the codes it did not draw, the top of the band, the real ring,
+    another corner or layout. **WARNING: STAND-IN, NOT A CIRCUIT.** Its only control that must pass has an
+    interpolator of ideal elements in place of transistors and is judged at a looser line (a spacing of 0.15 UI, where
+    the pass line is 0.02). No circuit has been shown to pass this gate, and that control shows nothing about any. The
+    owner accepted it on 2026-12-21 on the condition that it says so loudly (that gate's README; and below, "A control
+    that is a stand-in").
+
+  The four cell gates judge a schematic, with no layout, by the lines of `spec/targets.json` and by some of their
+  own (each gate's `authority.json`).
 
   Each gate's README says what it checks, what it cannot see, and how to run it. Who has read or verified a
   gate, the plan or the budget, and what was found, is recorded in PLAN.md section 12 ("What has and has not
   been checked") and in each gate's README; this file does not summarise it.
 
-![The parcels and their gates: M, A, X, D and R each have a gate that is written and registered; the work of M, A, X and D is in the tree and marked merged, and the work of R is not there yet; a note says that X's ring is another design's ring oscillator, on gf180mcu, whose periods are predicted from that design's published extraction, and no oscillator of this PHY; the four cell parcels and the two parcels of the second wave are only reserved.](docs/figures/fig-parcels.svg)
+![The parcels and their gates, in three kinds of card. Gate and work in the tree: M, A, X, D and R, each marked merged; notes say that X's ring is another design's ring oscillator, on gf180mcu, whose periods are predicted from that design's published extraction, and that R's circuits are reference circuits with published figures, none of them a circuit of this PHY. Gate only, waiting for its work: the four cell parcels F1, F2, F3 and F4; F3's card says WARNING: LOOSER LINE, NOT THE PASS LINE, its control that must pass is judged at a looser line: 2.5 Gb/s only, where the gate also runs 5 Gb/s, and the uncorrelated jitter held to 0.08 UI, where the pass line is 0.01 UI; F4's card says WARNING: STAND-IN, NOT A CIRCUIT, only an interpolator of ideal elements has passed this gate, at a looser line. Only reserved: the two parcels of the second wave, L and C.](docs/figures/fig-parcels.svg)
 
 What is decided. The owner's two answers of 2026-12-10, quoted under O2 in PLAN.md section 5, with the lead's
 question and the lead's reading of each beside them. On the first rate:
@@ -90,13 +122,15 @@ On the sampler's clock:
 The first kit for silicon is not decided (O2's other half is open). The licence is decided (below, and PLAN.md
 section 12, A10; the ledger's copy has a licence of its own, A15).
 
-![The rates of spec/rates.json: ten line rates, each from one of five oscillator frequencies and a divider of 4, 2 or 1, with the protocols each rate serves. No oscillator is built yet.](docs/figures/fig-rates.svg)
+![The rates of spec/rates.json: ten line rates, each from one of five oscillator frequencies and a divider of 4, 2 or 1, with the protocols each rate serves. No oscillator of this PHY is built.](docs/figures/fig-rates.svg)
 
 The plan's order (PLAN.md section 6, "Order") is this: parcels M, A, D and X build what must pass their gates;
 the four cell parcels (the ring oscillator, the sampler, the output stage, the phase rotator and dividers) start
 when A's SG13G2 profile has passed its seam test; then a second wave, the layout route and the planner. Of the
-first four, the work of each is in the tree (above). Section 7 gives the later rounds, as intent only. Six
-amendments of 2026-12-12 stand beside that order (PLAN.md section 12): by A16 the one command was to be made faster before A, D and X went on (a whole run can now be
+first four, the work of each is in the tree (above); of the cell parcels, the gate of each is, and the work of none;
+of the second wave, nothing. Section 7 gives the later rounds, as intent only. Six amendments of
+2026-12-12 stand beside that order (PLAN.md section 12): by A16 the one command was to be made faster before A, D
+and X went on (a whole run can now be
 made in parts and joined, below; A16 leaves open whether such a run may decide a seam, and the lead decided on
 2026-12-13, in its working ledger, that a joined run of a seam's last commit decides the merge while the one
 command's own files stay as they are on `main` and the seam adds no test module or gate, and that every push
@@ -108,10 +142,11 @@ is simulated. By A19 a twentieth is named, a ring measured on SG13G2 whose repor
 with the words that it has no line. By A20 a fuller report of that measurement was read as well, also on his
 word; it leaves the ring with no line. By A21, after a sixth survey, SG13G2's two members for a device's
 threshold have a line each, and two members are added on gf180mcuD, its maker's own measured currents of two
-devices: twenty-two in all. Twenty-one are not made: the nineteen that `spec/reference.json` gives to parcel R
-wait for its generator, which is not in the tree, and gf180mcuD's wire and plate are gate X's kind of check, "the
-wire and the plate only if an extractor is run on that kit", where X's flow offers no gf180mcu extraction
-(`calib/README.md`). The twenty-second, gf-s-ring, is "the ring of section 6's row for parcel X, predicted from
+devices: twenty-two in all. The nineteen that `spec/reference.json` gives to parcel R are made by its generator, as
+netlists with no layout, and gate R measures them (`reference/README.md`, which also tells of three figures that lie
+far from the measured ones, none of the three with a line). Two are not made: gf180mcuD's wire and plate are gate
+X's kind of check, "the wire and the plate only if an extractor is run on that kit", where X's flow offers no
+gf180mcu extraction (`calib/README.md`). The twenty-second, gf-s-ring, is "the ring of section 6's row for parcel X, predicted from
 its public extracted netlist": X's merged work predicts that ring's periods from its author's published
 extraction, which X did not make, and gate X sets them beside the ring's measured fit with no line
 (`calib/README.md`, "The ring"); no file of `calib/` names it as a member. That ring is another design's. No
@@ -126,7 +161,7 @@ A21, which say more than this passage.
 
 Read this before anything else here is judged.
 
-![How the work is done, in five steps: the lead writes the gate first; the parcel builds what must pass the gate; a verifier is told to refute it; the work is merged; the one command checks the tree.](docs/figures/fig-method.svg)
+![How the work is done, in five steps: the lead writes the gate first and runs it against stubs, with the warnings that gate F4's is a stand-in and not a circuit, and that gate F3's control that must pass is judged at a looser line, not the pass line: 2.5 Gb/s only, where the gate also runs 5 Gb/s, and the uncorrelated jitter held to 0.08 UI, where the pass line is 0.01 UI; the parcel builds what must pass the gate; a verifier is told to refute it; the work is merged; the one command checks the tree.](docs/figures/fig-method.svg)
 
 - **The text and code here are written by AI agents** (Anthropic's Claude models), working to the owner's
   direction and decisions, with nothing accepted on an agent's say-so: "No claim rests on an agent's say-so. A
@@ -142,7 +177,9 @@ Read this before anything else here is judged.
   every run of white space made one space), though not the lines' order or place.
 - **Gates written before the work they judge.** Each parcel's gate is the lead's, is run against stubs, one or
   more that must fail and one or more that must pass, before the parcel starts, and may not be changed by the
-  parcel (section 6, "The gates"; each gate's controls are listed in `gates/parcels.json`).
+  parcel (section 6, "The gates"; each gate's controls are listed in `gates/parcels.json`). Of two gates the stub
+  that must pass shows less than of the others: gate F4's is a stand-in of ideal elements at a looser line,
+  **not a circuit**, and gate F3's is a hand-made circuit at a looser line (What exists, above).
 - **Verifiers told to refute, on copies with planted errors.** A verifier is given claims and files, not
   conclusions; the lead alters lines in what it hands over, writes the key first, and discloses it after the
   verifier reports (section 8).
@@ -172,11 +209,12 @@ Read this before anything else here is judged.
 | `tools/`, `profiles/` | Parcel A's work, the process profile tool (`tools/profile/README.md`), and in `profiles/` the profile it wrote for each kit; and parcel A's gate (`tools/profile/gate/`), the same. |
 | `calib/` | Parcel X's work, the extraction flow and the ring's prediction (`calib/README.md`), with the parcel's own structures (`compare.py`), its results (`passed.json`) and its tests in `calib/tests/`; and parcel X's gate (`calib/gate/`), the same. |
 | `rtl/`, `tb/` | Parcel D's work, the adapter skeleton in plain Verilog (`rtl/README.md`), and its tests in `tb/`; and parcel D's gate (`rtl/gate/`), the same. |
-| `reference/` | Parcel R's gate (`reference/gate/`), the same, and three probes of that gate with their kept outputs. |
+| `reference/` | Parcel R's work, the generator of the reference circuits (`reference/README.md`), and its tests in `reference/tests/`; and parcel R's gate (`reference/gate/`), the same, and three probes of that gate with their kept outputs. |
+| `cells/` | The gates of the four cell parcels, the same, and no cell: `cells/ring/gate/` (F1), `cells/sampler/gate/` (F2), `cells/txstage/gate/` (F3) and `cells/rotator/gate/` (F4). Each parcel's work goes beside its gate, and none is there yet. |
 | `third_party/` | Files fetched from others and kept byte for byte, each listed in `third_party/MANIFEST.json` with its source, licence and hash; the manifest's own hash is in the registry. |
 | `ledger/` | A frozen copy of the working ledger: the plan's record, the two surveys and the rounds, every file as it stood at 2026-12-11 20:35:08 -0700, changed only as `ledger/README.md` says. It is a record, not a part of the design: no program of the tree takes anything from it, and the one command reads it only to hold it (each file's bytes against the manifest, each file under an owner, no file changed by a step of a run). Its files are kept byte for byte and listed with their hashes in `ledger/MANIFEST.json`, whose own hash is in the registry: the one command holds this directory as it holds `third_party/`, and where this file says "the fetched files" or "the fetched directories" of what the one command does, `ledger/` is among them. It alone is licensed under the MIT License (Licence, below). |
 | `gates/` | The registry of parcels and the one command; `parts`, which runs a whole run in parts on another machine and joins them, and `parts.json`, the lead's parts (below, "A whole run in parts"). |
-| `tests/` | The lead's tests of the files above, and of the one command itself (each test breaks one thing in a copy of the tree and looks for the failure by name; a copy holds the four gates those tests were written with, M, A, X and D, and leaves gate R and its directory out, so those tests show nothing of what the command does with gate R). |
+| `tests/` | The lead's tests of the files above, and of the one command itself (each test breaks one thing in a copy of the tree and looks for the failure by name; a copy holds the four gates those tests were written with, M, A, X and D, and leaves out the gates registered since, R, F1, F2, F3 and F4, with their directories, so those tests show nothing of what the command does with these five). |
 | `.gitignore`, `.gitattributes` | What version control leaves out (among it `.ledger/` and `build/`, where runs write), and LF line endings for every text file but those under `third_party/` and `ledger/`, which are left byte for byte. |
 
 ## How to run it
@@ -200,8 +238,15 @@ OPENPHY_ENV_HOST=NAME python -I -B gates/parts gates/parts.json OUTDIR
 A first run prints the Python version, then one line for each check: `ok` for a check that holds (line
 endings, the fetched files, the rates, the targets file against its script, the standings, the interface, the
 registry), `FAIL` and the reason for one that does not, and `note` for what was not run and why. Today, by the
-command's code, the gate of R is noted as not run, because its parcel's work does not exist yet, and the gates of
-M, A, X and D are run on their parcels' work. Before any parcel's work was in the tree, a run with
+command's code, the gates of F1, F2, F3 and F4 are noted as not run, because their parcels' work does not exist
+yet, and the gates of M, A, X, D and R are run on their parcels' work. Where a control that must pass is a stand-in and no circuit, every run
+that reaches its last line says so in lines that begin `WARNING: STAND-IN, NOT A CIRCUIT`, in a block above its last
+line and in the last line itself (below, "A control that is a stand-in"); gate F4 has one today, its only control that
+must pass, and no other registered gate has any. Where a control that must pass is said to be judged at a looser line
+than the pass line (its gate prints the words and its entry says so), every run that reaches its last line says so in
+the same places, in lines that begin `WARNING: LOOSER LINE, NOT THE PASS LINE` (below, "A control judged at a looser
+line"); gate F3 has one today, its only control that must pass, and no other registered gate has any. Before any
+parcel's work was in the tree, a run with
 `--no-tests` on 2026-12-10 printed, among its lines,
 
 ```
@@ -226,7 +271,7 @@ the registry changing, if a file under `third_party/` or `ledger/` (whatever its
 under no owner, if a text file outside the fetched directories has a carriage return in it, if an owning file is not what its script writes or
 uses a standing word outside `spec/standings.json`, or if a registered parcel's gate does not pass.
 `python -I gates/run --controls` also runs each gate against its stubs: those that must fail and those that must
-pass, one or more of each (gate D has two that must pass). A control counts only if the gate reached its verdict, and its output must be its kept run, a file under
+pass, one or more of each (gate D has two that must pass; gate F4's one is a stand-in and no circuit, and gate F3's one is judged at a looser line, not the pass line, below). A control counts only if the gate reached its verdict, and its output must be its kept run, a file under
 the gate. `--controls=M,X` runs the controls of the named gates only (ids as in `gates/parcels.json`; an id that
 is no registered parcel is refused before anything runs). A run that leaves out any registered gate's controls
 is a part run: it gives no pass (exit code 3 if nothing failed), and a line beginning `PART RUN:` says whose
@@ -258,9 +303,12 @@ Its rules, each held by a test in `tests/test_run.py`:
   first word of every registered gate's `command` and of every control's `command`, and every `kept`, must be a
   regular file under that gate's own registered `gate` directory (and so under its hash), and every other argument
   that names a file must be a file or directory inside the tree; a registry that does not meet this is refused,
-  each fault a FAIL line naming the gate and the entry, exit code 1, nothing run. That promise is of R3's fields
-  (`gate`, `command`, a control's `command` and `kept`): a field of the wrong shape elsewhere in the registry is a
-  FAIL that names the check it broke (`registry could not be checked: ...`), not always the gate or the entry. The
+  each fault a FAIL line naming the gate and the entry, exit code 1, nothing run. A control's `stand_in` or
+  `looser_line`, where it has one, that is no sentence on one line is refused in the same way ("A control that is a
+  stand-in" and "A control judged at a looser line", below). That promise is of R3's fields (`gate`, `command`, a
+  control's `command`, `kept`, `stand_in` and `looser_line`): a field of the wrong
+  shape elsewhere in the registry is a FAIL that names the check it broke (`registry could not be checked: ...`), not
+  always the gate or the entry. The
   entries of a registered gate whose directory does not exist are not looked at by R3 (the registry's check names
   the gate as missing). A key given twice in one object, in the registry or in any JSON file the command reads, is a
   FAIL by name.
@@ -307,6 +355,104 @@ started without R5's lock (`gates/run`, `run_gate_tests`); at the end of the run
 cleared once more and every registered gate's hashes are taken again. A difference is a failure naming the gate
 and the step, and that step is not run. A gate with no tests of its own (and its hash unchanged) gets a line
 saying so.
+
+**A control that is a stand-in.** Every gate needs a control that must pass, so that the gate is known able to pass.
+Where no circuit passes, that control can run the gate on something that is no circuit (ideal elements, say, judged
+at a looser line than the pass line). It is a stand-in, and three things say so together. The gate prints a line that
+holds the words `WARNING: STAND-IN, NOT A CIRCUIT`; the control's kept run holds that line; and the control's entry in
+the registry has a key `stand_in`, a sentence that says what stands in for what. The sentence is a string that is not
+blank and is one line; any other value is refused by name with R3's faults, before anything runs. (Of a gate whose
+directory is not there no entry is looked at: the registry's check names the gate as missing.)
+
+- *Neither can be left out quietly.* In every run that checks the registry, whatever its options, a control whose kept
+  run holds those words and whose entry has no `stand_in` is a FAIL that names the gate and the control, and so is one
+  whose entry has a `stand_in` and whose kept run does not hold them. That is held of a control only where the
+  registry's check reaches its entry: a check that stops, as on an entry that is missing or of the wrong shape (a FAIL
+  that says so), holds no kept run's words that it had not reached, and the run fails all the same. When the control
+  is run, what the gate prints now is held to the entry in the same way, whatever its verdict (a gate that printed
+  nothing at all is only said to have reached no verdict). This holds for a control that must fail as for one that
+  must pass.
+- *On a parcel's own work a stand-in never passes.* A gate that prints those words while it judges its parcel's work
+  and whose verdict there is passed has said that what passed is no circuit: a FAIL that names the gate and says so
+  stands in place of its `ok` line, whatever the registry's entries say. With any other verdict the FAIL that is there
+  stands alone. The join holds a part to the same.
+- *Every run that reaches its last line says it*, for each stand-in that must pass, with one warning in the same words
+  everywhere: in a block directly above the last line; before that, if the run comes so far, after the registry's check;
+  and after the control's own `ok` line (`passed, as it must`) when the control is run and does as it must. A stand-in
+  that must fail is said after its own `ok` line only. A run that is interrupted, or that ends in a traceback, has no
+  last line and no block. A run ends so (the two lines of `!` are longer):
+
+  ```
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+  WARNING: STAND-IN, NOT A CIRCUIT: gate ID, control 'NAME', which must pass: SENTENCE
+           This control is there to show that the gate can pass. Whatever it gives, it shows nothing about any circuit.
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+  all checks passed (5 notes; IN 1 GATE EVERY CONTROL THAT MUST PASS IS A STAND-IN, NOT A CIRCUIT: ID)
+  ```
+
+- *The last line names the gates* whichever it is: beside the count of notes, as here, for a pass, every kind of part
+  run and a part; after the count of failures otherwise (`2 FAILED (IN 1 GATE EVERY CONTROL ...: ID)`); and the join's
+  as a run's. A gate of whose controls that must pass some have a `stand_in` and some have none is named apart (`IN 1
+  GATE SOME BUT NOT ALL CONTROLS THAT MUST PASS ARE STAND-INS, NOT CIRCUITS: ID`). The block and the last line speak of
+  the registry's entries alone. They are the same whether the control passed, failed or was not run, and they say
+  nothing of what the gate gave on its parcel's work, which its own lines say. A run that stops before the registry is
+  checked has them too, once `gates/parcels.json` has been read.
+- The warnings, the block, what the last line says of stand-ins and the sentence wherever it is quoted are printed in
+  ASCII: a letter outside it is written out as an escape (`\xb1`), so that these lines are the same whatever letters the
+  output stream can hold, and the same in every part. (A control's name in its other lines is printed as it stands.)
+- A control that is a stand-in is no failure and no note, and it changes no exit code. `--hash`, a refusal and the usage
+  text are no runs, and say nothing of it. Where no registered gate has a stand-in, and no gate prints the words, no
+  line has a word of this.
+
+What the command does not find, and does not say:
+
+- a stand-in of which neither the gate nor the entry says a word;
+- the words in another case, with a second space or cut by a line's end: they are matched exactly, within one line; and
+  words that a gate only quotes count as said;
+- without `--controls`, a gate that prints the words now, where neither its kept run nor its entry has them;
+- the words in what the lead's tests or a gate's own tests print: they are not looked for there;
+- whether the sentence is true;
+- a control whose `stand_in` is missing or malformed, in the block and the last line: it has its FAIL, and they leave it
+  out, and with it its gate if that gate has no other stand-in that must pass;
+- a warning beside the FAIL line of a control that did not do as it must;
+- a control whose `must` is neither word, in the block and the last line: it has its FAIL.
+
+**A control judged at a looser line.** A control that must pass can also run the gate on a circuit and judge it at a
+looser line than the gate's pass line. It is said as a stand-in is, by three things together: the gate prints a line
+that holds the words `WARNING: LOOSER LINE, NOT THE PASS LINE`; the control's kept run holds that line; and the
+control's entry in the registry has a key `looser_line`, a sentence that says at which lines it is judged. All that is
+said above of a stand-in holds of it, in the same places and by the same rules, with its own words: a `looser_line`
+that is no sentence on one line is refused before anything runs; the words without the key, or the key without the
+words, are a FAIL by name, in the kept run wherever the registry's check reaches the control's entry (a check that
+stops, as on an entry that is missing or of the wrong shape, holds no kept run's words that it had not reached, and
+the run fails all the same) and in what the gate prints now when the control is run; a gate that prints the words
+on its parcel's work and passes there is a FAIL that says that what passed was judged at a looser line, not the pass
+line; and every run that reaches its last line warns of each such control that must pass in the same places as of a
+stand-in, with these words. Its line in the block is `This control is judged at a looser line than the pass line. A
+pass there says nothing of the pass line.`, and its last line says `IN 1 GATE EVERY CONTROL THAT MUST PASS IS JUDGED
+AT A LOOSER LINE, NOT THE PASS LINE: ID`, or, of a gate of whose controls that must pass some have a `looser_line` and
+some have none, `IN 1 GATE SOME BUT NOT ALL CONTROLS THAT MUST PASS ARE JUDGED AT A LOOSER LINE, NOT THE PASS LINE:
+ID`. These words say what the registry holds: that the control is judged at a looser line, not that it passes there
+only. What the command does not find of a stand-in, above, it does not find of these words either.
+
+Where a tree has both kinds, the stand-ins are said first, then the controls at a looser line, each kind in the
+registry's order: among the start's lines, in the block and in the last line. A control may be of both kinds, its entry
+with both keys and its gate printing both lines; then each kind is held and said on its own, and after the control's
+`ok` line its two warnings follow, the stand-in's first. A stand-in's own sentence says the lines it is judged at:
+gate F4's control that must pass is judged at a looser line too, says so in its `stand_in` (a spacing of 0.15 UI, where
+the pass line is 0.02), and has no `looser_line`; its gate says that line in its own lines that begin `WARNING:
+STAND-IN, NOT A CIRCUIT`, and prints no `WARNING: LOOSER LINE, NOT THE PASS LINE`. A run whose registry has one control
+of each kind that must pass ends so (the two lines of `!` are longer, as above):
+
+```
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+WARNING: STAND-IN, NOT A CIRCUIT: gate ID, control 'NAME', which must pass: SENTENCE
+         This control is there to show that the gate can pass. Whatever it gives, it shows nothing about any circuit.
+WARNING: LOOSER LINE, NOT THE PASS LINE: gate ID2, control 'NAME2', which must pass: SENTENCE2
+         This control is judged at a looser line than the pass line. A pass there says nothing of the pass line.
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+all checks passed (5 notes; IN 1 GATE EVERY CONTROL THAT MUST PASS IS A STAND-IN, NOT A CIRCUIT: ID; IN 1 GATE EVERY CONTROL THAT MUST PASS IS JUDGED AT A LOOSER LINE, NOT THE PASS LINE: ID2)
+```
 
 The judge runs from source, in three ways, beside R1 and R2. First, `gates/run` imports nothing from the tree in
 its own process: N, the band and the dividers of `spec/budget.py` are asked of a child process. Second, every
@@ -409,8 +555,11 @@ with `-I -B`, which runs a stub's `write_profile.py` by `runpy` in its own proce
 temporary directory outside it). Gate R, registered on 2026-12-13 and read by the lead from its code on its seam,
 writes under `build/reference-gate/` (a directory for each run, named by the seed and the process, for the request
 and the work's answer) and, through `sim/spice.py`, under `build/sim/gateR-*`, and no compiled file (the work runs
-with `-I -B`). No two write the same file. A gate registered later is to be read for the same before it is run with
-others.
+with `-I -B`). The four cell gates, read from their code at 68e50a2, write under `build/gate-F1/`, `build/gate-F2/`,
+`build/txstage_gate/` (F3) and `build/gate-f4/`, and through `sim/spice.py` under `build/sim/` in directories whose
+names begin `f1_`, `f2_`, `f3_` and `f4_`, and no compiled file (each starts the work with `-I -B`); by the registry's
+commands each runs up to four simulators at once, whatever `--jobs` says of the gates. No two write the same file.
+A gate registered later is to be read for the same before it is run with others.
 
 What it cannot show. A pass shows what the command saw at its looks, and no more: a process a gate's or a
 control's child starts that leaves its process group stays alive into the next steps, and between two looks of
@@ -583,7 +732,8 @@ each registered gate's own tests (`own-tests:M`); and, for each registered gate 
 (`controls:M`) and its run on its parcel's work (`gate:M`, which is the note that the work is not there yet when it is
 not). A gate's units are there whatever is on the disk. On the tree of 2026-12-12 there are 28: 16 modules, then four
 of each of the three kinds of a gate's units. Since gate R was registered (2026-12-13) there are 31: the same 16
-modules, then five of each kind.
+modules, then five of each kind. With the four cell gates registered too there are 43: the same 16, then nine of
+each kind.
 
 **A part** is `python -I gates/run --part=UNIT,UNIT,...`, given alone: with any other option it is refused, as a
 unit that is no unit of the tree, a unit named twice and an empty name are, exit code 2, before anything runs. It
@@ -592,21 +742,24 @@ whatever order they were given in (the same clearing, the same look at each gate
 comparison of the tree's bytes after each), makes the end's checks, and prints for each unit the lines a whole run
 prints for it, with one difference: each module of the lead's tests is run in a unittest process of its own
 (`discover` with the module's name as its pattern) and its line names the module (`ok    the lead's tests
-(tests/test_run.py) pass: 185 tests (0 skipped)`), where a whole run runs every module in one process and prints one
+(tests/test_run.py) pass: N tests (0 skipped)`), where a whole run runs every module in one process and prints one
 line. Before its last line a part prints two lines of its own. `PART UNITS: ` and an object: the units it was told,
 the units it ran, each with the count of lines, notes and failures it printed, the same counts for the start's checks
 and for the end's, and where the environment check's lines stand. `PART TREE: ` and an object: the digest of the tree
 when the run first takes its bytes (the SHA-256 of every file `env/run` alone would send of it, below, by its path and
 the SHA-256 of its bytes) and each registered gate's hash, taken after the end's checks. Its last line is `N FAILED`
 (exit code 1) or `part run (a part of a whole run, to be joined: N units): no pass given (N notes)` (exit code 3): a
-part gives no pass. A part that stops at the start (R1 or the clearing, R3, a tree that cannot be listed) ends as a
-whole run does there, without its own two lines, and the join names it as not whole.
+part gives no pass. Where a control that must pass is a stand-in or is judged at a looser line, the block of warnings
+stands between those two lines and the last, which names the gate, as in a whole run. A part that stops at the start
+(R1 or the clearing, R3, a tree that cannot be listed) ends as a whole run does there, without its own two lines, and
+the join names it as not whole.
 
 **The join** is `python -I gates/run --join PARTDIR ...`, given alone; each directory holds a part's output as it
 came (`output.txt`) and its exit code (`exit.txt`). It runs nothing. It prints the start's lines once, each unit's
 lines in a serial run's order (the lead's tests as one line, their counts added, when every module passed), the
 environment check's lines once (in the unit where a serial run would print them: the first, in a serial run's order,
-of the units that asked), the end's lines once, then its own failures, a blank line and its verdict. The verdict is
+of the units that asked), the end's lines once, then its own failures, a blank line and its verdict, under the block of
+warnings and naming their gates where the tree it stands in has a stand-in or a control at a looser line. The verdict is
 `all checks passed (N notes)`, exit code 0, only if every one of these holds; each that does not is a FAIL by name,
 the last line `N FAILED`, exit code 1:
 
@@ -626,9 +779,24 @@ the last line `N FAILED`, exit code 1:
 - for each unit a part ran, its lines hold what a whole run prints for it when it passes: a module's ok line, a
   gate's own tests' one ok line (its pass line, with its own id and its own directory of tests, where that directory
   is there in the tree the join stands in, and the line that it has none where it is not: since OC11 by the one
-  function, `gate_tests_there`, that a serial run asks), each control's two ok lines in the registry's order with
-  the last control's last, the gate's note or, last, its `ok    gate M passes`;
+  function, `gate_tests_there`, that a serial run asks), each control's two ok lines in the registry's order (between
+  them the warning of a stand-in and the warning of a looser line, where the control is of either kind, the stand-in's
+  first) with the last control's last, the gate's note or, last, its `ok    gate M passes`;
+- every part warns of stand-ins and of looser lines as the registry of the tree the join stands in owes. Three things
+  are held whole, and a FAIL names the part, the place, what is owed and what is there: the warnings among the start's
+  lines (these and no others, in the order a run prints them), the lines of the block directly above its last line,
+  and the gates named in its last line. Of a control that it ran and that is of either kind, the warnings must stand
+  directly after the control's `ok` line, the stand-in's first; where one does not, a FAIL names the part, the control,
+  its kind and what is owed;
+- no part says that a gate passes which printed the words of a stand-in or of a looser line on its parcel's work: a
+  FAIL names the part and the gate, one for each kind of words;
 - a part's directory is read once (two arguments naming one directory are a failure), and one part at least is given.
+
+Two faults in a part's warnings fail for another reason than that: a warning given twice after a control (the
+unit's lines are not those of a whole run) and a block that lacks one of its two lines of `!`, or has one changed (no
+whole part's output). Three are not found, and no run of the command makes them: a warning that stands at another place
+among the start's lines, in the same way in every part; one too many among the end's lines, in every part alike; and one
+too many among the lines a gate printed in a control, which are that gate's own.
 
 For a tree on which a serial whole run passes, the join prints that run's lines byte for byte, but for what any two
 runs print differently (a line that ends in its time); a test holds it on a copy of made-up gates, tests and
@@ -656,9 +824,10 @@ joined to standard output), waits for all, keeps each part's output, exit code a
 `build/`, runs the join from the tree, prints what it prints and exits with its code. A
 part whose `env/run` did not run (its codes 3, 4 and 5) is a failure by name, never a part left out. It starts no
 container itself, and writes what it did, and when, in `OUTDIR/start.txt`, and the id of each process it started in
-`OUTDIR/pids.txt`. `gates/parts.json` holds four parts for a machine of six cores: gate A's own tests alone, gate D's
-controls (`controls:D`) alone, the two longest modules of the lead's tests together, and the rest, gate A's controls
-(`controls:A`) among it. Its five parts of 2026-12-12 had gate A's controls alone too; they were set from the seconds
+`OUTDIR/pids.txt`. `gates/parts.json` holds five parts for a machine of six cores: gate A's own tests alone, gate D's
+controls (`controls:D`) alone, the two longest modules of the lead's tests together, the rest, gate A's controls
+(`controls:A`) among it, and, since the four cell gates were registered, their twelve units together (below).
+Its five parts of 2026-12-12 had gate A's controls alone too; they were set from the seconds
 of every unit but those two controls in part runs on 2026-12-12, and, for the two controls, which were not measured
 so, from the lead's approximate minutes for them in one serial whole run on the tree f8741f9, read from the times of
 the files it left (gate D's 71, gate A's 67). The lead's two whole runs of 2026-12-12 through `env/run` on aibox, on
@@ -668,7 +837,8 @@ none of them in the tree; the three counts agree): gate D's controls 4,418 s in 
 in their part (about 74 and 68 minutes), gate A's 1,381 s and 1,505 s (about 23 and 25 minutes). By the same files the
 last part's whole run took 2,781 s and gate A's controls 1,505 s in theirs: added, 4,286 s, under 4,500 s, and so is
 every other part but gate A's own tests (7,873 s that part's whole run), which bounds the whole. The sum is no
-measured run: the four parts have not been run together. `tests/test_parts.py`, in the last part, grew in OC10's
+measured run: no run is recorded here of the four parts of 2026-12-13 (OC10's, gate A's controls in the last part)
+together, nor of the five that stand now. `tests/test_parts.py`, in the last part, grew in OC10's
 round from 54 tests to 77; its 77 took from 143 s to 150 s in four runs of the harness on the unbroken tree in the
 image on 2026-12-13 (how loaded the machine was then is not known), where the last part of 2026-12-12 gave its 54 167 s.
 It grew in OC11's round to 97 tests; its 97 took 289 s in one run in the image on 2026-12-13, alone in its process,
@@ -680,13 +850,28 @@ in a part run: by the figures of that gate's README they add some 630 s, which m
 (the 4,408 s and those 630 s), over the 4,500 s and under gate A's own tests. That sum leaves out the runs of
 gates M, A, X and D on their parcels' work, which the last part also holds (`gate:M`, `gate:A`, `gate:X` and
 `gate:D` in `gates/parts.json`) and which, since those parcels were merged (2026-12-16 and 2026-12-17), run on
-work that is there. None of the four has been measured in a part run. In the lead's one serial whole run of a
-tree with all four merged (508e5c3, the tree of 6045f88, `gates/run --controls --jobs 1` in the image on aibox;
-the lead's working ledger, 2026-12-17), which ended "all checks passed (1 notes)" and took 6 h 27 min by its
+work that is there. None of the four has been measured in a part run. In one of the lead's serial whole runs of a
+tree with all four merged, that of 508e5c3 (the tree of 6045f88, `gates/run --controls --jobs 1` in the image on
+aibox; the lead's working ledger, 2026-12-17), which ended "all checks passed (1 notes)" and took 6 h 27 min by its
 container's clock at its start and end, the four gates printed at the end of their runs on the work 248 s (M),
 567 s (A), 75 s (X) and 171 s (D), 1,061 s in all. Added to the 5,000 s above they make that part about 6,100 s,
 still under gate A's own tests; but the four were timed one after another in a serial run, not beside the other
 parts, and by what each gate prints of itself, so the last part's time on the tree as it stands is not known.
+Since the four cell gates were registered their twelve units (`own-tests:F1` to `own-tests:F4`,
+`controls:F1` to `controls:F4` and `gate:F1` to `gate:F4`) are the fifth part, together. Not in the last part: that
+part is put at about 6,100 s above, and by the figures below these would take it past gate A's own tests. In a part
+of their own they run one after another, so that part runs one gate's simulators at a time (by the registry's
+commands each runs up to four at once, above). None of the twelve has been measured in a part run beside other
+parts. Gate F4's controls took about 31 minutes, on an earlier commit (the lead's draft e3ef151, before ffc8b1a
+changed `spec/targets.json`), and gate F3's about 30, each in a part run of that unit alone on aibox with the
+start's and end's checks (the lead's runs of 2026-12-21). Gate F1's controls and own tests took 26
+minutes in one part run of those two units on aibox, on an earlier commit (`cells/ring/gate/README.md`, "Time").
+Gate F2's four kept controls took 246, 255, 242 and 0 s by the gate's own count on aibox, four simulators at once,
+and its own tests 20 s to two minutes (`cells/sampler/gate/README.md`). Gate F4's own tests took 113 s in the image
+(`cells/rotator/gate/README.md`); gate F3's README gives no time for its own. The four `gate:` units are the note
+that the work is not there: no cell parcel's work is in the tree. Added, about 6,200 s and gate F3's own tests,
+under gate A's own tests (7,873 s); but they were measured apart, at different loads, some by a gate's own count,
+so that part's time is not known.
 
 What a joined pass rests on that a serial pass does not, and what it does not show:
 

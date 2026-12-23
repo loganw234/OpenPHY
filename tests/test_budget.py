@@ -603,7 +603,7 @@ class TransmitBudget(unittest.TestCase):
         ('limits_of_this_budget', 'pins_or_pad'): '7cf51eaa9410d67fa89e85e02f5474e67e6392232e8cc545bb5c27e35d11ba99',
         ('limits_of_this_budget', 'random_independent'): '54344273bf1e74c681925d3df23b1d336a5b8e482f15c8dd1e61fa01c054b564',
         ('limits_of_this_budget', 'return_loss'): 'a678989fbd0fb4818bebdb5965cc09410bbe7777f3cb261a20bf0ae4166a659f',
-        ('limits_of_this_budget', 'ring_measurement'): '3bb0b36bd8564a0c67fa2d5cf0544ee6f80d2aeaefddb873f7c03ad1fb516a24',
+        ('limits_of_this_budget', 'ring_measurement'): '62774ee72dc11aca46a3175fc52b2ae5ac81ef61c7de569cfc6e961f452a44c5',
         ('limits_of_this_budget', 'separate_clock'): 'd0c344bd187acadb161050f038112ec7635e33d985095a709e68cfd761709759',
         ('limits_of_this_budget', 'ssc_residual'): '153fb5787add74e39bc7e39c736481bedd204e8548dada4222bcd11b9c965d7c',
         ('limits_of_this_budget', 'stressed_eye_2g5'): 'f2a55aabfacff2b8b8b74a67823b093deab60a729915462224887a6b3957bfd6',
@@ -667,7 +667,7 @@ class TransmitBudget(unittest.TestCase):
         "width_at_1e12": "not the width's definition",
         "random_independent": "assumes they are independent",
         "channel_with_temperature": "temperature and humidity",
-        "ring_measurement": "not argued",
+        "ring_measurement": "argues against both and proposes another",
         "subset_showing": "no line of the budget judges that showing",
         "incoming_meaning": "the stimulus of the protocol that sets the rate's",
         "clock_path_supply": "through the clock path that feeds it",
@@ -843,7 +843,7 @@ class TransmitBudget(unittest.TestCase):
     def test_the_registered_gates_pass_lines_are_the_ones_they_were_registered_with(self):
         with io.open(os.path.join(ROOT, "gates", "parcels.json"), encoding="utf-8") as f:
             reg = json.load(f)["registered"]
-        self.assertEqual(sorted(p["id"] for p in reg), ["A", "D", "M", "R", "X"])
+        self.assertEqual(sorted(p["id"] for p in reg), ["A", "D", "F1", "F2", "F3", "F4", "M", "R", "X"])
         # Gate R has no pass lines in spec/targets.json: the lines it judges by are in spec/reference.json, of which
         # the registry holds no hash. The registry holds for it the hash of no lines, as gates/run takes it.
         self.assertNotIn("R", self.t["pass_lines"])

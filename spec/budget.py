@@ -165,8 +165,10 @@ ALLOT_NOTE = ("Every figure here is the lead's proposal. None is measured. Parce
 DUTY_NOTE = ("tx_duty_cycle_ui_pp is a range: any clock's high time lies within 0.020 UI of half its period (0.010 "
              "either way). So every rising and falling edge that bounds a bit lies in a band of the rate's phase "
              "spacing plus this range (edge_band_ui_pp), whichever way a stage forms its windows. A gate that applies "
-             "clock errors applies them to the edges, inside that band, and never adds them to a result. No gate yet "
-             "holds the duty range: the output stage's gate draft applied +-0.020, which is twice it.")
+             "clock errors applies them to the edges, inside that band, and never adds them to a result. Gate F3 "
+             "applies the range as this note gives it: each of its four clocks' high time at either end of "
+             "applied_duty_cycle_ui_pp, 0.010 UI either way, its falling edge moved (that gate's README, 'The clock "
+             "errors'). No other gate applies a duty range.")
 
 # The protocols' own transmit limits (the lead's decisions of 2026-12-10, third round, brief-SB3.md): PCI Express from
 # the specification itself, by table and page, figures only. protocol -> rate ("%g" Gb/s, so "5", never "5.0") -> entry.
@@ -1061,7 +1063,14 @@ LIMITS = {
     "channel_with_temperature": "The receiver must keep its error ratio as the channel's loss changes with temperature "
                                 "and humidity (VRP2, p1369); no sum or line counts that change.",
     "ring_measurement": "The ring line's measurement band (10 kHz to 2.5 GHz) and cycle count (1e5) are assumed, the "
-                        "lead's, and not argued; gate F1's writer is to argue them.",
+                        "lead's. Gate F1's README (its check 8) argues against both and proposes another, which this "
+                        "file has not taken: for edges one bit apart and a phase spectrum falling as 1/f^2, the "
+                        "band's upper edge leaves out about 12 percent of the rms (it should be 20 GHz or more, or no "
+                        "band); the lower edge and the count do nothing for white noise, the count setting only the "
+                        "uncertainty; flicker noise is the one thing the lower edge touches. Its proposal: the band "
+                        "'edge to edge, sources white to at least 20 GHz' and a count set by the uncertainty wanted. "
+                        "The gate measures edge to edge over 40 periods of a transient, with noise sources of its "
+                        "own, and leaves flicker noise out.",
     "standing": "computed",
 }
 

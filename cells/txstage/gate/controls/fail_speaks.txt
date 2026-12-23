@@ -1,0 +1,18 @@
+************************************************************************************************************************
+WARNING: LOOSER LINE, NOT THE PASS LINE: the rate is loosened: the stage is run and judged at 2.5 Gb/s only (--rate-gbps-lower 2.5), where the gate's own line judges it at 2.5 and 5 Gb/s; here it is not run at 5 Gb/s (the ideal source alone is).
+WARNING: LOOSER LINE, NOT THE PASS LINE: a pass here is no pass of gate F3: its own lines are judged only in a run given neither --rate-gbps-lower nor --uncorrelated-ui-lower.
+************************************************************************************************************************
+LOWER: profile profiles/ihp-sg13g2.json; slow corner: section ss, 1.08 V, 125 C
+LOWER: LOWER LINE: only 2.5 Gb/s is run, not 2.5 and 5 Gb/s; the controls and the reports are at 2.5 Gb/s; a pass here is a pass against the lower line only
+LOWER: seed 1: the tones' phases are offset by 0.4170 of one step of 1/8 cycle (give --seed 1 to repeat)
+FAIL   LOWER: netlist: line 431: the card .control is not allowed (subcircuits only; the gate writes models, options, sources, analyses and measurements)
+FAIL   LOWER: netlist: line 432: an element outside any .subckt: echo
+FAIL   LOWER: netlist: line 433: the card .endc is not allowed (subcircuits only; the gate writes models, options, sources, analyses and measurements)
+FAIL   LOWER: netlist: line 434: the card .meas is not allowed (subcircuits only; the gate writes models, options, sources, analyses and measurements)
+PASS   LOWER: guard: the 30 files the gate rests on are as they were before the generator ran
+LOWER: 1 passed, 4 failed, 0 reported; 0 simulator runs in 1 s
+************************************************************************************************************************
+WARNING: LOOSER LINE, NOT THE PASS LINE: the rate is loosened: the stage is run and judged at 2.5 Gb/s only (--rate-gbps-lower 2.5), where the gate's own line judges it at 2.5 and 5 Gb/s; here it is not run at 5 Gb/s (the ideal source alone is).
+WARNING: LOOSER LINE, NOT THE PASS LINE: a pass here is no pass of gate F3: its own lines are judged only in a run given neither --rate-gbps-lower nor --uncorrelated-ui-lower.
+************************************************************************************************************************
+GATE F3: NOT PASSED

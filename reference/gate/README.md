@@ -821,5 +821,38 @@ reports are in the lead's working ledger, which is not in this tree (the copy un
   all five. Six places that it found untrue or short, three of them in this file, were mended by the lead; no
   verifier has read those mends.
 
-No verifier read the work, which does not exist yet. The gate has been run on its stubs, and by the verifiers on
-stubs and files of their copies that they changed; it has not been run on a work of the parcel.
+With the seam of the cell gates parcel R's work, `reference/generator.py`, is in the tree. Its own README,
+`reference/README.md`, names no verifier's reading of it, and none is named here. The gate has been run on its stubs,
+and by the verifiers on stubs and files of their copies that they changed. It has been run on the work. Parcel R's
+README gives the gate's measurement of each member on the generator as commit 55647be has it, on aibox on 2026-12-21,
+and does not say who made that run ("The members"). The files of `reference/` are in this tree as commit ae5fe5e has
+them, but for this file, by `git diff` of ae5fe5e and this tree. Of those files, `reference/README.md`,
+`reference/rows.py`, `reference/tests/breaks.py` and `reference/tests/test_rows.py` differ between 55647be and
+ae5fe5e, by `git diff` of the two; the generator, `reference/kitbook.py`, `reference/choices.json`, the gate's code
+and `authority.json` do not. A writer under the lead's brief (SH1) ran the generator on aibox on 2026-12-22 on two
+requests, twice on each, on a copy of 55647be and on a copy of this seam's tree as it stood just before this paragraph
+was mended a fourth time (commit a94bd8f). The first request held the nineteen members alone, with the corners the
+gate asks of each and gf-s-match's copies, and no drawn device (901 bytes, SHA-256
+3328d6a1552a05fa64ad0bf00f98c4563bab02c784090c25614f786610755d12): its four answers were byte for byte the same,
+42,223 bytes of SHA-256 b9ded36c99199e2bcff5375ebfacbfb659fd1fa61f12779c2742f345ef5f2006. The second was the request
+the gate makes at its kept seed, 20261213, the seed "The members" names: the same members, corners and copies, and the
+three devices the gate draws at that seed (1,543 bytes, SHA-256
+feabb617e1c51cd37d08a3891be9118c85016a1395ecbab8a531deb277e74494): its four answers were byte for byte the same,
+43,196 bytes of SHA-256 bdf095928e9aad1622c2dd2bea75a1bbaaa5dc7e6f1fdbcb9cd3310e814ea8ac, and in each the members were
+as in the first request's answer. So on both requests this tree's work gives the answer of 55647be's generator, whose
+measurements "The members" gives. The same writer ran the gate on the work through the one command (`gates/run
+--part=gate:R`) on aibox the same day, on that copy of commit a94bd8f, whose gate code and work are this tree's (by
+`git diff` of a94bd8f and this tree, which differ under `reference/` in this file alone): the gate printed `GATE R:
+PASSED`, with no FAIL in any part, its devices drawn at seed 2025400079 and each member's figure as "The members"
+gives it, and the one command printed "gate R passes". That writer's earlier runs were each on a commit whose gate
+code is this tree's, by `git diff`. On 2026-12-21, on commit 6de829a, whose files of `reference/` were 8d91b7a's but
+for this file (and 8d91b7a's differ from 55647be's in `reference/README.md` alone), the gate printed `GATE R: PASSED`,
+with no FAIL in any part and its devices drawn at seed 3134579793, and the one command printed "gate R passes". On
+2026-12-22, on commit 4b02f8f, whose files of `reference/` were 7aa5ca1's but for this file (and 7aa5ca1's differ from
+this tree's in `reference/README.md`, `reference/rows.py`, `reference/tests/breaks.py` and
+`reference/tests/test_rows.py`), the generator gave the first request above the same answer,
+b9ded36c99199e2bcff5375ebfacbfb659fd1fa61f12779c2742f345ef5f2006, twice there and twice on 55647be, and the gate
+printed `GATE R: PASSED`, with no FAIL in any part and its devices drawn at seed 4048725449, and the one command
+printed "gate R passes". This paragraph was mended at the seam of the cell gates by that writer, and mended again by
+that writer after the seam merged parcel R at 8d91b7a, at 7aa5ca1 and at ae5fe5e; no verifier had read any of the
+first three mends when it was made, and none has read the fourth.

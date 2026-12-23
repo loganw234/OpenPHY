@@ -201,10 +201,13 @@ netlist does not keep); the cells reports run only there.
   read them (ead032a, as a copy with the lead's planted errors); the lead's seam, the commit after it (66d4b16),
   mends this README, a comment of `prbs_chk.v`, the docstring of `tb/breaks.py` and `tb/run_tests.py` and a comment
   of `tb/run_tests.py` from WPD2's findings. Of the seam, only that comment of `prbs_chk.v` has been read by a
-  verifier since: WMADM, given the one commit (b6741ee) that changed the comment's last line before the merge,
-  read its lines 17 to 19 (the verifiers' briefs and reports, in the lead's working ledger, not in the tree). The
-  parcel was merged into `main`, with parcels M and A, by e5b0dc6 (2026-12-16); its message says that the serial
-  whole run of its tree (`gates/run --controls --jobs 1`, in the image on aibox) passed.
+  verifier since: WMADM, given the one commit (b6741ee) that changed the comment's last line before the merge, as
+  a copy with the lead's planted errors (by its report the copy differed from the commit at three lines, all in
+  `tests/test_run.py` and `tests/test_parts.py`), read its lines 17 to 19 (the verifiers' briefs and reports, in the
+  lead's working ledger, not in the tree). The parcel was merged into `main`, with parcels M and A, by e5b0dc6
+  (2026-12-16); its message says that the serial whole run of its tree (`gates/run --controls --jobs 1`, in the image
+  on aibox) passed. The push that an earlier text of this item named as still owed has been made: `main` is public,
+  that merge in it.
 
 ## Breaks (a test that cannot fail is not a test)
 

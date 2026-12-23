@@ -1,0 +1,11 @@
+gate F2  work: cells/sampler/gate/stubs/fail_speaks  profile: profiles/ihp-sg13g2.json
+        python 3.12.3
+        the slow corner: ss, 1.08 V, 125 C; clock 1.5 GHz, resolve within 333.3 ps
+        draw 1 (--draw 1 repeats it): tone phase base 12.093 deg, mismatch seeds 888599, 841236
+        common-mode tone on checks 1, 2, 3, 4 and 5: 150 mVpp at 120 MHz on both inputs; check 1 also at the stressed eye's height for 5 Gb/s, 100 mVpp
+        this process is closed: prctl(PR_SET_DUMPABLE, 0) returned 0
+        sys.path: 2 entries in the tree taken off before the parcel's first process; every module the gate uses was loaded before
+FAIL    0a  refused: the netlist line 30: .meas is refused; the netlist may hold subcircuits only (.subckt, .ends, X and C lines)
+FAIL    --  the interface was refused, so no simulation was run
+        0 passed, 2 failed; in 0 s
+GATE F2: NOT PASSED

@@ -83,7 +83,7 @@ class Copy(object):
     tree was stopped after an hour for this), and a parcel's code would run under the tests' process.
 
     A copy holds the registered parcels of WRITTEN_WITH and no other: a parcel registered since (R, at its gate's
-    seam on 2026-12-13) is taken out of the copy's registry and its directories out of the copy, so that what
+    seam on 2026-12-13, and F1 to F4 after it) is taken out of the copy's registry and its directories out of the copy, so that what
     these tests expect the command to print (which gates it names, how many notes it ends with) does not change
     with each registration. So no test that uses a copy shows what the command does with such a parcel: that is
     seen only where the command is run on the tree itself."""
@@ -298,8 +298,8 @@ class TheOneCommand(unittest.TestCase):
         self.fails_with("zzz/a.txt is under no parcel's directories and not the lead's")
 
     def test_a_file_in_a_reserved_place(self):
-        self.c.write("cells/ring/a.txt", "x\n")
-        self.fails_with("but parcel F1 is not registered, so it has no gate")
+        self.c.write("layout/a.txt", "x\n")
+        self.fails_with("but parcel L is not registered, so it has no gate")
 
     def test_two_owners_of_one_place(self):
         reg = self.c.json("gates/parcels.json")
@@ -1568,8 +1568,8 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
     def test_names_that_are_not_registered_parcels_are_refused_before_anything_runs(self):
         out = self.refused("--controls=Q")
         self.assertIn("--controls=Q: Q is no registered parcel (the registered parcels are M, A, X, D)", out)
-        out = self.refused("--controls=M,F1,m")
-        self.assertIn("--controls=M,F1,m: F1, m are no registered parcel", out)       # F1 is reserved, not registered
+        out = self.refused("--controls=M,L,m")
+        self.assertIn("--controls=M,L,m: L, m are no registered parcel", out)         # L is reserved, not registered
         for bad in ("--controls=", "--controls=M,", "--controls=,M", "--controls=M,,A"):
             out = self.refused(bad)
             self.assertIn("an id is empty", out)
@@ -1935,35 +1935,35 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
                "run.selected_ids = then_changed\n")
 
     def test_a_gate_registered_after_the_selection_was_checked_cannot_turn_a_part_run_into_a_pass(self):
-        """The tree holds a whole gate for parcel F1 (reserved). Just after the selection is checked, a driver
-        writes a registry in which F1 is registered with that gate and its hashes right. Every gate registered
-        before is named, F1 is not. One reading of the registry: the checks see F1's gate with no registered parcel
-        and fail; with a second reading the checks would pass, F1's controls would be left out unnamed, and the
+        """The tree holds a whole gate for parcel L (reserved). Just after the selection is checked, a driver
+        writes a registry in which L is registered with that gate and its hashes right. Every gate registered
+        before is named, L is not. One reading of the registry: the checks see L's gate with no registered parcel
+        and fail; with a second reading the checks would pass, L's controls would be left out unnamed, and the
         run would be a pass."""
         TheOneCommand.these_are_the_leads_tests(self, TheOneCommand.A_TEST % 1)
         before = self.ids()
         reg = self.c.json("gates/parcels.json")
-        at = [p["id"] for p in reg["reserved"]].index("F1")
+        at = [p["id"] for p in reg["reserved"]].index("L")
         reserved = reg["reserved"].pop(at)
         gate = reserved["directories"][0] + "gate"
-        self.c.write(gate + "/check.py", "print('GATE F1: PASSED')\n")
+        self.c.write(gate + "/check.py", "print('GATE L: PASSED')\n")
         reg["registered"].append(dict(reserved, gate=gate + "/", command=[gate + "/check.py"], work=reserved["directories"][0] + "absent.v",
-                                      verdicts={"passed": "GATE F1: PASSED", "not_passed": "GATE F1: NOT PASSED"}))
+                                      verdicts={"passed": "GATE L: PASSED", "not_passed": "GATE L: NOT PASSED"}))
         self.c.put_json("gates/parcels.json", reg)
         self.fake_controls()
         later = self.c.json("gates/parcels.json")
         said = [l.split() for l in self.c.run("--hash")[1].splitlines()]
-        f1 = [p for p in later["registered"] if p["id"] == "F1"][0]
-        f1["gate_sha256"] = [l[1] for l in said if l[:1] == ["F1"] and len(l) == 2][0]
-        f1["pass_lines_sha256"] = [l[2] for l in said if l[:2] == ["F1", "pass_lines"]][0]
+        entry = [p for p in later["registered"] if p["id"] == "L"][0]
+        entry["gate_sha256"] = [l[1] for l in said if l[:1] == ["L"] and len(l) == 2][0]
+        entry["pass_lines_sha256"] = [l[2] for l in said if l[:2] == ["L", "pass_lines"]][0]
         self.c.put_json("gates/parcels.json", later)
-        code, out = self.c.run("--controls=" + ",".join(before), with_tests=True)     # F1 as registered from the start
+        code, out = self.c.run("--controls=" + ",".join(before), with_tests=True)     # L as registered from the start
         self.assertNotIn("FAIL", out)
-        self.assertIn("the controls of gate F1 were not run", out)
+        self.assertIn("the controls of gate L were not run", out)
         self.assertEqual(code, 3, out)
         self.c.put_json("tests/fake_later.json", later)
         now = json.loads(json.dumps(later))
-        now["registered"] = [p for p in now["registered"] if p["id"] != "F1"]
+        now["registered"] = [p for p in now["registered"] if p["id"] != "L"]
         now["reserved"].insert(at, reserved)
         self.c.put_json("gates/parcels.json", now)
         for jobs in (("--jobs", "1"), ("--jobs", "3")):
@@ -1971,7 +1971,7 @@ class SomeGatesAndManyAtOnce(unittest.TestCase):
             self.assertNotIn("all checks passed", out)
             self.assertNotEqual(code, 0, out)
             self.assertIn("FAIL  registry: there is a gate at %s and no registered parcel owns it" % gate, out)
-            self.assertNotIn("gate F1, control", out)
+            self.assertNotIn("gate L, control", out)
             self.assertEqual(code, 1, out)
             self.assertEqual(self.c.json("gates/parcels.json"), later)       # the driver did change the registry
             self.c.put_json("gates/parcels.json", now)
@@ -3980,6 +3980,1177 @@ class ThePieces(unittest.TestCase):
             finally:
                 sys.stdout = keep
             self.assertIn(want, out.getvalue(), text)
+
+
+# A stand-in as a control. The words are written out here and not taken from gates/run: a gate prints the first of them
+# itself, in this spelling, and its kept runs hold it.
+STAND_IN = "WARNING: STAND-IN, NOT A CIRCUIT"
+IN_PLACE = "ideal elements in place of the interpolator, judged at 0.15 UI where the pass line is 0.02 UI"
+M_WARNS = STAND_IN + ": gate M, control 'pass 1', which must pass: " + IN_PLACE
+A_WARNS = STAND_IN + ": gate A, control 'fail 0', which must fail: " + IN_PLACE
+SHOWS = "         This control is there to show that the gate can pass. Whatever it gives, it shows nothing about any circuit."
+M_BLOCK = ["!" * 118, M_WARNS, SHOWS, "!" * 118]
+EVERY = "IN %d GATE%s EVERY CONTROL THAT MUST PASS IS A STAND-IN, NOT A CIRCUIT: %s"
+SOME = "IN %d GATE%s SOME BUT NOT ALL CONTROLS THAT MUST PASS ARE STAND-INS, NOT CIRCUITS: %s"
+M_ONLY = EVERY % (1, "", "M")
+
+
+def make_stand_in(c, gate, n, entry=True, kept=True, printed=True, said=IN_PLACE):
+    """In copy c, whose gates have fake_controls: control n of gate (0 must fail, 1 must pass) made a stand-in. entry:
+    its entry in the registry says so in stand_in; kept: its kept run holds the marker; printed: its gate prints it."""
+    reg = c.json("gates/parcels.json")
+    control = [p for p in reg["registered"] if p["id"] == gate][0]["controls"][n]
+    line = "%s: made up by a test" % STAND_IN
+    if printed:
+        c.swap(control["command"][0], "print('PASS  %s %d')\n" % (gate, n), "print(%r)\nprint('PASS  %s %d')\n" % (line, gate, n))
+    if kept:
+        c.write(control["kept"], line + "\n" + c.read(control["kept"]))
+    if entry:
+        control["stand_in"] = said
+    c.put_json("gates/parcels.json", reg)
+
+
+WORK_FAILS = ("gate M does not pass: on the parcel's work its verdict was passed and it printed '%s', so what passed is no "
+              "circuit" % STAND_IN)
+
+
+class Work(object):
+    """Parcel M's work made to be there in copy c, and gate M's own command a script that passes on it."""
+
+    TEXT = "# stands for the parcel's work\n"
+
+    def __init__(self, c):
+        self.c = c
+        c.write("model/loop.py", self.TEXT)
+        reg = c.json("gates/parcels.json")
+        reg["registered"][0]["command"] = ["model/gate/fake_M_run.py"]
+        self.last = reg["registered"][0]["verdicts"]
+        c.put_json("gates/parcels.json", reg)
+        self.gate("")
+
+    def gate(self, first, passed=True):
+        """The gate's own command runs first, then prints a figure and its verdict."""
+        self.c.write("model/gate/fake_M_run.py", "import sys\n%sprint('PASS  M on its work')\nprint(%r)\nsys.exit(%d)\n" % (
+            first, self.last["passed" if passed else "not_passed"], 0 if passed else 1))
+
+
+class StandIns(unittest.TestCase):
+    """A control whose gate is run on a stand-in, not a circuit: its entry says so in the key stand_in, its kept run
+    holds the marker, and every run says it where nobody can miss it. Every gate has two made-up controls (0 must fail,
+    1 must pass), as in SomeGatesAndManyAtOnce, and gate M's second is the stand-in unless a test says otherwise."""
+
+    fake_controls = SomeGatesAndManyAtOnce.fake_controls
+    same_either_way = SomeGatesAndManyAtOnce.same_either_way
+
+    def setUp(self):
+        self.c = Copy()
+        self.addCleanup(self.c.close)
+        self.c.drop_profiles()          # the notes counted below are made in the copy
+        self.fake_controls()
+
+    def loaded(self):
+        """The copy's gates/run as a module (it runs nothing when loaded so)."""
+        import importlib.machinery
+        import importlib.util
+        loader = importlib.machinery.SourceFileLoader("one_command_stand_ins", self.c.path("gates/run"))
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader("one_command_stand_ins", loader))
+        sys.dont_write_bytecode, before = True, sys.dont_write_bytecode
+        try:
+            loader.exec_module(module)
+        finally:
+            sys.dont_write_bytecode = before
+        return module
+
+    def ends(self, out, last):
+        """out ends with gate M's block and, directly under it, the last line given."""
+        self.assertEqual(lines_of(out)[-6:], M_BLOCK + [last, ""], out)
+
+    # --- the entry's key
+
+    def test_a_stand_in_that_is_no_sentence_on_one_line_is_refused_by_name_before_anything_runs(self):
+        """Rule 1: stand_in is a string that is not blank and is one line; every other kind is a fault that names the
+        gate and the control, of a control that must fail too; one that is so is none."""
+        r = self.loaded()
+        reg = self.c.json("gates/parcels.json")
+        for n, control in ((0, "fail 0"), (1, "pass 1")):
+            for said in ("", " ", " \t ", None, 0, 3, True, False, [IN_PLACE], {"for": IN_PLACE}, "one\ntwo", "one\n", "\none",
+                         "one\rtwo", "one\x0ctwo", "one\x85two", "one two"):
+                reg["registered"][0]["controls"][n]["stand_in"] = said
+                self.assertEqual(r.registry_faults(reg), [
+                    "registry: parcel M, control '%s': its stand_in is %r; it is a sentence, on one line, that says what "
+                    "stands in for what" % (control, said)])
+            for said in (IN_PLACE, "x", "  a space at each end ", "a tab\tin it", "\u03c9 at \xb10.15 UI"):
+                reg["registered"][0]["controls"][n]["stand_in"] = said
+                self.assertEqual(r.registry_faults(reg), [], repr(said))
+            del reg["registered"][0]["controls"][n]["stand_in"]
+        self.assertEqual(r.registry_faults(reg), [])
+        reg["registered"][0]["controls"][1]["stand_in"] = "\u03c9\nat"
+        self.assertIn(r"its stand_in is '\u03c9\nat'; ", r.registry_faults(reg)[0])         # the sentence is quoted in ASCII
+        make_stand_in(self.c, "M", 1, said="two\nlines")
+        code, out = self.c.run()
+        self.assertIn("FAIL  before anything was run: registry: parcel M, control 'pass 1': its stand_in is ", out)
+        self.assertEqual((code, last_line(out)), (1, "1 FAILED"), out)
+        self.assertNotIn("spec/rates.json", out)
+
+    # --- the entry and what the gate prints agree
+
+    def test_the_marker_is_these_words_in_this_spelling_and_an_entry_without_it_or_it_without_an_entry_is_a_fault(self):
+        """Rule 2, the comparison itself: a case on each side. The words in another case, without their comma or cut by a
+        line's end are not the marker: with a stand_in in the entry they are a fault, with none they are no word of a
+        stand-in."""
+        r = self.loaded()
+        plain, stands = {"name": "x"}, {"name": "x", "stand_in": IN_PLACE}
+        self.assertEqual(r.mark_faults(plain, "PASS  x\nGATE M: PASSED\n"), [])
+        self.assertEqual(r.mark_faults(stands, "PASS  x\n   %s: y\nGATE M: PASSED\n" % STAND_IN), [])
+        self.assertEqual(r.mark_faults(plain, "PASS  x\n   %s: y\nGATE M: PASSED\n" % STAND_IN),
+                         ["holds '%s' and its entry in gates/parcels.json has no stand_in, which must say what stands in "
+                          "for what" % STAND_IN])
+        for text in ("PASS  x\nGATE M: PASSED\n", "", STAND_IN.lower(), STAND_IN.replace(",", ""), STAND_IN.replace("NOT ", "NOT\n")):
+            self.assertEqual(r.mark_faults(stands, text), ["does not hold '%s' and its entry in gates/parcels.json has "
+                                                           "a stand_in (%s)" % (STAND_IN, IN_PLACE)], text)
+            self.assertEqual(r.mark_faults(plain, text), [], text)
+        self.assertEqual([f.endswith("(\\u03c9 at \\xb1)") for f in r.mark_faults({"stand_in": "\u03c9 at \xb1"}, "")], [True])
+
+    def test_a_kept_run_with_the_marker_and_an_entry_without_a_stand_in_fail_in_every_run(self):
+        """Rule 2: the kept run says stand-in and the entry does not: a FAIL that names the gate and the control, in a
+        run with no option, of another gate's controls, of every control with --jobs, and of a part."""
+        make_stand_in(self.c, "M", 1, entry=False, printed=False)
+        for args in ((), ("--controls=A",), ("--controls", "--jobs", "2"), ("--part=gate:A",)):
+            code, out = self.c.run(*args, with_tests=args[:1] == ("--part=gate:A",))
+            self.assertIn("FAIL  registry: parcel M, control 'pass 1': the kept run model/gate/fake_M_1.txt of gate M holds "
+                          "'%s' and its entry in gates/parcels.json has no stand_in" % STAND_IN, out)
+            self.assertNotIn("ok    registry", out)
+            self.assertEqual(code, 1, (args, out))
+
+    def test_an_entry_with_a_stand_in_and_a_kept_run_without_the_marker_fail_in_every_run(self):
+        """Rule 2, the other way about, in the same runs."""
+        make_stand_in(self.c, "M", 1, kept=False, printed=False)
+        for args in ((), ("--controls=A",), ("--controls", "--jobs", "2"), ("--part=gate:A",)):
+            code, out = self.c.run(*args, with_tests=args[:1] == ("--part=gate:A",))
+            self.assertIn("FAIL  registry: parcel M, control 'pass 1': the kept run model/gate/fake_M_1.txt of gate M does not "
+                          "hold '%s' and its entry in gates/parcels.json has a stand_in (%s)" % (STAND_IN, IN_PLACE), out)
+            self.assertNotIn("ok    registry", out)
+            self.assertEqual(code, 1, (args, out))
+
+    def test_a_control_that_must_fail_and_one_whose_must_is_neither_word_are_held_to_the_marker_too(self):
+        """Rule 2 whatever the control's must: one that must fail, and one whose must is neither word."""
+        make_stand_in(self.c, "M", 0, entry=False, printed=False)
+        make_stand_in(self.c, "A", 1, kept=False, printed=False)
+        reg = self.c.json("gates/parcels.json")
+        reg["registered"][1]["controls"][1]["must"] = "either"
+        self.c.put_json("gates/parcels.json", reg)
+        code, out = self.c.run()
+        self.assertIn("FAIL  registry: parcel M, control 'fail 0': the kept run model/gate/fake_M_0.txt of gate M holds ", out)
+        self.assertIn("FAIL  registry: parcel A, control 'pass 1': the kept run tools/profile/gate/fake_A_1.txt of gate A does "
+                      "not hold ", out)
+        self.assertEqual(code, 1, out)
+
+    def test_what_the_gate_prints_now_is_held_to_its_entry_whatever_its_verdict(self):
+        """Rule 2 when the control is run: the gate prints the marker now and the entry says nothing, or the other way
+        about, for a control that must pass, one that must fail and one that stops without a verdict; a gate that
+        printed nothing at all is only said to have reached no verdict."""
+        make_stand_in(self.c, "M", 0, entry=False, kept=False)
+        make_stand_in(self.c, "M", 1, printed=False)
+        make_stand_in(self.c, "A", 0, entry=False, kept=False)
+        self.c.write("tools/profile/gate/fake_A_0.py", "print(%r)\nraise SystemExit(4)\n" % STAND_IN)
+        make_stand_in(self.c, "A", 1)
+        self.c.write("tools/profile/gate/fake_A_1.py", "raise SystemExit(4)\n")
+        code, out = self.c.run("--controls=M,A")
+        self.assertNotIn("FAIL  registry", out)
+        now = [l for l in lines_of(out) if "what the gate prints now" in l and " hold" in l]
+        self.assertEqual(now, [
+            "FAIL  gate M, control 'fail 0': what the gate prints now holds '%s' and its entry in gates/parcels.json has no "
+            "stand_in, which must say what stands in for what" % STAND_IN,
+            "FAIL  gate M, control 'pass 1': what the gate prints now does not hold '%s' and its entry in "
+            "gates/parcels.json has a stand_in (%s)" % (STAND_IN, IN_PLACE),
+            "FAIL  gate A, control 'fail 0': what the gate prints now holds '%s' and its entry in gates/parcels.json has no "
+            "stand_in, which must say what stands in for what" % STAND_IN], out)
+        self.assertEqual(out.count("the gate reached no verdict"), 2, out)
+        self.assertEqual(code, 1, out)
+
+    @unittest.skipUnless(hasattr(os, "killpg") and sys.version_info >= (3, 11), "process groups: Linux, Python 3.11 or later")
+    def test_a_control_that_was_refused_and_had_printed_is_held_to_its_entry_too(self):
+        """Rule 2 for the one verdict that is refused with something printed: gate M's first control prints the marker
+        and leaves a process in a session of its own that holds its output open. The run says so, and says beside it
+        that the entry has no stand_in."""
+        pid_file = os.path.join(self.c.base, "holder.pid")
+        self.fake_controls(before={("M", 0): "import subprocess\nh = subprocess.Popen([sys.executable, '-I', '-B', '-c', "
+                                              "'import time; time.sleep(40)'], start_new_session=True)\n"
+                                              "open(%r, 'w').write(str(h.pid))\n" % pid_file})
+        make_stand_in(self.c, "M", 0, entry=False, kept=False)
+        try:
+            code, out = self.c.run("--controls=M")
+        finally:
+            if os.path.exists(pid_file):
+                try:
+                    with open(pid_file) as f:
+                        os.kill(int(f.read()), 9)               # the number the control recorded
+                except OSError:
+                    pass
+        self.assertIn("FAIL  gate M, control 'fail 0': a process it left, outside its process group, still held its output open", out)
+        self.assertIn("FAIL  gate M, control 'fail 0': what the gate prints now holds '%s' and its entry" % STAND_IN, out)
+        self.assertEqual((code, last_line(out)), (1, "2 FAILED"), out)
+
+    # --- where it is said
+
+    def test_the_line_of_a_control_that_did_as_it_must_is_followed_by_the_warning(self):
+        """Rule 3, the control's own line, with --jobs as without: of a control that must pass and of one that must
+        fail. The one that must fail is said there and nowhere else: not where the registry is checked, not in the
+        block, not in the last line."""
+        make_stand_in(self.c, "M", 1)
+        make_stand_in(self.c, "A", 0)
+        code, out = self.same_either_way("--controls", jobs=("3",))
+        lines = lines_of(out)
+        for line, warning, kept in (
+                ("ok    gate M, control 'pass 1': passed, as it must", M_WARNS, "gate M, control 'pass 1': the kept run"),
+                ("ok    gate A, control 'fail 0': not passed, as it must", A_WARNS, "gate A, control 'fail 0': the kept run")):
+            at = lines.index(line)
+            self.assertEqual(lines[at + 1], warning, out)
+            self.assertTrue(lines[at + 2].startswith("ok    " + kept), out)
+        self.assertEqual((lines.count(M_WARNS), lines.count(A_WARNS)), (3, 1), out)
+        self.ends(out, "part run (the tests were not run): no pass given (5 notes; %s)" % M_ONLY)
+        self.assertEqual(code, 3, out)
+
+    def test_a_gate_whose_only_stand_in_must_fail_is_in_no_block_and_no_last_line(self):
+        """Rule 3's other side."""
+        make_stand_in(self.c, "A", 0)
+        code, out = self.c.run("--controls")
+        self.assertEqual([l for l in lines_of(out) if l.startswith(STAND_IN + ": gate")], [A_WARNS], out)
+        self.assertEqual((code, lines_of(out)[-3:]), (3, ["", "part run (the tests were not run): no pass given (5 notes)", ""]), out)
+
+    def test_no_word_of_a_stand_in_is_said_where_no_control_is_one(self):
+        """Rule 6 on a copy: the lines are those of a run that knows of none, the last line alone under its blank line."""
+        code, out = self.c.run("--controls")
+        self.assertNotIn("STAND-IN", out)
+        self.assertNotIn("LOOSER LINE", out)
+        self.assertNotIn("!!!", out)
+        self.assertEqual((code, lines_of(out)[-3:]), (3, ["", "part run (the tests were not run): no pass given (5 notes)", ""]), out)
+
+    def test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named(self):
+        """Rule 3, the start, the block and each last line of a run that comes to its end: all passed (with the controls
+        and without), the three part runs, FAILED; and rule 4, the exit code each had before."""
+        TheOneCommand.these_are_the_leads_tests(self, TheOneCommand.A_TEST % 1)
+        make_stand_in(self.c, "M", 1)
+        for args, tests, code, last in (
+                (("--controls",), True, 0, "all checks passed (5 notes; %s)"),
+                ((), True, 0, "all checks passed (5 notes; %s)"),
+                (("--controls=A",), True, 3, "part run (the controls of gates M, X, D were not run): no pass given (5 notes; %s)"),
+                (("--controls=A",), False, 3, "part run (the tests were not run; the controls of gates M, X, D were not run): no "
+                                              "pass given (5 notes; %s)"),
+                ((), False, 3, "part run (the tests were not run): no pass given (5 notes; %s)"),
+                (("--gate-tests",), False, 1, "1 FAILED (%s)")):
+            if code == 1:
+                self.c.write("zzz/a.txt", "x\n")            # a file under no owner: one failure
+            got, out = self.c.run(*args, with_tests=tests)
+            self.assertEqual(got, code, (args, out))
+            self.ends(out, last % M_ONLY)
+            lines = lines_of(out)
+            at = max(i for i, l in enumerate(lines) if l.startswith(("ok    registry: ", "note  kits ")))      # its check's last line
+            self.assertEqual(lines[at + 1], M_WARNS, out)
+            self.assertEqual(lines.count(M_WARNS), 3 if args == ("--controls",) else 2, out)
+            above = lines[-7]
+            self.assertTrue(above.startswith("PART RUN: ") if args == ("--controls=A",) else above == "", out)
+
+    def test_a_run_that_stops_before_the_registry_is_checked_still_ends_with_the_block_and_the_gate_named(self):
+        """Rule 3, the three last lines of a run that stops at its start: the first clearing, a registry refused before
+        anything runs, a tree that cannot be listed. --hash, which is no run, prints its hashes and nothing more."""
+        make_stand_in(self.c, "M", 1)
+        code, out = self.c.run("--hash")
+        self.assertNotIn("STAND-IN", out)
+        self.assertEqual(code, 0, out)
+        ignore, registry = self.c.read(".gitignore"), self.c.read("gates/parcels.json")
+        self.c.write_bytes("spec/zz.so", b"x")
+        code, out = self.c.run()
+        self.assertIn("FAIL  before anything was run: Python would load these in place of a source", out)
+        self.assertEqual(code, 1, out)
+        self.ends(out, "1 FAILED (%s)" % M_ONLY)
+        os.remove(self.c.path("spec/zz.so"))
+        self.c.write(".gitignore", ignore + "a/b\n")
+        code, out = self.c.run()
+        self.assertIn("FAIL  the tree's list: .gitignore has the rule 'a/b'", out)
+        self.assertEqual(code, 1, out)
+        self.ends(out, "1 FAILED (%s)" % M_ONLY)
+        self.c.write(".gitignore", ignore)
+        self.c.write("gates/parcels.json", registry.replace('"model/gate/fake_M_0.py"', '"model/gate/absent.py"'))
+        code, out = self.c.run()
+        self.assertIn("FAIL  before anything was run: registry: parcel M, control 'fail 0': its command's script", out)
+        self.assertEqual(code, 1, out)
+        self.ends(out, "1 FAILED (%s)" % M_ONLY)
+
+    def test_a_registry_check_that_stopped_still_warns_at_the_start_and_at_the_end(self):
+        """Rule 3 where the registry's check itself falls on a missing entry (no list of reserved parcels): the warning
+        stands directly after that failure, no gate is run, and the run ends with the block and the gate named."""
+        make_stand_in(self.c, "M", 1)
+        reg = self.c.json("gates/parcels.json")
+        del reg["reserved"]
+        self.c.put_json("gates/parcels.json", reg)
+        code, out = self.c.run("--controls")
+        lines = lines_of(out)
+        at = [i for i, l in enumerate(lines) if l.startswith("FAIL  registry could not be checked: ")]
+        self.assertEqual(len(at), 1, out)
+        self.assertEqual(lines[at[0] + 1], M_WARNS, out)
+        self.assertNotIn("GATE M", out)
+        self.assertEqual(code, 1, out)
+        self.assertRegex(lines[-2], r"\A[0-9]+ FAILED \(%s\)\Z" % re.escape(M_ONLY))
+        self.ends(out, lines[-2])
+
+    def test_what_is_said_of_a_stand_in_is_of_the_registry_whatever_the_run_showed(self):
+        """The block and the last line say the same whether the stand-in's control did as it must, failed, stopped with
+        no verdict or was not run, and when the gate has just passed its parcel's own work: they speak of the registry's
+        controls, never of what passed in the run."""
+        make_stand_in(self.c, "M", 1)
+        script = self.c.read("model/gate/fake_M_1.py")
+        Work(self.c)
+        for name, text, args, says in (
+                ("did as it must", script, ("--controls=M",), "ok    gate M, control 'pass 1': passed, as it must"),
+                ("failed", script.replace("sys.exit(0)", "sys.exit(1)").replace("GATE M: PASSED", "GATE M: NOT PASSED"), ("--controls=M",),
+                 "FAIL  gate M, control 'pass 1': it must pass and it did not"),
+                ("stopped", script.replace("sys.exit(0)", "sys.exit(4)"), ("--controls=M",),
+                 "FAIL  gate M, control 'pass 1': the gate reached no verdict"),
+                ("not run", script, (), "ok    gate M passes")):
+            self.c.write("model/gate/fake_M_1.py", text)
+            code, out = self.c.run(*args)
+            self.assertIn(says, out, name)
+            self.assertIn("ok    gate M passes", out, name)             # its parcel's own work, in every one of them
+            self.assertEqual(lines_of(out)[-6:-2], M_BLOCK, (name, out))
+            self.assertTrue(last_line(out).endswith("%s)" % M_ONLY), (name, out))
+            self.assertEqual(code, 1 if says.startswith("FAIL") else 3, (name, out))
+
+    def test_a_gate_that_passes_on_its_parcels_work_and_prints_the_marker_there_is_a_failure_whatever_the_entries_say(self):
+        """A stand-in on the parcel's own work: the gate says it judged no circuit, and its verdict is passed. A FAIL
+        that names the gate and says so, in place of its pass line, with no stand-in in the registry and with one. With
+        a verdict of not passed, the failure that is there stands alone; with the words in another case it is no
+        stand-in."""
+        work = Work(self.c)
+        fails = lambda out: [l for l in lines_of(out) if l.startswith("FAIL  ")]
+        work.gate("print(%r)\n" % (STAND_IN + ": made up by a test"))
+        for entry in (False, True):
+            if entry:
+                make_stand_in(self.c, "M", 1)
+            code, out = self.c.run()
+            self.assertEqual(fails(out), ["FAIL  " + WORK_FAILS], out)
+            self.assertNotIn("ok    gate M passes", out)
+            self.assertEqual((code, last_line(out)), (1, "1 FAILED (%s)" % M_ONLY if entry else "1 FAILED"), out)
+        work.gate("print(%r)\n" % STAND_IN, passed=False)
+        code, out = self.c.run()
+        self.assertEqual((code, fails(out)), (1, ["FAIL  gate M does not pass"]), out)
+        work.gate("print(%r)\n" % STAND_IN.lower())
+        code, out = self.c.run()
+        self.assertEqual((code, fails(out)), (3, []), out)
+        self.assertIn("ok    gate M passes", out)
+
+    def test_every_last_line_in_the_code_goes_through_the_one_place_that_names_stand_ins(self):
+        """Rule 3's list of last lines, read from the code: each text of gates/run that ends as a run's last line does
+        ('%d FAILED', '(%d notes)') stands in a call of say_last or last_lines, and these are all of them. One of these
+        two forms added without it is named here; a last line of another form would not be."""
+        import ast
+        tree = ast.parse(self.c.read("gates/run"))
+        form = re.compile(r"%d (FAILED|notes\))\Z")
+        texts = lambda node: [n for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str) and form.search(n.value)]
+        through = [t for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+                   and n.func.id in ("say_last", "last_lines") for t in texts(n)]
+        self.assertEqual([(t.lineno, t.value) for t in texts(tree) if t not in through], [])
+        self.assertEqual(sorted(t.value for t in through), sorted(
+            ["%d FAILED"] * 6 + ["all checks passed (%d notes)"] * 2
+            + ["part run (%s): no pass given (%%d notes)" % s for s in (
+                "a part of a whole run, to be joined: %d unit%s", "the tests were not run", "the controls of %s were not run",
+                "the tests were not run; the controls of %s were not run")]))
+
+    def test_the_last_line_counts_the_gates_and_tells_every_control_a_stand_in_from_some_but_not_all(self):
+        """The last line's words and the block for one gate and for two, their names in the registry's order and not the
+        alphabet's, for a gate that has another control that must pass beside its stand-in (of which 'every' would be
+        false; one whose stand_in is malformed is not said to have none), and for registries of no shape or of a wrong
+        one, which a run can end on before their shape is checked. Nothing of the run is asked: only the registry."""
+        r = self.loaded()
+        control = lambda must, name="c", **more: dict({"name": name, "must": must}, **more)
+        fail, real, stands = control("fail"), control("pass"), control("pass", stand_in=IN_PLACE)
+        failing = control("fail", stand_in=IN_PLACE)
+        gate = lambda i, *controls: {"id": i, "controls": list(controls)}
+
+        def last_lines(line):
+            try:
+                return r.last_lines(line)
+            except Exception as exc:            # a crash is this test's failure, not an error of it
+                self.fail("last_lines raised %s: %s (the registry %r)" % (type(exc).__name__, exc, r.REGISTRY))
+        for gates, want in (
+                ([gate("M", fail, real)], None), ([gate("M", failing, real)], None), ([], None),
+                ([gate("M", fail, stands)], EVERY % (1, "", "M")),
+                ([gate("M", fail, stands, stands)], EVERY % (1, "", "M")),
+                ([gate("M", fail, stands, control("pass", stand_in=" "))], EVERY % (1, "", "M")),
+                ([gate("M", fail, control("pass", stand_in=" "))], None),
+                ([gate("M", fail, stands), gate("A", fail, real), gate("X", stands)], EVERY % (2, "S", "M, X")),
+                ([gate("X", fail, stands), gate("M", stands), gate("A", stands)], EVERY % (3, "S", "X, M, A")),
+                ([gate("M", real, stands)], SOME % (1, "", "M")),
+                ([gate("M", real, stands), gate("A", stands), gate("X", stands, real)],
+                 EVERY % (1, "", "A") + "; " + SOME % (2, "S", "M, X")),
+                ([gate("Gr\xfcn", stands)], EVERY % (1, "", "Gr\\xfcn"))):
+            r.REGISTRY[:] = [{"registered": gates}]
+            count = sum(1 for g in gates for c in g["controls"] if c is stands)
+            for line, named in (("all checks passed (5 notes)", "all checks passed (5 notes; %s)" % want),
+                                ("2 FAILED", "2 FAILED (%s)" % want)):
+                got = last_lines(line)
+                self.assertEqual(got[-1], line if want is None else named)
+                self.assertEqual(len(got), 1 if want is None else 3 + 2 * count, got)
+        for wrong in ([], [None], [[]], [{}], [{"registered": None}], [{"registered": {"M": 1}}],
+                      [{"registered": [None, "M", {}, {"id": "M"}, {"controls": None}, {"controls": "pass"}, {"controls": [None, "x", 3]}]}]):
+            r.REGISTRY[:] = wrong
+            self.assertEqual(last_lines("1 FAILED"), ["1 FAILED"], wrong)
+        r.REGISTRY[:] = [{"registered": [gate("M", real, control("pass", None, stand_in="a\x1b[2K b"))]}]
+        self.assertEqual(last_lines("1 FAILED")[1], STAND_IN + ": gate M, control #2, which must pass: a\\x1b[2K b")
+        for before in (None, "x", 3, []):       # an entry that is no object keeps its place in the count
+            r.REGISTRY[:] = [{"registered": [gate("M", before, control("pass", None, stand_in="\u03c9 at \xb10.15 UI"))]}]
+            self.assertEqual(last_lines("1 FAILED")[1], STAND_IN + ": gate M, control #2, which must pass: \\u03c9 at \\xb10.15 UI")
+
+
+class StandInsInParts(unittest.TestCase):
+    """--part and --join with a stand-in (rule 5): two parts of a copy whose gate M's one control that must pass is a
+    stand-in and whose gate A has one that must fail, set beside a serial whole run of the same copy; then a warning
+    taken out of a part's output, or put in, one at a time, the part's own counts made to fit, so that nothing but the
+    warning is wrong."""
+
+    fake_controls = SomeGatesAndManyAtOnce.fake_controls
+    UNITS = (["tests/test_one.py", "own-tests:M", "own-tests:X", "controls:M", "gate:A", "controls:X", "gate:X"],
+             ["own-tests:A", "own-tests:D", "gate:M", "controls:A", "controls:D", "gate:D"])
+    ENDS = ["part run (a part of a whole run, to be joined: 7 units): no pass given (3 notes; %s)" % M_ONLY,
+            "part run (a part of a whole run, to be joined: 6 units): no pass given (3 notes; %s)" % M_ONLY]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.c = Copy()
+        cls.addClassCleanup(cls.c.close)
+        cls.c.drop_profiles()
+        TheOneCommand.these_are_the_leads_tests(cls, TheOneCommand.A_TEST % 1)
+        cls.fake_controls(cls)
+        make_stand_in(cls.c, "M", 1)
+        make_stand_in(cls.c, "A", 0)
+        cls.serial = cls.c.run("--controls", with_tests=True)
+        cls.parts = [cls.c.run("--part=" + ",".join(units), with_tests=True) for units in cls.UNITS]
+        cls.base = tempfile.mkdtemp(prefix="openphy-stand-ins-")
+        cls.addClassCleanup(shutil.rmtree, cls.base, True)
+
+    def kept(self, code, out):
+        """A part's directory with this output and this exit code."""
+        d = tempfile.mkdtemp(dir=self.base)
+        for name, text in (("output.txt", out), ("exit.txt", "%d\n" % code)):
+            with io.open(os.path.join(d, name), "w", encoding="utf-8", newline="") as f:
+                f.write(text)
+        return d
+
+    def join(self, k=None, change=None, code=3):
+        """The join of both parts, part k's lines and its line PART UNITS (as an object) first put through change."""
+        dirs = []
+        for n, (was, out) in enumerate(self.parts):
+            if n == k:
+                lines = lines_of(out)[:-1]
+                at = max(i for i, l in enumerate(lines) if l.startswith("PART UNITS: "))
+                said = json.loads(lines[at][len("PART UNITS: "):])
+                lines[at] = None
+                change(lines, said)
+                lines[lines.index(None)] = "PART UNITS: " + json.dumps(said, sort_keys=True)
+                was, out = code, "\n".join(lines) + "\n"
+            dirs.append(self.kept(was, out.replace("\r\n", "\n")))
+        return self.c.run("--join", *dirs, with_tests=True)
+
+    def fails(self, out, words):
+        """The join failed by these words and itself ends with the block and the gate named beside its count."""
+        code, out = out
+        self.assertEqual(code, 1, out)
+        fails = [l for l in lines_of(out) if l.startswith("FAIL  part ")]
+        for w in words:
+            self.assertTrue([l for l in fails if w in l], (w, out))
+        self.assertNotIn("is not a whole part's output", out)
+        self.assertEqual(lines_of(out)[-7:], [""] + M_BLOCK + ["%d FAILED (%s)" % (len(fails), M_ONLY), ""], out)
+
+    def test_each_part_warns_at_its_start_and_ends_with_the_block_and_the_gate_named(self):
+        """Rule 3 in a part: also in the second, which runs no control of gate M."""
+        for (code, out), last in zip(self.parts, self.ENDS):
+            lines = lines_of(out)
+            self.assertEqual((code, lines[-7:]), (3, [""] + M_BLOCK + [last, ""]), out)
+            at = [i for i, l in enumerate(lines) if l.startswith("ok    registry: ")][0]
+            self.assertEqual(lines[at + 1], M_WARNS, out)
+
+    def test_a_part_that_failed_ends_with_the_block_and_the_gate_named(self):
+        """Rule 3, a part's other last line."""
+        self.c.write("zzz/a.txt", "x\n")
+        try:
+            code, out = self.c.run("--part=gate:D", with_tests=True)
+        finally:
+            shutil.rmtree(self.c.path("zzz"))
+        self.assertEqual((code, lines_of(out)[-7:]), (1, [""] + M_BLOCK + ["1 FAILED (%s)" % M_ONLY, ""]), out)
+
+    def test_the_joined_run_is_the_serial_run_with_the_same_warnings_and_the_same_last_line(self):
+        """Rule 5: byte for byte, its own last line too; and what it says is what the rules ask."""
+        code, out = self.join()
+        self.assertEqual((code, out), self.serial, out)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(lines_of(out)[-7:], [""] + M_BLOCK + ["all checks passed (5 notes; %s)" % M_ONLY, ""], out)
+        self.assertEqual((out.count(M_WARNS), out.count(A_WARNS)), (3, 1), out)
+
+    def test_a_part_that_lacks_the_warning_of_the_start_is_a_failure_by_name(self):
+        def change(lines, said):
+            lines.remove(M_WARNS)
+            said["start"][0] -= 1
+        self.fails(self.join(0, change), ["does not warn among the start's lines as a run of this tree does there: it owes "
+                                          "%s; it has no warning" % M_WARNS])
+
+    def test_a_part_that_lacks_the_warning_at_a_controls_line_is_a_failure_by_name(self):
+        """Of the control that must pass (gate M's, in the first part) and of the one that must fail (gate A's)."""
+        for k, gate, name, verdict, warning in ((0, "M", "pass 1", "passed", M_WARNS), (1, "A", "fail 0", "not passed", A_WARNS)):
+            def change(lines, said):
+                at = lines.index("ok    gate %s, control '%s': %s, as it must" % (gate, name, verdict)) + 1
+                self.assertEqual(lines.pop(at), warning)
+                [r for r in said["ran"] if r[0] == "controls:" + gate][0][1] -= 1
+            self.fails(self.join(k, change), [
+                "does not say, after the line of gate %s's control '%s', that it is a stand-in: it owes %s" % (gate, name, warning),
+                "ran controls:%s, and its lines are not those a whole run prints for it when it passes" % gate])
+
+    def test_a_part_whose_warning_stands_elsewhere_in_its_controls_unit_is_a_failure_by_name(self):
+        """The warning is there, and not directly after its control's ok line: one place down, or at the unit's head."""
+        for down in (True, False):
+            def change(lines, said):
+                at = lines.index("ok    gate M, control 'pass 1': passed, as it must") + 1
+                self.assertEqual(lines.pop(at), M_WARNS)
+                head = [i for i, l in enumerate(lines) if l is not None and l.startswith("ok    no tests of gate X's own")][0] + 1
+                lines.insert(at + 1 if down else head, M_WARNS)
+            self.fails(self.join(0, change), [
+                "does not say, after the line of gate M's control 'pass 1', that it is a stand-in: it owes %s" % M_WARNS,
+                "ran controls:M, and its lines are not those a whole run prints for it when it passes"])
+
+    def test_a_line_of_the_start_that_quotes_the_marker_is_no_warning(self):
+        """A failure of the registry's check that quotes the marker (gate A's kept run holds it and its entry no longer
+        says so) stands among the start's lines beside the warning owed: the join names the part's failure and says
+        nothing of a warning."""
+        text = self.c.read("gates/parcels.json")
+        reg = json.loads(text)
+        del reg["registered"][1]["controls"][0]["stand_in"]
+        self.c.put_json("gates/parcels.json", reg)
+        try:
+            code, out = self.c.run("--part=gate:D", with_tests=True)
+            self.assertEqual(code, 1, out)
+            self.assertEqual(len([l for l in lines_of(out) if l.startswith("FAIL  registry: parcel A, control 'fail 0': ") and STAND_IN in l]),
+                             1, out)
+            code, out = self.c.run("--join", self.kept(code, out), with_tests=True)
+        finally:
+            self.c.write("gates/parcels.json", text)
+        self.assertIn("named 1 failure by its own count", out)
+        self.assertNotIn("does not say", out)
+        self.assertNotIn("does not warn", out)
+        self.assertEqual(code, 1, out)
+
+    def test_a_block_with_no_blank_line_above_it_is_no_whole_parts_output(self):
+        """The blank line between a part's own two lines and the block taken out, or a line of text put in its place: no
+        whole part's output, and the text is quoted among its last lines."""
+        for text in (None, "a line that is nobody's"):
+            def change(lines, said):
+                at = lines.index(M_BLOCK[0]) - 1
+                self.assertEqual(lines[at], "")
+                lines[at:at + 1] = [] if text is None else [text]
+            code, out = self.join(1, change)
+            self.assertEqual(code, 1, out)
+            self.assertRegex(out, r"FAIL  part 2 \([^)]*\): its output is not a whole part's output: it has no part's last lines ")
+            if text is not None:
+                self.assertIn("    | " + text, out)
+
+    def test_a_part_that_lacks_the_block_or_a_line_of_it_is_a_failure_by_name(self):
+        words = "does not warn directly above its last line as a run of this tree does there: it owes %s / %s; it has %s"
+
+        def no_block(lines, said):
+            del lines[-5:-1]
+
+        def no_sentence(lines, said):
+            lines.remove(SHOWS)
+        self.fails(self.join(1, no_block), [words % (M_WARNS, SHOWS, "no warning")])
+        self.fails(self.join(1, no_sentence), [words % (M_WARNS, SHOWS, M_WARNS)])
+
+    def test_a_part_whose_last_line_does_not_name_the_gate_or_names_another_is_a_failure_by_name(self):
+        for says, has in (("(3 notes)", "no warning"),
+                          ("(3 notes; %s)" % (EVERY % (1, "", "X")), EVERY % (1, "", "X"))):
+            def change(lines, said):
+                lines[-1] = lines[-1].replace("(3 notes; %s)" % M_ONLY, says)
+                self.assertTrue(lines[-1].endswith(says), lines[-1])
+            self.fails(self.join(0, change), ["does not warn in its last line as a run of this tree does there: it owes %s; "
+                                              "it has %s" % (M_ONLY, has)])
+
+    def test_a_part_that_failed_is_read_whole_and_its_failure_named(self):
+        """A failed part's last line names the gate too, and the join still reads it as a part's last line: what fails
+        the join is the part's failure, and no word of a warning."""
+        def change(lines, said):
+            said["end"][2] = 1
+            lines[-1] = "1 FAILED (%s)" % M_ONLY
+        code, out = self.join(1, change, code=1)
+        self.fails((code, out), ["named 1 failure by its own count", "its exit code is 1, not 3"])
+        self.assertNotIn("does not say", out)
+        self.assertNotIn("does not warn", out)
+
+    def test_a_join_that_cannot_read_its_own_tree_ends_with_the_block_and_the_gate_named(self):
+        """Rule 3, the join's last line where it stops before it reads a part: a registry with gate D twice."""
+        text = self.c.read("gates/parcels.json")
+        reg = json.loads(text)
+        reg["registered"].append(reg["registered"][3])
+        self.c.put_json("gates/parcels.json", reg)
+        try:
+            code, out = self.join()
+        finally:
+            self.c.write("gates/parcels.json", text)
+        self.assertIn("FAIL  the join: its own tree could not be read: gates/parcels.json registers one id twice", out)
+        self.assertEqual((code, lines_of(out)[-7:]), (1, [""] + M_BLOCK + ["1 FAILED (%s)" % M_ONLY, ""]), out)
+
+    def test_parts_that_warn_of_a_stand_in_the_joins_tree_does_not_have_fail_by_name(self):
+        """The other side of what is owed: the registry the join reads says nothing of gate M's stand-in."""
+        text = self.c.read("gates/parcels.json")
+        reg = json.loads(text)
+        del reg["registered"][0]["controls"][1]["stand_in"]
+        self.c.put_json("gates/parcels.json", reg)
+        try:
+            code, out = self.join()
+        finally:
+            self.c.write("gates/parcels.json", text)
+        for k in (1, 2):
+            for where, has in (("among the start's lines", M_WARNS), ("directly above its last line", M_WARNS + " / " + SHOWS),
+                               ("in its last line", M_ONLY)):
+                self.assertTrue([l for l in lines_of(out) if l.startswith("FAIL  part %d " % k) and l.endswith(
+                    "does not warn %s as a run of this tree does there: it owes no warning; it has %s"
+                    % (where, has))], (k, where, out))
+        self.assertEqual(code, 1, out)
+        self.assertTrue(re.match(r"\d+ FAILED\Z", last_line(out)), out)
+
+
+class StandInsOfBothKinds(unittest.TestCase):
+    """One tree with all of it, run whole, in two parts and joined: gates M and A, whose one control that must pass is a
+    stand-in; gate D, which has another beside its stand-in; a sentence with letters outside ASCII (gate A's); parcel M's
+    work there, and gate M printing, in its stand-in's control and on that work, a line of its own that is the block's
+    edge."""
+
+    fake_controls = SomeGatesAndManyAtOnce.fake_controls
+    kept, join = StandInsInParts.kept, StandInsInParts.join
+    UNITS = StandInsInParts.UNITS
+    EDGE = "!" * 118
+    SENTENCE = "Ersatz f\xfcr den Interpolator, ω at \xb10.15 UI"
+    ESCAPED = "Ersatz f\\xfcr den Interpolator, \\u03c9 at \\xb10.15 UI"
+    BOTH = EVERY % (2, "S", "M, A") + "; " + SOME % (1, "", "D")
+    WARNS = [M_WARNS, STAND_IN + ": gate A, control 'pass 1', which must pass: " + ESCAPED,
+             STAND_IN + ": gate D, control 'pass 1', which must pass: " + IN_PLACE]
+    BLOCK = [EDGE] + [l for w in WARNS for l in (w, SHOWS)] + [EDGE]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.c = Copy()
+        cls.addClassCleanup(cls.c.close)
+        cls.c.drop_profiles()
+        TheOneCommand.these_are_the_leads_tests(cls, TheOneCommand.A_TEST % 1)
+        cls.fake_controls(cls)
+        make_stand_in(cls.c, "M", 1)
+        make_stand_in(cls.c, "A", 1, said=cls.SENTENCE)
+        make_stand_in(cls.c, "D", 1)
+        reg = cls.c.json("gates/parcels.json")
+        d = reg["registered"][3]
+        gate = d["gate"].rstrip("/")
+        cls.c.write(gate + "/fake_D_2.py", "print('PASS  D 2')\nprint(%r)\n" % d["verdicts"]["passed"])
+        cls.c.write(gate + "/fake_D_2.txt", "PASS  D 2\n%s\n" % d["verdicts"]["passed"])
+        d["controls"].append({"name": "pass 2", "command": [gate + "/fake_D_2.py"], "must": "pass", "kept": gate + "/fake_D_2.txt"})
+        cls.c.put_json("gates/parcels.json", reg)
+        cls.c.swap("model/gate/fake_M_1.py", "print('PASS  M 1')", "print('!' * 118)\nprint('PASS  M 1')")
+        cls.c.swap("model/gate/fake_M_1.txt", "PASS  M 1", cls.EDGE + "\nPASS  M 1")
+        Work(cls.c).gate("print('!' * 118)\n")
+        cls.serial = cls.c.run("--controls", with_tests=True)
+        cls.parts = [cls.c.run("--part=" + ",".join(units), with_tests=True) for units in cls.UNITS]
+        cls.base = tempfile.mkdtemp(prefix="openphy-stand-ins-")
+        cls.addClassCleanup(shutil.rmtree, cls.base, True)
+
+    def test_the_run_and_each_part_name_the_gates_of_both_kinds_in_the_registrys_order(self):
+        """Every last line names M and A, in that order, apart from D; each run warns of the three at its start."""
+        for (code, out), want, last in (
+                (self.serial, 0, "all checks passed (4 notes; %s)"),
+                (self.parts[0], 3, "part run (a part of a whole run, to be joined: 7 units): no pass given (3 notes; %s)"),
+                (self.parts[1], 3, "part run (a part of a whole run, to be joined: 6 units): no pass given (2 notes; %s)")):
+            lines = lines_of(out)
+            self.assertEqual((code, lines[-11:]), (want, [""] + self.BLOCK + [last % self.BOTH, ""]), out)
+            at = [i for i, l in enumerate(lines) if l.startswith("ok    registry: ")][0]
+            self.assertEqual(lines[at + 1:at + 4], self.WARNS, out)
+
+    def test_the_join_is_the_serial_run_where_a_gate_prints_the_blocks_edge_itself(self):
+        """Byte for byte: gate M's own edge lines, one in a unit of each part, are not taken for the block's."""
+        edges = [lines_of(out).count(self.EDGE) for _, out in [self.serial] + self.parts]
+        self.assertEqual(edges, [4, 3, 3])
+        self.assertEqual(self.join(), self.serial)
+
+    def test_a_sentence_with_letters_outside_ascii_is_printed_the_same_on_a_stream_that_has_none(self):
+        """The run and a part on a stream that holds ASCII only (LC_ALL=C, Python's UTF-8 mode off: that it cannot hold
+        the letter is shown first) print what they print on one of UTF-8, and such a part joins with the other."""
+        env = dict(os.environ, OPENPHY_NO_DOCKER="1", LC_ALL="C")
+        for name in ("OPENPHY_IN_IMAGE", "OPENPHY_ENV_HOST"):
+            env.pop(name, None)
+
+        def narrow(*args):
+            p = bounded([sys.executable, "-I", "-X", "utf8=0"] + list(args), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                        cwd=self.c.root, env=env)
+            return p.returncode, p.stdout.decode("utf-8", "replace")
+        code, out = narrow("-c", "print(chr(0x3c9))")
+        self.assertEqual(code, 1, out)
+        self.assertIn("UnicodeEncodeError", out)
+        code, out = narrow(self.c.path("gates/run"), "--controls")
+        self.assertNotIn("Traceback", out)
+        self.assertEqual((code, out), self.serial)
+        code, out = narrow(self.c.path("gates/run"), "--part=" + ",".join(self.UNITS[0]))
+        self.assertEqual((code, out), self.parts[0])
+        both = self.c.run("--join", self.kept(code, out), self.kept(*self.parts[1]), with_tests=True)
+        self.assertEqual(both, self.serial)
+        self.assertEqual([l for l in lines_of(self.serial[1]) if not l.isascii()], [])
+        self.assertEqual(self.serial[1].count(self.ESCAPED), 3, self.serial[1])
+
+    def test_a_part_that_says_a_gate_passes_which_printed_the_marker_on_its_parcels_work_is_a_failure_by_name(self):
+        """A part's output in which gate M printed the marker on the parcel's work and is said to pass (no run of this
+        command prints that): the join names the part and the gate, and nothing else fails."""
+        def change(lines, said):
+            at = lines.index("PASS  M on its work")
+            lines.insert(at, "%s: made up by a test" % STAND_IN)
+            [r for r in said["ran"] if r[0] == "gate:M"][0][1] += 1
+        code, out = self.join(1, change)
+        fails = [l for l in lines_of(out) if l.startswith("FAIL  ")]
+        self.assertEqual(len(fails), 1, out)
+        self.assertRegex(fails[0], r"\AFAIL  part 2 \([^)]*\) says that gate M passes, and the gate printed '%s' on the parcel's "
+                                   r"work, so what passed is no circuit\Z" % STAND_IN)
+        self.assertEqual((code, last_line(out)), (1, "1 FAILED (%s)" % self.BOTH), out)
+
+    def test_a_stand_in_that_passes_on_the_parcels_work_fails_the_whole_run_its_part_and_their_join(self):
+        """The same as a run makes it, serial, in a part and joined; the other part has no failure."""
+        text = self.c.read("model/gate/fake_M_run.py")
+        self.c.write("model/gate/fake_M_run.py", "print(%r)\n" % (STAND_IN + ": made up by a test") + text)
+        try:
+            serial = self.c.run("--controls", with_tests=True)
+            parts = [self.c.run("--part=" + ",".join(units), with_tests=True) for units in self.UNITS]
+            joined = self.c.run("--join", *[self.kept(*q) for q in parts], with_tests=True)
+        finally:
+            self.c.write("model/gate/fake_M_run.py", text)
+        for (code, out), last in ((serial, "1 FAILED (%s)" % self.BOTH), (parts[1], "1 FAILED (%s)" % self.BOTH)):
+            self.assertEqual([l for l in lines_of(out) if l.startswith("FAIL  ")], ["FAIL  " + WORK_FAILS], out)
+            self.assertEqual((code, last_line(out)), (1, last), out)
+        self.assertEqual(parts[0][0], 3, parts[0][1])
+        code, out = joined
+        self.assertIn("FAIL  " + WORK_FAILS, lines_of(out))
+        self.assertIn("named 1 failure by its own count", out)
+        self.assertNotIn("ok    gate M passes", out)
+        self.assertNotIn("says that gate M passes", out)            # the part does not say so: it named the failure itself
+        self.assertEqual(code, 1, out)
+        self.assertRegex(last_line(out), r"\A[0-9]+ FAILED \(%s\)\Z" % re.escape(self.BOTH))
+
+
+
+# A control judged at a looser line than its gate's pass line: the same rules as a stand-in's, with words of its own,
+# written out here too.
+LOOSER = "WARNING: LOOSER LINE, NOT THE PASS LINE"
+AT_LINES = "a hand-made stage at 2.5 Gb/s only, at 0.08 UI of uncorrelated jitter where the line is 0.01"
+L_SHOWS = "         This control is judged at a looser line than the pass line. A pass there says nothing of the pass line."
+L_EVERY = "IN %d GATE%s EVERY CONTROL THAT MUST PASS IS JUDGED AT A LOOSER LINE, NOT THE PASS LINE: %s"
+L_SOME = "IN %d GATE%s SOME BUT NOT ALL CONTROLS THAT MUST PASS ARE JUDGED AT A LOOSER LINE, NOT THE PASS LINE: %s"
+M_LOOSER = LOOSER + ": gate M, control 'pass 1', which must pass: " + AT_LINES
+A_LOOSER = LOOSER + ": gate A, control 'fail 0', which must fail: " + AT_LINES
+M_L_BLOCK = ["!" * 118, M_LOOSER, L_SHOWS, "!" * 118]
+M_L_ONLY = L_EVERY % (1, "", "M")
+L_WORK_FAILS = ("gate M does not pass: on the parcel's work its verdict was passed and it printed '%s', so what passed was "
+                "judged at a looser line, not the pass line" % LOOSER)
+L_HOLDS = "holds '%s' and its entry in gates/parcels.json has no looser_line, which must say at which lines it is judged" % LOOSER
+L_LACKS = "does not hold '%s' and its entry in gates/parcels.json has a looser_line (%s)" % (LOOSER, AT_LINES)
+
+
+def make_looser(c, gate, n, entry=True, kept=True, printed=True, said=AT_LINES):
+    """As make_stand_in, for a control judged at a looser line: its entry's looser_line, and its gate's line of the
+    words printed and kept directly before the control's own first line (so after a stand-in's line, where
+    make_stand_in was called first)."""
+    reg = c.json("gates/parcels.json")
+    control = [p for p in reg["registered"] if p["id"] == gate][0]["controls"][n]
+    line, first = "%s: made up by a test" % LOOSER, "PASS  %s %d" % (gate, n)
+    if printed:
+        c.swap(control["command"][0], "print(%r)\n" % first, "print(%r)\nprint(%r)\n" % (line, first))
+    if kept:
+        c.swap(control["kept"], first + "\n", "%s\n%s\n" % (line, first))
+    if entry:
+        control["looser_line"] = said
+    c.put_json("gates/parcels.json", reg)
+
+
+class LooserLines(unittest.TestCase):
+    """A control whose gate judges a circuit at a looser line than the gate's pass line: its entry says so in the key
+    looser_line, its kept run holds the words, and every run says it as it says a stand-in, in its own words. The copy
+    is StandIns', and gate M's second control is the one at a looser line unless a test says otherwise."""
+
+    fake_controls = SomeGatesAndManyAtOnce.fake_controls
+    same_either_way = SomeGatesAndManyAtOnce.same_either_way
+    setUp, loaded = StandIns.setUp, StandIns.loaded
+
+    def ends(self, out, last):
+        """out ends with gate M's block and, directly under it, the last line given."""
+        self.assertEqual(lines_of(out)[-6:], M_L_BLOCK + [last, ""], out)
+
+    def test_a_looser_line_that_is_no_sentence_on_one_line_is_refused_by_name_before_anything_runs(self):
+        """The key's form, as a stand_in's: of a control that must fail too; a control with both keys malformed has a
+        fault for each, the stand-in's first."""
+        r = self.loaded()
+        reg = self.c.json("gates/parcels.json")
+        for n, control in ((0, "fail 0"), (1, "pass 1")):
+            for said in ("", " ", None, 0, True, [AT_LINES], {"at": AT_LINES}, "one\ntwo", "one\n", "one\rtwo", "one\x85two"):
+                reg["registered"][0]["controls"][n]["looser_line"] = said
+                self.assertEqual(r.registry_faults(reg), [
+                    "registry: parcel M, control '%s': its looser_line is %r; it is a sentence, on one line, that says at "
+                    "which lines it is judged" % (control, said)])
+            for said in (AT_LINES, "x", "ω at \xb10.08 UI"):
+                reg["registered"][0]["controls"][n]["looser_line"] = said
+                self.assertEqual(r.registry_faults(reg), [], repr(said))
+            del reg["registered"][0]["controls"][n]["looser_line"]
+        self.assertEqual(r.registry_faults(reg), [])
+        reg["registered"][0]["controls"][1].update(stand_in=" ", looser_line="ω\nat")
+        self.assertEqual(r.registry_faults(reg), [
+            "registry: parcel M, control 'pass 1': its stand_in is ' '; it is a sentence, on one line, that says what stands "
+            "in for what",
+            "registry: parcel M, control 'pass 1': its looser_line is '\\u03c9\\nat'; it is a sentence, on one line, that "
+            "says at which lines it is judged"])
+        make_looser(self.c, "M", 1, said="two\nlines")
+        code, out = self.c.run()
+        self.assertIn("FAIL  before anything was run: registry: parcel M, control 'pass 1': its looser_line is ", out)
+        self.assertEqual((code, last_line(out)), (1, "1 FAILED"), out)
+        self.assertNotIn("spec/rates.json", out)
+
+    def test_the_words_are_matched_exactly_and_each_kind_is_held_on_its_own(self):
+        """The comparison itself. The words in another case, without their comma, cut by a line's end, with a second
+        space, or a stand-in's line that says 'judged at a LOOSER LINE' (as gate F4's does) are not the words. A control
+        with both keys owes both lines; a line of one kind says nothing of the other; a fault of each, the stand-in's
+        first."""
+        r = self.loaded()
+        plain, looser = {"name": "x"}, {"name": "x", "looser_line": AT_LINES}
+        both = {"name": "x", "stand_in": IN_PLACE, "looser_line": AT_LINES}
+        said = "PASS  x\n   %s: y\nGATE M: PASSED\n"
+        s_holds = "holds '%s' and its entry in gates/parcels.json has no stand_in, which must say what stands in for what" % STAND_IN
+        s_lacks = "does not hold '%s' and its entry in gates/parcels.json has a stand_in (%s)" % (STAND_IN, IN_PLACE)
+        self.assertEqual(r.mark_faults(looser, said % LOOSER), [])
+        self.assertEqual(r.mark_faults(plain, said % LOOSER), [L_HOLDS])
+        self.assertEqual(r.mark_faults(both, said % STAND_IN + said % LOOSER), [])
+        self.assertEqual(r.mark_faults(both, said % LOOSER), [s_lacks])
+        self.assertEqual(r.mark_faults(both, said % STAND_IN), [L_LACKS])
+        self.assertEqual(r.mark_faults(both, ""), [s_lacks, L_LACKS])
+        self.assertEqual(r.mark_faults(plain, said % STAND_IN + said % LOOSER), [s_holds, L_HOLDS])
+        self.assertEqual(r.mark_faults(looser, said % STAND_IN), [s_holds, L_LACKS])
+        f4 = STAND_IN + ": judged at a LOOSER LINE: phase_spacing_ui_pp_at_each_divider is 0.15 in this run; the pass line is 0.02."
+        for text in ("PASS  x\nGATE M: PASSED\n", LOOSER.lower(), LOOSER.replace(",", ""), LOOSER.replace("NOT ", "NOT\n"),
+                     LOOSER.replace("LINE, NOT", "LINE,  NOT"), f4):
+            self.assertEqual(r.mark_faults(looser, text), [L_LACKS] if text != f4 else [s_holds, L_LACKS], text)
+            self.assertEqual(r.mark_faults(plain, text), [] if text != f4 else [s_holds], text)
+        self.assertEqual([f.endswith("(\\u03c9 at \\xb1)") for f in r.mark_faults({"looser_line": "ω at \xb1"}, "")], [True])
+
+    def test_a_kept_run_and_an_entry_that_do_not_agree_fail_in_every_run(self):
+        """The words in a kept run and no key in the entry, the key and no words, the words in the kept run of a
+        control that must fail, and both keys with neither line: a FAIL each, by name, the stand-in's first, in a run
+        with no option, of another gate's controls, of every control with --jobs, and of a part."""
+        make_looser(self.c, "M", 1, entry=False, printed=False)
+        make_looser(self.c, "A", 1, kept=False, printed=False)
+        make_looser(self.c, "X", 0, entry=False, printed=False)
+        make_stand_in(self.c, "D", 1, kept=False, printed=False)
+        make_looser(self.c, "D", 1, kept=False, printed=False)
+        for args in ((), ("--controls=D",), ("--controls", "--jobs", "2"), ("--part=gate:D",)):
+            code, out = self.c.run(*args, with_tests=args[:1] == ("--part=gate:D",))
+            self.assertEqual([l for l in lines_of(out) if l.startswith("FAIL  registry: parcel ")], [
+                "FAIL  registry: parcel M, control 'pass 1': the kept run model/gate/fake_M_1.txt of gate M " + L_HOLDS,
+                "FAIL  registry: parcel A, control 'pass 1': the kept run tools/profile/gate/fake_A_1.txt of gate A " + L_LACKS,
+                "FAIL  registry: parcel X, control 'fail 0': the kept run calib/gate/fake_X_0.txt of gate X " + L_HOLDS,
+                "FAIL  registry: parcel D, control 'pass 1': the kept run rtl/gate/fake_D_1.txt of gate D does not hold '%s' and "
+                "its entry in gates/parcels.json has a stand_in (%s)" % (STAND_IN, IN_PLACE),
+                "FAIL  registry: parcel D, control 'pass 1': the kept run rtl/gate/fake_D_1.txt of gate D " + L_LACKS], (args, out))
+            self.assertNotIn("ok    registry", out)
+            self.assertEqual(code, 1, (args, out))
+
+    def test_what_the_gate_prints_now_is_held_to_its_entry_whatever_its_verdict(self):
+        """When the control is run: the gate prints the words now and the entry says nothing, or the other way about,
+        for a control that must fail, one that must pass and one that stops without a verdict; a gate that printed
+        nothing at all is only said to have reached no verdict."""
+        make_looser(self.c, "M", 0, entry=False, kept=False)
+        make_looser(self.c, "M", 1, printed=False)
+        make_looser(self.c, "A", 0, entry=False, kept=False)
+        self.c.write("tools/profile/gate/fake_A_0.py", "print(%r)\nraise SystemExit(4)\n" % LOOSER)
+        make_looser(self.c, "A", 1)
+        self.c.write("tools/profile/gate/fake_A_1.py", "raise SystemExit(4)\n")
+        code, out = self.c.run("--controls=M,A")
+        self.assertNotIn("FAIL  registry", out)
+        self.assertEqual([l for l in lines_of(out) if "what the gate prints now" in l and " hold" in l], [
+            "FAIL  gate M, control 'fail 0': what the gate prints now " + L_HOLDS,
+            "FAIL  gate M, control 'pass 1': what the gate prints now " + L_LACKS,
+            "FAIL  gate A, control 'fail 0': what the gate prints now " + L_HOLDS], out)
+        self.assertEqual(out.count("the gate reached no verdict"), 2, out)
+        self.assertEqual(code, 1, out)
+
+    def test_the_line_of_a_control_that_did_as_it_must_is_followed_by_the_warning(self):
+        """With --jobs as without: of a control that must pass and of one that must fail; the one that must fail is
+        said there and nowhere else."""
+        make_looser(self.c, "M", 1)
+        make_looser(self.c, "A", 0)
+        code, out = self.same_either_way("--controls", jobs=("3",))
+        lines = lines_of(out)
+        for line, warning, kept in (
+                ("ok    gate M, control 'pass 1': passed, as it must", M_LOOSER, "gate M, control 'pass 1': the kept run"),
+                ("ok    gate A, control 'fail 0': not passed, as it must", A_LOOSER, "gate A, control 'fail 0': the kept run")):
+            at = lines.index(line)
+            self.assertEqual(lines[at + 1], warning, out)
+            self.assertTrue(lines[at + 2].startswith("ok    " + kept), out)
+        self.assertEqual((lines.count(M_LOOSER), lines.count(A_LOOSER)), (3, 1), out)
+        self.ends(out, "part run (the tests were not run): no pass given (5 notes; %s)" % M_L_ONLY)
+        self.assertEqual(code, 3, out)
+
+    def test_every_run_that_checks_the_registry_warns_there_and_ends_with_the_block_and_the_gate_named(self):
+        """The start's warning, the block and the last line of a pass, of a part run and of a FAILED; and a run that
+        stops at its first clearing ends with the block and the gate named."""
+        TheOneCommand.these_are_the_leads_tests(self, TheOneCommand.A_TEST % 1)
+        make_looser(self.c, "M", 1)
+        for args, tests, code, last in (
+                (("--controls",), True, 0, "all checks passed (5 notes; %s)"),
+                (("--controls=A",), False, 3, "part run (the tests were not run; the controls of gates M, X, D were not run): no "
+                                              "pass given (5 notes; %s)"),
+                (("--gate-tests",), False, 1, "1 FAILED (%s)")):
+            if code == 1:
+                self.c.write("zzz/a.txt", "x\n")            # a file under no owner: one failure
+            got, out = self.c.run(*args, with_tests=tests)
+            self.assertEqual(got, code, (args, out))
+            self.ends(out, last % M_L_ONLY)
+            lines = lines_of(out)
+            at = max(i for i, l in enumerate(lines) if l.startswith(("ok    registry: ", "note  kits ")))
+            self.assertEqual(lines[at + 1], M_LOOSER, out)
+            self.assertEqual(lines.count(M_LOOSER), 3 if args == ("--controls",) else 2, out)
+        shutil.rmtree(self.c.path("zzz"))
+        self.c.write_bytes("spec/zz.so", b"x")
+        code, out = self.c.run()
+        self.assertIn("FAIL  before anything was run: Python would load these in place of a source", out)
+        self.assertEqual(code, 1, out)
+        self.ends(out, "1 FAILED (%s)" % M_L_ONLY)
+
+    def test_a_gate_that_passes_on_its_parcels_work_and_prints_the_words_there_is_a_failure_whatever_the_entries_say(self):
+        """On the parcel's own work: the words and a verdict of passed are a FAIL that names the gate, with no key in the
+        registry and with one; both kinds' words, a FAIL for each, the stand-in's first; with a verdict of not passed
+        the failure that is there stands alone; the words in another case are none."""
+        work = Work(self.c)
+        fails = lambda out: [l for l in lines_of(out) if l.startswith("FAIL  ")]
+        work.gate("print(%r)\n" % (LOOSER + ": made up by a test"))
+        for entry in (False, True):
+            if entry:
+                make_looser(self.c, "M", 1)
+            code, out = self.c.run()
+            self.assertEqual(fails(out), ["FAIL  " + L_WORK_FAILS], out)
+            self.assertNotIn("ok    gate M passes", out)
+            self.assertEqual((code, last_line(out)), (1, "1 FAILED (%s)" % M_L_ONLY if entry else "1 FAILED"), out)
+        work.gate("print(%r)\nprint(%r)\n" % (LOOSER, STAND_IN))
+        code, out = self.c.run()
+        self.assertEqual((code, fails(out)), (1, ["FAIL  " + WORK_FAILS, "FAIL  " + L_WORK_FAILS]), out)
+        work.gate("print(%r)\n" % LOOSER, passed=False)
+        code, out = self.c.run()
+        self.assertEqual((code, fails(out)), (1, ["FAIL  gate M does not pass"]), out)
+        work.gate("print(%r)\n" % LOOSER.lower())
+        code, out = self.c.run()
+        self.assertEqual((code, fails(out)), (3, []), out)
+        self.assertIn("ok    gate M passes", out)
+
+    def test_the_block_and_the_last_line_say_each_kind_the_stand_ins_first(self):
+        """The words for one gate and for two, every control and some but not all (a control at the gate's own lines
+        beside one at a looser line), a gate with one control of each kind, a control of both kinds, a stand-in after a
+        looser line in the registry, which is said first all the same; a malformed looser_line is not counted, and a
+        control that must fail is not. Nothing of the run is asked: only the registry."""
+        r = self.loaded()
+        control = lambda must, name, **more: dict({"name": name, "must": must}, **more)
+        fail, real = control("fail", "f"), control("pass", "r")
+        looser, stands = control("pass", "l", looser_line=AT_LINES), control("pass", "s", stand_in=IN_PLACE)
+        both = control("pass", "b", stand_in=IN_PLACE, looser_line=AT_LINES)
+        gate = lambda i, *controls: {"id": i, "controls": list(controls)}
+        for gates, want, count in (
+                ([gate("M", fail, looser)], L_EVERY % (1, "", "M"), 1),
+                ([gate("M", looser, real)], L_SOME % (1, "", "M"), 1),
+                ([gate("M", looser), gate("A", looser, real), gate("X", looser)], L_EVERY % (2, "S", "M, X") + "; " + L_SOME % (1, "", "A"), 3),
+                ([gate("M", looser), gate("A", stands)], EVERY % (1, "", "A") + "; " + L_EVERY % (1, "", "M"), 2),
+                ([gate("M", both)], EVERY % (1, "", "M") + "; " + L_EVERY % (1, "", "M"), 2),
+                ([gate("M", stands, looser)], SOME % (1, "", "M") + "; " + L_SOME % (1, "", "M"), 2),
+                ([gate("M", looser, control("pass", "z", looser_line=" "))], L_EVERY % (1, "", "M"), 1),
+                ([gate("M", control("pass", "z", looser_line=" "))], None, 0),
+                ([gate("M", control("fail", "l", looser_line=AT_LINES), real)], None, 0)):
+            r.REGISTRY[:] = [{"registered": gates}]
+            for line, named in (("all checks passed (5 notes)", "all checks passed (5 notes; %s)" % want),
+                                ("2 FAILED", "2 FAILED (%s)" % want)):
+                got = r.last_lines(line)
+                self.assertEqual(got[-1], line if want is None else named, gates)
+                self.assertEqual(len(got), 1 if want is None else 3 + 2 * count, got)
+        r.REGISTRY[:] = [{"registered": [gate("M", looser), gate("A", fail, both)]}]
+        self.assertEqual(r.last_lines("1 FAILED")[:-1], [
+            "!" * 118,
+            STAND_IN + ": gate A, control 'b', which must pass: " + IN_PLACE, SHOWS,
+            LOOSER + ": gate M, control 'l', which must pass: " + AT_LINES, L_SHOWS,
+            LOOSER + ": gate A, control 'b', which must pass: " + AT_LINES, L_SHOWS,
+            "!" * 118])
+        r.REGISTRY[:] = [{"registered": [gate("M", real, control("pass", None, looser_line="ω at \xb10.08 UI"))]}]
+        self.assertEqual(r.last_lines("1 FAILED")[1], LOOSER + ": gate M, control #2, which must pass: \\u03c9 at \\xb10.08 UI")
+
+
+class StandInsBesideLooserLines(unittest.TestCase):
+    """Both kinds in one tree, run whole, in two parts and joined: gate M's one control that must pass is at a looser line
+    (M stands first in the registry); gate A's is a stand-in and at a looser line, both keys; gate X's is a stand-in;
+    gate D has one at a looser line and another at its own lines; parcel M's work is there and gate M passes on it."""
+
+    fake_controls = SomeGatesAndManyAtOnce.fake_controls
+    kept, join = StandInsInParts.kept, StandInsInParts.join
+    UNITS = StandInsInParts.UNITS
+    EDGE = "!" * 118
+    A_PASSED = "ok    gate A, control 'pass 1': passed, as it must"
+    A_STANDS = STAND_IN + ": gate A, control 'pass 1', which must pass: " + IN_PLACE
+    A_LOOSER = LOOSER + ": gate A, control 'pass 1', which must pass: " + AT_LINES
+    D_LOOSER = LOOSER + ": gate D, control 'pass 1', which must pass: " + AT_LINES
+    X_STANDS = STAND_IN + ": gate X, control 'pass 1', which must pass: " + IN_PLACE
+    WARNS = [A_STANDS, X_STANDS, M_LOOSER, A_LOOSER, D_LOOSER]
+    BLOCK = [EDGE] + [l for w in WARNS for l in (w, SHOWS if w.startswith(STAND_IN) else L_SHOWS)] + [EDGE]
+    LOOSER_GATES = L_EVERY % (2, "S", "M, A")
+    BOTH = EVERY % (2, "S", "A, X") + "; " + LOOSER_GATES + "; " + L_SOME % (1, "", "D")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.c = Copy()
+        cls.addClassCleanup(cls.c.close)
+        cls.c.drop_profiles()
+        TheOneCommand.these_are_the_leads_tests(cls, TheOneCommand.A_TEST % 1)
+        cls.fake_controls(cls)
+        make_looser(cls.c, "M", 1)
+        make_stand_in(cls.c, "A", 1)
+        make_looser(cls.c, "A", 1)
+        make_stand_in(cls.c, "X", 1)
+        make_looser(cls.c, "D", 1)
+        reg = cls.c.json("gates/parcels.json")
+        d = reg["registered"][3]
+        gate = d["gate"].rstrip("/")
+        cls.c.write(gate + "/fake_D_2.py", "print('PASS  D 2')\nprint(%r)\n" % d["verdicts"]["passed"])
+        cls.c.write(gate + "/fake_D_2.txt", "PASS  D 2\n%s\n" % d["verdicts"]["passed"])
+        d["controls"].append({"name": "pass 2", "command": [gate + "/fake_D_2.py"], "must": "pass", "kept": gate + "/fake_D_2.txt"})
+        cls.c.put_json("gates/parcels.json", reg)
+        Work(cls.c)
+        cls.serial = cls.c.run("--controls", with_tests=True)
+        cls.parts = [cls.c.run("--part=" + ",".join(units), with_tests=True) for units in cls.UNITS]
+        cls.base = tempfile.mkdtemp(prefix="openphy-looser-lines-")
+        cls.addClassCleanup(shutil.rmtree, cls.base, True)
+
+    def fails(self, out, words, absent=()):
+        """The join failed by each of these words, by none of the absent, and itself ends with the block and the gates
+        named beside its count."""
+        code, out = out
+        self.assertEqual(code, 1, out)
+        fails = [l for l in lines_of(out) if l.startswith("FAIL  part ")]
+        for w in words:
+            self.assertTrue([l for l in fails if w in l], (w, out))
+        for w in absent:
+            self.assertFalse([l for l in fails if w in l], (w, out))
+        self.assertNotIn("is not a whole part's output", out)
+        self.assertEqual(lines_of(out)[-len(self.BLOCK) - 3:], [""] + self.BLOCK + ["%d FAILED (%s)" % (len(fails), self.BOTH), ""], out)
+
+    def test_the_run_and_each_part_warn_of_both_kinds_the_stand_ins_first(self):
+        """Every last line names the stand-ins' gates, then those at a looser line, every control apart from some but
+        not all; the block under the same order; each run warns of all five at its start, in that order."""
+        for (code, out), want, last in (
+                (self.serial, 0, "all checks passed (4 notes; %s)"),
+                (self.parts[0], 3, "part run (a part of a whole run, to be joined: 7 units): no pass given (3 notes; %s)"),
+                (self.parts[1], 3, "part run (a part of a whole run, to be joined: 6 units): no pass given (2 notes; %s)")):
+            lines = lines_of(out)
+            self.assertEqual((code, lines[-len(self.BLOCK) - 3:]), (want, [""] + self.BLOCK + [last % self.BOTH, ""]), out)
+            at = [i for i, l in enumerate(lines) if l.startswith("ok    registry: ")][0]
+            self.assertEqual(lines[at + 1:at + 6], self.WARNS, out)
+            self.assertNotEqual(lines[at + 6][:len(LOOSER)], LOOSER, out)
+
+    def test_a_control_of_both_kinds_is_followed_by_both_warnings_the_stand_ins_first(self):
+        """In the serial run and in the part that runs gate A's controls; and gate D's control at a looser line by its own."""
+        for out in (self.serial[1], self.parts[1][1]):
+            lines = lines_of(out)
+            at = lines.index(self.A_PASSED)
+            self.assertEqual(lines[at + 1:at + 3], [self.A_STANDS, self.A_LOOSER], out)
+            self.assertTrue(lines[at + 3].startswith("ok    gate A, control 'pass 1': the kept run "), out)
+            at = lines.index("ok    gate D, control 'pass 1': passed, as it must")
+            self.assertEqual(lines[at + 1], self.D_LOOSER, out)
+            self.assertTrue(lines[at + 2].startswith("ok    gate D, control 'pass 1': the kept run "), out)
+
+    def test_the_joined_run_is_the_serial_run(self):
+        """Byte for byte, its warnings and its last line too."""
+        self.assertEqual(self.join(), self.serial)
+        self.assertEqual(self.serial[0], 0, self.serial[1])
+
+    def test_a_part_that_lacks_a_looser_lines_warning_at_the_start_in_the_block_or_in_the_last_line_is_a_failure_by_name(self):
+        """Each of the three held whole, one at a time, in the part that runs gate M's controls."""
+        others = [w for w in self.WARNS if w != M_LOOSER]
+
+        def start(lines, said):
+            lines.remove(M_LOOSER)
+            said["start"][0] -= 1
+
+        def block(lines, said):
+            del lines[len(lines) - 1 - len(self.BLOCK) + self.BLOCK.index(M_LOOSER)]
+
+        def last(lines, said):
+            lines[-1] = lines[-1].replace("; " + self.LOOSER_GATES, "")
+        for change, words in (
+                (start, "does not warn among the start's lines as a run of this tree does there: it owes %s; it has %s"
+                        % (" / ".join(self.WARNS), " / ".join(others))),
+                (block, "does not warn directly above its last line as a run of this tree does there: it owes %s; it has %s"
+                        % (" / ".join(self.BLOCK[1:-1]), " / ".join(self.BLOCK[1:-1][:4] + self.BLOCK[1:-1][5:]))),
+                (last, "does not warn in its last line as a run of this tree does there: it owes %s; it has %s"
+                       % (self.BOTH, self.BOTH.replace("; " + self.LOOSER_GATES, "")))):
+            self.fails(self.join(0, change), [words])
+
+    def test_a_part_whose_warnings_after_a_control_of_both_kinds_are_missing_or_out_of_order_is_a_failure_by_name(self):
+        """After gate A's control (in the second part): the two warnings the other way about, the looser line's taken
+        out, the stand-in's taken out. Each warning not where it is owed is named, by its kind."""
+        stands = "does not say, after the line of gate A's control 'pass 1', that it is a stand-in: it owes " + self.A_STANDS
+        looser = ("does not say, after the line of gate A's control 'pass 1', that it is judged at a looser line: it owes "
+                  + self.A_LOOSER)
+        unit = "ran controls:A, and its lines are not those a whole run prints for it when it passes"
+
+        def swapped(lines, said):
+            at = lines.index(self.A_PASSED) + 1
+            lines[at:at + 2] = [self.A_LOOSER, self.A_STANDS]
+
+        def no_looser(lines, said):
+            lines.pop(lines.index(self.A_PASSED) + 2)
+            [r for r in said["ran"] if r[0] == "controls:A"][0][1] -= 1
+
+        def no_stand_in(lines, said):
+            lines.pop(lines.index(self.A_PASSED) + 1)
+            [r for r in said["ran"] if r[0] == "controls:A"][0][1] -= 1
+        self.fails(self.join(1, swapped), [stands, looser, unit])
+        self.fails(self.join(1, no_looser), [looser, unit], absent=[stands])
+        self.fails(self.join(1, no_stand_in), [stands, unit])
+
+    def test_a_part_that_says_a_gate_passes_which_printed_the_words_on_its_parcels_work_is_a_failure_by_name(self):
+        """A part's output in which gate M printed the words of a looser line on the parcel's work, and then both kinds',
+        and is said to pass (no run of this command prints that): the join names the part and the gate, once for each
+        kind, the stand-in's first, and nothing else fails."""
+        for words in ([LOOSER], [LOOSER, STAND_IN]):
+            def change(lines, said):
+                at = lines.index("PASS  M on its work")
+                lines[at:at] = ["%s: made up by a test" % w for w in words]
+                [r for r in said["ran"] if r[0] == "gate:M"][0][1] += len(words)
+            code, out = self.join(1, change)
+            fails = [l for l in lines_of(out) if l.startswith("FAIL  ")]
+            self.assertEqual([re.sub(r"\AFAIL  part 2 \([^)]*\) ", "", l) for l in fails], [
+                "says that gate M passes, and the gate printed '%s' on the parcel's work, so what passed is no circuit" % STAND_IN,
+                "says that gate M passes, and the gate printed '%s' on the parcel's work, so what passed was judged at a looser "
+                "line, not the pass line" % LOOSER][2 - len(words):], out)
+            self.assertEqual((code, last_line(out)), (1, "%d FAILED (%s)" % (len(words), self.BOTH)), out)
+
+    def test_a_looser_line_that_passes_on_the_parcels_work_fails_the_whole_run_its_part_and_their_join(self):
+        """The same as a run makes it, serial, in a part and joined; the other part has no failure."""
+        text = self.c.read("model/gate/fake_M_run.py")
+        self.c.write("model/gate/fake_M_run.py", "print(%r)\n" % (LOOSER + ": made up by a test") + text)
+        try:
+            serial = self.c.run("--controls", with_tests=True)
+            parts = [self.c.run("--part=" + ",".join(units), with_tests=True) for units in self.UNITS]
+            joined = self.c.run("--join", *[self.kept(*q) for q in parts], with_tests=True)
+        finally:
+            self.c.write("model/gate/fake_M_run.py", text)
+        for code, out in (serial, parts[1]):
+            self.assertEqual([l for l in lines_of(out) if l.startswith("FAIL  ")], ["FAIL  " + L_WORK_FAILS], out)
+            self.assertEqual((code, last_line(out)), (1, "1 FAILED (%s)" % self.BOTH), out)
+        self.assertEqual(parts[0][0], 3, parts[0][1])
+        code, out = joined
+        self.assertIn("FAIL  " + L_WORK_FAILS, lines_of(out))
+        self.assertIn("named 1 failure by its own count", out)
+        self.assertNotIn("ok    gate M passes", out)
+        self.assertNotIn("says that gate M passes", out)
+        self.assertEqual(code, 1, out)
+        self.assertRegex(last_line(out), r"\A[0-9]+ FAILED \(%s\)\Z" % re.escape(self.BOTH))
 
 
 if __name__ == "__main__":

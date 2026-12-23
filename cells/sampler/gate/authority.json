@@ -1,0 +1,245 @@
+{
+  "about": "What gate F2 holds parcel F2's sampler to, besides the pass lines (read whole from spec/targets.json pass_lines.F2, and the clocks from spec/targets.json rates, nowhere else). Every entry here is the gate's own choice of stimulus, measurement, count or tolerance, or a figure read from a pinned file with its path; the gate refuses a file that lacks any entry it uses (check.py AUTH_KEYS) with a FAIL line naming it. The choices are the gate-writers' (GF2, then GF2R in the revision of 2026-12-10), proposed to the lead; none is a finding and none is a pass line. An entry chosen after results were seen says so, with what was seen.",
+  "interface": {
+    "generator": "cells/sampler/generate.py",
+    "call": "python3 -I -B cells/sampler/generate.py --profile PATH --out DIR [--mismatch]",
+    "writes": [
+      "DIR/sampler.spice",
+      "DIR/sampler.json"
+    ],
+    "subckt": "sampler",
+    "pins": [
+      "inp",
+      "inn",
+      "clk",
+      "outp",
+      "outn",
+      "vdd",
+      "vss"
+    ],
+    "declaration_entries": [
+      "subckt",
+      "pins",
+      "supply",
+      "input_common_mode_v",
+      "clock",
+      "output_polarity"
+    ],
+    "declaration_note": "supply: the name of the profile supply it is designed for ('core_v'). input_common_mode_v: [lo, hi] in V at the slow corner's supply, the range of the input's mean common mode the parcel claims; the common-mode tone rides on it, so the instantaneous common mode reaches half the tone's peak-to-peak beyond each end. The gate runs checks 1 and 2 at both ends and every other check at the middle. clock: {\"low_v\": 0, \"high_v\": \"supply\", \"samples_on\": \"rise\", \"edge_ps_designed_for\": number}. output_polarity: \"outp high when inp is above inn\". 'note' may be added; any other entry is refused.",
+    "generator_timeout_s": 120,
+    "left_to_end_s": 2,
+    "left_to_end_note": "how long (s) what the generator started may go on after the generator itself has exited. The helpers of Python's multiprocessing (a pool of its spawn or forkserver method, the tracker that removes shared memory) end because their parent has, a moment after it; looked at once, an honest generator that uses them was refused at some of its runs and not at others. What is still alive after this time is killed and the generator refused, as before. 2 s is far longer than such a helper needs and short beside a deck; it is spent only when a process is still there. Chosen after two verifiers' runs (GF2R6's mends)"
+  },
+  "netlist_rules": {
+    "transistor_models": [
+      "sg13_lv_nmos",
+      "sg13_lv_pmos",
+      "sg13_hv_nmos",
+      "sg13_hv_pmos"
+    ],
+    "transistor_models_source": "the kit's transistor models as sim/kits.py writes them (lv) and the kit's cornerMOShv.lib names (hv); sim/kits.py holds lines for lv only",
+    "mismatch_parameter": "mm_ok",
+    "about": "The allow-list is in cells/sampler/gate/netlist.py, whole, in its docstring. The netlist written with --mismatch must be the netlist written without it except for mm_ok, and every transistor in it must carry mm_ok=1."
+  },
+  "clock": {
+    "verdict_rate": "6g0",
+    "bit_periods_per_clock_period": 4,
+    "source": "PLAN section 6, F2's row ('half a lane clock period at 1.5 GHz'), held by the owner's answer of 2026-12-10 ('Hold to 6 if able, settling with 5 if unable', PLAN section 5); decision D4 (four data samplers, each clocked at a quarter of the bit rate). The gate's clock is spec/targets.json rates.<verdict_rate>.line_rate_gbps / bit_periods_per_clock_period (6.0 / 4 = 1.5 GHz).",
+    "match_within_ps": 0.1,
+    "match_note": "the gate refuses to run unless pass_lines.F2.resolve_within_ps is half its clock's period to within this (333.33 against 333.3)",
+    "edge": "the ideal phase source's edge, stand_ins.ideal_phase_source.edge_time_of_period of the period (0.1 x 666.67 = 66.67 ps), linear, read from spec/targets.json at run time",
+    "why_not_sim_phases": "sim/phases.py refuses 1.5 GHz (its frequencies are 0.625, 1.25 and 1.62 GHz), so the gate writes its own pulse with the same edge; one phase is all a sampler needs",
+    "levels": "0 and the corner's supply",
+    "stretched": {
+      "high_in_half_periods": 4,
+      "about": "For the offset search, the balance point, the regeneration ladder, the bandwidth and the control's lateness: the same low phase and edges, the high phase four half-periods long (1333.3 ps; the period 1666.7 ps, five periods of 3 GHz), so that a slow decision can finish. Until it finishes, the circuit cannot tell this clock from the 1.5 GHz one."
+    }
+  },
+  "settling": {
+    "rate": "5g0",
+    "about": "The named option --settling: every check at the clock of spec/targets.json rates.5g0 (5.0 / 4 = 1.25 GHz), resolve within half its period (400 ps). The owner's 'settling with 5 if unable'. Every line it prints says LOWER, and it never ends in GATE F2: PASSED: whether 1.5 GHz is out of reach is shown by a parcel's measured attempt that a verifier failed to break (PLAN section 5), not by this run."
+  },
+  "tone": {
+    "eye_rate": "5",
+    "eye_rate_note": "pass_lines.F2.common_mode_tone_line.differential_eye_mv_pp has entries for 2.5 and 5 Gb/s; the gate's clock is 6 Gb/s's. The gate uses the first rate's (5 Gb/s, the owner's 'Try for 5Gb/s'), at the verdict clock and under --settling alike. GF2R's reading, the lead's to overrule.",
+    "offsets_deg": {
+      "6g0": [
+        0,
+        90,
+        180,
+        270
+      ],
+      "5g0": [
+        0,
+        60,
+        120,
+        180,
+        240,
+        300
+      ]
+    },
+    "offsets_note": "Checks 1 and 2 and the control 5a: the tone runs freely against the clock (120 MHz against 1.5 GHz: 12.5 clock periods to one of the tone's); each case is run once for each offset of the clock's rate, with the tone's phase at t = 0 at the offset plus a base drawn for each run (--draw). Over check 1's pattern the small-input edges of one sign then meet the tone at 16 phases at most 25.2 degrees apart at 1.5 GHz, and at 24 phases at most 18.2 degrees apart at 1.25 GHz (--settling). The gate computes and prints the largest gap and holds it to phase_gap_max_deg. The 1.25 GHz set was first four offsets too; the gate's own gap check found 41.8 degrees with them (desktop, the quick tests, 2026-12-10), and six were chosen after that was seen (four, five and eight give 41.8, 54.7 and 35.3 degrees there; six at 1.5 GHz would give 45.6).",
+    "phase_gap_max_deg": 30.0,
+    "phase_gap_note": "the largest gap, in the tone's phase, between the sampling edges of one sign that carry a line, at which the gate still calls the tone swept: a peak between two of them is missed by at most 15 degrees, so read at cos(15 deg) = 0.966 of its height. The gate-writer's choice.",
+    "locked_phases_deg": [
+      0,
+      90,
+      180,
+      270
+    ],
+    "locked_note": "Check 3 (offset): a search over 16 edges cannot follow a tone that moves between its edges, so for each search the tone is held at one phase at every edge (bench.search_input, 'locked'): within each period the common mode is the tone as it runs through that edge, starting again in the middle of each low phase while the sampler is in reset. The four phases are the tone's two extremes of value (90 and 270: the common mode at its highest and lowest) and of slope (0 and 180: rising and falling fastest, 56.5 mV/ns at 150 mVpp and 120 MHz). The argument that these hold the worst case: over the few hundred ps in which a decision is taken the tone moves through at most 15 degrees (120 MHz: 43 degrees per ns), so the sampler sees a common mode and its slope, and the four phases are the ends of both. Not an exhaustive sweep; the README says so.",
+    "how": "the same sine on both pins, added to the differential input (bench.tone_expr), so the common mode carries it and the difference does not"
+  },
+  "resolve": {
+    "valid_high_of_supply": 0.9,
+    "valid_low_of_supply": 0.1,
+    "where": "at the subcircuit's outp and outn pins, with the load below on each",
+    "load": {
+      "count": 4,
+      "cell": "the profile's reference inverter, sg13g2_inv_1 on SG13G2, written as its two transistors so the deck need not load the standard-cell library",
+      "n_w_um": 0.74,
+      "n_l_um": 0.13,
+      "p_w_um": 1.12,
+      "p_l_um": 0.13,
+      "source": "libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice, subcircuit sg13g2_inv_1 (in env/manifests/ihp-sg13g2.txt); the same two sizes sim/smoke.py uses, whose switching point matches the cell's to 0.1 mV there",
+      "load_supply": "a separate source at the same voltage (vddl), so the sampler's own power is measured alone"
+    },
+    "full_swing_v": 0.4,
+    "full_swing_note": "'A full-swing decision the other way': a differential input of 400 mV (200 mV on each pin), the gate's choice, eight times the smallest input",
+    "repeats": 4,
+    "pattern": "per case, 4 x repeats cycles: +full, -small, -full, +small, repeated 'repeats' times; every cycle's decision is checked at the deadline, and the small cycles carry the line",
+    "input_step_ps": 20.0,
+    "input_step_note": "the input changes from the middle of each low phase, over this time, in every deck that alternates it: checks 1 and 2, the balance search, the ladder, 5a, and check 4 (its full-swing conditioning)",
+    "inputs": "Check 1 runs two small inputs: half of pass_lines.F2.smallest_input_mv_pp (the contract) and half of the tone line's differential eye height for tone.eye_rate (the file's 'at the stressed eye's differential height'). Inputs are absolute (from zero differential), so the sampler's own balance point and memory count against it.",
+    "deadline_from": "the clock's rising edge crossing half the supply",
+    "hold_read_edges_before_next": 1.0,
+    "hold_note": "Added by GF2R2 (2026-12-10, finding 6 of WF2): both outputs must still hold the decision late in the cycle. Every cycle's outputs are read a second time on the same decks, this many clock-edge times (the ideal source's edge, a tenth of the period) before the next rising edge's mid-crossing, so before the next edge begins; each must be on the right side of valid_high_of_supply and valid_low_of_supply there too. No new simulation. Chosen before any run of it was seen."
+  },
+  "final_input": {
+    "about": "Check 2, the metastability line (pass_lines.F2.metastability_final_input_max_mv, the lead's conversion in metastability_note): the sampler's final input, the smallest input it still resolves within the resolve line after a full-swing decision the other way, must be at most the line. Resolve time falls as the input grows, so the gate runs check 1's pattern, with the tone, at an input of the line's size, at both ends of the common-mode range, and every cycle must be valid at the deadline. The final input itself is printed as a report, found between the two inputs the gate ran (the line's and the smallest), with resolve time taken as linear in the logarithm of the input between them; outside them it is marked as extrapolated.",
+    "assumes": "that a larger input does not resolve later than a smaller one of the same sign; the gate does not test it between the inputs it runs"
+  },
+  "regeneration": {
+    "ladder_mv": [
+      3.2,
+      1.6,
+      0.8,
+      0.4,
+      0.2
+    ],
+    "ladder_note": "Reported (the time constant) and used by the control 5a. Inputs above the balance point (each rung classed by the decision it must take there, not by its sign against zero: GF2R5, A), after a full-swing decision the other way, on the stretched clock, on both signs, with no tone. Small enough that the latch starts in its linear range; large enough that what the balance search can be off by, 0.3 uV, does not matter",
+    "fit": "t(v) = a - tau ln((v - x)/1 V) for each sign, by least squares over x on a grid of fit_grid_steps x 2 points inside fit_grid_reach of the smallest ladder input; tau, a and x from the fit. The worse sign is used.",
+    "fit_grid_steps": 400,
+    "fit_grid_reach": 0.9,
+    "fit_min_points": 3,
+    "superseded": "The first draft held an error ratio computed from tau (input uniform over +/-25 mV, ER = exp((a - t_d)/tau) / 25 mV) against metastability_error_ratio. The lead's decision 7 of 2026-12-10 replaced that with the final-input line (check 2), and this gate's own arithmetic is dropped for the key (brief-GF-rev.md, F2).",
+    "balance_reach_mv": 64.0,
+    "balance_ratio": 0.6,
+    "balance_steps": 24,
+    "balance_note": "the balance point for each sign is found by the same kind of search as the offset's, on the stretched clock, with a full-swing decision the other way before every test edge: 24 steps from a reach of 64 mV (they add up to just under 64 mV, past the offset line of 45 mV, so a balance point inside the line is found and one beyond it is named: GF2R5, A). After the last step (64 mV x 0.4 x 0.6^23 = 0.20 uV) the search can still be off by what the steps not made would add up to, 64 mV x 0.6^24 = 0.30 uV (a bound that holds for a ratio of 0.5 or more, the only ratios the range takes: below 0.5 a step can pass over points that no later step comes back to; GF2R6's second mends), and the gate holds that below control_below_smallest.floor_v (2 uV). Until GF2R6's mends there were 18 steps, the last of 4.33 uV: coarser than the smallest input the gate says it can place. Measured by GF2R6 on aibox, 2026-12-21, on four sizings of the passing stub: at 24 steps the points agree with those at 30 steps, and with those of searches from 57, 61 and 63 mV, to 0.02 uV; at 18 steps they were up to 0.42 uV off; the deck takes 2 to 5 s longer",
+    "balance_ramp_note": "the full-swing conditioning input before each test edge of the balance search comes and goes as every input does: from the middle of a low phase, over resolve.input_step_ps (until GF2R6 it had a setting of its own, balance_ramp_ps, and left that much earlier than the ladder's and 5a's inputs do)"
+  },
+  "offset": {
+    "search": "a successive search inside one transient on the stretched clock: after each decision the differential input moves against it by a step that shrinks by 'ratio' each period, 'reach' in all, from zero; the offset is the input after the last step. On the 1.5 GHz clock an input this sampler cannot resolve by the deadline would hold the old decision and spoil the search, so the stretched clock is used: the sampling edge is the same",
+    "reach_mv": 128.0,
+    "ratio": 0.6,
+    "steps": 16,
+    "edge_of_search_mv": 120.0,
+    "edge_note": "an instance whose result lies beyond this is at the edge of the search: it is counted as an offset of the reach, and the gate says so",
+    "seed_count": 2,
+    "instances_per_seed": 20,
+    "seeds_note": "The simulator's seeds are drawn for each run from the run's draw (--draw, printed); the kept controls give a fixed draw. Each instance of a mismatch deck draws its own transistors; for one seed the four tone phases' decks are the same deck but for the tone, so they hold the same 20 samplers (the gate prints how far any one instance's offset moves across the phases).",
+    "about_count": "40 instances in all, two decks of 20 for each tone phase. From 40, the sample standard deviation s has a relative standard error of about 1/sqrt(2 x 39) = 11 percent; the one-sided 95 percent upper bound of sigma is s x sqrt(39 / 25.695) = 1.232 s. The gate holds |mean| + 3 x that bound inside the line at each tone phase, so a true three sigma of 36 mV passes about half the time and one of 45 mV about one time in twenty; it cannot tell 40 mV from 45. 40 is what fits in the gate's time on a shared machine.",
+    "chi2_p": 0.05,
+    "chi2_z": -1.6448536269514722,
+    "chi2_z_note": "the standard normal quantile at chi2_p, for Wilson and Hilferty's formula; check.py refuses a chi2_z whose normal probability is not chi2_p within chi2_match_within x chi2_p",
+    "chi2_0p05_39": 25.695,
+    "chi2_source": "the 5th percentile of chi-squared with 39 degrees of freedom: 25.695 from the standard table; check.py computes it by Wilson and Hilferty's formula (25.68) and refuses a difference over chi2_match_within",
+    "chi2_match_within": 0.01,
+    "section": "the slow corner's process section with '_mismatch' added, as sim/kits.py names it (ss_mismatch on SG13G2)",
+    "same_within_mv": 1e-06,
+    "same_note": "two instances whose offsets differ by no more than this (mV) are taken as the same: if any two are, mismatch did not reach every instance and check 3 fails. It is a distance, not a rounding step (GF2R3, after WF2b's finding 11; it was a round(x, 6) typed in check.py until GF2R2)"
+  },
+  "bandwidth": {
+    "meaning": "the sampler's response to an input sine at pass_lines.F2.input_passes_ghz, relative to its response to a DC input, as the decision sees it: the shift of the balance point when a small sine is added, at 'phases' phases relative to the clock edge, fitted with a sine. The input passes if that ratio is at least minus_3db (no more than 3 dB down). It is measured with the common-mode tone held at each of tone.locked_phases_deg, as check 3 is (the lead's ruling of 2026-12-10 on every F2 line being met with the tone on); --tone-off runs it with none.",
+    "other_meanings": "(b) the bandwidth of an input network while tracking, which a StrongARM does not have (its input is a gate, sampled by the integration window); (c) an aperture time, which the gate reports from the same measurement as the width of a rectangular window with the same loss at that frequency; (d) a 3 GHz sine of the smallest amplitude resolved in time at its crest, which check 1 and this together imply but the gate does not run",
+    "amplitude_mv": 10.0,
+    "phases": 4,
+    "clock": "stretched (its period is a whole number of the sine's periods at both clocks the gate runs: five at 1.5 GHz, six at 1.25 GHz, so the sine has the same phase at every edge), so that the search near the balance point is not limited by the deadline; plus one instance with no sine, whose balance point is the reference",
+    "whole_periods_within": 1e-09,
+    "minus_3db": 0.7071,
+    "history": "before every test edge of the search one full-swing decision (resolve.full_swing_v, outp high), the same in all five instances, so that each point is found after the same history and the difference of the points is the sine's (GF2R6, after its run p11: without it the last decision of the search moved the point by as much as the sampler remembers)",
+    "reach_mv": 64.0,
+    "reach_note": "as regeneration.balance_reach_mv: past the offset line of 45 mV and the sine's 10 mV together (it was 16 mV until GF2R6, which the conditioning's own shift and the sine together came near: the instance with no sine lay at -6.02 mV on the passing stub with everything but its resets and keepers 1.5 times as wide, tone at 90 deg, in GF2R6's run of check 4's deck on aibox, 2026-12-21)",
+    "ratio": 0.6,
+    "steps": 18,
+    "edge_of_search_mv": 63.0,
+    "edge_note": "a point that lies beyond this is at the end of the search (which can reach 64 x (1 - 0.6^18) = 63.99 mV), and check 4's line says how many of its points do: the ratio is then the search's. It moves no line and no verdict (GF2R6's mends)"
+  },
+  "control_below_smallest": {
+    "about": "Row's negative control, a check inside the gate (5a). It is of one side: the worse side of the regeneration fit (the larger tau; on a tie the positive), whose fit, as fitted (t = a - tau ln(d + e), its balance term e included), says d + e = exp((a - t_d - taus_after_line x tau)/tau) resolves taus_after_line tau after the line. The control's input is d_c = that less e, above the balance point. Two cases take fallback_of_smallest of the smallest input instead, each named on the line: (1) d_c is at or below 0 (the balance term is at or above what the fit says resolves there, so the fit places no input); (2) d_c is at or above the smallest input. A fit whose tau is not above 0 places no input and 5a fails by name; a d_c under floor_v fails by name. Check 1's pattern is run with d_c, its small inputs at both sides' own balance points moved by d_c the right way, with the tone at check 1's offsets, at the middle of the common-mode range. On the gate's clock this shows only that check 1 fails (the lead's ruling, GF2R4): of n cycles, k (at least 1) not valid the right way at the deadline, and of those how many completed both crossings later within the period and how many had not by the next edge, printed as counts; that every one of the small-input cycles is not valid at the line is printed only when every one is. A cycle still showing the previous cycle's decision, inside the valid levels or short of them, has not moved yet and is counted. A FAIL of 5a by name: a cycle fully the wrong way, at either read, after a cycle that was itself not valid (a wrong decision); both crossings in time, then not valid at the deadline (made in time and not held); valid at the deadline and not held; a crossing missing though the decision was valid at the deadline or stands before the next edge; a crossing not finite or before its own edge; a read absent or not finite, whenever it is read; a full-swing cycle not valid. That the input decides late rather than never is the stretched clock's line, next. The same input is run on the stretched clock with no tone on the worse side (its balance point, its sign), with the smallest input beside it; its resolve time must lie after the line and between the measured times of the same side's nearest inputs above and below it (the ladder's, and the smallest input's), each end widened by agree_within of tau; the fit's prediction a - tau ln(d_c + e) and tau ln(A/d_c) are reported beside it and held by no line since GF2R6 (chosen after results were seen: the passing stub with its latch pairs 1.5 times as wide met checks 1 and 2 and missed the fit's band, 29.0 ps against 28.9). (GF2R3, after WF2b's findings 2, 3 and 7; GF2R4, the lead's ruling on WF2c's finding 4.)",
+    "agree_within": 0.25,
+    "agree_note": "how far outside its two measured neighbours' times the control's resolve time may lie, as a fraction of the fit's tau (until GF2R6, how far from the fit's own prediction)",
+    "floor_v": 2e-06,
+    "floor_note": "below this the gate places no input: it is more than six times what the balance search can be off by (regeneration.balance_note), so that the point's own error moves an input at the floor by less than a sixth; a sampler that would need a smaller control input fails 5a by name. That can fail an honest, fast sampler: one with tau near 18 ps that resolves 25 mV in about 180 ps needs about 1.9 uV (WF2's arithmetic). The README says so under what the gate cannot see.",
+    "taus_after_line": 1.0,
+    "fallback_of_smallest": 0.5
+  },
+  "kickback": {
+    "source_ohm": [
+      50.0,
+      1000.0
+    ],
+    "about": "each input pin driven through this resistance from the ideal source, the smallest input alternating sign, no tone; reported: the largest excursion of the pins from the source, differential and common mode, from the 2nd to the 8th edge",
+    "cycles": 8,
+    "from_cycle": 2
+  },
+  "power": {
+    "about": "the mean current from the sampler's own supply pin over check 1's pattern at the gate's clock, the smallest input, the tone at the first offset, times the supply; reported"
+  },
+  "noise": {
+    "about": "Reported as not run: ngspice-47's noise analysis is a small-signal analysis about an operating point, and a clocked comparator has none; its transient noise is marked experimental (FINDINGS 5). The gate states this and gives no figure."
+  },
+  "second_profile": {
+    "about": "the profile under test with both gate delays (and the chain delays, where it has them) doubled, written by the gate to build/gate-F2/; the sampler the generator writes from it must differ in its transistors as laid out (their model, w, l and ng, and how many of each), whatever they are named"
+  },
+  "stub_devices": {
+    "about": "Three figures of SG13G2's low-voltage transistors that the stubs size themselves from and profiles/ihp-sg13g2.json does not hold (its devices entry names two models and no size). Only the stubs read them: check.py does not, no check rests on them, and they are not in its AUTH_KEYS. They are no part of what a parcel is given: a parcel's generator reads such figures from a file of its own (README, 'What the parcel must provide').",
+    "kit": "ihp-sg13g2",
+    "min_l_um": {
+      "value": 0.13,
+      "unit": "um",
+      "standing": "read once",
+      "source": "the kit's libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice (sha256 in env/manifests/ihp-sg13g2.txt): the smallest l on any transistor of either kind"
+    },
+    "min_w_um": {
+      "value": 0.15,
+      "unit": "um",
+      "standing": "read once",
+      "source": "the kit's libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib (sha256 in the same manifest): wmin=0.15e-6 on the parameter lines of sg13_lv_nmos and of sg13_lv_pmos. The standard cells use no width under 0.30 um"
+    },
+    "vth_mismatch_mv_um": {
+      "value": 3.9,
+      "unit": "mV um",
+      "standing": "read once",
+      "source": "the kit's libs.tech/ngspice/models/sg13g2_moslv_mismatch.lib (sha256 in the same manifest): .param sg13g2_lv_nmos_delvto_mm = 0.0039, in V um, which sg13g2_moslv_mod_mismatch.lib divides by the root of m x l x w for the n transistor's threshold shift"
+    }
+  },
+  "draw": {
+    "about": "What is drawn anew for each run (common brief, 'Added 2026-12-10', point 6): the base of the tone's phase offsets in checks 1, 2 and 5a (uniform over the spacing of tone.offsets_deg) and the simulator's mismatch seeds of check 3. The draw's number is printed; --draw N repeats a run. The kept controls give --draw 1.",
+    "seed_range": [
+      1,
+      999999
+    ]
+  },
+  "time": {
+    "about": "--jobs N: how many simulators run at once (default 1, each with one thread: set num_threads=1 in the gate's own .control block, OMP_NUM_THREADS=1)."
+  },
+  "simulator": {
+    "timeout_s": 3000,
+    "about": "a deck that has not finished in this time gives no figures, and the check that needed it fails by name"
+  },
+  "proposed_pass_lines": {
+    "about": "None proposed. The passing stub, resized by GF2R on 2026-12-10, meets every line of pass_lines.F2 at SG13G2's slow corner with the tone on (GF2R6's kept run, controls/pass.txt: check 1 at most 287.3 ps against 333.3, check 2 at 18.71 mV at most 305.5 ps), on profiles/ihp-sg13g2.json and draw 1; the figures are in the README. The stubs' controls run at the pass line: there is no lower stub line (the first revision's --stub-lines and stub_lower_lines were removed when the stub met the line)."
+  }
+}

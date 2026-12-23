@@ -1,49 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 706" width="760" height="706" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 866" width="760" height="866" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
 <title id="t">How the work is done</title>
-<desc id="d">Five steps: the lead writes a gate before the work; the parcel builds what must pass it and may not change it; a verifier told to refute checks copies with planted errors; the work is merged through a staging branch; the one command, python -I gates/run, checks the tree against its registry and every registered gate.</desc>
-<rect x="0" y="0" width="760" height="706" fill="#ffffff"/>
+<desc id="d">Five steps: the lead writes a gate before the work; the parcel builds what must pass it and may not change it; a verifier told to refute checks copies with planted errors; the work is merged through a staging branch; the one command, python -I gates/run, checks the tree against its registry and every registered gate. WARNING: STAND-IN, NOT A CIRCUIT: Only an interpolator of ideal elements has passed gate F4, at a looser line. WARNING: LOOSER LINE, NOT THE PASS LINE: Gate F3's control that must pass is judged at a looser line: 2.5 Gb/s only, where the gate also runs 5 Gb/s, and the uncorrelated jitter held to 0.08 UI, where the pass line is 0.01 UI.</desc>
+<rect x="0" y="0" width="760" height="866" fill="#ffffff"/>
 <text x="30" y="44" font-size="22" fill="#1b2733" font-weight="bold">How the work is done</text>
 <text x="30" y="70" font-size="14" fill="#4a5866">"No claim rests on an agent's say-so." (PLAN.md section 8)</text>
-<rect x="30" y="100" width="700" height="82" rx="8" fill="#f3f5f8" stroke="#7b8794" stroke-width="1.5"/>
+<rect x="30" y="100" width="700" height="242" rx="8" fill="#f3f5f8" stroke="#7b8794" stroke-width="1.5"/>
 <rect x="46" y="120" width="38" height="38" rx="19" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
 <text x="65" y="146" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">1</text>
 <text x="104" y="128" font-size="16" fill="#1b2733" font-weight="bold">The lead writes the gate first</text>
 <text x="104" y="150" font-size="14" fill="#1b2733">Each parcel's gate is the lead's, written before the work it judges,</text>
 <text x="104" y="170" font-size="14" fill="#1b2733">and run against stubs: one or more must fail, one or more must pass.</text>
-<line x1="380" y1="182" x2="380" y2="196" stroke="#4a5866" stroke-width="1.5"/>
-<polygon points="380,206 375,196 385,196" fill="#4a5866"/>
-<rect x="30" y="208" width="700" height="82" rx="8" fill="#f3f5f8" stroke="#7b8794" stroke-width="1.5"/>
-<rect x="46" y="228" width="38" height="38" rx="19" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
-<text x="65" y="254" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">2</text>
-<text x="104" y="236" font-size="16" fill="#1b2733" font-weight="bold">The parcel builds what must pass the gate</text>
-<text x="104" y="258" font-size="14" fill="#1b2733">A brief lists the parcel's files.</text>
-<text x="104" y="278" font-size="14" fill="#1b2733">It may add tests and may not change the gate.</text>
-<line x1="380" y1="290" x2="380" y2="304" stroke="#4a5866" stroke-width="1.5"/>
-<polygon points="380,314 375,304 385,304" fill="#4a5866"/>
-<rect x="30" y="316" width="700" height="82" rx="8" fill="#f3f5f8" stroke="#7b8794" stroke-width="1.5"/>
-<rect x="46" y="336" width="38" height="38" rx="19" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
-<text x="65" y="362" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">3</text>
-<text x="104" y="344" font-size="16" fill="#1b2733" font-weight="bold">A verifier is told to refute</text>
-<text x="104" y="366" font-size="14" fill="#1b2733">It is given claims and files, not conclusions, on copies with planted errors.</text>
-<text x="104" y="386" font-size="14" fill="#1b2733">The lead writes the key first and discloses it after the verifier reports.</text>
-<line x1="380" y1="398" x2="380" y2="412" stroke="#4a5866" stroke-width="1.5"/>
-<polygon points="380,422 375,412 385,412" fill="#4a5866"/>
-<rect x="30" y="424" width="700" height="82" rx="8" fill="#f3f5f8" stroke="#7b8794" stroke-width="1.5"/>
-<rect x="46" y="444" width="38" height="38" rx="19" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
-<text x="65" y="470" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">4</text>
-<text x="104" y="452" font-size="16" fill="#1b2733" font-weight="bold">The work is merged</text>
-<text x="104" y="474" font-size="14" fill="#1b2733">Through a staging branch, with the full suite run before main moves.</text>
-<text x="104" y="494" font-size="14" fill="#1b2733">A later change to spec/ or a gate is a seam commit and goes past a verifier.</text>
-<line x1="380" y1="506" x2="380" y2="520" stroke="#4a5866" stroke-width="1.5"/>
-<polygon points="380,530 375,520 385,520" fill="#4a5866"/>
-<rect x="30" y="532" width="700" height="102" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
-<rect x="46" y="552" width="38" height="38" rx="19" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
-<text x="65" y="578" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">5</text>
-<text x="104" y="560" font-size="16" fill="#1b2733" font-weight="bold">The one command:</text>
-<text x="294" y="560" font-size="16" fill="#0b5cad" font-weight="bold" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">python -I gates/run</text>
-<text x="104" y="584" font-size="14" fill="#1b2733">It fails by name if the tree and the registry disagree,</text>
-<text x="104" y="604" font-size="14" fill="#1b2733">if a gate's file has changed without the registry changing,</text>
-<text x="104" y="624" font-size="14" fill="#1b2733">or if a registered parcel's gate does not pass.</text>
-<text x="30" y="658" font-size="14" fill="#4a5866">Today gate R is reported as not run: its parcel's work does not exist yet.</text>
-<text x="30" y="680" font-size="14" fill="#4a5866">The gates of M, A, X and D are run on their parcels' work, which is in the tree.</text>
+<rect x="92" y="182" width="628" height="50" rx="8" fill="#fdf3e3" stroke="#8a4b00" stroke-width="1.5"/>
+<text x="104" y="203" font-size="16" fill="#8a4b00" font-weight="bold">WARNING: STAND-IN, NOT A CIRCUIT</text>
+<text x="104" y="223" font-size="14" fill="#1b2733">Only an interpolator of ideal elements has passed gate F4, at a looser line.</text>
+<rect x="92" y="242" width="628" height="90" rx="8" fill="#fdf3e3" stroke="#8a4b00" stroke-width="1.5"/>
+<text x="104" y="263" font-size="16" fill="#8a4b00" font-weight="bold">WARNING: LOOSER LINE, NOT THE PASS LINE</text>
+<text x="104" y="283" font-size="14" fill="#1b2733">Gate F3's control that must pass is judged at a looser line: 2.5 Gb/s only,</text>
+<text x="104" y="303" font-size="14" fill="#1b2733">where the gate also runs 5 Gb/s, and the uncorrelated jitter held to 0.08 UI,</text>
+<text x="104" y="323" font-size="14" fill="#1b2733">where the pass line is 0.01 UI.</text>
+<line x1="380" y1="342" x2="380" y2="356" stroke="#4a5866" stroke-width="1.5"/>
+<polygon points="380,366 375,356 385,356" fill="#4a5866"/>
+<rect x="30" y="368" width="700" height="82" rx="8" fill="#f3f5f8" stroke="#7b8794" stroke-width="1.5"/>
+<rect x="46" y="388" width="38" height="38" rx="19" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="65" y="414" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">2</text>
+<text x="104" y="396" font-size="16" fill="#1b2733" font-weight="bold">The parcel builds what must pass the gate</text>
+<text x="104" y="418" font-size="14" fill="#1b2733">A brief lists the parcel's files.</text>
+<text x="104" y="438" font-size="14" fill="#1b2733">It may add tests and may not change the gate.</text>
+<line x1="380" y1="450" x2="380" y2="464" stroke="#4a5866" stroke-width="1.5"/>
+<polygon points="380,474 375,464 385,464" fill="#4a5866"/>
+<rect x="30" y="476" width="700" height="82" rx="8" fill="#f3f5f8" stroke="#7b8794" stroke-width="1.5"/>
+<rect x="46" y="496" width="38" height="38" rx="19" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="65" y="522" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">3</text>
+<text x="104" y="504" font-size="16" fill="#1b2733" font-weight="bold">A verifier is told to refute</text>
+<text x="104" y="526" font-size="14" fill="#1b2733">It is given claims and files, not conclusions, on copies with planted errors.</text>
+<text x="104" y="546" font-size="14" fill="#1b2733">The lead writes the key first and discloses it after the verifier reports.</text>
+<line x1="380" y1="558" x2="380" y2="572" stroke="#4a5866" stroke-width="1.5"/>
+<polygon points="380,582 375,572 385,572" fill="#4a5866"/>
+<rect x="30" y="584" width="700" height="82" rx="8" fill="#f3f5f8" stroke="#7b8794" stroke-width="1.5"/>
+<rect x="46" y="604" width="38" height="38" rx="19" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="65" y="630" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">4</text>
+<text x="104" y="612" font-size="16" fill="#1b2733" font-weight="bold">The work is merged</text>
+<text x="104" y="634" font-size="14" fill="#1b2733">Through a staging branch, with the full suite run before main moves.</text>
+<text x="104" y="654" font-size="14" fill="#1b2733">A later change to spec/ or a gate is a seam commit and goes past a verifier.</text>
+<line x1="380" y1="666" x2="380" y2="680" stroke="#4a5866" stroke-width="1.5"/>
+<polygon points="380,690 375,680 385,680" fill="#4a5866"/>
+<rect x="30" y="692" width="700" height="102" rx="8" fill="#e6f0fa" stroke="#0b5cad" stroke-width="1.5"/>
+<rect x="46" y="712" width="38" height="38" rx="19" fill="#0b5cad" stroke="#0b5cad" stroke-width="1.5"/>
+<text x="65" y="738" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">5</text>
+<text x="104" y="720" font-size="16" fill="#1b2733" font-weight="bold">The one command:</text>
+<text x="294" y="720" font-size="16" fill="#0b5cad" font-weight="bold" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">python -I gates/run</text>
+<text x="104" y="744" font-size="14" fill="#1b2733">It fails by name if the tree and the registry disagree,</text>
+<text x="104" y="764" font-size="14" fill="#1b2733">if a gate's file has changed without the registry changing,</text>
+<text x="104" y="784" font-size="14" fill="#1b2733">or if a registered parcel's gate does not pass.</text>
+<text x="30" y="818" font-size="14" fill="#4a5866">Today reported as not run, the work not there yet: gates F1, F2, F3 and F4.</text>
+<text x="30" y="840" font-size="14" fill="#4a5866">The gates of M, A, X, D and R are run on their parcels' work, which is in the tree.</text>
 </svg>
