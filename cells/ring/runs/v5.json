@@ -1,0 +1,5 @@
+[
+ {"name": "M1", "vdd": 0.9, "corner": "slow", "stage": {"bias": "latchv", "wpair": 16, "wtail": 24, "parts": 4, "rw": 2, "rl": 4.0, "rparts": 1, "ng": 4, "wpl": 4, "pgate": "vctl", "wlat": 12, "wltail": 8}},
+ {"name": "M3a", "vdd": 0.9, "corner": "slow", "stage": {"bias": "latchv", "wpair": 48, "wtail": 72, "parts": 4, "rw": 6, "rl": 4.0, "rparts": 1, "ng": 4, "wpl": 12, "pgate": "vctl", "wlat": 36, "wltail": 24}},
+ {"name": "M3b", "vdd": 0.9, "corner": "slow", "stage": {"bias": "latchv", "wpair": 48, "wtail": 72, "parts": 12, "rw": 6, "rl": 4.0, "rparts": 3, "ng": 4, "wpl": 12, "pgate": "vctl", "wlat": 36, "wltail": 24}}
+]

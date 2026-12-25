@@ -1,0 +1,17 @@
+[
+ {"name": "A_w16_r24_09", "vdd": 0.9, "stage": {"bias": "tail_vctl", "wpair": 16, "wtail": 32, "parts": 4, "rw": 2, "rl": 2.4, "rparts": 1}},
+ {"name": "A_w16_r36_09", "vdd": 0.9, "stage": {"bias": "tail_vctl", "wpair": 16, "wtail": 32, "parts": 4, "rw": 2, "rl": 3.6, "rparts": 1}},
+ {"name": "A_w16_r54_09", "vdd": 0.9, "stage": {"bias": "tail_vctl", "wpair": 16, "wtail": 32, "parts": 4, "rw": 2, "rl": 5.4, "rparts": 1}},
+ {"name": "A_w32_r24_09", "vdd": 0.9, "stage": {"bias": "tail_vctl", "wpair": 32, "wtail": 32, "parts": 4, "rw": 2, "rl": 2.4, "rparts": 1}},
+ {"name": "A_w32_r36_09", "vdd": 0.9, "stage": {"bias": "tail_vctl", "wpair": 32, "wtail": 32, "parts": 4, "rw": 2, "rl": 3.6, "rparts": 1}},
+ {"name": "B_pl_r36_09", "vdd": 0.9, "stage": {"bias": "tail_vdd", "wpair": 16, "wtail": 12, "parts": 4, "rw": 2, "rl": 3.6, "rparts": 1, "wpl": 8, "pgate": "vctl"}},
+ {"name": "C_lat_r36_09", "vdd": 0.9, "stage": {"bias": "latch", "wpair": 16, "wtail": 32, "parts": 4, "rw": 2, "rl": 3.6, "rparts": 1, "wlat": 8, "wltail": 16, "wbp": 4, "wbn": 4}},
+ {"name": "D_mir_r36_09", "vdd": 0.9, "stage": {"bias": "mirror_p", "wpair": 16, "wtail": 32, "parts": 4, "rw": 2, "rl": 3.6, "rparts": 1, "wpl": 8, "pgate": "vctl", "wbp": 8, "wbn": 4}},
+ {"name": "A_w16_r24_12", "vdd": 1.2, "stage": {"bias": "tail_vctl", "wpair": 16, "wtail": 32, "parts": 4, "rw": 2, "rl": 2.4, "rparts": 1}},
+ {"name": "A_w16_r36_12", "vdd": 1.2, "stage": {"bias": "tail_vctl", "wpair": 16, "wtail": 32, "parts": 4, "rw": 2, "rl": 3.6, "rparts": 1}},
+ {"name": "A_w16_r54_12", "vdd": 1.2, "stage": {"bias": "tail_vctl", "wpair": 16, "wtail": 32, "parts": 4, "rw": 2, "rl": 5.4, "rparts": 1}},
+ {"name": "A_w32_r36_12", "vdd": 1.2, "stage": {"bias": "tail_vctl", "wpair": 32, "wtail": 32, "parts": 4, "rw": 2, "rl": 3.6, "rparts": 1}},
+ {"name": "B_pl_r36_12", "vdd": 1.2, "stage": {"bias": "tail_vdd", "wpair": 16, "wtail": 12, "parts": 4, "rw": 2, "rl": 3.6, "rparts": 1, "wpl": 8, "pgate": "vctl"}},
+ {"name": "C_lat_r36_12", "vdd": 1.2, "stage": {"bias": "latch", "wpair": 16, "wtail": 32, "parts": 4, "rw": 2, "rl": 3.6, "rparts": 1, "wlat": 8, "wltail": 16, "wbp": 4, "wbn": 4}},
+ {"name": "D_mir_r36_12", "vdd": 1.2, "stage": {"bias": "mirror_p", "wpair": 16, "wtail": 32, "parts": 4, "rw": 2, "rl": 3.6, "rparts": 1, "wpl": 8, "pgate": "vctl", "wbp": 8, "wbn": 4}}
+]

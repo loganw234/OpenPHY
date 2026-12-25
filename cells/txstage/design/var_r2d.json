@@ -1,0 +1,11 @@
+{
+ "comp05": {
+  "supply_comp_f_per_um": 5e-16
+ },
+ "comp08": {
+  "supply_comp_f_per_um": 8e-16
+ },
+ "comp11": {
+  "supply_comp_f_per_um": 1.1e-15
+ }
+}

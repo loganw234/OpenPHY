@@ -1,0 +1,22 @@
+Wed Dec 23 06:18:26 PM CET 2026
+cells/sampler/design.py resolve --jobs 3 --quiet --sweep scale=2,2.5,3,3.5,4,5,6,8
+resolve: ss, 1.08 V, 125 C; clock 1.5 GHz, line 333.3 ps, edge 66.7 ps; tone 150 mVpp at 120 MHz, phases 12, 102, 192, 282
+v0 scale=2                                  S 2 e 301.0 0.75/18.71:  287.5 f 97.3 L0 H0 | 0.75/25:  270.8 f 94.1 L0 H0 | 0.85/18.71:  298.1 f 80.8 L0 H0 | 0.85/25:  281.0 f 77.8 L0 H0
+v1 scale=2.5                                S 2.5 e 278.8 0.75/18.71:  267.6 f 96.5 L0 H0 | 0.75/25:  251.4 f 93.4 L0 H0 | 0.85/18.71:  277.6 f 79.5 L0 H0 | 0.85/25:  261.0 f 76.9 L0 H0
+v2 scale=3                                  S 3 e 264.0 0.75/18.71:  253.1 f 95.2 L0 H0 | 0.75/25:  236.5 f 91.8 L0 H0 | 0.85/18.71:  263.9 f 79.1 L0 H0 | 0.85/25:  246.7 f 76.4 L0 H0
+v3 scale=3.5                                S 3.5 e 253.4 0.75/18.71:  243.1 f 94.8 L0 H0 | 0.75/25:  226.9 f 91.5 L0 H0 | 0.85/18.71:  253.5 f 78.3 L0 H0 | 0.85/25:  236.6 f 75.9 L0 H0
+v4 scale=4                                  S 4 e 245.5 0.75/18.71:  234.0 f 93.5 L0 H0 | 0.75/25:  218.4 f 90.1 L0 H0 | 0.85/18.71:  244.5 f 77.4 L0 H0 | 0.85/25:  228.3 f 75.0 L0 H0
+v5 scale=5                                  S 5 e 234.4 0.75/18.71:  219.4 f 91.9 L0 H0 | 0.75/25:  205.6 f 88.5 L0 H0 | 0.85/18.71:  229.8 f 76.0 L0 H0 | 0.85/25:  214.1 f 73.6 L0 H0
+v6 scale=6                                  S 6 e 227.0 0.75/18.71:  211.7 f 91.0 L0 H0 | 0.75/25:  198.2 f 87.5 L0 H0 | 0.85/18.71:  222.0 f 75.5 L0 H0 | 0.85/25:  206.7 f 73.0 L0 H0
+v7 scale=8                                  S 8 e 217.7 0.75/18.71:  202.5 f 90.1 L0 H0 | 0.75/25:  191.6 f 86.9 L0 H0 | 0.85/18.71:  210.6 f 74.7 L0 H0 | 0.85/25:  195.9 f 72.2 L0 H0
+fit over 8 variants (slowest case on the smallest input; tau 111.6 ps): t / tau = a + b (4 / S), a 1.6465, b 0.5246
+  S 2: measured 298.1 ps, the fit 300.9 ps, off -2.9 ps
+  S 2.5: measured 277.6 ps, the fit 277.5 ps, off +0.1 ps
+  S 3: measured 263.9 ps, the fit 261.9 ps, off +2.0 ps
+  S 3.5: measured 253.5 ps, the fit 250.7 ps, off +2.7 ps
+  S 4: measured 244.5 ps, the fit 242.4 ps, off +2.1 ps
+  S 5: measured 229.8 ps, the fit 230.6 ps, off -0.8 ps
+  S 6: measured 222.0 ps, the fit 222.8 ps, off -0.8 ps
+  S 8: measured 210.6 ps, the fit 213.1 ps, off -2.5 ps
+exit 0
+Wed Dec 23 06:19:23 PM CET 2026

@@ -1,0 +1,14 @@
+{
+ "l_um": 0.13,
+ "l_tail_um": 0.13,
+ "tail_um_per_ma": 30.0,
+ "bias": {"ohm": 2200.0, "diode_um": 6.0, "hold_f": 2e-12},
+ "vref": {"ohm": 20000.0, "hold_f": 2e-12},
+ "comp": {"ma": 1.5, "ohm": 300.0, "pair_um": 20.0},
+ "data_buf": {"n_um": 2.0, "p_um": 6.0},
+ "mux": {"ma": 2.0, "ohm": 225.0, "bottom_um": 40.0, "top_um": 50.0, "data_um": 30.0},
+ "chain_main": [{"ma": 2.5, "ohm": 180.0, "pair_um": 30.0}, {"ma": 6.0, "ohm": 85.0, "pair_um": 70.0}],
+ "chain_post": [{"ma": 1.0, "ohm": 450.0, "pair_um": 12.0}, {"ma": 2.5, "ohm": 200.0, "pair_um": 30.0}],
+ "out": {"main_pair_um": 200.0, "post_pair_um": 60.0, "a_ma": 13.5, "b_ma": 1.5, "c_ma": 3.0, "back_ohm": 50.0},
+ "logic_um": 1.0
+}

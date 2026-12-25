@@ -1,0 +1,40 @@
+{
+ "neut": {
+  "mux.neut_f": 1.2e-14
+ },
+ "cmld": {
+  "data_buf": {
+   "ma": 0.5,
+   "ohm": 1000.0,
+   "pair_um": 4.0,
+   "ref_ohm": 20000.0
+  }
+ },
+ "fastmux": {
+  "mux": {
+   "ma": 4.5,
+   "ohm": 90.0,
+   "bottom_um": 90.0,
+   "top_um": 90.0,
+   "data_um": 30.0,
+   "tail_um_per_ma": 100.0
+  }
+ },
+ "all": {
+  "data_buf": {
+   "ma": 0.5,
+   "ohm": 1000.0,
+   "pair_um": 4.0,
+   "ref_ohm": 20000.0
+  },
+  "mux": {
+   "ma": 4.5,
+   "ohm": 90.0,
+   "bottom_um": 90.0,
+   "top_um": 90.0,
+   "data_um": 30.0,
+   "tail_um_per_ma": 100.0,
+   "neut_f": 1.8e-14
+  }
+ }
+}

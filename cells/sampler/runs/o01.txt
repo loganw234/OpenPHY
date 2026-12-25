@@ -1,0 +1,24 @@
+Thu Dec 24 01:55:46 AM CET 2026
+ 01:55:46 up 22 days, 22:05,  0 user,  load average: 3.63, 4.32, 5.43
+cells/sampler/design.py resolve --set scale=1.00756630035173 --corner typical --jobs 3
+resolve: tt, 1.2 V, 25 C; clock 1.5 GHz, line 333.3 ps, edge 66.7 ps; tone 150 mVpp at 120 MHz, phases 12, 102, 192, 282
+variant 0 (base) 20 s; S 1.008, the method expects 416.3 ps
+  sizes: tail 10.4/6; input 5.97/3; latch_n 1.5/1; latch_p 0.455/1; reset_out 1.13/1; reset_mid 2.26/2; inv_n 0.225/1; inv_p 0.565/1; drive_n 0.75/1; drive_p 1.13/1; keep_n 0.15/1; keep_p 0.15/1
+  cm 0.750 small 18.71 mV: slowest   257.2 ps, front   83.9 ps, late 0, unheld 0 of 64
+  cm 0.750 small 25.00 mV: slowest   247.5 ps, front   81.2 ps, late 0, unheld 0 of 64
+  cm 0.850 small 18.71 mV: slowest   251.9 ps, front   64.6 ps, late 0, unheld 0 of 64
+  cm 0.850 small 25.00 mV: slowest   241.3 ps, front   62.7 ps, late 0, unheld 0 of 64
+exit 0
+Thu Dec 24 01:56:07 AM CET 2026
+ 01:56:07 up 22 days, 22:05,  0 user,  load average: 3.45, 4.23, 5.37
+cells/sampler/design.py resolve --set scale=0.532310454398092 --corner fast --jobs 3
+resolve: ff, 1.32 V, -40 C; clock 1.5 GHz, line 333.3 ps, edge 66.7 ps; tone 150 mVpp at 120 MHz, phases 12, 102, 192, 282
+variant 0 (base) 21 s; S 0.5323, the method expects 623.9 ps
+  sizes: tail 5.52/3; input 4.56/3; latch_n 0.79/1; latch_p 0.24/1; reset_out 0.6/1; reset_mid 1.2/1; inv_n 0.15/1; inv_p 0.3/1; drive_n 0.395/1; drive_p 0.6/1; keep_n 0.15/1; keep_p 0.15/1
+  cm 0.750 small 18.71 mV: slowest   232.5 ps, front   66.9 ps, late 0, unheld 0 of 64
+  cm 0.750 small 25.00 mV: slowest   227.1 ps, front   65.2 ps, late 0, unheld 0 of 64
+  cm 0.850 small 18.71 mV: slowest   218.9 ps, front   52.0 ps, late 0, unheld 0 of 64
+  cm 0.850 small 25.00 mV: slowest   214.0 ps, front   50.5 ps, late 0, unheld 0 of 64
+exit 0
+Thu Dec 24 01:56:28 AM CET 2026
+ 01:56:28 up 22 days, 22:06,  0 user,  load average: 3.40, 4.17, 5.33

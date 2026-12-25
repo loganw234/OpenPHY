@@ -1,0 +1,300 @@
+{
+ "about": "Every figure cells/txstage/generate.py needs that the profile does not give, each with its unit, its source and the step of sizing.py that uses it (README, 'The sizes, step by step'). Written by design/fit.py. The kit figures are the kit's named here; sizing.py refuses a profile of another.",
+ "kit": "ihp-sg13g2",
+ "figures": {
+  "back_ohm": {
+   "value": 50.0,
+   "unit": "ohm",
+   "source": "spec/targets.json, pad_model.termination_ohm 50 (each side): the back termination matches it",
+   "why": "step 4, and the driver's load resistors"
+  },
+  "bias_filter_ohm": {
+   "value": 200000.0,
+   "unit": "ohm",
+   "source": "design run r2c (variant hold40: 200 kohm and 40 pF against 100 kohm and 10 pF, a corner of 20 kHz against 160 kHz): the 2.5 GHz tone's displacement 1.844 to 1.616 ps peak to peak",
+   "why": "step 6"
+  },
+  "bias_hold_pf": {
+   "value": 40.0,
+   "unit": "pF",
+   "source": "design run r2c, as bias_filter_ohm",
+   "why": "step 6"
+  },
+  "chain_stages": {
+   "value": 4,
+   "unit": "1",
+   "source": "design runs r2n, r2o, r3b and r3c (chains of 2 to 5 stages): the 5 Gb/s 6 dB 1.016 pF eye 0.9466 UI at 62.8 mA from the supply with 2, 0.9627 at 85.3 mA with 3, 0.9698 at 99.8 mA with 4, 0.9711 at 113.4 mA with 5; three times the pad's capacitance and the protection closed it at 2.5 Gb/s 0.0161 UI with 3, 0.0173 with 4 and 0.0179 with 5 (r3b, r3c), where the looser line of gate F3 as then registered (c7e2c949..., its hand model's band, since replaced) asked 0.0165 to 0.0384; the comparator at 2 and 3 times its current, or the clock buffer at 1.5 times, moved it by under 0.0005 (r3b)",
+   "why": "step 5: the predrivers between the multiplexer and the driver"
+  },
+  "data_fanout": {
+   "value": 1.04167,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 7: the data gates' width a line over the last data inverter's"
+  },
+  "data_p_over_n": {
+   "value": 3.0,
+   "unit": "1",
+   "source": "the first table, design/sizes_a.json, kept since: not weighed by a run (the data hold four bit times; their edges set no crossing of the output)",
+   "why": "step 7"
+  },
+  "data_rail_ohm": {
+   "value": 50.0,
+   "unit": "ohm",
+   "source": "design run r2j (variant df): the data buffers' supply through 50 ohm and 20 pF: the 2.5 GHz tone's displacement 2.325 to 1.138 ps (r2j's rows, base and df); r2g had shown the data buffers carry most of it",
+   "why": "step 7: the data buffers' low-passed supply"
+  },
+  "data_rail_pf": {
+   "value": 20.0,
+   "unit": "pF",
+   "source": "design run r2j, as data_rail_ohm",
+   "why": "step 7"
+  },
+  "divider_share": {
+   "value": 0.6,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 7: a_k = share ck_k + (1 - share) vdd. Design runs r1b and r1c: with the clocks' whole swing (r1b) the comparators' inputs sat at 0.54 V, where the device on vref could not carry the tail, and every 5 Gb/s eye was closed; divided to 0.6 of it towards vdd (r1c) they opened"
+  },
+  "dv_clk": {
+   "value": 0.6,
+   "unit": "V",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the stage's swing, I x R"
+  },
+  "dv_comp": {
+   "value": 0.54,
+   "unit": "V",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the stage's swing, I x R"
+  },
+  "dv_mux": {
+   "value": 0.399,
+   "unit": "V",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5"
+  },
+  "dv_p1": {
+   "value": 0.5,
+   "unit": "V",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the stage's swing, I x R"
+  },
+  "dv_p2": {
+   "value": 0.6,
+   "unit": "V",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the stage's swing, I x R"
+  },
+  "dv_p3": {
+   "value": 0.602,
+   "unit": "V",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the stage's swing, I x R"
+  },
+  "dv_p4": {
+   "value": 0.6,
+   "unit": "V",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the stage's swing, I x R"
+  },
+  "far_ohm": {
+   "value": 50.0,
+   "unit": "ohm",
+   "source": "spec/targets.json, pad_model.termination_ohm 50 (each side)",
+   "why": "step 4"
+  },
+  "gamma": {
+   "value": 0.4961,
+   "unit": "1",
+   "source": "design run char (design/char.py): sg13_lv_nmos of 10 um in 2 fingers at 0.13 um, ss, 1.08 V, 125 C, at Vg 0.9 V and Vd 0.5 V, 1 GHz: drain capacitance 7.60 fF (Im i(Vd) -4.7763e-05 A at 1 V) over gate capacitance 15.32 fF (Im i(Vg) -9.6278e-05 A)",
+   "why": "step 5: a stage's own drains' capacitance, gamma c_g a micrometre of its widths"
+  },
+  "i_ref_ma": {
+   "value": 0.268318,
+   "unit": "mA",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 6: the bias's reference current, (V - V_nb) / R of the table's 2200 ohm"
+  },
+  "inv_wn_um": {
+   "value": 0.74,
+   "unit": "um",
+   "source": "the kit's cell netlist libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice (sha256 e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac), lines 619 to 622, .subckt sg13g2_inv_1: XN0 w=740.00n",
+   "why": "step 1: c_g = C_in / (W_n + W_p); step 2's W_n"
+  },
+  "inv_wp_um": {
+   "value": 1.12,
+   "unit": "um",
+   "source": "the kit's cell netlist libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice (sha256 e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac), lines 619 to 622, .subckt sg13g2_inv_1: XP0 w=1.12u",
+   "why": "step 1"
+  },
+  "kappa_clk": {
+   "value": 0.884429,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the pair's current density over j"
+  },
+  "kappa_comp": {
+   "value": 0.566035,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the pair's current density over j"
+  },
+  "kappa_data": {
+   "value": 2.12263,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the multiplexers' data pairs' density over j"
+  },
+  "kappa_mux_tail": {
+   "value": 0.141509,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 6: the multiplexers' tails' density over j"
+  },
+  "kappa_out": {
+   "value": 0.943391,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 4: the driver's pairs' density over j"
+  },
+  "kappa_p1": {
+   "value": 0.707543,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the pair's current density over j"
+  },
+  "kappa_p2": {
+   "value": 1.13207,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the pair's current density over j"
+  },
+  "kappa_p3": {
+   "value": 1.32075,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the pair's current density over j"
+  },
+  "kappa_p4": {
+   "value": 1.41509,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the pair's current density over j"
+  },
+  "kappa_switch": {
+   "value": 0.707543,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the multiplexers' switches' density over j"
+  },
+  "kappa_tail": {
+   "value": 0.166481,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 6: every other tail's density over j"
+  },
+  "l_min_um": {
+   "value": 0.13,
+   "unit": "um",
+   "source": "the kit's cell netlist libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice (sha256 e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac), lines 619 to 622, .subckt sg13g2_inv_1: l=130.00n on both",
+   "why": "every transistor that sets an edge is at the reference inverter's own length"
+  },
+  "l_tail_um": {
+   "value": 0.4,
+   "unit": "um",
+   "source": "design run r1e (design/sizes_e.json: the tails and the bias's diode at 0.4 um, against 0.13 um in r1d), after char2: at the slow corner the longer device has the lower threshold (at Vgs 0.44 V, Vds 0.5 V, 0.033 mA per 10 um at 0.13 um, 0.093 at 0.3 um); kept since, not weighed again",
+   "why": "step 6: every tail and the bias's diode"
+  },
+  "level_high_db": {
+   "value": 6.0,
+   "unit": "dB",
+   "source": "spec/targets.json, pass_lines.F3.deemphasis_db [3.5, 6.0]",
+   "why": "step 4: segments B and C"
+  },
+  "level_low_db": {
+   "value": 3.5,
+   "unit": "dB",
+   "source": "spec/targets.json, pass_lines.F3.deemphasis_db [3.5, 6.0]",
+   "why": "step 4: segment C's share"
+  },
+  "mux_neut_f_per_um": {
+   "value": 4e-16,
+   "unit": "F/um",
+   "source": "design run r2h (variant nd8: 8 fF on the 20 um data pairs): the kick of a data change through the off branch removed, the 5 Gb/s 6 dB eye 0.9382 to 0.9468 UI",
+   "why": "step 7: the multiplexers' neutralising capacitors, and step 5's own capacitance of the multiplexer"
+  },
+  "rho": {
+   "value": 1.14035,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 6: the diode's current density over the tails'"
+  },
+  "swing_mv_pp": {
+   "value": 900.0,
+   "unit": "mV",
+   "source": "spec/targets.json, pass_lines.F3.swing_full_mv_pp [800, 1000]: its middle",
+   "why": "step 4: the driver's current, swing / (2 x 25 ohm)"
+  },
+  "tau_in_ps": {
+   "value": 26.1542,
+   "unit": "ps",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 7: the divider's resistance in parallel times one of the comparator's gates"
+  },
+  "theta_clk": {
+   "value": 0.0999857,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the stage's time constant over the bit time (20.00 ps)"
+  },
+  "theta_comp": {
+   "value": 0.310199,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the stage's time constant over the bit time (62.04 ps)"
+  },
+  "theta_mux": {
+   "value": 0.136929,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the stage's time constant over the bit time (27.39 ps)"
+  },
+  "theta_p1": {
+   "value": 0.126855,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the stage's time constant over the bit time (25.37 ps)"
+  },
+  "theta_p2": {
+   "value": 0.108763,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the stage's time constant over the bit time (21.75 ps)"
+  },
+  "theta_p3": {
+   "value": 0.0857265,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the stage's time constant over the bit time (17.15 ps)"
+  },
+  "theta_p4": {
+   "value": 0.080472,
+   "unit": "1",
+   "source": "read by design/fit.py off design/sizes_m.json, the table the design runs settled on, against the kit's j = 7.067e-05 A/um of the profile (sizing.py step 2)",
+   "why": "step 5: the stage's time constant over the bit time (16.09 ps)"
+  },
+  "ui_top_ps": {
+   "value": 200.0,
+   "unit": "ps",
+   "source": "spec/targets.json, pass_lines.F3.rates_gbps [2.5, 5]: the bit time at the higher",
+   "why": "step 5: every stage's time constant is theta times this bit time"
+  },
+  "v_nb": {
+   "value": 0.4897,
+   "unit": "V",
+   "source": "design run r2r, base (design/sizes_l.json, whose bias design/sizes_m.json keeps), the held operating point: nb 0.4897 V at ss, 1.08 V, 125 C",
+   "why": "step 6: the bias resistor's voltage"
+  }
+ }
+}

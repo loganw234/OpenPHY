@@ -1,0 +1,71 @@
+Wed Dec 23 06:06:27 PM CET 2026
+ 18:06:27 up 22 days, 14:16,  0 user,  load average: 4.29, 5.15, 4.18
+== fit
+cells/sampler/design.py resolve --jobs 3 --quiet --sweep scale=2,2.5,3,3.5,4,5,6,8
+resolve: ss, 1.08 V, 125 C; clock 1.5 GHz, line 333.3 ps, edge 66.7 ps; tone 150 mVpp at 120 MHz, phases 12, 102, 192, 282
+v0 scale=2                                  S 2 e 301.0 0.70/18.71:  297.9 f116.1 L0 H0 | 0.70/25:  283.7 f112.2 L0 H0 | 0.85/18.71:  298.1 f 80.8 L0 H0 | 0.85/25:  281.0 f 77.8 L0 H0
+v1 scale=2.5                                S 2.5 e 278.8 0.70/18.71:  280.6 f115.5 L0 H0 | 0.70/25:  266.2 f111.6 L0 H0 | 0.85/18.71:  277.6 f 79.5 L0 H0 | 0.85/25:  261.0 f 76.9 L0 H0
+v2 scale=3                                  S 3 e 264.0 0.70/18.71:  264.7 f113.4 L0 H0 | 0.70/25:  250.8 f109.2 L0 H0 | 0.85/18.71:  263.9 f 79.1 L0 H0 | 0.85/25:  246.7 f 76.4 L0 H0
+v3 scale=3.5                                S 3.5 e 253.4 0.70/18.71:  256.1 f113.1 L0 H0 | 0.70/25:  242.6 f109.0 L0 H0 | 0.85/18.71:  253.5 f 78.3 L0 H0 | 0.85/25:  236.6 f 75.9 L0 H0
+v4 scale=4                                  S 4 e 245.5 0.70/18.71:  247.0 f111.3 L0 H0 | 0.70/25:  233.6 f107.4 L0 H0 | 0.85/18.71:  244.5 f 77.4 L0 H0 | 0.85/25:  228.3 f 75.0 L0 H0
+v5 scale=5                                  S 5 e 234.4 0.70/18.71:  233.6 f109.4 L0 H0 | 0.70/25:  221.1 f105.7 L0 H0 | 0.85/18.71:  229.8 f 76.0 L0 H0 | 0.85/25:  214.1 f 73.6 L0 H0
+v6 scale=6                                  S 6 e 227.0 0.70/18.71:  225.5 f108.1 L0 H0 | 0.70/25:  213.6 f104.5 L0 H0 | 0.85/18.71:  222.0 f 75.5 L0 H0 | 0.85/25:  206.7 f 73.0 L0 H0
+v7 scale=8                                  S 8 e 217.7 0.70/18.71:  216.4 f107.2 L0 H0 | 0.70/25:  206.1 f103.8 L0 H0 | 0.85/18.71:  210.6 f 74.7 L0 H0 | 0.85/25:  195.9 f 72.2 L0 H0
+fit over 8 variants (slowest case on the smallest input; tau 111.6 ps): t / tau = a + b (4 / S), a 1.7016, b 0.4976
+  S 2: measured 298.1 ps, the fit 301.1 ps, off -3.0 ps
+  S 2.5: measured 280.6 ps, the fit 278.8 ps, off +1.8 ps
+  S 3: measured 264.7 ps, the fit 264.0 ps, off +0.7 ps
+  S 3.5: measured 256.1 ps, the fit 253.4 ps, off +2.7 ps
+  S 4: measured 247.0 ps, the fit 245.5 ps, off +1.5 ps
+  S 5: measured 233.6 ps, the fit 234.4 ps, off -0.8 ps
+  S 6: measured 225.5 ps, the fit 227.0 ps, off -1.5 ps
+  S 8: measured 216.4 ps, the fit 217.7 ps, off -1.3 ps
+exit 0
+Wed Dec 23 06:07:36 PM CET 2026
+== around
+cells/sampler/design.py resolve --jobs 3 --quiet --around r_tail,r_input,r_latch_n,r_latch_p,r_reset_out,r_reset_mid,r_inv_n,r_inv_p,r_keep_n,r_keep_p,finger_um --factors 0.5,2
+resolve: ss, 1.08 V, 125 C; clock 1.5 GHz, line 333.3 ps, edge 66.7 ps; tone 150 mVpp at 120 MHz, phases 12, 102, 192, 282
+v0 base                                     S 2.9 e 266.6 0.70/18.71:  267.0 f114.0 L0 H0 | 0.70/25:  253.2 f109.8 L0 H0 | 0.85/18.71:  266.1 f 79.5 L0 H0 | 0.85/25:  249.0 f 76.7 L0 H0
+v1 r_tail=7 (x0.5)                          S 2.9 e 266.6 0.70/18.71:  282.5 f129.8 L0 H0 | 0.70/25:  268.6 f125.3 L0 H0 | 0.85/18.71:  272.7 f 92.2 L0 H0 | 0.85/25:  255.6 f 88.7 L0 H0
+v2 r_tail=28 (x2)                           S 2.9 e 266.6 0.70/18.71:  259.7 f105.2 L0 H0 | 0.70/25:  245.1 f101.6 L0 H0 | 0.85/18.71:  276.2 f 72.8 L0 H0 | 0.85/25:  258.8 f 69.9 L0 H0
+v3 r_input=4 (x0.5)                         S 2.9 e 266.6 0.70/18.71:  324.6 f146.2 L0 H0 | 0.70/25:  307.5 f141.0 L0 H0 | 0.85/18.71:  279.1 f 88.3 L0 H0 | 0.85/25:  261.3 f 85.4 L0 H0
+v4 r_input=16 (x2)                          S 2.9 e 266.6 0.70/18.71:  243.3 f104.0 L0 H0 | 0.70/25:  233.1 f100.5 L0 H0 | 0.85/18.71:  261.1 f 80.2 L0 H0 | 0.85/25:  244.5 f 77.1 L0 H0
+v5 r_latch_n=1 (x0.5)                       S 2.9 e 266.6 0.70/18.71:  270.7 f118.1 L0 H0 | 0.70/25:  255.8 f113.1 L0 H0 | 0.85/18.71:  294.8 f 92.7 L0 H0 | 0.85/25:  275.6 f 87.7 L0 H0
+v6 r_latch_n=4 (x2)                         S 2.9 e 266.6 0.70/18.71:  288.1 f116.4 L0 H0 | 0.70/25:  272.1 f113.4 L0 H0 | 0.85/18.71:  277.0 f 75.8 L0 H0 | 0.85/25:  259.1 f 74.1 L0 H0
+v7 r_latch_p=0.2 (x0.5)                     S 2.9 e 266.6 0.70/18.71:  263.4 f111.1 L0 H0 | 0.70/25:  248.2 f107.1 L0 H0 | 0.85/18.71:  273.6 f 77.1 L0 H0 | 0.85/25:  253.3 f 74.7 L0 H0
+v8 r_latch_p=0.8 (x2)                       S 2.9 e 266.6 0.70/18.71:  273.4 f117.6 L0 H0 | 0.70/25:  260.2 f113.5 L0 H0 | 0.85/18.71:  261.9 f 83.1 L0 H0 | 0.85/25:  247.4 f 79.6 L0 H0
+v9 r_reset_out=0.5 (x0.5)                   S 2.9 e 266.6 0.70/18.71:  272.2 f113.0 L0 H0 | 0.70/25:  256.9 f108.8 L0 H0 | 0.85/18.71:  286.3 f 79.9 L0 H0 | 0.85/25:  266.0 f 77.0 L0 H0
+v10 r_reset_out=2 (x2)                       S 2.9 e 266.6 0.70/18.71:  268.2 f118.8 L0 H0 | 0.70/25:  254.3 f114.4 L0 H0 | 0.85/18.71:  257.6 f 82.3 L0 H0 | 0.85/25:  240.7 f 78.7 L0 H0
+v11 r_reset_mid=1 (x0.5)                     S 2.9 e 266.6 0.70/18.71:  265.1 f107.7 L0 H0 | 0.70/25:  250.5 f104.0 L0 H0 | 0.85/18.71:  270.9 f 77.1 L0 H0 | 0.85/25:  253.4 f 74.5 L0 H0
+v12 r_reset_mid=4 (x2)                       S 2.9 e 266.6 0.70/18.71:  273.6 f126.5 L0 H0 | 0.70/25:  260.9 f122.3 L0 H0 | 0.85/18.71:  262.6 f 84.9 L0 H0 | 0.85/25:  245.7 f 81.8 L0 H0
+v13 r_inv_n=0.15 (x0.5)                      S 2.9 e 266.6 0.70/18.71:  264.6 f112.6 L0 H0 | 0.70/25:  251.0 f108.5 L0 H0 | 0.85/18.71:  263.6 f 78.2 L0 H0 | 0.85/25:  246.8 f 75.9 L0 H0
+v14 r_inv_n=0.6 (x2)                         S 2.9 e 266.6 0.70/18.71:  274.4 f116.7 L0 H0 | 0.70/25:  261.5 f112.5 L0 H0 | 0.85/18.71:  272.0 f 81.9 L0 H0 | 0.85/25:  253.8 f 78.4 L0 H0
+v15 r_inv_p=0.25 (x0.5)                      S 2.9 e 266.6 0.70/18.71:  288.0 f111.8 L0 H0 | 0.70/25:  275.3 f107.8 L0 H0 | 0.85/18.71:  282.6 f 77.6 L0 H0 | 0.85/25:  268.1 f 75.2 L0 H0
+v16 r_inv_p=1 (x2)                           S 2.9 e 266.6 0.70/18.71:  275.5 f117.5 L0 H0 | 0.70/25:  259.9 f113.2 L0 H0 | 0.85/18.71:  279.0 f 82.9 L0 H0 | 0.85/25:  259.8 f 79.3 L0 H0
+v17 r_keep_n=0.05 (x0.5)                     S 2.9 e 266.6 0.70/18.71:  266.2 f114.0 L0 H0 | 0.70/25:  252.4 f109.8 L0 H0 | 0.85/18.71:  265.3 f 79.5 L0 H0 | 0.85/25:  248.1 f 76.7 L0 H0
+v18 r_keep_n=0.2 (x2)                        S 2.9 e 266.6 0.70/18.71:  274.1 f114.0 L0 H0 | 0.70/25:  260.0 f109.8 L0 H0 | 0.85/18.71:  273.4 f 79.5 L0 H0 | 0.85/25:  256.0 f 76.7 L0 H0
+v19 r_keep_p=0.05 (x0.5)                     S 2.9 e 266.6 0.70/18.71:  266.4 f114.0 L0 H0 | 0.70/25:  252.5 f109.9 L0 H0 | 0.85/18.71:  266.1 f 79.5 L0 H0 | 0.85/25:  248.7 f 76.7 L0 H0
+v20 r_keep_p=0.2 (x2)                        S 2.9 e 266.6 0.70/18.71:  268.3 f113.9 L0 H0 | 0.70/25:  254.7 f109.8 L0 H0 | 0.85/18.71:  265.9 f 79.4 L0 H0 | 0.85/25:  249.4 f 76.7 L0 H0
+v21 finger_um=1 (x0.5)                       S 2.9 e 266.6 0.70/18.71:  273.7 f122.5 L0 H0 | 0.70/25:  259.9 f118.0 L0 H0 | 0.85/18.71:  265.5 f 83.1 L0 H0 | 0.85/25:  248.3 f 79.8 L0 H0
+v22 finger_um=4 (x2)                         S 2.9 e 266.6 0.70/18.71:  268.7 f110.2 L0 H0 | 0.70/25:  254.7 f106.3 L0 H0 | 0.85/18.71:  272.8 f 78.1 L0 H0 | 0.85/25:  255.1 f 75.6 L0 H0
+exit 0
+Wed Dec 23 06:10:34 PM CET 2026
+== common mode
+cells/sampler/design.py resolve --jobs 3 --smalls 37.42 --cms 0.5,0.55,0.6,0.65,0.7,0.75,0.8,0.85,0.9,0.95,1.0
+resolve: ss, 1.08 V, 125 C; clock 1.5 GHz, line 333.3 ps, edge 66.7 ps; tone 150 mVpp at 120 MHz, phases 12, 102, 192, 282
+variant 0 (base) 53 s; S 2.897, the method expects 266.6 ps
+  sizes: tail 30.1/16; input 17.2/9; latch_n 4.29/3; latch_p 1.3/1; reset_out 3.25/2; reset_mid 6.5/4; inv_n 0.645/1; inv_p 1.62/1; drive_n 2.15/2; drive_p 3.25/2; keep_n 0.215/1; keep_p 0.325/1
+  cm 0.500 small 18.71 mV: slowest     inf ps, front    inf ps, late 24, unheld 0 of 64
+  cm 0.550 small 18.71 mV: slowest     inf ps, front  318.9 ps, late 16, unheld 0 of 64
+  cm 0.600 small 18.71 mV: slowest   444.2 ps, front  210.6 ps, late 9, unheld 0 of 64
+  cm 0.650 small 18.71 mV: slowest   304.0 ps, front  147.4 ps, late 0, unheld 0 of 64
+  cm 0.700 small 18.71 mV: slowest   267.1 ps, front  114.0 ps, late 0, unheld 0 of 64
+  cm 0.750 small 18.71 mV: slowest   255.8 ps, front   95.5 ps, late 0, unheld 0 of 64
+  cm 0.800 small 18.71 mV: slowest   259.4 ps, front   85.3 ps, late 0, unheld 0 of 64
+  cm 0.850 small 18.71 mV: slowest   265.8 ps, front   79.7 ps, late 0, unheld 0 of 64
+  cm 0.900 small 18.71 mV: slowest   274.1 ps, front   76.1 ps, late 0, unheld 0 of 64
+  cm 0.950 small 18.71 mV: slowest   284.5 ps, front   74.0 ps, late 0, unheld 0 of 64
+  cm 1.000 small 18.71 mV: slowest   296.6 ps, front   73.4 ps, late 0, unheld 0 of 64
+exit 0
+Wed Dec 23 06:11:27 PM CET 2026
+ 18:11:27 up 22 days, 14:21,  0 user,  load average: 2.26, 4.52, 4.29

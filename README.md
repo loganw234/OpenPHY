@@ -18,13 +18,26 @@ rests on and what it does not show is in [docs/figures/README.md](docs/figures/R
 
 ## State
 
-This section tells the state of the tree it stands in; a fact of a given day says its date.
+This section tells the state of the tree it stands in; a fact of a given day says its date. No program or test reads
+its sentences against the tree, nor holds that a sentence counting a pass carries its condition in it
+(`docs/figures/make.py` only looks for a few of its words to stand here).
 
-**The lane, its cells and the adapters do not exist yet.** Of the lane's parts, the four cell parcels (`cells/`: the
-ring oscillator, the sampler, the output stage, the phase rotator and dividers) have their gates and nothing more: the
-gates of F1, F2, F3 and F4 are written and registered in `gates/parcels.json`, and the work of none is there. No
-adapter for a protocol is written, and the layout route and the planner are only reserved. The work of five parcels is
-in the tree, each marked merged in that registry and each described in its own README: parcel M's time-step model of
+**The lane and the adapters do not exist yet; of the lane's cells, three are in the tree, as schematics.** Of the
+lane's parts, the four cell parcels (`cells/`: the ring oscillator, the sampler, the output stage, the phase rotator
+and dividers) have their gates written and registered in `gates/parcels.json`, and the work of three of them is there,
+each marked merged in that registry and each described in its own README: parcel F1's generator of the stage of a
+four-stage differential ring with eight phases, and of a prediction of its frequency (`cells/ring/`); parcel F2's
+sampler, the clocked comparator of the receiver's data path (`cells/sampler/`); and parcel F3's output stage, the
+transmitter's last stage: the 4-to-1 multiplexer, its predrivers and the driver into 50 ohm, with the de-emphasis
+(`cells/txstage/`). Each is a generator that writes its cell's netlist from a kit's process profile, for the kits its
+README names, and each cell is a schematic, with no layout. **Gate F1 passes on the ring, with check 4 on devices split
+six ways (each transistor six instances, each resistor two); with every device one instance, check 4 is not decided
+at 1.62 GHz (`cells/ring/README.md`). The owner accepted the pass on the split on 2026-12-24, on the condition that it
+is stated loudly.** By their READMEs, gate F2 passed on the sampler, and gate F3 on the output stage **with the
+gate's own control that must pass judged at a looser line, not at the pass line**; each with the limits the list of
+gates below gives. The work of F4, the phase rotator and dividers, is not there. No lane of this PHY exists. No
+adapter for a protocol is written, and the layout route and the planner are only reserved. The work of five more
+parcels is in the tree, each marked merged in that registry and each described in its own README: parcel M's time-step model of
 the lane's receive clock recovery, with the pieces around the loop (`model/`); parcel A's process profile tool, which
 writes a kit's profile from the kit's own files, and the profile it wrote for each of the three kits
 (`tools/profile/`, `profiles/`); parcel X's extraction flow, which runs a layout extractor on a structure of a GDS
@@ -36,8 +49,8 @@ coding, comma alignment and a pattern generator and checker in plain Verilog (`r
 says that it "tests the first coding layer only; the full test is each adapter as it is written"; and parcel R's
 generator of the reference circuits, which writes the netlists gate R asks for, of devices, resistors, pairs of
 devices and one ring whose figures others have published, on the three kits, none of them a circuit of this PHY
-(`reference/`). By its code, the one command runs the gates of M, A, X, D and R on that work, and reports the gates of
-F1, F2, F3 and F4 as not run because their parcels' work does not exist.
+(`reference/`). By its code, the one command runs the gates of M, A, X, D, R, F1, F2 and F3 on that work, and reports
+the gate of F4 as not run because its parcel's work does not exist.
 
 What exists:
 
@@ -78,18 +91,37 @@ What exists:
     load assumed for four interpolators on each phase, and simulates that on SG13G2. It holds how fast the ring runs
     at the slow corner, that it covers the band at the slow and the fast corner, the spacing of its eight phases under
     mismatch, and the random jitter between neighbouring edges. It does not see the typical corner, layout, noise on
-    the supplies, the ring's own noise as it is (it injects sources of its own) or a start from rest.
+    the supplies, the ring's own noise as it is (it injects sources of its own) or a start from rest. The parcel's
+    work (`cells/ring/`) is merged. **Gate F1 passed on it at `core_regulated`, on commit bc31132, with check 4 (the
+    phases' spacing under mismatch) on devices split six ways (each transistor six instances, each resistor two):
+    upper bounds 0.00494, 0.00564 and 0.00609 against 0.0075 at 1.25, 1.5 and 1.62 GHz. With every device one
+    instance, check 4 is not decided at 1.62 GHz (upper bound 0.00781 against 0.0075, at 50 seeds). The owner
+    accepted the pass on the split on 2026-12-24 on the condition that it is stated loudly** (`cells/ring/README.md`).
   - *F2*, `cells/sampler/gate/`: clocks the parcel's sampler at 1.5 GHz, the lane clock of 6 Gb/s, with a tone on the
     common mode of its inputs, at SG13G2's slow corner. It holds that small inputs are resolved in the time allowed,
     the offset under mismatch, and the response to a sine of 3 GHz. It does not see noise, another corner or kit,
-    layout, jitter on the clock or the sampler's load on it, or what stands between the pins and the sampler.
+    layout, jitter on the clock or the sampler's load on it, or what stands between the pins and the sampler. The
+    parcel's work (`cells/sampler/`) is merged. By its README's runs, the gate gave "GATE F2: PASSED" on it (run g02:
+    21 passed, 0 failed), and "GATE F2: NOT PASSED" at -40 C and at 27 C on a profile whose slow corner's supply is
+    1.026 V (run g03), conditions the gate does not run (`cells/sampler/README.md`, "Runs counted here").
   - *F3*, `cells/txstage/gate/`: drives the parcel's 4-to-1 stage and driver into the pad's model at 2.5 and 5 Gb/s
     with two levels of de-emphasis and with errors on the clocks' phases and duty cycles, at SG13G2's slow corner. It
-    holds the eye's width and height, the swing, the de-emphasis, the common mode, and the jitter that the data do not
-    cause. It runs 64 of the 256 combinations of clock errors and predicts the rest from a fit, so what four or more
-    edges do together it can miss; and it does not see mismatch, another corner, layout or a channel. Its control that
-    must pass, a hand-made stage, is judged at a looser line than the gate's: at 2.5 Gb/s only, and at 0.08 UI of that
-    jitter where the gate's line is 0.01. At the gate's own lines the same stage does not pass.
+    holds the eye's width and height, the swing, the de-emphasis, the common mode, the jitter that the data do not
+    cause, and how far three times the pad's capacitance closes the 5 Gb/s eye, against a closure that a model
+    written first (`authority.json` `control_model`) predicts in each run from the stage's own runs. That model
+    replaced the gate's hand model on the owner's ruling "Revise the control" (2026-12-24), and a control that must
+    fail runs the passing control on a bench that does not triple the pad. It runs 64 of the 256 combinations of
+    clock errors and predicts the rest from a fit, so what four or more edges do together it can miss; it does not
+    see mismatch, another corner, layout or a channel; and its pad control no longer judges the stage's own edge,
+    which the eye's width and height lines judge (that gate's README). The parcel's work (`cells/txstage/`) is merged,
+    and gate F3 as registered PASSED it, judging the stage at the gate's own lines with no looser line, while the
+    gate's own control that must pass is judged at a looser line, not at the pass line (the warning below): 56
+    passed, 0 failed, 32 reported (run r5g1, `cells/txstage/README.md`); under the gate as first registered, with
+    the hand model, it was NOT PASSED on the pad control's one line. **WARNING: LOOSER LINE, NOT THE PASS LINE.**
+    The gate's control that must pass, a hand-made stage, is judged at a looser line than the gate's: at 2.5 Gb/s
+    only, and at 0.08 UI of that jitter where the gate's line is 0.01. At the gate's own lines that hand-made stage
+    does not pass. The owner accepted it on 2026-12-21 on the condition that it is said loudly (that gate's README;
+    and below, "A control judged at a looser line").
   - *F4*, `cells/rotator/gate/`: gives the parcel's rotator and dividers an ideal source of eight phases at 1.25 GHz
     and turns the rotator through codes drawn for the run, at SG13G2's slow corner. It holds that each step up moves
     the edges later, how far the phase strays from its code, that no pulse is cut short, the spacing of the phases
@@ -108,7 +140,7 @@ What exists:
   gate, the plan or the budget, and what was found, is recorded in PLAN.md section 12 ("What has and has not
   been checked") and in each gate's README; this file does not summarise it.
 
-![The parcels and their gates, in three kinds of card. Gate and work in the tree: M, A, X, D and R, each marked merged; notes say that X's ring is another design's ring oscillator, on gf180mcu, whose periods are predicted from that design's published extraction, and that R's circuits are reference circuits with published figures, none of them a circuit of this PHY. Gate only, waiting for its work: the four cell parcels F1, F2, F3 and F4; F3's card says WARNING: LOOSER LINE, NOT THE PASS LINE, its control that must pass is judged at a looser line: 2.5 Gb/s only, where the gate also runs 5 Gb/s, and the uncorrelated jitter held to 0.08 UI, where the pass line is 0.01 UI; F4's card says WARNING: STAND-IN, NOT A CIRCUIT, only an interpolator of ideal elements has passed this gate, at a looser line. Only reserved: the two parcels of the second wave, L and C.](docs/figures/fig-parcels.svg)
+![The parcels and their gates, in three kinds of card. Gate and work in the tree: M, A, X, D and R, each marked merged; notes say that X's ring is another design's ring oscillator, on gf180mcu, whose periods are predicted from that design's published extraction, and that R's circuits are reference circuits with published figures, none of them a circuit of this PHY. Then the cell parcels F1, F2 and F3, each marked merged: F1's card says, in an amber box, that gate F1 passes with check 4 on devices split six ways (each transistor six instances, each resistor two), and that with every device one instance check 4 is not decided at 1.62 GHz; F3's card says WARNING: LOOSER LINE, NOT THE PASS LINE, its gate's control that must pass is judged at a looser line: 2.5 Gb/s only, where the gate also runs 5 Gb/s, and the uncorrelated jitter held to 0.08 UI, where the pass line is 0.01 UI; notes say what each of the three writes or is, and that each cell is a schematic, with no layout. Gate only, waiting for its work: F4, whose card says WARNING: STAND-IN, NOT A CIRCUIT, only an interpolator of ideal elements has passed this gate, at a looser line. Only reserved: the two parcels of the second wave, L and C.](docs/figures/fig-parcels.svg)
 
 What is decided. The owner's two answers of 2026-12-10, quoted under O2 in PLAN.md section 5, with the lead's
 question and the lead's reading of each beside them. On the first rate:
@@ -122,13 +154,14 @@ On the sampler's clock:
 The first kit for silicon is not decided (O2's other half is open). The licence is decided (below, and PLAN.md
 section 12, A10; the ledger's copy has a licence of its own, A15).
 
-![The rates of spec/rates.json: ten line rates, each from one of five oscillator frequencies and a divider of 4, 2 or 1, with the protocols each rate serves. No oscillator of this PHY is built.](docs/figures/fig-rates.svg)
+![The rates of spec/rates.json: ten line rates, each from one of five oscillator frequencies and a divider of 4, 2 or 1, with the protocols each rate serves. It is the plan: no divider of this PHY is built, and the work of F1, F2 and F3, parcel F1's ring among it, is merged as schematics with no layout.](docs/figures/fig-rates.svg)
 
 The plan's order (PLAN.md section 6, "Order") is this: parcels M, A, D and X build what must pass their gates;
 the four cell parcels (the ring oscillator, the sampler, the output stage, the phase rotator and dividers) start
 when A's SG13G2 profile has passed its seam test; then a second wave, the layout route and the planner. Of the
-first four, the work of each is in the tree (above); of the cell parcels, the gate of each is, and the work of none;
-of the second wave, nothing. Section 7 gives the later rounds, as intent only. Six amendments of
+first four, the work of each is in the tree (above); of the cell parcels, the gate of each is, and the work of F1, F2
+and F3 (the ring, the sampler and the output stage), not of F4 (the phase rotator and dividers); of the second wave,
+nothing. Section 7 gives the later rounds, as intent only. Six amendments of
 2026-12-12 stand beside that order (PLAN.md section 12): by A16 the one command was to be made faster before A, D
 and X went on (a whole run can now be
 made in parts and joined, below; A16 leaves open whether such a run may decide a seam, and the lead decided on
@@ -149,8 +182,9 @@ X's kind of check, "the wire and the plate only if an extractor is run on that k
 gf180mcu extraction (`calib/README.md`). The twenty-second, gf-s-ring, is "the ring of section 6's row for parcel X, predicted from
 its public extracted netlist": X's merged work predicts that ring's periods from its author's published
 extraction, which X did not make, and gate X sets them beside the ring's measured fit with no line
-(`calib/README.md`, "The ring"); no file of `calib/` names it as a member. That ring is another design's. No
-circuit, oscillator or lane of this PHY exists, and this project has drawn or extracted no member's layout.
+(`calib/README.md`, "The ring"); no file of `calib/` names it as a member. That ring is another design's. Of this
+PHY's circuits only the three cells above are in the tree, as schematics; and this project has drawn or extracted no
+member's layout.
 By the surveyors' one reading no measured figure was found for
 jitter, noise, a comparator's offset, a line driver, a pad's capacitance or any circuit at 1 GHz or above, and no
 set has a member for them; A18 lists places that the surveyors saw and did not read, where such a figure may
@@ -210,7 +244,7 @@ Read this before anything else here is judged.
 | `calib/` | Parcel X's work, the extraction flow and the ring's prediction (`calib/README.md`), with the parcel's own structures (`compare.py`), its results (`passed.json`) and its tests in `calib/tests/`; and parcel X's gate (`calib/gate/`), the same. |
 | `rtl/`, `tb/` | Parcel D's work, the adapter skeleton in plain Verilog (`rtl/README.md`), and its tests in `tb/`; and parcel D's gate (`rtl/gate/`), the same. |
 | `reference/` | Parcel R's work, the generator of the reference circuits (`reference/README.md`), and its tests in `reference/tests/`; and parcel R's gate (`reference/gate/`), the same, and three probes of that gate with their kept outputs. |
-| `cells/` | The gates of the four cell parcels, the same, and no cell: `cells/ring/gate/` (F1), `cells/sampler/gate/` (F2), `cells/txstage/gate/` (F3) and `cells/rotator/gate/` (F4). Each parcel's work goes beside its gate, and none is there yet. |
+| `cells/` | The four cell parcels, each with its gate, the same: `cells/ring/` (F1), `cells/sampler/` (F2) and `cells/txstage/` (F3), each the parcel's work, a generator of its cell's netlist with its tests (each directory's `README.md`), beside its gate (`gate/`); and `cells/rotator/gate/` (F4), whose parcel's work, which goes beside it, is not there yet. Each cell is a schematic, with no layout. |
 | `third_party/` | Files fetched from others and kept byte for byte, each listed in `third_party/MANIFEST.json` with its source, licence and hash; the manifest's own hash is in the registry. |
 | `ledger/` | A frozen copy of the working ledger: the plan's record, the two surveys and the rounds, every file as it stood at 2026-12-11 20:35:08 -0700, changed only as `ledger/README.md` says. It is a record, not a part of the design: no program of the tree takes anything from it, and the one command reads it only to hold it (each file's bytes against the manifest, each file under an owner, no file changed by a step of a run). Its files are kept byte for byte and listed with their hashes in `ledger/MANIFEST.json`, whose own hash is in the registry: the one command holds this directory as it holds `third_party/`, and where this file says "the fetched files" or "the fetched directories" of what the one command does, `ledger/` is among them. It alone is licensed under the MIT License (Licence, below). |
 | `gates/` | The registry of parcels and the one command; `parts`, which runs a whole run in parts on another machine and joins them, and `parts.json`, the lead's parts (below, "A whole run in parts"). |
@@ -238,8 +272,8 @@ OPENPHY_ENV_HOST=NAME python -I -B gates/parts gates/parts.json OUTDIR
 A first run prints the Python version, then one line for each check: `ok` for a check that holds (line
 endings, the fetched files, the rates, the targets file against its script, the standings, the interface, the
 registry), `FAIL` and the reason for one that does not, and `note` for what was not run and why. Today, by the
-command's code, the gates of F1, F2, F3 and F4 are noted as not run, because their parcels' work does not exist
-yet, and the gates of M, A, X, D and R are run on their parcels' work. Where a control that must pass is a stand-in and no circuit, every run
+command's code, the gate of F4 is noted as not run, because its parcel's work does not exist yet, and the gates of
+M, A, X, D, R, F1, F2 and F3 are run on their parcels' work. Where a control that must pass is a stand-in and no circuit, every run
 that reaches its last line says so in lines that begin `WARNING: STAND-IN, NOT A CIRCUIT`, in a block above its last
 line and in the last line itself (below, "A control that is a stand-in"); gate F4 has one today, its only control that
 must pass, and no other registered gate has any. Where a control that must pass is said to be judged at a looser line
@@ -863,15 +897,25 @@ part is put at about 6,100 s above, and by the figures below these would take it
 of their own they run one after another, so that part runs one gate's simulators at a time (by the registry's
 commands each runs up to four at once, above). None of the twelve has been measured in a part run beside other
 parts. Gate F4's controls took about 31 minutes, on an earlier commit (the lead's draft e3ef151, before ffc8b1a
-changed `spec/targets.json`), and gate F3's about 30, each in a part run of that unit alone on aibox with the
-start's and end's checks (the lead's runs of 2026-12-21). Gate F1's controls and own tests took 26
+changed `spec/targets.json`), and gate F3's six of then about 30, each in a part run of that unit alone on aibox
+with the start's and end's checks (the lead's runs of 2026-12-21). Gate F3's revision of 2026-12-24 added a seventh
+control; by the kept run of each, its seven took 2,750 s together and the new one 1,058 s, by the gate's own count
+on aibox, four simulators at once (`cells/txstage/gate/README.md`, "Time"). Gate F1's controls and own tests took 26
 minutes in one part run of those two units on aibox, on an earlier commit (`cells/ring/gate/README.md`, "Time").
 Gate F2's four kept controls took 246, 255, 242 and 0 s by the gate's own count on aibox, four simulators at once,
 and its own tests 20 s to two minutes (`cells/sampler/gate/README.md`). Gate F4's own tests took 113 s in the image
-(`cells/rotator/gate/README.md`); gate F3's README gives no time for its own. The four `gate:` units are the note
-that the work is not there: no cell parcel's work is in the tree. Added, about 6,200 s and gate F3's own tests,
-under gate A's own tests (7,873 s); but they were measured apart, at different loads, some by a gate's own count,
-so that part's time is not known.
+(`cells/rotator/gate/README.md`); gate F3's README gives no time for its own. Since parcels F1, F2 and F3 were
+merged (`PLAN.md`, A23), `gate:F1`, `gate:F2` and `gate:F3` run their gates on that work, and `gate:F4` is still the
+note that the work is not there. None of the three has been measured in a part run. By each parcel's README: a full
+run of gate F1 took 1,512 s, most of it the gate's sky130A report, against 453 s without it
+(`cells/ring/README.md`, which names neither the commit nor how many simulators ran at once); gate F2 on the
+sampler 234 s by the gate's own count, three simulators at once (its run g02, `cells/sampler/README.md`); gate F3 as
+revised on the output stage 329 s, four simulators at once (132 simulator runs; its run r5g1, at a seed of its own),
+and 469 s at three under the gate as it stood before its revision (`cells/txstage/README.md`, "Runs"). Added,
+with gate F3's controls at 2,750 s in place of the 30 minutes above, about 9,200 s and gate F3's own tests: over
+gate A's own tests (7,873 s), so by these figures this part, not gate A's own tests, would bound the whole; but they
+were measured apart, at different loads and numbers of simulators, some by a gate's own count, so that part's time
+is not known.
 
 What a joined pass rests on that a serial pass does not, and what it does not show:
 

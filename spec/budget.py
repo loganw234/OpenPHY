@@ -425,7 +425,8 @@ ASSUMED = {
         "spacing_deg": 360.0 / (2 * N_INTERLEAVE),
         "frequencies_ghz": [0.625, 1.25, 1.62],
         "edge_time_of_period": 0.10,
-        "why": "F4's input until F1's ring exists: exact spacing, edges of a tenth of the period.",
+        "why": "F4's input until the seam test puts F1's ring in its place (PLAN section 6, Order 4): exact spacing, "
+               "edges of a tenth of the period.",
     },
 }
 

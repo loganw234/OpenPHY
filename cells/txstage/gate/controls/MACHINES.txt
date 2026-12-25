@@ -1,5 +1,56 @@
-Which machine made each kept run, and how (GF3R5, 2026-12-21). All six are of one generation of the code: commit
-fb4de83, whose authority.json and stubs are the ones beside this file. Its check.py is not: c8df420 changed the usage
+Which machine made each kept run, and how (GF3R5, 2026-12-21; GF3R6, 2026-12-24, two rounds).
+
+GF3R6, second round (the lead's B1 after the verifier WF3e's reading: the control's report line printed the
+untripled bench's run with three times the pad's capacitance, though it was made at the top capacitance):
+fail_untripled_bench.txt remade from `git archive 17e19c8`, unpacked with nothing else beside it, in one env/run call
+on aibox through the start gate, after the gate's tests whole (164, OK) and 21 of its breaks against PadControl, with
+nothing else of GF3R6's running. 17e19c8's check.py, authority.json and stubs are the ones beside this file. Command,
+from the root, as the proposed registry entry gives it:
+  python3 -I -B cells/txstage/gate/check.py --generator cells/txstage/gate/stubs/pass_sst.py --rate-gbps-lower 2.5 \
+      --uncorrelated-ui-lower 0.08 --control-bench untripled --seed 1 --jobs 4
+
+file                      stub      must  exit  start -> end (-0700)             gate     load, start -> end
+fail_untripled_bench.txt  pass_sst  fail  1     2026-12-24 13:38:33 -> 13:56:11   1058 s   5.64 -> 5.70
+
+Compared with the run it replaces (the first round's, below), under gates/run's masking (its own steady()), one line
+differs: the control's report line, which now prints that run as "the run for 3 times the pad's, made at 1.016 pF a
+side" and says "not at 3 times the pad's 2.548 pF", where it printed "3 times the pad's (2.548 pF a side)". Every other
+line is the same: the one FAIL, the control's width (0.0000 UI against 0.0303 UI, band 0.0223 to 0.0384 UI), and the
+summary (35 passed, 1 failed, 27 reported). pass_sst.txt prints that line with the same text as before (only the
+untripled bench's wording changed; the tests hold both), and the other kept runs stop before the control, so none of
+them was made again.
+
+GF3R6 (the pad-capacitance control revised on the owner's word of 2026-12-24, "Revise the control"; authority.json
+control_model): pass_sst.txt remade and fail_untripled_bench.txt new, both made from `git archive 38dd2cc`, unpacked
+with nothing else beside it, in one env/run call on aibox through the start gate (after two of the gate's breaks run
+against their test class, 46 s), one after another and then pass_sst_5gbps again, with nothing else of GF3R6's
+running. 38dd2cc's check.py, authority.json and stubs are the ones beside this file. Command, from the root, each as its
+registry entry gives it (fail_untripled_bench's entry is GF3R6's proposal to the lead):
+  python3 -I -B cells/txstage/gate/check.py --generator cells/txstage/gate/stubs/pass_sst.py --rate-gbps-lower 2.5 \
+      --uncorrelated-ui-lower 0.08 [--control-bench untripled] --seed 1 --jobs 4
+
+file                      stub      must  options                                                               exit  start -> end (-0700)             gate    load, start -> end
+pass_sst.txt              pass_sst  pass  --rate-gbps-lower 2.5 --uncorrelated-ui-lower 0.08                    0     2026-12-24 06:26:38 -> 06:42:19   940 s   1.57 -> 4.50
+fail_untripled_bench.txt  pass_sst  fail  --rate-gbps-lower 2.5 --uncorrelated-ui-lower 0.08 --control-bench    1     2026-12-24 06:42:19 -> 06:58:52   993 s   4.50 -> 5.54
+                                          untripled
+(pass_sst_5gbps, again)   pass_sst  fail  (none: the gate's own lines)                                          1     2026-12-24 06:58:52 -> 06:59:17    25 s   5.54 -> 4.79
+
+Compared with the run it replaces (GF3R5's, below), under gates/run's masking (its own steady()), pass_sst.txt differs
+in the pad control's lines only (the old three, a report and two checks against the hand model, are five now: a report
+of the two runs, a report of the source's figures, the floor, the width and the height) and in the summary line's
+counts that follow from them (35 passed and 26 reported then, 36 and 27 now). Every other line is the same, the two
+runs' widths and heights among them (0.9450 and 0.9117 UI, 463.7 mV both). The new control: the width closes by
+0.0333 UI against the model's 0.0303 UI (its band 0.0223 to 0.0384 UI), the source read as 1/G 54.98 ohm and Cs
+0.0348 pF. fail_untripled_bench.txt holds one FAIL, the control's width (0.0000 UI against the same prediction), and
+says on a line before any judged line and on the control's report line that its run at three times the pad was made at
+the top capacitance on purpose. pass_sst_5gbps run again is the same as its kept file under steady() (it stops on the
+5 Gb/s eye before the control), so the kept file was not replaced; nor were the four others, whose runs also stop
+before the control (fail_clock_pair after the clock-error search, the other three on the run with no clock error, or
+on the screen), so their output does not change; they were not run again.
+
+GF3R5's account of the six, as it stood (its pass_sst.txt is replaced by GF3R6's above, and its authority.json was
+the one before control_model). All six were of one generation of the code: commit fb4de83, whose authority.json and
+stubs were the ones beside this file. Its check.py is not: c8df420 changed the usage
 text (the docstring), which none of the six holds, and GF3R5's mends changed say() to break the block's words wherever
 they stand, which no line of the six holds outside the block. With the check.py beside this file the gate prints each
 of the six as kept, by gates/run's comparison (gates/run --part=controls:F3, on aibox, 2026-12-22). After fb4de83

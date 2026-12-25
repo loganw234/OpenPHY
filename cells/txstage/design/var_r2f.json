@@ -1,0 +1,68 @@
+{
+ "mxw": {
+  "mux.bottom_um": 150.0,
+  "mux.top_um": 150.0,
+  "mux.data_um": 60.0
+ },
+ "mxw2": {
+  "mux.bottom_um": 240.0,
+  "mux.top_um": 240.0,
+  "mux.data_um": 100.0,
+  "clkbuf": {
+   "ma": 8.0,
+   "ohm": 75.0,
+   "pair_um": 128.0
+  }
+ },
+ "drcm": {
+  "chain_main": [
+   {
+    "ma": 6.0,
+    "ohm": 83.0,
+    "pair_um": 120.0
+   },
+   {
+    "ma": 16.0,
+    "ohm": 37.5,
+    "pair_um": 160.0,
+    "cm_ohm": 12.5
+   }
+  ],
+  "out.pair_um_per_ma": 40.0
+ },
+ "drcm_mxw": {
+  "chain_main": [
+   {
+    "ma": 6.0,
+    "ohm": 83.0,
+    "pair_um": 120.0
+   },
+   {
+    "ma": 16.0,
+    "ohm": 37.5,
+    "pair_um": 160.0,
+    "cm_ohm": 12.5
+   }
+  ],
+  "out.pair_um_per_ma": 40.0,
+  "mux.bottom_um": 150.0,
+  "mux.top_um": 150.0,
+  "mux.data_um": 60.0
+ },
+ "drcm_s": {
+  "chain_main": [
+   {
+    "ma": 6.0,
+    "ohm": 83.0,
+    "pair_um": 120.0
+   },
+   {
+    "ma": 16.0,
+    "ohm": 25.0,
+    "pair_um": 160.0,
+    "cm_ohm": 12.5
+   }
+  ],
+  "out.pair_um_per_ma": 40.0
+ }
+}

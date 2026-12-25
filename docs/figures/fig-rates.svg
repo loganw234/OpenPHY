@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 580" width="760" height="580" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 602" width="760" height="602" role="img" aria-labelledby="t d" font-family='system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'>
 <title id="t">Ten line rates from five oscillator frequencies</title>
-<desc id="d">Grid of the ten line rates of the plan's first range. Each row is one oscillator frequency and each column one divider; a cell shows the line rate and the protocols that use it. Five oscillators between 1.25 and 1.62 gigahertz give all ten rates, with N = 4. It is the plan; no oscillator or divider of this PHY is built yet.</desc>
-<rect x="0" y="0" width="760" height="580" fill="#ffffff"/>
+<desc id="d">Grid of the ten line rates of the plan's first range. Each row is one oscillator frequency and each column one divider; a cell shows the line rate and the protocols that use it. Five oscillators between 1.25 and 1.62 gigahertz give all ten rates, with N = 4. It is the plan; no divider of this PHY is built yet, and parcel F1's ring is a schematic, with no layout.</desc>
+<rect x="0" y="0" width="760" height="602" fill="#ffffff"/>
 <text x="30" y="44" font-size="22" fill="#1b2733" font-weight="bold">Ten line rates from five oscillator frequencies</text>
-<text x="30" y="70" font-size="14" fill="#4a5866">Line rate = N x f_osc / divider, with N = 4. The plan: no oscillator of this PHY is built.</text>
+<text x="30" y="70" font-size="14" fill="#4a5866">Line rate = N x f_osc / divider, with N = 4. The plan: no divider of this PHY is built.</text>
 <text x="30" y="122" font-size="14" fill="#4a5866">oscillator</text>
 <text x="280" y="122" font-size="14" fill="#1b2733" text-anchor="middle" font-weight="bold">divider 4</text>
 <text x="450" y="122" font-size="14" fill="#1b2733" text-anchor="middle" font-weight="bold">divider 2</text>
@@ -55,5 +55,6 @@
 <text x="280" y="471" font-size="14" fill="#1b2733" text-anchor="middle">DisplayPort</text>
 <text x="30" y="514" font-size="14" fill="#1b2733">Oscillator band 1.25 to 1.62 GHz; dividers 1, 2, 4 (spec/targets.json).</text>
 <text x="30" y="536" font-size="14" fill="#1b2733">Reported, not adopted: 2.5 Gb/s from 0.625 GHz with divider 1, below the band.</text>
-<text x="30" y="558" font-size="14" fill="#4a5866">No oscillator, divider or other cell of the lane is built yet.</text>
+<text x="30" y="558" font-size="14" fill="#4a5866">Merged, as schematics with no layout: the work of F1, F2 and F3.</text>
+<text x="30" y="580" font-size="14" fill="#4a5866">No divider of this PHY is built yet.</text>
 </svg>

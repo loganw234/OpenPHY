@@ -1,0 +1,143 @@
+{
+ "about": "Parcel F2's figures that the profile does not give (CS1). 'kit': the kit's own figures, each with its file (under PDK_ROOT/ihp-sg13g2/) and line; kit_figures.py reads each again from the kit inside the image and fails if one differs. 'design': the figures chosen in design, each with the run that chose it (kept under cells/sampler/runs/) and why. Nothing here comes from cells/sampler/gate/.",
+ "kit": {
+  "kit": {
+   "value": "ihp-sg13g2",
+   "source": "the kit these figures were read from; sizing.py refuses a profile whose kit has another name (the name only: of the rest of the profile it compares the reference inverter's cell and its two models, and nothing else)"
+  },
+  "models": {
+   "n": {
+    "value": "sg13_lv_nmos",
+    "source": "libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice line 620 (sg13g2_inv_1's n transistor); sizing.py refuses a profile whose devices.inverter_nmos.model is another"
+   },
+   "p": {
+    "value": "sg13_lv_pmos",
+    "source": "libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice line 621 (sg13g2_inv_1's p transistor); sizing.py refuses a profile whose devices.inverter_pmos.model is another"
+   }
+  },
+  "min_l_um": {
+   "value": 0.13,
+   "source": "libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json line 68, \"Gat_a\": 0.13 (rule Gat.a, the least GatPoly width)"
+  },
+  "min_w_um": {
+   "value": 0.15,
+   "source": "libs.tech/ngspice/models/sg13g2_moslv_mod.lib line 67 (sg13_lv_nmos) and line 156 (sg13_lv_pmos), wmin=0.15e-6"
+  },
+  "grid_um": {
+   "value": 0.005,
+   "source": "libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json line 3, \"grid\": 0.005 (the offgrid rules' 5 nm, rule_decks/geometry/3_1_offgrid.drc lines 30 and 37)"
+  },
+  "avt_n_mv_um": {
+   "value": 3.9,
+   "source": "libs.tech/ngspice/models/sg13g2_moslv_mismatch.lib line 20, sg13g2_lv_nmos_delvto_mm = 0.0039 (V um): one transistor's threshold sigma is that over sqrt(m l w) in um (sg13g2_moslv_mod_mismatch.lib line 87)"
+  },
+  "avt_p_mv_um": {
+   "value": 2.2,
+   "source": "libs.tech/ngspice/models/sg13g2_moslv_mismatch.lib line 25, sg13g2_lv_pmos_delvto_mm = 0.0022 (V um); read by no step of sizing.py (step 6 reads avt_n_mv_um): kept so that kit_figures.py holds it to the kit and unit break 18 (step 6 with the p transistor's A_vt) can be made"
+  },
+  "reference_inverter": {
+   "cell": {
+    "value": "sg13g2_inv_1",
+    "source": "the cell whose two transistors the sizes are taken from; sizing.py refuses a profile whose reference_inverter.cell is another; its netlist is libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice line 619"
+   },
+   "n_w_um": {
+    "value": 0.74,
+    "source": "libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice line 620, w=740.00n"
+   },
+   "n_l_um": {
+    "value": 0.13,
+    "source": "libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice line 620, l=130.00n"
+   },
+   "p_w_um": {
+    "value": 1.12,
+    "source": "libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice line 621, w=1.12u"
+   },
+   "p_l_um": {
+    "value": 0.13,
+    "source": "libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice line 621, l=130.00n"
+   }
+  }
+ },
+ "design": {
+  "t_self_tau": {
+   "value": 1.6465,
+   "source": "runs/fit2.txt: design.py resolve --sweep scale=2,2.5,3,3.5,4,5,6,8 at the ratios of this table and the declared range's ends (0.75 and 0.85 V), the slowest case of 18.71 mV with the tone on at 4 phases, least squares of t / tau against 4 / S: a 1.6465 (every point within 2.9 ps of the fit); runs/fig1.txt holds the same fit at the ends 0.70 and 0.85 V (a 1.7016, b 0.4976)"
+  },
+  "t_load_tau": {
+   "value": 0.5246,
+   "source": "runs/fit2.txt (as t_self_tau): b 0.5246"
+  },
+  "margin": {
+   "value": 0.2,
+   "source": "chosen: the share of the line kept for what the gate does not run. The image tests (README, 'Image tests'; runs/t06.txt) hold the sampler within the line under each of these alone at the slow corner: 27 C and -40 C at 1.08 V (Corners), the supply 5 percent low at 125 C with the clock at 1.08 V and drooped too (Supply), ripple on the supply, slower clock edges, kickback, wiring and drawn instances. They do not hold two together: the supply 5 percent low at 27 C or at -40 C misses the line (Supply's reported rows)"
+  },
+  "s_max": {
+   "value": 8.0,
+   "source": "the largest S that the fits of runs/fig1.txt and runs/fit2.txt covered (2 to 8); beyond it the fit is not known; step 3 takes S_max when it asks S_max or more"
+  },
+  "s_min": {
+   "value": 2.0,
+   "source": "the least S that the fits of runs/fig1.txt and runs/fit2.txt covered (2 to 8): below it the fit is not known, and from S 1.96 down the n keepers sit at the kit's least width whatever S is, so the sampler no longer scales with S; step 3 refuses a profile that asks less"
+  },
+  "r_tail": {
+   "value": 14.0,
+   "source": "runs/fig1.txt, 'around' (each figure alone x0.5 and x2 from the base, the others at the base; slowest case of 18.71 mV at 0.70 / 0.85 V, tone on at 4 phases; base 267.0 / 266.1 ps): x0.5 282.5 / 272.7 ps, x2 259.7 / 276.2 ps"
+  },
+  "r_input": {
+   "value": 8.0,
+   "source": "runs/fig1.txt, 'around' (each figure alone x0.5 and x2 from the base, the others at the base; slowest case of 18.71 mV at 0.70 / 0.85 V, tone on at 4 phases; base 267.0 / 266.1 ps): x0.5 324.6 / 279.1 ps, x2 243.3 / 261.1 ps; kept at 8: doubling it gains 5.9 ps on the slower case (267.0 to 261.1 ps; 5.0 ps at 0.85 V alone) and doubles the gate area the front end drives for four samplers, and the kickback with it"
+  },
+  "r_latch_n": {
+   "value": 2.0,
+   "source": "runs/fig1.txt, 'around' (each figure alone x0.5 and x2 from the base, the others at the base; slowest case of 18.71 mV at 0.70 / 0.85 V, tone on at 4 phases; base 267.0 / 266.1 ps): x0.5 270.7 / 294.8 ps, x2 288.1 / 277.0 ps"
+  },
+  "r_latch_p": {
+   "value": 0.4,
+   "source": "runs/fig1.txt, 'around' (each figure alone x0.5 and x2 from the base, the others at the base; slowest case of 18.71 mV at 0.70 / 0.85 V, tone on at 4 phases; base 267.0 / 266.1 ps): x0.5 263.4 / 273.6 ps, x2 273.4 / 261.9 ps"
+  },
+  "r_reset_out": {
+   "value": 1.0,
+   "source": "runs/fig1.txt, 'around' (each figure alone x0.5 and x2 from the base, the others at the base; slowest case of 18.71 mV at 0.70 / 0.85 V, tone on at 4 phases; base 267.0 / 266.1 ps): x0.5 272.2 / 286.3 ps, x2 268.2 / 257.6 ps; a run of an earlier bench before afcb7c1 (d05, named in CS1's ledger; its output is not kept in the tree, so nothing here holds it) failed cycles with it at 0.4"
+  },
+  "r_reset_mid": {
+   "value": 2.0,
+   "source": "runs/fig1.txt, 'around' (each figure alone x0.5 and x2 from the base, the others at the base; slowest case of 18.71 mV at 0.70 / 0.85 V, tone on at 4 phases; base 267.0 / 266.1 ps): x0.5 265.1 / 270.9 ps, x2 273.6 / 262.6 ps"
+  },
+  "r_inv_n": {
+   "value": 0.3,
+   "source": "runs/fig1.txt, 'around' (each figure alone x0.5 and x2 from the base, the others at the base; slowest case of 18.71 mV at 0.70 / 0.85 V, tone on at 4 phases; base 267.0 / 266.1 ps): x0.5 264.6 / 263.6 ps, x2 274.4 / 272.0 ps; kept at 0.3: halving it gains 2.4 ps on the slower case (267.0 to 264.6 ps), more than the 0.8 and 1.3 ps by which 16 tone phases move the slowest case of this sampler at 0.75 and 0.85 V (runs/t04.txt, TonePhases; not measured at fig1's settings): 0.3 is not shown to be the fastest of the three, and the gain is not taken, so that the record's netlist stays as it is"
+  },
+  "r_inv_p": {
+   "value": 0.5,
+   "source": "runs/fig1.txt, 'around' (each figure alone x0.5 and x2 from the base, the others at the base; slowest case of 18.71 mV at 0.70 / 0.85 V, tone on at 4 phases; base 267.0 / 266.1 ps): x0.5 288.0 / 282.6 ps, x2 275.5 / 279.0 ps"
+  },
+  "r_keep_n": {
+   "value": 0.1,
+   "source": "runs/fig1.txt, 'around' (each figure alone x0.5 and x2 from the base, the others at the base; slowest case of 18.71 mV at 0.70 / 0.85 V, tone on at 4 phases; base 267.0 / 266.1 ps): x0.5 266.2 / 265.3 ps, x2 274.1 / 273.4 ps; kept at 0.1: a weaker keeper gains under 1 ps and holds the outputs less firmly while the front end resets"
+  },
+  "r_keep_p": {
+   "value": 0.1,
+   "source": "runs/fig1.txt, 'around' (each figure alone x0.5 and x2 from the base, the others at the base; slowest case of 18.71 mV at 0.70 / 0.85 V, tone on at 4 phases; base 267.0 / 266.1 ps): x0.5 266.4 / 266.1 ps, x2 268.3 / 265.9 ps; kept at 0.1: halving it gains 0.6 ps on the slower case (267.0 to 266.4 ps), less than the 0.8 and 1.3 ps by which 16 tone phases move the slowest case of this sampler at 0.75 and 0.85 V (runs/t04.txt, TonePhases; not measured at fig1's settings), and a weaker keeper holds the outputs less firmly while the front end resets"
+  },
+  "offset_margin": {
+   "value": 1.2,
+   "source": "chosen: sigma held 1.2 times below what the line allows; on this profile step 6 does not bind (the scaled pair, 16.74 um, is wider than the 4.546 um it asks), so it moves no size here"
+  },
+  "offset_share": {
+   "value": 0.5,
+   "source": "chosen: half the offset's variance given to the input pair, half to the rest; does not bind on this profile (as offset_margin)"
+  },
+  "finger_um": {
+   "value": 2.0,
+   "source": "runs/fig1.txt, 'around' (each figure alone x0.5 and x2 from the base, the others at the base; slowest case of 18.71 mV at 0.70 / 0.85 V, tone on at 4 phases; base 267.0 / 266.1 ps): x0.5 273.7 / 265.5 ps, x2 268.7 / 272.8 ps"
+  },
+  "cm_lo": {
+   "value": 0.75,
+   "source": "runs/fig1.txt, 'common mode' (125 C, 18.71 mV, tone on at 4 phases): 0.70 V 267.1 ps, 0.75 V 255.8 ps; runs/d08.txt (-40 C): 0.70 V late on 7 cycles at 18.71 mV and 6 at 25 mV (slowest 368.1 ps), 0.75 V 291.7 ps: the low end raised to 0.75 V so that ss at 1.08 V and -40 C, a temperature the gate does not run, is within the line"
+  },
+  "cm_hi": {
+   "value": 0.85,
+   "source": "runs/fig1.txt, 'common mode' (125 C): 0.85 V 265.8 ps, 0.90 V 274.1 ps, 1.00 V 296.6 ps; runs/d08.txt (-40 C): 0.85 V 306.4 ps; the high end where the slowest case at 125 C is within 1 ps of step 3's figure"
+  }
+ }
+}

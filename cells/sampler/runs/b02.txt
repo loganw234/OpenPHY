@@ -1,0 +1,253 @@
+Wed Dec 23 07:11:25 PM CET 2026
+ 19:11:25 up 22 days, 15:21,  0 user,  load average: 5.73, 6.17, 5.99
+BREAK unit 1 a third file written                             caught
+    FAIL: test_writes_exactly_two_regular_files_and_exits_0 (test_generator.Files.test_writes_exactly_two_regular_files_and_exits_0)
+    AssertionError: Lists differ: ['extra.txt', 'sampler.json', 'sampler.spice'] != ['sampler.json', 'sampler.spice']
+    test_generator.Files.test_writes_exactly_two_regular_files_and_exits_0: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 2 lines end on CR LF                               caught
+    FAIL: test_text_is_printable_ascii_with_lf_only (test_generator.Files.test_text_is_printable_ascii_with_lf_only)
+    AssertionError: Lists differ: [13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 1[57 chars], 13] != []
+    test_generator.Files.test_text_is_printable_ascii_with_lf_only: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 3 the tail without mm_ok=1 under --mismatch        caught
+    FAIL: test_mismatch_is_the_same_circuit_with_mm_ok_1_on_every_transistor (test_generator.Mismatch.test_mismatch_is_the_same_circuit_with_mm_ok_1_on_every_transistor)
+    AssertionError: False is not true : Xmt tail clk vss vss sg13_lv_nmos w=29325n l=130n ng=15 m=1 mm_ok=0
+    test_generator.Mismatch.test_mismatch_is_the_same_circuit_with_mm_ok_1_on_every_transistor: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 4 widths rounded down to the grid                  caught
+    FAIL: test_on_grid_cases (test_generator.Method.test_on_grid_cases)
+    AssertionError: 0.15 != 0.155 within 9 places (0.0050000000000000044 difference) : 0.1501
+    test_generator.Method.test_on_grid_cases: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 5 widths not put on the grid                       caught
+    FAIL: test_sizes_are_on_the_grid_at_least_the_minimum_and_in_fingers_of_at_most_finger_um (test_generator.Netlist.test_sizes_are_on_the_grid_at_least_the_minimum_and_in_fingers_of_at_most_finger_um)
+    AssertionError: 1 != 0 : Xmt tail clk vss vss sg13_lv_nmos w=29296n l=130n ng=15 m=1 mm_ok=0
+    test_generator.Netlist.test_sizes_are_on_the_grid_at_least_the_minimum_and_in_fingers_of_at_most_finger_um: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+    FAIL: test_on_grid_cases (test_generator.Method.test_on_grid_cases)
+    AssertionError: 0.1501 != 0.155 within 9 places (0.004899999999999988 difference) : 0.1501
+    test_generator.Method.test_on_grid_cases: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 6 step 3's bound taken as reached                  caught
+    FAIL: test_step3_bound_and_each_side (test_generator.Method.test_step3_bound_and_each_side)
+    AssertionError: True != False : 125.0
+    test_generator.Method.test_step3_bound_and_each_side: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 7 tau from the gate delay                          caught
+    FAIL: test_the_size_follows_the_chain_delay_and_not_the_gate_delay (test_generator.Method.test_the_size_follows_the_chain_delay_and_not_the_gate_delay)
+    AssertionError: {('sg13_lv_nmos', '19600n', '130n', '10'): 1, ('sg13_lv_nmos[407 chars]): 2} != {('sg13_lv_nmos', '82950n', '130n', '42'): 1, ('sg13_lv_nmos[412 chars]): 2}
+    test_generator.Method.test_the_size_follows_the_chain_delay_and_not_the_gate_delay: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 8 S a constant                                     caught
+    FAIL: test_doubled_delays_change_the_transistors_as_laid_out (test_generator.Profiles.test_doubled_delays_change_the_transistors_as_laid_out)
+    AssertionError: {('sg13_lv_nmos', '31120n', '130n', '16'): 1, ('sg13_lv_nmos', '17775n', '130n', '9'): 2, ('sg13_lv_nmos', '4440n', '130n', '3'): 2, ('sg13_lv_pmos', '1345n', '130n', '1'): 2, ('sg13_lv_pmos', '3360n', '130n', '2'): 4, ('sg13_lv_pmos', '6720n', '130n', '4'): 2, ('sg13_lv_nmos', '670n', '130n', '1'): 2, ('sg13_lv_pmos', '1680n', '130n', '1'): 2, ('sg13_lv_nmos', '2220n', '130n', '2'): 2, ('sg13_lv_nmos', '225n', '130n', '1'): 2, ('sg13_lv_pmos', '340n', '130n', '1'): 2} == {('sg13_lv_nmos', '31120n', '130n', '16'): 1, ('sg13_lv_nmos', '17775n', '130n', '9'): 2, ('sg13_lv_nmos', '4440n', '130n', '3'): 2, ('sg13_lv_pmos', '1345n', '130n', '1'): 2, ('sg13_lv_pmos', '3360n', '130n', '2'): 4, ('sg13_lv_pmos', '6720n', '130n', '4'): 2, ('sg13_lv_nmos', '670n', '130n', '1'): 2, ('sg13_lv_pmos', '1680n', '130n', '1'): 2, ('sg13_lv_nmos', '2220n', '130n', '2'): 2, ('sg13_lv_nmos', '225n', '130n', '1'): 2, ('sg13_lv_pmos', '340n', '130n', '1'): 2}
+    test_generator.Profiles.test_doubled_delays_change_the_transistors_as_laid_out: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+    FAIL: test_the_size_follows_the_chain_delay_and_not_the_gate_delay (test_generator.Method.test_the_size_follows_the_chain_delay_and_not_the_gate_delay)
+    AssertionError: {('sg13_lv_nmos', '31120n', '130n', '16'): 1, ('sg13_lv_nmos', '17775n', '130n', '9'): 2, ('sg13_lv_nmos', '4440n', '130n', '3'): 2, ('sg13_lv_pmos', '1345n', '130n', '1'): 2, ('sg13_lv_pmos', '3360n', '130n', '2'): 4, ('sg13_lv_pmos', '6720n', '130n', '4'): 2, ('sg13_lv_nmos', '670n', '130n', '1'): 2, ('sg13_lv_pmos', '1680n', '130n', '1'): 2, ('sg13_lv_nmos', '2220n', '130n', '2'): 2, ('sg13_lv_nmos', '225n', '130n', '1'): 2, ('sg13_lv_pmos', '340n', '130n', '1'): 2} == {('sg13_lv_nmos', '31120n', '130n', '16'): 1, ('sg13_lv_nmos', '17775n', '130n', '9'): 2, ('sg13_lv_nmos', '4440n', '130n', '3'): 2, ('sg13_lv_pmos', '1345n', '130n', '1'): 2, ('sg13_lv_pmos', '3360n', '130n', '2'): 4, ('sg13_lv_pmos', '6720n', '130n', '4'): 2, ('sg13_lv_nmos', '670n', '130n', '1'): 2, ('sg13_lv_pmos', '1680n', '130n', '1'): 2, ('sg13_lv_nmos', '2220n', '130n', '2'): 2, ('sg13_lv_nmos', '225n', '130n', '1'): 2, ('sg13_lv_pmos', '340n', '130n', '1'): 2}
+    test_generator.Method.test_the_size_follows_the_chain_delay_and_not_the_gate_delay: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 9 the bound factor with n degrees of freedom       caught
+    FAIL: test_the_bound_factor_for_40_instances (test_generator.Method.test_the_bound_factor_for_40_instances)
+    AssertionError: 1.2284123911417204 != 1.232 within 0.0005 delta (0.0035876088582795784 difference)
+    test_generator.Method.test_the_bound_factor_for_40_instances: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 10 a common mode at 0 taken                         caught
+    FAIL: test_a_range_outside_the_supply_is_refused (test_generator.Declaration.test_a_range_outside_the_supply_is_refused)
+    AssertionError: ValueError not raised
+    test_generator.Declaration.test_a_range_outside_the_supply_is_refused: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 11 a declaration entry more                         caught
+    FAIL: test_the_declaration (test_generator.Declaration.test_the_declaration)
+    AssertionError: Lists differ: ['clo[28 chars]'note', 'output_polarity', 'pins', 'speed', 'subckt', 'supply'] != ['clo[28 chars]'note', 'output_polarity', 'pins', 'subckt', 'supply']
+    test_generator.Declaration.test_the_declaration: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 12 the generator reads the gate's README            caught
+    FAIL: test_the_generator_reads_nothing_under_the_gate_starts_nothing_and_writes_only_its_two_files (test_generator.Reads.test_the_generator_reads_nothing_under_the_gate_starts_nothing_and_writes_only_its_two_files)
+    AssertionError: True is not false : ['open', '/tmp/cs1-breaks-4323nwic/the_generator_reads_the_gate_s_readme/cells/sampler/gate/README.md', 'r', '524288']
+    test_generator.Reads.test_the_generator_reads_nothing_under_the_gate_starts_nothing_and_writes_only_its_two_files: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 13 the generator starts a process                   caught
+    FAIL: test_the_generator_reads_nothing_under_the_gate_starts_nothing_and_writes_only_its_two_files (test_generator.Reads.test_the_generator_reads_nothing_under_the_gate_starts_nothing_and_writes_only_its_two_files)
+    AssertionError: True is not false : ['subprocess.Popen', '', '', '0']
+    test_generator.Reads.test_the_generator_reads_nothing_under_the_gate_starts_nothing_and_writes_only_its_two_files: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 14 a node named g_tail                              caught
+    FAIL: test_every_line_is_inside_my_reading_of_the_allow_list (test_generator.Netlist.test_every_line_is_inside_my_reading_of_the_allow_list)
+    AssertionError: True is not false : Xmt g_tail clk vss vss sg13_lv_nmos w=29325n l=130n ng=15 m=1 mm_ok=0
+    test_generator.Netlist.test_every_line_is_inside_my_reading_of_the_allow_list: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 15 lengths 10 percent above the kit's least         caught
+    FAIL: test_sizes_are_on_the_grid_at_least_the_minimum_and_in_fingers_of_at_most_finger_um (test_generator.Netlist.test_sizes_are_on_the_grid_at_least_the_minimum_and_in_fingers_of_at_most_finger_um)
+    AssertionError: '143n' != '130n'
+    test_generator.Netlist.test_sizes_are_on_the_grid_at_least_the_minimum_and_in_fingers_of_at_most_finger_um: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 16 no fingers                                       caught
+    FAIL: test_sizes_are_on_the_grid_at_least_the_minimum_and_in_fingers_of_at_most_finger_um (test_generator.Netlist.test_sizes_are_on_the_grid_at_least_the_minimum_and_in_fingers_of_at_most_finger_um)
+    AssertionError: 29300 not less than or equal to 2000.0 : Xmt tail clk vss vss sg13_lv_nmos w=29300n l=130n ng=1 m=1 mm_ok=0
+    test_generator.Netlist.test_sizes_are_on_the_grid_at_least_the_minimum_and_in_fingers_of_at_most_finger_um: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 17 another kit taken                                caught
+    FAIL: test_another_kit_is_refused (test_generator.Method.test_another_kit_is_refused)
+    AssertionError: ValueError not raised
+    test_generator.Method.test_another_kit_is_refused: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK unit 18 step 6 with the p transistor's A_vt              caught
+    FAIL: test_step6_the_width_the_offset_line_asks (test_generator.Method.test_step6_the_width_the_offset_line_asks)
+    AssertionError: 1.45 != 4.56 within 6 places (3.1099999999999994 difference)
+    test_generator.Method.test_step6_the_width_the_offset_line_asks: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+CS1 breaks: 18 caught of 18 tried; 0 missed; 0 ended on an error
+exit 0
+Wed Dec 23 07:14:38 PM CET 2026
+ 19:14:37 up 22 days, 15:24,  0 user,  load average: 5.11, 5.64, 5.82
+BREAK image 1 a kit figure not the kit's (A_vt n 3.8)          caught
+    FAIL: test_kit_figures_are_the_kits (test_in_image.Kit.test_kit_figures_are_the_kits)
+    AssertionError: 1 != 0 :  0.005): libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json line 3: "grid": 0.005,
+    test_in_image.Kit: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 0 s; 0 s)
+BREAK image 2 the outputs swapped                              caught
+    ROW  corners                slow 125 C (ss, 1.08 V, 125 C), 0.85 V         slowest inf ps; 128 of 128 cycles not valid
+    ROW  corners                slow 27 C (ss, 1.08 V, 27 C), 0.75 V           slowest inf ps; 128 of 128 cycles not valid
+    ROW  corners                slow 27 C (ss, 1.08 V, 27 C), 0.85 V           slowest inf ps; 128 of 128 cycles not valid
+    ROW  corners                slow -40 C (ss, 1.08 V, -40 C), 0.75 V         slowest inf ps; 128 of 128 cycles not valid
+    ROW  corners                slow -40 C (ss, 1.08 V, -40 C), 0.85 V         slowest inf ps; 128 of 128 cycles not valid
+    ROW  corners                typical (tt, 1.2 V, 25 C), 0.75 V              slowest inf ps; 128 of 128 cycles not valid
+    ROW  corners                typical (tt, 1.2 V, 25 C), 0.85 V              slowest inf ps; 128 of 128 cycles not valid
+    ROW  corners                fast (ff, 1.32 V, -40 C), 0.75 V               slowest inf ps; 128 of 128 cycles not valid
+    ROW  corners                fast (ff, 1.32 V, -40 C), 0.85 V               slowest inf ps; 128 of 128 cycles not valid
+    FAIL: test_corners_and_temperatures (test_in_image.Corners.test_corners_and_temperatures)
+    AssertionError: 256 != 0 : slow 125 C
+    test_in_image.Corners: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 46 s; 47 s)
+BREAK image 3 S at 1                                           caught
+    ROW  corners                slow 125 C (ss, 1.08 V, 125 C), 0.85 V         slowest 514.6 ps; 64 of 128 cycles not valid
+    ROW  corners                slow 27 C (ss, 1.08 V, 27 C), 0.75 V           slowest 496.5 ps; 64 of 128 cycles not valid
+    ROW  corners                slow 27 C (ss, 1.08 V, 27 C), 0.85 V           slowest inf ps; 64 of 128 cycles not valid
+    ROW  corners                slow -40 C (ss, 1.08 V, -40 C), 0.75 V         slowest 609.2 ps; 64 of 128 cycles not valid
+    ROW  corners                slow -40 C (ss, 1.08 V, -40 C), 0.85 V         slowest inf ps; 64 of 128 cycles not valid
+    ROW  corners                typical (tt, 1.2 V, 25 C), 0.75 V              slowest 258.0 ps; 0 of 128 cycles not valid
+    ROW  corners                typical (tt, 1.2 V, 25 C), 0.85 V              slowest 253.0 ps; 0 of 128 cycles not valid
+    ROW  corners                fast (ff, 1.32 V, -40 C), 0.75 V               slowest 180.5 ps; 0 of 128 cycles not valid
+    ROW  corners                fast (ff, 1.32 V, -40 C), 0.85 V               slowest 165.5 ps; 0 of 128 cycles not valid
+    FAIL: test_corners_and_temperatures (test_in_image.Corners.test_corners_and_temperatures)
+    AssertionError: 128 != 0 : slow 125 C
+    test_in_image.Corners: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 54 s; 54 s)
+    ROW  supply                 50 mV pp at 150 MHz                            slowest 645.5 ps; 122 of 256 cycles not valid
+    ROW  supply                 50 mV pp at 750 MHz                            slowest 382.0 ps; 128 of 256 cycles not valid
+    FAIL: test_supply_droop_and_ripple (test_in_image.Supply.test_supply_droop_and_ripple)
+    AssertionError: 128 != 0 : held at -5 percent
+    test_in_image.Supply: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 24 s; 24 s)
+    ROW  clock edge             100.0 ps                                       slowest 563.9 ps; 128 of 256 cycles not valid
+    ROW  clock edge             133.3 ps                                       slowest 532.0 ps; 128 of 256 cycles not valid
+    FAIL: test_slower_clock_edges (test_in_image.ClockEdge.test_slower_clock_edges)
+    AssertionError: 128 != 0 : 66.66000000000001
+    test_in_image.ClockEdge: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 23 s; 23 s)
+    ROW  inputs between         20.00 mV                                       slowest 482.6 ps; 64 of 128 cycles not valid
+    ROW  inputs between         22.50 mV                                       slowest 426.1 ps; 64 of 128 cycles not valid
+    ROW  inputs between         25.00 mV                                       slowest 393.0 ps; 64 of 128 cycles not valid
+    ROW  inputs between         30.00 mV                                       slowest 371.2 ps; 64 of 128 cycles not valid
+    ROW  inputs between         37.50 mV                                       slowest 356.4 ps; 64 of 128 cycles not valid
+    ROW  inputs between         50.00 mV                                       slowest 340.2 ps; 13 of 128 cycles not valid
+    FAIL: test_resolve_falls_with_the_input_between_the_gates_inputs (test_in_image.InputsBetween.test_resolve_falls_with_the_input_between_the_gates_inputs)
+    AssertionError: 64 != 0 : 0.01871
+    test_in_image.InputsBetween: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 30 s; 30 s)
+    ROW  patterns               0.75 V, runs of 1 to 4 at 18.71 mV             slowest 406.0 ps; 7 of 20 cycles not valid (cycles [1, 2, 4, 6, 9, 12, 16])
+    ROW  patterns               0.75 V, 64 pseudo-random signs and sizes       slowest 398.0 ps; 14 of 64 cycles not valid (cycles [3, 7, 8, 13, 16, 20, 24, 25])
+    ROW  patterns               0.85 V, runs of 1 to 7 full, then 18.71 mV     slowest 514.3 ps; 14 of 70 cycles not valid (cycles [1, 3, 6, 9, 13, 17, 22, 27])
+    ROW  patterns               0.85 V, runs of 1 to 4 at 18.71 mV             slowest 487.4 ps; 7 of 20 cycles not valid (cycles [1, 2, 4, 6, 9, 12, 16])
+    ROW  patterns               0.85 V, 64 pseudo-random signs and sizes       slowest 478.4 ps; 16 of 64 cycles not valid (cycles [2, 3, 7, 8, 13, 16, 20, 24])
+    FAIL: test_longer_patterns (test_in_image.Patterns.test_longer_patterns)
+    AssertionError: 14 != 0 : 0.75 V, runs of 1 to 7 full, then 18.71 mV
+    test_in_image.Patterns: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 7 s; 7 s)
+    ROW  tone phases            0.85 V, 18.71 mV, 16 phases                    slowest 514.3 ps (fastest phase 505.0 ps); 128 of 256 cycles not valid
+    FAIL: test_sixteen_tone_phases (test_in_image.TonePhases.test_sixteen_tone_phases)
+    AssertionError: 128 != 0 : 0.75
+    test_in_image.TonePhases: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 23 s; 23 s)
+    ROW  common mode            0.80 V                                         slowest 472.9 ps; 64 of 128 cycles not valid
+    ROW  common mode            0.85 V                                         slowest 514.3 ps; 64 of 128 cycles not valid
+    ROW  common mode            0.65 V (beyond the range: reported only)       slowest inf ps; 64 of 128 cycles not valid
+    ROW  common mode            0.70 V (beyond the range: reported only)       slowest 489.7 ps; 64 of 128 cycles not valid
+    ROW  common mode            0.90 V (beyond the range: reported only)       slowest 573.1 ps; 64 of 128 cycles not valid
+    ROW  common mode            0.95 V (beyond the range: reported only)       slowest 633.0 ps; 64 of 128 cycles not valid
+    FAIL: test_common_mode_inside_the_range_and_beyond (test_in_image.CommonMode.test_common_mode_inside_the_range_and_beyond)
+    AssertionError: 64 != 0 : 0.75
+    test_in_image.CommonMode: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 25 s; 25 s)
+    FAIL: test_wiring_capacitance (test_in_image.Wiring.test_wiring_capacitance)
+    AssertionError: 128 != 0
+    test_in_image.Wiring: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 16 s; 16 s)
+    ROW  line rate              0.75 V, +-50 mV PRBS7 at 6 Gb/s                slowest 336.9 ps; 6 of 128 cycles not valid
+    ROW  line rate              0.85 V, +-25 mV PRBS7 at 6 Gb/s                slowest 385.4 ps; 64 of 128 cycles not valid
+    ROW  line rate              0.85 V, +-50 mV PRBS7 at 6 Gb/s                slowest 337.6 ps; 15 of 128 cycles not valid
+    FAIL: test_four_samplers_on_6_gbps_data (test_in_image.LineRate.test_four_samplers_on_6_gbps_data)
+    AssertionError: 64 != 0 : (0.75, 0.025)
+    test_in_image.LineRate: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 17 s; 17 s)
+    ROW  kickback               0.75 V, 200 ohm a pin                          slowest 437.5 ps; 45 of 85 judged cycles not valid
+    ROW  kickback               0.75 V, 1000 ohm a pin (reported only)         slowest 474.2 ps; 45 of 85 judged cycles not valid
+    ROW  kickback               0.85 V, 50 ohm a pin                           slowest 503.5 ps; 45 of 85 judged cycles not valid
+    ROW  kickback               0.85 V, 200 ohm a pin                          slowest 522.8 ps; 47 of 85 judged cycles not valid
+    ROW  kickback               0.85 V, 1000 ohm a pin (reported only)         slowest 536.1 ps; 47 of 85 judged cycles not valid
+    FAIL: test_four_samplers_on_one_input_through_a_resistance (test_in_image.Kickback.test_four_samplers_on_one_input_through_a_resistance)
+    AssertionError: 45 != 0 : (0.75, 50.0)
+    test_in_image.Kickback: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 17 s; 17 s)
+BREAK image 4 the keepers ten times as wide                    missed
+    ROW  corners                slow 125 C (ss, 1.08 V, 125 C), 0.85 V         slowest 304.9 ps; 0 of 128 cycles not valid
+    ROW  corners                slow 27 C (ss, 1.08 V, 27 C), 0.75 V           slowest 310.4 ps; 0 of 128 cycles not valid
+    ROW  corners                slow 27 C (ss, 1.08 V, 27 C), 0.85 V           slowest 325.0 ps; 0 of 128 cycles not valid
+    ROW  corners                slow -40 C (ss, 1.08 V, -40 C), 0.75 V         slowest 332.6 ps; 0 of 128 cycles not valid
+    ROW  corners                slow -40 C (ss, 1.08 V, -40 C), 0.85 V         slowest 342.4 ps; 12 of 128 cycles not valid
+    ROW  corners                typical (tt, 1.2 V, 25 C), 0.75 V              slowest 201.5 ps; 0 of 128 cycles not valid
+    ROW  corners                typical (tt, 1.2 V, 25 C), 0.85 V              slowest 192.8 ps; 0 of 128 cycles not valid
+    ROW  corners                fast (ff, 1.32 V, -40 C), 0.75 V               slowest 143.6 ps; 0 of 128 cycles not valid
+    ROW  corners                fast (ff, 1.32 V, -40 C), 0.85 V               slowest 129.6 ps; 0 of 128 cycles not valid
+    FAIL: test_corners_and_temperatures (test_in_image.Corners.test_corners_and_temperatures)
+    AssertionError: 12 != 0 : slow -40 C
+    test_in_image.Corners: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 51 s; 51 s)
+    ROW  patterns               0.75 V, runs of 1 to 4 at 18.71 mV             slowest 292.8 ps; 0 of 20 cycles not valid
+    ROW  patterns               0.75 V, 64 pseudo-random signs and sizes       slowest 292.6 ps; 0 of 64 cycles not valid
+    ROW  patterns               0.85 V, runs of 1 to 7 full, then 18.71 mV     slowest 304.8 ps; 0 of 70 cycles not valid
+    ROW  patterns               0.85 V, runs of 1 to 4 at 18.71 mV             slowest 302.9 ps; 0 of 20 cycles not valid
+    ROW  patterns               0.85 V, 64 pseudo-random signs and sizes       slowest 300.7 ps; 0 of 64 cycles not valid
+    test_in_image.Patterns: missed (CS1 tests: 1 run, 0 failed, 0 errors, 0 skipped; in 8 s; 8 s)
+BREAK image 5 the output resets a fifth as wide                caught
+    ROW  corners                slow 125 C (ss, 1.08 V, 125 C), 0.85 V         slowest inf ps; 64 of 128 cycles not valid
+    ROW  corners                slow 27 C (ss, 1.08 V, 27 C), 0.75 V           slowest inf ps; 64 of 128 cycles not valid
+    ROW  corners                slow 27 C (ss, 1.08 V, 27 C), 0.85 V           slowest inf ps; 64 of 128 cycles not valid
+    ROW  corners                slow -40 C (ss, 1.08 V, -40 C), 0.75 V         slowest inf ps; 64 of 128 cycles not valid
+    ROW  corners                slow -40 C (ss, 1.08 V, -40 C), 0.85 V         slowest inf ps; 64 of 128 cycles not valid
+    ROW  corners                typical (tt, 1.2 V, 25 C), 0.75 V              slowest 190.4 ps; 0 of 128 cycles not valid
+    ROW  corners                typical (tt, 1.2 V, 25 C), 0.85 V              slowest 232.8 ps; 0 of 128 cycles not valid
+    ROW  corners                fast (ff, 1.32 V, -40 C), 0.75 V               slowest 125.2 ps; 0 of 128 cycles not valid
+    ROW  corners                fast (ff, 1.32 V, -40 C), 0.85 V               slowest 114.0 ps; 0 of 128 cycles not valid
+    FAIL: test_corners_and_temperatures (test_in_image.Corners.test_corners_and_temperatures)
+    AssertionError: 128 != 0 : slow 125 C
+    test_in_image.Corners: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 46 s; 46 s)
+    ROW  patterns               0.75 V, runs of 1 to 4 at 18.71 mV             slowest inf ps; 10 of 20 cycles not valid (cycles [1, 4, 5, 9, 10, 11, 16, 17])
+    ROW  patterns               0.75 V, 64 pseudo-random signs and sizes       slowest inf ps; 16 of 64 cycles not valid (cycles [2, 7, 13, 14, 16, 20, 24, 28])
+    ROW  patterns               0.85 V, runs of 1 to 7 full, then 18.71 mV     slowest inf ps; 14 of 70 cycles not valid (cycles [1, 3, 6, 9, 13, 17, 22, 27])
+    ROW  patterns               0.85 V, runs of 1 to 4 at 18.71 mV             slowest inf ps; 10 of 20 cycles not valid (cycles [1, 4, 5, 9, 10, 11, 16, 17])
+    ROW  patterns               0.85 V, 64 pseudo-random signs and sizes       slowest inf ps; 21 of 64 cycles not valid (cycles [2, 7, 10, 11, 12, 16, 20, 24])
+    FAIL: test_longer_patterns (test_in_image.Patterns.test_longer_patterns)
+    AssertionError: 14 != 0 : 0.75 V, runs of 1 to 7 full, then 18.71 mV
+    test_in_image.Patterns: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 7 s; 7 s)
+BREAK image 6 the inputs through 20 kohm and 5 fF              caught
+    ROW  response               1.50 GHz, 0.800 V                              a balance point not found: [None, None, None, None]
+    ROW  response               2.25 GHz, 0.800 V                              a balance point not found: [None, None, None, None]
+    ROW  response               3.00 GHz, 0.800 V                              a balance point not found: [None, None, None, None]
+    ROW  response               3.00 GHz, 0.750 V                              a balance point not found: [None, None, None, None]
+    ROW  response               3.00 GHz, 0.850 V                              a balance point not found: [None, None, None, None]
+    FAIL: test_response_from_dc_to_3_ghz (test_in_image.Response.test_response_from_dc_to_3_ghz)
+    AssertionError: unexpectedly None : (0.75, 0.8)
+    test_in_image.Response: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 149 s; 149 s)
+    ROW  line rate              0.75 V, +-50 mV PRBS7 at 6 Gb/s                slowest inf ps; 83 of 128 cycles not valid
+    ROW  line rate              0.85 V, +-25 mV PRBS7 at 6 Gb/s                slowest inf ps; 86 of 128 cycles not valid
+    ROW  line rate              0.85 V, +-50 mV PRBS7 at 6 Gb/s                slowest inf ps; 65 of 128 cycles not valid
+    FAIL: test_four_samplers_on_6_gbps_data (test_in_image.LineRate.test_four_samplers_on_6_gbps_data)
+    AssertionError: 79 != 0 : (0.75, 0.025)
+    test_in_image.LineRate: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 21 s; 21 s)
+BREAK image 7 the tail three times as wide                     caught
+    ROW  clock load, power      typical (tt, 1.2 V, 25 C)                      clock 159.5 fF at the supply (largest of 13 edges); power 291.6 uW
+    FAIL: test_clock_load_and_power (test_in_image.ClockLoadAndPower.test_clock_load_and_power)
+    AssertionError: 150.3574074074074 not less than or equal to 80.0 : slow
+    test_in_image.ClockLoadAndPower: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 1 s; 1 s)
+BREAK image 8 the input pair at the width step 6 asks (r_input 0) caught
+    ROW  mismatch               ramp up less ramp down                         from +0.80 to +7.20 mV (reported)
+    ROW  mismatch               0.75 V, 18.71 mV about each balance point      slowest 418.9 ps; 40 of 320 cycles not valid
+    ROW  mismatch               0.75 V, 25.00 mV about each balance point      slowest 352.4 ps; 25 of 320 cycles not valid
+    ROW  mismatch               0.85 V, 18.71 mV about each balance point      slowest 329.0 ps; 0 of 320 cycles not valid
+    ROW  mismatch               0.85 V, 25.00 mV about each balance point      slowest 303.6 ps; 0 of 320 cycles not valid
+    FAIL: test_drawn_instances_resolve_the_smallest_inputs_about_their_own_offset (test_in_image.MismatchAtTheSmallestInput.test_drawn_instances_resolve_the_smallest_inputs_about_their_own_offset)
+    AssertionError: 40 != 0 : 0.75 V, 18.71 mV about each balance point
+    test_in_image.MismatchAtTheSmallestInput: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 342 s; 342 s)
+BREAK image 9 200 fF from each input to its drain              caught
+    ROW  kickback               0.75 V, 200 ohm a pin                          slowest inf ps; 57 of 85 judged cycles not valid
+    ROW  kickback               0.75 V, 1000 ohm a pin (reported only)         slowest inf ps; 75 of 85 judged cycles not valid
+    ROW  kickback               0.85 V, 50 ohm a pin                           slowest 376.9 ps; 17 of 85 judged cycles not valid
+    ROW  kickback               0.85 V, 200 ohm a pin                          slowest 439.5 ps; 28 of 85 judged cycles not valid
+    ROW  kickback               0.85 V, 1000 ohm a pin (reported only)         slowest inf ps; 81 of 85 judged cycles not valid
+    FAIL: test_four_samplers_on_one_input_through_a_resistance (test_in_image.Kickback.test_four_samplers_on_one_input_through_a_resistance)
+    AssertionError: 48 != 0 : (0.75, 50.0)
+    test_in_image.Kickback: caught (CS1 tests: 1 run, 1 failed, 0 errors, 0 skipped; in 21 s; 21 s)
+CS1 breaks: 8 caught of 9 tried; 1 missed; 0 ended on an error
+exit 1
+Wed Dec 23 07:31:36 PM CET 2026
+ 19:31:36 up 22 days, 15:41,  0 user,  load average: 6.10, 5.56, 5.55

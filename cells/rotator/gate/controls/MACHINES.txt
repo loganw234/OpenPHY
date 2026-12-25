@@ -1,4 +1,24 @@
 # Where each kept run was made. The kept files are the gate's output exactly, as gates/run compares them.
+# The four kept runs of the controls were made again on 2026-12-25 by the lead, from its serial whole run of the
+# cells seam at 4867fa0 (`gates/run --controls --jobs 1`, on aibox in the pinned image through env/run, from a
+# `git archive` copy of that commit, started 2026-12-24 19:54:14 and ended 2026-12-25 05:37:42, desktop time): each
+# file is the block the gate printed for that control in that run, taken whole. In that run each of the four kept
+# runs made before differed from what the gate printed at one line, the first 16 hex digits of spec/targets.json's
+# sha256, which the gate prints (a3ea3c2f1ea7a7be before, a41ab65ffc9b4493 in the seam, whose targets.json differs
+# in the ideal source's reason under stand_ins; pass_lines.F4 is the same), and the run ended "4 FAILED" on those
+# four lines. No other line differs from the runs kept before once gates/run's steady() masks the times. Each
+# control ran from its registered command, the one that must pass with --jobs 4. Load was not recorded; aibox was
+# shared: parcel F4's writer ran simulations of its own beside the run, and two earlier runs of the lead's ran
+# beside it until 23:06.
+fail_voice.txt          GATE F4: NOT PASSED, 0 s by the gate's count. It fails at 0a on the netlist's .meas card,
+                        before any simulation
+fail_late_divider.txt   GATE F4: NOT PASSED, 179 s (--only 0,4a: one simulator run)
+fail_edge_jumps.txt     GATE F4: NOT PASSED, 428 s (--only 0,2b: one simulator run)
+pass_ideal_standin.txt  GATE F4: PASSED, 851 s (--jobs 4: five simulator runs, four at a time; turn 332 s, steps
+                        518 s, lanes 737, 732 and 783 s). A STAND-IN, NOT A CIRCUIT, at a looser line (README,
+                        "The control that must pass")
+# The four runs kept before these, as this file gave them until 2026-12-25 (the files are in git's history, at
+# 4867fa0):
 # All on aibox, in the pinned image through env/run (OPENPHY_ENV_HOST=aibox), by GF4R5 on 2026-12-22, each start
 # behind the lead's start gate, from a throwaway copy of the merged tree made on the desktop: `git archive 4456db1` (the
 # merge branch shared-1 at 4456db1) unpacked, its cells/rotator/gate/ taken out, and `git archive 4402010

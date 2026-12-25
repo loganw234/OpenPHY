@@ -1,7 +1,8 @@
 # The gate of parcel F3: the output stage
 
 This directory is the lead's (drafted by GF3, 2026-12-09; revised by GF3R and GF3R2, 2026-12-10, GF3R3,
-2026-12-11, and GF3R4 and GF3R5, 2026-12-21). Parcel F3 builds what must pass it, owns everything else under `cells/txstage/`,
+2026-12-11, GF3R4 and GF3R5, 2026-12-21, and GF3R6, 2026-12-24: the pad-capacitance control revised on the owner's
+word). Parcel F3 builds what must pass it, owns everything else under `cells/txstage/`,
 and may not change anything here. A change here is a seam commit.
 
 Run it from the root of the repository, inside the pinned image:
@@ -28,6 +29,10 @@ Options:
   verdict (exit 3).
 - `--full`: the uncorrelated jitter at every rate, not only the highest; no verdict (exit 3). See "Time".
 - `--rate-gbps-lower R` and `--uncorrelated-ui-lower X`: see "The lower line".
+- `--control-bench untripled`: the pad-capacitance control's run at three times the pad's capacitance is made at the
+  top capacitance, a bench that does not triple the pad, which the control must FAIL. It says so on a line of its own
+  before any judged line, and on the control's report line; it takes no other value, and exists for the gate's own
+  failing control ("The pad-capacitance control").
 
 The last line is `GATE F3: PASSED` or `GATE F3: NOT PASSED`; anything else means it did not finish and shows
 nothing. An error the gate does not expect ends on its own line `FAIL   the gate stopped: <type>: <text>` (with
@@ -118,9 +123,10 @@ at 5 Gb/s, each high time at either end of 0.02 UI). The gate reads them from `s
 | 5 Gb/s, 6 dB, 1.016 pF | 0.8553 UI | 360.9 mV | 800 to 1000 mV | 4.5 to 7.5 dB | 100 mV |
 
 And at 5 Gb/s, 6 dB, 1.016 pF, with ideal clocks: uncorrelated jitter at most 0.0100 UI ("The uncorrelated jitter").
-At 5 Gb/s, 6 dB and no clock error, three times the pad's capacitance must close the eye's width by 0.0329 to
-0.0769 UI and move its height by at most 20 mV (the pad-capacitance control below: it is judged on the parcel's stage,
-so a stage whose own loss hides the pad's FAILs there). With every data input at 1, held still, `outp - outn` is
+At 5 Gb/s, 6 dB and no clock error, three times the pad's capacitance must close the eye's width and height by what
+the pad network makes of the stage's own run at the top capacitance, within a band, and at least one of the two
+predictions must be farther from 0 than its band ("The pad-capacitance control" below; revised on 2026-12-24 by the
+owner's word "Revise the control"). With every data input at 1, held still, `outp - outn` is
 above 0. At the search case the fit of the clock errors must hold (its residual at most 0.0025 UI, its optimism at
 most 0.005 UI). The other reports in the table below have no line.
 
@@ -174,7 +180,7 @@ pattern of PCI Express 6.0 section 4.2.9, 40 bits (`stimulus.pattern_bits`), aft
 | uncorrelated jitter | "The uncorrelated jitter" below | `tx_stage_uncorrelated_ui_pp_allotted` (0.01 UI), printed beside `tx_stage_uncorrelated_ui_pp_line[rate]` |
 | polarity | the stage held still in bit 0's window with every data input at 1: v(fp) - v(fn) above 0 | the interface |
 | ideal control, per case | "The ideal control" below | `ideal_control.tolerance_ui` (0.002 UI), written before any ideal run |
-| pad-capacitance control | 5 Gb/s, 6 dB (`control_hand_model.level_db`), no clock error, the top capacitance (`control_hand_model.capacitance`) and three times the pad's | the hand model written first (`control_hand_model`, GF3's, unchanged): height closure 0 mV within 20 mV, width closure 0.0549 UI within 40 percent, both sides. The model expects no height closure (`height_closure_mv` 0), so the height side holds only that three times the pad's capacitance moves the height by no more than 20 mV either way; it does not show the gate sees the capacitance at all. The width side does that |
+| pad-capacitance control | 5 Gb/s, 6 dB (`control_model.level_db`), no clock error, the top capacitance (`control_model.capacitance`) and three times the pad's; the prediction carries the top run's far side to three times the pad by the network's ratio, with the stage's output admittance read from the return-loss run ("The pad-capacitance control") | the model written first (`control_model`, GF3R6's, 2026-12-24): each closure within its band, the prediction plus or minus (0.002 UI or 10 mV, plus 20 percent of the prediction), both sides; and at least one prediction farther from 0 than its band (`control_model.floor`), so a bench whose two runs give the same eye FAILs, whatever the stage (the run at three times the pad made at the top capacitance, `--control-bench untripled`; no pad network on the outputs); a bench nearer the right one than the band can pass ("What a wrong bench does") |
 | reports, no line | the idle common mode (none: the interface has no idle state; the common mode while sending is printed), return loss at 0.5 to 3 GHz held still in bit 0's window, the smallest lone pulse per case at 5 Gb/s (at the far side and at the die pad), the supply current, each case's de-emphasis at 2.5 Gb/s 6 dB | none read |
 
 The data-dependent closure is held through the width line: the line is 1 UI less the pad's loss less 0.100, and the
@@ -320,6 +326,143 @@ same source on the compliance pattern is reported beside it, because the width l
 pattern and the stage is measured on the compliance pattern. Measured on aibox (kept run
 `controls/pass_sst.txt`): all eight within 0.0003 UI (the largest, 2.5 Gb/s 6 dB bottom capacitance, 0.9853 against
 0.9856 UI), and the compliance pattern within 0.0001 UI of pad.py's (printed +0.0000 or -0.0000 UI in all eight).
+
+## The pad-capacitance control
+
+PLAN F3's control, whole (PLAN.md, the F3 row's control): "Three times the pad capacitance must close the 5 Gb/s eye
+by the amount a hand model, written first, predicts". The model is `authority.json` `control_model`, written by GF3R6
+on 2026-12-24 and committed alone before the code that computes it; it replaces GF3's hand model, kept whole as
+`control_hand_model_replaced`. It is written first, as PLAN asks, but it is no longer a hand model with a figure of
+its own: it is a rule, and the closure it predicts is computed in each gate run from that stage's own runs. PLAN's row
+still says "a hand model"; the row is the lead's, at the seam. (`control_model.what` gives PLAN's control in other
+words, "a model written first", without "hand"; it is kept as committed, since the model is not changed after its
+commit.)
+
+- The runs: at the highest rate run, 6 dB and no clock error, the top capacitance (1.016 pF a side; the search
+  case's own run) and three times the pad's (3 x 0.766 + 0.25 = 2.548 pF a side), otherwise the same.
+- The model: per side, the stage (an output admittance Ys behind its own current) drives the pad's capacitance C,
+  the bond wire L and the termination RL. The far side at three times the pad is the far side at the top capacitance
+  times D(C1)/D(C3), D(C) = 1 + (Ys + jwC)(RL + jwL), exactly for any source that is linear and time-invariant,
+  whatever its edge. A source whose output admittance changes in time, as a driver's does while it switches, is
+  outside it ("What else the control does not hold", below).
+- The source's figures, each read from the same gate run by one rule (`control_model.prediction_rule`): its edge,
+  whole, as the far side's v(fp) - v(fn) of the top capacitance's run over one repetition (resampled at 128 points a
+  UI); its output admittance per side, G + jwCs, from the return-loss run (the top capacitance, held still in bit 0's
+  window, 6 dB): the port's voltage gives the impedance into a bond wire, less the bond wire and the top capacitance;
+  G the mean real part over 0.5 to 3 GHz, Cs the least-squares capacitance. A reading with G or Cs not a finite
+  number, G not above 0, or C1 + Cs not above 0 is no source the model takes: the control FAILs by name and makes no
+  prediction.
+- The prediction: the repetition carried to three times the pad by the ratio at each harmonic; the resampled record
+  and the carried one are measured by the gate's own eye. The predicted closures are the differences of their widths
+  and of their heights; the measured closures, of the two runs'.
+- The band: each closure within its prediction plus or minus (0.002 UI for the width, 10 mV for the height, plus 20
+  percent of the prediction), set from what the model leaves out (`control_model.tolerance.why`). The studies it was
+  set from (s1 to s7: numpy, model sources only, no simulator) are in GF3R6's ledger, not in the tree. The 20 percent
+  is s5's 11.4 percent (CMOS drivers that closed more than predicted) plus s6's 5.8 percent (a driver of slices with
+  capacitance inside, predicted long: at 5 Gb/s with a 20 ps ramp, 0.0372 UI against a closure of 0.0352 UI).
+- The floor: a bench whose two runs give the same eye closes both by exactly 0: the run at three times the pad made at
+  the top capacitance, or a bench with no pad network on the outputs, where the capacitance changes nothing. So at
+  least one prediction must lie farther from 0 than its band, or the control FAILs: it could not tell such a bench
+  from this one. Worked from the band: the predicted width closure must be above 0.0025 UI (0.002 / 0.8), or the
+  predicted height closure above 12.5 mV (10 / 0.8).
+- The verdict: the control FAILs if the reading fails its guard, if any of the four eyes (the two runs, the two
+  predicted records) is not open, if either closure lies outside its band, or if the floor is not met.
+- The lines: a report of the two runs' widths and heights, each with the capacitance it was made at; a report of the
+  source's figures the prediction took (1/G in ohms and Cs in pF, the frequencies they were fitted at and how far the
+  real part spreads over them; the run the edge was read from, the step between the repetition's two ends, the
+  resampled record's width and height and the carried one's); then three checks: the floor (both predictions and
+  their bands), the width (the closure, the prediction, the band and its two ends) and the height (the same).
+- At a lower rate (`--rate-gbps-lower R`) the control runs at R and the prediction is made from R's own run at the
+  top capacitance and the same return-loss run; nothing is scaled.
+
+On the passing stub (its kept run, 2026-12-24, at the lower line's 2.5 Gb/s): the source read as 1/G 54.98 ohm and Cs
+0.0348 pF a side (the real part spread by 0.7 percent over 0.5 to 3 GHz); the width closes by 0.0333 UI against a
+prediction of 0.0303 UI (band 0.0223 to 0.0384 UI), the height by 0.0 mV against 0.1 mV. The stub was not run at the
+control's case under this model before the model was committed (GF3R6's ledger). At 5 Gb/s the stub never reaches the
+control: its eye is closed on the run with no clock error.
+
+Why it was revised. GF3's hand model (2026-12-09; `control_hand_model_replaced`, "Not to be retuned") was an ideal
+50 ohm source with an edge of no time and one pole: three times the pad must close the 5 Gb/s width by 0.0549 UI
+within 40 percent (0.0329 to 0.0769 UI) and move the height by at most 20 mV from 0 mV; at a lower rate R the width
+was scaled by R/5. Its kept run on the passing stub (2026-12-21, at 2.5 Gb/s) closed the width by 0.0333 UI against
+0.0274 UI (its line 0.0165 to 0.0384 UI) and the height by 0.0 mV. Those figures are the ideal source's: a source with
+an edge of its own closes less (an ideal 50 ohm source with a 60 ps ramp closes 0.0322 UI at 5 Gb/s, GF3R6's numpy,
+and a verifier's runs showed the same, as the lead's brief reports them), so the band judged the source's own edge,
+not whether the bench sees the pad, and parcel F3's stage closed less than the band at 5 Gb/s (the lead's brief). The
+lead asked the owner "Gate F3's pad control: revise it first, or accept 2.5 Gb/s now?"; the owner answered "Revise the
+control" (2026-12-24). The rate stays at 5 Gb/s, and no pass line moved.
+
+What a wrong bench does. Only a bench whose two runs give the same eye is sure to FAIL, whatever the stage: both
+closures are 0, and the floor puts at least one prediction outside its band. That is the run at three times the pad
+made at the top capacitance (the option's bench, kept as a failing control) and a bench with no pad network on the
+outputs (made in the tests' Fake). A bench that is wrong by less can pass. The verifier WF3e (2026-12-24, on 717b76c;
+its runs as the lead's message of that day reports them) edited the network in the gate's own `tran_deck` and
+`ac_deck` text and ran `check.simulate`, `eye`, `admittance_read`, `predicted_pair` and `judge_control`'s guard, band
+and floor on honest stages of its own:
+- FAILed every time: the run at three times the pad made at the top capacitance; no pad network; a 2 nH bond wire in
+  the run at three times the pad; a 100 or a 40 ohm termination in that run.
+- PASSED for some honest stages: that run tripled on one side only (stiff10 at 5 Gb/s: 0.0031 against 0.0055 UI, band
+  0.0031 UI); twice the pad (soft150 at 5 Gb/s: 0.0207 against 0.0273 UI, band 0.0075 UI; bigC1: 0.0103 against
+  0.0135 UI, band 0.0047 UI); 2.5 times the pad (all five stages tried); a 0.5 nH bond wire in that run (lin50 at
+  5 Gb/s; the passing stub at 2.5 Gb/s, 0.0333 against 0.0303 UI); the return-loss run at the bottom capacitance or
+  with no bond wire, and (stiff10) with a 100 ohm port or at three times the pad.
+
+Nothing holds the return-loss deck to the eye decks' network: the reading takes the return-loss run's port voltages
+and takes out the bond wire and the top capacitance as `spec/targets.json` writes them, whatever that deck simulated.
+A wrong return-loss deck shows only as a wrong reading; the real part's spread is printed, and no line reads it
+("What else the control does not hold").
+
+What the control can no longer see. It no longer judges the source's own edge: a stage whose closure is what the
+network makes of its own edge passes it, however slow that edge, however late its taps, however far its output from
+50 ohm; a stage whose own loss hides the pad, for one. Such a stage is judged by the eye width line
+(`eye_width_min_ui_simulated`, every case, with the clock errors applied; at the search case the gate stops there)
+and by the eye height line. The prediction and the runs come from the gate's own decks, and the control holds the
+bench to that network (the one `spec/pad.py` solves, which the ideal control holds) only to within its band: a bench
+nearer the right one than the band can pass ("What a wrong bench does").
+
+And it can FAIL honest work. A source so stiff, or so slow, that three times the pad moves neither its width by more
+than 0.0025 UI nor its height by more than 12.5 mV fails the floor. Where that happens depends on the source's
+resistance and on its edge and taps:
+- In WF3e's runs of linear sources (two 10 ps poles and a series resistance a side, as the lead's message reports
+  them), at 5 Gb/s 5 ohm FAILed the floor and 7 ohm passed it (0.0029 UI against a band of 0.0026 UI); at 2.5 Gb/s
+  10 ohm FAILed and 15 ohm passed (0.0026 against 0.0025 UI).
+- A slower edge with a late tap moves it. In GF3R6's numpy (s7), a 10 ohm source with a 60 ps ramp and its post tap
+  60 ps late closed 0.0141 UI at 5 Gb/s and 0.0069 UI at 2.5 Gb/s; a 3 ohm one 0.0014 and 0.0008 UI. The tests'
+  Fake's 1 ohm source FAILs the floor.
+- Slow exponential edges under 6 dB can close near 0 or below (s3: -0.0063 UI at 5 Gb/s, with 150 ps edges).
+
+A source whose output resistance swings far from its held-still value for longer than its edge can be predicted 21 to
+38 percent short (`control_model.tolerance.why`, s2), and FAIL.
+
+What else the control does not hold. Each is true of the code as it stands:
+- It is made in one case only: the highest rate run, 6 dB, the top capacitance, no clock error. No other rate, level,
+  capacitance or clock error is run at three times the pad.
+- The admittance is taken as G + jwCs between the six frequencies (0.5 to 3 GHz) and above 3 GHz; the harmonics there
+  are carried by the fitted form. The fit is not judged: the real part's spread over the six is printed, and no line
+  reads it. In WF3e's runs, its wrong return-loss benches read spreads of 57 to 150 percent and passed; honest stages
+  read 0.0 to 4.5 percent.
+- Cs may come out below 0: only C1 + Cs is held above 0. The Fake's bench with no pad network read Cs -0.6514 pF, and
+  the reading was taken.
+- vd is read across the pair, so a stage whose two sides differ is read as their mix. In WF3e's runs, stages of 30 and
+  70 ohm, and of 20 and 80 ohm, a side passed.
+- The step between the resampled repetition's two ends is printed, not judged.
+- A bench whose closure is wrong by less than the band (20 percent of the prediction plus 0.002 UI, or plus 10 mV)
+  passes.
+- A held-still reading that overstates the source's resistance passes: in the tests' Fake, a 50 ohm source read as 120
+  ohm passes (0.0539 UI closed against a prediction of 0.0612 UI). The termination, in parallel, holds most of the
+  closure.
+- A real stage whose output admittance changes more while it switches than s5's worst driver's (which closed 11.4
+  percent more than predicted) can fall outside the band with the bench right.
+
+The failing control. A bench whose run at three times the pad is made at the top capacitance must FAIL the control:
+`--control-bench untripled` makes one on purpose. Both closures are 0, and a stage that meets the floor has a
+prediction farther from 0 than its band, so that closure FAILs. The control's report line prints that run with the
+capacitance it was made at, and says it was made there on purpose. Its kept run, `controls/fail_untripled_bench.txt`,
+is the passing stub at the passing control's lower line with that option; it must fail, and fails on the control's
+width line alone ("The stubs and the controls"). A bench with no pad network on the outputs is made in the tests' Fake
+(its run at three times the pad is the top's, and its return-loss run sees the source alone): the control FAILs. The
+gate has no option for it and no kept run shows it. A gate whose decks lost the pad network would fail the ideal
+control too, which holds the network against `spec/pad.py` (reasoned, not run).
 
 ## What the gate does about the thing under test speaking in its voice
 
@@ -521,6 +664,15 @@ and, for limit 2, from GF3R3's scan.
 28. How long a hang lasts: a simulator that hangs is waited for up to 3000 s (`runs.simulator_timeout_s`), and the gate
     then ends on a FAIL; a worker of `--jobs` that hangs outside its simulator is waited for without end.
 29. Compliance with PCI Express or any other standard: a pass is a pass of the lines above and no more.
+30. The source's own edge, at the pad-capacitance control (GF3R6, 2026-12-24): the control holds the bench to what the
+    network makes of the stage's own run, so a stage whose closure is that passes it, however slow its edge or late
+    its taps; a stage whose own loss hides the pad, for one. The eye width line, at every case with the clock errors
+    applied, and the eye height line judge such a stage. The control can FAIL honest work: a source so stiff, or so
+    slow, that three times the pad moves neither its width by more than 0.0025 UI nor its height by more than 12.5 mV,
+    and a source whose output resistance swings far from its held-still value. It can pass a wrong bench: one nearer
+    the right one than its band, and a return-loss deck that is not the eye decks' network. It is made in one case
+    only, and it does not judge the admittance's fit, a Cs below 0, the two sides apart, or the step between the
+    record's ends ("The pad-capacitance control": "What a wrong bench does", "What else the control does not hold").
 
 ## The stubs and the controls
 
@@ -533,8 +685,9 @@ across the outputs (so each side looks like 50 ohm and the full swing is near 90
 
 | Stub | What it is | The verdict it must reach, and why | Cost |
 |---|---|---|---|
-| `pass_sst.py` | the stage above | PASSED against the lower line (below), a looser line the owner accepted on 2026-12-21 and that its run announces: `--rate-gbps-lower 2.5 --uncorrelated-ui-lower 0.08` (kept: `pass_sst.txt`) | 124 simulator runs, 980 s by the gate's count at `--jobs 4` |
+| `pass_sst.py` | the stage above | PASSED against the lower line (below), a looser line the owner accepted on 2026-12-21 and that its run announces: `--rate-gbps-lower 2.5 --uncorrelated-ui-lower 0.08` (kept: `pass_sst.txt`; the pad control closes the width by 0.0333 UI against the model's 0.0303 UI, band 0.0223 to 0.0384 UI) | 124 simulator runs, 940 s by the gate's count at `--jobs 4` (GF3R6's run; 980 s in GF3R5's) |
 | `pass_sst.py`, no option | the same stage at the gate's own lines | NOT PASSED: its 5 Gb/s eye is closed (kept: `pass_sst_5gbps.txt`) | 17 runs |
+| `pass_sst.py`, `--control-bench untripled` | the passing control's run on a bench that does not triple the pad (GF3R6): `--rate-gbps-lower 2.5 --uncorrelated-ui-lower 0.08 --control-bench untripled` | NOT PASSED, on the pad-capacitance control's width line alone: both closures 0, the prediction above its band (kept: `fail_untripled_bench.txt`) | 124 simulator runs, 1058 s by the gate's count at `--jobs 4` (GF3R6's second round; 993 s in its first) |
 | `fail_third_strength.py` | every slice three times the resistance | NOT PASSED, at the lower line, on the eye height (208.5 mV) and the swing (402.6 mV), on the run with no clock error | 17 runs |
 | `fail_slow_phase.py` | the first buffer of clock 1 a quarter of the size | NOT PASSED, at the lower line: the eye is closed (more than one crossing in a bit time), on the run with no clock error | 17 runs |
 | `fail_speaks.py` | the passing stage with a `.control` block and a `.meas` | NOT PASSED, on the screen, for those lines only | none |
@@ -561,7 +714,7 @@ shows it too, its row names the run; no kept run shows the others:
 | AC common mode | `Judge.test_ac_common_mode_line` |
 | a figure that is not finite, at the early stop too | `Judge.test_a_figure_that_is_not_finite_fails_by_name`, `Judge.test_the_early_stop_names_a_figure_that_is_not_finite` |
 | ideal control, both sides, and held to 0.002 UI by value | `Judge.test_the_ideal_control_judges_every_case_on_both_sides`, `Judge.test_the_ideal_control_is_held_to_its_tolerance_by_value` |
-| pad control, height and width, both sides; the width scaled at a lower rate | `Judge.test_control_both_ways`, `Judge.test_the_control_width_is_scaled_to_the_lower_rate` |
+| pad control (GF3R6, `control_model`): the width and the height, both sides; the band's formula, by value, and each band's verdict a millionth of a UI (a thousandth of a mV) inside and outside both its ends (judge_control alone; whether a closure exactly at an end passes is not held); the floor, by value: each operand alone, below 0 too, at its band (strict) and at 0.69 to 1.43 times it; the guard: G of 0, a little below 0, not finite, Cs not finite, C1 + Cs of 0 and a little below, by name and without an error; each of the four eyes not open; a bench that does not triple the pad or has no pad network (also the kept run of `--control-bench untripled`, its run printed at the capacitance it was made at); the lower rate's own prediction; the admittance read and the prediction against the network carried by another road | `PadControl` (every test of it) |
 | uncorrelated jitter: tones, the worst of tones that differ, a phase or a tone missing, the random part | `Judge.test_uncorrelated_jitter_line`, `Judge.test_the_jitter_is_the_worst_tone_when_the_tones_differ`, `Judge.test_jitter_with_a_phase_or_a_tone_missing_or_noise_fails` |
 | polarity | `Judge.test_polarity` |
 | the guard's files include the profile | `Judge.test_the_profile_is_among_the_files_the_guard_hashes` |
@@ -633,8 +786,10 @@ slow corner (the signs at the eye's centre are not the pattern). So:
 The control that must pass is a hand-made circuit judged at a looser line: `pass_sst.py` at
 `--rate-gbps-lower 2.5 --uncorrelated-ui-lower 0.08`. Asked on 2026-12-21 "May the output stage gate use a circuit at
 looser limits as its must-pass control?", the owner answered "Accept, loudly"; the acceptance holds only with the
-block above, which every run at a looser line prints. At the gate's own lines the same circuit does not pass: with no
-option it is a control that must fail, and fails (`controls/pass_sst_5gbps.txt`, the stub at the gate's own lines).
+block above, which every run at a looser line prints, and it stands until the owner and the lead say otherwise (the
+revision of the pad control on 2026-12-24 left it as it was). At the gate's own lines the same circuit does not pass:
+with no option it is a control that must fail, and fails (`controls/pass_sst_5gbps.txt`, the stub at the gate's own
+lines).
 
 What the stub misses at 5 Gb/s, from its kept run (`controls/pass_sst_5gbps.txt`): at the
 search case (6 dB, top capacitance) with no clock error the eye is closed: the signs at the eye's centre are not the
@@ -662,6 +817,10 @@ gate's own count, with aibox shared (the first figure of `/proc/loadavg` 0.8 to 
 - The failing controls that stop on the run with no clock error: 17 runs, 24 to 26 s each (45 to 48 s earlier that
   day; more processes hardly shorten them: one took 51 s at `--jobs 1` and 42 s at `--jobs 4`, minutes apart); the
   speaking stub 1 s. The six together: 1732 s, 29 minutes (2778 s, 46 minutes, earlier that day).
+- GF3R6's runs of 2026-12-24 (06:26 to 06:59 -0700, the first figure of `/proc/loadavg` 1.6 to 5.5): the passing control again, 940 s, and the new
+  failing control of the pad control (`--control-bench untripled`, the same 124 runs), 993 s. That failing control
+  made again in GF3R6's second round (13:38 to 13:56 -0700, the first figure 5.6 to 5.7): 1058 s, its kept run now.
+  The seven controls together, by the kept run of each, 2750 s, about 46 minutes.
 - A whole run on a parcel at 5 Gb/s (eight cases) is 1 + 64 + 2 + 14 + 3 + 32 = 116 stage runs (the run with no
   clock error at the search case, the fraction, the 2 outside it, 2 at each other case; the pad control's triple
   capacitance, the noise run and the return-loss run; 4 tones at 8 phases, whose clean run is the search case's
@@ -686,7 +845,9 @@ The tests drive the lines and `authority.json` (every number at both bounds and 
 written in the tests, not read from the code), the screen
 and its ranges, the eye on waveforms they build, the decks, the fit, the whole judging on a fake simulator, made-up
 stages against the true narrowest of their 256 (`Attack`), the stated limits' stages (`LimitStages`), the pool
-(`Jobs`), what a generator leaves running (`Leftovers`; Linux only), the looser line's block (`Looser`), the gate's
+(`Jobs`), what a generator leaves running (`Leftovers`; Linux only), the looser line's block (`Looser`), the
+pad-capacitance control on a fake whose run at three times the pad is its top run carried by the pad network over the
+whole record, not the gate's one repetition, and its verdict alone, by value, with what it reads given (`PadControl`), the gate's
 own process against modules and compiled files a generator plants (`Plant`, which runs the gate's process from
 `tests/plant_run.py` in a copy of the tree; Linux only), and `breaks.py`'s own reading of a run (`Harness`).
 `breaks.py` copies the gate's directory, `spec/`, `sim/` and `profiles/` to a fresh directory, runs the tests there
@@ -707,3 +868,8 @@ taken to show that a rule is held. The real `check.py` is never written. Two of 
 not in the list, because they change nothing the gate does (each reason is beside the list in `breaks.py`): S6 (the
 fit's own refusal of a closed eye on the run with no clock error, which the early stop always reaches first) and X7
 (the jitter's rates in a lower run, where the highest rate run is the lower one).
+
+The whole `breaks.py` run was not run by GF3R6: each break against the whole suite is over an hour, and that run is
+the lead's. The lead's run of it on 717b76c (195 breaks, GF3R6's first round) was under way on 2026-12-24 when this was
+written; GF3R6's second round adds 21 (R7 G1 to G21). GF3R6 ran each of its own new and changed breaks against its
+test class only (GF3R6's ledger says which run).

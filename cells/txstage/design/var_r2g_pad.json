@@ -1,0 +1,11 @@
+{
+ "nt3": {
+  "out.neut_f_per_um": 3e-16
+ },
+ "nt5": {
+  "out.neut_f_per_um": 5e-16
+ },
+ "nt7": {
+  "out.neut_f_per_um": 7e-16
+ }
+}

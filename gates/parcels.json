@@ -879,6 +879,7 @@
       "gate_sha256": "f96e5daca55e37d918ecd06d3e685cac6db0f82c8dc5ed9af237e4cdd79909d6",
       "pass_lines_sha256": "6c9baaf0c6fd15e659e333a8680b29853ab31ffa51716f83dcd970e6c40dba02",
       "work": "cells/ring/generate.py",
+      "merged": true,
       "in_image": true,
       "command": [
         "cells/ring/gate/check.py",
@@ -956,6 +957,7 @@
       "gate_sha256": "83367463a33b29f6dd6ba2b719e0e30d77c1968dfa937bc45974f919ce56a7f9",
       "pass_lines_sha256": "ea01c0c8245120c576376fc2e73e87ecbaf77dce09f21c604f79d54d22246788",
       "work": "cells/sampler/generate.py",
+      "merged": true,
       "in_image": true,
       "command": [
         "cells/sampler/gate/check.py",
@@ -1043,9 +1045,10 @@
         "cells/txstage/"
       ],
       "gate": "cells/txstage/gate",
-      "gate_sha256": "c7e2c94940e08095b05a3450e6be799dcf0f3ed03e359f3a4216778ada716898",
+      "gate_sha256": "454e58965594d91b77631a56496649e7410f05796d67a66a3d6d4a29e669f9d6",
       "pass_lines_sha256": "1ffea1e0ef71a35a36164a6ce547f8da42f8feea9dc23410911fd427863916ff",
       "work": "cells/txstage/generate.py",
+      "merged": true,
       "in_image": true,
       "command": [
         "cells/txstage/gate/check.py",
@@ -1071,6 +1074,27 @@
           "must": "pass",
           "kept": "cells/txstage/gate/controls/pass_sst.txt",
           "looser_line": "judged at a looser line: 2.5 Gb/s only, where the gate also runs 5 Gb/s, and the uncorrelated jitter held to 0.08 UI, where the pass line is 0.01 UI"
+        },
+        {
+          "name": "failing control: the passing stub at the lower line on a bench that does not triple the pad (--control-bench untripled)",
+          "command": [
+            "cells/txstage/gate/check.py",
+            "--generator",
+            "cells/txstage/gate/stubs/pass_sst.py",
+            "--rate-gbps-lower",
+            "2.5",
+            "--uncorrelated-ui-lower",
+            "0.08",
+            "--control-bench",
+            "untripled",
+            "--seed",
+            "1",
+            "--jobs",
+            "4"
+          ],
+          "must": "fail",
+          "kept": "cells/txstage/gate/controls/fail_untripled_bench.txt",
+          "looser_line": "judged at a looser line, the passing control's: 2.5 Gb/s only, where the gate also runs 5 Gb/s, and the uncorrelated jitter held to 0.08 UI, where the pass line is 0.01 UI"
         },
         {
           "name": "failing stub: one clock's first buffer at 0.7 of its size (the width with the clock errors applied)",
@@ -1168,7 +1192,7 @@
         "cells/rotator/"
       ],
       "gate": "cells/rotator/gate",
-      "gate_sha256": "45360bd7ca759fbd2c47ad8ea3dd51e1f37ca59ddcde87a2a075b09ddc2c7d8b",
+      "gate_sha256": "3a886c974bec6bd0b5d6037874dad547f79e84d07ba580b1c7693a973afba503",
       "pass_lines_sha256": "6330a2f05100ff320fa9ec0ea7a054dce417620cbf31d38d68120c83ba0dd021",
       "work": "cells/rotator/generate.py",
       "in_image": true,

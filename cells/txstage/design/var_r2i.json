@@ -1,0 +1,12 @@
+{
+ "idrv": {
+  "out.ideal_v0": 0.25
+ },
+ "idrv_cd": {
+  "out.ideal_v0": 0.25,
+  "out.ideal_cd_f": 2.5e-13
+ },
+ "idrv_v15": {
+  "out.ideal_v0": 0.15
+ }
+}

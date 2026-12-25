@@ -413,6 +413,11 @@ fan-out-of-four delay, with four interpolators on each stage. [C 15] PV2 judges 
 supply and unlikely from the core. [J: PV2 pass 3, section 4] If the ring misses it both ways and reaches the
 line for 625 MHz, the first chip is a 2.5 Gb/s chip. *[The lead's note, 2026-12-10: as the lead reads the
 owner's answer of that day (section 5, O2), this is the case in which he accepts 2.5 Gb/s. (Section 12: A8.)]*
+*[The lead's note, 2026-12-24: on schematic the ring reaches the 1.92 GHz line from the core. Parcel F1's ring,
+in the tree since the merge told in section 12, reaches 2.104 GHz at the slow corner from 0.9 V, the voltage
+assumed for the regulator fed from the core (no regulator is designed), with the gate's stand-in for the
+interpolators' load and no layout. Gate F1 passes on it on devices split six ways, which the owner accepted on that
+day, stated loudly. (Section 12: A23.)]*
 
 **D13.** *For claims:* until OpenPHY has silicon of its own, a frequency is claimed only at the slow corner, on
 a layout extracted with an extractor that has passed parcel X's check, and is reported beside the ratios others
@@ -582,7 +587,11 @@ further word of his when 5 Gb/s is shown out of reach by a parcel's measured att
 refute has failed to break, and he is told when that happens. A pass line that an ideal circuit cannot meet
 is not such a showing. No row of section 6 is changed by this: F3's row already names both rates, F4's holds
 "each D", F1's is stated at the oscillator's frequency, which the rate's divider does not change, and F2's is
-stated at the lane clock of 6 Gb/s (1.5 GHz), on which the owner's next answer bears.
+stated at the lane clock of 6 Gb/s (1.5 GHz), on which the owner's next answer bears. *[The lead's note,
+2026-12-24: the fall-back this reading describes was not taken for the output stage. Asked that day whether to
+revise gate F3's pad control first or to accept 2.5 Gb/s now, a verifier having redone the 5 Gb/s attempt and found
+its account true, the owner answered "Revise the control"; the first rate stays 5 Gb/s, and gate F3's control was
+revised by its gate's writer. (Section 12: A23.)]*
 
 *The owner's answer on the sampler's clock, 2026-12-10 (added after approval).* The lead had asked "For the
 first version, is the sampler judged at 5 Gb/s's clock (400 ps) with 6 Gb/s only reported, or held to 6
@@ -757,9 +766,9 @@ files.
 | **A. Process profile** | A tool that reads a kit's timing, layer and device files and writes its profile | `tools/profile/`, `profiles/` | (1) For each kit, three table lookups worked by hand by the lead from the pinned file: the tool agrees within 0.1 percent, and refuses a lookup outside the table by name. T6's delays are reported beside the tool's; T6 recorded no file hashes, so they are not the pass line. (2) One gate chain simulated in SPICE per kit is within 15 percent of the profile's delay. Outside that the gate fails and the lead decides, in the ledger. Authority: the hand arithmetic, and the simulator *[The lead's note, 2026-12-10: lines are added, and the lead's decisions under (2) recorded, by amendment A7 in section 12. (Section 12: A7.)]* | Doubling the named delay table of the named inverter at the named corner must double that figure. A table whose axes are in the other order, with values that differ across the diagonal, must still read right |
 | **D. Adapter skeleton** | 8b/10b coding, comma alignment, pattern generator and checker, in plain Verilog | `rtl/`, `tb/` | Every code word against the published table of section 2, item 10, which the encoder does not read. The checker counts none for none injected and k for k. Authority: the published table *[The lead's note, 2026-12-10: four lines are added by amendment A6 in section 12, and their keys are listed in A7. (Section 12: A6, A7.)]* | A wrong entry in the encoder's table must fail. An error the checker is told to drop must show as a miscount |
 | **X. Extraction and one ring** | A check of each extractor; then the gf180mcu ring predicted from its public extracted netlist | `calib/` | Per extractor, on SG13G2 and sky130. (a) A plate, within 10 percent of the hand figure, with the reading of the stack written in the brief (67.2 aF per square micron for SG13G2's Metal2 over Metal1 [C 16]). On sky130 the brief must name a permittivity from the kit's documentation; if none is found, (a) there is arithmetic on the file's own number and is reported with no pass. (b) A long thin wire's resistance, within 10 percent of sheet resistance times squares. (c) A minimum-width wire, against the area and edge figures in the kit's technology LEF, which both kits publish. (d) A coupled pair at minimum spacing, against a field solver. The image's tool list has one, FasterCap 6.4.0. [R: PV3 pass 3, 5.3, read on the main branch; L: the lead read the same entry at the 2026.11 tag] The tool that writes its input from a layout (klayout-pex) documents sky130 only, and PV3 found no SG13G2 setup for it [R: PV3 pass 3, 5.3]; the lead did not find it in the tag's tool list [L]. So the input may have to be built by hand. Where (d) cannot be done the result is "passed, coupling unchecked", which D13 bars from ring, rotator and clock-wiring claims. [R: PV2R-8, PV2P-1, PV3 pass 3, 5.4] Then the ring: the predicted period against the measured fit of 0.240 ns per inverter plus 4.19 ns, which is about 120 ps of delay per stage. That part has no pass line *[The lead's note, 2026-12-10: lines are added, and a departure from (c) and a change to the control recorded, by amendment A7 in section 12. (Section 12: A7.)]* | The check run with the gap misread as 0.96 um (37.8) must fail. A copy of the extraction file with its capacitances doubled must fail. Magic's result on SG13G2 at the pinned version is reported as a ratio; the "100x" of 2026 is tested, not assumed |
-| **F1. Ring** | A four-stage differential ring with eight phases, as a generator from the profile | `cells/ring/` | On SG13G2 at the slow corner, schematic, loaded by four of the assumed interpolator loads: at one or more of D12's supply options it reaches D13's schematic line for 1.25 GHz (1.92 GHz), and the others are reported [R: PV2P-1]; its control covers the band at the fast corner too; the spacing of its eight phases under mismatch is inside the budget. Reported: its reach against the lines for 1.62 GHz and 625 MHz; its lowest frequency at the fast corner and its gain at 625 MHz and 1.25 GHz; its supply sensitivity; a phase-noise estimate, marked experimental. The frequency predicted from the profile's gate delay is written down before the run. The same generator's sky130 result is reported. Authority: the kit's models *[The lead's note, 2026-12-10: one line is added by amendment A3 in section 12, and the row's lines are listed by key in A7. (Section 12: A3, A7.)]* | Doubling each stage's load must lower the frequency by the amount predicted. Swapping the process section must change the result |
+| **F1. Ring** | A four-stage differential ring with eight phases, as a generator from the profile | `cells/ring/` | On SG13G2 at the slow corner, schematic, loaded by four of the assumed interpolator loads: at one or more of D12's supply options it reaches D13's schematic line for 1.25 GHz (1.92 GHz), and the others are reported [R: PV2P-1]; its control covers the band at the fast corner too; the spacing of its eight phases under mismatch is inside the budget. *[The lead's note, 2026-12-24: this row is kept word for word; parcel F1's ring is in the tree since the merge told in section 12. Gate F1 passes on that ring on devices split six ways (each transistor six instances, each resistor two). On that split its check of the spacing under mismatch passed at 1.25, 1.5 and 1.62 GHz, with upper bounds of 0.00494, 0.00564 and 0.00609 of a period against 0.0075. With every device one instance that check is not decided at 1.62 GHz (0.00781 against 0.0075, at 50 seeds). The owner accepted the pass on the split on 2026-12-24, so long as it is stated loudly; the ring's README believes the split honest for the transistors by the kit's mismatch model, and it is not measured on silicon. (Section 12: A23.)]* Reported: its reach against the lines for 1.62 GHz and 625 MHz; its lowest frequency at the fast corner and its gain at 625 MHz and 1.25 GHz; its supply sensitivity; a phase-noise estimate, marked experimental. The frequency predicted from the profile's gate delay is written down before the run. The same generator's sky130 result is reported. Authority: the kit's models *[The lead's note, 2026-12-10: one line is added by amendment A3 in section 12, and the row's lines are listed by key in A7. (Section 12: A3, A7.)]* | Doubling each stage's load must lower the frequency by the amount predicted. Swapping the process section must change the result |
 | **F2. Sampler** | A clocked comparator, as a generator | `cells/sampler/` | At the slow corner: resolves the smallest input in the targets file within half a lane clock period at 1.5 GHz; its offset spread is inside the trim range the targets file gives [F 27]; its regeneration time constant meets the error rate the budget allots; its input passes 3 GHz. Noise is reported with no pass line, since the open simulators' noise analysis is experimental [F 5] *[The lead's note, 2026-12-10: one condition is added by amendment A4 in section 12, and the row's lines are listed by key in A7. The owner's answer of that day on the sampler's clock, quoted whole under O2 in section 5, bears on "at 1.5 GHz"; as the lead reads it, the row stands as written. See A8. (Section 12: A4, A7, A8.)]* | An input below the stated smallest must fail. A stub with half the regeneration gain must fail |
-| **F3. Output stage** | The 4-to-1 last stage and a driver into 50 ohm and D16's pad model | `cells/txstage/` | At the slow corner, eye height and width at 2.5 and 5 Gb/s meet the targets file, with the phase-spacing and duty-cycle error the budget allots applied, and with de-emphasis of 3.5 and 6 dB. Reported: the swing against the 0.8 V minimum read for PCI Express and USB, the idle common mode, and return loss, for which no figure was read *[The lead's note, 2026-12-10: this cell is replaced by amendment A5 in section 12, and the row's lines are listed by key in A7; it is left as it was approved. (Section 12: A5, A7.)]* | Three times the pad capacitance must close the 5 Gb/s eye by the amount a hand model, written first, predicts |
+| **F3. Output stage** | The 4-to-1 last stage and a driver into 50 ohm and D16's pad model | `cells/txstage/` | At the slow corner, eye height and width at 2.5 and 5 Gb/s meet the targets file, with the phase-spacing and duty-cycle error the budget allots applied, and with de-emphasis of 3.5 and 6 dB. Reported: the swing against the 0.8 V minimum read for PCI Express and USB, the idle common mode, and return loss, for which no figure was read *[The lead's note, 2026-12-10: this cell is replaced by amendment A5 in section 12, and the row's lines are listed by key in A7; it is left as it was approved. (Section 12: A5, A7.)]* | Three times the pad capacitance must close the 5 Gb/s eye by the amount a hand model, written first, predicts *[The lead's note, 2026-12-24: this control is kept word for word. By the owner's answer of that day, quoted in section 12, gate F3 no longer judges it by a hand model. Its model, written first by the gate's writer that day and committed before the code that computes it, is a rule, not a figure: in each run the gate carries the stage's own record at the top capacitance through the pad network to three times the pad's capacitance, using the stage's output admittance read from its return-loss run, and the closures between the two records are the prediction. Each measured closure must lie within its band, 0.002 UI for the width or 10 mV for the height plus 20 percent of the prediction, and one prediction must lie farther from 0 than its band. The hand model is kept whole in the gate's files and not used. The control no longer judges the stage's own edge, which the eye's width and height lines judge; a further failing control shows one bench failing, at one seed: the gate's passing stub at the looser line of its control that must pass, on a bench whose run at three times the pad is made at the top capacitance instead. By the gate's README, a bench whose closure is wrong by less than the band passes. The rate stays 5 Gb/s, and no pass line moved. (Section 12: A23.)]* |
 | **F4. Rotator and dividers** | Eight rotated phases from the ring's eight, an 8-bit code, and the dividers for D of 1, 2 and 4 | `cells/rotator/` | At the slow corner, schematic, from 1.25 to 1.62 GHz, fed by the ideal eight-phase source: steps are monotonic; no code change makes a runt pulse; phase spacing at each D, and the nonlinearity over a full turn, are inside the budget; the dividers come out of reset in the named state every time, and two lanes start together. Reported: the same at 625 MHz; the fastest code-update rate and the largest step per update that make no runt. [J: PV2R-1, PV2P-3] Under a 5300 ppm offset at 1.25 GHz the nonlinearity repeats at 6.6 MHz [C 14]; a loop of about 2 MHz does not remove that, and it shows as deterministic jitter. [J: PV2P-3] | A stub that changes code mid-edge without retiming must show the runt the gate looks for. A divider released one cycle late must be caught as a swap of phases |
 
 *Left to the briefs, by PV3's list.* [R: PV3 pass 3, 4.1 and 5] Each parcel's files, one by one. Which reader A uses for
@@ -968,6 +977,10 @@ A10.)]*
   *[The lead's note, 2026-12-10: of the standards named in this item, USB 3.2 and PCI Express (the Base
   Specification, Revision 6.0) have since been read from copies the owner gave; SATA has not. What has and
   has not been checked against them is in A1, A9 and the end of section 12. (Section 12: A1, A9.)]*
+  *[The lead's note, 2026-12-24: the judgement on the 1.92 GHz line from the core has since been tried on
+  schematic. Parcel F1's ring, in the tree since the merge told in section 12, reaches 2.104 GHz at the slow corner
+  from 0.9 V, and gate F1 passes on it at its row's line on devices split six ways, a pass the owner accepted that
+  day, stated loudly. No regulator, layout or silicon stands behind it. (Section 12: A23.)]*
 
 ## 12. Amendments after approval
 
@@ -1972,9 +1985,10 @@ goes with copies, and the notice is not in `ledger/`: who copies that directory 
 - Lines of this tree's own files that the ledger quotes (the one command, the tests, sentences of the README and
   of this plan) are, as they stand in the copy, under the MIT License, while the files themselves stay under the
   CERN-OHL-W v2. The lead made no exception for them: with one, a reader could not tell which lines of a file of
-  the copy are under which licence. No circuit exists yet, so no design source is quoted. When this amendment
-  was first committed it said that the owner had been told, and he had not been; the lead told him afterwards,
-  in a message of the same morning. An exception is his to ask for.
+  the copy are under which licence. No circuit exists yet, so no design source is quoted. That was so when this
+  was written: since the merge that brings A23 the tree holds three cell parcels' generators of circuits. When
+  this amendment was first committed it said that the owner had been told, and he had not been; the lead told him
+  afterwards, in a message of the same morning. An exception is his to ask for.
 - The copy was first published on 2026-12-12 under the notice as it then stood, the CERN-OHL-W v2 for every
   file. What that earlier statement still gives anyone who took the copy then is a legal question the lead
   does not answer.
@@ -2986,14 +3000,15 @@ of them here is the lead's, and his to overrule.
 *The gates entered.* With the merge that brings this amendment the gates of F1 to F4 stand in the tree, at
 `cells/ring/gate/`, `cells/sampler/gate/`, `cells/txstage/gate/` and `cells/rotator/gate/`, each registered in
 `gates/parcels.json` with its command, its controls and their kept runs, its gate's hash and the hash of its pass
-lines. The parcels' own work is not in the tree, and the one command notes each of the four gates as not run. Each
-gate's README says what it holds, what it cannot see, and how it was written and revised. Their controls that must
-pass, by their kept runs and the registry: gate F1's is a hand-made ring that passes at its row's line; gate F2's a
-sampler of the gate's own stubs, a StrongARM latch, that passes at the gate's lines; gate F3's a hand-made stage of
-transistors judged at a looser line; gate F4's an interpolator of ideal elements, judged at a looser line too. The
-last two are not the passing stub section 6 asks for: the same stage does not pass gate F3 at its own lines (its
-kept run `cells/txstage/gate/controls/pass_sst_5gbps.txt`), and no stub passes gate F4 at its pass lines (its
-README).
+lines. When this was written the parcels' own work was not in the tree, and the one command noted each of the four
+gates as not run; since the merge that brings A23 the work of F1, F2 and F3 is in the tree, and the one command
+notes gate F4 alone as not run. Each gate's README says what it holds, what it cannot see, and how it was written
+and revised. Their controls that must pass, by their kept runs and the registry: gate F1's is a hand-made ring that
+passes at its row's line; gate F2's a sampler of the gate's own stubs, a StrongARM latch, that passes at the gate's
+lines; gate F3's a hand-made stage of transistors judged at a looser line; gate F4's an interpolator of ideal
+elements, judged at a looser line too. The last two are not the passing stub section 6 asks for: the same stage
+does not pass gate F3 at its own lines (its kept run `cells/txstage/gate/controls/pass_sst_5gbps.txt`), and no stub
+passes gate F4 at its pass lines (its README).
 
 *The owner's two answers.* On gate F4, asked on 2026-12-21 at about 06:47 "May the rotator gate use its
 ideal-element stand-in as the control that must pass?", he answered:
@@ -3031,8 +3046,9 @@ sentence binds as before, and gate F2's control that must pass meets it.
   and "The stand-in's warning").
 - *The registry's keys.* In `gates/parcels.json` the entry of gate F3's control that must pass has the key
   "looser_line", a sentence of the lines it is judged at, and the entry of gate F4's has the key "stand_in", a
-  sentence of what stands in for what and of the line it is judged at. Gate F3's four failing controls whose runs
-  print its block have a "looser_line" too, and gate F4's two failing controls that use the stand-in a "stand_in".
+  sentence of what stands in for what and of the line it is judged at. Gate F3's failing controls whose runs print
+  its block have a "looser_line" too (four when this was written, five since gate F3's revision told in A23), and
+  gate F4's two failing controls that use the stand-in a "stand_in".
   The one command fails by name a control whose gate prints a kind's words and whose entry has not its key, or the
   other way about: in its kept run, wherever the registry's check reaches the control's entry (a check that stops,
   as on an entry that is missing or of the wrong shape, holds no kept run's words that it had not reached, and the
@@ -3092,11 +3108,167 @@ or gate F4 at all: the owner's answers accept the two controls as they are annou
 line. The ring's line in A3, its band and its count stand as the targets file has them; gate F1's proposal for the
 band and the count is its README's, and is not in the file.
 
+**A23. Parcels F1, F2 and F3 merged with gate F3's revision, and the owner's four answers of 2026-12-24.** *Adds
+nothing to a row of section 6 and changes no approved word: F1's row and F3's control stand word for word, and a
+lead's note beside each says what has changed. Enters in the plan's record the work of parcels F1, F2 and F3, merged
+into the tree beside their gates, and the revision of gate F3's pad-capacitance control. Changes no figure or word of
+a pass line, and so no hash of a gate's pass lines in the registry. The merge that brings it changes gate F3's hash
+there, by the gate's revision, adds one failing control to gate F3's entry, and marks F1, F2 and F3 merged. It changes
+the words of the reason the targets file gives for the ideal eight-phase source, which is no line
+(`stand_ins.ideal_phase_source.why`, and the same words under `assumed`), and the parts file's account of times.
+Mends in place the sentences of this section that the merge made untrue, which are listed below.* This amendment was
+written on 2026-12-24 by a writer under the lead's brief (SH2). No verifier had read it when it was written, and no
+whole run of the one command had been made on a tree that holds it. The owner has read none of it and has decided
+only the four answers it quotes; what is made of them here is the lead's, and his to overrule.
+
+*The work entered.* With the merge that brings this amendment the work of three cell parcels stands in the tree
+beside its gate: parcel F1's generator of the ring under `cells/ring/`, F2's of the sampler under `cells/sampler/`
+and F3's of the output stage under `cells/txstage/`. The registry marks each merged, as it marks M, A, X, D and R,
+and the one command runs gates F1, F2 and F3 on that work by the commands the registry gives them. Gate F4 is still
+noted as not run: `cells/rotator/` holds its gate alone. What each parcel's README reports of its gate on its work,
+as the README says it:
+- *F1.* Gate F1 passed on the ring at the supply option core_regulated, on commit bc31132, on devices split six
+  ways (each transistor six instances, each resistor two); the owner's second answer below is on that split. On
+  schematic the ring reaches 2.104 GHz at the slow corner from 0.9 V, against the row's 1.92 GHz, with the gate's
+  linear stand-in for the interpolators' load. The README says that on SG13G2 every commit from cc7e9bf on writes
+  the same stage, byte for byte (`cells/ring/README.md`: its head, "Status", "The method: from the gate delay to the
+  stage delay" and "What the gate cannot see, and what holds it here").
+- *F2.* Gate F2 passed on the sampler: its run g02, on commit b0d2953, ended "21 passed, 0 failed; in 234 s" and
+  "GATE F2: PASSED". The README says that the two files the generator writes are byte for byte the same through
+  the parcel's later commits (`cells/sampler/README.md`, "Runs counted here").
+- *F3.* Gate F3 as registered, its pad control revised, passed the stage at its own lines, with no looser line for
+  the stage, while the gate's own control that must pass, a hand-made stage, is judged at a looser line, not at the
+  pass line (A22): 56 passed, 0 failed, 32 reported, in the README's run r5g1
+  (`cells/txstage/gate/check.py --jobs 4 --seed 15928344`, 132 simulator runs, from a copy of the parcel's commit
+  f2e48af with the revised gate's directory, which writes the same netlist as the merged commit). The seed sets the
+  supply tones' phases; the registry's command for gate F3
+  gives none, so the gate draws one and prints it (`cells/txstage/gate/README.md`). Its control: three times the
+  pad's capacitance closed the 5 Gb/s 6 dB width by 0.0226 UI against the model's 0.0241 UI, the line 0.0172 to
+  0.0309 UI, and the height by -0.9 mV against -0.2 mV, the line -10.3 to 9.8 mV. The run's output is not in the
+  tree: the README says it is kept in an ignored folder of the build. Under the gate as first registered, with the
+  hand model's band of 0.0329 to 0.0769 UI, the same stage was NOT PASSED on that one line (54 of 55 passed) and
+  passed only at that gate's looser line, 2.5 Gb/s only, while that gate's own control that must pass was judged at
+  a looser line too, not at the pass line; the README keeps those runs as the old gate's
+  (`cells/txstage/README.md`, its head and "Runs").
+
+*The owner's four answers.* The lead asked each on 2026-12-24. Each time given is that of the lead's first reading
+of the clock after the answer (-0700). The questions and answers are quoted as the lead's brief to this
+amendment's writer gives them; the writer did not see the session's transcript. Gate F3's README and its model
+quote the first question in shorter words.
+
+First, asked "Gate F3's pad control: **revise the control first**, or **accept 2.5 Gb/s now**? A verifier redid the
+5 Gb/s attempt and found its account true.", he answered, before 05:04:06:
+
+> Revise the control
+
+Second, asked "Accept the ring's spacing pass on devices split six ways, stated loudly?", he answered, before
+07:07:45:
+
+> Accept, loudly
+
+Third, asked "Merge F1 and F2 into main now, or wait to merge them with F3?", he answered, before 10:14:32:
+
+> Wait for F3
+
+Fourth, asked "Should I merge F1, F2, F3 and gate F3's revision into main now, or not yet?", he answered, before
+16:13:38:
+
+> Go ahead with the merge
+
+*What each changes.*
+- *The first: gate F3's pad control.* The F3 row's control is kept word for word: "Three times the pad capacitance
+  must close the 5 Gb/s eye by the amount a hand model, written first, predicts"; a lead's note beside it says what
+  follows. Gate F3 no longer judges it by a hand model. Its model, "control_model" in
+  `cells/txstage/gate/authority.json`, was written by the gate's writer (GF3R6) on 2026-12-24, before any stage or
+  stub was simulated at the control's case under it, and committed alone before the code that computes it. The hand
+  model it replaces is kept whole beside it, as "control_hand_model_replaced", and is not used. The model is written
+  first, as the row asks, but it is a rule and not a figure of its own. In each run, at the highest rate run, 6 dB
+  and no clock error, the gate takes from the stage's own runs the far side's differential record at the top
+  capacitance (1.016 pF a side) and the stage's output admittance per side, a conductance and a capacitance fitted
+  from the return-loss run between 0.5 and 3 GHz; it carries the record through the pad network (the pad's
+  capacitance, the bond wire and the termination) to three times the pad's capacitance with the protection
+  unchanged (2.548 pF a side). That is exact for a source that is linear and time-invariant, which a driver while
+  it switches is not. The closures of width and height between the two records are the prediction. The run made at
+  2.548 pF must close each within its band, the prediction plus or minus 0.002 UI for the width or 10 mV for the
+  height, plus 20 percent of the prediction; and at least one prediction must lie farther from 0 than its band, or
+  the control fails (`cells/txstage/gate/README.md`, "The pad-capacitance control"). One failing control is added
+  to the registry: the passing stub at its looser line on a bench whose run at three times the pad is made at the
+  top capacitance (the gate's option --control-bench untripled). It must fail, and its kept run fails on the
+  control's width line alone (`cells/txstage/gate/controls/fail_untripled_bench.txt`). What the control does not
+  hold, by that README: it no longer judges the stage's own edge, so a stage whose closure is what the network makes
+  of its own edge passes it however slow that edge is, and such a stage is judged by the eye's width and height
+  lines; it holds the bench to the network only to within its band, so a bench wrong by less can pass; it can fail
+  honest work, a source so stiff or so slow that three times the pad moves neither closure past its floor; it is
+  made in one case only; and the README lists what else it does not hold, each item of the code as it stands. By
+  the answer the first rate stays 5 Gb/s: the owner's "Try for 5Gb/s, accepting 2.5 if unable" of 2026-12-10 was
+  not used to fall back (a lead's note in section 5 says so), and no line of the targets file moved; gate F3's pass
+  lines keep the hash they had in the registry. The looser line of gate F3's control that must pass (A22) is
+  unchanged, 2.5 Gb/s only and 0.08 UI of uncorrelated jitter, and gate F3's README says the revision left it as it
+  was ("The lower line"). Under the revised model that control's kept run closed the width by 0.0333 UI against a
+  prediction of 0.0303 UI (its band 0.0223 to 0.0384 UI).
+- *The second: the ring's spacing.* F1's row is kept word for word, "the spacing of its eight phases under mismatch
+  is inside the budget" among it; a lead's note beside it says what follows. Gate F1 holds that line by its check 4:
+  the eight phases within 0.0075 of a period, three sigma, peak to peak, judged at the figure's upper bound, at the
+  slow corner with the kit's mismatch, at 1.25, 1.5 and 1.62 GHz (`cells/ring/gate/README.md`). Gate F1 passes on
+  parcel F1's ring on devices split six ways: each transistor six instances of four fingers, each resistor two
+  instances a side. On that split check 4 passed with upper bounds of 0.00494, 0.00564 and 0.00609 of a period. A
+  copy of bc31132 with every device one instance of the same total width and fingers, nothing else changed, passed
+  check 4 at 1.25 and 1.5 GHz (0.00685 and 0.00743) and was not decided at 1.62 GHz (0.00781 against 0.0075, at 50
+  seeds); that copy is not the same circuit (its top frequency 2.278 GHz against 2.104). The README believes the
+  split honest for the transistors: the kit's mismatch model draws each instance's width and length once, with a
+  sigma not scaled by size, so six instances make six draws, which it takes to be nearer silicon, where each of a
+  device's 24 fingers has its own edges, than one draw. That reason covers the transistors only: by the model's
+  lines the resistors' split does not lower their modelled mismatch. It is a belief, not measured on silicon
+  (`cells/ring/README.md`: its head, "Status", and the row "Mismatch beyond the model, and the split into
+  instances" under "What the gate cannot see, and what holds it here"). By the answer the pass on the split counts
+  as a pass of gate F1 only as it is stated loudly: every status that counts gate F1 or its check 4 as passing
+  says in the same sentence that the pass is on devices split six ways, as the ring's README does at its head and
+  the lead's notes of this day do.
+- *The third and fourth: the merge.* As the lead takes them, F1 and F2 waited for F3, and the three parcels and gate
+  F3's revision go into the private main together, in one seam, with this amendment. Neither answer is a word to
+  publish: nothing of it goes to the public repository without the owner's word at the time.
+
+*Changed with it.* Mended in place, as the merge made them untrue: in A22, the sentence that the parcels' own work is
+not in the tree and that the one command notes each of the four gates as not run, and the count of gate F3's
+failing controls that have a "looser_line"; in A14, after the sentence that no circuit exists yet, a sentence that
+says when that was so (the sentence itself stands, word for word, since `docs/figures/make.py` quotes it); under
+"The budget's other limits", the words beside `adjacent_edge_unmeasured`; under "What has and has not been
+checked", the bullet on the F gates. Outside this section: the lead's notes in section 5 at the lead's reading of
+the owner's answer on the rate, in D12, in section 6 beside F1's row and beside F3's control, and in section 11 at
+the judgement on the 1.92 GHz line from the core; in `spec/budget.py`, and so in the targets file, the reason
+given for the ideal eight-phase source, which said it was F4's input until F1's ring exists and now says until the
+seam test puts F1's ring in its place (section 6, Order 4); in `gates/parts.json`'s account and the README's "A
+whole run in parts", that the units of gates F1, F2 and F3 that run the gate on the work now run it on work that is
+there, with what is known of their times and what is not. Brought by the merge and not written for this amendment:
+the three parcels' work; gate F3's revision, its README, its tests and its kept runs (GF3R6's commits); gate F4's
+four kept runs, made again from the lead's serial whole run of the seam because the targets file's sha256, which
+gate F4 prints, moved with the reason above, and the words of that gate's README and `controls/MACHINES.txt` on
+them; and in `gates/parcels.json`, F1, F2 and F3 marked merged, gate F3's new hash and its new failing control,
+whose "looser_line" names the passing control's, and gate F4's new hash; and in `tests/test_p0a.py`, the seam
+test of section 6 on a profile from A and F1's first step, written against F1's generator as merged, where before
+it skipped (the lead's commits).
+
+*Not done by this amendment.* No gate's code, no figure or word of a pass line, nothing under a gate's or a parcel's
+directory and no figure is changed, and no control or gate is run. That parcel F3's stage passes gate F3 as revised,
+judged at the gate's own lines while the gate's own control that must pass is judged at a looser line, not at the
+pass line, is the parcel's README's account of its run r5g1, at one seed, whose output is not in the tree; nothing
+here shows that any circuit passes gate F4. The targets file's words on the 0.5 ps between neighbouring
+edges are not changed: they stand among the pass lines of F1 and F3 (F1's `ring_adjacent_edge_note`; F3's
+`tx_stage_uncorrelated_sensitivity_note` and its `rests_on` words for `tx_adjacent_edge_random_ps_rms`), where a
+change would move those gates' pass lines' hashes in the registry; among the limits (`adjacent_edge_unmeasured`),
+whose words the budget's test holds; and in the figure's own reason under `assumed`, from which F3's `rests_on`
+words are made. The 0.5 ps is the lead's estimate for the ring and two clock paths together (that reason); gate
+F1's check 8 gives, on parcel F1's ring, 0.0609 ps rms against the line's 0.569 ps, of the ring alone, with noise
+sources of the gate's own, and the ring's README says the check does not hold the ring's own noise as it is, or
+flicker noise (`cells/ring/README.md`, "What the gate cannot see, and what holds it here"). Whether those words
+should now say so is the lead's. The README's other sentences are not changed here.
+
 **The budget's other limits.** The targets file states 33 limits of the budget under
 `limits_of_this_budget`. The file's sentences are the limits; the words here are a guide to them, in the
 file's order, and each keeps the part that says what is or is not tried. Those an amendment above already
 states are named there too.
-- `adjacent_edge_unmeasured`: the 0.5 ps between neighbouring edges is assumed; nobody has measured it (A3).
+- `adjacent_edge_unmeasured`: the 0.5 ps between neighbouring edges is assumed; nobody has measured it (A3; A23
+  says what gate F1 gives of the ring's part, and why these words are left).
 - `allotments_unmeasured`: every allotment is a proposal with nothing measured behind it.
 - `behavioural_clock_and_package`: whether a behavioural clock recovery or package is applied to the eye at the
   pins, at either rate, is not stated.
@@ -3209,10 +3381,16 @@ other notes, 61 by a verifier's count (WL2-report, line 81), are held by a phras
   verified is the lead's word; no report. With the merge that brings A22 the four gates stand in the tree, each
   registered in `gates/parcels.json` with its gate's hash and its pass lines' hash; that is read from the
   tree. Each gate's README tells of its writers' rounds and names verifiers whose readings it cites: gate
-  F1's WF1, WF1b, WF1c, WF1d and WF1e; gate F2's WF2, WF2b, WF2c and WF2d; gate F3's WF3, WF3b, WF3c and WF3d;
-  gate F4's WF4, WF4b, WF4c and WF4d. That the lead ran gate F3's six controls on the seam's draft of the merge
-  (c2de3cb) on aibox, and that each did as it must, is the lead's word; no report. A3 and A5 say what gates F1
-  and F3 hold of the lines those amendments add.
+  F1's WF1, WF1b, WF1c, WF1d and WF1e; gate F2's WF2, WF2b, WF2c and WF2d; gate F3's WF3, WF3b, WF3c, WF3d and
+  WF3e; gate F4's WF4, WF4b, WF4c and WF4d. Gate F3's README cites WF3e's runs of 2026-12-24 as the lead's message
+  of that day reports them, and no report of WF3e's. That the lead ran gate F3's six controls on the seam's draft
+  of the merge (c2de3cb) on aibox, and that each did as it must, is the lead's word; no report. With the merge
+  that brings A23 the work of parcels F1, F2 and F3 stands in the tree, and gate F3 at its revision with its seventh
+  control; that is read from the tree. What each parcel's README reports of its gate's runs on its work is told in
+  A23 as the README says it. The three parcels' READMEs name no verifier (searched outside their gates'
+  directories; the output stage's cites figures of an earlier and a later verifier, unnamed), and no run of the
+  one command on a tree that holds the merge is reported in this section. A3 and A5 say what gates F1 and F3 hold
+  of the lines those amendments add.
 - *The owner's later answers.* The lead's ledger, entry of 10:04:39, records the lead's measurement of them
   against the session's transcript by a script (see "What happened after approval"). No verifier has.
 - *The notes.* The lead's notes in sections 1 to 11 that this fourth mend adds or changes, and this section as

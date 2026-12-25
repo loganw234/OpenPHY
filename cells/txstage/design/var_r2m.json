@@ -1,0 +1,24 @@
+{
+ "itail": {
+  "out.ideal_tail": 1
+ },
+ "itail_p30": {
+  "out.ideal_tail": 1,
+  "out.pair_um_per_ma": 30.0
+ },
+ "p2s45": {
+  "chain_main.1": {
+   "ma": 10.0,
+   "ohm": 45.0,
+   "pair_um": 100.0
+  }
+ },
+ "itail_s45": {
+  "out.ideal_tail": 1,
+  "chain_main.1": {
+   "ma": 10.0,
+   "ohm": 45.0,
+   "pair_um": 100.0
+  }
+ }
+}

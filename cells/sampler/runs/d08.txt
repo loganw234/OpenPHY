@@ -1,0 +1,29 @@
+Wed Dec 23 06:16:07 PM CET 2026
+cells/sampler/design.py resolve --jobs 3 --quiet --temperature -40 --sweep scale=2.897,3.5,4.4,5,6,8
+resolve: ss, 1.08 V, -40 C; clock 1.5 GHz, line 333.3 ps, edge 66.7 ps; tone 150 mVpp at 120 MHz, phases 12, 102, 192, 282
+v0 scale=2.897                              S 2.9 e 266.6 0.70/18.71:  368.1 f200.6 L7 H0 | 0.70/25:  353.8 f192.5 L6 H0 | 0.85/18.71:  306.4 f 91.6 L0 H0 | 0.85/25:  277.6 f 87.2 L0 H0
+v1 scale=3.5                                S 3.5 e 253.4 0.70/18.71:  356.7 f199.6 L6 H0 | 0.70/25:  344.5 f191.5 L3 H0 | 0.85/18.71:  290.7 f 90.5 L0 H0 | 0.85/25:  262.8 f 86.2 L0 H0
+v2 scale=4.4                                S 4.4 e 240.5 0.70/18.71:  343.7 f197.2 L3 H0 | 0.70/25:  331.4 f189.4 L0 H0 | 0.85/18.71:  275.5 f 89.4 L0 H0 | 0.85/25:  248.7 f 85.3 L0 H0
+v3 scale=5                                  S 5 e 234.4 0.70/18.71:  333.0 f192.4 L0 H0 | 0.70/25:  320.7 f184.8 L0 H0 | 0.85/18.71:  264.2 f 87.4 L0 H0 | 0.85/25:  238.3 f 83.8 L0 H0
+v4 scale=6                                  S 6 e 227.0 0.70/18.71:  324.2 f189.9 L0 H0 | 0.70/25:  311.8 f182.4 L0 H0 | 0.85/18.71:  256.8 f 86.8 L0 H0 | 0.85/25:  230.9 f 83.1 L0 H0
+v5 scale=8                                  S 8 e 217.7 0.70/18.71:  314.7 f188.4 L0 H0 | 0.70/25:  302.4 f181.1 L0 H0 | 0.85/18.71:  243.2 f 85.8 L0 H0 | 0.85/25:  220.0 f 82.3 L0 H0
+fit over 3 variants (slowest case on the smallest input; tau 111.6 ps): t / tau = a + b (4 / S), a 2.5454, b 0.5439
+  S 5: measured 333.0 ps, the fit 332.7 ps, off +0.2 ps
+  S 6: measured 324.2 ps, the fit 324.6 ps, off -0.4 ps
+  S 8: measured 314.7 ps, the fit 314.5 ps, off +0.2 ps
+exit 0
+Wed Dec 23 06:16:54 PM CET 2026
+cells/sampler/design.py resolve --jobs 3 --quiet --temperature -40 --cms 0.75,0.8 --sweep scale=2.897,4.4
+resolve: ss, 1.08 V, -40 C; clock 1.5 GHz, line 333.3 ps, edge 66.7 ps; tone 150 mVpp at 120 MHz, phases 12, 102, 192, 282
+v0 scale=2.897                              S 2.9 e 266.6 0.75/18.71:  291.7 f135.0 L0 H0 | 0.75/25:  276.1 f129.6 L0 H0 | 0.80/18.71:  294.2 f105.2 L0 H0 | 0.80/25:  266.4 f100.8 L0 H0
+v1 scale=4.4                                S 4.4 e 240.5 0.75/18.71:  267.1 f132.6 L0 H0 | 0.75/25:  252.2 f127.4 L0 H0 | 0.80/18.71:  266.5 f103.2 L0 H0 | 0.80/25:  240.4 f 98.8 L0 H0
+fit over 2 variants (slowest case on the smallest input; tau 111.6 ps): t / tau = a + b (4 / S), a 1.9250, b 0.5147
+  S 2.897: measured 294.2 ps, the fit 294.2 ps, off -0.0 ps
+  S 4.4: measured 267.1 ps, the fit 267.1 ps, off -0.0 ps
+exit 0
+Wed Dec 23 06:17:14 PM CET 2026
+cells/sampler/design.py resolve --jobs 3 --quiet --temperature 27 --sweep scale=2.897
+resolve: ss, 1.08 V, 27 C; clock 1.5 GHz, line 333.3 ps, edge 66.7 ps; tone 150 mVpp at 120 MHz, phases 12, 102, 192, 282
+v0 scale=2.897                              S 2.9 e 266.6 0.70/18.71:  308.8 f150.1 L0 H0 | 0.70/25:  293.8 f144.3 L0 H0 | 0.85/18.71:  286.8 f 84.8 L0 H0 | 0.85/25:  263.1 f 80.9 L0 H0
+exit 0
+Wed Dec 23 06:17:31 PM CET 2026

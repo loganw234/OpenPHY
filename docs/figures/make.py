@@ -12,7 +12,9 @@ A number or name that a data file holds (spec/rates.json, gates/parcels.json, sp
 spec/interface.json, env/kits.json) is read from that file; so are the counts and the lists in each
 figure's title and description.  The words a data file cannot give stand in the WORDS table below, each
 with the file of the tree it rests on and the words as they stand there; the words of a parcel's own README
-that name its work stand in the BUILT table.  Each figure's description, and every text that names a row of
+that name its work stand in the BUILT table, and those at a README's head on which its gate's pass rests (F1's:
+devices split six ways) in the LOUD table, drawn as they stand on that parcel's card once it is merged and also
+in BUILT.  Each figure's description, and every text that names a row of
 the STATES table, is made of the TX table's words, the cited words (WORDS, BUILT), the data and the counts
 the program writes in words, and of no words written elsewhere in the program; no other text a figure draws
 repeats a sentence of TX's.  The STATES table says which texts depend on the tree and how each is chosen,
@@ -37,7 +39,8 @@ What the check holds, and what it does not.
   words for it in BUILT); the kits' profiles are all absent while the parcel they are due with is not merged
   and all present once it is.  The cell parcels are those with every directory under the directory the
   README's words on them give (cells/), each registered or reserved, in any mix: a registered one whose work
-  is not there has its gate in its directory and nothing else.  The reserved parcels are sorted into the two
+  is not there has its gate in its directory and nothing else; one that BUILT names (F1, F2, F3) may be merged,
+  and may not be reserved (the registry must register every parcel BUILT names).  The reserved parcels are sorted into the two
   groups the figures name, each parcel by its own entry, never by its place in the list: a reserved cell parcel
   does not enter the second wave, a parcel of the second wave enters it and has no directory under cells/.
   Each group is held to the README's words (four cell parcels, registered and reserved together; the second
@@ -153,7 +156,11 @@ WORDS = {
     "par_mark": ("gates/parcels.json", "when the lead merges its work; from then on its work must exist"),
     "par_cells": ("README.md", "the four cell parcels (`cells/`: the ring oscillator, the sampler, the output stage, "
                                "the phase rotator and dividers)"),
-    "no_lane": ("README.md", "No circuit, oscillator or lane of this PHY exists"),
+    "no_lane": ("README.md", "No lane of this PHY exists"),
+    "no_adapter": ("README.md", "No adapter for a protocol is written"),
+    "cell_schem": ("README.md", "The four cell gates judge a schematic, with no layout"),
+    "x_not_ours": ("README.md", "which is no oscillator of this PHY"),
+    "r_not_ours": ("README.md", "none of them a circuit of this PHY"),
     "ref_sets": ("README.md", "a set of reference circuits, simple circuits and devices with published figures"),
     "par_start": ("README.md", "start when A's SG13G2 profile has passed its seam test"),
     "par_second": ("README.md", "then a second wave, the layout route and the planner"),
@@ -187,10 +194,21 @@ WORDS = {
     "me_one3": ("README.md", "if a registered parcel's gate does not pass"),
 }
 
+# The words of a merged parcel's own README, at its head, on which its gate's pass rests, which the README says
+# loudly and the figures say on its card in the same words: (file, words).  F1's: its pass rests on devices split
+# six ways (the owner's ruling of 2026-12-24, "Accept, loudly").  They are also in BUILT, so that a merged parcel
+# whose README no longer holds them stops the program.
+LOUD = {
+    "F1": [("cells/ring/README.md", "Gate F1 passes with check 4 on devices split six ways (each transistor six "
+                                    "instances, each resistor two)."),
+           ("cells/ring/README.md", "With every device one instance, check 4 is not decided at 1.62 GHz (run a01, a "
+                                    "one-instance copy of commit bc31132: upper bound 0.00781 against 0.0075, at 50 "
+                                    "seeds).")],
+}
+
 # The parcels whose merged work the figures can name, each in the words of its own README (or of the plan's
 # row for it): (file, words).  These are cited only when the parcel is merged.  A registered parcel that is not
-# here (each cell parcel) and whose work file is in the tree, or that is marked merged, has no sentence: the
-# program stops.
+# here (F4) and whose work file is in the tree, or that is marked merged, has no sentence: the program stops.
 BUILT = {
     "M": [("model/README.md", "`model/loop.py` is a time-step model of the lane's receive clock recovery"),
           ("model/README.md", "`model/link/` holds the pieces around the loop")],
@@ -210,6 +228,17 @@ BUILT = {
           ("reference/README.md", "`reference/generator.py` takes the request of gate R and writes the circuits it asks "
                                   "for: the members of `spec/reference.json` that the file gives to R, and devices of any "
                                   "size of the three kits.")],
+    "F1": [("cells/ring/README.md", "# cells/ring: the ring (parcel F1)"),
+           ("cells/ring/README.md", "`generate.py` writes the stage of a four-stage differential ring with eight phases, "
+                                    "and a prediction of its frequency."),
+           ("cells/ring/README.md", "Everything below is on schematic")] + LOUD["F1"],
+    "F2": [("cells/sampler/README.md", "# Parcel F2: the sampler"),
+           ("cells/sampler/README.md", "The sampler is the clocked comparator of the receiver's data path"),
+           ("cells/sampler/README.md", "the generator the gate runs: `sampler.spice` and `sampler.json` for a profile")],
+    "F3": [("cells/txstage/README.md", "# cells/txstage: the output stage (parcel F3)"),
+           ("cells/txstage/README.md", "The generator writes the transmitter's last stage: the 4-to-1 multiplexer, its "
+                                       "predrivers and the driver into 50 ohm, with the de-emphasis, from a process kit's "
+                                       "profile.")],
 }
 STAND_WORDS = (WORDS["stand_ideal"][1], WORDS["stand_line"][1])   # what the figures say of a gate that has only stand-ins
 LOOSER_WORDS = (WORDS["stand_line"][1],)   # what each looser_line must say of a gate the figures warn of at a looser line
@@ -240,16 +269,22 @@ TX = {
     "aim_tool": "The tool that writes a kit's process profile is in the tree: tools/profile/ (parcel A).",
     "aim_reference": "No generator of a lane is built: parcel R's (reference/) makes reference circuits.",
     "aim_nocircuit": "No circuit of the PHY exists yet.",
+    "aim_noadapter": "No adapter of the PHY is built yet.",
     "aim_skeleton_1": "No adapter is built: parcel D's Verilog (rtl/) is the adapter skeleton,",
     "aim_skeleton_2": "8b/10b coding, comma alignment, a pattern generator and checker.",
     "rates_desc": ("Grid of the {rates} of the plan's first range. Each row is one oscillator frequency and each column "
                    "one divider; a cell shows the line rate and the protocols that use it. {oscs} between {low} and "
                    "{high} gigahertz give all {all}, with N = {n}. It is the plan; {plan}."),
     "rates_desc_plan": "no oscillator or divider of this PHY is built yet",
+    "rates_desc_plan_f1": "no divider of this PHY is built yet, and parcel F1's ring is a schematic, with no layout",
     "rates_sub": "{formula}, with N = {n}. {plan}",
     "rates_sub_plan": "The plan: no oscillator of this PHY is built.",
+    "rates_sub_plan_f1": "The plan: no divider of this PHY is built.",
     "rates_nocircuit": "No circuit of the PHY exists yet.",
     "rates_nocell": "No oscillator, divider or other cell of the lane is built yet.",
+    "rates_cells": "Merged, as schematics with no layout: the work of {cells}.",
+    "rates_cells_nodiv": "No divider of this PHY is built yet.",
+    "rates_cells_noosc": "No oscillator or divider of this PHY is built yet.",
     "par_desc": ("Cards for the parcels of gates/parcels.json. {registered}, {ids}, {have} a gate written and "
                  "registered; {works}. {reserved} are only reserved: a name and a directory, nothing more."),
     "par_desc_has": "has",
@@ -274,12 +309,17 @@ TX = {
     "par_reference": "R's circuits are reference circuits with published figures; none is a circuit of this PHY.",
     "par_reference_desc": ("Parcel R's circuits are reference circuits with published figures, and none is a circuit of "
                            "this PHY."),
+    "par_cell_F1": "F1's generator writes the stage of a four-stage differential ring with eight phases.",
+    "par_cell_F2": "F2's sampler is the clocked comparator of the receiver's data path.",
+    "par_cell_F3": ("F3's generator writes the transmitter's last stage: the 4-to-1 multiplexer, its predrivers and the "
+                    "driver into 50 ohm."),
+    "par_cells_schem": "Each cell is a schematic, with no layout.",
     "stand_warn": "WARNING: STAND-IN, NOT A CIRCUIT",
     "stand_card": "Only an interpolator of ideal elements has passed this gate, at a looser line.",
     "stand_gate": "Only an interpolator of ideal elements has passed gate {id}, at a looser line.",
     "looser_warn": "WARNING: LOOSER LINE, NOT THE PASS LINE",
-    "looser_card": "Its control that must pass is {line}.",
-    "looser_card_some": "One of its controls that must pass is {line}.",
+    "looser_card": "Its gate's control that must pass is {line}.",
+    "looser_card_some": "One of its gate's controls that must pass is {line}.",
     "looser_gate": "Gate {id}'s control that must pass is {line}.",
     "looser_gate_some": "One of gate {id}'s controls that must pass is {line}.",
     "par_reserved_head": "Reserved, the cell parcels: a name and a directory only",
@@ -295,8 +335,8 @@ TX = {
     "me_today": "Today every registered gate is reported as not run: no parcel's work exists yet.",
     "me_today_one": "Today reported as not run, the work not there yet: gate {not yet}.",
     "me_today_some": "Today reported as not run, the work not there yet: gates {not yet}.",
-    "me_run_one": "The gate of {merged} is run on its parcel's work, which is in the tree.",
-    "me_run_some": "The gates of {merged} are run on their parcels' work, which is in the tree.",
+    "me_run_one": "Today run on its parcel's work, in the tree: gate {merged}.",
+    "me_run_some": "Today run on their parcels' work, in the tree: gates {merged}.",
 }
 
 # Every text whose truth depends on what is in the tree: (key, figure, the text, the sentences it can take and in
@@ -343,56 +383,87 @@ STATES = [
     ("aim-gen", "fig-aim.svg", "the generator's `%s`" % TX["aim_gen_note"], "one sentence in every state",
      "R merged: held by reference/README.md's words on what parcel R's generator writes (BUILT: the reference circuits "
      "gate R asks for), not by a test (no file of the tree is named for the lane's generator); R not merged: also by "
-     "the test that R's work file is absent", {"work"}),
+     "the test that R's work file is absent; each cell parcel merged (F1, F2, F3): also its work file and mark, and its "
+     "README's words on what its generator writes, one cell (BUILT)", {"work"}),
     ("aim-reference", "fig-aim.svg", "the note on parcel R's generator", "R merged: '%s'; R not merged: no such text"
      % TX["aim_reference"], "R merged: R's work file is a file of the tree and R is marked merged", {"work"}),
     ("aim-tool", "fig-aim.svg", "the note on the tool", "A merged: '%s'; A not merged: no such text" % TX["aim_tool"],
      "A merged, as above", {"work", "profile"}),
     ("aim-note", "fig-aim.svg", "the note on circuits and adapters",
-     "D not merged: '%s'. D merged: '%s' and '%s'" % (TX["aim_nocircuit"], TX["aim_skeleton_1"], TX["aim_skeleton_2"]),
-     "D merged: D's work file is a file of the tree and D is marked merged (X's state adds nothing: the note is on "
-     "adapters, not on circuits); D not merged: its work file absent and no mark (with no reserved directory, and no "
+     "D not merged and no cell parcel merged: '%s'. D not merged and a cell parcel merged (F1, F2 or F3): '%s'. D "
+     "merged: '%s' and '%s'"
+     % (TX["aim_nocircuit"], TX["aim_noadapter"], TX["aim_skeleton_1"], TX["aim_skeleton_2"]),
+     "D merged: D's work file is a file of the tree and D is marked merged (X's state and the cell parcels' add "
+     "nothing: the note is on adapters, not on circuits); D not merged and a cell parcel merged: D's work file absent "
+     "and no mark, and README.md's words that no adapter for a protocol is written; D not merged and no cell parcel "
+     "merged: its work file absent and no mark (with no reserved directory, and no "
      "work file of a parcel that is not merged, and nothing but its gate in the directory of a registered cell parcel; "
      "none merged: and no kit profile file), and, X merged, X's work file "
      "and mark too, and calib/README.md's words that the ring is another design's published extraction, which the "
      "parcel did not extract (BUILT), and, R merged, R's work file and mark, and the words on its circuits (BUILT, and "
      "README.md's on the reference circuits)", {"work", "reserved", "profile"}),
-    ("rates-desc", "fig-rates.svg", "description's '%s', and the subtitle `%s`"
-     % (TX["rates_desc_plan"], TX["rates_sub_plan"]), "one sentence each in every state",
+    ("rates-desc", "fig-rates.svg", "the plan in the description and in the subtitle",
+     "F1 not merged: the description's '%s', and the subtitle `%s`. F1 merged: '%s', and `%s`"
+     % (TX["rates_desc_plan"], TX["rates_sub_plan"], TX["rates_desc_plan_f1"], TX["rates_sub_plan_f1"]),
      "held by: no reserved parcel's directory in the tree, the work file of each registered parcel that is not merged "
-     "absent, and nothing but its gate in the directory of a registered cell parcel (cells/ring/ and cells/rotator/ are "
-     "held by the one or the other); X merged: also X's work file and mark, and "
+     "absent, and nothing but its gate in the directory of a registered cell parcel with no work (cells/rotator/, and "
+     "cells/ring/ while F1 is not merged, are held by the one or the other), and README.md's words naming the four "
+     "cell parcels, the ring oscillator and the phase rotator and dividers among them, and that no lane of this PHY "
+     "exists; X merged: also X's work file and mark, and "
      "calib/README.md's words on the ring (BUILT): another design's published extraction, which the parcel did not "
      "extract; R merged: also R's work file and mark, and the words on its circuits (BUILT, and README.md's on the "
-     "reference circuits)", {"work", "reserved"}),
+     "reference circuits); each cell parcel merged: also its work file and mark and its README's words on its work "
+     "(BUILT), and README.md's that the four cell gates judge a schematic, with no layout", {"work", "reserved"}),
     ("rates-note", "fig-rates.svg", "the note under the grid",
-     "D not merged: '%s'. D merged: '%s'" % (TX["rates_nocircuit"], TX["rates_nocell"]),
-     "D merged, as for the aim figure's note; either sentence also held by no reserved directory and nothing but its "
-     "gate in the directory of a registered cell parcel; X merged, R merged: also by the words on X's ring and on R's "
-     "circuits, as above", {"work", "reserved"}),
+     "no cell parcel merged: D not merged, '%s'; D merged, '%s'. A cell parcel merged (F1, F2 or F3), whatever D: "
+     "'%s', the merged cell parcels in place of {cells}, and then, F1 merged, '%s', or, F1 not merged, '%s', each over "
+     "as many lines as it takes"
+     % (TX["rates_nocircuit"], TX["rates_nocell"], TX["rates_cells"], TX["rates_cells_nodiv"], TX["rates_cells_noosc"]),
+     "D merged, as for the aim figure's note; each sentence also held by no reserved directory and nothing but its "
+     "gate in the directory of a registered cell parcel with no work; X merged, R merged: also by the words on X's ring "
+     "and on R's circuits, as above; a cell parcel merged: as for the plan in the description, above", {"work",
+                                                                                                         "reserved"}),
     ("par-desc", "fig-parcels.svg", "description: the parcels, their gates and their work, and the reserved groups",
-     "none merged: '%s'. Some merged: '%s'. X merged: and the sentence '%s'. R merged: and the sentence '%s'. For each "
+     "none merged: '%s'. Some merged: '%s'. X merged: and the sentence '%s'. R merged: and the sentence '%s'. Each cell "
+     "parcel merged: and its sentence, '%s', '%s' or '%s' as it is F1, F2 or F3, F1's followed by its README's words "
+     "'%s' and '%s' (LOUD), and after the last, '%s'. For each "
      "gate whose every control that must pass is a stand-in: and '%s: %s'. For each control that must pass of a gate "
      "whose every such control is judged at a looser line: and '%s: %s' (of a gate with more than one, '%s: %s'), the "
      "registry's looser_line in place of {line}. The counts of the two reserved groups as "
      "the registry sorts them, the cell parcels named only when one or more are reserved"
-     % (TX["par_works_none"], TX["par_works_some"], TX["par_x_desc"], TX["par_reference_desc"], TX["stand_warn"],
-        TX["stand_gate"], TX["looser_warn"], TX["looser_gate"], TX["looser_warn"], TX["looser_gate_some"]),
+     % (TX["par_works_none"], TX["par_works_some"], TX["par_x_desc"], TX["par_reference_desc"], TX["par_cell_F1"],
+        TX["par_cell_F2"], TX["par_cell_F3"], LOUD["F1"][0][1], LOUD["F1"][1][1], TX["par_cells_schem"],
+        TX["stand_warn"], TX["stand_gate"], TX["looser_warn"], TX["looser_gate"], TX["looser_warn"],
+        TX["looser_gate_some"]),
      "each registered parcel's state (merged or not there yet); every registered gate's directory present; no "
-     "reserved parcel's directory in the tree; the reserved parcels' two groups; X's sentence, R's, the stand-in's and "
-     "the looser line's as for their notes, below", {"work", "gates", "reserved", "groups", "controls"}),
-    ("par-x", "fig-parcels.svg", "the note on parcel X's ring, under the registered cards",
+     "reserved parcel's directory in the tree; the reserved parcels' two groups; X's sentence, R's, the cell parcels', "
+     "F1's words, the stand-in's and the looser line's as for their notes, below", {"work", "gates", "reserved",
+                                                                                    "groups", "controls"}),
+    ("par-x", "fig-parcels.svg", "the note on parcel X's ring, under the cards of the merged parcels",
      "X merged: '%s' and '%s'. X not merged: no such text" % (TX["par_x_ring_1"], TX["par_x_ring_2"]),
      "X merged: X's work file is a file of the tree and X is marked merged; held by calib/README.md's words on the "
      "ring (BUILT: the design's published extraction, its author's, on gf180mcuD, which the parcel did not extract), "
-     "README.md's on gate X's ring (a gf180mcu ring oscillator) and that no oscillator of this PHY exists, and the tests "
-     "that no reserved parcel's directory is in the tree and no registered cell parcel's holds anything but its gate",
-     {"work", "reserved"}),
+     "README.md's on gate X's ring (a gf180mcu ring oscillator) and that it is no oscillator of this PHY, and the tests "
+     "that no reserved parcel's directory is in the tree and no registered cell parcel's with no work holds anything "
+     "but its gate", {"work", "reserved"}),
     ("par-reference", "fig-parcels.svg", "the note on parcel R's circuits, under the cards of the merged parcels",
      "R merged: '%s'. R not merged: no such text" % TX["par_reference"],
      "R merged: R's work file is a file of the tree and R is marked merged; held by reference/README.md's words (BUILT), "
-     "README.md's on the reference circuits and that no circuit of this PHY exists, and the two tests of the row above",
-     {"work", "reserved"}),
+     "README.md's on the reference circuits and that none of them is a circuit of this PHY, and the two tests of the "
+     "row above", {"work", "reserved"}),
+    ("par-cells", "fig-parcels.svg", "the notes on the merged cell parcels' work, under their cards",
+     "each cell parcel merged: '%s', '%s' or '%s' as it is F1, F2 or F3, over as many lines as it takes, and after "
+     "the last, '%s'. No cell parcel merged: no such text"
+     % (TX["par_cell_F1"], TX["par_cell_F2"], TX["par_cell_F3"], TX["par_cells_schem"]),
+     "that parcel's work file is a file of the tree and the registry marks it merged; its README's words on its work "
+     "(BUILT); the last also README.md's words that the four cell gates judge a schematic, with no layout, and F1's "
+     "README's that it is on schematic", {"work"}),
+    ("par-loud", "fig-parcels.svg", "on the card of a merged parcel whose README says loudly, at its head, on what its "
+     "gate's pass rests (LOUD: F1), above any warning",
+     "F1 merged: its README's words, '%s' and '%s', over as many lines as they take. Any other parcel, or F1 not "
+     "merged: no such text" % (LOUD["F1"][0][1], LOUD["F1"][1][1]),
+     "F1's work file is a file of the tree and the registry marks it merged; the words stand in its README (BUILT)",
+     {"work"}),
     ("par-sub", "fig-parcels.svg", "subtitle", "none merged: '%s'. Some merged: '%s'" % (TX["par_sub"], TX["par_sub_some"]),
      "each registered parcel's state, and every registered gate's directory present", {"work", "gates"}),
     ("par-built", "fig-parcels.svg", "key `%s` and the heading `%s`" % (TX["par_key_built"], TX["par_built_head"]),
@@ -456,8 +527,8 @@ STATES = [
         TX["looser_gate_some"]),
      "as for the two warnings in the first step's box (me-stand, me-looser)", {"controls"}),
     ("me-today", "fig-method.svg", "the line under the steps",
-     "none merged: '%s'. Some merged: '%s' (or, for one, '%s'), and '%s' (or, for one, '%s')"
-     % (TX["me_today"], TX["me_today_some"], TX["me_today_one"], TX["me_run_some"], TX["me_run_one"]),
+     "none merged: '%s'. Some merged: '%s' (or, for one, '%s'), and '%s' (or, for one, '%s'), each over as many lines "
+     "as it takes" % (TX["me_today"], TX["me_today_some"], TX["me_today_one"], TX["me_run_some"], TX["me_run_one"]),
      "each registered parcel's state", {"work"}),
 ]
 KINDS = {"work", "reserved", "profile", "groups", "gates", "exists", "controls"}
@@ -846,6 +917,18 @@ class Fig:
     def warning_h(n):
         return 30 + 20 * n
 
+    def loud(self, x, y, w, lines, row):
+        """A box of the warnings' colour with a parcel's own words on which its gate's pass rests, each line (text,
+        source, bold): the bold ones in the warnings' colour; its height is loud_h of their count."""
+        self.rect(x, y, w, self.loud_h(len(lines)), fill=AMBER_TINT, stroke=AMBER)
+        for k, (ln, ln_src, bold) in enumerate(lines):
+            self.text(x + 12, y + 22 + 20 * k, ln, ln_src, weight="bold" if bold else "normal",
+                      fill=AMBER if bold else INK, bg=AMBER_TINT, maxw=w - 20, row=row)
+
+    @staticmethod
+    def loud_h(n):
+        return 12 + 20 * n
+
     def svg(self):
         h = self.H
         head = ('<svg xmlns="%s" viewBox="0 0 %d %d" width="%d" height="%d" role="img" '
@@ -994,6 +1077,7 @@ def state():
         "reserved_dirs": [(p["id"], list(p["directories"])) for p in reserved],
         "controls": [(p["id"],) + tuple(controls_of(p)) for p in registered],
     }
+    st["cells_merged"] = [i for i in st["merged"] if i in st["reg_cells"]]   # the cell parcels merged, in the registry's order
     # what the looks above do not see where the file system tells case apart (checked only where they see nothing)
     st["case"] = ([(d, other_case(d), "reserved") for d in dirs if not anything_at(d)]
                   + [(w, other_case(w), "work") for _, w, k, _ in parcels if k is None]
@@ -1208,6 +1292,22 @@ def r_circuits():
     return [merged_t("R")] + B_("R") + [W_("ref_sets")] if "R" in ST["merged"] else []
 
 
+def cells_built():
+    """What holds a text that says which cell parcels' work is merged, and what it is: each merged cell parcel's state
+    and its README's words on its work (BUILT), and the top README's words that the cell gates judge a schematic, with
+    no layout.  Empty while no cell parcel is merged."""
+    out = [p for pid in ST["cells_merged"] for p in [merged_t(pid)] + B_(pid)]
+    return out + [W_("cell_schem")] if out else []
+
+
+def cell_note(pid):
+    """The program's sentence on a merged cell parcel's work (TX par_cell_<id>), made in its README's words."""
+    key = "par_cell_" + pid
+    if key not in TX:
+        fail("make.py has words for parcel %s's work (BUILT) and no sentence on it (TX %s)" % (pid, key))
+    return TX[key]
+
+
 def fig_aim():
     rates = load("spec/rates.json")["rates"]
     iface = load("spec/interface.json")
@@ -1338,7 +1438,7 @@ def fig_aim():
     f.rect(504, my - 38, 150, 76, fill=GROUND, stroke=AMBER, dashed=True)
     f.text(579, my - 6, "Generator", W_("aim_gen"), weight="bold", anchor="middle", maxw=140)
     f.text(579, my + 16, TX["aim_gen_note"], [W_("aim_gen")] + ([W_("no_lane")] + r_circuits() if r_built
-                                                                else [notyet_t("R")]),
+                                                                else [notyet_t("R")]) + cells_built(),
            anchor="middle", fill=MUTED, maxw=140, row="aim-gen")
     f.arrow(579, my - 38, 579, ly + lh + 2)
     f.text(591, 480, "gives back a lane", W_("aim_gen"), fill=MUTED, maxw=150)
@@ -1360,6 +1460,10 @@ def fig_aim():
         f.text(MARGIN, y, TX["aim_skeleton_1"], sk, fill=MUTED, maxw=W - 2 * MARGIN, row="aim-note")
         y += 22
         f.text(MARGIN, y, TX["aim_skeleton_2"], sk, fill=MUTED, maxw=W - 2 * MARGIN, row="aim-note")
+        y += 22
+    elif ST["cells_merged"]:      # a cell of the PHY is in the tree: the note is on adapters, not on circuits
+        f.text(MARGIN, y, TX["aim_noadapter"], [notyet_t("D"), W_("no_adapter")], fill=MUTED, maxw=W - 2 * MARGIN,
+               row="aim-note")
         y += 22
     else:
         nc = ([W_("aim_nocircuit"), notyet_t("D"), nothing_reserved_t(), notyet_all_t()] + cells_t() + x_ring()
@@ -1403,7 +1507,9 @@ def fig_rates():
                                          "the tree", not (ST["dir_present"] or len(ST["notyet"]) != len(ST["ids"])),
                                          {"reserved", "work"})] + cells_t()
     else:
-        plan_t = [W_("no_lane"), nothing_reserved_t(), notyet_all_t()] + cells_t() + x_ring() + r_circuits()
+        plan_t = ([W_("no_lane"), W_("par_cells"), nothing_reserved_t(), notyet_all_t()] + cells_t() + x_ring()
+                  + r_circuits() + cells_built())
+    f1_built = "F1" in ST["cells_merged"]     # parcel F1's ring: an oscillator of this PHY, on schematic
     row_of = lambda r: JO("spec/rates.json", r.v)
     rates_said = count(len(rates), "line rate", "line rates", "the rates figure's title and description: the rates")
     oscs_said = count(len(freqs), "oscillator", "oscillators", "the rates figure's description: the oscillators")
@@ -1413,11 +1519,11 @@ def fig_rates():
             [W_("rate_plan")] + [J("spec/rates.json", '"f_osc_ghz": %s,' % num(fr)) for fr in freqs],
             TX["rates_desc"].format(rates=rates_said, oscs=oscs_said.capitalize(), low=num(band[0]), high=num(band[1]),
                                     all=count(len(rates), "rate", "rates", "the rates figure's description: the rates"),
-                                    n=num(n), plan=TX["rates_desc_plan"]),
+                                    n=num(n), plan=TX["rates_desc_plan_f1" if f1_built else "rates_desc_plan"]),
             [W_("rate_plan"), J("spec/targets.json", '"band_ghz": [ %s, %s ]' % (num(band[0]), num(band[1]))),
              J("spec/targets.json", '"n_interleave": %s' % num(n))] + plan_t, desc_row="rates-desc")
     f.header(W_("rate_plan"), TX["rates_sub"].format(formula=WORDS["rate_formula"][1], n=num(n),
-                                                     plan=TX["rates_sub_plan"]),
+                                                     plan=TX["rates_sub_plan_f1" if f1_built else "rates_sub_plan"]),
              [W_("rate_formula"), J("spec/targets.json", '"n_interleave": %s' % num(n))] + plan_t, sub_row="rates-desc")
     x0, cw, cg = 200, 160, 10
     hy = 118
@@ -1457,15 +1563,24 @@ def fig_rates():
            [W_("rate_alt"), J("spec/rates.json", '"line_rate_gbps": %s, "f_osc_ghz": %s, "divider": %s'
                               % (repr(alt["line_rate_gbps"]), repr(alt["f_osc_ghz"]), repr(alt["divider"])))],
            fill=INK, maxw=W - 2 * MARGIN)
-    if d_built:
-        f.text(MARGIN, ny + 44, TX["rates_nocell"], [W_("no_lane"), nothing_reserved_t(), merged_t("D")] + cells_t()
-               + x_ring() + r_circuits(), fill=MUTED, maxw=W - 2 * MARGIN, row="rates-note")
+    y = ny + 44
+    if ST["cells_merged"]:          # a cell of the PHY is in the tree, whatever D: the note names the merged ones
+        for said in (TX["rates_cells"].format(cells=join_and(ST["cells_merged"])),
+                     TX["rates_cells_nodiv" if f1_built else "rates_cells_noosc"]):
+            for ln in wrap(said, SZ_BODY, W - 2 * MARGIN):
+                f.text(MARGIN, y, ln, plan_t, fill=MUTED, maxw=W - 2 * MARGIN, row="rates-note")
+                y += 22
+    elif d_built:
+        f.text(MARGIN, y, TX["rates_nocell"], [W_("no_lane"), W_("par_cells"), nothing_reserved_t(), merged_t("D")]
+               + cells_t() + x_ring() + r_circuits(), fill=MUTED, maxw=W - 2 * MARGIN, row="rates-note")
+        y += 22
     else:
-        f.text(MARGIN, ny + 44, TX["rates_nocircuit"],
+        f.text(MARGIN, y, TX["rates_nocircuit"],
                plan_t if not ST["merged"] else [W_("aim_nocircuit"), notyet_t("D"), nothing_reserved_t(),
                                                  notyet_all_t()] + cells_t() + x_ring() + r_circuits(),
                fill=MUTED, maxw=W - 2 * MARGIN, row="rates-note")
-    f.H = ny + 66
+        y += 22
+    f.H = y
     return f
 
 
@@ -1494,9 +1609,12 @@ def fig_parcels():
     notyet_src = notyet_src + cells_t()
     dirs_t = T("no reserved parcel's directory exists (%s)" % ", ".join(ST["dirs"]), not ST["dir_present"], {"reserved"})
     x_merged, r_merged = "X" in merged, "R" in merged
-    ours = [W_("no_lane"), dirs_t] + cells_t()       # what holds that no circuit of this PHY is there
-    x_src = x_ring() + [W_("par_x_gate")] + ours if x_merged else []
-    r_src = r_circuits() + ours if r_merged else []
+    cells_m = ST["cells_merged"]
+    x_src = x_ring() + [W_("par_x_gate"), W_("x_not_ours"), dirs_t] + cells_t() if x_merged else []
+    r_src = r_circuits() + [W_("r_not_ours"), dirs_t] + cells_t() if r_merged else []
+    cell_src = lambda pid: [merged_t(pid)] + B_(pid)
+    cells_said = [s for pid in cells_m for s in [cell_note(pid)] + [w for _, w in LOUD.get(pid, [])]]
+    cells_said += [TX["par_cells_schem"]] if cells_m else []
     n_reg = len(registered)
     reserved_said = ([count(len(res_cells), "cell parcel", "cell parcels", "the parcels figure's description: the "
                             "reserved cell parcels")] if res_cells else [])
@@ -1509,11 +1627,12 @@ def fig_parcels():
                 have=TX["par_desc_has" if n_reg == 1 else "par_desc_have"], works=works_said,
                 reserved=join_and(reserved_said).capitalize())]
                 + ([TX["par_x_desc"]] if x_merged else []) + ([TX["par_reference_desc"]] if r_merged else [])
+                + cells_said
                 + [TX["stand_warn"] + ": " + TX["stand_gate"].format(id=pid) for pid in stands]
                 + [TX["looser_warn"] + ": " + s for pid in loosers
                    for s in looser_said(pid, "looser_gate", "looser_gate_some", id=pid)]),
             [J("gates/parcels.json", '"registered"'), J("gates/parcels.json", '"reserved"'), W_("par_reg")]
-            + state_src + [W_("par_cells"), gate_src, dirs_t, grp_t] + x_src + r_src
+            + state_src + [W_("par_cells"), gate_src, dirs_t, grp_t] + x_src + r_src + cells_built()
             + [p for pid in stands for p in stand_t(pid)] + [p for pid in loosers for p in looser_t(pid)],
             desc_row="par-desc")
     f.header(J("gates/parcels.json", '"registered"'), sub, [W_("par_reg"), gate_src] + state_src, sub_row="par-sub")
@@ -1529,8 +1648,11 @@ def fig_parcels():
         look = CARDS["built" if built else "waits"]
         wx, ww = MARGIN + 10, W - 2 * MARGIN - 20
         warned = looser_lines(p["id"], "looser_card", "looser_card_some", ww - 20) if looser else []
+        loud = ([(ln, cell_src(p["id"]), k == 0) for k, (_, words) in enumerate(LOUD.get(p["id"], []))
+                 for ln in wrap(words, SZ_BODY, ww - 20, "bold" if k == 0 else "sans")] if built else [])
         bg = look["fill"]
-        h = 58 + (f.warning_h(1) + 10 if stand else 0) + (f.warning_h(len(warned)) + 10 if looser else 0)
+        h = (58 + (f.loud_h(len(loud)) + 10 if loud else 0) + (f.warning_h(1) + 10 if stand else 0)
+             + (f.warning_h(len(warned)) + 10 if looser else 0))
         f.rect(MARGIN, y, W - 2 * MARGIN, h, **look)
         f.text(MARGIN + 18, y + 37, p["id"], JS("gates/parcels.json", "id", p["id"]), size=SZ_TITLE,
                weight="bold", fill=BLUE, bg=bg)
@@ -1556,6 +1678,9 @@ def fig_parcels():
                    [W_("par_notrun"), wl, work_t if not merged else notyet_t(p["id"])], bg=bg, fill=AMBER,
                    maxw=W - MARGIN - sx - 8, row="par-card")
         wy = y + 58
+        if loud:        # the words on which its gate's pass rests, first and loud, as its README puts them at its head
+            f.loud(wx, wy, ww, loud, "par-loud")
+            wy += f.loud_h(len(loud)) + 10
         if stand:
             f.warning(wx, wy, ww, TX["stand_warn"], [(TX["stand_card"], stand_t(p["id"]))], stand_t(p["id"]), "par-stand")
             wy += f.warning_h(1) + 10
@@ -1567,8 +1692,8 @@ def fig_parcels():
     if merged:
         f.heading(y, TX["par_built_head"], [J("gates/parcels.json", '"registered"')] + built_src, BLUE, "par-built")
         y += 14
-        for p in registered:
-            if p["id"] in merged:
+        for p in registered:          # the merged parcels that are not cell parcels, then the notes on X and R
+            if p["id"] in merged and p["id"] not in cells_m:
                 y += registered_card(y, p) + 8
         if x_merged:
             y += 16
@@ -1578,6 +1703,19 @@ def fig_parcels():
         if r_merged:
             y += 16
             f.text(MARGIN, y, TX["par_reference"], r_src, fill=MUTED, maxw=W - 2 * MARGIN, row="par-reference")
+            y += 4
+        if cells_m:                   # the merged cell parcels, then a note on the work of each
+            y += 14 if (x_merged or r_merged) else 0
+            for p in registered:
+                if p["id"] in cells_m:
+                    y += registered_card(y, p) + 8
+            y -= 4
+            for pid in cells_m:
+                for ln in wrap(cell_note(pid), SZ_BODY, W - 2 * MARGIN):
+                    y += 20
+                    f.text(MARGIN, y, ln, cell_src(pid), fill=MUTED, maxw=W - 2 * MARGIN, row="par-cells")
+            y += 20
+            f.text(MARGIN, y, TX["par_cells_schem"], cells_built(), fill=MUTED, maxw=W - 2 * MARGIN, row="par-cells")
             y += 4
         y += 34
     start_said = False
@@ -1705,12 +1843,13 @@ def fig_method():
     else:
         ids = {"merged": join_and(merged), "not yet": join_and(notyet)}
         today = TX["me_today_one" if len(notyet) == 1 else "me_today_some"].format(**ids)
-        f.text(MARGIN, y, today, [W_("par_notrun")] + [notyet_t(i) for i in notyet], fill=MUTED, maxw=W - 2 * MARGIN,
-               row="me-today")
         run = TX["me_run_one" if len(merged) == 1 else "me_run_some"].format(**ids)
-        f.text(MARGIN, y + 22, run, [W_("par_runon"), W_("me_one3")] + [merged_t(i) for i in merged], fill=MUTED,
-               maxw=W - 2 * MARGIN, row="me-today")
-        f.H = y + 48
+        for said, src in ((today, [W_("par_notrun")] + [notyet_t(i) for i in notyet]),
+                          (run, [W_("par_runon"), W_("me_one3")] + [merged_t(i) for i in merged])):
+            for ln in wrap(said, SZ_BODY, W - 2 * MARGIN):
+                f.text(MARGIN, y, ln, src, fill=MUTED, maxw=W - 2 * MARGIN, row="me-today")
+                y += 22
+        f.H = y + 4
     return f
 
 

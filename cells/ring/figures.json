@@ -1,0 +1,198 @@
+{
+ "about": "Every figure cells/ring/generate.py needs that the profile does not give. Each has its source: a kit file and line (read in the image as text), the command in the tree that measured it, or the design choice and the runs behind it. README.md, 'The data file', lists them.",
+ "kits": {
+  "ihp-sg13g2": {
+   "netlist": {
+    "unit": "u",
+    "fingers": "ng",
+    "resistor": "rppd",
+    "source": "gate F1's README, 'What a stage netlist may hold': SG13G2 sizes in metres, parameters w l ng m b, the resistor rppd"
+   },
+   "mos": {
+    "l_min_um": {
+     "value": 0.13,
+     "source": "ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json line 68: \"Gat_a\": 0.13 (rule Gat.a, the narrowest GatPoly, feol/5_8_gatpoly.drc line 28)"
+    },
+    "w_min_um": {
+     "value": 0.15,
+     "source": "ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib line 67: wmin=0.15e-6 (the narrowest finger the model's area formulas take)"
+    }
+   },
+   "resistor": {
+    "r_sq_ohm": {
+     "value": 295.40815,
+     "source": "measured by cells/ring/measure.py (w 2 um, l 2 and 6 um: 327.151 and 917.967 ohm), the slow corner"
+    },
+    "r_end_ohm_um": {
+     "value": 63.48509999999999,
+     "source": "measured by cells/ring/measure.py (w 2 um, l 2 and 6 um: 327.151 and 917.967 ohm), the slow corner"
+    },
+    "l_min_um": {
+     "value": 0.5,
+     "source": "ihp-sg13g2/libs.tech/ngspice/models/resistors_mod.lib line 182: rppd's default l=0.5e-6; this generator writes none shorter"
+    }
+   },
+   "design": {
+    "w_pair_um": {
+     "value": 144.0,
+     "source": "design, for check 4's spacing under mismatch: at 1.25 GHz on the slow corner the pooled sd of the eight positions fell about as 1/sqrt(W_pair), 0.00203 turn at 16 um and 0.00108 at 48 um (cells/ring/runs/v5.json), 0.00083 at 80 um and 0.00077 at 96 um (cells/ring/runs/v6.json), each by python3 -I -B cells/ring/runs/spacing.py FILE NAME, 12 seeds; at 144 um nominal spread + 6 sd is 0.0038, 0.0043 and 0.0046 turn at 1.25, 1.5 and 1.62 GHz against the line's 0.0075 (python3 -I -B cells/ring/cannot_see.py duty)"
+    },
+    "tail_per_pair": {
+     "value": 1.5,
+     "source": "design: the tail's width over the pair's, its gate on vdd; chosen in the search of cells/ring/runs/v1.json to v4.json (python3 -I -B cells/ring/runs/explore.py FILE, outputs not kept in the tree), where a tail three times the pair's width, or none, let the ring's common mode latch"
+    },
+    "latch_per_pair": {
+     "value": 0.75,
+     "source": "design: the cross-coupled pair's width over the pair's; with latch_tail_per_pair it sets the low end of the control (cells/ring/runs/v3s.json, v3f.json, v4.json by explore.py); at 144 um the slow corner's 49 points run from 2.104 down to 0.9996 GHz with no turn (python3 -I -B cells/ring/cannot_see.py fine)"
+    },
+    "latch_tail_per_pair": {
+     "value": 0.5,
+     "source": "design: the latch's tail over the pair's width, its gate on vctl; as latch_per_pair"
+    },
+    "rw_per_um": {
+     "value": 0.125,
+     "source": "design: rppd's width a um of pair, two instances a side; wide enough that its mismatch (ihp-sg13g2/libs.tech/ngspice/models/cornerRES.lib lines 262-267) is small beside the transistors': twice the resistor's area moved the pooled sd only from 0.00077 to 0.00072 turn (cells/ring/runs/v6.json, M6 against M6r)"
+    },
+    "gain_top": {
+     "value": 1.546631,
+     "source": "design: the stage's small-signal gain at vctl 0, on the stage found by hand (cells/ring/runs/v6.json's M6, scaled); measured by cells/ring/measure.py as gain_top_of_these_sizes and set by python3 -I -B cells/ring/fixpoint.py --kit ihp-sg13g2 --supplies 0.9 --set-design 0.9; above sqrt(2) = 1.414, the least gain with which four single-pole stages oscillate"
+    },
+    "pmos_share_top": {
+     "value": 0.326195191353574,
+     "source": "design: the PMOS's share of the load's conductance at vctl 0 on the same stage, measured and set the same way (pmos_share_of_these_sizes)"
+    },
+    "instances": {
+     "value": 6,
+     "source": "design: SG13G2's mismatch model draws each instance's width and length errors on its own (ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib lines 78-79), so every transistor is written as this many instances"
+    },
+    "fingers": {
+     "value": 4,
+     "source": "design: fingers an instance (ng); at 0.9 V four fingers ran faster than one at the same width in the search of cells/ring/runs/v2.json (explore.py)"
+    },
+    "resistor_instances": {
+     "value": 2,
+     "source": "design: rppd instances a side, as instances for the transistors"
+    }
+   },
+   "at_supply": {
+    "0.9": {
+     "supply_v": 0.9,
+     "c_in_ff_per_um": 1.5489315194637248,
+     "gamma": 3.047890597953439,
+     "kappa": 1.6020097810790375,
+     "gm_over_i_per_v": 8.435666692195756,
+     "g_p_over_rho_ff_per_v_um": 8.774362489758929,
+     "source": "measured by python3 -I -B cells/ring/measure.py --kit ihp-sg13g2 --supply 0.9 (pass 3 of cells/ring/fixpoint.py)"
+    },
+    "1.2": {
+     "supply_v": 1.2,
+     "c_in_ff_per_um": 1.643278197529143,
+     "gamma": 3.0055525210693905,
+     "kappa": 4.361638782472772,
+     "gm_over_i_per_v": 5.249928056477198,
+     "g_p_over_rho_ff_per_v_um": 13.811380547847644,
+     "source": "measured by python3 -I -B cells/ring/measure.py --kit ihp-sg13g2 --supply 1.2 (pass 6 of cells/ring/fixpoint.py); passes 1 to 3 in one run, 4 to 6 in a second from their figures"
+    }
+   },
+   "measured_on": {
+    "inverter_nmos": "sg13_lv_nmos",
+    "inverter_pmos": "sg13_lv_pmos",
+    "source": "the models every figure under at_supply and design was measured on (cells/ring/measure.py, cells/ring/runs/): profiles/ihp-sg13g2.json's devices.inverter_nmos and inverter_pmos; a profile naming other models is refused"
+   }
+  },
+  "sky130A": {
+   "netlist": {
+    "unit": "",
+    "fingers": "nf",
+    "resistor": "sky130_fd_pr__res_high_po_0p35",
+    "source": "gate F1's README, 'What a stage netlist may hold': sky130A sizes in micrometres, parameters w l nf m mult, the resistor res_high_po_0p35"
+   },
+   "mos": {
+    "l_min_um": {
+     "value": 0.15,
+     "source": "sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8.pm3.spice line 43: lmin = 1.45e-07 lmax = 1.55e-07, the shortest bin"
+    },
+    "w_min_um": {
+     "value": 0.359,
+     "source": "sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8.pm3.spice line 14493: wmin = 3.59e-07, the narrowest bin (pfet_01v8_hvt's the same, its line 15575); printed by cells/ring/runs/kit_wmin.py"
+    }
+   },
+   "resistor": {
+    "w_fixed_um": {
+     "value": 0.35,
+     "source": "sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__res_high_po_0p35.model.spice line 26: .param w = 0.350 l = 5 mult = 1.0"
+    },
+    "r_sq_ohm": {
+     "value": 404.28307499999994,
+     "source": "measured by cells/ring/measure.py (w 0.35 um, l 2 and 6 um: 2961.26 and 7581.64 ohm), the slow corner"
+    },
+    "r_end_ohm_um": {
+     "value": 227.87450000000013,
+     "source": "measured by cells/ring/measure.py (w 0.35 um, l 2 and 6 um: 2961.26 and 7581.64 ohm), the slow corner"
+    },
+    "l_min_um": {
+     "value": 0.5,
+     "source": "this generator writes no res_high_po_0p35 shorter than 0.5 um"
+    }
+   },
+   "design": {
+    "w_pair_um": {
+     "value": 144.0,
+     "source": "design: SG13G2's figure, not searched on sky130A (whose ring gate F1 only reports)"
+    },
+    "tail_per_pair": {
+     "value": 1.5,
+     "source": "design: SG13G2's figure, not searched on sky130A (whose ring gate F1 only reports)"
+    },
+    "latch_per_pair": {
+     "value": 0.75,
+     "source": "design: SG13G2's figure, not searched on sky130A (whose ring gate F1 only reports)"
+    },
+    "latch_tail_per_pair": {
+     "value": 0.5,
+     "source": "design: SG13G2's figure, not searched on sky130A (whose ring gate F1 only reports)"
+    },
+    "rw_per_um": {
+     "value": 0.0729,
+     "source": "design: sky130A's resistor is 0.35 um wide, one width (below); 0.0729 a um of pair makes 30 of them a side at 144 um"
+    },
+    "gain_top": {
+     "value": 1.546631,
+     "source": "design: SG13G2's figure, not searched on sky130A (whose ring gate F1 only reports)"
+    },
+    "pmos_share_top": {
+     "value": 0.326195191353574,
+     "source": "design: SG13G2's figure, not searched on sky130A (whose ring gate F1 only reports)"
+    },
+    "instances": {
+     "value": 6,
+     "source": "design: SG13G2's figure, not searched on sky130A (whose ring gate F1 only reports)"
+    },
+    "fingers": {
+     "value": 4,
+     "source": "design: SG13G2's figure, not searched on sky130A (whose ring gate F1 only reports)"
+    },
+    "resistor_instances": {
+     "value": 2,
+     "source": "design: SG13G2's figure, not searched on sky130A (whose ring gate F1 only reports)"
+    }
+   },
+   "at_supply": {
+    "1.6": {
+     "supply_v": 1.6,
+     "c_in_ff_per_um": 1.4971217474936296,
+     "gamma": 2.852190428467609,
+     "kappa": 4.8154571499880605,
+     "gm_over_i_per_v": 4.274071635321068,
+     "g_p_over_rho_ff_per_v_um": 5.723142422557796,
+     "source": "measured by python3 -I -B cells/ring/measure.py --kit sky130A --supply 1.6 (pass 5 of cells/ring/fixpoint.py; passes 1 to 3 in one run from first guesses, 4 and 5 in a second from their figures)"
+    }
+   },
+   "measured_on": {
+    "inverter_nmos": "sky130_fd_pr__nfet_01v8",
+    "inverter_pmos": "sky130_fd_pr__pfet_01v8_hvt",
+    "source": "the models sky130A's at_supply figures were measured on (cells/ring/measure.py): profiles/sky130A.json's devices.inverter_nmos and inverter_pmos; a profile naming other models is refused"
+   }
+  }
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "hv16": {
+  "_rails.out": "vddc",
+  "_rail_v": 1.6
+ },
+ "hv20": {
+  "_rails.out": "vddc",
+  "_rail_v": 2.0
+ },
+ "hv20_nt": {
+  "_rails.out": "vddc",
+  "_rail_v": 2.0,
+  "out.neut_f_per_um": 5e-16
+ }
+}

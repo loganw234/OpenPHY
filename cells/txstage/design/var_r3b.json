@@ -1,0 +1,8 @@
+{
+ "p4": {"chain_main": [{"ma": 4.0, "ohm": 125.0, "pair_um": 80.0}, {"ma": 8.0, "ohm": 75.0, "pair_um": 100.0}, {"ma": 14.0, "ohm": 43.0, "pair_um": 150.0}, {"ma": 20.0, "ohm": 30.0, "pair_um": 200.0}]},
+ "cmp2": {"comp": {"ma": 2.4, "ohm": 225.0, "pair_um": 60.0}},
+ "cmp3": {"comp": {"ma": 3.6, "ohm": 150.0, "pair_um": 90.0}},
+ "clk75": {"clkbuf": {"ma": 7.5, "ohm": 80.0, "pair_um": 120.0}},
+ "cmp2_clk75": {"comp": {"ma": 2.4, "ohm": 225.0, "pair_um": 60.0}, "clkbuf": {"ma": 7.5, "ohm": 80.0, "pair_um": 120.0}},
+ "cmp2_p4": {"comp": {"ma": 2.4, "ohm": 225.0, "pair_um": 60.0}, "chain_main": [{"ma": 4.0, "ohm": 125.0, "pair_um": 80.0}, {"ma": 8.0, "ohm": 75.0, "pair_um": 100.0}, {"ma": 14.0, "ohm": 43.0, "pair_um": 150.0}, {"ma": 20.0, "ohm": 30.0, "pair_um": 200.0}]}
+}

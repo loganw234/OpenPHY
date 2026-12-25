@@ -1,0 +1,26 @@
+{
+ "r_bias": {
+  "_rails.bias": "vddc",
+  "_rail_v": 1.08
+ },
+ "r_clk": {
+  "_rails.clk": "vddc",
+  "_rail_v": 1.08
+ },
+ "r_data": {
+  "_rails.data": "vddc",
+  "_rail_v": 1.08
+ },
+ "r_mux": {
+  "_rails.mux": "vddc",
+  "_rail_v": 1.08
+ },
+ "r_chain": {
+  "_rails.chain": "vddc",
+  "_rail_v": 1.08
+ },
+ "r_out": {
+  "_rails.out": "vddc",
+  "_rail_v": 1.08
+ }
+}

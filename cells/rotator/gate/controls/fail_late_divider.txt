@@ -5,7 +5,7 @@ WARNING: STAND-IN, NOT A CIRCUIT: this run shows nothing about any circuit.
 gate F4, IDEAL STAND-IN (ideal elements, not a circuit): the rotator and the dividers (mode: part)
 IDEAL STAND-IN: the interpolator is ideal; the dividers, reset and lane pick are transistors. It does not show that a circuit can pass: not 1, 2a, 2b, 3a, 3b or 4 on real interpolators (PLAN section 6 asks for one: 'For F2 to F4 the passing stub is a hand-made circuit that meets the line').
        profile: profiles/ihp-sg13g2.json
-       pass lines: spec/targets.json pass_lines.F4, read whole (9 keys), sha256 of the file a3ea3c2f1ea7a7be
+       pass lines: spec/targets.json pass_lines.F4, read whole (9 keys), sha256 of the file a41ab65ffc9b4493
 IDEAL STAND-IN: the subcircuit f4_ideal_interp (ideal_interp.cir, sha256 307f7167ddb33a6d) is offered to the netlist.
        kit files hashed before the parcel's generator runs: 5
        the gate's process is not dumpable (prctl PR_SET_DUMPABLE 0): /proc/<gate>/fd is closed to the parcel
@@ -19,12 +19,12 @@ PASS   0b  the sizes change with the profile: with the slow gate delay at 145.02
        drawn: turn codes 8 36 80 103 159 188 222 248; the walk across boundary 3; the steps at code 48, across boundary 7, reset released 0.028 of a period on, the strobe's first place 0.836 of a step on; the lanes at code 221, released 0.607 of a period on; mismatch seeds 823729239, 2261354, 747144855 at D = 1, 2, 4
        at 1.25 GHz (T = 800.000 ps): a code is 3.1250 ps; each code held 3 periods
        1 simulator run(s) planned
-       run steps_1.25             done in 224 s
+       run steps_1.25             done in 178 s
 FAIL   4a  1.25 GHz, no mismatch: reset released 0.028 of a period on, D=2 and D=4: 5 faults: release 0 (d2, D=2): q2 rose -799.4 ps from its place (k D T / 8 after q0's first rise); it sits 6.00 places after q0; release 0 (d2, D=2): q6 rose -791.3 ps from its place (k D T / 8 after q0's first rise); it sits 2.04 places after q0; release 0 (d2, D=2): q6 had not risen 1 lane period(s) after q0
 report 6b  power at 1.25 GHz, D=2: 3.226 mW from the supply over the steps' run (one instance)
 report 6b  power at 1.25 GHz, D=4: 3.049 mW from the supply over the steps' run (one instance)
        the 5 kit files have the hashes they had before the parcel's generator ran
-2 PASS, 1 FAIL, 4 report in 225 s
+2 PASS, 1 FAIL, 4 report in 179 s
 (a part run: a check failed)
 ************************************************************************************************************************
 WARNING: STAND-IN, NOT A CIRCUIT: with --ideal-standin the interpolator is made of ideal elements (resistors, capacitors and behavioural sources, ideal_interp.cir), not of transistors.

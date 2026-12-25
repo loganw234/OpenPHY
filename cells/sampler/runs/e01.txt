@@ -1,0 +1,17 @@
+Thu Dec 24 01:58:06 AM CET 2026
+ 01:58:06 up 22 days, 22:07,  0 user,  load average: 2.34, 3.58, 5.00
+profiles written: x067 (every chain delay x0.67), ranged (the slow chain delay 100 to 120 ps), sky130A-renamed (sky130A with kit ihp-sg13g2)
+== x067generate.py: refused: step 3: S = 1.094 reference inverters, below S_min 2, the least S the fit covered: the method's figures are not known there, so this profile is refused
+ls: cannot access '/tmp/cs1e01/out-x067': No such file or directory
+
+exit 2
+== rangedgenerate.py: refused: /tmp/cs1e01/ranged.json chain_delay_ps.slow is a range (100 to 120 ps); ask for lo() or hi()
+ls: cannot access '/tmp/cs1e01/out-ranged': No such file or directory
+
+exit 2
+== sky130A-renamedgenerate.py: refused: figures.json's reference inverter is sg13g2_inv_1; the profile's is sky130_fd_sc_hd__inv_1
+ls: cannot access '/tmp/cs1e01/out-sky130A-renamed': No such file or directory
+
+exit 2
+Thu Dec 24 01:58:07 AM CET 2026
+ 01:58:07 up 22 days, 22:07,  0 user,  load average: 2.34, 3.58, 5.00

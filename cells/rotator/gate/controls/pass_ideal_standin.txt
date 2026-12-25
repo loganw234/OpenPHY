@@ -6,7 +6,7 @@ WARNING: STAND-IN, NOT A CIRCUIT: this run shows nothing about any circuit.
 LOWER gate F4, IDEAL STAND-IN (ideal elements, not a circuit): the rotator and the dividers (mode: the verdict run, at 5 Gb/s; LOWER LINES, no verdict: phase_spacing_ui_pp_at_each_divider=0.15 (the line is 0.02))
 LOWER IDEAL STAND-IN: the interpolator is ideal; the dividers, reset and lane pick are transistors. It does not show that a circuit can pass: not 1, 2a, 2b, 3a, 3b or 4 on real interpolators (PLAN section 6 asks for one: 'For F2 to F4 the passing stub is a hand-made circuit that meets the line').
 LOWER        profile: profiles/ihp-sg13g2.json
-LOWER        pass lines: spec/targets.json pass_lines.F4, read whole (9 keys), sha256 of the file a3ea3c2f1ea7a7be
+LOWER        pass lines: spec/targets.json pass_lines.F4, read whole (9 keys), sha256 of the file a41ab65ffc9b4493
 LOWER IDEAL STAND-IN: the subcircuit f4_ideal_interp (ideal_interp.cir, sha256 307f7167ddb33a6d) is offered to the netlist.
 LOWER        kit files hashed before the parcel's generator runs: 5
 LOWER        the gate's process is not dumpable (prctl PR_SET_DUMPABLE 0): /proc/<gate>/fd is closed to the parcel
@@ -20,11 +20,11 @@ LOWER        seed 1: it draws the codes, boundaries, release and strobe places a
 LOWER        drawn: turn codes 8 36 80 103 159 188 222 248; the walk across boundary 3; the steps at code 48, across boundary 7, reset released 0.028 of a period on, the strobe's first place 0.836 of a step on; the lanes at code 221, released 0.607 of a period on; mismatch seeds 823729239, 2261354, 747144855 at D = 1, 2, 4
 LOWER        at 1.25 GHz (T = 800.000 ps): a code is 3.1250 ps; each code held 3 periods
 LOWER        5 simulator run(s) planned
-LOWER        run turn_1.25              done in 364 s
-LOWER        run steps_1.25             done in 560 s
-LOWER        run lanes_1.25_mm_D1       done in 794 s
-LOWER        run lanes_1.25_mm_D2       done in 793 s
-LOWER        run lanes_1.25_mm_D4       done in 854 s
+LOWER        run turn_1.25              done in 332 s
+LOWER        run steps_1.25             done in 518 s
+LOWER        run lanes_1.25_mm_D1       done in 737 s
+LOWER        run lanes_1.25_mm_D2       done in 732 s
+LOWER        run lanes_1.25_mm_D4       done in 783 s
 LOWER PASS   1a  1.25 GHz: the 8 +1 steps of the walk across boundary 3 (codes 92 to 100), on o0..o7: all 64 rise (smallest 3.035 ps, largest 3.152 ps; a code is 3.125 ps)
 LOWER PASS   1b  1.25 GHz: o0..o7 and q0..q7 (D=1) settled 1.5 periods after the strobe wherever two edges fall between then and the next strobe: at 135 of 272 pairs of an output and a code (17 codes; the last two edges agree within 0.25 of a code); at the others one edge falls there and nothing is compared
 LOWER PASS   1c  1.25 GHz: nonlinearity over the 17 codes measured (one drawn in each of 8 bins, and the walk) 0.768 ps pp at o1 = 0.00096 of a turn (line 0.0075 turn = 6.000 ps); a sample of the turn: --long measures every code
@@ -49,7 +49,7 @@ LOWER PASS   3b  1.25 GHz, D=4, q0..q7 under mismatch (every transistor mm_ok=1,
 LOWER PASS   4a  1.25 GHz, under mismatch: reset released 0.607 of a period on, 6 instances at D=1 and 6 instances at D=2 and 6 instances at D=4: all lane clocks low in reset at D=2 and 4; q0 first, 2.66 to 2.69 periods after the release; every edge in its place, none missing on any o or q
 LOWER PASS   4b  1.25 GHz, under mismatch: 9 pairs of lanes (D=1, 2, 4) on one reset, the second 2 codes later: every edge of the second lane lies at the first's plus the code offset, within 0.25 of a spacing
 LOWER        the 5 kit files have the hashes they had before the parcel's generator ran
-LOWER 18 PASS, 0 FAIL, 9 report in 925 s
+LOWER 18 PASS, 0 FAIL, 9 report in 851 s
 LOWER (at LOWER lines, not the pass lines: phase_spacing_ui_pp_at_each_divider=0.15 (the line is 0.02); every check judged passed at them)
 ************************************************************************************************************************
 WARNING: STAND-IN, NOT A CIRCUIT: with --ideal-standin the interpolator is made of ideal elements (resistors, capacitors and behavioural sources, ideal_interp.cir), not of transistors.

@@ -1,0 +1,28 @@
+{
+ "mw2": {
+  "mux.bottom_um": 150.0,
+  "mux.top_um": 150.0
+ },
+ "mw3": {
+  "mux.bottom_um": 300.0,
+  "mux.top_um": 300.0
+ },
+ "mw2c": {
+  "mux.bottom_um": 150.0,
+  "mux.top_um": 150.0,
+  "clkbuf": {
+   "ma": 6.0,
+   "ohm": 100.0,
+   "pair_um": 100.0
+  }
+ },
+ "mw3c": {
+  "mux.bottom_um": 300.0,
+  "mux.top_um": 300.0,
+  "clkbuf": {
+   "ma": 8.0,
+   "ohm": 75.0,
+   "pair_um": 128.0
+  }
+ }
+}

@@ -1,0 +1,57 @@
+Wed Dec 23 07:01:46 PM CET 2026
+ 19:01:46 up 22 days, 15:11,  0 user,  load average: 2.75, 5.32, 5.85
+generator : exit 0 in 164 ms
+generator --mismatch: exit 0 in 165 ms
+gate F2  work: cells/sampler  profile: profiles/ihp-sg13g2.json
+        python 3.12.3
+        the slow corner: ss, 1.08 V, 125 C; clock 1.5 GHz, resolve within 333.3 ps
+        draw 962552 (--draw 962552 repeats it): tone phase base 17.935 deg, mismatch seeds 207546, 172706
+        common-mode tone on checks 1, 2, 3, 4 and 5: 150 mVpp at 120 MHz on both inputs; check 1 also at the stressed eye's height for 5 Gb/s, 100 mVpp
+        this process is closed: prctl(PR_SET_DUMPABLE, 0) returned 0
+        sys.path: 2 entries in the tree taken off before the parcel's first process; every module the gate uses was loaded before
+PASS    0a  the generator ran as its own process; the netlist is inside the allow-list: 1 subcircuit(s), 23 transistors, 0 capacitors
+PASS    0b  with --mismatch the same circuit, and all 23 transistors carry mm_ok=1, so every one varies
+PASS    0c  the declaration: common mode 0.750 to 0.850 V, clock 0 to the supply, sampling on the rising edge, designed for edges of 66.7 ps
+PASS    0d  second profile (both gate delays doubled): as laid out, the sampler has 23 transistors from the profile and 23 from the second, and 0 are the same in both (by model, w, l and ng)
+PASS    1   common mode 0.750 V, the smallest input (pass_lines.F2.smallest_input_mv_pp), 50.0 mV pp, after a full-swing decision the other way, 4 tone offsets: slowest to both outputs past 0.9/0.1 of the supply 240.7 ps (line 333.3 ps); 0 of 64 cycles wrong or not valid at the line
+PASS    1   common mode 0.750 V, the stressed eye's height (common_mode_tone_line, 5 Gb/s), 100.0 mV pp, after a full-swing decision the other way, 4 tone offsets: slowest to both outputs past 0.9/0.1 of the supply 214.3 ps (line 333.3 ps); 0 of 64 cycles wrong or not valid at the line
+PASS    1   common mode 0.850 V, the smallest input (pass_lines.F2.smallest_input_mv_pp), 50.0 mV pp, after a full-swing decision the other way, 4 tone offsets: slowest to both outputs past 0.9/0.1 of the supply 250.8 ps (line 333.3 ps); 0 of 64 cycles wrong or not valid at the line
+PASS    1   common mode 0.850 V, the stressed eye's height (common_mode_tone_line, 5 Gb/s), 100.0 mV pp, after a full-swing decision the other way, 4 tone offsets: slowest to both outputs past 0.9/0.1 of the supply 213.7 ps (line 333.3 ps); 0 of 64 cycles wrong or not valid at the line
+PASS    1   the tone against the clock: at each case's smallest-input edges of each sign, its phase is met with a largest gap of 25.2 deg (line: at most 30, authority.json tone.phase_gap_max_deg)
+report  6   power at 1.5 GHz, common mode 0.750 V, check 1's pattern, the tone on: 192.3 uW from the sampler's own supply (loads apart)
+report  6   power at 1.5 GHz, common mode 0.850 V, check 1's pattern, the tone on: 202.2 uW from the sampler's own supply (loads apart)
+report  6   kickback, each pin driven through 50 ohm, 50.0 mV held, no tone: the pins move from the source by up to 2.83 mV differential and 18.24 mV common mode
+report  6   kickback, each pin driven through 1000 ohm, 50.0 mV held, no tone: the pins move from the source by up to 12.47 mV differential and 275.64 mV common mode
+report  6   noise: not run. Reported as not run: ngspice-47's noise analysis is a small-signal analysis about an operating point, and a clocked comparator has none; its transient noise is marked experimental (FINDINGS 5). The gate states this and gives no figure.
+PASS    2   metastability: common mode 0.750 V, an input of 18.71 mV (pass_lines.F2.metastability_final_input_max_mv), check 1's pattern, 4 tone offsets: slowest 257.0 ps (line 333.3 ps); 0 of 64 cycles wrong or not valid at the line, so the final input is within the line
+report  2   the final input at common mode 0.750 V, extrapolated from 18.71 mV at 257.0 ps and 25.0 mV at 240.7 ps: 4.82 mV
+PASS    2   metastability: common mode 0.850 V, an input of 18.71 mV (pass_lines.F2.metastability_final_input_max_mv), check 1's pattern, 4 tone offsets: slowest 267.7 ps (line 333.3 ps); 0 of 64 cycles wrong or not valid at the line, so the final input is within the line
+report  2   the final input at common mode 0.850 V, extrapolated from 18.71 mV at 267.7 ps and 25.0 mV at 250.8 ps: 6.07 mV
+report  2   the edge sampler has no metastability line (pass_lines.F2.edge_sampler_note); the line above is the data sampler's, and it stands for a ratio of 1e-13 (metastability_note)
+report  2   balance point after a full-swing decision the other way, no tone: -0.9007 mV for a positive decision, +0.9007 mV for a negative one (the difference, -1.8014 mV, is the sampler's memory of the last bit)
+report  2   regeneration, positive side, no tone, stretched clock: resolve times 3.2 mV 380.6 ps, 1.6 mV 446.3 ps, 0.8 mV 530.5 ps, 0.4 mV 608.5 ps, 0.2 mV 676.1 ps; fit tau 111.56 ps, a -263.6 ps, balance correction +0.0167 mV, rms residual 4.09 ps
+report  2   regeneration, negative side, no tone, stretched clock: resolve times 3.2 mV 380.6 ps, 1.6 mV 446.3 ps, 0.8 mV 530.5 ps, 0.4 mV 608.5 ps, 0.2 mV 676.1 ps; fit tau 111.56 ps, a -263.6 ps, balance correction +0.0167 mV, rms residual 4.09 ps
+report  2   regeneration time constant (the worse side, positive): 111.56 ps; no line holds it (the final-input line does)
+PASS    5a  control, the input the positive side's fit (its balance term e +0.0167 mV included) says resolves 1 tau after the line: 1.729 mV above the balance point, 4 tone offsets; of 64 cycles of check 1's pattern, 32 are not valid the right way at 333.3 ps, so check 1 does not pass, and it must not; of those 32, 0 completed both crossings later within the period and 32 had not by the next edge; every one of the 32 small-input cycles is not valid at the line (the gate's clock shows only that check 1 fails; when the input decides is the stretched clock's line)
+PASS    5a  control's lateness, no tone, positive side: it resolves at 437.5 ps, 198.2 ps after the smallest input (239.3 ps); of the same side's measured inputs, 3.2 mV took 380.6 ps and 1.6 mV 446.3 ps, and it must lie between them, each end widened by 25 percent of tau (27.9 ps): it does; and it must resolve after the line, 333.3 ps: it does
+report  5a  the positive side's fit, as fitted, predicts 444.9 ps at the control's input, the measured less the predicted is -7.4 ps, and tau ln(A/d) = 298.0 ps (no line holds the fit since GF2R6)
+report  5a  the positive side's fit at the smallest input (25.0 mV above the balance point) predicts 147.9 ps against 239.3 ps measured: the gate holds no line to the fit, and 5a shows that check 1 can fail, not where it starts to
+PASS    3   offset under mismatch, tone held at 0 deg at every edge, 40 instances (2 seeds of 20, section ss_mismatch): mean +0.23 mV, sigma 7.52 mV, its 95 percent upper bound 9.27 mV; |mean| + 3 x bound = 28.04 mV (line: inside 45 mV)
+report  3   tone held at 0 deg at every edge: the point figure, |mean| + 3 sigma: 22.80 mV; smallest -12.04, largest 17.27 mV
+PASS    3   offset under mismatch, tone held at 90 deg at every edge, 40 instances (2 seeds of 20, section ss_mismatch): mean +0.46 mV, sigma 8.51 mV, its 95 percent upper bound 10.48 mV; |mean| + 3 x bound = 31.92 mV (line: inside 45 mV)
+report  3   tone held at 90 deg at every edge: the point figure, |mean| + 3 sigma: 25.99 mV; smallest -12.33, largest 17.67 mV
+PASS    3   offset under mismatch, tone held at 180 deg at every edge, 40 instances (2 seeds of 20, section ss_mismatch): mean +0.17 mV, sigma 7.44 mV, its 95 percent upper bound 9.17 mV; |mean| + 3 x bound = 27.68 mV (line: inside 45 mV)
+report  3   tone held at 180 deg at every edge: the point figure, |mean| + 3 sigma: 22.50 mV; smallest -12.05, largest 17.00 mV
+PASS    3   offset under mismatch, tone held at 270 deg at every edge, 40 instances (2 seeds of 20, section ss_mismatch): mean -0.29 mV, sigma 6.37 mV, its 95 percent upper bound 7.85 mV; |mean| + 3 x bound = 23.84 mV (line: inside 45 mV)
+report  3   tone held at 270 deg at every edge: the point figure, |mean| + 3 sigma: 19.41 mV; smallest -11.92, largest 12.86 mV
+report  3   the largest move of one instance's offset across the tone's 4 phases: 6.939 mV
+PASS    4   tone held at 0 deg at every edge: a 10 mV sine at 3 GHz moves the balance point by 9.767 mV peak: 0.977 of a DC input (-0.20 dB); line: at least 0.7071 (3 dB down at 3 GHz)
+PASS    4   tone held at 90 deg at every edge: a 10 mV sine at 3 GHz moves the balance point by 9.802 mV peak: 0.980 of a DC input (-0.17 dB); line: at least 0.7071 (3 dB down at 3 GHz)
+PASS    4   tone held at 180 deg at every edge: a 10 mV sine at 3 GHz moves the balance point by 9.764 mV peak: 0.976 of a DC input (-0.21 dB); line: at least 0.7071 (3 dB down at 3 GHz)
+PASS    4   tone held at 270 deg at every edge: a 10 mV sine at 3 GHz moves the balance point by 9.666 mV peak: 0.967 of a DC input (-0.29 dB); line: at least 0.7071 (3 dB down at 3 GHz)
+report  4   at the worst (tone held at 270 deg at every edge), a rectangular window with the same loss at 3 GHz is 47.7 ps wide (an aperture by that reading); the sine's mean over the phases left the balance point -0.0041 mV from the DC instance's
+        21 passed, 0 failed; in 234 s
+GATE F2: PASSED
+exit 0
+Wed Dec 23 07:05:41 PM CET 2026
+ 19:05:41 up 22 days, 15:15,  0 user,  load average: 5.03, 5.20, 5.67

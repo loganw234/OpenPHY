@@ -102,15 +102,18 @@ the same 1.25 GHz with D=2 and 4. So the verdict run is at 1.25 GHz (`verdict_fr
 H = max(declared update interval, ceil(settle + 1.5)) periods. With `--only`, the turn runs for 1a to 1c, 2a, 3a;
 the steps for 2b, 3a, 4a (its step segments only for 2b); the lanes for 3b, 4b.
 
-Time, measured on aibox in the image (GF4R5, the ideal stand-in, 852 transistors, seed 1, `--jobs 4`): the run kept now
-of the control that must pass, made in a copy of the merged tree on 2026-12-22 (controls/MACHINES.txt), took 925 s by
-the gate's own count (00:16:06 to 00:31:32 desktop time, load 2.75 and 5.82; turn 364 s, steps 560 s, lanes 794, 793 and
-854 s). Five whole runs before it took 1023, 1256, 958 and 1178 s (2026-12-21; no file kept here holds their times; the
-first with a turn three periods shorter) and 987 s (the run kept before this one, on b03bab2, 2026-12-21). So 15 to 21
-minutes; aibox was shared, and the spread is its load. (This file gave the first of those as 04:17:20 to 04:34:36, which
+Time, measured on aibox in the image (the ideal stand-in, 852 transistors, seed 1, `--jobs 4`): the run kept now of the
+control that must pass, printed by the lead's serial whole run of the cells seam on 2026-12-25 (controls/MACHINES.txt),
+took 851 s by the gate's own count (turn 332 s, steps 518 s, lanes 737, 732 and 783 s; load not recorded). The run
+kept before it, GF4R5's in a copy of the merged tree on 2026-12-22, took 925 s (00:16:06 to 00:31:32 desktop time,
+load 2.75 and 5.82; turn 364 s, steps 560 s, lanes 794, 793 and 854 s). Five whole runs before that took 1023, 1256,
+958 and 1178 s (2026-12-21; no file kept here holds their times; the first with a turn three periods shorter) and
+987 s (the run kept before GF4R5's, on b03bab2, 2026-12-21). So 14 to 21 minutes; aibox was shared, and the spread is
+its load. (This file gave the first of those as 04:17:20 to 04:34:36, which
 are 1036 s apart: those were the times of the desktop's command, and the 13 s more are the copy to aibox, the
 container's start and the copy back.) With `--jobs 1` it would take about the sum of the five simulator runs' times,
-3365 s on this run's figures and 3598 s on the run kept before (not run whole). A rotator of N transistors takes roughly
+3102 s on the figures of the run kept now, 3365 s on GF4R5's of 2026-12-22 and 3598 s on the run kept before that
+(not run whole). A rotator of N transistors takes roughly
 N / 852 times that. The planned lengths, for the stand-in's declaration (an update a period, steps of up to 2 codes,
 settled 1.5 periods after the strobe), are 58 periods x 1 instance (turn), 40.33 to 42 x 2 (steps: 40.33 periods, plus
 the drawn release, 0 to 1 period, plus two thirds of the drawn strobe place, 0 to 0.67) and 16 to 17 x 6 for each of the
@@ -734,8 +737,9 @@ and three sd: 21.505 ps, 0.1075 UI; GF4R5, 2026-12-21, seed 1). It is no allotme
 2026-12-21, on the condition that it is announced loudly: "Yes accept it, but ensure it notifies loudly that it is
 using a stand-in". "The stand-in's warning", below, is how the gate does that.
 
-The kept run (controls/pass_ideal_standin.txt; GF4R5, 2026-12-22, in a copy of the merged tree, seed 1, 18 PASS, 0
-FAIL; every figure the same as in the run kept before it, of 2026-12-21) against the pass lines:
+The kept run (controls/pass_ideal_standin.txt; the lead's serial whole run of the cells seam, 2026-12-25, seed 1, 18
+PASS, 0 FAIL; every figure the same as in the runs kept before it, GF4R5's of 2026-12-22 and that of 2026-12-21)
+against the pass lines:
 
 | check | figure | pass line | at the pass line |
 |---|---|---|---|

@@ -2,6 +2,7 @@
 
     python -I -B env/run -- python3 -I -B cells/txstage/gate/check.py [--generator PATH] [--profile PATH] [--seed N]
                                      [--rate-gbps-lower R] [--uncorrelated-ui-lower X] [--jobs N] [--only NAME] [--full]
+                                     [--control-bench untripled]
 
 Runs inside the pinned image. See README.md here. The pass lines are spec/targets.json's pass_lines.F3 (read whole),
 pad_model, frame.q and assumed.tx_stage_supply_tone; the gate's own choices are authority.json's. The last line is
@@ -10,6 +11,9 @@ jitter at every rate, not only the highest).
 --rate-gbps-lower R runs only the lower rate R, with the controls and the reports at R; --uncorrelated-ui-lower X
 holds the uncorrelated jitter to X UI in place of the allotment. Either says LOWER on every line it prints but the
 verdict and the looser line's block, and exists for the gate's own passing control (README, "The lower line").
+--control-bench untripled makes the pad-capacitance control's run at three times the pad's capacitance at the top
+capacitance, a bench that does not triple the pad, which the control must FAIL; it says so on its own line and on the
+control's, and exists for the gate's own failing control (README, "The pad-capacitance control").
 """
 import hashlib
 import io
@@ -212,8 +216,10 @@ LINE_NUMBERS = (
 )
 # the windows [low, high]: each end above the first bound and below the second, low below high
 LINE_WINDOWS = (("swing_full_mv_pp", 0.0, 5000.0), ("deemphasis_window_db", 0.0, 20.0))
-# the numbers of spec/targets.json outside pass_lines.F3 the gate takes
-OTHER_NUMBERS = ((("frame", "q"), 0.0, 20.0), (("assumed", "tx_stage_supply_tone", "value", "supply_share_pp"), 0.0, 1.0))
+# the numbers of spec/targets.json outside pass_lines.F3 the gate takes; the pad model's bond wire and termination are
+# held here since the control's prediction takes them in its arithmetic (GF3R6), not only in the decks
+OTHER_NUMBERS = ((("frame", "q"), 0.0, 20.0), (("assumed", "tx_stage_supply_tone", "value", "supply_share_pp"), 0.0, 1.0),
+                 (("pad_model", "bond_inductance_nh", "value"), 0.0, 100.0), (("pad_model", "termination_ohm", "value"), 0.0, 1000.0))
 TONE_MHZ = (0.0, 1.0e5)
 
 
@@ -413,13 +419,13 @@ AUTHORITY_KEYS = (
     (("ideal_control", "ideal_rise_ps"), "number", 0.0, 10.0),
     (("ideal_control", "ideal_lead_in_bits"), "count", 1, 1000),
     (("ideal_control", "tolerance_ui"), "number", 0.0, 0.05),
-    (("control_hand_model", "level_db"), "choice", (6.0,), None),
-    (("control_hand_model", "capacitance"), "choice", ("top",), None),
-    (("control_hand_model", "arithmetic", "height_closure_mv"), "number", -1000.0, 1000.0),
-    (("control_hand_model", "arithmetic", "width_closure_ui"), "number", 0.0, 1.0),
-    (("control_hand_model", "pad_multiple"), "count", 2, 10),
-    (("control_hand_model", "tolerance", "height_mv"), "number", 0.0, 1000.0),
-    (("control_hand_model", "tolerance", "width_share"), "number", 0.0, 1.0),
+    (("control_model", "level_db"), "choice", (6.0,), None),
+    (("control_model", "capacitance"), "choice", ("top",), None),
+    (("control_model", "pad_multiple"), "count", 2, 10),
+    (("control_model", "resample_points_per_ui"), "count", 16, 1024),
+    (("control_model", "tolerance", "width_ui"), "number", 0.0, 0.05),
+    (("control_model", "tolerance", "height_mv"), "number", 0.0, 1000.0),
+    (("control_model", "tolerance", "share"), "number", 0.0, 1.0),
     (("reports", "return_loss_ghz"), "even", 0.0, 1000.0),
     (("runs", "jobs_default"), "count", 1, 64),
     (("runs", "simulator_timeout_s"), "count", 1, 36000),
@@ -1501,6 +1507,10 @@ TOLD_LINES, TOLD_CHARS, PARCEL_CHARS = 20, 200, 200
 # "LOWER: " once a run with --rate-gbps-lower or --uncorrelated-ui-lower has been parsed: every line the gate prints
 # after that carries it but the verdict and the block's (GF3R3, E; GF3R5; README "The lower line")
 MARK = [""]
+# GF3R6: "untripled" once a run with --control-bench untripled has been parsed (the gate's own failing control: the
+# pad control's run at three times the pad made at the top capacitance, a bench that does not triple the pad); else None
+BENCH = [None]
+BENCHES = ("untripled",)
 
 
 def lower_args(argv):
@@ -1635,7 +1645,7 @@ class Out(object):
 
 def parse(argv):
     args = {"--generator": "cells/txstage/generate.py", "--profile": None, "--seed": None, "--rate-gbps-lower": None,
-            "--uncorrelated-ui-lower": None, "--jobs": None, "--only": None}
+            "--uncorrelated-ui-lower": None, "--jobs": None, "--only": None, "--control-bench": None}
     args["--full"] = False
     i = 1
     seen = set()
@@ -1654,6 +1664,8 @@ def parse(argv):
         i += 2
     if args["--only"] is not None and args["--only"] not in ONLY:
         return None, "--only takes one of %s" % ", ".join(ONLY)
+    if args["--control-bench"] is not None and args["--control-bench"] not in BENCHES:
+        return None, "--control-bench takes %s" % ", ".join(BENCHES)
     for k in ("--seed", "--jobs"):
         if args[k] is not None and not re.match(r"^[0-9]{1,9}$", args[k]):
             return None, "%s takes a whole number" % k
@@ -1671,6 +1683,7 @@ def main(argv):
         return 2
     lower = lower_args(argv)
     MARK[0] = "LOWER: " if lower else ""
+    BENCH[0] = args["--control-bench"]
     if not close_self():
         say("FAIL   %sthe gate could not close its own process to others, or be its descendants' reaper (prctl)" % MARK[0])
         last_line("GATE F3: NOT PASSED")
@@ -1715,6 +1728,10 @@ def main(argv):
             return 2
         out.note("LOWER LINE: the uncorrelated jitter is held to %.4f UI, not the allotment of %.4f UI (pass_lines.F3 "
                  "tx_stage_uncorrelated_ui_pp_allotted); a pass here is a pass against the lower line only" % (unc_line, allot))
+    if BENCH[0] == "untripled":
+        out.note("CONTROL BENCH NOT TRIPLED, ON PURPOSE (--control-bench untripled): the pad-capacitance control's run at three "
+                 "times the pad's capacitance is made at the top capacitance, a bench that does not triple the pad; the control "
+                 "must FAIL. This run is the gate's own failing control (README, \"The pad-capacitance control\")")
     seed = int(args["--seed"]) if args["--seed"] is not None else int.from_bytes(os.urandom(3), "big")
     rng = np.random.RandomState(seed)
     tone_offset = float(rng.uniform(0.0, 1.0))
@@ -1868,10 +1885,10 @@ def case_name(r, d, cname):
 
 
 def run_and_judge(out, ctx, rates, low_rate, unc_line, tone_offset, jobs_n, only, full=False):
-    lines, auth, padm = ctx.lines, ctx.auth, ctx.padm
+    lines, auth = ctx.lines, ctx.auth
     caps = {"bottom": min(lines["capacitance_pf"]), "top": max(lines["capacitance_pf"])}
     levels = sorted(lines["deemphasis_db"])
-    ce, unc, hm = auth["clock_errors"], auth["uncorrelated"], auth["control_hand_model"]
+    ce, unc, hm = auth["clock_errors"], auth["uncorrelated"], auth["control_model"]
     srate = max(rates)
     slevel, scap = ce["search_level_db"], ce["search_capacitance"]
     du = lines["applied_duty_cycle_ui_pp"]
@@ -1970,8 +1987,9 @@ def run_and_judge(out, ctx, rates, low_rate, unc_line, tone_offset, jobs_n, only
                     if (r, d, cname) != (srate, slevel, scap):
                         for c in others:
                             later.append(tjob(ckey(r, d, cname, "combo %s" % combo_name(c)), r, d, cname, c))
+        # GF3R6: --control-bench untripled (the gate's own failing control) makes this run at the top capacitance
         later.append(tjob("%g %.1f triple nominal" % (srate, hm["level_db"]), srate, hm["level_db"],
-                          hm["pad_multiple"] * padm["pad_capacitance_pf"]["range"][1] + padm["protection_capacitance_pf"]["value"]))
+                          caps["top"] if BENCH[0] == "untripled" else triple_pf(ctx)))
         later.append({"kind": "ac", "key": "return loss", "cap": caps["top"]})
     if want_jit:
         later.append({"kind": "noise", "key": "noise", "cap": caps[unc["tone_capacitance"]]})
@@ -1997,7 +2015,7 @@ def run_and_judge(out, ctx, rates, low_rate, unc_line, tone_offset, jobs_n, only
     # ---- the eyes
     if want_eye:
         judge_eyes(out, ctx, eyes, [(r, d, cname) for r in rates for d in levels for cname in ("bottom", "top")], caps, search)
-        judge_control(out, ctx, eyes, srate, low_rate)
+        judge_control(out, ctx, eyes, res, srate, low_rate)
         rl = return_loss(res["return loss"][0])
         out.line("report", "return loss, differential, at the far side of the bond wires, held still in bit 0's window: %s; least %.1f dB "
                  "(no line)" % (", ".join("%.1f dB at %.1f GHz" % (v, f) for f, v in rl), min(v for f, v in rl)))
@@ -2208,24 +2226,123 @@ def judge_ideal(out, ctx, e, ec, r, d, cname, cap):
                  "pattern, on which the width line was computed)" % (name, ec["width_ui"], ec["width_ui"] - e["width_ui"]))
 
 
-def judge_control(out, ctx, eyes, srate, low_rate):
-    lines, hm = ctx.lines, ctx.auth["control_hand_model"]
-    a = eyes["%g %.1f %s nominal" % (srate, hm["level_db"], hm["capacitance"])]
-    b = eyes["%g %.1f triple nominal" % (srate, hm["level_db"])]
+def triple_pf(ctx):
+    """The pad-capacitance control's second capacitance a side, pF: pad_multiple times the pad's top plus the protection."""
+    padm = ctx.padm
+    return ctx.auth["control_model"]["pad_multiple"] * padm["pad_capacitance_pf"]["range"][1] + padm["protection_capacitance_pf"]["value"]
+
+
+def admittance_read(ac, c_top_f, l_h, rt):
+    """GF3R6, control_model.prediction_rule 2: the stage's output admittance per side, Ys = G + jw Cs, read from the
+    return-loss run's columns (f, vr(fp), vi(fp), vr(fn), vi(fn)). The port's differential voltage vd gives the
+    impedance into one bond wire, Zf = rt vd / (1 - vd); the bond wire and the top capacitance are taken out. G is the
+    mean real part over the frequencies, Cs the least-squares fit of the imaginary part to w Cs. Returns (G in S, Cs in
+    F, the spread of the real part over the frequencies as a share of G)."""
+    f = ac[:, 0]
+    w = 2.0 * math.pi * f
+    vd = (ac[:, 1] + 1j * ac[:, 2]) - (ac[:, 3] + 1j * ac[:, 4])
+    with np.errstate(all="ignore"):
+        zf = rt * vd / (1.0 - vd)
+        ys = 1.0 / (zf - 1j * w * l_h) - 1j * w * c_top_f
+        g = float(np.mean(ys.real))
+        cs = float(np.sum(w * ys.imag) / np.sum(w * w))
+        spread = float((ys.real.max() - ys.real.min()) / g) if g else float("nan")
+    return g, cs, spread
+
+
+def predicted_pair(data, t_start, ui, n, g, cs, c_from_f, c_to_f, l_h, rt, per_ui):
+    """GF3R6, control_model.prediction_rule 1, 4 and 5: the run's far-side v(fp) - v(fn) over one repetition from
+    t_start, resampled at per_ui points a UI, and the same carried from c_from_f to c_to_f by the network's ratio
+    D(c_from)/D(c_to), D(c) = 1 + (G + jw(c + Cs))(rt + jw l_h), at each harmonic of the repetition. Returns both as
+    arrays eye() reads (time in s, the voltage in column 1, columns 2 and 3 zero), repeated from t_start to
+    t_start + (n + 2) UI, and the step between the repetition's two ends, V."""
+    t = data[:, 0] * 1e12
+    vd = data[:, 1] - data[:, 2]
+    m = n * per_ui
+    step = ui / per_ui
+    tu = t_start + np.arange(m) * step
+    vu = np.interp(tu, t, vd)
+    ends = abs(float(np.interp(t_start + n * ui, t, vd)) - float(vu[0]))
+    spec_ = np.fft.rfft(vu)
+    w = 2.0 * math.pi * np.arange(len(spec_)) / (n * ui * 1e-12)
+    zl = rt + 1j * w * l_h
+
+    def d(c):
+        return 1.0 + (g + 1j * w * (c + cs)) * zl
+    vt = np.fft.irfft(spec_ * d(c_from_f) / d(c_to_f), m)
+    k = np.arange(m + 2 * per_ui + 1)
+    tt = (t_start + k * step) * 1e-12
+    z = np.zeros(len(k))
+    return np.column_stack([tt, vu[k % m], z, z]), np.column_stack([tt, vt[k % m], z, z]), ends
+
+
+def judge_control(out, ctx, eyes, res, srate, low_rate):
+    """GF3R6: the pad-capacitance control by authority.json control_model (written first, committed alone): the top
+    capacitance's run carried to three times the pad by the network's ratio, with the stage's output admittance read
+    from the return-loss run; each closure held to its band, and at least one prediction farther from 0 than its band."""
+    cm, padm = ctx.auth["control_model"], ctx.padm
+    tol = cm["tolerance"]
+    top_key = "%g %.1f %s nominal" % (srate, cm["level_db"], cm["capacitance"])
+    a = eyes[top_key]
+    b = eyes["%g %.1f triple nominal" % (srate, cm["level_db"])]
+    c1 = max(ctx.lines["capacitance_pf"])
+    c3 = triple_pf(ctx)
+    l_h = padm["bond_inductance_nh"]["value"] * 1e-9
+    rt = padm["termination_ohm"]["value"]
+    ui = 1000.0 / srate
     dh, dw = a["height_mv"] - b["height_mv"], a["width_ui"] - b["width_ui"]
-    # the model's closure is in ps, the same at any rate: width_closure_ui is at the highest rate, scaled to this one
-    ph = hm["arithmetic"]["height_closure_mv"]
-    pw = hm["arithmetic"]["width_closure_ui"] * srate / max(lines["rates_gbps"])
-    th, tw = hm["tolerance"]["height_mv"], hm["tolerance"]["width_share"]
-    out.line("report", "control, %g Gb/s%s, %g dB, no clock error: %s capacitance height %.1f mV width %.4f UI; %d times the pad's "
-             "height %.1f mV width %.4f UI" % (srate, " (LOWER rate)" if low_rate else "", hm["level_db"], hm["capacitance"], a["height_mv"],
-                                               a["width_ui"], hm["pad_multiple"], b["height_mv"], b["width_ui"]))
-    if out.finite("control: the height closure", dh):
-        out.check(a["open"] and b["open"] and abs(dh - ph) <= th, "control: %d times the pad capacitance closes the height by %.1f mV; "
-                  "the hand model written first says %.1f mV (line: within %.0f mV, authority.json)" % (hm["pad_multiple"], dh, ph, th))
-    if out.finite("control: the width closure", dw):
-        out.check(a["open"] and b["open"] and abs(dw - pw) <= tw * pw, "control: it closes the width by %.4f UI; the hand model says "
-                  "%.4f UI (line: within %.0f percent, %.4f to %.4f UI, authority.json)" % (dw, pw, 100 * tw, pw * (1 - tw), pw * (1 + tw)))
+    # each run is printed with the capacitance it was made at (GF3R6, round 2, B1: the untripled bench's run is the top's)
+    run3 = ("the run for %d times the pad's, made at %.3f pF a side," % (cm["pad_multiple"], c1) if BENCH[0] == "untripled"
+            else "%d times the pad's (%.3f pF a side)" % (cm["pad_multiple"], c3))
+    out.line("report", "control, %g Gb/s%s, %g dB, no clock error: %s capacitance (%.3f pF a side) height %.1f mV width %.4f UI; %s "
+             "height %.1f mV width %.4f UI%s"
+             % (srate, " (LOWER rate)" if low_rate else "", cm["level_db"], cm["capacitance"], c1, a["height_mv"], a["width_ui"],
+                run3, b["height_mv"], b["width_ui"],
+                "; ON PURPOSE (--control-bench untripled), that run was made at the top capacitance, %.3f pF, not at %d times the "
+                "pad's %.3f pF: a bench that does not triple the pad, which the control must FAIL" % (c1, cm["pad_multiple"], c3)
+                if BENCH[0] == "untripled" else ""))
+    g, cs, spread = admittance_read(res["return loss"][0], c1 * 1e-12, l_h, rt)
+    if not (math.isfinite(g) and math.isfinite(cs) and g > 0 and c1 * 1e-12 + cs > 0):
+        out.line("FAIL", "control: the return-loss run's reading is no source the model takes: G %r S, Cs %r F (line: G above 0 and "
+                 "the top capacitance plus Cs above 0, authority.json control_model.prediction_rule 3); no prediction is made" % (g, cs))
+        return
+    data, t_start, _ = res[top_key]
+    per_ui = cm["resample_points_per_ui"]
+    rec1, rec3, ends = predicted_pair(data, t_start, ui, len(ctx.pat), g, cs, c1 * 1e-12, c3 * 1e-12, l_h, rt, per_ui)
+    band, cmp = ctx.auth["eye"]["common_mode_band_mhz"], ctx.auth["eye"]["common_mode_points_per_ui"]
+    p1 = eye(rec1, t_start, ui, ctx.pat, None, band, cmp)
+    p3 = eye(rec3, t_start, ui, ctx.pat, None, band, cmp)
+    pw, ph = p1["width_ui"] - p3["width_ui"], p1["height_mv"] - p3["height_mv"]
+    tw = tol["width_ui"] + tol["share"] * abs(pw)
+    th = tol["height_mv"] + tol["share"] * abs(ph)
+    opened = a["open"] and b["open"] and p1["open"] and p3["open"]
+    out.line("report", "control: the source's figures the model takes, each read from this run: its output a side, G + jwCs with 1/G "
+             "%.2f ohm and Cs %.4f pF, from the return-loss run (the top capacitance, held still in bit 0's window, %g dB; fitted at "
+             "%s GHz, the real part spread by %.1f percent over them); its edge, whole, as the far side of the run with no clock error "
+             "at %g Gb/s, %g dB, the top capacitance, one repetition resampled at %d points a UI (its two ends %.2f mV apart); "
+             "predicted: the resampled record %s, carried to %.3f pF a side %s"
+             % (1.0 / g, round(cs * 1e12, 4) + 0.0, ctx.auth["uncorrelated"]["tone_level_db"], ", ".join("%g" % (x / 1e9) for x in res["return loss"][0][:, 0]),
+                100.0 * spread, srate, cm["level_db"], per_ui, 1e3 * ends,
+                "width %.4f UI height %.1f mV" % (p1["width_ui"], p1["height_mv"]) if p1["open"] else "not open (%s)" % p1["why"], c3,
+                "width %.4f UI height %.1f mV" % (p3["width_ui"], p3["height_mv"]) if p3["open"] else "not open (%s)" % p3["why"]))
+    if out.finite("control: the predicted closures", pw, ph):
+        out.check(abs(pw) > tw or abs(ph) > th,
+                  "control: %d times the pad capacitance changes this stage's eye by an amount the gate can see: the model predicts "
+                  "the width closed by %.4f UI (band %.4f UI either side) and the height by %.1f mV (band %.1f mV); a bench where the "
+                  "pad is not tripled, or the pad network is not on the outputs, closes both by 0 (line: at least one prediction "
+                  "farther from 0 than its band, authority.json control_model.floor)" % (cm["pad_multiple"], pw, tw, ph, th))
+    if out.finite("control: the width closure", dw, pw):
+        out.check(opened and abs(dw - pw) <= tw,
+                  "control: %d times the pad capacitance closes the width by %.4f UI; the model predicts %.4f UI from the run and the "
+                  "source's figures above (line: within %.4f UI, %.4f to %.4f UI, authority.json control_model.tolerance: %g UI plus "
+                  "%g percent of the prediction%s)" % (cm["pad_multiple"], dw, pw, tw, pw - tw, pw + tw, tol["width_ui"],
+                                                      100 * tol["share"], "" if opened else "; an eye is not open"))
+    if out.finite("control: the height closure", dh, ph):
+        out.check(opened and abs(dh - ph) <= th,
+                  "control: %d times the pad capacitance closes the height by %.1f mV; the model predicts %.1f mV (line: within %.1f "
+                  "mV, %.1f to %.1f mV, authority.json control_model.tolerance: %g mV plus %g percent of the prediction%s)"
+                  % (cm["pad_multiple"], dh, ph, th, ph - th, ph + th, tol["height_mv"], 100 * tol["share"],
+                     "" if opened else "; an eye is not open"))
 
 
 def judge_jitter(out, ctx, res, eyes, rates, unc_line, tone_offset, eye_of):
@@ -2382,6 +2499,7 @@ def run(argv):
     """main, with anything that stops it ending on the gate's own FAIL line, escaped and cut, and NOT PASSED."""
     MARK[0] = ""
     BLOCK[:] = []
+    BENCH[0] = None
     try:
         BLOCK[:] = looser_block(parse(argv)[0])
         for line in BLOCK:              # GF3R5: at the head of the run, before any other line
@@ -2405,6 +2523,7 @@ def run(argv):
     finally:
         MARK[0] = ""
         BLOCK[:] = []
+        BENCH[0] = None
 
 
 if __name__ == "__main__":

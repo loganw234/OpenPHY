@@ -16,14 +16,21 @@ the rates ends in one `FAIL` line naming it. The words the data files cannot giv
 with a file and the words as they stand there; none of them says which parcel's work is in the tree. The words that
 name a merged parcel's work stand in a second table (`BUILT`), each from that parcel's own README: for M,
 `model/README.md`; for A, `tools/profile/README.md`; for X, `calib/README.md`; for D, `rtl/README.md`; for R,
-`reference/README.md`. They are cited only when that parcel is merged. Each figure's description, and every text that
+`reference/README.md`; for F1, `cells/ring/README.md`; for F2, `cells/sampler/README.md`; for F3,
+`cells/txstage/README.md`. They are cited only when that parcel is merged. Of them, the two sentences at the head of
+`cells/ring/README.md` on which gate F1's pass rests stand in a table of their own as well (`LOUD`): "Gate F1 passes
+with check 4 on devices split six ways (each transistor six instances, each resistor two)." and the sentence after it,
+that with every device one instance check 4 is not decided at 1.62 GHz. The program looks for each of the two anywhere
+in that file, as it looks for any cited words, and holds neither to the file's head nor to a sentence that is not
+negated; a third loud sentence there would be neither drawn nor a stop. Each figure's description, and every text that
 names a row of the fourth table (below), is made of the words of a third (`TX`), the cited words, the data and the
 counts the program writes in words, and of no words written elsewhere in the program; no other text a figure draws
 repeats a sentence of `TX`'s. The fourth (`STATES`) says which texts depend on the tree, what each can say, what
 chooses it, and the kinds of fact it rests on, and quotes those texts from `TX`. A script of VIS5's held this over the
 whole program on 2026-12-18, and over the program as VIS6 and as VIS7 left it on 2026-12-21 (recorded in the lead's
-working ledger, below), and not over it as SH1 changed it later that day (the warning of a looser line); the
-program itself does not hold it, so a later edit can break it unseen.
+working ledger, below), and not over it as SH1 changed it later that day (the warning of a looser line), nor over it
+as VIS8 changed it on 2026-12-24 (the words of F1's, F2's and F3's work, and the box on F1's card); the program
+itself does not hold it, so a later edit can break it unseen.
 
 Held on every run (all by the program's code; nothing here is held by a reader's say-so):
 
@@ -72,8 +79,8 @@ Held on every run (all by the program's code; nothing here is held by a reader's
   stops the program. Once it is, its gate stands there, and anything beside the gate stops it (a cell written under
   another name than the registry's work file, or before the mark is set, among them), as does a directory of the
   parcel's that is itself a link, with one `FAIL` line naming the parcel and what stands there. The figures say that
-  no cell of the lane is built, and this is what holds it. For the other registered parcels only the work file is
-  looked at (below).
+  such a parcel's work is not there (F4's today), and this is what holds it. Once a cell parcel is merged, only its
+  work file and its mark are looked at, as for the other registered parcels (below).
 - **A stand-in is said.** Where every control of a registered gate that must pass has a `stand_in` in
   `gates/parcels.json`, the parcels figure says on that gate's card, and the method figure in its first step, "WARNING:
   STAND-IN, NOT A CIRCUIT", the one command's own words, and that only an interpolator of ideal elements has passed
@@ -84,7 +91,7 @@ Held on every run (all by the program's code; nothing here is held by a reader's
 - **A looser line is said.** Where every control of a registered gate that must pass has a `looser_line` in
   `gates/parcels.json`, the parcels figure says on that gate's card, and the method figure in its first step,
   "WARNING: LOOSER LINE, NOT THE PASS LINE", the one command's own words, and of each such control a sentence of
-  the program's words with the registry's in it: "Its control that must pass is" on the card, "Gate F3's control
+  the program's words with the registry's in it: "Its gate's control that must pass is" on the card, "Gate F3's control
   that must pass is" (with the gate's id) in the method figure, "One of ..." for a gate with more than one, then its
   `looser_line` as the registry has it, over as many lines as it takes. Gate F3's today is "judged at a looser
   line: 2.5 Gb/s only, where the gate also runs 5 Gb/s, and the uncorrelated jitter held to 0.08 UI, where the pass
@@ -135,19 +142,30 @@ Held on every run (all by the program's code; nothing here is held by a reader's
   there yet* (its work file absent and no `"merged"` mark in `gates/parcels.json`) or *merged* (its work file a
   regular file of the tree, the mark set, and words for it in `BUILT`). The kits' profile files are all absent while
   the parcel they are due with (`kit_profiles`, A) is not merged, and all regular files once it is. With M, A, X, D
-  and R each merged or not there yet, and each of the four cell parcels registered with no work there or reserved,
-  that is 512 states, each with its sentences but one: all five merged and no cell parcel registered is every parcel
-  merged, a stop (below). The aim figure's process profile box and its note on the tool follow A; its note on circuits
-  and adapters, and the rates figure's note, follow D; its note on the generator of reference circuits follows R; the
-  parcels figure's note on X's ring (two lines under the cards of the merged parcels, and a sentence of its
-  description) follows X, and its note on R's circuits (one line, and a sentence) follows R; the parcels figure's
-  subtitle, description, key, headings and cards and the method figure's last lines follow every parcel. The texts
-  that X's ring, or a reference circuit of R's, a ring among them, could be taken to contradict (the rates figure's
-  "no oscillator ... of this PHY is built" in its description and subtitle, its note under the grid, and the aim
-  figure's note on circuits, "No circuit of the PHY exists yet.", which is drawn only while D is not merged) are drawn
-  the same whether X or R is merged or not; once one is, each is held by its state and by its README's words on the
-  ring or the circuits as well. Once D is merged the aim figure's note is on adapters ("No adapter is built: ..."),
-  not on circuits, and X's state holds nothing of it. Every other state has no sentence. These are all such states, in
+  and R each merged or not there yet, F1, F2 and F3 (the cell parcels `BUILT` names) each merged or registered with
+  no work there, and F4 registered with no work there or reserved, that is 512 states, each with its sentences but
+  one: all eight merged and F4 reserved is every parcel merged, a stop (below). A state with F1, F2 or F3 reserved is
+  a stop too: `BUILT` names the parcel and the registry does not register it (below). The aim figure's process
+  profile box and its note on the tool follow A; its note on circuits and adapters follows D and the cell parcels
+  (with D not merged and a cell parcel merged it is "No adapter of the PHY is built yet.", not "No circuit of the
+  PHY exists yet."); its note on the generator of reference circuits follows R; the rates figure's note under the
+  grid follows D and the cell parcels, and its description's and subtitle's words on the plan follow F1; the parcels
+  figure's note on X's ring (two lines under the cards of the merged parcels that are not cell parcels, and a
+  sentence of its description) follows X, and its note on R's circuits (one line, and a sentence) follows R; its
+  cards of the merged cell parcels, drawn after those notes, a note under them on each such parcel's work and the
+  line "Each cell is a schematic, with no layout." follow F1, F2 and F3, and F1's card holds the two sentences of
+  `LOUD` in a box of its own once F1 is merged; the parcels figure's subtitle, description, key, headings and cards
+  and the method figure's last lines follow every parcel. The texts that X's ring, or a reference circuit of R's, a
+  ring among them, could be taken to contradict (the rates figure's words on the plan in its description and
+  subtitle, its note under the grid, and the aim figure's note on circuits, "No circuit of the PHY exists yet.", which
+  is drawn only while D and every cell parcel are not merged) are drawn the same whether X or R is merged or not; once
+  one is, each is held by its state and by its README's words on the ring or the circuits as well. Once D is merged
+  the aim figure's note is on adapters ("No adapter is built: ..."), not on circuits, and X's state holds nothing of
+  it. Once F1 is merged the rates figure's description says "no divider of this PHY is built yet, and parcel F1's
+  ring is a schematic, with no layout", its subtitle "The plan: no divider of this PHY is built.", and its note
+  "Merged, as schematics with no layout: the work of" the merged cell parcels, then "No divider of this PHY is built
+  yet."; with F2 or F3 merged and F1 not, the note's second line is "No oscillator or divider of this PHY is built
+  yet." Every other state has no sentence. These are all such states, in
   the order the program looks for them: a registered gate's directory, a kit's manifest or a file of the interface
   missing; a registered gate's directory that is a link; a parcel id given twice; a parcel `BUILT` names that the
   registry does not register; a merged parcel whose README no longer holds the words `BUILT` cites (its README gone
@@ -178,12 +196,15 @@ Limits of the checks, stated plainly:
   proxies here, not through the thing itself. Once R is merged, that its generator makes reference circuits and not a
   lane, and that none of them is a circuit of this PHY, rest on `reference/README.md`'s words ("the generator of the
   reference circuits", what it writes) and on the top README's ("a set of reference circuits, simple circuits and
-  devices with published figures", "No circuit, oscillator or lane of this PHY exists"). Once X is merged, that X's
-  ring is another design's and no oscillator of this PHY rests on `calib/README.md`'s words ("the design's published
-  extraction of the whole tile", "its author's Magic extraction of the tile's GDS", "This parcel did not extract the
-  ring itself"), on the top README's ("a gf180mcu ring oscillator"; no oscillator of this PHY exists) and on the tests
-  that no reserved directory is in the tree and that a registered cell parcel's, `cells/ring/` among them, holds
-  nothing but its gate; nothing tests the ring's files themselves.
+  devices with published figures", "none of them a circuit of this PHY"). Once X is merged, that X's ring is another
+  design's and no oscillator of this PHY rests on `calib/README.md`'s words ("the design's published extraction of the
+  whole tile", "its author's Magic extraction of the tile's GDS", "This parcel did not extract the ring itself"), on
+  the top README's ("a gf180mcu ring oscillator", "which is no oscillator of this PHY") and on the tests that no
+  reserved directory is in the tree and that a registered cell parcel with no work holds nothing but its gate; nothing
+  tests the ring's files themselves. Once a cell parcel is merged, that its cell is a schematic, with no layout, rests
+  on the top README's words ("The four cell gates judge a schematic, with no layout") and, for F1, on
+  `cells/ring/README.md`'s ("Everything below is on schematic"); nothing here looks for a layout file. "No lane of
+  this PHY exists" and "No adapter for a protocol is written" are the top README's words, cited, not tested.
 - The choice of a text looks at the one work file the registry names for each registered parcel, at each reserved
   parcel's directories and `enters`, at what stands beside the gate of a registered cell parcel with no work file, at
   each kit's profile file, at a registered parcel's `"merged"` mark and at the `stand_in` and `looser_line` of its
@@ -268,8 +289,12 @@ Limits of the checks, stated plainly:
   number there as well the program stops on the cited words. A band of one number stops it with a line that names
   Python's fault and not the band.
 - "Merged" in a figure is the registry's mark and the work file's presence: it says nothing of whether the parcel's
-  gate passes, nor of whether its work is what its README says. No figure says that a gate passes on a parcel's
-  work. The warning on a stand-in says that a control has passed its gate: that rests on the registry's entry of a
+  gate passes, nor of whether its work is what its README says. One text of the figures says that a gate passes on a
+  parcel's work: the box on F1's card, and the same words in the parcels figure's description, "Gate F1 passes with
+  check 4 on devices split six ways (each transistor six instances, each resistor two).", with the sentence after it
+  in `cells/ring/README.md` (`LOUD`), drawn only while F1 is merged. It is that README's sentence, cited; the program
+  holds that it stands there, and looks at no run. No figure gives a verdict of gate F2 or F3, or of any gate of
+  the first parcels. The warning on a stand-in says that a control has passed its gate: that rests on the registry's entry of a
   control that must pass, and no run is looked at. The warning of a looser line says, in the entry's words, the
   line a control that must pass is judged at, and not whether it passed; no run is looked at for it either.
 - `BUILT`'s words are each parcel's own README's; "No adapter is built" rests on PLAN.md D3's words as well (in
@@ -292,47 +317,65 @@ Limits of the checks, stated plainly:
   byte e5b0dc6's committed ones and whose `SOURCES.md` is not, as it names X's words; and the tree itself) and the
   nine stops it made are recorded in the lead's working ledger too. The states VIS4 drew in copies on 2026-12-17,
   in the image on aibox, are recorded there as well: the sixteen mixes, each drawn by 6045f88's program too in the
-  same copy, whose figures differ from this program's only by the method figure's first step; three orders of the
+  same copy, whose figures differ from VIS4's program's only by the method figure's first step; three orders of the
   reserved parcels other than the registry's (two on the tree, one with no parcel merged), where 6045f88's program
   writes two cell parcels and four of the second wave; twenty-six stops, each one `FAIL` line; five states of this
   directory; and six breaks of the program, each ending as it should (four stopped by its check of its rows).
   The states VIS5 drew in copies on 2026-12-18, in the image on aibox, are recorded there as well: the sixteen
-  mixes, each drawn by 4fb0f61's program too in the same copy, whose four figures are byte for byte this
-  program's and whose `SOURCES.md` differs from this program's in one line, its paragraph on the program's words;
+  mixes, each drawn by 4fb0f61's program too in the same copy, whose four figures are byte for byte VIS5's
+  program's and whose `SOURCES.md` differs from VIS5's program's in one line, its paragraph on the program's words;
   twenty-two stops, each one `FAIL` line (sixteen of the data files: each of the five gone, a key of each gone,
   each not valid JSON, and `docs/interface.md` gone; three of a reserved parcel's directories, two or none; three
   of the rates: two in one cell, the alternative above the band or in it), 4fb0f61's program, run in the last six,
   drawing the figures in five and stopping in the one with no directory; and four breaks of
   the program's check of its rows, each ending as it should. VIS5's scripts that hold the sentences of `TX` (above)
-  and the lists of the stops to the program ran on the desktop on the same day, and are recorded there. The states
+  and the lists of the stops to VIS5's program ran on the desktop on the same day, and are recorded there. The states
   VIS6 drew in copies on 2026-12-21, in the image on aibox, are recorded there as well: the sixteen mixes, each drawn
-  by b5a04b7's program too in the same copy, whose four figures are byte for byte this program's and whose
-  `SOURCES.md` differs from this program's in one line, its paragraph on the stops; twenty-four stops, each one `FAIL`
+  by b5a04b7's program too in the same copy, whose four figures are byte for byte VIS6's program's and whose
+  `SOURCES.md` differs from VIS6's program's in one line, its paragraph on the stops; twenty-four stops, each one `FAIL`
   line and exit 1 (five of R's work or mark, or of every parcel merged; three of a gate's directory: a link, a broken
   link, gone; four of a parcel id given twice; three of an `about` gone; three of a rate; two of a cited file, gone or
   not UTF-8; two of the `STATES` table; two of the band), b5a04b7's program, run in all of them but the two of the
   table, drawing the figures in four (the link, and an id twice registered, twice reserved, and once each); the five
-  drawn states that the limits above tell (a link above a gate's directory, two rates with one `id`, the alternative's
+  drawn states that the limits of VIS6's program told (a link above a gate's directory, two rates with one `id`, the alternative's
   line rate and its divider changed, a third number in the band); and thirteen wrong sets of arguments, each refused
   with exit 2 and nothing written, in a copy with one figure changed and in another with two data files gone too.
-  VIS5's two scripts, the second given the two new stops, ran on this program on the desktop on that day. The states
-  VIS7 drew in copies on 2026-12-21, in the image on aibox, are recorded there as well: the 512 mixes above, 511
-  drawn and the one of every parcel merged stopped; and sixty-two others. Fifty-one of those are stops, each one
-  `FAIL` line and exit 1 (among them a cell's work under the registry's name and under another, a directory, a file
-  and a link beside a cell's gate, a cell parcel dropped, a fifth one, and a stand-in in other words). Eleven are
-  drawn (F3 taken back to reserved; the registered cell parcels in another order; four of the stand-ins: none, one of
-  two controls, one gate more, every gate; and five that the limits above tell, among them a file directly in
-  `cells/`, which is not seen). In each drawn state VIS7's script held the cards, the notes and the warnings to the
-  registry, no text under 14 units, and, by the widths of `CHAR`, no text over another, over a line, over a frame's
-  edge or outside the picture. VIS5's two scripts, the second given the two new stops, ran on this program as well.
-- A cell parcel, or a parcel registered later, has no sentence for its work: when its work file comes into the tree,
-  marked or not, the program stops, and its words go into `BUILT` (and any text its work makes untrue, "No oscillator,
-  divider or other cell of the lane is built yet." first, into `TX` and `STATES`) before the figures are drawn again.
-  So `tests/test_figures.py` fails on a seam that brings a cell's work into the tree until `make.py` is changed in
-  that seam; and a run with any parcel's work in the tree before its mark is set stops the program the same way, M, A,
-  X, D and R included. A cell parcel taken back from registered to reserved, its gate's directory out of the tree with
-  it, needs no change here: the figures are drawn again by the program (the top `README.md` is then to be changed by
-  hand).
+  VIS5's two scripts, the second given the two new stops, ran on VIS6's program on the desktop on that day. The states
+  VIS7 drew in copies on 2026-12-21, in the image on aibox, with VIS7's program, are recorded there as well: that
+  program's 512 mixes (M, A, X, D and R each merged or not there yet, and each of the four cell parcels registered with
+  no work there or reserved), 511 drawn and the one of every parcel merged stopped; and sixty-two others. Fifty-one
+  of those are stops, each one `FAIL` line and exit 1 (among them a cell's work under the registry's name and under
+  another, a directory, a file and a link beside a cell's gate, a cell parcel dropped, a fifth one, and a stand-in in
+  other words). Eleven are drawn (F3 taken back to reserved; the registered cell parcels in another order; four of
+  the stand-ins: none, one of two controls, one gate more, every gate; and five that the limits of that program told,
+  among them a file directly in `cells/`, which is not seen). In each drawn state VIS7's script held the cards, the
+  notes and the warnings to the registry, no text under 14 units, and, by the widths of `CHAR`, no text over
+  another, over a line, over a frame's edge or outside the picture. VIS5's two scripts, the second given the two new
+  stops, ran on VIS7's program as well.
+  The states VIS8 drew in copies of 0e13754 on 2026-12-24, in the image on aibox, with VIS8's program, are recorded in
+  VIS8's working ledger, not in the tree: the 512 mixes above, 511 drawn and the one of every parcel merged (F4
+  reserved) stopped; and twenty-four others. Twenty are stops, each one `FAIL` line and exit 1 (F4's work file with
+  its mark, without it, its mark alone, a file beside its gate, and F4 reserved with its gate's directory left; F1, F2
+  and F3 each taken back to reserved; F1's mark taken out, F2's work file, a directory at F3's; F1's first loud
+  sentence changed, F1's README gone, F2's and F3's cited words changed; F4 given words in `BUILT` and no note; the
+  top README's "No lane of this PHY exists", "The four cell gates judge a schematic, with no layout" and, with D not
+  merged, "No adapter for a protocol is written" changed; and every other parcel merged with F4 reserved). Four are
+  drawn (F4 reserved with M not merged; the registered cell parcels in another order; D not merged with F1 alone of
+  the cells merged; and the top README's "No adapter for a protocol is written" changed while D is merged, which is
+  not cited then). In each drawn state VIS8's script held the cards, the notes, the box on F1's card (after F1's work
+  and before the next card, and only while F1 is merged) and the warnings to the registry, the rates figure's plan
+  and note, the aim figure's note and the method figure's last lines to the parcels merged, no text under 14 units,
+  and, by the widths of `CHAR`, no text over another, over a line, over a frame's edge or outside the picture.
+- F4, or a parcel registered later, has no sentence for its work: when its work file comes into the tree, marked or
+  not, the program stops, and its words go into `BUILT`, a note on its work into `TX` (`par_cell_` and its id, for a
+  cell parcel; one missing stops the program, naming it), and any text its work makes untrue ("No divider of this
+  PHY is built yet." first, for F4's) into `TX` and `STATES`, before the figures are drawn again. So
+  `tests/test_figures.py` fails on a seam that brings F4's work into the tree until `make.py` is changed in that seam;
+  and a run with any parcel's work in the tree before its mark is set stops the program the same way, every parcel
+  included. F4 taken back from registered to reserved, its gate's directory out of the tree with it, needs no change
+  here: the figures are drawn again by the program (the top `README.md` is then to be changed by hand). F1, F2 or F3
+  taken back so stops the program, since `BUILT` names it: its words go out of `BUILT` (and F1's out of `LOUD`)
+  first.
 - The lists of "What the SVG may hold" and the rule on attribute values are applied to what the program writes. A
   committed figure is held to them only through the byte comparison with that: a figure changed by hand fails as
   a difference, with no cause named. The rule on values names five forms and no others: a value such as `file:x`
@@ -345,7 +388,11 @@ Limits of the checks, stated plainly:
   way; no browser's rendering has been looked at. The parcels and method figures as SH1 drew them again on
   2026-12-21, with gate F3's warning, were rendered by SH1 the same day with cairosvg 2.9.1, in the image on aibox,
   700 and 1400 pixels wide, on their own white ground, and looked at by eye: no text was seen out of its box or over
-  another. Nothing was measured, and no script has looked at where their texts lie.
+  another. Nothing was measured, and no script has looked at where their texts lie. The four figures of the tree with
+  F1, F2 and F3 merged were rendered by VIS8 on 2026-12-24 with cairosvg 2.9.1, in the image on aibox, 700 and 1400
+  pixels wide and on a light and a dark page; VIS8 looked at the parcels, rates, method and aim figures on a page
+  each, and at the parcels figure of two other states, by eye: no text was seen out of its box or over another. Its
+  script of states held where the texts lie by the widths of `CHAR` (above), which is no font's measure.
 - The colour pairs are the program's declared pairs; colour is never the only carrier of a meaning (a state is also a
   word or a dashed against a solid outline), but a dashed outline is explained by the legend of the figure that uses
   it (aim and parcels), not by a word inside each box. The parcels figure has three kinds of card, told apart by
@@ -390,7 +437,9 @@ Parcel R's generator (`reference/README.md`) is told in a note and not drawn: it
 gate R asks for, and "Generator" in the figure is the one that gives back a lane. "Process profile" is drawn solid
 because each kit's profile file is in the tree and parcel A, whose tool wrote them (`tools/profile/README.md`:
 "`profiles/<kit>.json` at the root of the tree is what it wrote, byte for byte"), is merged; what a profile holds, and
-whether it is right, the figure does not show. "Generator" is an aim box. The arrows are the README's one sentence, "a
+whether it is right, the figure does not show. Nor does it draw the cells of parcels F1, F2 and F3 (`cells/ring/`,
+`cells/sampler/`, `cells/txstage/`): each is a generator of one cell's netlist, a schematic with no layout, not the
+generator of a lane and not a lane. "Generator" is an aim box. The arrows are the README's one sentence, "a
 designer gives it a process kit and it gives back a lane", drawn. "Exists today" is held to the existence of the
 interface's two files, each kit's manifest and each kit's profile file, not to the interface or a profile being
 complete. Not tested: that no adapter, no lane and no generator exists (see above).
@@ -406,20 +455,23 @@ columns, divider 4, 2 and 1. Each filled cell gives a line rate and its protocol
 
 **Where.** After the paragraph that begins "The first kit for silicon is not decided" in "State".
 
-**What it does not show.** It is the plan: no oscillator, divider or lane exists (README: "The lane, its cells and the
-adapters do not exist yet."). "No oscillator of this PHY is built", and the note "No oscillator, divider or other cell
-of the lane is built yet." (drawn once D is merged, in place of "No circuit of the PHY exists yet."), are held to the
-tests that no reserved parcel's directory is in the tree, that the work file of each registered parcel not merged is
-absent, and that nothing but its gate stands in the directory of a registered cell parcel (the ring's, and the rotator
-and dividers', among them), and to the top README's words that no circuit, oscillator or lane of this PHY exists.
-Parcel M's model has a rotator at the oscillator's frequency in it (`model/README.md`): a model, not an oscillator.
-Parcel X's ring is not drawn: it is another design's ring oscillator, on gf180mcu, whose periods `calib/ring.py`
-predicts from that design's published extraction, which the parcel did not extract itself (`calib/README.md`, "The
-ring"); it is no oscillator of this PHY and none of these five. Nor is the ring of 13 stages that parcel R's generator
-writes as a reference circuit (`reference/README.md`, sg-s-ring), which is made to be set beside another chip's
-measured ring. Once X or R is merged, the two texts are held by its state and those words as well, and are drawn as
-before. It shows no jitter, phase noise or margin: whether a ring oscillator reaches these frequencies is the open
-question of the first cell parcels. It shows the one route per rate that `spec/rates.json` holds, and the one
+**What it does not show.** It is the plan: no divider or lane of this PHY exists, and of its oscillator only parcel
+F1's ring is in the tree, as a generator of a schematic, with no layout (README: "No lane of this PHY exists"; "The
+four cell gates judge a schematic, with no layout"). The description's "no divider of this PHY is built yet, and
+parcel F1's ring is a schematic, with no layout", the subtitle's "The plan: no divider of this PHY is built." and the
+note under the grid, "Merged, as schematics with no layout: the work of F1, F2 and F3." and "No divider of this PHY
+is built yet.", are held to F1's, F2's and F3's state, to the words of their READMEs that `BUILT` cites, to the tests
+that no reserved parcel's directory is in the tree, that the work file of each registered parcel not merged is
+absent, and that nothing but its gate stands in the directory of a registered cell parcel with no work (the rotator
+and dividers', F4's), and to the top README's words above. Parcel M's model has a rotator at the oscillator's
+frequency in it (`model/README.md`): a model, not an oscillator. Parcel X's ring is not drawn: it is another design's
+ring oscillator, on gf180mcu, whose periods `calib/ring.py` predicts from that design's published extraction, which
+the parcel did not extract itself (`calib/README.md`, "The ring"); it is no oscillator of this PHY and none of these
+five. Nor is the ring of 13 stages that parcel R's generator writes as a reference circuit (`reference/README.md`,
+sg-s-ring), which is made to be set beside another chip's measured ring. Once X or R is merged, the texts are held by
+its state and those words as well, and are drawn as before. Parcel F1's ring is not drawn on the grid: the figure
+does not say at which of these frequencies it runs, nor give gate F1's verdict on it (`cells/ring/README.md` gives
+it, with the devices split six ways). It shows no jitter, phase noise or margin. It shows the one route per rate that `spec/rates.json` holds, and the one
 alternative route (2.5 Gb/s from 0.625 GHz) only as a footnote. The first aim is 5 Gb/s (2.5 accepted if unable),
 which the grid does not mark. The figure computes N x f / divider for every cell from the data and stops if one does
 not equal the file's rate; it stops too if two rates fall in one cell, or if the alternative is not below the band
@@ -427,32 +479,44 @@ not equal the file's rate; it stops too if two rates fall in one cell, or if the
 
 ## fig-parcels.svg: the parcels and their gates
 
-**Caption.** The parcels of `gates/parcels.json`: nine registered, each with its gate written. The work of M, A, X, D
-and R is in the tree and marked merged; the gates of the four cell parcels, F1 to F4, wait for work that is not there
-yet, and only an interpolator of ideal elements has passed F4's, at a looser line: a stand-in, not a circuit. F3's
-control that must pass is judged at a looser line, not the pass line: 2.5 Gb/s only, where the gate also runs 5 Gb/s,
-and the uncorrelated jitter held to 0.08 UI, where the pass line is 0.01 UI. X's ring is another design's, and R's
-circuits are reference circuits: neither is a circuit of this PHY. Two parcels are reserved, a name and a directory
-only.
+**Caption.** The parcels of `gates/parcels.json`: nine registered, each with its gate written. The work of M, A, X, D,
+R, F1, F2 and F3 is in the tree and marked merged; F1's, F2's and F3's cells are schematics, with no layout. Gate F1
+passes with check 4 on devices split six ways (each transistor six instances, each resistor two); with every device
+one instance, check 4 is not decided at 1.62 GHz. Gate F3's control that must pass is judged at a looser line, not
+the pass line: 2.5 Gb/s only, where the gate also runs 5 Gb/s, and the uncorrelated jitter held to 0.08 UI, where
+the pass line is 0.01 UI. The gate of F4 waits for work that is not there yet, and only an interpolator of ideal
+elements has passed it, at a looser line: a stand-in, not a circuit. X's ring is another design's, and R's circuits
+are reference circuits: neither is a circuit of this PHY. Two parcels are reserved, a name and a directory only.
 
 **Alt text.** Cards of three kinds, with a key. Solid blue cards on a blue ground, "gate and work in the tree": M, A, X,
 D and R, each with its gate directory, as written and registered, and its work file, as in the tree and merged; under
 them, notes that X's ring is another design's ring oscillator, on gf180mcu, no oscillator of this PHY, its periods
 predicted from that design's published extraction, which X did not extract, and that R's circuits are reference
-circuits with published figures, none a circuit of this PHY. Cards with a solid blue outline on white, "gate only, its
-work awaited": F1, F2, F3 and F4, each with its gate directory and, beside a dashed square, its work file, not there
-yet; F3's card adds a warning, "LOOSER LINE, NOT THE PASS LINE": its control that must pass is judged at a looser
-line: 2.5 Gb/s only, where the gate also runs 5 Gb/s, and the uncorrelated jitter held to 0.08 UI, where the pass line
-is 0.01 UI; F4's card adds a warning, "STAND-IN, NOT A CIRCUIT": only an interpolator of ideal elements has passed
-this gate, at a looser line. Dashed amber cards, "reserved: neither": L and C of the second wave, each with only its
-name and directory.
+circuits with published figures, none a circuit of this PHY. Then F1, F2 and F3 on cards of the same kind: F1's card
+adds an amber box, "Gate F1 passes with check 4 on devices split six ways (each transistor six instances, each
+resistor two)." and that with every device one instance check 4 is not decided at 1.62 GHz (run a01, upper bound
+0.00781 against 0.0075, at 50 seeds); F3's card adds a warning, "LOOSER LINE, NOT THE PASS LINE": its gate's control
+that must pass is judged at a looser line: 2.5 Gb/s only, where the gate also runs 5 Gb/s, and the uncorrelated jitter
+held to 0.08 UI, where the pass line is 0.01 UI. Under them, notes that F1's generator writes the stage of a
+four-stage differential ring with eight phases, that F2's sampler is the clocked comparator of the receiver's data
+path, that F3's generator writes the transmitter's last stage, and that each cell is a schematic, with no layout. A
+card with a solid blue outline on white, "gate only, its work awaited": F4, with its gate directory and, beside a
+dashed square, its work file, not there yet, and a warning, "STAND-IN, NOT A CIRCUIT": only an interpolator of ideal
+elements has passed this gate, at a looser line. Dashed amber cards, "reserved: neither": L and C of the second wave,
+each with only its name and directory.
 
 **Where.** In "State", after the paragraph that ends "this file does not summarise it."
 
 **What it does not show.** What each gate checks (the README gives that), which gate has been verified or what a
-verifier found (PLAN.md section 12 and each gate's README record that), whether a gate passes on this tree, the order
-of the parcels beyond one sentence, at which line a control that must pass is judged but where its entry says it
-(F4's stand-in, and F3's looser line), and who writes each parcel. "Written" is held
+verifier found (PLAN.md section 12 and each gate's README record that), whether a gate passes on this tree but for
+the words of `cells/ring/README.md` on F1's card (no verdict of F2's or F3's gate is drawn; their READMEs give them),
+the order of the parcels beyond one sentence, at which line a control that must pass is judged but where its entry
+says it (F4's stand-in, and F3's looser line), and who writes each parcel. The box on F1's card is that README's
+two sentences, cited and held to stand there (`LOUD`); it looks at no run. The notes on F1's, F2's and F3's work
+are the program's shortening of each README's words that `BUILT` cites, held to the parcel's state and to those
+words; "Each cell is a schematic, with no layout." is held to the top README's words that the four cell gates judge
+a schematic, with no layout, and to F1's README's "Everything below is on schematic"; no file is looked for to hold
+it. "Written" is held
 to the words "each written before the work it judges" and to the test that the gate's directory exists; whether a gate
 is complete is not shown. "Not there yet" is held to the test that the work file does not exist and no mark is set,
 and to the words of `gates/run` that print a gate as not run when its parcel's work does not exist; it is not a
@@ -461,15 +525,16 @@ parcel merged, to the registry's words on the mark ("when the lead merges its wo
 and to the words of that parcel's README naming its work; it is not a verdict. The note on X's ring, drawn while X is
 merged, is held to X's state, to `calib/README.md`'s words on the ring (the design's published extraction, its
 author's, simulated on gf180mcuD, which the parcel did not extract), to the top README's words on gate X's ring ("a
-gf180mcu ring oscillator") and that no oscillator of this PHY exists, and to the tests that no reserved parcel's
-directory is in the tree and that a registered cell parcel's holds nothing but its gate; it says nothing of whether
+gf180mcu ring oscillator", "which is no oscillator of this PHY"), and to the tests that no reserved parcel's
+directory is in the tree and that a registered cell parcel with no work holds nothing but its gate; it says nothing of whether
 the prediction is right, nor of the measurement it is set beside. The note on R's circuits, drawn while R is merged,
 is held in the same way to R's state, to `reference/README.md`'s words and to the top README's on the reference
 circuits; it does not say how near a circuit comes to its published figure. The warning on F4's card is held to the
 registry's `stand_in`, and that on F3's to its `looser_line` (above); neither says what the control gives. The figure
-is drawn again for each state the program has sentences for, and is not to be rewritten by hand when M, A, X, D or R
-changes state, nor when a cell parcel is registered or reserved; a cell's work in the tree, or a work file and a mark
-that disagree, stops the program (it writes no card for that state) until `make.py` is given words for it. The
+is drawn again for each state the program has sentences for, and is not to be rewritten by hand when M, A, X, D, R,
+F1, F2 or F3 changes between merged and not there yet, nor when F4 is registered or reserved; F4's work in the tree,
+F1, F2 or F3 reserved, or a work file and a mark that disagree, stops the program (it writes no card for that state)
+until `make.py` is given words for it. The
 sentence "By the plan, the cell parcels start when A's SG13G2 profile has passed its seam test" is the README's for
 the four cell parcels only; the figure does not say whether that has happened, nor when the second wave starts beyond
 its being later.

@@ -1,0 +1,49 @@
+Thu Dec 24 06:16:33 AM CET 2026
+ 06:16:33 up 23 days,  2:26,  0 user,  load average: 9.22, 10.45, 8.14
+OK    models.n = 'sg13_lv_nmos' (figures.json 'sg13_lv_nmos'): libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice line 620: XN0 Y A VSS VSS sg13_lv_nmos w=740.00n l=130.00n ng=1 ad=2.516e-13 as=2.516e-13 pd=2.16e-06 ps=2.16e-06 m=1
+OK    models.p = 'sg13_lv_pmos' (figures.json 'sg13_lv_pmos'): libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice line 621: XP0 Y A VDD VDD sg13_lv_pmos w=1.12u l=130.00n ng=1 ad=3.808e-13 as=3.808e-13 pd=2.92e-06 ps=2.92e-06 m=1
+OK    reference_inverter.cell = 'sg13g2_inv_1' (figures.json 'sg13g2_inv_1'): libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice line 619: .subckt sg13g2_inv_1 Y A VDD VSS
+OK    reference_inverter.n_w_um = 0.74 (figures.json 0.74): libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice line 620: XN0 Y A VSS VSS sg13_lv_nmos w=740.00n l=130.00n ng=1 ad=2.516e-13 as=2.516e-13 pd=2.16e-06 ps=2.16e-06 m=1
+OK    reference_inverter.n_l_um = 0.13 (figures.json 0.13): libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice line 620: XN0 Y A VSS VSS sg13_lv_nmos w=740.00n l=130.00n ng=1 ad=2.516e-13 as=2.516e-13 pd=2.16e-06 ps=2.16e-06 m=1
+OK    reference_inverter.p_w_um = 1.12 (figures.json 1.12): libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice line 621: XP0 Y A VDD VDD sg13_lv_pmos w=1.12u l=130.00n ng=1 ad=3.808e-13 as=3.808e-13 pd=2.92e-06 ps=2.92e-06 m=1
+OK    reference_inverter.p_l_um = 0.13 (figures.json 0.13): libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice line 621: XP0 Y A VDD VDD sg13_lv_pmos w=1.12u l=130.00n ng=1 ad=3.808e-13 as=3.808e-13 pd=2.92e-06 ps=2.92e-06 m=1
+OK    min_l_um = 0.13 (figures.json 0.13): libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json line 68: "Gat_a": 0.13,
+OK    grid_um = 0.005 (figures.json 0.005): libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json line 3: "grid": 0.005,
+OK    min_w_um = 0.15 (figures.json 0.15): libs.tech/ngspice/models/sg13g2_moslv_mod.lib line 67: + w=0.35u l=0.34u ng=1 m=1 mm_ok=0 as=0 ad=0 pd=0 ps=0 trise=0 z1=0.34e-6 z2=0.38e-6 wmin=0.15e-6 rfmode=0 pre_layout=1
+OK    min_w_um = 0.15 (figures.json 0.15): libs.tech/ngspice/models/sg13g2_moslv_mod.lib line 156: + w=0.35u l=0.28u ng=1 m=1 mm_ok=0 as=0 ad=0 pd=0 ps=0 trise=0 z1=0.34e-6 z2=0.38e-6 wmin=0.15e-6 rfmode=0 pre_layout=1
+OK    avt_n_mv_um = 3.9 (figures.json 3.9): libs.tech/ngspice/models/sg13g2_moslv_mismatch.lib line 20: .param sg13g2_lv_nmos_delvto_mm  = 0.0039
+OK    avt_p_mv_um = 2.2 (figures.json 2.2): libs.tech/ngspice/models/sg13g2_moslv_mismatch.lib line 25: .param sg13g2_lv_pmos_delvto_mm  = 0.0022
+OK    an n transistor's threshold sigma is avt over sqrt(m l w), w and l in um: libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 87: + delvto='agauss(0, sg13g2_lv_nmos_delvto_mm/sqrt(m*l*w*1e12), (mm_ok != 1 ? 0 : 1))'
+OK    a p transistor's threshold sigma is avt over sqrt(m l w), w and l in um: libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 173: + delvto='agauss(0, sg13g2_lv_pmos_delvto_mm/sqrt(m*l*w*1e12), (mm_ok != 1 ? 0 : 1))'
+OK    an n transistor's width is drawn too (dw): libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 78: + w='agauss(w, sg13g2_lv_nmos_dw_mm, (mm_ok != 1 ? 0 : 1))'
+OK    an n transistor's length is drawn too (dl): libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 79: + l='agauss(l, sg13g2_lv_nmos_dl_mm, (mm_ok != 1 ? 0 : 1))'
+OK    an n transistor's mobility factor is drawn too (factuo): libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 88: + factuo='agauss(1, sg13g2_lv_nmos_factuo_mm/sqrt(m*l*w*1e12), (mm_ok != 1 ? 0 : 1))'
+OK    a p transistor's width is drawn too (dw): libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 164: + w='agauss(w, sg13g2_lv_pmos_dw_mm, (mm_ok != 1 ? 0 : 1))'
+OK    a p transistor's length is drawn too (dl): libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 165: + l='agauss(l, sg13g2_lv_pmos_dl_mm, (mm_ok != 1 ? 0 : 1))'
+OK    a p transistor's mobility factor is drawn too (factuo): libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 174: + factuo='agauss(1, sg13g2_lv_pmos_factuo_mm/sqrt(m*l*w*1e12), (mm_ok != 1 ? 0 : 1))'
+OK    an n transistor of odd ng takes lines 77 to 88, of even ng lines 90 to 101: libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 76: .if (floor(floor(ng/2+0.501)*2+0.001) != ng)
+OK    an n transistor of even ng: its width is drawn (dw): libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 91: + w='agauss(w, sg13g2_lv_nmos_dw_mm, (mm_ok != 1 ? 0 : 1))'
+OK    an n transistor of even ng: its length is drawn (dl): libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 92: + l='agauss(l, sg13g2_lv_nmos_dl_mm, (mm_ok != 1 ? 0 : 1))'
+OK    an n transistor of even ng: its threshold sigma is avt over sqrt(m l w): libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 100: + delvto='agauss(0, sg13g2_lv_nmos_delvto_mm/sqrt(m*l*w*1e12), (mm_ok != 1 ? 0 : 1))'
+OK    an n transistor of even ng: its mobility factor is drawn (factuo): libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 101: + factuo='agauss(1, sg13g2_lv_nmos_factuo_mm/sqrt(m*l*w*1e12), (mm_ok != 1 ? 0 : 1))'
+OK    a p transistor of odd ng takes lines 163 to 174, of even ng lines 176 to 187: libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 162: .if (floor(floor(ng/2+0.501)*2+0.001) != ng)
+OK    a p transistor of even ng: its width is drawn (dw): libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 177: + w='agauss(w, sg13g2_lv_pmos_dw_mm, (mm_ok != 1 ? 0 : 1))'
+OK    a p transistor of even ng: its length is drawn (dl): libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 178: + l='agauss(l, sg13g2_lv_pmos_dl_mm, (mm_ok != 1 ? 0 : 1))'
+OK    a p transistor of even ng: its threshold sigma is avt over sqrt(m l w): libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 186: + delvto='agauss(0, sg13g2_lv_pmos_delvto_mm/sqrt(m*l*w*1e12), (mm_ok != 1 ? 0 : 1))'
+OK    a p transistor of even ng: its mobility factor is drawn (factuo): libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib line 187: + factuo='agauss(1, sg13g2_lv_pmos_factuo_mm/sqrt(m*l*w*1e12), (mm_ok != 1 ? 0 : 1))'
+      sha256 e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac  libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice
+      sha256 07930b016cdffe14c2cb82b47fbec193643347607db6d44aa1abfdece056cd2f  libs.tech/klayout/tech/drc/rule_decks/sg13g2_tech_default.json
+      sha256 2d3251e2d42eadb0f8af152a4915fdc60a68bceb95a2d17a52f90cfb34b7e63e  libs.tech/ngspice/models/sg13g2_moslv_mismatch.lib
+      sha256 84ec57080b9dd4666417f05db6f7b34c8dd3f12118929f9b308018613bece16e  libs.tech/ngspice/models/sg13g2_moslv_mod.lib
+      sha256 fac66b4344da4e31dece9a95c32d7af5aac7b40a60b4e029201e1904fb4e8acd  libs.tech/ngspice/models/sg13g2_moslv_mod_mismatch.lib
+kit figures: 31 read, 0 not as figures.json holds them
+exit 0
+== the reference inverter's cells in the kit's cell netlist
+619:.subckt sg13g2_inv_1 Y A VDD VSS
+628:.subckt sg13g2_inv_16 Y A VDD VSS
+637:.subckt sg13g2_inv_2 Y A VDD VSS
+646:.subckt sg13g2_inv_4 Y A VDD VSS
+655:.subckt sg13g2_inv_8 Y A VDD VSS
+exit 0
+ 06:16:34 up 23 days,  2:26,  0 user,  load average: 9.22, 10.45, 8.14
+Thu Dec 24 06:16:34 AM CET 2026

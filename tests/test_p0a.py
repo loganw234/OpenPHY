@@ -3,6 +3,7 @@ import copy
 import io
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 
@@ -420,23 +421,56 @@ class Budget(unittest.TestCase):
 
 
 class Seams(unittest.TestCase):
-    """Seam tests that belong to no parcel (PLAN section 6). They wait for the parcels' work."""
+    """Seam tests that belong to no parcel (PLAN section 6). Each skips, saying so, while the work it needs is not in
+    the tree, and runs when it is."""
 
     def test_a_profile_written_by_a_loads_and_f1_takes_its_first_step(self):
+        """A's SG13G2 profile loads through spec/profile.py, and parcel F1's generator, given it and the supplies gate
+        F1 gives (from the gate's authority.json, as cells/ring/gate/check.py builds them), writes a stage for every
+        supply option and predicts each from the profile's slow gate delay, its first step. It reads no kit file and
+        runs no simulator. What it does not show: that the stage oscillates or meets a line (gate F1's), or that the
+        prediction is right; what the netlists hold, and so whether the generator sized each option at the supplies
+        it was given; that check.py builds those supplies so today, for the test builds them by the same rule in its
+        own code and does not call check.py; and that the generator does the same in the gate's environment, for
+        the test runs it in its own."""
         path = os.path.join(ROOT, "profiles", "ihp-sg13g2.json")
         if not os.path.isfile(path):
             self.skipTest("parcel A has not written profiles/ihp-sg13g2.json yet")
         p = profile.load(path)
-        gen = os.path.join(ROOT, "cells", "ring", "generator.py")
+        gen = os.path.join(ROOT, "cells", "ring", "generate.py")
         if not os.path.isfile(gen):
-            self.skipTest("parcel F1 has not written cells/ring/generator.py yet")
-        from cells.ring import generator
-        first = generator.first_step(p, self.targets())
-        self.assertGreater(first["stage_delay_ps"], 0)
-
-    def targets(self):
-        with io.open(os.path.join(ROOT, "spec", "targets.json"), encoding="utf-8") as f:
-            return json.load(f)
+            self.skipTest("parcel F1's generator, cells/ring/generate.py, is not in the tree")
+        with io.open(os.path.join(ROOT, "cells", "ring", "gate", "authority.json"), encoding="utf-8") as f:
+            so = json.load(f)["supply_options"]
+        volts = {}
+        for name in so["order"]:
+            o = so[name]
+            if "from_profile_supply" in o:
+                v = p.supply(o["from_profile_supply"]).value()
+                volts[name] = {"slow_v": v, "fast_v": v}
+            else:
+                volts[name] = {"slow_v": o["slow_v"], "fast_v": o["fast_v"]}
+        self.assertEqual(sorted(volts), ["core_regulated", "io_regulated"])
+        with tempfile.TemporaryDirectory() as d:
+            sup = os.path.join(d, "supplies.json")
+            with io.open(sup, "w", encoding="utf-8") as f:
+                json.dump({"kit": p.kit, "options": volts}, f)
+            out = os.path.join(d, "out")
+            r = subprocess.run([sys.executable, "-I", "-B", gen, "--profile", path, "--supplies", sup, "--out", out],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+            written = sorted(os.listdir(out))
+            with io.open(os.path.join(out, "prediction.json"), encoding="utf-8") as f:
+                pred = json.load(f)
+        self.assertEqual(written, ["prediction.json", "ring_stage.core_regulated.spice", "ring_stage.io_regulated.spice"])
+        self.assertEqual(pred["claimed_option"], "core_regulated")
+        self.assertEqual(sorted(pred["options"]), sorted(volts))
+        tau = p.gate_delay_ps("slow").value()
+        self.assertGreater(tau, 0)
+        for name, e in sorted(pred["options"].items()):
+            self.assertGreater(e["stage_delay_ps"], 0, name)
+            self.assertAlmostEqual(e["frequency_ghz"], 1000.0 / (8.0 * e["stage_delay_ps"]), places=3, msg=name)
+            self.assertIn("slow corner, %.4f ps" % tau, e["from"], name)
 
 
 if __name__ == "__main__":

@@ -216,7 +216,9 @@ class Lines(unittest.TestCase):
             ("tx_bounded_ui_pp", "", 0.0, 1.0), ("swing_min_v_reported_against", "", 0.0, 10.0)))
         self.assertEqual(check.LINE_WINDOWS, (("swing_full_mv_pp", 0.0, 5000.0), ("deemphasis_window_db", 0.0, 20.0)))
         self.assertEqual(check.OTHER_NUMBERS, ((("frame", "q"), 0.0, 20.0),
-                                               (("assumed", "tx_stage_supply_tone", "value", "supply_share_pp"), 0.0, 1.0)))
+                                               (("assumed", "tx_stage_supply_tone", "value", "supply_share_pp"), 0.0, 1.0),
+                                               (("pad_model", "bond_inductance_nh", "value"), 0.0, 100.0),
+                                               (("pad_model", "termination_ohm", "value"), 0.0, 1000.0)))
         self.assertEqual(check.TONE_MHZ, (0.0, 1.0e5))
         share = ("assumed", "tx_stage_supply_tone", "value", "supply_share_pp")
         for v, want in ((1.0, True), (1.5, True), (0.999, False), (0.02, False), (0.0, True)):
@@ -402,13 +404,13 @@ WRITTEN_AUTHORITY = {
     "ideal_control.ideal_rise_ps": ("number", 0.0, 10.0),
     "ideal_control.ideal_lead_in_bits": ("count", 1, 1000),
     "ideal_control.tolerance_ui": ("number", 0.0, 0.05),
-    "control_hand_model.level_db": ("choice", (6.0,), None),
-    "control_hand_model.capacitance": ("choice", ("top",), None),
-    "control_hand_model.arithmetic.height_closure_mv": ("number", -1000.0, 1000.0),
-    "control_hand_model.arithmetic.width_closure_ui": ("number", 0.0, 1.0),
-    "control_hand_model.pad_multiple": ("count", 2, 10),
-    "control_hand_model.tolerance.height_mv": ("number", 0.0, 1000.0),
-    "control_hand_model.tolerance.width_share": ("number", 0.0, 1.0),
+    "control_model.level_db": ("choice", (6.0,), None),
+    "control_model.capacitance": ("choice", ("top",), None),
+    "control_model.pad_multiple": ("count", 2, 10),
+    "control_model.resample_points_per_ui": ("count", 16, 1024),
+    "control_model.tolerance.width_ui": ("number", 0.0, 0.05),
+    "control_model.tolerance.height_mv": ("number", 0.0, 1000.0),
+    "control_model.tolerance.share": ("number", 0.0, 1.0),
     "reports.return_loss_ghz": ("even", 0.0, 1000.0),
     "runs.jobs_default": ("count", 1, 64),
     "runs.simulator_timeout_s": ("count", 1, 36000),
@@ -852,6 +854,40 @@ def levels(pat, amp, db):
     return lv
 
 
+def carried(data, c_from_pf, c_to_pf, r, cs_pf):
+    """GF3R6: a record of the gate's kind (even steps) carried from one pad capacitance to another by the pad network's
+    ratio, for a source of output resistance r and capacitance cs_pf a side: the far side's steps filtered by
+    D(c_from)/D(c_to), D(c) = 1 + (1/r + jw(c + cs))(RL + jwL), in a record twice as long (so nothing wraps), and summed
+    again. The physics the gate's prediction rests on, done by another road: the whole record in time, not one
+    repetition resampled."""
+    t = data[:, 0]
+    v = data[:, 1] - data[:, 2]
+    vcm = 0.5 * (data[:, 1] + data[:, 2])
+    n = len(v)
+    dv = np.diff(v, prepend=v[0])
+    w = 2 * np.pi * np.fft.rfftfreq(2 * n, t[1] - t[0])
+    zl = PADM["termination_ohm"]["value"] + 1j * w * PADM["bond_inductance_nh"]["value"] * 1e-9
+
+    def d(c):
+        return 1.0 + (1.0 / r + 1j * w * (c + cs_pf) * 1e-12) * zl
+    y = v[0] + np.cumsum(np.fft.irfft(np.fft.rfft(dv, 2 * n) * d(c_from_pf) / d(c_to_pf), 2 * n)[:n])
+    out = data.copy()
+    out[:, 1], out[:, 2] = vcm + y / 2, vcm - y / 2
+    return out
+
+
+def ac_rows(r, cs_pf, cap_pf, padded=True):
+    """GF3R6: the return-loss run's columns (f, vr(fp), vi(fp), vr(fn), vi(fn)) for a source of output resistance r and
+    capacitance cs_pf a side behind the pad network at cap_pf, or with no pad network (padded False): the port drives
+    each side with half a volt behind the termination."""
+    f = np.array(AUTH["reports"]["return_loss_ghz"]) * 1e9
+    w = 2 * np.pi * f
+    zs = 1.0 / (1.0 / r + 1j * w * cs_pf * 1e-12)
+    zf = (1.0 / (1.0 / zs + 1j * w * cap_pf * 1e-12) + 1j * w * PADM["bond_inductance_nh"]["value"] * 1e-9) if padded else zs
+    vp = 0.5 * zf / (zf + PADM["termination_ohm"]["value"])
+    return np.column_stack([f, vp.real, vp.imag, -vp.real, -vp.imag])
+
+
 class Eye(unittest.TestCase):
     def test_width_and_height_of_a_known_wave(self):
         # transitions into bits on slot 1 come 6 ps late: width 1 - 6/200 less the pole's spread (none at 0 dB, one level)
@@ -1173,14 +1209,21 @@ class Fake(object):
         self.drop_freq = kw.get("drop_freq", None)   # every phase of this tone frequency (Hz) left out
         self.case = kw.get("case", {})            # key prefix -> overrides of amp, db_scale, cm_ripple, wobble_ps for those runs
         self.triple_ps = kw.get("triple_ps", 0.0)  # slot 0's boundary also moves this times the signs of p0, p2 and d2
-        self.triple_tau = kw.get("triple_tau", None)  # the pole at three times the pad capacitance, if not the hand model's
+        # GF3R6: the pad control's run at three times the pad is the top capacitance's run carried by the network's ratio
+        # (carried()), for a source of output resistance src_r and capacitance src_cs_pf a side; the return-loss run
+        # reports the admittance ac_r, ac_cs_pf (the same unless given); bench "untripled" makes that run at the top
+        # capacitance whatever the job asks, "unpadded" has no pad network at all (that run is the top's, and the
+        # return-loss run sees the source alone)
+        self.src_r = kw.get("src_r", 50.0)
+        self.src_cs_pf = kw.get("src_cs_pf", 0.0)
+        self.ac_r = kw.get("ac_r", self.src_r)
+        self.ac_cs_pf = kw.get("ac_cs_pf", self.src_cs_pf)
+        self.bench = kw.get("bench", "tripled")
         self.ideal_spread = kw.get("ideal_spread", 1.0)  # the ideal source's crossings spread this times pad.py's
         self.jobs = []
 
     def tau(self, cap):
-        if self.triple_tau is not None and cap > 2:
-            return self.triple_tau
-        return 25.0 * cap + 10.0          # the hand model's own pole
+        return 25.0 * cap + 10.0          # the old hand model's own pole (control_hand_model_replaced), as a stage's
 
     def __call__(self, jobs, jobs_n):
         out = {}
@@ -1206,9 +1249,7 @@ class Fake(object):
             v = 0.55 + self.polarity * 0.1
             return np.column_stack([f, self.noise * np.ones_like(f)]), None, np.array([[1.08, v, 1.1 - v, v]])
         if job["kind"] == "ac":
-            f = np.array(AUTH["reports"]["return_loss_ghz"]) * 1e9
-            g = 0.1
-            return np.column_stack([f, (1 + g) / 4 * np.ones_like(f), 0 * f, -(1 + g) / 4 * np.ones_like(f), 0 * f]), None, None
+            return ac_rows(self.ac_r, self.ac_cs_pf, job["cap"], padded=self.bench != "unpadded"), None, None
         rate = job["rate"]
         ui = 1000.0 / rate
         if job["kind"] == "ideal":
@@ -1227,8 +1268,12 @@ class Fake(object):
         pat = list(CP)
         if ov.get("garble"):          # one bit of the pattern sent wrong: the signs at the centre are not the pattern
             pat[7] = 1 - pat[7]
-        data, t0 = wave(rate, pat, levels(pat, ov.get("amp", self.amp), db), shift, tau_ps=self.tau(job["cap"]),
+        triple = " triple " in job["key"]
+        top = max(LINES["capacitance_pf"])
+        data, t0 = wave(rate, pat, levels(pat, ov.get("amp", self.amp), db), shift, tau_ps=self.tau(top if triple else job["cap"]),
                         cm_ripple=ov.get("cm_ripple", self.cm_ripple), dt=1.0)
+        if triple and self.bench == "tripled":
+            data = carried(data, top, job["cap"], self.src_r, self.src_cs_pf)
         if self.nan_height and job["key"].startswith("5 3.5 bottom"):
             data[:, 1] = np.nan
         return data, t0, None
@@ -1516,29 +1561,6 @@ class Judge(unittest.TestCase):
         out, text, _ = judge(only="eye", nan_height=True)
         self.assertTrue(any("5 Gb/s, 3.5 dB, bottom capacitance" in l and "not a finite number" in l for l in fails(text)), text)
 
-    def test_control_both_ways(self):
-        out, text, _ = judge(only="eye")
-        self.assertTrue(any(l.startswith("PASS   control: it closes the width") for l in text.splitlines()), text)
-        # the width closure: too little (the triple barely slower) and too much (the triple far slower)
-        hm = AUTH["control_hand_model"]
-        pw, tw = hm["arithmetic"]["width_closure_ui"], hm["tolerance"]["width_share"]
-        # too little: the triple's pole barely slower; too much: every boundary of the triple's run 5 ps off, alternately
-        # early and late (0.05 UI more closure, the eye still open)
-        for kw, word in (({"triple_tau": 36.0}, "too little"), ({"case": {"5 6.0 triple": {"wobble_ps": 5.0}}}, "too much")):
-            with self.subTest(closure=word):
-                out, text, _ = judge(only="eye", **kw)
-                f = [l for l in text.splitlines() if l.startswith("FAIL   control: it closes the width")]
-                self.assertTrue(f, text)
-                # failed on its own side, both eyes open: the closure printed is past that side's end of the line
-                dw = float(f[0].split("closes the width by ")[1].split()[0])
-                self.assertTrue(dw < pw * (1 - tw) if word == "too little" else dw > pw * (1 + tw), (dw, f))
-                rep = [l for l in text.splitlines() if l.startswith("report control, ")][0]
-                self.assertGreater(float(rep.split("pad's height")[1].split("width ")[1].split()[0]), 0.5, rep)
-        out, text, _ = judge(only="eye", case={"5 6.0 triple": {"amp": 0.4}})
-        self.assertTrue(any(l.startswith("FAIL   control: 3 times the pad capacitance closes the height") for l in text.splitlines()), text)
-        out, text, _ = judge(only="eye", case={"5 6.0 triple": {"amp": 0.5}})
-        self.assertTrue(any(l.startswith("FAIL   control: 3 times the pad capacitance closes the height") for l in text.splitlines()), text)
-
     def test_verdict(self):
         for passed, failed, args, code, last in ((3, 0, {}, 0, "GATE F3: PASSED"), (3, 1, {}, 1, "GATE F3: NOT PASSED"),
                                                 (0, 0, {}, 1, "GATE F3: NOT PASSED"), (3, 0, {"--only": "eye"}, 3, "no verdict"),
@@ -1688,13 +1710,6 @@ class Judge(unittest.TestCase):
         out, text, fake = judge(only="eye", case={"5 6.0 top nominal": {"garble": True}})
         self.assertTrue(any(l.startswith("FAIL   %s, no clock error: the eye is closed" % SEARCH) for l in fails(text)), fails(text))
         self.assertEqual([j["key"] for j in fake.jobs if j["kind"] == "tran"], ["5 6.0 top nominal"])
-
-    def test_the_control_width_is_scaled_to_the_lower_rate(self):
-        """WF3b's X3: against the lower line the hand model's width closure is the 5 Gb/s figure times 2.5/5."""
-        out, text, _ = judge(only="eye", rates=[2.5], low_rate=2.5)
-        l = [x for x in text.splitlines() if "control: it closes the width" in x][0]
-        said = float(l.split("the hand model says ")[1].split()[0])
-        self.assertAlmostEqual(said, AUTH["control_hand_model"]["arithmetic"]["width_closure_ui"] * 2.5 / 5.0, delta=0.00006)
 
     def test_the_profile_is_among_the_files_the_guard_hashes(self):
         """WF3b's X5: the profile lies outside the directories the guard walks, and the one the run uses is among its files."""
@@ -2258,11 +2273,346 @@ class Rule(unittest.TestCase):
                            (["--full", "--full"], "unknown option"), (["--rate-gbps-lower", "5"], "--rate-gbps-lower must be"),
                            (["--uncorrelated-ui-lower", "0.005"], "--uncorrelated-ui-lower must be"),
                            (["--seed", "1", "--seed", "2"], "the option --seed is given twice"),
-                           (["--jobs", "1", "--only", "eye", "--jobs", "2"], "the option --jobs is given twice")):
+                           (["--jobs", "1", "--only", "eye", "--jobs", "2"], "the option --jobs is given twice"),
+                           (["--control-bench", "tripled"], "--control-bench takes untripled"),
+                           (["--control-bench"], "unknown option or no value")):
             with self.subTest(argv=argv):
                 code, text = quiet(check.run, ["check.py", "--generator", "cells/txstage/gate/stubs/pass_sst.py"] + argv)
                 self.assertEqual(code, 2, text)
                 self.assertIn(want, text)
+
+
+class PadControl(unittest.TestCase):
+    """GF3R6: the pad-capacitance control by authority.json control_model (revised on the owner's word of 2026-12-24,
+    "Revise the control"). The Fake's run at three times the pad is its run at the top capacitance carried by the pad
+    network's ratio on the whole record (carried(), the physics by another road than the gate's), for a source of output
+    resistance src_r and capacitance src_cs_pf a side; its return-loss run is that source's (ac_rows())."""
+
+    WIDTH = "control: 3 times the pad capacitance closes the width by "
+    HEIGHT = "control: 3 times the pad capacitance closes the height by "
+    FLOOR = "control: 3 times the pad capacitance changes this stage's eye by an amount the gate can see"
+    SOURCE = "control: the source's figures the model takes"
+
+    def lines(self, text, start, kind=None):
+        return [l for l in text.splitlines() if start in l and (kind is None or l.startswith(kind))]
+
+    def width(self, text):
+        """(the closure measured, the prediction, the band's half width, PASS or FAIL) from the width line."""
+        l = self.lines(text, self.WIDTH)
+        self.assertEqual(len(l), 1, text[-3000:])
+        dw = float(l[0].split("closes the width by ")[1].split()[0])
+        pw = float(l[0].split("the model predicts ")[1].split()[0])
+        tw = float(l[0].split("(line: within ")[1].split()[0])
+        return dw, pw, tw, l[0].split()[0]
+
+    def height(self, text):
+        l = self.lines(text, self.HEIGHT)
+        self.assertEqual(len(l), 1, text[-3000:])
+        dh = float(l[0].split("closes the height by ")[1].split()[0])
+        ph = float(l[0].split("the model predicts ")[1].split()[0])
+        th = float(l[0].split("(line: within ")[1].split()[0])
+        return dh, ph, th, l[0].split()[0]
+
+    def control_fails(self, text):
+        return [l for l in fails(text) if "control: " in l and "ideal" not in l]
+
+    def test_a_bench_that_sees_the_pad_passes_and_the_prediction_is_the_physics(self):
+        """The Fake as it is (50 ohm, no capacitance of its own) and with a capacitance of its own (0.4 and 1.0 pF) and
+        another resistance (70 ohm): the floor, the width and the height PASS; the prediction is within 0.001 UI and
+        1 mV of the closure the Fake's carried run measures; the source's figures are printed as the Fake's return-loss
+        run gives them, from the return-loss run and the run named."""
+        for kw, ohm, pf in (({}, "50.00", "0.0000"), ({"src_cs_pf": 0.4}, "50.00", "0.4000"), ({"src_cs_pf": 1.0}, "50.00", "1.0000"),
+                            ({"src_r": 70.0}, "70.00", "0.0000")):
+            with self.subTest(**kw):
+                out, text, _ = judge(only="eye", **kw)
+                self.assertEqual(self.control_fails(text), [], text[-3000:])
+                dw, pw, tw, k = self.width(text)
+                dh, ph, th, kh = self.height(text)
+                self.assertEqual((k, kh), ("PASS", "PASS"))
+                self.assertTrue(self.lines(text, self.FLOOR, "PASS"), text[-3000:])
+                self.assertLess(abs(dw - pw), 0.001, (dw, pw))
+                self.assertLess(abs(dh - ph), 1.0, (dh, ph))
+                self.assertGreater(pw, 0.01, pw)
+                src = self.lines(text, self.SOURCE)
+                self.assertEqual(len(src), 1, text[-3000:])
+                self.assertIn("1/G %s ohm and Cs %s pF, from the return-loss run (the top capacitance" % (ohm, pf), src[0])
+                self.assertIn("the run with no clock error at 5 Gb/s, 6 dB, the top capacitance", src[0])
+                self.assertIn("carried to 2.548 pF a side", src[0])
+
+    def test_the_admittance_is_read_whole_from_the_return_loss_run(self):
+        """admittance_read on the return-loss run of sources written out: G and Cs as given, within a part in a million."""
+        for r, cs in ((50.0, 0.0), (60.0, 0.3), (25.0, 1.2), (300.0, 0.05)):
+            with self.subTest(r=r, cs=cs):
+                g, c, spread = check.admittance_read(ac_rows(r, cs, 1.016), 1.016e-12, 1e-9, 50.0)
+                self.assertAlmostEqual(g * r, 1.0, delta=1e-6)
+                self.assertAlmostEqual(c * 1e12, cs, delta=1e-6)
+                self.assertLess(abs(spread), 1e-6)
+
+    def test_the_prediction_is_the_network_carried_by_another_road(self):
+        """predicted_pair against carried() on the Fake's own wave at both rates, for sources with and without a
+        capacitance of their own: the closures agree within 0.0005 UI and 0.5 mV."""
+        for rate in (5.0, 2.5):
+            ui = 1000.0 / rate
+            for r, cs in ((50.0, 0.0), (50.0, 1.0), (120.0, 0.3), (20.0, 0.0)):
+                with self.subTest(rate=rate, r=r, cs=cs):
+                    data, t0 = wave(rate, CP, levels(CP, 0.45, 6.0), tau_ps=35.4, dt=1.0)
+                    tri = carried(data, 1.016, 2.548, r, cs)
+                    a, b = check.eye(data, t0, ui, CP), check.eye(tri, t0, ui, CP)
+                    r1, r3, ends = check.predicted_pair(data, t0, ui, len(CP), 1.0 / r, cs * 1e-12, 1.016e-12, 2.548e-12, 1e-9, 50.0, 128)
+                    p1, p3 = check.eye(r1, t0, ui, CP), check.eye(r3, t0, ui, CP)
+                    self.assertTrue(a["open"] and b["open"] and p1["open"] and p3["open"])
+                    self.assertLess(abs((a["width_ui"] - b["width_ui"]) - (p1["width_ui"] - p3["width_ui"])), 0.0005)
+                    self.assertLess(abs((a["height_mv"] - b["height_mv"]) - (p1["height_mv"] - p3["height_mv"])), 0.5)
+                    self.assertLess(abs(p1["width_ui"] - a["width_ui"]), 0.0005)
+                    self.assertLess(ends, 1e-3)
+
+    def test_a_bench_that_does_not_triple_the_pad_or_has_no_pad_network_fails(self):
+        """The run at three times the pad made at the top capacitance (the Fake's bench "untripled"), and a bench with no
+        pad network (its return-loss run sees the source alone, its run at three times the pad is the top's): the
+        control FAILs, and nothing else does."""
+        for bench in ("untripled", "unpadded"):
+            with self.subTest(bench=bench):
+                out, text, _ = judge(only="eye", bench=bench)
+                f = fails(text)
+                self.assertTrue(self.control_fails(text), text[-3000:])
+                self.assertEqual([l for l in f if l not in self.control_fails(text)], [], f)
+                self.assertTrue(self.lines(text, self.WIDTH, "FAIL"), f)
+
+    def test_the_option_untripled_makes_that_run_at_the_top_capacitance_and_says_so(self):
+        """--control-bench untripled (check.BENCH): the run at three times the pad is asked at the top capacitance, the
+        control's report says so and prints that run with the capacitance it was made at (GF3R6, round 2, B1), and the
+        width FAILs on its low side (measured 0, the prediction above its band). Without the option the run is asked, and
+        printed, at three times the pad's."""
+        try:
+            check.BENCH[0] = "untripled"
+            out, text, fake = judge(only="eye")
+        finally:
+            check.BENCH[0] = None
+        tri = [j for j in fake.jobs if " triple " in j["key"]]
+        self.assertEqual([j["cap"] for j in tri], [max(LINES["capacitance_pf"])])
+        rep = [l for l in text.splitlines() if l.startswith("report control, ")]
+        self.assertIn("ON PURPOSE (--control-bench untripled), that run was made at the top capacitance", rep[0])
+        self.assertIn("; the run for 3 times the pad's, made at 1.016 pF a side, height ", rep[0])
+        self.assertIn("not at 3 times the pad's 2.548 pF", rep[0])
+        self.assertNotIn("(2.548 pF a side)", rep[0])
+        dw, pw, tw, k = self.width(text)
+        self.assertEqual((k, dw), ("FAIL", 0.0))
+        self.assertGreater(pw - tw, 0.0, (pw, tw))
+        _, text, fake = judge(only="eye")
+        rep = [l for l in text.splitlines() if l.startswith("report control, ")]
+        self.assertIn("; 3 times the pad's (2.548 pF a side) height ", rep[0])
+        self.assertNotIn("ON PURPOSE", rep[0])
+        tri = [j for j in fake.jobs if " triple " in j["key"]]
+        self.assertEqual([round(j["cap"], 6) for j in tri], [round(3 * 0.766 + 0.25, 6)])
+
+    def test_the_width_band_both_sides_and_by_value(self):
+        """The source misread on purpose (the return-loss run's resistance set apart from the Fake's run's): a 50 ohm source
+        read as 25 ohm, the prediction is short and the closure FAILs above its band; a 10 ohm source read as 50 ohm, the
+        prediction is long and it FAILs below. Over a sweep (the 50 ohm source read as 25 to 120 ohm, sources of 10 and
+        20 ohm read as 50, and a source of 1 Mohm and 3 pF, whose predicted height closure, 23.1 mV, is the Fake's only
+        one far from 0) the width and height lines PASS exactly when the closure is within the band printed, and the
+        band printed is 0.002 UI (10 mV) plus 20 percent of the prediction, worked here from the authority's figures
+        written out. (Read high, the 50 ohm source passes even at 120 ohm: the termination, in parallel, holds most of
+        the closure.)"""
+        seen = set()
+        cases = [{"ac_r": v} for v in (25.0, 40.0, 46.0, 50.0, 56.0, 66.0, 90.0, 120.0)] + [{"src_r": 10.0, "ac_r": 50.0},
+                                                                                         {"src_r": 20.0, "ac_r": 50.0},
+                                                                                         {"src_r": 1e6, "src_cs_pf": 3.0}]
+        for kw in cases:
+            with self.subTest(**kw):
+                out, text, _ = judge(only="eye", **kw)
+                dw, pw, tw, k = self.width(text)
+                if kw in ({"ac_r": 25.0}, {"src_r": 10.0, "ac_r": 50.0}):
+                    self.assertEqual(k, "FAIL", text[-3000:])
+                    self.assertTrue(dw > pw + tw if kw == {"ac_r": 25.0} else dw < pw - tw, (dw, pw, tw))
+                self.assertAlmostEqual(tw, 0.002 + 0.2 * abs(pw), delta=0.00011)
+                if abs(abs(dw - pw) - tw) > 0.00015:
+                    self.assertEqual(k, "PASS" if abs(dw - pw) <= tw else "FAIL", (dw, pw, tw))
+                    seen.add(k)
+                dh, ph, th, kh = self.height(text)
+                self.assertAlmostEqual(th, 10.0 + 0.2 * abs(ph), delta=0.11)
+                if abs(abs(dh - ph) - th) > 0.15:
+                    self.assertEqual(kh, "PASS" if abs(dh - ph) <= th else "FAIL", (dh, ph, th))
+                if kw == {"src_r": 1e6, "src_cs_pf": 3.0}:
+                    self.assertGreater(ph, 15.0, ph)
+        self.assertEqual(seen, {"PASS", "FAIL"})
+
+    def test_the_height_band_both_sides(self):
+        """The run at three times the pad sent with a smaller swing (its height closed far more than predicted) and a
+        larger one (opened): the height line FAILs on that side."""
+        for amp, side in ((0.4, "above"), (0.5, "below")):
+            with self.subTest(amp=amp):
+                out, text, _ = judge(only="eye", case={"5 6.0 triple": {"amp": amp}})
+                dh, ph, th, kh = self.height(text)
+                self.assertEqual(kh, "FAIL", text[-3000:])
+                self.assertTrue(dh > ph + th if side == "above" else dh < ph - th, (dh, ph, th))
+
+    def test_a_source_too_stiff_for_the_pad_to_show_fails_the_floor(self):
+        """A source of 1 ohm a side: three times the pad barely moves its eye, both predictions inside their bands; the
+        floor FAILs though the closures agree with the predictions (the bands PASS)."""
+        out, text, _ = judge(only="eye", src_r=1.0)
+        self.assertTrue(self.lines(text, self.FLOOR, "FAIL"), text[-3000:])
+        self.assertEqual((self.width(text)[3], self.height(text)[3]), ("PASS", "PASS"))
+        self.assertEqual(self.control_fails(text), self.lines(text, self.FLOOR, "FAIL"))
+
+    def test_a_reading_the_model_cannot_take_fails_by_name(self):
+        """The return-loss run reads a resistance below 0, a capacitance that takes the top's below 0, or not a number:
+        the control FAILs by name and no prediction is made."""
+        for kw in ({"ac_r": -50.0}, {"ac_cs_pf": -2.0}, {"ac_r": float("nan")}):
+            with self.subTest(**kw):
+                out, text, _ = judge(only="eye", **kw)
+                f = self.control_fails(text)
+                self.assertEqual(len(f), 1, f)
+                self.assertTrue(f[0].startswith("FAIL   control: the return-loss run's reading is no source the model takes"), f)
+                self.assertEqual(self.lines(text, self.WIDTH), [])
+
+    def test_a_closed_eye_at_three_times_the_pad_fails(self):
+        out, text, _ = judge(only="eye", case={"5 6.0 triple": {"garble": True}})
+        for l in (self.lines(text, self.WIDTH), self.lines(text, self.HEIGHT)):
+            self.assertEqual(len(l), 1, text[-3000:])
+            self.assertTrue(l[0].startswith("FAIL") and l[0].endswith("; an eye is not open)"), l)
+
+    # GF3R6, round 2 (the lead's A2, after WF3e): judge_control alone, by value, its readings given
+    TOP, TRI = "5 6.0 top nominal", "5 6.0 triple nominal"
+    GUARD = "FAIL   control: the return-loss run's reading is no source the model takes"
+
+    def alone(self, a, b, p1=None, p3=None, g=0.02, cs=0.0):
+        """judge_control alone at 5 Gb/s, what it reads given: admittance_read gives (g, cs, 0.0); predicted_pair gives
+        two records of its own; eye() gives p1 for the first and p3 for the second (by default a and b, so the closures
+        are as predicted). a and b are the two runs' eyes. Each eye is (width UI, height mV), open, or a dict as eye()
+        returns it. Returns what judge_control printed. If judge_control raises, the test FAILs by its own assertion: on
+        any reading the control FAILs by name or judges, and does not stop the gate on an error."""
+        def e(x):
+            return x if isinstance(x, dict) else {"open": True, "width_ui": x[0], "height_mv": x[1]}
+        p1, p3 = a if p1 is None else p1, b if p3 is None else p3
+        recs = (np.zeros((1, 4)), np.zeros((1, 4)))
+        res = {"return loss": (ac_rows(50.0, 0.0, 1.016), None, None), self.TOP: (None, 0.0, None)}
+        saved = check.admittance_read, check.predicted_pair, check.eye
+        try:
+            check.admittance_read = lambda *x: (g, cs, 0.0)
+            check.predicted_pair = lambda *x: (recs[0], recs[1], 0.0)
+            check.eye = lambda rec, *x: e(p1) if rec is recs[0] else e(p3)
+            try:
+                _, text = quiet(check.judge_control, check.Out(False), check.Ctx(SMALL, TARGETS, AUTH, CORNER),
+                                {self.TOP: e(a), self.TRI: e(b)}, res, 5.0, None)
+            except Exception as err:
+                self.fail("judge_control raised %r" % (err,))
+        finally:
+            check.admittance_read, check.predicted_pair, check.eye = saved
+        return text
+
+    def test_the_floor_by_value(self):
+        """The closures as predicted (both bands PASS). The floor PASSes when either prediction lies farther from 0 than
+        its band, below 0 too, the height's alone too (the width's inside its band), and the width's at 1.4 times its
+        band, the height's at 1.15 times; it FAILs when neither does: at the band itself (the line is strict: 0.0025 UI
+        and 12.5 mV, where the band is the prediction itself, exactly), and at 0.83 and 0.69 times the band."""
+        tol = AUTH["control_model"]["tolerance"]
+        self.assertEqual(tol["width_ui"] + tol["share"] * 0.0025, 0.0025)
+        self.assertEqual(tol["height_mv"] + tol["share"] * 12.5, 12.5)
+        A = (0.95, 450.0)
+        cases = [((0.004, 0.0), "PASS"), ((-0.004, 0.0), "PASS"), ((0.0, 15.0), "PASS"), ((0.0, -15.0), "PASS"),
+                 ((0.001, 30.0), "PASS"), ((0.002, 0.0), "FAIL"), ((0.0, 8.0), "FAIL"), ((-0.002, -8.0), "FAIL")]
+        for (pw, ph), want in cases:
+            with self.subTest(pw=pw, ph=ph):
+                text = self.alone(A, (A[0] - pw, A[1] - ph))
+                self.assertEqual(len(self.lines(text, self.FLOOR, want)), 1, text)
+                self.assertEqual((self.width(text)[3], self.height(text)[3]), ("PASS", "PASS"), text)
+        for name, a, b in (("width at its band", (0.0025, 450.0), (0.0, 450.0)), ("height at its band", (0.95, 462.5), (0.95, 450.0))):
+            with self.subTest(name):
+                text = self.alone(a, b)
+                self.assertEqual(len(self.lines(text, self.FLOOR, "FAIL")), 1, text)
+                self.assertEqual((self.width(text)[3], self.height(text)[3]), ("PASS", "PASS"), text)
+
+    def test_the_bands_at_their_edges_by_value(self):
+        """The predictions 0.05 UI and 50 mV (bands about 0.012 UI and 20 mV): a measured closure a millionth of a UI (a
+        thousandth of a mV) inside either end of its band PASSes, as far outside it FAILs; the other closure as
+        predicted, and PASSing."""
+        P1, P3 = (0.95, 500.0), (0.90, 450.0)
+        pw, ph = P1[0] - P3[0], P1[1] - P3[1]
+        tol = AUTH["control_model"]["tolerance"]
+        tw, th = tol["width_ui"] + tol["share"] * pw, tol["height_mv"] + tol["share"] * ph
+        for side in (1, -1):
+            for off, want in ((-1, "PASS"), (1, "FAIL")):
+                with self.subTest(figure="width", side=side, want=want):
+                    text = self.alone(P1, (P1[0] - (pw + side * (tw + off * 1e-6)), P3[1]), P1, P3)
+                    self.assertEqual((self.width(text)[3], self.height(text)[3]), (want, "PASS"), text)
+                with self.subTest(figure="height", side=side, want=want):
+                    text = self.alone(P1, (P3[0], P1[1] - (ph + side * (th + off * 1e-3))), P1, P3)
+                    self.assertEqual((self.width(text)[3], self.height(text)[3]), ("PASS", want), text)
+
+    def test_the_guard_by_value(self):
+        """A reading the model cannot take: G of 0, G a little below 0 (-1e-4 S), G or Cs not finite (inf, nan), C1 + Cs
+        exactly 0 or a little below (-0.05 pF): the control FAILs by name, makes no prediction, and does not raise. G of
+        1e-9 S, and C1 + Cs of 1 fF, pass the guard and are judged."""
+        c1 = max(LINES["capacitance_pf"]) * 1e-12
+        inf, nan = float("inf"), float("nan")
+        A, B = (0.95, 450.0), (0.92, 450.0)
+        for g, cs in ((0.0, 0.0), (-1e-4, 0.0), (inf, 0.0), (nan, 0.0), (0.02, inf), (0.02, nan), (0.02, -c1), (0.02, -c1 - 0.05e-12)):
+            with self.subTest(g=g, cs=cs):
+                text = self.alone(A, B, g=g, cs=cs)
+                f = self.control_fails(text)
+                self.assertEqual(len(f), 1, text)
+                self.assertTrue(f[0].startswith(self.GUARD), f)
+                self.assertEqual(self.lines(text, self.WIDTH) + self.lines(text, self.FLOOR), [], text)
+        for g, cs in ((1e-9, 0.0), (0.02, -c1 + 1e-15)):
+            with self.subTest(g=g, cs=cs):
+                text = self.alone(A, B, g=g, cs=cs)
+                self.assertEqual([l for l in text.splitlines() if l.startswith(self.GUARD)], [], text)
+                self.assertEqual(self.width(text)[3], "PASS", text)
+
+    def test_a_closed_eye_of_any_of_the_four_fails(self):
+        """The top run's eye, the run at three times the pad's, or either predicted record, not open, the others open,
+        the figures as if it were (so the closures are as predicted): the width and the height lines FAIL and say an eye
+        is not open. The whole gate never reaches the control with the top run's eye closed (it stops on the run with no
+        clock error first); judge_control alone is held to it too."""
+        A, B = (0.95, 450.0), (0.92, 450.0)
+        for which in ("a", "b", "p1", "p3"):
+            with self.subTest(which=which):
+                kw = {"a": A, "b": B, "p1": A, "p3": B}
+                w, h = kw[which]
+                kw[which] = {"open": False, "why": "fewer than two crossings", "width_ui": w, "height_mv": h}
+                text = self.alone(**kw)
+                for l in (self.lines(text, self.WIDTH), self.lines(text, self.HEIGHT)):
+                    self.assertEqual(len(l), 1, text)
+                    self.assertTrue(l[0].startswith("FAIL") and l[0].endswith("; an eye is not open)"), l)
+
+    def test_at_the_lower_rate_the_prediction_is_that_rates_own(self):
+        """Against the lower line: the control at 2.5 Gb/s from 2.5 Gb/s's own run, nothing scaled from 5 Gb/s: it PASSes,
+        its lines say LOWER, and the prediction is within 0.001 UI of the closure the Fake's carried run measures."""
+        out, text, _ = judge(only="eye", rates=[2.5], low_rate=2.5)
+        self.assertEqual(self.control_fails(text), [], text[-3000:])
+        dw, pw, tw, k = self.width(text)
+        self.assertEqual(k, "PASS")
+        self.assertLess(abs(dw - pw), 0.001, (dw, pw))
+        self.assertTrue(self.lines(text, self.WIDTH)[0].startswith("PASS   LOWER: "))
+        self.assertIn("the run with no clock error at 2.5 Gb/s, 6 dB", self.lines(text, self.SOURCE)[0])
+        self.assertIn("(LOWER rate)", [l for l in text.splitlines() if l.startswith("report LOWER: control, ")][0])
+
+    def test_the_whole_gate_with_the_option_untripled(self):
+        """The whole gate on the passing stub, the simulator the Fake, against the looser line, with --control-bench
+        untripled: the note before any run's line, NOT PASSED, the control's width line the only FAIL; then the option
+        set no longer (check.BENCH None after the run), and the same run without it PASSES."""
+        orig = check.run_jobs
+        try:
+            check.run_jobs = Fake()
+            argv = ["check.py", "--generator", Looser.STUB] + RATE_LOW + UNC_LOW + ["--seed", "1"]
+            code, text = quiet(check.run, argv + ["--control-bench", "untripled"])
+            self.assertIsNone(check.BENCH[0])
+            self.assertEqual((code, text.splitlines()[-1]), (1, "GATE F3: NOT PASSED"), text[-3000:])
+            note = [i for i, l in enumerate(text.splitlines()) if l.startswith("LOWER: CONTROL BENCH NOT TRIPLED, ON PURPOSE")]
+            first = [i for i, l in enumerate(text.splitlines()) if l.startswith(("PASS", "FAIL", "report"))]
+            self.assertEqual(len(note), 1, text[:3000])
+            self.assertLess(note[0], first[0])
+            f = fails(text)
+            self.assertEqual(len(f), 1, f)
+            self.assertTrue(f[0].startswith("FAIL   LOWER: " + self.WIDTH), f)
+            check.run_jobs = Fake()
+            code, text = quiet(check.run, argv)
+            self.assertEqual((code, text.splitlines()[-1]), (0, "GATE F3: PASSED"), text[-3000:])
+            self.assertNotIn("CONTROL BENCH NOT TRIPLED", text)
+        finally:
+            check.run_jobs = orig
+            check.BENCH[0] = None
 
 
 class Looser(unittest.TestCase):

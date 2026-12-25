@@ -1,0 +1,23 @@
+{
+ "hv13": {
+  "_rails.out": "vddc",
+  "_rail_v": 1.3
+ },
+ "hv13_d75": {
+  "_rails.out": "vddc",
+  "_rail_v": 1.3,
+  "out.pair_um_per_ma": 7.5
+ },
+ "d75": {
+  "out.pair_um_per_ma": 7.5
+ },
+ "d25cm": {
+  "out.pair_um_per_ma": 25.0,
+  "chain_main.1": {
+   "ma": 10.0,
+   "ohm": 45.0,
+   "pair_um": 100.0,
+   "cm_ohm": 15.0
+  }
+ }
+}

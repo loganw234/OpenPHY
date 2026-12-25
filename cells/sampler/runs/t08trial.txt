@@ -1,0 +1,139 @@
+Thu Dec 24 06:09:49 AM CET 2026
+ 06:09:49 up 23 days,  2:19,  0 user,  load average: 13.64, 10.88, 6.73
+test_kit_figures_are_the_kits (test_in_image.Kit.test_kit_figures_are_the_kits) ... ROW  kit_figures            every figure of figures.json 'kit'             kit figures: 31 read, 0 not as figures.json holds them
+ok
+test_corners_and_temperatures (test_in_image.Corners.test_corners_and_temperatures) ... ROW  corners                slow 125 C (ss, 1.08 V, 125 C), 0.75 V         slowest 257.0 ps; 0 of 128 cycles not valid; the deck at 125.0 C
+ROW  corners                slow 125 C (ss, 1.08 V, 125 C), 0.85 V         slowest 267.7 ps; 0 of 128 cycles not valid; the deck at 125.0 C
+ROW  corners                slow 27 C (ss, 1.08 V, 27 C), 0.75 V           slowest 270.0 ps; 0 of 128 cycles not valid; the deck at 27.0 C
+ROW  corners                slow 27 C (ss, 1.08 V, 27 C), 0.85 V           slowest 288.8 ps; 0 of 128 cycles not valid; the deck at 27.0 C
+ROW  corners                slow -40 C (ss, 1.08 V, -40 C), 0.75 V         slowest 294.0 ps; 0 of 128 cycles not valid; the deck at -40.0 C
+ROW  corners                slow -40 C (ss, 1.08 V, -40 C), 0.85 V         slowest 308.7 ps; 0 of 128 cycles not valid; the deck at -40.0 C
+ROW  corners                typical (tt, 1.2 V, 25 C), 0.75 V              slowest 174.4 ps; 0 of 128 cycles not valid; the deck at 25.0 C
+ROW  corners                typical (tt, 1.2 V, 25 C), 0.85 V              slowest 167.6 ps; 0 of 128 cycles not valid; the deck at 25.0 C
+ROW  corners                fast (ff, 1.32 V, -40 C), 0.75 V               slowest 125.1 ps; 0 of 128 cycles not valid; the deck at -40.0 C
+ROW  corners                fast (ff, 1.32 V, -40 C), 0.85 V               slowest 111.8 ps; 0 of 128 cycles not valid; the deck at -40.0 C
+ok
+test_supply_droop_and_ripple (test_in_image.Supply.test_supply_droop_and_ripple) ... ROW  supply                 held at -5 percent, 0.75 V                     slowest 296.8 ps; 0 of 128 cycles not valid
+ROW  supply                 held at -5 percent, 0.85 V                     slowest 314.6 ps; 0 of 128 cycles not valid
+ROW  supply                 held at -5 percent: levels                     clock to 1.08 V; supply 1.026 to 1.026 V; of 0 not valid, 0 wrong; resolve times not found 0
+ROW  supply                 held at -5 percent, the clock drooped too, 0.75 V slowest 302.7 ps; 0 of 128 cycles not valid
+ROW  supply                 held at -5 percent, the clock drooped too, 0.85 V slowest 320.1 ps; 0 of 128 cycles not valid
+ROW  supply                 held at -5 percent, the clock drooped too: levels clock to 1.026 V; supply 1.026 to 1.026 V; of 0 not valid, 0 wrong; resolve times not found 0
+ROW  supply                 50 mV pp at 150 MHz, 0.75 V                    slowest 271.1 ps; 0 of 128 cycles not valid
+ROW  supply                 50 mV pp at 150 MHz, 0.85 V                    slowest 283.7 ps; 0 of 128 cycles not valid
+ROW  supply                 50 mV pp at 150 MHz: levels                    clock to 1.08 V; supply 1.055 to 1.105 V; of 0 not valid, 0 wrong; resolve times not found 0
+ROW  supply                 50 mV pp at 750 MHz, 0.75 V                    slowest 243.1 ps; 0 of 128 cycles not valid
+ROW  supply                 50 mV pp at 750 MHz, 0.85 V                    slowest 252.0 ps; 0 of 128 cycles not valid
+ROW  supply                 50 mV pp at 750 MHz: levels                    clock to 1.08 V; supply 1.055 to 1.105 V; of 0 not valid, 0 wrong; resolve times not found 0
+ROW  supply                 held at -5 percent, 27 C, 0.75 V (reported only) slowest 320.9 ps; 0 of 128 cycles not valid
+ROW  supply                 held at -5 percent, 27 C, 0.85 V (reported only) slowest 352.6 ps; 14 of 128 cycles not valid
+ROW  supply                 held at -5 percent, 27 C: levels               clock to 1.08 V; supply 1.026 to 1.026 V; of 14 not valid, 0 wrong; resolve times not found 0
+ROW  supply                 held at -5 percent, 27 C, the clock drooped too, 0.75 V (reported only) slowest 322.4 ps; 0 of 128 cycles not valid
+ROW  supply                 held at -5 percent, 27 C, the clock drooped too, 0.85 V (reported only) slowest 360.9 ps; 17 of 128 cycles not valid
+ROW  supply                 held at -5 percent, 27 C, the clock drooped too: levels clock to 1.026 V; supply 1.026 to 1.026 V; of 17 not valid, 0 wrong; resolve times not found 0
+ROW  supply                 held at -5 percent, -40 C, 0.75 V (reported only) slowest 332.7 ps; 0 of 128 cycles not valid
+ROW  supply                 held at -5 percent, -40 C, 0.85 V (reported only) slowest 417.8 ps; 31 of 128 cycles not valid
+ROW  supply                 held at -5 percent, -40 C: levels              clock to 1.08 V; supply 1.026 to 1.026 V; of 31 not valid, 0 wrong; resolve times not found 0
+ROW  supply                 held at -5 percent, -40 C, the clock drooped too, 0.75 V (reported only) slowest 339.6 ps; 6 of 128 cycles not valid
+ROW  supply                 held at -5 percent, -40 C, the clock drooped too, 0.85 V (reported only) slowest inf ps; 34 of 128 cycles not valid
+ROW  supply                 held at -5 percent, -40 C, the clock drooped too: levels clock to 1.026 V; supply 1.026 to 1.026 V; of 40 not valid, 0 wrong; resolve times not found 2 (sampler 9 cycle 11: outp 0.9268, outn -0.0039 V) (sampler 11 cycle 5: outp -0.0040, outn 0.9284 V)
+ok
+test_clock_load_and_power (test_in_image.ClockLoadAndPower.test_clock_load_and_power) ... ROW  clock load, power      slow (ss, 125 C), 1.026 V (x0.95), 0.75 V, check 1's at 25 mV clock rise 69.4 fF, fall 68.9 fF (largest of 13 edges); power 172.6 uW; clock source Q V f 109.6 uW (reported); slowest 280.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.026 V (x0.95), 0.75 V, flips at 400 mV clock rise 69.6 fF, fall 68.9 fF (largest of 13 edges); power 192.1 uW; clock source Q V f 110.0 uW (reported); slowest 202.5 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.026 V (x0.95), 0.75 V, flips at 25 mV clock rise 68.1 fF, fall 67.8 fF (largest of 13 edges); power 188.6 uW; clock source Q V f 107.5 uW (reported); slowest 279.7 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.026 V (x0.95), 0.80 V, check 1's at 25 mV clock rise 69.8 fF, fall 69.3 fF (largest of 13 edges); power 177.2 uW; clock source Q V f 110.3 uW (reported); slowest 289.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.026 V (x0.95), 0.80 V, flips at 400 mV clock rise 70.1 fF, fall 69.3 fF (largest of 13 edges); power 196.4 uW; clock source Q V f 110.6 uW (reported); slowest 199.1 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.026 V (x0.95), 0.80 V, flips at 25 mV clock rise 68.6 fF, fall 68.3 fF (largest of 13 edges); power 193.7 uW; clock source Q V f 108.3 uW (reported); slowest 287.3 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.026 V (x0.95), 0.85 V, check 1's at 25 mV clock rise 70.3 fF, fall 69.7 fF (largest of 13 edges); power 181.7 uW; clock source Q V f 111.0 uW (reported); slowest 298.5 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.026 V (x0.95), 0.85 V, flips at 400 mV clock rise 70.5 fF, fall 69.7 fF (largest of 13 edges); power 200.6 uW; clock source Q V f 111.4 uW (reported); slowest 196.6 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.026 V (x0.95), 0.85 V, flips at 25 mV clock rise 69.1 fF, fall 68.7 fF (largest of 13 edges); power 198.7 uW; clock source Q V f 109.1 uW (reported); slowest 296.3 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.08 V (x1.00), 0.75 V, check 1's at 25 mV clock rise 69.8 fF, fall 69.4 fF (largest of 13 edges); power 188.6 uW; clock source Q V f 122.1 uW (reported); slowest 241.0 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.08 V (x1.00), 0.75 V, flips at 400 mV clock rise 70.0 fF, fall 69.4 fF (largest of 13 edges); power 209.5 uW; clock source Q V f 122.6 uW (reported); slowest 180.3 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.08 V (x1.00), 0.75 V, flips at 25 mV clock rise 68.6 fF, fall 68.3 fF (largest of 13 edges); power 206.8 uW; clock source Q V f 120.0 uW (reported); slowest 238.7 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.08 V (x1.00), 0.80 V, check 1's at 25 mV clock rise 70.2 fF, fall 69.8 fF (largest of 13 edges); power 193.6 uW; clock source Q V f 122.8 uW (reported); slowest 243.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.08 V (x1.00), 0.80 V, flips at 400 mV clock rise 70.5 fF, fall 69.8 fF (largest of 13 edges); power 214.0 uW; clock source Q V f 123.3 uW (reported); slowest 177.2 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.08 V (x1.00), 0.80 V, flips at 25 mV clock rise 69.0 fF, fall 68.8 fF (largest of 13 edges); power 212.4 uW; clock source Q V f 120.8 uW (reported); slowest 242.0 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.08 V (x1.00), 0.85 V, check 1's at 25 mV clock rise 70.6 fF, fall 70.2 fF (largest of 13 edges); power 198.5 uW; clock source Q V f 123.6 uW (reported); slowest 250.0 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.08 V (x1.00), 0.85 V, flips at 400 mV clock rise 70.9 fF, fall 70.3 fF (largest of 13 edges); power 218.4 uW; clock source Q V f 124.0 uW (reported); slowest 174.7 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.08 V (x1.00), 0.85 V, flips at 25 mV clock rise 69.5 fF, fall 69.2 fF (largest of 13 edges); power 217.9 uW; clock source Q V f 121.6 uW (reported); slowest 248.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.134 V (x1.05), 0.75 V, check 1's at 25 mV clock rise 70.3 fF, fall 69.9 fF (largest of 13 edges); power 205.2 uW; clock source Q V f 135.6 uW (reported); slowest 216.0 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.134 V (x1.05), 0.75 V, flips at 400 mV clock rise 70.6 fF, fall 69.9 fF (largest of 13 edges); power 227.6 uW; clock source Q V f 136.2 uW (reported); slowest 161.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.134 V (x1.05), 0.75 V, flips at 25 mV clock rise 69.2 fF, fall 68.8 fF (largest of 13 edges); power 225.4 uW; clock source Q V f 133.5 uW (reported); slowest 216.2 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.134 V (x1.05), 0.80 V, check 1's at 25 mV clock rise 70.7 fF, fall 70.3 fF (largest of 13 edges); power 210.5 uW; clock source Q V f 136.4 uW (reported); slowest 212.5 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.134 V (x1.05), 0.80 V, flips at 400 mV clock rise 71.0 fF, fall 70.3 fF (largest of 13 edges); power 232.4 uW; clock source Q V f 136.9 uW (reported); slowest 158.5 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.134 V (x1.05), 0.80 V, flips at 25 mV clock rise 69.6 fF, fall 69.3 fF (largest of 13 edges); power 231.4 uW; clock source Q V f 134.3 uW (reported); slowest 211.2 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.134 V (x1.05), 0.85 V, check 1's at 25 mV clock rise 71.2 fF, fall 70.7 fF (largest of 13 edges); power 215.8 uW; clock source Q V f 137.3 uW (reported); slowest 217.5 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.134 V (x1.05), 0.85 V, flips at 400 mV clock rise 71.4 fF, fall 70.7 fF (largest of 13 edges); power 237.0 uW; clock source Q V f 137.8 uW (reported); slowest 156.4 ps; 0 of 16 cycles not valid
+ROW  clock load, power      slow (ss, 125 C), 1.134 V (x1.05), 0.85 V, flips at 25 mV clock rise 70.0 fF, fall 69.7 fF (largest of 13 edges); power 237.5 uW; clock source Q V f 135.1 uW (reported); slowest 216.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.14 V (x0.95), 0.75 V, check 1's at 25 mV clock rise 73.7 fF, fall 73.8 fF (largest of 13 edges); power 208.1 uW; clock source Q V f 143.7 uW (reported); slowest 180.6 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.14 V (x0.95), 0.75 V, flips at 400 mV clock rise 74.0 fF, fall 73.8 fF (largest of 13 edges); power 232.3 uW; clock source Q V f 144.2 uW (reported); slowest 135.3 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.14 V (x0.95), 0.75 V, flips at 25 mV clock rise 72.7 fF, fall 72.4 fF (largest of 13 edges); power 229.0 uW; clock source Q V f 141.6 uW (reported); slowest 180.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.14 V (x0.95), 0.80 V, check 1's at 25 mV clock rise 74.2 fF, fall 74.2 fF (largest of 13 edges); power 213.7 uW; clock source Q V f 144.6 uW (reported); slowest 176.9 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.14 V (x0.95), 0.80 V, flips at 400 mV clock rise 74.4 fF, fall 74.2 fF (largest of 13 edges); power 237.4 uW; clock source Q V f 145.1 uW (reported); slowest 132.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.14 V (x0.95), 0.80 V, flips at 25 mV clock rise 73.1 fF, fall 72.8 fF (largest of 13 edges); power 235.3 uW; clock source Q V f 142.5 uW (reported); slowest 176.2 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.14 V (x0.95), 0.85 V, check 1's at 25 mV clock rise 74.5 fF, fall 74.6 fF (largest of 13 edges); power 219.3 uW; clock source Q V f 145.3 uW (reported); slowest 184.4 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.14 V (x0.95), 0.85 V, flips at 400 mV clock rise 74.8 fF, fall 74.6 fF (largest of 13 edges); power 242.2 uW; clock source Q V f 145.8 uW (reported); slowest 130.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.14 V (x0.95), 0.85 V, flips at 25 mV clock rise 73.5 fF, fall 73.3 fF (largest of 13 edges); power 241.8 uW; clock source Q V f 143.3 uW (reported); slowest 182.6 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.2 V (x1.00), 0.75 V, check 1's at 25 mV clock rise 74.1 fF, fall 74.3 fF (largest of 13 edges); power 227.5 uW; clock source Q V f 160.1 uW (reported); slowest 164.7 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.2 V (x1.00), 0.75 V, flips at 400 mV clock rise 74.4 fF, fall 74.3 fF (largest of 13 edges); power 253.7 uW; clock source Q V f 160.6 uW (reported); slowest 122.1 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.2 V (x1.00), 0.75 V, flips at 25 mV clock rise 73.1 fF, fall 72.9 fF (largest of 13 edges); power 250.8 uW; clock source Q V f 158.0 uW (reported); slowest 165.1 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.2 V (x1.00), 0.80 V, check 1's at 25 mV clock rise 74.5 fF, fall 74.7 fF (largest of 13 edges); power 233.5 uW; clock source Q V f 161.0 uW (reported); slowest 155.9 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.2 V (x1.00), 0.80 V, flips at 400 mV clock rise 74.8 fF, fall 74.7 fF (largest of 13 edges); power 259.0 uW; clock source Q V f 161.5 uW (reported); slowest 119.7 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.2 V (x1.00), 0.80 V, flips at 25 mV clock rise 73.6 fF, fall 73.3 fF (largest of 13 edges); power 257.7 uW; clock source Q V f 158.9 uW (reported); slowest 155.4 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.2 V (x1.00), 0.85 V, check 1's at 25 mV clock rise 74.9 fF, fall 75.0 fF (largest of 13 edges); power 239.4 uW; clock source Q V f 161.8 uW (reported); slowest 158.5 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.2 V (x1.00), 0.85 V, flips at 400 mV clock rise 75.1 fF, fall 75.0 fF (largest of 13 edges); power 264.2 uW; clock source Q V f 162.3 uW (reported); slowest 117.9 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.2 V (x1.00), 0.85 V, flips at 25 mV clock rise 74.0 fF, fall 73.7 fF (largest of 13 edges); power 264.5 uW; clock source Q V f 159.8 uW (reported); slowest 156.3 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.26 V (x1.05), 0.75 V, check 1's at 25 mV clock rise 74.4 fF, fall 74.7 fF (largest of 13 edges); power 248.0 uW; clock source Q V f 177.2 uW (reported); slowest 152.6 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.26 V (x1.05), 0.75 V, flips at 400 mV clock rise 74.6 fF, fall 74.7 fF (largest of 13 edges); power 276.2 uW; clock source Q V f 177.8 uW (reported); slowest 111.6 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.26 V (x1.05), 0.75 V, flips at 25 mV clock rise 73.5 fF, fall 73.4 fF (largest of 13 edges); power 274.1 uW; clock source Q V f 175.0 uW (reported); slowest 153.5 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.26 V (x1.05), 0.80 V, check 1's at 25 mV clock rise 74.8 fF, fall 75.1 fF (largest of 13 edges); power 254.4 uW; clock source Q V f 178.2 uW (reported); slowest 142.7 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.26 V (x1.05), 0.80 V, flips at 400 mV clock rise 75.0 fF, fall 75.1 fF (largest of 13 edges); power 281.9 uW; clock source Q V f 178.7 uW (reported); slowest 108.3 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.26 V (x1.05), 0.80 V, flips at 25 mV clock rise 73.9 fF, fall 73.7 fF (largest of 13 edges); power 281.4 uW; clock source Q V f 176.0 uW (reported); slowest 142.6 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.26 V (x1.05), 0.85 V, check 1's at 25 mV clock rise 75.1 fF, fall 75.5 fF (largest of 13 edges); power 260.7 uW; clock source Q V f 179.0 uW (reported); slowest 139.4 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.26 V (x1.05), 0.85 V, flips at 400 mV clock rise 75.4 fF, fall 75.5 fF (largest of 13 edges); power 287.4 uW; clock source Q V f 179.5 uW (reported); slowest 107.0 ps; 0 of 16 cycles not valid
+ROW  clock load, power      typical (tt, 25 C), 1.26 V (x1.05), 0.85 V, flips at 25 mV clock rise 74.3 fF, fall 74.1 fF (largest of 13 edges); power 288.6 uW; clock source Q V f 177.0 uW (reported); slowest 137.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.254 V (x0.95), 0.75 V, check 1's at 25 mV clock rise 79.1 fF, fall 79.4 fF (largest of 13 edges); power 254.3 uW; clock source Q V f 186.5 uW (reported); slowest 127.6 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.254 V (x0.95), 0.75 V, flips at 400 mV clock rise 79.3 fF, fall 79.4 fF (largest of 13 edges); power 283.5 uW; clock source Q V f 187.0 uW (reported); slowest 96.7 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.254 V (x0.95), 0.75 V, flips at 25 mV clock rise 78.0 fF, fall 78.0 fF (largest of 13 edges); power 282.0 uW; clock source Q V f 183.9 uW (reported); slowest 128.3 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.254 V (x0.95), 0.80 V, check 1's at 25 mV clock rise 79.5 fF, fall 79.8 fF (largest of 13 edges); power 260.8 uW; clock source Q V f 187.5 uW (reported); slowest 120.5 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.254 V (x0.95), 0.80 V, flips at 400 mV clock rise 79.7 fF, fall 79.8 fF (largest of 13 edges); power 289.2 uW; clock source Q V f 188.0 uW (reported); slowest 94.6 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.254 V (x0.95), 0.80 V, flips at 25 mV clock rise 78.4 fF, fall 78.4 fF (largest of 13 edges); power 289.4 uW; clock source Q V f 184.9 uW (reported); slowest 120.2 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.254 V (x0.95), 0.85 V, check 1's at 25 mV clock rise 79.8 fF, fall 80.2 fF (largest of 13 edges); power 267.4 uW; clock source Q V f 188.2 uW (reported); slowest 118.2 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.254 V (x0.95), 0.85 V, flips at 400 mV clock rise 80.0 fF, fall 80.2 fF (largest of 13 edges); power 294.9 uW; clock source Q V f 188.7 uW (reported); slowest 92.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.254 V (x0.95), 0.85 V, flips at 25 mV clock rise 78.8 fF, fall 78.8 fF (largest of 13 edges); power 296.9 uW; clock source Q V f 185.9 uW (reported); slowest 116.3 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.32 V (x1.00), 0.75 V, check 1's at 25 mV clock rise 79.4 fF, fall 79.8 fF (largest of 13 edges); power 279.7 uW; clock source Q V f 207.6 uW (reported); slowest 118.9 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.32 V (x1.00), 0.75 V, flips at 400 mV clock rise 79.7 fF, fall 79.8 fF (largest of 13 edges); power 311.1 uW; clock source Q V f 208.3 uW (reported); slowest 88.1 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.32 V (x1.00), 0.75 V, flips at 25 mV clock rise 78.4 fF, fall 78.5 fF (largest of 13 edges); power 310.7 uW; clock source Q V f 205.0 uW (reported); slowest 119.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.32 V (x1.00), 0.80 V, check 1's at 25 mV clock rise 79.8 fF, fall 80.2 fF (largest of 13 edges); power 286.7 uW; clock source Q V f 208.6 uW (reported); slowest 110.6 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.32 V (x1.00), 0.80 V, flips at 400 mV clock rise 80.1 fF, fall 80.2 fF (largest of 13 edges); power 317.2 uW; clock source Q V f 209.3 uW (reported); slowest 85.7 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.32 V (x1.00), 0.80 V, flips at 25 mV clock rise 78.8 fF, fall 78.9 fF (largest of 13 edges); power 318.7 uW; clock source Q V f 206.0 uW (reported); slowest 110.7 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.32 V (x1.00), 0.85 V, check 1's at 25 mV clock rise 80.1 fF, fall 80.6 fF (largest of 13 edges); power 293.6 uW; clock source Q V f 209.4 uW (reported); slowest 106.3 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.32 V (x1.00), 0.85 V, flips at 400 mV clock rise 80.3 fF, fall 80.6 fF (largest of 13 edges); power 323.3 uW; clock source Q V f 210.0 uW (reported); slowest 84.5 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.32 V (x1.00), 0.85 V, flips at 25 mV clock rise 79.2 fF, fall 79.2 fF (largest of 13 edges); power 326.5 uW; clock source Q V f 207.1 uW (reported); slowest 105.5 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.386 V (x1.05), 0.75 V, check 1's at 25 mV clock rise 79.8 fF, fall 80.2 fF (largest of 13 edges); power 307.1 uW; clock source Q V f 230.0 uW (reported); slowest 111.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.386 V (x1.05), 0.75 V, flips at 400 mV clock rise 80.1 fF, fall 80.2 fF (largest of 13 edges); power 340.7 uW; clock source Q V f 230.7 uW (reported); slowest 81.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.386 V (x1.05), 0.75 V, flips at 25 mV clock rise 78.8 fF, fall 79.0 fF (largest of 13 edges); power 341.7 uW; clock source Q V f 227.2 uW (reported); slowest 112.8 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.386 V (x1.05), 0.80 V, check 1's at 25 mV clock rise 80.1 fF, fall 80.6 fF (largest of 13 edges); power 314.7 uW; clock source Q V f 231.0 uW (reported); slowest 102.7 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.386 V (x1.05), 0.80 V, flips at 400 mV clock rise 80.4 fF, fall 80.6 fF (largest of 13 edges); power 347.4 uW; clock source Q V f 231.7 uW (reported); slowest 79.0 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.386 V (x1.05), 0.80 V, flips at 25 mV clock rise 79.2 fF, fall 79.4 fF (largest of 13 edges); power 350.3 uW; clock source Q V f 228.3 uW (reported); slowest 102.9 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.386 V (x1.05), 0.85 V, check 1's at 25 mV clock rise 80.4 fF, fall 80.9 fF (largest of 13 edges); power 322.2 uW; clock source Q V f 231.8 uW (reported); slowest 98.1 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.386 V (x1.05), 0.85 V, flips at 400 mV clock rise 80.7 fF, fall 80.9 fF (largest of 13 edges); power 354.2 uW; clock source Q V f 232.5 uW (reported); slowest 77.0 ps; 0 of 16 cycles not valid
+ROW  clock load, power      fast (ff, -40 C), 1.386 V (x1.05), 0.85 V, flips at 25 mV clock rise 79.6 fF, fall 79.7 fF (largest of 13 edges); power 358.9 uW; clock source Q V f 229.4 uW (reported); slowest 97.7 ps; 0 of 16 cycles not valid
+FAIL
+
+======================================================================
+FAIL: test_clock_load_and_power (test_in_image.ClockLoadAndPower.test_clock_load_and_power)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/foss/designs/cells/sampler/tests/test_in_image.py", line 605, in test_clock_load_and_power
+    self.assertLessEqual(p_uw, self.POWER_UW_MAX[cname], name)
+AssertionError: 350.3239740000001 not less than or equal to 350.0 : fast, 1.386 V, 0.80 V, flips at 25 mV
+
+----------------------------------------------------------------------
+Ran 4 tests in 212.470s
+
+FAILED (failures=1)
+CS1 tests: 4 run, 1 failed, 0 errors, 0 skipped; in 213 s
+exit 1
+ 06:13:22 up 23 days,  2:23,  0 user,  load average: 12.30, 11.73, 7.92
+Thu Dec 24 06:13:22 AM CET 2026

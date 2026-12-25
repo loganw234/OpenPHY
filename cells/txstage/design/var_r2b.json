@@ -1,0 +1,17 @@
+{
+ "p2wide": {
+  "chain_main.1.pair_um": 200.0,
+  "chain_main.0": {
+   "ma": 6.0,
+   "ohm": 67.0,
+   "pair_um": 120.0
+  }
+ },
+ "lo16": {
+  "out.tail_um_per_ma": 78.0
+ },
+ "hi19": {
+  "out.tail_um_per_ma": 92.0,
+  "out.pair_um_per_ma": 17.0
+ }
+}

@@ -41,7 +41,7 @@
       ],
       "phases": 8,
       "spacing_deg": 45.0,
-      "why": "F4's input until F1's ring exists: exact spacing, edges of a tenth of the period."
+      "why": "F4's input until the seam test puts F1's ring in its place (PLAN section 6, Order 4): exact spacing, edges of a tenth of the period."
     },
     "incoming_where_unread_ui": {
       "value": 0.52,
@@ -2214,7 +2214,7 @@
       "phases": 8,
       "spacing_deg": 45.0,
       "standing": "assumed",
-      "why": "F4's input until F1's ring exists: exact spacing, edges of a tenth of the period."
+      "why": "F4's input until the seam test puts F1's ring in its place (PLAN section 6, Order 4): exact spacing, edges of a tenth of the period."
     },
     "interpolator_load": {
       "range": [

@@ -1,0 +1,57 @@
+{
+ "l_um": 0.13,
+ "l_tail_um": 0.13,
+ "tail_um_per_ma": 40.0,
+ "bias": {
+  "ohm": 2200.0,
+  "diode_um": 8.0,
+  "filter_ohm": 20000.0,
+  "hold_f": 1e-11
+ },
+ "vref": {
+  "series_ohm": 1000.0,
+  "shunt_ohm": 1500.0
+ },
+ "comp": {
+  "ma": 0.6,
+  "ohm": 750.0,
+  "pair_um": 20.0
+ },
+ "data_buf": {
+  "n_um": 6.0,
+  "p_um": 18.0
+ },
+ "mux": {
+  "ma": 2.0,
+  "ohm": 225.0,
+  "bottom_um": 40.0,
+  "top_um": 50.0,
+  "data_um": 40.0
+ },
+ "chain_main": [
+  {
+   "ma": 2.5,
+   "ohm": 180.0,
+   "pair_um": 30.0
+  },
+  {
+   "ma": 6.0,
+   "ohm": 85.0,
+   "pair_um": 70.0
+  }
+ ],
+ "out": {
+  "pair_um_per_ma": 14.0,
+  "tail_um_per_ma": 60.0,
+  "a_ma": 13.5,
+  "b_ma": 1.5,
+  "c_ma": 3.0,
+  "back_ohm": 50.0
+ },
+ "logic_um": 1.0,
+ "clkbuf": {
+  "ma": 2.5,
+  "ohm": 180.0,
+  "pair_um": 30.0
+ }
+}

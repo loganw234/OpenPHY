@@ -1,0 +1,137 @@
+Thu Dec 24 01:06:14 AM CET 2026
+ 01:06:14 up 22 days, 21:16,  0 user,  load average: 4.36, 4.88, 3.61
+test_a_range_outside_the_supply_is_refused (test_generator.Declaration.test_a_range_outside_the_supply_is_refused) ... ok
+test_the_declaration (test_generator.Declaration.test_the_declaration) ... ok
+test_an_existing_output_directory_is_written_into (test_generator.Files.test_an_existing_output_directory_is_written_into) ... ok
+test_text_is_printable_ascii_with_lf_only (test_generator.Files.test_text_is_printable_ascii_with_lf_only) ... ok
+test_writes_exactly_two_regular_files_and_exits_0 (test_generator.Files.test_writes_exactly_two_regular_files_and_exits_0) ... ok
+test_another_kit_is_refused (test_generator.Method.test_another_kit_is_refused) ... ok
+test_on_grid_cases (test_generator.Method.test_on_grid_cases) ... ok
+test_step3_bound_and_each_side (test_generator.Method.test_step3_bound_and_each_side) ... ok
+test_step3_margin (test_generator.Method.test_step3_margin) ... ok
+test_step6_the_width_the_offset_line_asks (test_generator.Method.test_step6_the_width_the_offset_line_asks) ... ok
+test_steps_4_and_5_in_the_netlist (test_generator.Method.test_steps_4_and_5_in_the_netlist) ... ok
+test_the_bound_factor_for_40_instances (test_generator.Method.test_the_bound_factor_for_40_instances) ... ok
+test_the_design_figures_are_their_runs (test_generator.Method.test_the_design_figures_are_their_runs) ... ok
+test_the_size_follows_the_chain_delay_and_not_the_gate_delay (test_generator.Method.test_the_size_follows_the_chain_delay_and_not_the_gate_delay) ... ok
+test_the_size_follows_the_slow_corners_chain_delay_alone (test_generator.Method.test_the_size_follows_the_slow_corners_chain_delay_alone) ... ok
+test_mismatch_is_the_same_circuit_with_mm_ok_1_on_every_transistor (test_generator.Mismatch.test_mismatch_is_the_same_circuit_with_mm_ok_1_on_every_transistor) ... ok
+test_every_line_is_inside_my_reading_of_the_allow_list (test_generator.Netlist.test_every_line_is_inside_my_reading_of_the_allow_list) ... ok
+test_one_subcircuit_named_sampler_with_the_pins_in_order (test_generator.Netlist.test_one_subcircuit_named_sampler_with_the_pins_in_order) ... ok
+test_sizes_are_on_the_grid_at_least_the_minimum_and_in_fingers_of_at_most_finger_um (test_generator.Netlist.test_sizes_are_on_the_grid_at_least_the_minimum_and_in_fingers_of_at_most_finger_um) ... ok
+test_the_connections_are_the_circuit_readme_gives (test_generator.Netlist.test_the_connections_are_the_circuit_readme_gives) ... ok
+test_the_transistors_are_circuit_pys_whole (test_generator.Netlist.test_the_transistors_are_circuit_pys_whole) ... ok
+test_a_profile_below_the_fits_range_is_refused_and_nothing_written (test_generator.Profiles.test_a_profile_below_the_fits_range_is_refused_and_nothing_written) ... ok
+test_a_profile_of_another_kit_is_refused_and_nothing_written (test_generator.Profiles.test_a_profile_of_another_kit_is_refused_and_nothing_written) ... ok
+test_a_profile_without_chain_delays_is_refused_and_nothing_written (test_generator.Profiles.test_a_profile_without_chain_delays_is_refused_and_nothing_written) ... ok
+test_a_range_for_the_slow_chain_delay_is_refused_and_nothing_written (test_generator.Profiles.test_a_range_for_the_slow_chain_delay_is_refused_and_nothing_written) ... ok
+test_another_kits_figures_under_this_kits_name_are_refused (test_generator.Profiles.test_another_kits_figures_under_this_kits_name_are_refused) ... ok
+test_doubled_delays_change_the_transistors_as_laid_out (test_generator.Profiles.test_doubled_delays_change_the_transistors_as_laid_out) ... ok
+test_the_generator_reads_nothing_under_the_gate_starts_nothing_and_writes_only_its_two_files (test_generator.Reads.test_the_generator_reads_nothing_under_the_gate_starts_nothing_and_writes_only_its_two_files) ... ok
+test_slower_clock_edges (test_in_image.ClockEdge.test_slower_clock_edges) ... ROW  clock edge             66.7 ps                                        slowest 267.7 ps; 0 of 256 cycles not valid
+ROW  clock edge             100.0 ps                                       slowest 278.9 ps; 0 of 256 cycles not valid
+ROW  clock edge             133.3 ps                                       slowest 280.3 ps; 0 of 256 cycles not valid
+ok
+test_clock_load_and_power (test_in_image.ClockLoadAndPower.test_clock_load_and_power) ... ROW  clock load, power      slow (ss, 1.08 V, 125 C)                       clock 70.2 fF at the supply (largest of 13 edges); power 193.6 uW
+ROW  clock load, power      typical (tt, 1.2 V, 25 C)                      clock 74.8 fF at the supply (largest of 13 edges); power 233.5 uW
+ROW  clock load, power      fast (ff, 1.32 V, -40 C)                       clock 79.8 fF at the supply (largest of 13 edges); power 286.7 uW
+ok
+test_common_mode_inside_the_range_and_beyond (test_in_image.CommonMode.test_common_mode_inside_the_range_and_beyond) ... ROW  common mode            0.75 V                                         slowest 257.0 ps; 0 of 128 cycles not valid
+ROW  common mode            0.80 V                                         slowest 261.1 ps; 0 of 128 cycles not valid
+ROW  common mode            0.85 V                                         slowest 267.7 ps; 0 of 128 cycles not valid
+ROW  common mode            0.65 V (beyond the range: reported only)       slowest 306.2 ps; 0 of 128 cycles not valid
+ROW  common mode            0.70 V (beyond the range: reported only)       slowest 269.0 ps; 0 of 128 cycles not valid
+ROW  common mode            0.90 V (beyond the range: reported only)       slowest 276.1 ps; 0 of 128 cycles not valid
+ROW  common mode            0.95 V (beyond the range: reported only)       slowest 286.1 ps; 0 of 128 cycles not valid
+ok
+test_corners_and_temperatures (test_in_image.Corners.test_corners_and_temperatures) ... ROW  corners                slow 125 C (ss, 1.08 V, 125 C), 0.75 V         slowest 257.0 ps; 0 of 128 cycles not valid
+ROW  corners                slow 125 C (ss, 1.08 V, 125 C), 0.85 V         slowest 267.7 ps; 0 of 128 cycles not valid
+ROW  corners                slow 27 C (ss, 1.08 V, 27 C), 0.75 V           slowest 270.0 ps; 0 of 128 cycles not valid
+ROW  corners                slow 27 C (ss, 1.08 V, 27 C), 0.85 V           slowest 288.8 ps; 0 of 128 cycles not valid
+ROW  corners                slow -40 C (ss, 1.08 V, -40 C), 0.75 V         slowest 294.0 ps; 0 of 128 cycles not valid
+ROW  corners                slow -40 C (ss, 1.08 V, -40 C), 0.85 V         slowest 308.7 ps; 0 of 128 cycles not valid
+ROW  corners                typical (tt, 1.2 V, 25 C), 0.75 V              slowest 174.4 ps; 0 of 128 cycles not valid
+ROW  corners                typical (tt, 1.2 V, 25 C), 0.85 V              slowest 167.6 ps; 0 of 128 cycles not valid
+ROW  corners                fast (ff, 1.32 V, -40 C), 0.75 V               slowest 125.1 ps; 0 of 128 cycles not valid
+ROW  corners                fast (ff, 1.32 V, -40 C), 0.85 V               slowest 111.8 ps; 0 of 128 cycles not valid
+ok
+test_resolve_falls_with_the_input_between_the_gates_inputs (test_in_image.InputsBetween.test_resolve_falls_with_the_input_between_the_gates_inputs) ... ROW  inputs between         18.71 mV                                       slowest 267.7 ps; 0 of 128 cycles not valid
+ROW  inputs between         20.00 mV                                       slowest 263.9 ps; 0 of 128 cycles not valid
+ROW  inputs between         22.50 mV                                       slowest 256.8 ps; 0 of 128 cycles not valid
+ROW  inputs between         25.00 mV                                       slowest 250.9 ps; 0 of 128 cycles not valid
+ROW  inputs between         30.00 mV                                       slowest 240.4 ps; 0 of 128 cycles not valid
+ROW  inputs between         37.50 mV                                       slowest 228.0 ps; 0 of 128 cycles not valid
+ROW  inputs between         50.00 mV                                       slowest 214.3 ps; 0 of 128 cycles not valid
+ok
+test_four_samplers_on_one_input_through_a_resistance (test_in_image.Kickback.test_four_samplers_on_one_input_through_a_resistance) ... ROW  kickback               0.75 V, 50 ohm a pin                           slowest 258.4 ps; 0 of 85 judged cycles not valid
+ROW  kickback               0.75 V, 200 ohm a pin                          slowest 262.8 ps; 0 of 85 judged cycles not valid
+ROW  kickback               0.75 V, 1000 ohm a pin (reported only)         slowest 270.5 ps; 0 of 85 judged cycles not valid
+ROW  kickback               0.85 V, 50 ohm a pin                           slowest 268.7 ps; 0 of 85 judged cycles not valid
+ROW  kickback               0.85 V, 200 ohm a pin                          slowest 270.4 ps; 0 of 85 judged cycles not valid
+ROW  kickback               0.85 V, 1000 ohm a pin (reported only)         slowest 274.5 ps; 0 of 85 judged cycles not valid
+ok
+test_kit_figures_are_the_kits (test_in_image.Kit.test_kit_figures_are_the_kits) ... ROW  kit_figures            every figure of figures.json 'kit'             kit figures: 21 read, 0 not as figures.json holds them
+ok
+test_four_samplers_on_6_gbps_data (test_in_image.LineRate.test_four_samplers_on_6_gbps_data) ... ROW  line rate              0.75 V, +-25 mV PRBS7 at 6 Gb/s                slowest 240.2 ps; 0 of 128 cycles not valid
+ROW  line rate              0.75 V, +-50 mV PRBS7 at 6 Gb/s                slowest 216.0 ps; 0 of 128 cycles not valid
+ROW  line rate              0.85 V, +-25 mV PRBS7 at 6 Gb/s                slowest 248.8 ps; 0 of 128 cycles not valid
+ROW  line rate              0.85 V, +-50 mV PRBS7 at 6 Gb/s                slowest 212.0 ps; 0 of 128 cycles not valid
+ok
+test_drawn_instances_resolve_the_smallest_inputs_about_their_own_offset (test_in_image.MismatchAtTheSmallestInput.test_drawn_instances_resolve_the_smallest_inputs_about_their_own_offset) ... ROW  mismatch               balance points of 40 instances, 0.80 V         mean -0.38 mV, sigma 7.54 mV, |mean| + 3 x 1.232 sigma 28.25 mV (reported)
+ROW  mismatch               ramp up less ramp down                         from +0.80 to +7.20 mV (reported)
+ROW  mismatch               0.75 V, 18.71 mV about each balance point      slowest 273.7 ps; 0 of 320 cycles not valid
+ROW  mismatch               0.75 V, 25.00 mV about each balance point      slowest 252.3 ps; 0 of 320 cycles not valid
+ROW  mismatch               0.85 V, 18.71 mV about each balance point      slowest 291.4 ps; 0 of 320 cycles not valid
+ROW  mismatch               0.85 V, 25.00 mV about each balance point      slowest 266.0 ps; 0 of 320 cycles not valid
+ROW  mismatch               -40 C: balance points of 40 instances, 0.80 V  mean -0.58 mV, sigma 6.40 mV, |mean| + 3 x 1.232 sigma 24.25 mV (reported)
+ROW  mismatch               -40 C: ramp up less ramp down                  from +4.80 to +7.20 mV (reported)
+ROW  mismatch               -40 C: 0.75 V, 18.71 mV about each balance point slowest 311.2 ps; 0 of 320 cycles not valid (reported only)
+ROW  mismatch               -40 C: 0.75 V, 25.00 mV about each balance point slowest 287.4 ps; 0 of 320 cycles not valid (reported only)
+ROW  mismatch               -40 C: 0.85 V, 18.71 mV about each balance point slowest 361.2 ps; 3 of 320 cycles not valid (reported only)
+ROW  mismatch               -40 C: 0.85 V, 25.00 mV about each balance point slowest 313.6 ps; 0 of 320 cycles not valid (reported only)
+ok
+test_longer_patterns (test_in_image.Patterns.test_longer_patterns) ... ROW  patterns               0.75 V, runs of 1 to 7 full, then 18.71 mV     slowest 257.0 ps; 0 of 70 cycles not valid
+ROW  patterns               0.75 V, runs of 1 to 4 at 18.71 mV             slowest 254.5 ps; 0 of 20 cycles not valid
+ROW  patterns               0.75 V, 64 pseudo-random signs and sizes       slowest 253.6 ps; 0 of 64 cycles not valid
+ROW  patterns               0.85 V, runs of 1 to 7 full, then 18.71 mV     slowest 267.7 ps; 0 of 70 cycles not valid
+ROW  patterns               0.85 V, runs of 1 to 4 at 18.71 mV             slowest 265.8 ps; 0 of 20 cycles not valid
+ROW  patterns               0.85 V, 64 pseudo-random signs and sizes       slowest 263.6 ps; 0 of 64 cycles not valid
+ok
+test_response_from_dc_to_3_ghz (test_in_image.Response.test_response_from_dc_to_3_ghz) ... ROW  response               0.75 GHz, 0.800 V                              response 1.004 (balance points -1.13, -10.12, +0.63, +9.87 mV)
+ROW  response               1.50 GHz, 0.800 V                              response 0.993 (balance points -2.13, -9.88, +1.62, +9.62 mV)
+ROW  response               2.25 GHz, 0.800 V                              response 0.977 (balance points -3.12, -9.38, +2.37, +9.37 mV)
+ROW  response               3.00 GHz, 0.800 V                              response 0.970 (balance points -4.12, -8.88, +3.12, +9.12 mV)
+ROW  response               3.00 GHz, 0.750 V                              response 0.973 (balance points -4.63, -8.38, +3.88, +9.12 mV)
+ROW  response               3.00 GHz, 0.850 V                              response 0.969 (balance points -3.88, -9.13, +2.62, +9.12 mV)
+ok
+test_supply_droop_and_ripple (test_in_image.Supply.test_supply_droop_and_ripple) ... ROW  supply                 held at -5 percent, 0.75 V                     slowest 296.8 ps; 0 of 128 cycles not valid
+ROW  supply                 held at -5 percent, 0.85 V                     slowest 314.6 ps; 0 of 128 cycles not valid
+ROW  supply                 held at -5 percent, the clock drooped too, 0.75 V slowest 302.7 ps; 0 of 128 cycles not valid
+ROW  supply                 held at -5 percent, the clock drooped too, 0.85 V slowest 320.1 ps; 0 of 128 cycles not valid
+ROW  supply                 50 mV pp at 150 MHz, 0.75 V                    slowest 271.1 ps; 0 of 128 cycles not valid
+ROW  supply                 50 mV pp at 150 MHz, 0.85 V                    slowest 283.7 ps; 0 of 128 cycles not valid
+ROW  supply                 50 mV pp at 750 MHz, 0.75 V                    slowest 243.1 ps; 0 of 128 cycles not valid
+ROW  supply                 50 mV pp at 750 MHz, 0.85 V                    slowest 252.0 ps; 0 of 128 cycles not valid
+ROW  supply                 held at -5 percent, 27 C, 0.75 V (reported only) slowest 320.9 ps; 0 of 128 cycles not valid
+ROW  supply                 held at -5 percent, 27 C, 0.85 V (reported only) slowest 352.6 ps; 14 of 128 cycles not valid
+ROW  supply                 held at -5 percent, 27 C, the clock drooped too, 0.75 V (reported only) slowest 322.4 ps; 0 of 128 cycles not valid
+ROW  supply                 held at -5 percent, 27 C, the clock drooped too, 0.85 V (reported only) slowest 360.9 ps; 17 of 128 cycles not valid
+ROW  supply                 held at -5 percent, -40 C, 0.75 V (reported only) slowest 332.7 ps; 0 of 128 cycles not valid
+ROW  supply                 held at -5 percent, -40 C, 0.85 V (reported only) slowest 417.8 ps; 31 of 128 cycles not valid
+ROW  supply                 held at -5 percent, -40 C, the clock drooped too, 0.75 V (reported only) slowest 339.6 ps; 6 of 128 cycles not valid
+ROW  supply                 held at -5 percent, -40 C, the clock drooped too, 0.85 V (reported only) slowest inf ps; 34 of 128 cycles not valid
+ok
+test_sixteen_tone_phases (test_in_image.TonePhases.test_sixteen_tone_phases) ... ROW  tone phases            0.75 V, 18.71 mV, 16 phases                    slowest 257.0 ps (fastest phase 256.2 ps); 0 of 256 cycles not valid
+ROW  tone phases            0.85 V, 18.71 mV, 16 phases                    slowest 267.7 ps (fastest phase 266.4 ps); 0 of 256 cycles not valid
+ok
+test_wiring_capacitance (test_in_image.Wiring.test_wiring_capacitance) ... ROW  wiring                 1 fF a node inside, 3 fF an output             slowest 281.0 ps; 0 of 256 cycles not valid
+ok
+
+----------------------------------------------------------------------
+Ran 42 tests in 1190.148s
+
+OK
+CS1 tests: 42 run, 0 failed, 0 errors, 0 skipped; in 1191 s
+exit 0
+Thu Dec 24 01:26:05 AM CET 2026
+ 01:26:05 up 22 days, 21:35,  0 user,  load average: 7.85, 7.80, 6.33

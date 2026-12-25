@@ -1,0 +1,10 @@
+{"base": {"name": "T", "vdd": 0.9, "points": 2, "stage": {"bias": "tail_vdd", "wpair": 16, "wtail": 32, "parts": 4, "rw": 2, "rl": 3.2, "rparts": 1, "ng": 1}},
+ "grid": {"stage.ng": [1, 4], "stage.rl": [2.6, 3.2], "stage.wtail": [24, 48]},
+ "also": [
+  {"name": "N_none_rl28", "vdd": 0.9, "points": 2, "stage": {"bias": "none", "wpair": 16, "parts": 4, "rw": 2, "rl": 2.8, "rparts": 1, "ng": 4}},
+  {"name": "N_none_rl36", "vdd": 0.9, "points": 2, "stage": {"bias": "none", "wpair": 16, "parts": 4, "rw": 2, "rl": 3.6, "rparts": 1, "ng": 4}},
+  {"name": "N_none_rl48", "vdd": 0.9, "points": 2, "stage": {"bias": "none", "wpair": 16, "parts": 4, "rw": 2, "rl": 4.8, "rparts": 1, "ng": 4}},
+  {"name": "X_px4_rl24", "vdd": 0.9, "points": 2, "stage": {"bias": "tail_vdd", "wpair": 16, "wtail": 32, "parts": 4, "rw": 2, "rl": 2.4, "rparts": 1, "ng": 4, "wpx": 4}},
+  {"name": "X_px8_rl24", "vdd": 0.9, "points": 2, "stage": {"bias": "tail_vdd", "wpair": 16, "wtail": 32, "parts": 4, "rw": 2, "rl": 2.4, "rparts": 1, "ng": 4, "wpx": 8}},
+  {"name": "X_px8_rl20", "vdd": 0.9, "points": 2, "stage": {"bias": "tail_vdd", "wpair": 16, "wtail": 32, "parts": 4, "rw": 2, "rl": 2.0, "rparts": 1, "ng": 4, "wpx": 8}}
+ ]}

@@ -1,0 +1,2 @@
+{"base": {"name": "S", "vdd": 0.9, "corner": "slow", "stage": {"bias": "latchv", "wpair": 16, "wtail": 24, "parts": 4, "rw": 2, "rl": 3.6, "rparts": 1, "ng": 4, "wpl": 2, "pgate": "vctl", "wlat": 4, "wltail": 8}},
+ "grid": {"stage.rl": [3.2, 3.6, 4.0], "stage.wpl": [2, 4], "stage.wlat": [4, 8]}}

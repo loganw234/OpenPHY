@@ -1,0 +1,30 @@
+{
+ "clk5": {
+  "clkbuf": {
+   "ma": 5.0,
+   "ohm": 120.0,
+   "pair_um": 80.0
+  }
+ },
+ "hold40": {
+  "bias.hold_f": 4e-11,
+  "bias.filter_ohm": 200000.0
+ },
+ "p2_150": {
+  "chain_main.1.pair_um": 150.0,
+  "chain_main.0": {
+   "ma": 5.0,
+   "ohm": 100.0,
+   "pair_um": 100.0
+  }
+ },
+ "both": {
+  "clkbuf": {
+   "ma": 5.0,
+   "ohm": 120.0,
+   "pair_um": 80.0
+  },
+  "bias.hold_f": 4e-11,
+  "bias.filter_ohm": 200000.0
+ }
+}
